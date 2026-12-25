@@ -1,34 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Button } from "@/components/ui/button";
+import { FieldErrorText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
-import {
-  SearchSelect,
-  type SearchSelectOption,
-} from "@/components/ui/search-select";
-import {
-  SegmentedPill,
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@/components/ui/toggle-group";
-import { toggleVariants } from "@/components/ui/toggle";
-import { cn } from "@/lib/utils";
-import { pillOptionHeightClass } from "@/components/ui/pill";
-import { PillLabel } from "@/components/ui/pill-label";
 
+import {
+  ChoiceFilterList,
+  SearchableFilterList,
+  type ChoiceFilterOption,
+} from "../../shared/components/filter-bar";
 import {
   catalogDepartments,
   catalogGroups,
@@ -44,21 +26,12 @@ import {
   type DirectoryFilters,
   type DirectoryStatusFilter,
 } from "../helpers/people";
-import {
-  FilterRow,
-  FilterSelect,
-  filterRowClassName,
-} from "../../shared/components/list-toolbar";
+import type { AccessUserRole } from "../state/api-contracts";
 
 type Change = (patch: Partial<DirectoryFilters>) => void;
 
-/**
- * The status strip beside the People search: the common statuses with
- * organization totals, then More for the rare ones (Expired, Deleted,
- * Everyone, including deleted). A rare status shows as the strip's selected
- * item.
- */
-export function StatusStrip({
+/** The Status choices: the five common statuses with their totals, then the rare ones. */
+export function StatusFilterBody({
   status,
   totals,
   onChange,
@@ -68,83 +41,100 @@ export function StatusStrip({
   totals: Partial<Record<DirectoryStatusFilter, string>>;
   onChange: Change;
 }) {
-  const rare = rareStatusFilters.find((filter) => filter.status === status);
   return (
-    <ToggleGroup
-      aria-label="Status"
-      variant="segmented"
-      multiple={false}
-      value={[status]}
-      // On a phone the strip scrolls sideways; its right edge fades so the
-      // hidden items are hinted, and end padding lets More clear the fade.
-      className="w-full max-w-full flex-nowrap overflow-x-auto overflow-y-hidden max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] max-md:pr-8 md:w-fit [&>*]:shrink-0"
-      onValueChange={(selection) => {
-        const next = quickStatusFilters.find(
-          (filter) => filter.status === selection[0],
+    <ChoiceFilterList
+      idPrefix="people-status"
+      mode="single"
+      availableHeight
+      ariaLabel="Status"
+      selectedIds={[status]}
+      options={[
+        ...quickStatusFilters.map((filter) => ({
+          id: filter.status,
+          label: filter.label,
+          count: totals[filter.status],
+          group: "common" as const,
+        })),
+        ...rareStatusFilters.map((filter) => ({
+          id: filter.status,
+          label: filter.label,
+          group: "rare" as const,
+        })),
+      ]}
+      onSelect={(optionId) => {
+        const next = [...quickStatusFilters, ...rareStatusFilters].find(
+          (filter) => filter.status === optionId,
         );
         if (next) onChange({ status: next.status });
       }}
-    >
-      {quickStatusFilters.map((filter) => {
-        const total = totals[filter.status];
-        return (
-          <ToggleGroupItem
-            key={filter.status}
-            value={filter.status}
-            className="flex-none gap-2 text-sm whitespace-nowrap"
-          >
-            {filter.label}
-            {total === undefined ? null : (
-              <span className="text-muted-foreground font-normal tabular-nums">
-                {total}
-              </span>
-            )}
-          </ToggleGroupItem>
-        );
-      })}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <button
-              type="button"
-              data-slot="toggle-group-item"
-              data-pill-option=""
-              data-current={rare ? "true" : undefined}
-              // The trigger names the rare status it shows.
-              aria-label={rare ? `Status: ${rare.label}` : "More statuses"}
-              className={cn(
-                toggleVariants({ variant: "segmented" }),
-                pillOptionHeightClass,
-                // Wide enough for "Expired" and "Deleted"; the longer
-                // "Everyone, including deleted" widens it when chosen.
-                "text-muted-foreground hover:text-foreground h-auto min-w-[6.5rem] flex-none justify-center gap-1 px-3 text-sm whitespace-nowrap hover:bg-transparent focus-visible:ring-0",
-                "data-[current=true]:text-action-text relative data-[current=true]:font-semibold",
-              )}
-            />
-          }
-        >
-          {rare ? <SegmentedPill /> : null}
-          <PillLabel>{rare ? rare.label : "More"}</PillLabel>
-          <ChevronDown aria-hidden="true" className="size-3.5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="slim-ui">
-          {rareStatusFilters.map((filter) => (
-            <DropdownMenuItem
-              key={filter.status}
-              role="menuitemradio"
-              aria-checked={filter.status === status}
-              onClick={() => onChange({ status: filter.status })}
-            >
-              <Check
-                aria-hidden="true"
-                className={cn(filter.status !== status && "invisible")}
-              />
-              {filter.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </ToggleGroup>
+    />
+  );
+}
+
+const roleFilterOptions: readonly {
+  id: "all" | AccessUserRole;
+  label: string;
+}[] = [
+  { id: "all", label: "Any role" },
+  { id: "admin", label: roleLabels.admin },
+  { id: "member", label: roleLabels.member },
+  { id: "guest", label: roleLabels.guest },
+];
+
+/** Role: any, administrator, member, or guest. */
+export function RoleFilterBody({
+  role,
+  onChange,
+}: {
+  role: DirectoryFilters["role"];
+  onChange: Change;
+}) {
+  return (
+    <ChoiceFilterList
+      idPrefix="people-role"
+      mode="single"
+      availableHeight
+      ariaLabel="Role"
+      selectedIds={[role]}
+      options={roleFilterOptions}
+      onSelect={(optionId) => {
+        const next = roleFilterOptions.find((option) => option.id === optionId);
+        if (next) onChange({ role: next.id });
+      }}
+    />
+  );
+}
+
+const twoStepOptions: readonly {
+  id: NonNullable<DirectoryFilters["mfa"]>;
+  label: string;
+}[] = [
+  { id: "all", label: "Any" },
+  { id: "without", label: "Off (administrators)" },
+  { id: "unknown", label: "Unknown (administrators)" },
+];
+
+/** Two-step: any, off or unknown for administrators. */
+export function TwoStepFilterBody({
+  mfa,
+  onChange,
+}: {
+  mfa: NonNullable<DirectoryFilters["mfa"]>;
+  onChange: Change;
+}) {
+  return (
+    <ChoiceFilterList
+      idPrefix="people-mfa"
+      mode="single"
+      availableHeight
+      ariaLabel="Administrator two-step verification"
+      selectedIds={[mfa]}
+      options={twoStepOptions}
+      onSelect={(optionId) => {
+        const next = twoStepOptions.find((option) => option.id === optionId);
+        if (next) onChange({ mfa: next.id });
+      }}
+    />
   );
 }
 
@@ -183,8 +173,17 @@ function InactiveDaysInput({
   );
 }
 
+const activityOptions: readonly {
+  id: NonNullable<DirectoryFilters["history"]>;
+  label: string;
+}[] = [
+  { id: "all", label: "Any" },
+  { id: "no-recorded-sign-in", label: "No recorded sign-in" },
+  { id: "inactive", label: "Inactive for" },
+];
+
 /** Activity: any, no recorded sign-in, or inactive for n days. */
-function ActivityRow({
+export function ActivityFilterBody({
   filters,
   onChange,
 }: {
@@ -193,41 +192,25 @@ function ActivityRow({
 }) {
   const [error, setError] = useState<string | null>(null);
   const history = filters.history ?? "all";
-  const options = [
-    { value: "all", label: "Any" },
-    { value: "no-recorded-sign-in", label: "No recorded sign-in" },
-    { value: "inactive", label: "Inactive for" },
-  ] as const;
   return (
-    <Field className={filterRowClassName}>
-      <FieldLabel
-        htmlFor="people-history-filter"
-        className="md:text-muted-foreground"
-      >
-        Activity
-      </FieldLabel>
-      <div className="flex min-w-0 items-center gap-2">
-        <NativeSelect
-          id="people-history-filter"
-          className="min-w-0 flex-1"
-          value={history}
-          onChange={(event) => {
-            const option = options.find(
-              (item) => item.value === event.target.value,
-            );
-            if (!option) return;
-            setError(null);
-            onChange({ history: option.value });
-          }}
-        >
-          {options.map((option) => (
-            <NativeSelectOption key={option.value} value={option.value}>
-              {option.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        {history === "inactive" ? (
-          <>
+    <div className="flex flex-col gap-2">
+      <ChoiceFilterList
+        idPrefix="people-history"
+        mode="single"
+        availableHeight
+        ariaLabel="Activity"
+        selectedIds={[history]}
+        options={activityOptions}
+        onSelect={(optionId) => {
+          const next = activityOptions.find((option) => option.id === optionId);
+          if (!next) return;
+          setError(null);
+          onChange({ history: next.id });
+        }}
+      />
+      {history === "inactive" ? (
+        <>
+          <div className="flex items-center gap-2 px-2">
             <InactiveDaysInput
               days={
                 filters.inactiveDays ?? defaultDirectoryFilters.inactiveDays!
@@ -239,24 +222,26 @@ function ActivityRow({
             <span aria-hidden="true" className="text-muted-foreground text-sm">
               days
             </span>
-          </>
-        ) : null}
-      </div>
-      {error && history === "inactive" ? (
-        <FieldError id="people-inactive-days-error" className="md:col-start-2">
-          {error}
-        </FieldError>
+          </div>
+          {error ? (
+            <div className="px-2">
+              <FieldErrorText id="people-inactive-days-error">
+                {error}
+              </FieldErrorText>
+            </div>
+          ) : null}
+        </>
       ) : null}
-    </Field>
+    </div>
   );
 }
 
 /** Fixed options first, kept only while they match the typed search. */
 function withFixed(
-  fixed: readonly SearchSelectOption[],
+  fixed: readonly ChoiceFilterOption[],
   search: string,
-  rest: readonly SearchSelectOption[],
-): SearchSelectOption[] {
+  rest: readonly ChoiceFilterOption[],
+): ChoiceFilterOption[] {
   const needle = search.trim().toLowerCase();
   return [
     ...fixed.filter(
@@ -266,118 +251,113 @@ function withFixed(
   ];
 }
 
-const anyGroup = { value: "all", label: "Any group" };
-const noGroup = { value: "none", label: "In no group" };
-const anyDepartment = { value: "all", label: "Any department" };
+const anyGroup = { id: "all", label: "Any group" };
+const noGroup = { id: "none", label: "In no group" };
+const anyDepartment = { id: "all", label: "Any department" };
 
-/**
- * The People Filters rows: Role, Group, Department, Two-step, and Activity.
- * Group and Department search inside their own dropdown.
- */
-export function PeopleFilterRows({
-  filters,
+/** Group search inside its chip. */
+export function GroupFilterBody({
+  groupId,
   groups,
-  departments,
   onChange,
 }: {
-  filters: DirectoryFilters;
+  groupId: string;
   groups: AccessCatalogSearch;
-  departments: AccessCatalogSearch;
   onChange: Change;
 }) {
   const groupOptions = catalogGroups(groups.combined).map((group) => ({
-    value: group.id,
+    id: group.id,
     label: group.name,
     description: `${group.member_ids.length} ${group.member_ids.length === 1 ? "member" : "members"}`,
   }));
+  return (
+    <SearchableFilterList
+      idPrefix="people-group"
+      searchLabel="Search groups"
+      searchValue={groups.search}
+      onSearchChange={groups.onSearchChange}
+      searchPlaceholder="Search groups"
+      options={withFixed([anyGroup, noGroup], groups.search, groupOptions)}
+      selectedIds={[groupId]}
+      mode="single"
+      loading={groups.loading}
+      loadingText="Loading options…"
+      errorText={groups.error || undefined}
+      errorReference={groups.reference}
+      onRetry={() => void groups.retry()}
+      retryLabel="Try again"
+      emptyText="No groups match."
+      onSelect={(optionId) => onChange({ groupId: optionId })}
+      footer={
+        groups.hasMore ? (
+          <div className="px-2 py-1">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={groups.loading || groups.loadingMore}
+              onClick={() => void groups.loadMore()}
+            >
+              {groups.loadingMore ? "Loading more…" : "Load more"}
+            </Button>
+          </div>
+        ) : null
+      }
+    />
+  );
+}
+
+/** Department search inside its chip. */
+export function DepartmentFilterBody({
+  departmentId,
+  departments,
+  onChange,
+}: {
+  departmentId: string;
+  departments: AccessCatalogSearch;
+  onChange: Change;
+}) {
   const departmentOptions = catalogDepartments(departments.combined).map(
     (department) => ({
-      value: department.id,
+      id: department.id,
       label: department.department_name,
     }),
   );
   return (
-    <>
-      <FilterSelect
-        id="people-role-filter"
-        label="Role"
-        value={filters.role}
-        options={[
-          { value: "all", label: "Any role" },
-          { value: "admin", label: roleLabels.admin },
-          { value: "member", label: roleLabels.member },
-          { value: "guest", label: roleLabels.guest },
-        ]}
-        onChange={(role) => onChange({ role })}
-      />
-      <FilterRow>
-        <SearchSelect
-          id="people-group-filter"
-          popupClassName="slim-ui"
-          label="Group"
-          value={filters.groupId}
-          options={withFixed([anyGroup, noGroup], groups.search, groupOptions)}
-          // "Any" shows as the placeholder, so a search lists only matches.
-          selectedOption={[noGroup, ...groupOptions].find(
-            (option) => option.value === filters.groupId,
-          )}
-          onValueChange={(groupId) => onChange({ groupId })}
-          search={groups.search}
-          onSearchChange={groups.onSearchChange}
-          loading={groups.loading}
-          error={groups.error || undefined}
-          reference={groups.reference}
-          onRetry={() => void groups.retry()}
-          hasMore={groups.hasMore}
-          onLoadMore={() => void groups.loadMore()}
-          loadingMore={groups.loadingMore}
-          placeholder="Any group"
-          searchPlaceholder="Search groups"
-          emptyMessage="No groups match."
-        />
-      </FilterRow>
-      <FilterRow>
-        <SearchSelect
-          id="people-department-filter"
-          popupClassName="slim-ui"
-          label="Department"
-          value={filters.departmentId}
-          options={withFixed(
-            [anyDepartment],
-            departments.search,
-            departmentOptions,
-          )}
-          selectedOption={departmentOptions.find(
-            (option) => option.value === filters.departmentId,
-          )}
-          onValueChange={(departmentId) => onChange({ departmentId })}
-          search={departments.search}
-          onSearchChange={departments.onSearchChange}
-          loading={departments.loading}
-          error={departments.error || undefined}
-          reference={departments.reference}
-          onRetry={() => void departments.retry()}
-          hasMore={departments.hasMore}
-          onLoadMore={() => void departments.loadMore()}
-          loadingMore={departments.loadingMore}
-          placeholder="Any department"
-          searchPlaceholder="Search departments"
-          emptyMessage="No departments match."
-        />
-      </FilterRow>
-      <FilterSelect
-        id="people-mfa-filter"
-        label="Two-step"
-        ariaLabel="Administrator two-step verification"
-        value={filters.mfa ?? "all"}
-        options={[
-          { value: "all", label: "Any" },
-          { value: "without", label: "Off (administrators)" },
-          { value: "unknown", label: "Unknown (administrators)" },
-        ]}
-        onChange={(mfa) => onChange({ mfa })}
-      />
-      <ActivityRow filters={filters} onChange={onChange} />
-    </>
+    <SearchableFilterList
+      idPrefix="people-department"
+      searchLabel="Search departments"
+      searchValue={departments.search}
+      onSearchChange={departments.onSearchChange}
+      searchPlaceholder="Search departments"
+      options={withFixed(
+        [anyDepartment],
+        departments.search,
+        departmentOptions,
+      )}
+      selectedIds={[departmentId]}
+      mode="single"
+      loading={departments.loading}
+      loadingText="Loading options…"
+      errorText={departments.error || undefined}
+      errorReference={departments.reference}
+      onRetry={() => void departments.retry()}
+      retryLabel="Try again"
+      emptyText="No departments match."
+      onSelect={(optionId) => onChange({ departmentId: optionId })}
+      footer={
+        departments.hasMore ? (
+          <div className="px-2 py-1">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={departments.loading || departments.loadingMore}
+              onClick={() => void departments.loadMore()}
+            >
+              {departments.loadingMore ? "Loading more…" : "Load more"}
+            </Button>
+          </div>
+        ) : null
+      }
+    />
   );
 }

@@ -43,9 +43,10 @@ import {
 } from "../helpers/groups";
 import { AccessHeaderActions } from "./access-header-actions";
 import {
-  ListToolbar,
-  FilterSelect,
-} from "../../shared/components/list-toolbar";
+  ChoiceFilterList,
+  FilterBar,
+  FilterChip,
+} from "../../shared/components/filter-bar";
 import { GroupsTableSkeleton } from "./table-skeleton";
 import { CreateGroupDialog, hasKeptNewGroup } from "./create-group-dialog";
 import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
@@ -184,6 +185,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
   const [filters, setFilters] = useState<GroupFilters>(() =>
     groupFiltersFromParams(searchParams),
   );
+  const [showOpen, setShowOpen] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_TABLE_PAGE_SIZE);
   const signedInId = useVerifiedWorkspaceUserId();
@@ -280,6 +282,11 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
     offset: groups.data?.pagination.offset ?? request.offset,
   };
   const narrowed = filters.filter !== "all" || filters.query.trim() !== "";
+  const showActive = filters.filter !== "all";
+  const showSummary = showActive
+    ? (gapOptions.find((item) => item.value === filters.filter)?.label ?? "Any")
+    : "Any";
+  const clearableCount = (showActive ? 1 : 0) + (filters.query.trim() ? 1 : 0);
 
   // Description shows only when a group on this page has one.
   const described = page.items.some((row) => row.group.description.trim());
@@ -379,40 +386,63 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
           </Button>
         ) : null}
       </AccessHeaderActions>
-      <ListToolbar
-        searchLabel="Search groups"
-        searchId={searchId}
-        placeholder="Name or department"
-        query={filters.query}
-        onQueryChange={(query) => changeFilters({ query })}
-        sort={filters.sort}
-        sortOptions={sortOptions}
-        onSortChange={(sort) => changeFilters({ sort })}
-        chips={
-          filters.filter === "all"
-            ? []
-            : [
-                {
-                  key: "filter",
-                  label: "Show",
-                  value:
-                    gapOptions.find((item) => item.value === filters.filter)
-                      ?.label ?? "",
-                  onRemove: () => changeFilters({ filter: "all" }),
-                },
-              ]
+      <FilterBar
+        label="Search groups controls"
+        search={{
+          id: searchId,
+          label: "Search groups",
+          placeholder: "Name or department",
+          value: filters.query,
+          onChange: (query) => changeFilters({ query }),
+        }}
+        onClearAll={
+          clearableCount > 1
+            ? () => {
+                setShowOpen(false);
+                changeFilters({ query: "", filter: "all" });
+              }
+            : null
         }
-        onClearFilters={() => changeFilters({ filter: "all" })}
-        sortInFiltersBelowMd
+        sort={{
+          value: filters.sort,
+          options: sortOptions,
+          onChange: (sort) => changeFilters({ sort }),
+        }}
       >
-        <FilterSelect
-          id="groups-gap-filter"
+        <FilterChip
           label="Show"
-          value={filters.filter}
-          options={gapOptions}
-          onChange={(filter) => changeFilters({ filter })}
-        />
-      </ListToolbar>
+          summary={showSummary}
+          active={showActive}
+          open={showOpen}
+          onOpenChange={setShowOpen}
+          onRemove={
+            showActive
+              ? () => {
+                  setShowOpen(false);
+                  changeFilters({ filter: "all" });
+                }
+              : undefined
+          }
+        >
+          <ChoiceFilterList
+            idPrefix="groups-gap"
+            mode="single"
+            availableHeight
+            ariaLabel="Show"
+            selectedIds={[filters.filter]}
+            options={gapOptions.map((option) => ({
+              id: option.value,
+              label: option.label,
+            }))}
+            onSelect={(optionId) => {
+              const next = gapOptions.find(
+                (option) => option.value === optionId,
+              );
+              if (next) changeFilters({ filter: next.value });
+            }}
+          />
+        </FilterChip>
+      </FilterBar>
 
       <LoadingRegion
         loading={loading}
@@ -449,6 +479,7 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
                     onClick={() => {
                       setFilters(defaultGroupFilters);
                       setPageIndex(0);
+                      replaceGapParam("all");
                     }}
                   >
                     Clear search and filters

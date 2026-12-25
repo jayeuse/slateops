@@ -1,31 +1,31 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useReducer, useState } from "react";
 import { RefreshCw } from "lucide-react";
 
-import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-  FieldErrorText,
-} from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { SearchSelect } from "@/components/ui/search-select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
+import {
+  referenceField,
+  type ReferenceFieldState,
+} from "@/lib/reference-search";
 
 import type { AccessSecurityEventOutcome } from "../adapters/security-events-api";
 import { eventLabels } from "../helpers/security-event-sentences";
 import type { usePeopleSearch } from "../hooks/use-people-search";
 import {
-  ListToolbar,
-  FilterRow,
-  filterRowClassName,
-  type FilterChip,
-} from "../../shared/components/list-toolbar";
-import { ReferenceFilter } from "../../shared/components/reference-filter";
+  ChoiceFilterList,
+  DateRangeFilterBody,
+  FilterBar,
+  FilterChip,
+  SearchableFilterList,
+  useFilterBarWideScreen,
+  type ChoiceFilterOption,
+  type FilterBarAddItem,
+} from "../../shared/components/filter-bar";
+import { filterRowClassName } from "../../shared/components/list-toolbar";
 import { outcomes } from "./security-event-facts";
 
 export const securityEventSorts = [
@@ -61,18 +61,17 @@ export const initialSecurityEventFilters: SecurityEventFilters = {
   sort: "newest",
 };
 
-// The quick filter's "all" item stands for no outcome filter ("").
 const outcomeOptions: readonly {
-  value: AccessSecurityEventOutcome | "all";
+  id: AccessSecurityEventOutcome | "all";
   label: string;
 }[] = [
-  { value: "all", label: "All" },
+  { id: "all", label: "All" },
   ...(
     Object.entries(outcomes) as [
       AccessSecurityEventOutcome,
       (typeof outcomes)[AccessSecurityEventOutcome],
     ][]
-  ).map(([value, item]) => ({ value, label: item.label })),
+  ).map(([value, item]) => ({ id: value, label: item.label })),
 ];
 
 const typeOptions = [
@@ -81,19 +80,28 @@ const typeOptions = [
   { value: "other", label: "Other event type" },
 ];
 
+type SecurityEventFilterKey =
+  "outcome" | "type" | "person" | "date" | "reference";
+
 type People = ReturnType<typeof usePeopleSearch>;
 
+const filterLabels: Record<SecurityEventFilterKey, string> = {
+  outcome: "Outcome",
+  type: "Event type",
+  person: "Person",
+  date: "Date",
+  reference: "Error code",
+};
+
 /**
- * The Security events toolbar, in the Activity grammar (MD6): search, the
- * outcome quick filter, the Filters popover (Event type as a searchable
- * list, Person, From, Through, Reference) and the active filters as chips,
- * then Sort
- * and a quiet Refresh. Errors stay beside their field.
+ * The Security events filter row in the shared FilterBar grammar: search,
+ * the Outcome, Event type and Person chips, Date and Error code under the
+ * add button, Clear all, Sort, and a quiet Refresh. Basic choices open up
+ * front; this page has no Condition, Match or More options.
  */
 export function SecurityEventsToolbar({
   filters,
   onChange,
-  onClearFilters,
   region,
   pending,
   denied,
@@ -102,13 +110,12 @@ export function SecurityEventsToolbar({
   people,
   personOptions,
   selectedPersonOption,
-  onDirectoryRequested,
-  directoryRequested,
+  onPersonOpen,
   errors,
+  resetKey,
 }: {
   filters: SecurityEventFilters;
   onChange: (patch: Partial<SecurityEventFilters>) => void;
-  onClearFilters: () => void;
   region: WorkspaceRegion | undefined;
   pending: boolean;
   denied: boolean;
@@ -117,95 +124,481 @@ export function SecurityEventsToolbar({
   people: People;
   personOptions: readonly { value: string; label: string }[];
   selectedPersonOption: { value: string; label: string } | undefined;
-  onDirectoryRequested: () => void;
-  directoryRequested: boolean;
+  onPersonOpen: () => void;
   errors: { type: string; day: string };
+  resetKey: number;
 }) {
   const id = useId();
+  const searchId = `${id}-search`;
+  const wide = useFilterBarWideScreen();
+  const [openFilter, setOpenFilter] = useState<SecurityEventFilterKey | null>(
+    null,
+  );
+  const [typeSearch, setTypeSearch] = useState("");
+  const [referenceState, dispatchReference] = useReducer(referenceField, {
+    draft: filters.reference,
+    applied: filters.reference,
+    error: "",
+  } satisfies ReferenceFieldState);
+  const [seenReference, setSeenReference] = useState(filters.reference);
+  if (filters.reference !== seenReference) {
+    setSeenReference(filters.reference);
+    if (filters.reference !== referenceState.applied)
+      dispatchReference({ type: "reset", applied: filters.reference });
+  }
+  const [seenResetKey, setSeenResetKey] = useState(resetKey);
+  if (resetKey !== seenResetKey) {
+    setSeenResetKey(resetKey);
+    if (openFilter !== null) setOpenFilter(null);
+    if (typeSearch !== "") setTypeSearch("");
+    if (
+      referenceState.draft !== "" ||
+      referenceState.applied !== "" ||
+      referenceState.error !== ""
+    ) {
+      dispatchReference({ type: "reset", applied: "" });
+      setSeenReference("");
+    }
+  }
+  const commitReference = () => {
+    const next = referenceField(referenceState, { type: "commit" });
+    dispatchReference({ type: "commit" });
+    setSeenReference(next.applied);
+    if (next.applied !== filters.reference)
+      onChange({ reference: next.applied });
+    return next;
+  };
+  const resetReference = () => {
+    dispatchReference({ type: "reset", applied: "" });
+    setSeenReference("");
+  };
   const dayText = (day: string) =>
     region ? formatWorkspaceDate(day, region) : day;
-  const chips: FilterChip[] = [];
-  if (filters.type)
-    chips.push({
-      key: "type",
-      label: "Event type",
-      value:
-        filters.type === "other"
-          ? filters.exactType.trim() || "Other event type"
-          : (eventLabels[filters.type] ?? filters.type),
-      onRemove: () => onChange({ type: "", exactType: "" }),
-    });
-  if (filters.person)
-    chips.push({
-      key: "person",
-      label: "Person",
-      value: selectedPersonOption?.label ?? "Unknown person",
-      onRemove: () => onChange({ person: "" }),
-    });
-  if (filters.from)
-    chips.push({
-      key: "from",
-      label: "From",
-      value: dayText(filters.from),
-      onRemove: () => onChange({ from: "" }),
-    });
-  if (filters.through)
-    chips.push({
-      key: "through",
-      label: "Through",
-      value: dayText(filters.through),
-      onRemove: () => onChange({ through: "" }),
-    });
-  if (filters.reference)
-    chips.push({
-      key: "reference",
-      label: "Error code",
-      value: filters.reference,
-      onRemove: () => onChange({ reference: "" }),
-    });
+  const dateActive = Boolean(filters.from || filters.through);
+  const dateSummary =
+    filters.from && filters.through
+      ? `${dayText(filters.from)} – ${dayText(filters.through)}`
+      : filters.from
+        ? `From ${dayText(filters.from)}`
+        : filters.through
+          ? `Through ${dayText(filters.through)}`
+          : "Any";
+  const typeSummary = !filters.type
+    ? "All"
+    : filters.type === "other"
+      ? filters.exactType.trim() || "Other event type"
+      : (eventLabels[filters.type] ?? filters.type);
+  const isActive = (key: SecurityEventFilterKey) => {
+    switch (key) {
+      case "outcome":
+        return Boolean(filters.outcome);
+      case "type":
+        return Boolean(filters.type);
+      case "person":
+        return Boolean(filters.person);
+      case "date":
+        return dateActive;
+      case "reference":
+        return Boolean(filters.reference) || Boolean(referenceState.error);
+    }
+  };
+  const summaryFor = (key: SecurityEventFilterKey) => {
+    switch (key) {
+      case "outcome":
+        return filters.outcome ? outcomes[filters.outcome].label : "All";
+      case "type":
+        return typeSummary;
+      case "person":
+        return filters.person
+          ? (selectedPersonOption?.label ?? "Unknown person")
+          : "Any";
+      case "date":
+        return dateSummary;
+      case "reference":
+        return referenceState.error
+          ? referenceState.draft.trim() || "Any"
+          : filters.reference || "Any";
+    }
+  };
+  const clearPatch = (
+    key: SecurityEventFilterKey,
+  ): Partial<SecurityEventFilters> => {
+    switch (key) {
+      case "outcome":
+        return { outcome: "" };
+      case "type":
+        return { type: "", exactType: "" };
+      case "person":
+        return { person: "" };
+      case "date":
+        return { from: "", through: "" };
+      case "reference":
+        return { reference: "" };
+    }
+  };
+  const closeTypeSearch = () => setTypeSearch("");
+  const removeFilter = (key: SecurityEventFilterKey) => {
+    setOpenFilter(null);
+    if (key === "type") closeTypeSearch();
+    if (key === "person") people.onSearchChange("");
+    if (key === "reference") resetReference();
+    onChange(clearPatch(key));
+  };
+  const pinnedKeys: readonly SecurityEventFilterKey[] = [
+    "outcome",
+    "type",
+    "person",
+  ];
+  const extraKeys: readonly SecurityEventFilterKey[] = ["date", "reference"];
+  const firstInactivePinned = pinnedKeys.find((key) => !isActive(key)) ?? null;
+  const visiblePinnedKeys = wide
+    ? pinnedKeys
+    : pinnedKeys.filter(
+        (key) =>
+          isActive(key) || key === firstInactivePinned || openFilter === key,
+      );
+  const overflowPinnedKeys = wide
+    ? []
+    : pinnedKeys.filter(
+        (key) =>
+          !isActive(key) && key !== firstInactivePinned && openFilter !== key,
+      );
+  const visibleExtraKeys = extraKeys.filter(
+    (key) => isActive(key) || openFilter === key,
+  );
+  const addItems: FilterBarAddItem[] = [
+    ...overflowPinnedKeys.map((key) => ({
+      key: `overflow-${key}`,
+      label: filterLabels[key],
+      onSelect: () => {
+        if (key === "type") closeTypeSearch();
+        if (key === "person") onPersonOpen();
+        setOpenFilter(key);
+      },
+    })),
+    ...extraKeys
+      .filter((key) => !isActive(key))
+      .map((key) => ({
+        key,
+        label: filterLabels[key],
+        onSelect: () => setOpenFilter(key),
+      })),
+  ];
+  const clearableCount =
+    (filters.outcome ? 1 : 0) +
+    (filters.type ? 1 : 0) +
+    (filters.person ? 1 : 0) +
+    (dateActive ? 1 : 0) +
+    (isActive("reference") ? 1 : 0) +
+    (filters.search.trim() ? 1 : 0);
+  const typeNeedle = typeSearch.trim().toLowerCase();
+  const filteredTypeOptions = typeOptions.filter(
+    (option) => !typeNeedle || option.label.toLowerCase().includes(typeNeedle),
+  );
+  const personChoices: ChoiceFilterOption[] = [
+    ...personOptions
+      .filter((option) => option.value !== "")
+      .map((option) => ({ id: option.value, label: option.label })),
+    ...(filters.person &&
+    selectedPersonOption &&
+    !personOptions.some((option) => option.value === filters.person)
+      ? [{ id: selectedPersonOption.value, label: selectedPersonOption.label }]
+      : []),
+  ];
+  const renderBody = (key: SecurityEventFilterKey) => {
+    switch (key) {
+      case "outcome":
+        return (
+          <ChoiceFilterList
+            idPrefix="events-outcome"
+            mode="single"
+            availableHeight
+            ariaLabel="Outcome"
+            selectedIds={[filters.outcome || "all"]}
+            options={outcomeOptions.map((option) => ({
+              id: option.id,
+              label: option.label,
+              disabled: pending,
+            }))}
+            onSelect={(optionId) => {
+              if (pending) return;
+              onChange({
+                outcome:
+                  optionId === "all"
+                    ? ""
+                    : (optionId as AccessSecurityEventOutcome),
+              });
+            }}
+          />
+        );
+      case "type":
+        return (
+          <div className="flex flex-col gap-2">
+            <Field>
+              <FieldLabel htmlFor={`${id}-type-search`}>
+                Search event type
+              </FieldLabel>
+              <Input
+                id={`${id}-type-search`}
+                type="search"
+                value={typeSearch}
+                disabled={pending}
+                placeholder="Search event types"
+                onChange={(event) => setTypeSearch(event.target.value)}
+              />
+            </Field>
+            <ChoiceFilterList
+              idPrefix="events-type"
+              mode="single"
+              ariaLabel="Event type"
+              selectedIds={[filters.type]}
+              options={filteredTypeOptions.map((option) => ({
+                id: option.value,
+                label: option.label,
+                disabled: pending,
+              }))}
+              emptyText="No event type matches."
+              onSelect={(optionId) => {
+                if (pending) return;
+                onChange({ type: optionId });
+              }}
+            />
+            {filters.type === "other" ? (
+              <Field invalid={Boolean(errors.type)}>
+                <FieldLabel htmlFor={`${id}-exact-type`}>
+                  Exact event type
+                </FieldLabel>
+                <Input
+                  id={`${id}-exact-type`}
+                  value={filters.exactType}
+                  maxLength={100}
+                  disabled={pending}
+                  aria-invalid={Boolean(errors.type)}
+                  aria-describedby={
+                    errors.type ? `${id}-type-error` : undefined
+                  }
+                  onChange={(event) =>
+                    onChange({ exactType: event.target.value })
+                  }
+                />
+                {errors.type ? (
+                  <FieldError id={`${id}-type-error`}>{errors.type}</FieldError>
+                ) : null}
+              </Field>
+            ) : null}
+          </div>
+        );
+      case "person":
+        return (
+          <div className="grid min-w-0 gap-2">
+            {/* Person is the searchable directory (Phase 8). A person outside
+                it is filtered from an event's details, which hold the id. */}
+            <SearchableFilterList
+              idPrefix="events-person"
+              searchLabel="Search person"
+              searchValue={people.search}
+              onSearchChange={(value) => {
+                if (!pending && !denied) people.onSearchChange(value);
+              }}
+              searchPlaceholder="Search people"
+              pinnedOptions={[
+                { id: "", label: "All people", disabled: pending || denied },
+              ]}
+              options={personChoices.map((option) => ({
+                ...option,
+                disabled: pending || denied,
+              }))}
+              selectedIds={[filters.person]}
+              mode="single"
+              loading={people.loading}
+              loadingText="Loading people…"
+              errorText={people.error || undefined}
+              errorReference={people.reference}
+              onRetry={() => void people.retry()}
+              retryLabel="Try again"
+              emptyText="No one matches."
+              onSelect={(optionId) => {
+                if (pending || denied) return;
+                onChange({ person: optionId });
+              }}
+              footer={
+                people.hasMore ? (
+                  <div className="px-2 py-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={
+                        pending ||
+                        denied ||
+                        people.loading ||
+                        people.loadingMore
+                      }
+                      onClick={() => void people.loadMore()}
+                    >
+                      {people.loadingMore ? "Loading more…" : "Load more"}
+                    </Button>
+                  </div>
+                ) : null
+              }
+            />
+          </div>
+        );
+      case "date":
+        return (
+          <DateRangeFilterBody
+            idPrefix={`${id}-date`}
+            fromLabel="From"
+            toLabel="Through"
+            from={filters.from}
+            to={filters.through}
+            onChange={({ from, to }) => onChange({ from, through: to })}
+            error={errors.day || undefined}
+            disabled={pending}
+          />
+        );
+      case "reference":
+        return (
+          <Field className={filterRowClassName}>
+            <FieldLabel
+              htmlFor={`${id}-reference`}
+              className="md:text-muted-foreground"
+            >
+              Error code
+            </FieldLabel>
+            <div className="min-w-0">
+              <Input
+                id={`${id}-reference`}
+                value={referenceState.draft}
+                placeholder="4f9c2e1a"
+                maxLength={36}
+                autoComplete="off"
+                spellCheck={false}
+                className="font-mono"
+                disabled={pending}
+                aria-invalid={Boolean(referenceState.error) || undefined}
+                aria-describedby={
+                  referenceState.error ? `${id}-reference-error` : undefined
+                }
+                onChange={(event) =>
+                  dispatchReference({
+                    type: "type",
+                    value: event.target.value,
+                  })
+                }
+                onBlur={commitReference}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  commitReference();
+                }}
+              />
+              {referenceState.error ? (
+                <FieldError id={`${id}-reference-error`}>
+                  {referenceState.error}
+                </FieldError>
+              ) : null}
+            </div>
+          </Field>
+        );
+    }
+  };
+  const renderChip = (key: SecurityEventFilterKey) => {
+    const active = isActive(key);
+    const error =
+      key === "type"
+        ? Boolean(errors.type)
+        : key === "date"
+          ? Boolean(errors.day)
+          : key === "reference"
+            ? Boolean(referenceState.error)
+            : false;
+    return (
+      <FilterChip
+        key={key}
+        label={filterLabels[key]}
+        summary={summaryFor(key)}
+        active={active}
+        error={error}
+        open={openFilter === key}
+        disabled={pending}
+        onOpenChange={(open, details) => {
+          if (key === "reference") {
+            if (open) {
+              setOpenFilter("reference");
+              return;
+            }
+            if (details?.reason === "escape-key") {
+              const next = referenceField(referenceState, { type: "commit" });
+              if (next.error) {
+                resetReference();
+                setOpenFilter(null);
+                return;
+              }
+            }
+            const next = commitReference();
+            if (next.error) return;
+            setOpenFilter(null);
+            return;
+          }
+          if (open && key === "person") onPersonOpen();
+          setOpenFilter(open ? key : null);
+          if (!open) {
+            if (key === "type") closeTypeSearch();
+            if (key === "person") people.onSearchChange("");
+          }
+        }}
+        onRemove={active ? () => removeFilter(key) : undefined}
+      >
+        {renderBody(key)}
+      </FilterChip>
+    );
+  };
 
   return (
-    <ListToolbar
-      searchLabel="Search security events"
-      placeholder="Search recorded events"
-      searchMaxLength={200}
-      query={filters.search}
-      onQueryChange={(search) => onChange({ search })}
-      sortLabel="Sort security events"
-      sort={filters.sort}
-      sortOptions={securityEventSorts}
-      onSortChange={(sort) => onChange({ sort })}
-      chips={chips}
-      onClearFilters={onClearFilters}
-      filtersDisabled={pending}
-      sortInFiltersBelowMd
-      quickFilters={
-        <ToggleGroup
-          aria-label="Outcome"
-          variant="segmented"
-          multiple={false}
-          value={[filters.outcome || "all"]}
-          disabled={pending}
-          className="w-full max-w-full flex-nowrap overflow-x-auto overflow-y-hidden max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] max-md:pr-8 md:w-fit [&>*]:shrink-0"
-          onValueChange={(selection) => {
-            const next = outcomeOptions.find(
-              (option) => option.value === selection[0],
-            );
-            if (next)
-              onChange({ outcome: next.value === "all" ? "" : next.value });
-          }}
-        >
-          {outcomeOptions.map((option) => (
-            <ToggleGroupItem
-              key={option.value}
-              value={option.value}
-              className="min-w-11 flex-none px-2 text-sm whitespace-nowrap xl:min-w-0"
-            >
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+    <FilterBar
+      label="Search security events controls"
+      search={{
+        id: searchId,
+        label: "Search security events",
+        placeholder: "Search recorded events",
+        maxLength: 200,
+        value: filters.search,
+        onChange: (search) => onChange({ search }),
+      }}
+      addFilter={
+        addItems.length > 0
+          ? { items: addItems, ariaLabel: "Add filter", disabled: pending }
+          : null
       }
+      onClearAll={
+        clearableCount > 1
+          ? () => {
+              setOpenFilter(null);
+              closeTypeSearch();
+              people.onSearchChange("");
+              resetReference();
+              onChange({
+                search: "",
+                type: "",
+                exactType: "",
+                outcome: "",
+                person: "",
+                from: "",
+                through: "",
+                reference: "",
+              });
+            }
+          : null
+      }
+      clearAllDisabled={pending}
+      sort={{
+        value: filters.sort,
+        label: "Sort",
+        ariaLabel: "Sort security events",
+        options: securityEventSorts,
+        onChange: (sort) => onChange({ sort }),
+        disabled: pending,
+      }}
       actions={
         <Button
           type="button"
@@ -219,118 +612,8 @@ export function SecurityEventsToolbar({
         </Button>
       }
     >
-      <FilterRow>
-        <SearchSelect
-          id={`${id}-type`}
-          label="Event type"
-          popupClassName="slim-ui"
-          value={filters.type}
-          options={typeOptions}
-          placeholder="All event types"
-          emptyMessage="No event type matches."
-          disabled={pending}
-          onValueChange={(type) => onChange({ type })}
-        />
-      </FilterRow>
-      {filters.type === "other" ? (
-        <Field className={filterRowClassName}>
-          <FieldLabel
-            htmlFor={`${id}-exact-type`}
-            className="md:text-muted-foreground"
-          >
-            Exact event type
-          </FieldLabel>
-          <div className="min-w-0">
-            <Input
-              id={`${id}-exact-type`}
-              value={filters.exactType}
-              maxLength={100}
-              aria-invalid={Boolean(errors.type)}
-              aria-describedby={errors.type ? `${id}-type-error` : undefined}
-              onChange={(event) => onChange({ exactType: event.target.value })}
-            />
-            {errors.type ? (
-              <FieldError id={`${id}-type-error`}>{errors.type}</FieldError>
-            ) : null}
-          </div>
-        </Field>
-      ) : null}
-      <div className="grid min-w-0 gap-1" onFocusCapture={onDirectoryRequested}>
-        {/* Person is the searchable directory (Phase 8). A person outside
-            it is filtered from an event's details, which hold the id. */}
-        <FilterRow>
-          <SearchSelect
-            label="Person"
-            popupClassName="slim-ui"
-            value={filters.person}
-            options={personOptions}
-            onValueChange={(person) => onChange({ person })}
-            search={people.search}
-            onSearchChange={people.onSearchChange}
-            selectedOption={selectedPersonOption}
-            loading={people.loading}
-            error={people.error}
-            onRetry={people.retry}
-            hasMore={people.hasMore}
-            onLoadMore={() => void people.loadMore()}
-            loadingMore={people.loadingMore}
-            disabled={pending || denied}
-            placeholder="All people"
-            emptyMessage={
-              people.loading ? "Loading people…" : "No one matches."
-            }
-          />
-        </FilterRow>
-        {people.error && directoryRequested ? (
-          <ReadError
-            message="The person list could not load. Try again."
-            reference={people.reference}
-            onRetry={people.retry}
-          />
-        ) : null}
-      </div>
-      <Field className={filterRowClassName}>
-        <FieldLabel htmlFor={`${id}-from`} className="md:text-muted-foreground">
-          From
-        </FieldLabel>
-        <Input
-          id={`${id}-from`}
-          type="date"
-          value={filters.from}
-          disabled={pending}
-          aria-invalid={Boolean(errors.day) || undefined}
-          aria-describedby={errors.day ? `${id}-day-error` : undefined}
-          onChange={(event) => onChange({ from: event.target.value })}
-        />
-      </Field>
-      <Field className={filterRowClassName}>
-        <FieldLabel
-          htmlFor={`${id}-through`}
-          className="md:text-muted-foreground"
-        >
-          Through
-        </FieldLabel>
-        <Input
-          id={`${id}-through`}
-          type="date"
-          value={filters.through}
-          disabled={pending}
-          aria-invalid={Boolean(errors.day) || undefined}
-          aria-describedby={errors.day ? `${id}-day-error` : undefined}
-          onChange={(event) => onChange({ through: event.target.value })}
-        />
-      </Field>
-      {errors.day ? (
-        <FieldErrorText id={`${id}-day-error`} className="md:ml-[6.75rem]">
-          {errors.day}
-        </FieldErrorText>
-      ) : null}
-      <ReferenceFilter
-        id={id}
-        applied={filters.reference}
-        onApply={(reference) => onChange({ reference })}
-        disabled={pending}
-      />
-    </ListToolbar>
+      {visiblePinnedKeys.map(renderChip)}
+      {visibleExtraKeys.map(renderChip)}
+    </FilterBar>
   );
 }

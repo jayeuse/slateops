@@ -84,10 +84,13 @@ export function usePeopleSearch({
   source = "users",
   selectedIds = [],
   enabled = true,
+  listEnabled = true,
 }: {
   source?: AccessPeopleSource;
   selectedIds?: readonly string[];
   enabled?: boolean;
+  /** Keep the searchable list read idle until its picker opens. */
+  listEnabled?: boolean;
 } = {}) {
   const client = useQueryClient();
   const [search, setSearch] = useState("");
@@ -121,7 +124,7 @@ export function usePeopleSearch({
   });
   const query = useQuery({
     ...options,
-    enabled,
+    enabled: enabled && listEnabled,
   });
   // A saved/current membership comparison can name two sets of100 people.
   // Each existing selected-ID request remains inside the D22 limit; no search
