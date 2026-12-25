@@ -312,110 +312,233 @@ test("an older sign-in shows its day above its time and keeps the row height", a
   }
 });
 
-test("Recent sign-ins show the rows that fit and page by time through every sign-in once", async ({
+test("N19-AC8: Recent sign-ins append older rows on scroll via occurred_before with no Newer/Older", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const api = await mockAccessApi(page);
-  // 40 sign-ins a minute apart, each from its own address; every fifth is a
+  // 30 sign-ins a minute apart, each from its own address; every fifth is a
   // lockout, so lockouts sit between sign-ins; one is Ben's.
-  api.securityEvents = Array.from({ length: 40 }, (_, index) =>
+  api.securityEvents = Array.from({ length: 30 }, (_, index) =>
     signInEvent(100 + index, -(index + 1) * MINUTE, {
       metadata: { ip_address: `198.51.100.${index + 1}` },
       ...(index % 5 === 4
         ? { event_type: "identity.lockout", outcome: "denied" as const }
         : {}),
-      ...(index === 20 ? { actor_id: ids.ben, subject_id: ids.ben } : {}),
+      ...(index === 22 ? { actor_id: ids.ben, subject_id: ids.ben } : {}),
     }),
   );
   const addresses = api.securityEvents.map(
     (event) => event.metadata.ip_address,
   );
-  const eventReads = () =>
-    api.calls.filter(
-      (call) => call.method === "GET" && call.path === "/api/security-events",
-    ).length;
+  const beforeReads: string[] = [];
+  api.on("GET", "/api/security-events", (route) => {
+    const before = new URL(route.request().url()).searchParams.get(
+      "occurred_before",
+    );
+    if (before) beforeReads.push(before);
+    return "next";
+  });
   await page.goto("/access?view=overview");
   const feed = block(page, "Recent sign-ins");
   const rows = feed
     .getByRole("list", { name: "Sign-ins", exact: true })
     .getByRole("listitem");
-  const shown = async () => rows.allTextContents();
-  const addressOf = (text: string) => text.match(/198\.51\.100\.\d+/)?.[0];
-  const older = feed.getByRole("button", {
-    name: "Older sign-ins",
-    exact: true,
-  });
-  const newer = feed.getByRole("button", {
-    name: "Newer sign-ins",
-    exact: true,
-  });
+  await expect(rows).toHaveCount(20);
   await expect(rows.first()).toContainText(/198\.51\.100\.1(?!\d)/);
-
-  // Exactly the rows that fit: the body does not scroll, and no other row
-  // would fit below the last one.
-  const fit = await feed.locator("[data-overview-body]").evaluate((body) => {
-    const list = body.querySelector("ul");
-    return {
-      scrolls: body.scrollHeight > body.clientHeight + 1,
-      roomLeft: body.clientHeight - (list?.offsetHeight ?? 0),
-    };
-  });
-  expect(fit.scrolls).toBe(false);
-  expect(fit.roomLeft).toBeGreaterThanOrEqual(0);
-  expect(fit.roomLeft).toBeLessThan(40);
-
-  // The range names the times of the oldest and the newest row shown.
-  const times = await rows.locator("time").allTextContents();
-  await expect(feed.getByText(`${times.at(-1)} – ${times[0]}`)).toBeVisible();
-  await expect(newer).toHaveAttribute("aria-disabled", "true");
-  await expect(newer).toHaveAccessibleDescription(
-    "These are the newest sign-ins.",
+  await expect(feed.getByRole("button", { name: /Newer|Older/ })).toHaveCount(
+    0,
   );
-
-  // Older until the end: each turn reads the two event lists once.
-  const pages = [await shown()];
-  for (let turn = 0; turn < addresses.length; turn += 1) {
-    if ((await older.getAttribute("aria-disabled")) === "true") break;
-    const reads = eventReads();
-    const previous = pages.at(-1);
-    await older.click();
-    await expect.poll(shown).not.toEqual(previous);
-    // Focus stays on the button, also when it reaches the end.
-    await expect(older).toBeFocused();
-    pages.push(await shown());
-    expect(eventReads() - reads).toBe(2);
-  }
-  expect(pages.length).toBeGreaterThanOrEqual(3);
-  expect(pages.flat().map(addressOf)).toEqual(addresses);
-  for (const rowsOfPage of pages.slice(0, -1))
-    expect(rowsOfPage).toHaveLength(pages[0].length);
+  const body = feed.locator("[data-overview-body]");
+  expect(
+    await body.evaluate((el) => getComputedStyle(el).overscrollBehavior),
+  ).toBe("auto");
+  await body.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(rows).toHaveCount(30);
+  expect(beforeReads.length).toBeGreaterThanOrEqual(2);
+  const shown = await rows.allTextContents();
+  expect(shown.map((text) => text.match(/198\.51\.100\.\d+/)?.[0])).toEqual(
+    addresses,
+  );
   // Ben's name arrives with his page, never "Former member".
-  expect(pages.flat().filter((text) => text.includes("Ben Cruz"))).toEqual([
-    expect.stringContaining("198.51.100.21"),
+  expect(shown.filter((text) => text.includes("Ben Cruz"))).toEqual([
+    expect.stringContaining("198.51.100.23"),
   ]);
-  await expect(older).toHaveAccessibleDescription("No older sign-ins.");
+  await expect(feed.getByText("End of list", { exact: true })).toBeVisible();
+  // Footer shows the visible date range on the left (not an empty bar).
+  const footer = feed.locator('[data-slot="infinite-list-footer"]');
+  const footerText = (await footer.innerText()).trim();
+  expect(footerText.length).toBeGreaterThan(0);
+  expect(footerText).toContain("–");
+});
 
-  // Newer returns the same pages in reverse, with no new event reads beyond
-  // the two lists per turn.
-  const back = [pages.at(-1)];
-  while ((await newer.getAttribute("aria-disabled")) !== "true") {
-    const reads = eventReads();
-    const previous = back.at(-1);
-    await newer.click();
-    await expect.poll(shown).not.toEqual(previous);
-    await expect(newer).toBeFocused();
-    back.push(await shown());
-    expect(eventReads() - reads).toBe(2);
-    if (back.length > pages.length) break;
-  }
-  expect(back.reverse()).toEqual(pages);
+test("Recent sign-ins abort held continuation reads when leaving Overview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await mockAccessApi(page);
+  api.securityEvents = Array.from({ length: 30 }, (_, index) =>
+    signInEvent(300 + index, -(index + 1) * MINUTE, {
+      metadata: { ip_address: `198.51.100.${index + 1}` },
+    }),
+  );
+  let aborted = false;
+  const held = heldResponse();
+  page.on("requestfailed", (request) => {
+    if (request.url().includes("occurred_before=")) aborted = true;
+  });
+  api.on("GET", "/api/security-events", async (route) => {
+    if (new URL(route.request().url()).searchParams.get("occurred_before")) {
+      await held.released;
+      await route.abort().catch(() => {});
+      return;
+    }
+    return "next" as const;
+  });
+  await page.goto("/access?view=overview");
+  const feed = block(page, "Recent sign-ins");
+  await expect(
+    feed
+      .getByRole("list", { name: "Sign-ins", exact: true })
+      .getByRole("listitem"),
+  ).toHaveCount(20);
+  const continuation = page.waitForRequest((req) =>
+    req.url().includes("occurred_before="),
+  );
+  await feed.locator("[data-overview-body]").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await continuation;
+  await page.getByRole("link", { name: "Groups", exact: true }).click();
+  await expect.poll(() => aborted).toBe(true);
+  held.release();
+});
 
-  // A taller window fits more rows, with no new read.
-  const reads = eventReads();
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await expect.poll(() => rows.count()).toBeGreaterThan(pages[0].length);
-  expect(eventReads()).toBe(reads);
+test("a refused Security events page also drops the sign-ins the Overview held", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await mockAccessApi(page);
+  api.securityEvents = Array.from({ length: 5 }, (_, index) =>
+    signInEvent(700 + index, -(index + 1) * MINUTE, {
+      metadata: { ip_address: `198.51.100.${index + 1}` },
+    }),
+  );
+  await page.goto("/access?view=overview");
+  const signIns = block(page, "Recent sign-ins").getByRole("list", {
+    name: "Sign-ins",
+    exact: true,
+  });
+  await expect(signIns.getByRole("listitem")).toHaveCount(5);
+  const held = heldResponse();
+  let returning = false;
+  api.on("GET", "/api/security-events", async (route) => {
+    if (returning) await held.released;
+    return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+  });
+  await block(page, "Recent sign-ins")
+    .getByRole("link", { name: /security events/i })
+    .click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Only administrators" }),
+  ).toBeVisible();
+  returning = true;
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Overview" }),
+  ).toBeVisible();
+  await expect(signIns).toHaveCount(0);
+  await expect(page.getByText("198.51.100.1")).toHaveCount(0);
+  held.release();
+  await expect(signIns).toHaveCount(0);
+});
+
+test("below 1280px Recent sign-ins loads only via Load more so Access by department stays reachable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await mockAccessApi(page);
+  api.securityEvents = Array.from({ length: 40 }, (_, index) =>
+    signInEvent(400 + index, -(index + 1) * MINUTE, {
+      metadata: { ip_address: `198.51.100.${index + 1}` },
+    }),
+  );
+  let cursorReads = 0;
+  api.on("GET", "/api/security-events", (route) => {
+    if (new URL(route.request().url()).searchParams.get("occurred_before"))
+      cursorReads += 1;
+    return "next";
+  });
+  await page.goto("/access?view=overview");
+  const feed = block(page, "Recent sign-ins");
+  const rows = feed
+    .getByRole("list", { name: "Sign-ins", exact: true })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(20);
+  await page.locator(".access-ui").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(
+    page.getByRole("heading", { name: "Access by department", exact: true }),
+  ).toBeVisible();
+  await expect(rows).toHaveCount(20);
+  expect(cursorReads).toBe(0);
+  const loadMore = feed.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(40);
+  expect(cursorReads).toBeGreaterThan(0);
+});
+
+test("Recent sign-ins clear rows on 404 without hiding other Overview blocks", async ({
+  page,
+}) => {
+  const api = await mockAccessApi(page);
+  api.securityEvents = Array.from({ length: 25 }, (_, index) =>
+    signInEvent(200 + index, -(index + 1) * MINUTE, {
+      metadata: { ip_address: `198.51.100.${index + 1}` },
+    }),
+  );
+  let gone = false;
+  api.on("GET", "/api/security-events", (route) => {
+    if (gone)
+      return route.fulfill({ status: 404, json: { detail: "Not found" } });
+    return "next";
+  });
+  await page.goto("/access?view=overview");
+  const feed = block(page, "Recent sign-ins");
+  await expect(
+    feed
+      .getByRole("list", { name: "Sign-ins", exact: true })
+      .getByRole("listitem"),
+  ).toHaveCount(20);
+  gone = true;
+  await feed.locator("[data-overview-body]").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(
+    feed.getByText("Sign-ins are not available.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    feed.getByRole("list", { name: "Sign-ins", exact: true }),
+  ).toHaveCount(0);
+  await expect(attention(page).getByRole("listitem").first()).toBeVisible();
+  // Revisiting through the sidebar keeps the refusal recorded (no stale cache restore).
+  await page.getByRole("link", { name: "Groups", exact: true }).click();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(
+    block(page, "Recent sign-ins").getByText("Sign-ins are not available.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    block(page, "Recent sign-ins").getByRole("list", {
+      name: "Sign-ins",
+      exact: true,
+    }),
+  ).toHaveCount(0);
 });
 
 test("Needs attention fades its lower edge while more items wait below and keeps two department rows", async ({
@@ -651,9 +774,7 @@ test("Needs attention lists only counts above zero, names the rest, and each ver
   await expect(activeChip(page, "Show: Without access")).toBeVisible();
   // The header counts every group; the table footer counts the filter.
   await expect(page.getByText("3 groups", { exact: true })).toBeVisible();
-  await expect(
-    page.getByText("Showing 1–1 of 1", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("1 group", { exact: true })).toBeVisible();
   await activeChip(page, "Remove filter: Show").click();
   await expect(page).not.toHaveURL(/filter=/);
   await expect(groups.getByRole("row")).toHaveCount(4);

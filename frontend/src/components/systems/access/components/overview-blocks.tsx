@@ -1,18 +1,10 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { type CSSProperties, type ReactNode, type Ref } from "react";
 import type { Route } from "next";
 import {
   ArrowRight,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Clock3,
   KeyRound,
   Mail,
@@ -27,8 +19,12 @@ import {
 import { PersonAvatar } from "@/components/person-avatar";
 import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { Button } from "@/components/ui/button";
-import { DisabledReason } from "@/components/ui/disabled-reason";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+} from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
+import type { InfiniteListError } from "@/components/ui/use-infinite-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   SkeletonAvatar,
@@ -94,6 +90,7 @@ function Panel({
   end,
   foot,
   footClassName,
+  bodyClassName,
   area,
   bodyRef,
   more = false,
@@ -104,6 +101,7 @@ function Panel({
   end?: ReactNode;
   foot?: ReactNode;
   footClassName?: string;
+  bodyClassName?: string;
   area: "signins" | "attention" | "departments";
   bodyRef: Ref<HTMLDivElement>;
   more?: boolean;
@@ -129,7 +127,10 @@ function Panel({
         ref={bodyRef}
         data-overview-body
         data-scroll-more={more ? "" : undefined}
-        className="access-scroll-cue relative min-h-0 flex-1 overscroll-contain"
+        className={cn(
+          "access-scroll-cue relative min-h-0 flex-1 overscroll-contain",
+          bodyClassName,
+        )}
       >
         {children}
       </div>
@@ -582,34 +583,44 @@ const resultTone: Record<SignInResult, { dot: string; text: string }> = {
   locked: { dot: "bg-[var(--warn)]", text: "text-[var(--warn-text)]" },
 };
 
-/** The feed's pager: where it is, and what Newer and Older can do. */
-export type SignInPager = {
-  hasNewer: boolean;
-  hasOlder: boolean;
-  /** A page turn is reading its rows. */
-  turning: boolean;
-  onNewer: () => void;
-  onOlder: () => void;
+export type SignInFeedControls = {
+  hasMore: boolean;
+  loadingMore: boolean;
+  error: InfiniteListError | null;
+  loadedPages: number;
+  stalled: boolean;
+  showBackToTop: boolean;
+  denied: boolean;
+  sentinelRef: Ref<HTMLDivElement>;
+  loadMoreButtonRef: Ref<HTMLButtonElement>;
+  endContainerRef: Ref<HTMLDivElement>;
+  statusRef: Ref<HTMLDivElement>;
+  endRef: Ref<HTMLParagraphElement>;
+  retryTargetRef: Ref<HTMLDivElement>;
+  onLoadMore: () => void;
+  onRetry: () => void;
+  onRefresh: () => void;
+  onBackToTop: () => void;
 };
 
 export function RecentSignIns({
   state,
-  pager,
+  feed,
   bodyRef,
+  headingRef,
   rows,
 }: {
   state: BlockState<FeedRow[]>;
-  /** Null until the first page is read. */
-  pager: SignInPager | null;
-  /** The feed body, measured for the rows that fit. */
+  feed: SignInFeedControls;
+  /** The feed body, scrolled and observed for infinite loading. */
   bodyRef: Ref<HTMLDivElement>;
+  headingRef?: Ref<HTMLHeadingElement>;
   /** The rows a page shows, for the skeleton. */
   rows: number;
 }) {
-  const shown = state.status === "ready" ? state.data : [];
+  const shown = state.status === "ready" && !feed.denied ? state.data : [];
   const newest = shown[0];
   const oldest = shown.at(-1);
-  // The pager names days; a page of today names its times.
   const label = (row: FeedRow) => row.day ?? row.time;
   const range =
     newest && oldest
@@ -617,77 +628,28 @@ export function RecentSignIns({
         ? label(newest)
         : `${label(oldest)} – ${label(newest)}`
       : "";
-  // A turn in progress keeps both buttons as they are (the turn ignores a
-  // second press), so the pressed button is never replaced mid-turn.
-  const waiting =
-    state.status === "error"
-      ? "Sign-ins could not be loaded."
-      : !pager
-        ? "Loading sign-ins…"
-        : null;
-  const newerReason =
-    waiting ?? (pager?.hasNewer ? null : "These are the newest sign-ins.");
-  const olderReason =
-    waiting ?? (pager?.hasOlder ? null : "No older sign-ins.");
-  const newerButton = useRef<HTMLButtonElement>(null);
-  const olderButton = useRef<HTMLButtonElement>(null);
-  const pressed = useRef<"newer" | "older" | null>(null);
-  // A button that gains its end reason is drawn anew; after the turn,
-  // focus goes back to it unless the person moved focus elsewhere.
-  useEffect(() => {
-    if (!pressed.current || pager?.turning) return;
-    const button = (pressed.current === "newer" ? newerButton : olderButton)
-      .current;
-    if (!button?.isConnected) return;
-    pressed.current = null;
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    button.focus();
-  });
-  const pageButton = "gap-1 px-3 text-xs xl:px-2";
   return (
     <Panel
       id="overview-signins"
       area="signins"
       title="Recent sign-ins"
       bodyRef={bodyRef}
-      footClassName="flex-nowrap justify-between py-1 pr-2 pl-2"
+      bodyClassName="overscroll-auto"
+      footClassName="p-0 border-t-0"
       foot={
-        <>
-          <DisabledReason reason={newerReason}>
-            <Button
-              variant="ghost"
-              className={pageButton}
-              ref={newerButton}
-              aria-label="Newer sign-ins"
-              onClick={() => {
-                pressed.current = "newer";
-                pager?.onNewer();
-              }}
-            >
-              <ChevronLeft aria-hidden="true" />
-              Newer
-            </Button>
-          </DisabledReason>
-          <span className="min-w-0 truncate text-center tabular-nums">
-            {range}
-          </span>
-          <DisabledReason reason={olderReason}>
-            <Button
-              variant="ghost"
-              className={pageButton}
-              ref={olderButton}
-              aria-label="Older sign-ins"
-              onClick={() => {
-                pressed.current = "older";
-                pager?.onOlder();
-              }}
-            >
-              Older
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </DisabledReason>
-        </>
+        shown.length > 0 ? (
+          <div className="flex w-full min-w-0 flex-col">
+            <InfiniteListFooter
+              total={null}
+              label={range}
+              one="sign-in"
+              many="sign-ins"
+              showBackToTop={feed.showBackToTop}
+              onBackToTop={feed.onBackToTop}
+              className="rounded-b-[var(--radius-container)] px-4"
+            />
+          </div>
+        ) : undefined
       }
       end={
         <GuardedWorkspaceLink
@@ -699,7 +661,14 @@ export function RecentSignIns({
         </GuardedWorkspaceLink>
       }
     >
-      {state.status === "error" ? (
+      <span ref={headingRef} tabIndex={-1} className="sr-only outline-none">
+        Recent sign-ins list
+      </span>
+      {feed.denied ? (
+        <p className="text-muted-foreground p-4 text-sm">
+          Sign-ins are not available.
+        </p>
+      ) : state.status === "error" ? (
         <BlockError
           message="Sign-ins could not be loaded."
           retry={state.retry}
@@ -712,16 +681,31 @@ export function RecentSignIns({
           skeleton={<FeedSkeleton rows={rows} />}
         >
           {state.status === "ready" ? (
-            state.data.length ? (
-              <ul
-                aria-label="Sign-ins"
-                aria-busy={pager?.turning || undefined}
-                className="divide-y"
-              >
-                {state.data.map((row) => (
-                  <SignInLine key={row.id} row={row} />
-                ))}
-              </ul>
+            shown.length ? (
+              <>
+                <ul aria-label="Sign-ins" className="divide-y">
+                  {shown.map((row) => (
+                    <SignInLine key={row.id} row={row} />
+                  ))}
+                </ul>
+                <InfiniteListEnd
+                  hasMore={feed.hasMore}
+                  loadingMore={feed.loadingMore}
+                  error={feed.error}
+                  loadedPages={feed.loadedPages}
+                  itemCount={shown.length}
+                  stalled={feed.stalled}
+                  sentinelRef={feed.sentinelRef}
+                  loadMoreButtonRef={feed.loadMoreButtonRef}
+                  containerRef={feed.endContainerRef}
+                  statusRef={feed.statusRef}
+                  endRef={feed.endRef}
+                  retryTargetRef={feed.retryTargetRef}
+                  onLoadMore={feed.onLoadMore}
+                  onRetry={feed.onRetry}
+                  onRefresh={feed.onRefresh}
+                />
+              </>
             ) : (
               <p className="text-muted-foreground p-4 text-sm">
                 No sign-ins yet
@@ -737,7 +721,11 @@ export function RecentSignIns({
 function SignInLine({ row }: { row: FeedRow }) {
   const tone = resultTone[row.result];
   return (
-    <li className="grid min-h-13 grid-cols-[4.5rem_minmax(0,1fr)_6rem] items-center gap-3 px-4 text-sm sm:grid-cols-[4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_6rem] xl:min-h-10">
+    <li
+      data-signin-id={row.id}
+      tabIndex={-1}
+      className="focus-visible:outline-ring grid min-h-13 grid-cols-[4.5rem_minmax(0,1fr)_6rem] items-center gap-3 px-4 text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 sm:grid-cols-[4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_6rem] xl:min-h-10"
+    >
       {/* Older rows put the day above the time; the space between them
           keeps the words apart for assistive technology. */}
       <time

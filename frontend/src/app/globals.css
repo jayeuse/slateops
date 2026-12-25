@@ -1372,13 +1372,6 @@ html[data-density="spacious"]
     /* Keyboard focus scrolls a row clear of the fade. */
     scroll-padding-block-end: 1.5rem;
   }
-  /* The feed pages instead of scrolling: it shows the rows that fit. */
-  .access-ui
-    .access-overview
-    > [data-overview-area="signins"]
-    [data-overview-body] {
-    overflow-y: hidden;
-  }
 }
 /* A panel that scrolls shows it does (Phase 4b): while content waits
    below, its lower 24px fade to 20% (useScrollCue sets data-scroll-more),
