@@ -34,6 +34,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- The organization profile stays open at the top of Manage > Organization, and people who cannot edit it see one tidy card. (#212)
 - OpenComms lists use shorter rows, and message search keeps its filters together. (#210)
 - OpenComms threads, members, linked records and person cards are shorter and easier to scan. (#209)
 - OpenComms conversations have a shorter header, simpler messages and files, and a message box that grows as you type. (#208)
