@@ -12,6 +12,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
+- Right-click an event, an empty day or a post to open its menu, and undo an event that you archived. (#228)
 - Right-click a board card to open its menu, on Kanban and Gantt. (#225)
 - Right-click a record in OpenView to open its menu and change, filter, copy or delete it. (#223)
 - Right-click a sheet row, or use its ... button, to insert a row above or below, copy it, or delete it. (#219)
