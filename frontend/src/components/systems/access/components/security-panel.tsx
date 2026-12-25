@@ -3,13 +3,16 @@ import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { formatDateTime } from "../helpers/people";
 
 import { LogOut, Monitor, Smartphone, UsersRound } from "lucide-react";
-import { type MouseEvent } from "react";
+import { useId, useState, type MouseEvent } from "react";
 import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
-  ListToolbar,
-  FilterSelect,
-} from "../../shared/components/list-toolbar";
+  ChoiceFilterList,
+  FilterBar,
+  FilterChip,
+  useFilterBarWideScreen,
+  type FilterBarAddItem,
+} from "../../shared/components/filter-bar";
 import { SessionsTableSkeleton } from "./table-skeleton";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -82,6 +85,8 @@ function endSessionName(session: AccessAdminSession) {
   return `End session for ${session.person_name}, ${sessionDeviceWords(session)}`;
 }
 
+type SessionFilterKey = "status" | "device";
+
 export function SecurityPanel({
   sessions,
   request,
@@ -90,6 +95,9 @@ export function SecurityPanel({
   actions,
 }: SecurityPanelProps) {
   const region = useWorkspaceDisplayRegion();
+  const searchId = useId();
+  const [openFilter, setOpenFilter] = useState<SessionFilterKey | null>(null);
+  const wide = useFilterBarWideScreen();
   const response = sessions.status === "loading" ? undefined : sessions.page;
   // A row's End waits for a current list (the Four Moments Rule).
   const endReason =
@@ -123,37 +131,109 @@ export function SecurityPanel({
       (filtered ||
         page.total > page.items.filter((session) => session.current).length),
     );
-  const filterChips = [
-    ...(request.status === "all"
-      ? []
-      : [
-          {
-            key: "status",
-            label: "Status",
-            value:
-              SESSION_STATUS_OPTIONS.find(
-                (option) => option.value === request.status,
-              )?.label ?? request.status,
-            onRemove: () => changeRequest({ status: "all" }),
-          },
-        ]),
-    ...(request.device === "all"
-      ? []
-      : [
-          {
-            key: "device",
-            label: "Device",
-            value: request.device,
-            onRemove: () => changeRequest({ device: "all" }),
-          },
-        ]),
-  ];
   function changeRequest(change: Partial<AccessSessionsRequest>) {
     onRequestChange({ ...request, ...change, offset: 0 });
   }
   function clearFilters() {
     onRequestChange({ ...defaultAccessSessionsRequest, limit: request.limit });
   }
+  const statusActive = request.status !== "all";
+  const deviceActive = request.device !== "all";
+  const statusSummary = statusActive
+    ? (SESSION_STATUS_OPTIONS.find((option) => option.value === request.status)
+        ?.label ?? request.status)
+    : "Any";
+  const deviceSummary = deviceActive ? request.device : "Any";
+  const isActive = (key: SessionFilterKey) =>
+    key === "status" ? statusActive : deviceActive;
+  const firstInactivePinned =
+    (["status", "device"] as const).find((key) => !isActive(key)) ?? null;
+  const visibleFilters = wide
+    ? (["status", "device"] as const)
+    : (["status", "device"] as const).filter(
+        (key) =>
+          isActive(key) || key === firstInactivePinned || openFilter === key,
+      );
+  const overflowFilters = wide
+    ? []
+    : (["status", "device"] as const).filter(
+        (key) =>
+          !isActive(key) && key !== firstInactivePinned && openFilter !== key,
+      );
+  const addItems: FilterBarAddItem[] = overflowFilters.map((key) => ({
+    key,
+    label: key === "status" ? "Status" : "Device",
+    onSelect: () => setOpenFilter(key),
+  }));
+  const clearableCount =
+    (statusActive ? 1 : 0) +
+    (deviceActive ? 1 : 0) +
+    (request.search.trim() ? 1 : 0);
+  const renderFilter = (key: SessionFilterKey) => {
+    const active = isActive(key);
+    return (
+      <FilterChip
+        key={key}
+        label={key === "status" ? "Status" : "Device"}
+        summary={key === "status" ? statusSummary : deviceSummary}
+        active={active}
+        open={openFilter === key}
+        onOpenChange={(open) => setOpenFilter(open ? key : null)}
+        onRemove={
+          active
+            ? () => {
+                setOpenFilter(null);
+                changeRequest(
+                  key === "status" ? { status: "all" } : { device: "all" },
+                );
+              }
+            : undefined
+        }
+      >
+        {key === "status" ? (
+          <ChoiceFilterList
+            idPrefix="session-status"
+            mode="single"
+            availableHeight
+            ariaLabel="Status"
+            selectedIds={[request.status]}
+            options={SESSION_STATUS_OPTIONS.map((option) => ({
+              id: option.value,
+              label: option.label,
+            }))}
+            onSelect={(optionId) => {
+              const next = SESSION_STATUS_OPTIONS.find(
+                (option) => option.value === optionId,
+              );
+              if (next) changeRequest({ status: next.value });
+            }}
+          />
+        ) : (
+          <ChoiceFilterList
+            idPrefix="session-device"
+            mode="single"
+            availableHeight
+            ariaLabel="Device"
+            selectedIds={[request.device]}
+            options={[
+              { id: "all", label: "Any device" },
+              ...sessionDeviceSchema.options.map((device) => ({
+                id: device,
+                label: device,
+              })),
+            ]}
+            onSelect={(optionId) => {
+              const device = sessionDeviceSchema.options.find(
+                (option) => option === optionId,
+              );
+              if (optionId === "all") changeRequest({ device: "all" });
+              else if (device) changeRequest({ device });
+            }}
+          />
+        )}
+      </FilterChip>
+    );
+  };
   function refreshedAt(value: string) {
     return formatDateTime(value, region);
   }
@@ -280,49 +360,38 @@ export function SecurityPanel({
         </DisabledReason>
       </div>
 
-      <ListToolbar
-        searchLabel="Search sessions"
-        placeholder="Person, device or browser"
-        query={request.search}
-        onQueryChange={(value) => {
-          changeRequest({ search: value });
+      <FilterBar
+        label="Search sessions controls"
+        search={{
+          id: searchId,
+          label: "Search sessions",
+          placeholder: "Person, device or browser",
+          value: request.search,
+          onChange: (value) => changeRequest({ search: value }),
         }}
-        sortLabel="Sort sessions"
-        sortInFiltersBelowMd
-        sort={sort}
-        sortOptions={SESSION_SORT_OPTIONS}
-        onSortChange={(value) => {
-          changeRequest({
-            sort_by: value === "activity" ? "refreshed_at" : "person_name",
-            sort_order: value === "person-asc" ? "asc" : "desc",
-          });
+        addFilter={addItems.length > 0 ? { items: addItems } : null}
+        onClearAll={
+          clearableCount > 1
+            ? () => {
+                setOpenFilter(null);
+                changeRequest({ search: "", status: "all", device: "all" });
+              }
+            : null
+        }
+        sort={{
+          value: sort,
+          ariaLabel: "Sort sessions",
+          options: SESSION_SORT_OPTIONS,
+          onChange: (value) => {
+            changeRequest({
+              sort_by: value === "activity" ? "refreshed_at" : "person_name",
+              sort_order: value === "person-asc" ? "asc" : "desc",
+            });
+          },
         }}
-        chips={filterChips}
-        onClearFilters={() => changeRequest({ status: "all", device: "all" })}
       >
-        <FilterSelect
-          id="session-status-filter"
-          label="Status"
-          ariaLabel="Session status"
-          value={request.status}
-          options={SESSION_STATUS_OPTIONS}
-          onChange={(status) => changeRequest({ status })}
-        />
-        <FilterSelect
-          id="session-device-filter"
-          label="Device"
-          ariaLabel="Session device"
-          value={request.device}
-          options={[
-            { value: "all", label: "Any device" },
-            ...sessionDeviceSchema.options.map((device) => ({
-              value: device,
-              label: device,
-            })),
-          ]}
-          onChange={(device) => changeRequest({ device })}
-        />
-      </ListToolbar>
+        {visibleFilters.map(renderFilter)}
+      </FilterBar>
 
       {sessions.status === "error" ? (
         <ReadError

@@ -1,13 +1,14 @@
 import {
   authMeBody,
   expect,
+  expectNoHorizontalScroll,
   expectNoPageScroll,
   test,
+  type Locator,
   type Page,
 } from "./helpers/test";
 import { person } from "./helpers/access-api";
 import { profilePreferences } from "./helpers/profile-api";
-import { openFilters, enterDay } from "./helpers/filters";
 import { cutTexts, smallTargets, tableCardGaps } from "./helpers/layout";
 import { eventLabels } from "../../src/components/systems/access/helpers/security-event-sentences";
 import { deferredMfaResponse, mfaUserA, mfaUserB } from "./helpers/mfa";
@@ -34,27 +35,60 @@ async function openFeed(page: Page) {
   await expect(feed(page)).toBeVisible();
   await expect(eventRows(page).getByText(/sign-in was accepted/)).toBeVisible();
 }
-async function filters(page: Page) {
-  return openFilters(page, feed(page));
+function controls(page: Page) {
+  return feed(page).getByRole("region", {
+    name: "Search security events controls",
+    exact: true,
+  });
+}
+async function openEventChip(page: Page, label: string) {
+  const bar = controls(page);
+  await expect(bar).toBeVisible();
+  const dialog = page.getByRole("dialog", {
+    name: `${label} filter`,
+    exact: true,
+  });
+  if (!(await dialog.isVisible())) {
+    const chip = bar.getByRole("button", {
+      name: new RegExp(`^${label}:`),
+    });
+    if ((await chip.count()) > 0 && (await chip.first().isVisible()))
+      await chip.first().click();
+    else {
+      await bar.getByRole("button", { name: "Filter", exact: true }).click();
+      await page.getByRole("menuitem", { name: label, exact: true }).click();
+    }
+  }
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 /** Chooses an event type in the searchable Event type list (MD6). */
-async function chooseEventType(page: Page, type: string) {
-  await page
-    .getByRole("dialog", { name: "Filters", exact: true })
-    .getByRole("combobox", { name: "Event type", exact: true })
-    .click();
-  await page
-    .getByRole("option", {
+async function chooseEventType(page: Page, type: string, keepOpen = false) {
+  const dialog = await openEventChip(page, "Event type");
+  await dialog
+    .getByRole("radio", {
       name: type === "other" ? "Other event type" : eventLabels[type],
       exact: true,
     })
     .click();
+  if (!keepOpen) {
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+  return dialog;
 }
 async function chooseOutcome(page: Page, outcome: string) {
-  await feed(page)
-    .getByRole("group", { name: "Outcome", exact: true })
-    .getByRole("button", { name: outcome, exact: true })
-    .click();
+  const dialog = await openEventChip(page, "Outcome");
+  await dialog.getByRole("radio", { name: outcome, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+}
+async function enterDay(
+  dialog: Locator,
+  label: string,
+  day: string,
+): Promise<void> {
+  await dialog.getByLabel(label, { exact: true }).fill(day);
 }
 async function details(page: Page, event: string) {
   await feed(page)
@@ -81,30 +115,42 @@ test("Events person picker uses server search and keeps its selected label outsi
     }),
   );
   await openFeed(page);
-  const controls = await filters(page);
-  const picker = controls.getByLabel("Person", { exact: true });
-  await picker.click();
-  await page
-    .getByRole("dialog")
-    .getByRole("combobox", { name: "Search person", exact: true })
-    .fill("lookup-target");
+  const personDialog = await openEventChip(page, "Person");
+  // One click opens the chip with the search box and people list directly.
+  const search = personDialog.getByRole("searchbox", {
+    name: "Search person",
+    exact: true,
+  });
+  await expect(search).toBeVisible();
+  await expect(
+    personDialog.getByRole("radio", { name: "Mara", exact: true }),
+  ).toBeVisible();
+  await search.fill("lookup-target");
   await expect
     .poll(() => state.userQueries.at(-1)?.get("search"))
     .toBe("lookup-target");
-  await page
-    .getByRole("option", { name: "Server-selected person", exact: true })
+  await personDialog
+    .getByRole("radio", { name: "Server-selected person", exact: true })
     .click();
-  await expect(picker).toHaveText("Server-selected person");
-  await picker.click();
-  await page
-    .getByRole("dialog")
-    .getByRole("combobox", { name: "Search person", exact: true })
-    .fill("mara");
   await expect(
-    page.getByRole("option", { name: "Mara", exact: true }),
+    controls(page).getByRole("button", {
+      name: "Person: Server-selected person",
+      exact: true,
+    }),
   ).toBeVisible();
+  await search.fill("mara");
+  await expect(
+    personDialog.getByRole("radio", { name: "Mara", exact: true }),
+  ).toBeVisible();
+  await expect(
+    personDialog.getByRole("radio", {
+      name: "Server-selected person",
+      exact: true,
+    }),
+  ).toBeVisible();
+  // One Escape closes the person filter.
   await page.keyboard.press("Escape");
-  await expect(picker).toHaveText("Server-selected person");
+  await expect(personDialog).toBeHidden();
   expect(state.commands).toEqual([]);
   expect(
     state.userQueries.some((query) => Number(query.get("offset") ?? 0) > 0),
@@ -163,8 +209,8 @@ test("D7-C1: Events find an entry by the reference an error message shows", asyn
 }) => {
   const state = await mockSecurityEvents(page);
   await openFeed(page);
-  const controls = await filters(page);
-  const field = controls.getByLabel("Error code", { exact: true });
+  const referenceDialog = await openEventChip(page, "Error code");
+  const field = referenceDialog.getByLabel("Error code", { exact: true });
   await expect(field).toHaveAttribute("placeholder", "4f9c2e1a");
   // D13 item 3: typing shows no error and keeps the list; blur checks it,
   // and an invalid value is left out of the request (no 422).
@@ -173,7 +219,7 @@ test("D7-C1: Events find an entry by the reference an error message shows", asyn
   await expect(field).not.toHaveAttribute("aria-invalid");
   await field.blur();
   await expect(field).toHaveAttribute("aria-invalid", "true");
-  await expect(controls).toContainText(
+  await expect(referenceDialog).toContainText(
     "Enter the 8 characters of an error code, or its full ID.",
   );
   await expect(eventRows(page).getByText(/sign-in was accepted/)).toBeVisible();
@@ -187,9 +233,90 @@ test("D7-C1: Events find an entry by the reference an error message shows", asyn
     state.reads.slice(reads).map((query) => query.get("reference")),
   ).not.toContain("not-a-ref");
   await page.keyboard.press("Escape");
+  await expect(referenceDialog).toBeHidden();
   await expect(
-    page.getByRole("group", { name: "Active filters" }),
-  ).toContainText(`Error code: ${fullId.toLowerCase()}`);
+    controls(page).getByRole("button", {
+      name: `Error code: ${fullId.toLowerCase()}`,
+      exact: true,
+    }),
+  ).toHaveClass(/bg-action-tint/);
+});
+
+test("a wrong Error code stays open with its message and a valid one applies on clicking outside", async ({
+  page,
+}) => {
+  const state = await mockSecurityEvents(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  const dialog = await openEventChip(page, "Error code");
+  const field = dialog.getByLabel("Error code", { exact: true });
+  await field.fill("not-a-ref");
+  await page.getByRole("heading", { name: "Audit", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByText(
+      "Enter the 8 characters of an error code, or its full ID.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  const invalidChip = controls(page).getByRole("button", {
+    name: "Error code: not-a-ref",
+    exact: true,
+  });
+  await expect(invalidChip).toHaveClass(/border-destructive/);
+  expect(
+    state.reads.some((query) => query.get("reference") === "not-a-ref"),
+  ).toBe(false);
+  const fullId = "019A4C2E-7B1D-7C3E-9F00-4F9C2E1A0B2C";
+  await field.fill(fullId);
+  await page.getByRole("heading", { name: "Audit", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const chip = controls(page).getByRole("button", {
+    name: `Error code: ${fullId.toLowerCase()}`,
+    exact: true,
+  });
+  await expect(chip).toHaveClass(/bg-action-tint/);
+  await expect
+    .poll(() => state.reads.at(-1)?.get("reference"))
+    .toBe(fullId.toLowerCase());
+});
+
+test("Event type shows its error state for Other event type with an empty exact type", async ({
+  page,
+}) => {
+  await mockSecurityEvents(page);
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  const dialog = await openEventChip(page, "Event type");
+  await dialog
+    .getByRole("radio", { name: "Other event type", exact: true })
+    .click();
+  await expect(
+    dialog.getByText("Enter an exact event type.", { exact: true }),
+  ).toBeVisible();
+  const chip = controls(page).getByRole("button", {
+    name: "Event type: Other event type",
+    exact: true,
+  });
+  await expect(chip).toHaveClass(/border-destructive/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(chip).toHaveClass(/border-destructive/);
+  await chip.click();
+  const reopened = page.getByRole("dialog", {
+    name: "Event type filter",
+    exact: true,
+  });
+  await reopened
+    .getByLabel("Exact event type", { exact: true })
+    .fill("internal.controlled_check");
+  await expect(
+    controls(page).getByRole("button", {
+      name: "Event type: internal.controlled_check",
+      exact: true,
+    }),
+  ).not.toHaveClass(/border-destructive/);
 });
 
 test("security event personal display preserves UTC diagnostics and workspace filter bounds", async ({
@@ -217,10 +344,10 @@ test("security event personal display preserves UTC diagnostics and workspace fi
   await expect(dialog).toContainText("2026-09-30");
   await expect(dialog).toContainText("17:30");
   await page.keyboard.press("Escape");
-  const controls = await filters(page);
-  await expect(controls).toBeVisible();
-  await enterDay(page, "From", "2026-10-01");
-  await enterDay(page, "Through", "2026-10-01");
+  const dateDialog = await openEventChip(page, "Date");
+  await expect(dateDialog).toBeVisible();
+  await enterDay(dateDialog, "From", "2026-10-01");
+  await enterDay(dateDialog, "Through", "2026-10-01");
   await expect
     .poll(() => Object.fromEntries(state.reads.at(-1) ?? []))
     .toMatchObject({
@@ -241,26 +368,34 @@ test("Events filters serialize workspace-local day bounds and person values befo
   state.events = matchingPageEvents();
   await page.goto("/manage?view=audit&audit=security-events");
   await expect(eventRows(page)).toBeVisible();
-  const controls = await filters(page);
   // Event type is a searchable list (MD6), not a 37-option native select.
-  await controls
-    .getByRole("combobox", { name: "Event type", exact: true })
-    .click();
-  await page
-    .getByRole("combobox", { name: "Search event type", exact: true })
+  const eventTypeDialog = await openEventChip(page, "Event type");
+  await eventTypeDialog
+    .getByRole("searchbox", { name: "Search event type", exact: true })
     .fill("sign");
   await expect(
-    page.getByRole("option", { name: "Sign-in failure", exact: true }),
+    eventTypeDialog.getByRole("radio", {
+      name: "Sign-in failure",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
-    page.getByRole("option", { name: "Invitation", exact: true }),
+    eventTypeDialog.getByRole("radio", { name: "Invitation", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("option", { name: "Sign-in", exact: true }).click();
-  await controls.getByLabel("Person", { exact: true }).click();
-  await page.getByRole("option", { name: "Mara", exact: true }).click();
-  await enterDay(page, "From", "2026-10-06");
-  await enterDay(page, "Through", "2026-10-06");
+  await eventTypeDialog
+    .getByRole("radio", { name: "Sign-in", exact: true })
+    .click();
   await page.keyboard.press("Escape");
+  await expect(eventTypeDialog).toBeHidden();
+  const personDialog = await openEventChip(page, "Person");
+  await personDialog.getByRole("radio", { name: "Mara", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(personDialog).toBeHidden();
+  const dateDialog = await openEventChip(page, "Date");
+  await enterDay(dateDialog, "From", "2026-10-06");
+  await enterDay(dateDialog, "Through", "2026-10-06");
+  await page.keyboard.press("Escape");
+  await expect(dateDialog).toBeHidden();
   await chooseOutcome(page, "Success");
   await expect
     .poll(() => Object.fromEntries(state.reads.at(-1) ?? []))
@@ -298,19 +433,25 @@ test("Events filters serialize workspace-local day bounds and person values befo
     .getByRole("searchbox", { name: "Search security events", exact: true })
     .fill("identity");
   await expect.poll(() => state.reads.at(-1)?.get("search")).toBe("identity");
-  // Chips' Clear all clears the Filters; the search and outcome clear
-  // where they are set.
-  await feed(page)
-    .getByRole("group", { name: "Active filters" })
+  // Clear all clears the search and every chip filter; Sort stays.
+  await controls(page)
     .getByRole("button", { name: "Clear all", exact: true })
     .click();
-  await feed(page)
-    .getByRole("searchbox", { name: "Search security events", exact: true })
-    .fill("");
-  await chooseOutcome(page, "All");
   await expect(
-    feed(page).getByRole("group", { name: "Active filters" }),
-  ).toBeHidden();
+    feed(page).getByRole("searchbox", {
+      name: "Search security events",
+      exact: true,
+    }),
+  ).toHaveValue("");
+  await expect(
+    controls(page).getByRole("button", {
+      name: "Outcome: all",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    controls(page).getByRole("button", { name: /^Remove filter:/ }),
+  ).toHaveCount(0);
   await feed(page)
     .getByRole("button", { name: "Refresh security events", exact: true })
     .click();
@@ -334,33 +475,39 @@ test("Events unknown exact type and historical person UUID work independently of
   const state = await mockSecurityEvents(page);
   state.usersStatus = 503;
   await openFeed(page);
-  const controls = await filters(page);
-  await controls.getByLabel("Person", { exact: true }).click();
-  const directoryError = controls
+  const personDialog = await openEventChip(page, "Person");
+  const personSearch = personDialog.getByRole("searchbox", {
+    name: "Search person",
+    exact: true,
+  });
+  await personSearch.click();
+  const directoryError = personDialog
     .getByRole("alert")
-    .filter({ hasText: "person list could not load" });
+    .filter({ hasText: "People could not be loaded" });
   await expect(directoryError).toBeVisible();
-  await expect(directoryError).toHaveAttribute("data-variant", "destructive");
+  await expect(
+    personDialog.getByRole("button", { name: "Try again", exact: true }),
+  ).toBeVisible();
   await expect(eventRows(page).getByText(/sign-in was accepted/)).toBeVisible();
-  // The failed list opens nothing, so Filters stays open.
-  await expect(controls).toBeVisible();
-  await chooseEventType(page, "other");
-  await controls
+  // The failed list leaves the chip open with its error.
+  await expect(personDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(personDialog).toBeHidden();
+  const eventTypeDialog = await chooseEventType(page, "other", true);
+  await eventTypeDialog
     .getByLabel("Exact event type", { exact: true })
     .fill("internal.controlled_check");
   // Person is the searchable directory picker only; there is no ID field.
   // A person outside the directory is filtered from an event's details.
   await expect(
-    controls.getByRole("button", { name: "Enter a person ID", exact: true }),
+    page.getByRole("button", { name: "Enter a person ID", exact: true }),
   ).toHaveCount(0);
-  await expect(controls.getByLabel("Person ID", { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(page.getByLabel("Person ID", { exact: true })).toHaveCount(0);
   await expect
     .poll(() => Object.fromEntries(state.reads.at(-1) ?? []))
     .toMatchObject({ event_type: "internal.controlled_check" });
   await page.keyboard.press("Escape");
-  await expect(controls).toBeHidden();
+  await expect(eventTypeDialog).toBeHidden();
   await expect(feed(page)).toContainText("Other security event");
   const dialog = await details(page, "Other security event");
   await expect(dialog).toContainText(historicalPersonId);
@@ -478,7 +625,7 @@ test("Events detail actor and subject filters use the recorded UUID and include 
   // Both matches are the actor's sign-ins; the historical-only rows are gone.
   await expect(eventRows(page)).not.toContainText("Other security event");
   await feed(page)
-    .getByRole("button", { name: "Remove Person filter", exact: true })
+    .getByRole("button", { name: "Remove filter: Person", exact: true })
     .click();
   await expect(feed(page)).toContainText("Showing 1–4 of 4");
   dialog = await details(page, "Sign-in accepted");
@@ -491,8 +638,11 @@ test("Events detail actor and subject filters use the recorded UUID and include 
     .toBe(historicalPersonId);
   // Someone outside the directory reads as a short id, not "Unknown person".
   await expect(
-    feed(page).getByRole("group", { name: "Active filters" }),
-  ).toContainText("Person: Person 00000000");
+    controls(page).getByRole("button", {
+      name: "Person: Person 00000000",
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(feed(page)).toContainText("Showing 1–3 of 3");
   await expect(
     eventRows(page).getByText("Other security event", { exact: true }),
@@ -533,10 +683,13 @@ test("Events reversed day range remains local with a linked error and no wrong-f
 }) => {
   const state = await mockSecurityEvents(page);
   await openFeed(page);
-  const controls = await filters(page);
-  await enterDay(page, "From", "2026-10-07");
-  await enterDay(page, "Through", "2026-10-06");
-  await expect(controls).toContainText("Through must be on or after From");
+  const dateDialog = await openEventChip(page, "Date");
+  await enterDay(dateDialog, "From", "2026-10-07");
+  await enterDay(dateDialog, "Through", "2026-10-06");
+  await expect(dateDialog).toContainText("Through must be on or after From");
+  await expect(
+    controls(page).getByRole("button", { name: /^Date:/ }),
+  ).toHaveClass(/border-destructive/);
   expect(
     state.reads.some(
       (query) =>
@@ -1105,13 +1258,14 @@ test("Events compact keyboard details and date filters remain reachable at 125 p
     document.documentElement.dataset.density = "spacious";
   });
   const more = feed(page).getByRole("button", {
-    name: "Filters",
+    name: "Filter",
     exact: true,
   });
   await more.focus();
   await page.keyboard.press("Enter");
-  // On a phone Filters opens as a bottom sheet.
-  const sheet = page.getByRole("dialog", { name: "Filters", exact: true });
+  // On a phone the extra filters sit under + Filter.
+  await page.getByRole("menuitem", { name: "Date", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Date filter", exact: true });
   await expect(sheet.getByLabel("From", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
@@ -1409,8 +1563,7 @@ test("emitted event sentences use recorded facts without claiming unfinished wor
     }),
   ];
   await page.goto("/manage?view=audit&audit=security-events");
-  const controls = await filters(page);
-  await expect(controls).toBeVisible();
+  await expect(controls(page)).toBeVisible();
   await chooseEventType(page, "identity.session_revocation");
   await expect(
     eventRows(page).getByText("Mara ended Jay's other sessions.", {
@@ -1804,7 +1957,6 @@ test("S09: emitted event sentences use recorded facts without claiming unfinishe
     }),
   );
   await page.goto("/manage?view=audit&audit=security-events");
-  await filters(page);
   for (const item of emittedSentenceCases) {
     await chooseEventType(page, item.type);
     await expect(
@@ -1955,4 +2107,547 @@ test("a short Security events list fills the Audit page with its pager at the bo
   expect(gaps.frame).toBeLessThanOrEqual(24);
   expect(gaps.pager).toBeLessThanOrEqual(1);
   await expectNoPageScroll(page);
+});
+
+test("Security events opens Outcome and + Filter without Condition or More options and keeps Refresh at the right", async ({
+  page,
+}) => {
+  await mockSecurityEvents(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/manage?view=audit&audit=security-events");
+  const controls = feed(page).getByRole("region", {
+    name: "Search security events controls",
+    exact: true,
+  });
+  const outcomeChip = controls.getByRole("button", {
+    name: "Outcome: all",
+    exact: true,
+  });
+  await expect(outcomeChip).toBeVisible();
+  await expect(
+    controls.getByRole("button", { name: "Event type: all", exact: true }),
+  ).toBeVisible();
+  await expect(
+    controls.getByRole("button", { name: "Person: any", exact: true }),
+  ).toBeVisible();
+  await outcomeChip.click();
+  const outcomeDialog = page.getByRole("dialog", {
+    name: "Outcome filter",
+    exact: true,
+  });
+  await expect(outcomeDialog).toBeVisible();
+  await expect(
+    outcomeDialog.getByText("Condition", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    outcomeDialog.getByRole("button", { name: /More options/ }),
+  ).toHaveCount(0);
+  await expect(controls.getByText("Condition", { exact: true })).toHaveCount(0);
+  await expect(
+    controls.getByRole("button", { name: /More options/ }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(outcomeDialog).toBeHidden();
+
+  const addFilter = controls.getByRole("button", {
+    name: "Filter",
+    exact: true,
+  });
+  await addFilter.click();
+  const menu = page.getByRole("menu", { name: "Add filter", exact: true });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText(["Date", "Error code"]);
+  await expect(menu.getByText("Condition", { exact: true })).toHaveCount(0);
+  await expect(menu.getByText("More options", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  const refresh = page.getByRole("button", {
+    name: "Refresh security events",
+    exact: true,
+  });
+  const sort = controls.getByRole("combobox", {
+    name: "Sort security events",
+    exact: true,
+  });
+  const barBox = await controls.boundingBox();
+  const sortBox = await sort.boundingBox();
+  const refreshBox = await refresh.boundingBox();
+  expect(refreshBox?.x ?? 0).toBeGreaterThan(
+    (sortBox?.x ?? 0) + (sortBox?.width ?? 0) - 1,
+  );
+  expect(
+    (refreshBox?.x ?? 0) + (refreshBox?.width ?? 0),
+  ).toBeGreaterThanOrEqual((barBox?.x ?? 0) + (barBox?.width ?? 0) - 8);
+  expect((await outcomeChip.boundingBox())?.height ?? 0).toBe(32);
+  expect(refreshBox?.height ?? 0).toBe(32);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    controls.getByRole("button", { name: "Outcome: all", exact: true }),
+  ).toBeVisible();
+  await expect(
+    controls.getByRole("button", { name: "Event type: all", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    controls.getByRole("button", { name: "Person: any", exact: true }),
+  ).toHaveCount(0);
+  const phoneAdd = controls.getByRole("button", {
+    name: "Filter",
+    exact: true,
+  });
+  await expect(phoneAdd).toBeVisible();
+  for (const control of [
+    controls.getByRole("searchbox", {
+      name: "Search security events",
+      exact: true,
+    }),
+    controls.getByRole("button", { name: "Outcome: all", exact: true }),
+    phoneAdd,
+    refresh,
+  ])
+    expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+      44,
+    );
+  await phoneAdd.click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Event type",
+    "Person",
+    "Date",
+    "Error code",
+  ]);
+  await expectNoHorizontalScroll(page);
+});
+
+test("Security events returns focus to + Filter and its chips as filters close, clear, and reset", async ({
+  page,
+}) => {
+  await mockSecurityEvents(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  let bar = controls(page);
+  let addFilter = bar.getByRole("button", { name: "Filter", exact: true });
+  // Escape on an unused Date chip returns focus to + Filter.
+  await addFilter.click();
+  await page.getByRole("menuitem", { name: "Date", exact: true }).click();
+  let dateDialog = page.getByRole("dialog", {
+    name: "Date filter",
+    exact: true,
+  });
+  await expect(dateDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dateDialog).toBeHidden();
+  await expect(addFilter).toBeFocused();
+  // A click outside an unused Error code chip returns focus to + Filter.
+  await addFilter.click();
+  await page.getByRole("menuitem", { name: "Error code", exact: true }).click();
+  let referenceDialog = page.getByRole("dialog", {
+    name: "Error code filter",
+    exact: true,
+  });
+  await expect(referenceDialog).toBeVisible();
+  await page.getByRole("heading", { name: "Audit", exact: true }).click();
+  await expect(referenceDialog).toBeHidden();
+  await expect(addFilter).toBeFocused();
+  // Escape on a pinned chip returns focus to that chip.
+  const outcomeChip = bar.getByRole("button", {
+    name: "Outcome: all",
+    exact: true,
+  });
+  await outcomeChip.click();
+  const outcomeDialog = page.getByRole("dialog", {
+    name: "Outcome filter",
+    exact: true,
+  });
+  await expect(outcomeDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(outcomeDialog).toBeHidden();
+  await expect(outcomeChip).toBeFocused();
+  // The X of a chip returns focus to + Filter.
+  await outcomeChip.click();
+  await outcomeDialog
+    .getByRole("radio", { name: "Success", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await bar
+    .getByRole("button", { name: "Remove filter: Outcome", exact: true })
+    .click();
+  await expect(addFilter).toBeFocused();
+  // Clearing an extra chip back to Any and closing it returns focus to + Filter.
+  await addFilter.click();
+  await page.getByRole("menuitem", { name: "Error code", exact: true }).click();
+  referenceDialog = page.getByRole("dialog", {
+    name: "Error code filter",
+    exact: true,
+  });
+  await referenceDialog
+    .getByLabel("Error code", { exact: true })
+    .fill("4f9c2e1a");
+  await page.keyboard.press("Escape");
+  await expect(referenceDialog).toBeHidden();
+  const activeReference = bar.getByRole("button", {
+    name: "Error code: 4f9c2e1a",
+    exact: true,
+  });
+  await expect(activeReference).toBeVisible();
+  await activeReference.click();
+  referenceDialog = page.getByRole("dialog", {
+    name: "Error code filter",
+    exact: true,
+  });
+  await referenceDialog.getByLabel("Error code", { exact: true }).fill("");
+  await page.keyboard.press("Escape");
+  await expect(referenceDialog).toBeHidden();
+  await expect(activeReference).toHaveCount(0);
+  await expect(addFilter).toBeFocused();
+  // Clear all returns focus to + Filter.
+  await outcomeChip.click();
+  await outcomeDialog
+    .getByRole("radio", { name: "Success", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await bar
+    .getByRole("searchbox", { name: "Search security events", exact: true })
+    .fill("identity");
+  await bar.getByRole("button", { name: "Clear all", exact: true }).click();
+  await expect(addFilter).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  bar = controls(page);
+  addFilter = bar.getByRole("button", { name: "Filter", exact: true });
+  await addFilter.click();
+  await page.getByRole("menuitem", { name: "Date", exact: true }).click();
+  dateDialog = page.getByRole("dialog", { name: "Date filter", exact: true });
+  await expect(dateDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dateDialog).toBeHidden();
+  await expect(addFilter).toBeFocused();
+  await addFilter.click();
+  await page.getByRole("menuitem", { name: "Date", exact: true }).click();
+  dateDialog = page.getByRole("dialog", { name: "Date filter", exact: true });
+  await expect(dateDialog).toBeVisible();
+  await page.getByRole("heading", { name: "Audit", exact: true }).click();
+  await expect(dateDialog).toBeHidden();
+  await expect(addFilter).toBeFocused();
+});
+
+test.describe("Security events Error code on a touch phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("tapping outside applies a valid Error code and keeps a wrong code open with its message", async ({
+    page,
+  }) => {
+    const state = await mockSecurityEvents(page);
+    await page.goto("/manage?view=audit&audit=security-events");
+    await expect(feed(page)).toBeVisible();
+    const heading = page.getByRole("heading", {
+      name: "Audit",
+      exact: true,
+    });
+    await heading.scrollIntoViewIfNeeded();
+    const box = await heading.boundingBox();
+    if (!box) throw new Error("The Audit heading has no box");
+    const tapOutside = () =>
+      page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    const dialog = await openEventChip(page, "Error code");
+    const field = dialog.getByLabel("Error code", { exact: true });
+    await field.fill("not-a-ref");
+    await tapOutside();
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByText(
+        "Enter the 8 characters of an error code, or its full ID.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      controls(page).getByRole("button", {
+        name: "Error code: not-a-ref",
+        exact: true,
+      }),
+    ).toHaveClass(/border-destructive/);
+    const fullId = "019A4C2E-7B1D-7C3E-9F00-4F9C2E1A0B2C";
+    await field.fill(fullId);
+    await tapOutside();
+    await expect(dialog).toBeHidden();
+    const chip = controls(page).getByRole("button", {
+      name: `Error code: ${fullId.toLowerCase()}`,
+      exact: true,
+    });
+    await expect(chip).toBeVisible();
+    await expect(chip).toHaveClass(/bg-action-tint/);
+    await expect
+      .poll(() => state.reads.at(-1)?.get("reference"))
+      .toBe(fullId.toLowerCase());
+  });
+});
+
+test("Person search text resets when the chip closes, after X, and after Clear all", async ({
+  page,
+}) => {
+  const state = await mockSecurityEvents(page);
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  let dialog = await openEventChip(page, "Person");
+  let search = dialog.getByRole("searchbox", {
+    name: "Search person",
+    exact: true,
+  });
+  await search.fill("lookup-target");
+  await expect
+    .poll(() => state.userQueries.at(-1)?.get("search"))
+    .toBe("lookup-target");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  dialog = await openEventChip(page, "Person");
+  search = dialog.getByRole("searchbox", {
+    name: "Search person",
+    exact: true,
+  });
+  await expect(search).toHaveValue("");
+  await expect(
+    dialog.getByRole("radio", { name: "All people", exact: true }),
+  ).toBeVisible();
+  await search.fill("mara");
+  await expect(
+    dialog.getByRole("radio", { name: "Mara", exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole("radio", { name: "Mara", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await controls(page)
+    .getByRole("button", { name: "Remove filter: Person", exact: true })
+    .click();
+  dialog = await openEventChip(page, "Person");
+  await expect(
+    dialog.getByRole("searchbox", { name: "Search person", exact: true }),
+  ).toHaveValue("");
+  await dialog
+    .getByRole("searchbox", { name: "Search person", exact: true })
+    .fill("mara");
+  await dialog.getByRole("radio", { name: "Mara", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await feed(page)
+    .getByRole("searchbox", { name: "Search security events", exact: true })
+    .fill("identity");
+  await controls(page)
+    .getByRole("button", { name: "Clear all", exact: true })
+    .click();
+  dialog = await openEventChip(page, "Person");
+  await expect(
+    dialog.getByRole("searchbox", { name: "Search person", exact: true }),
+  ).toHaveValue("");
+});
+
+test("Clear search and filters drops a wrong Error code draft and its error chip", async ({
+  page,
+}) => {
+  const state = await mockSecurityEvents(page);
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  const bar = controls(page);
+  const search = feed(page).getByRole("searchbox", {
+    name: "Search security events",
+    exact: true,
+  });
+  await search.fill("no-controlled-matches");
+  const clearButton = feed(page).getByRole("button", {
+    name: "Clear event filters",
+    exact: true,
+  });
+  await expect(clearButton).toBeVisible();
+  const dialog = await openEventChip(page, "Error code");
+  const field = dialog.getByLabel("Error code", { exact: true });
+  await field.fill("not-a-ref");
+  await clearButton.click();
+  await expect(dialog).toBeHidden();
+  await expect(bar.getByRole("button", { name: /^Error code:/ })).toHaveCount(
+    0,
+  );
+  await expect(search).toHaveValue("");
+  await expect(eventRows(page)).toContainText("sign-in was accepted");
+  const reopened = await openEventChip(page, "Error code");
+  await expect(reopened.getByLabel("Error code", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(reopened.getByRole("alert")).toHaveCount(0);
+  expect(state.commands).toEqual([]);
+});
+
+test("Escape drops a wrong Error code draft, closes the popover, and returns focus", async ({
+  page,
+}) => {
+  await mockSecurityEvents(page);
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  const dialog = await openEventChip(page, "Error code");
+  await dialog.getByLabel("Error code", { exact: true }).fill("not-a-ref");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  const bar = controls(page);
+  await expect(bar.getByRole("button", { name: /^Error code:/ })).toHaveCount(
+    0,
+  );
+  const addFilter = bar.getByRole("button", { name: "Filter", exact: true });
+  await expect(addFilter).toBeFocused();
+  const reopened = await openEventChip(page, "Error code");
+  await expect(reopened.getByLabel("Error code", { exact: true })).toHaveValue(
+    "",
+  );
+  await expect(reopened.getByRole("alert")).toHaveCount(0);
+});
+
+test("a real mouse press on Clear all clears everything while a valid Error code is typed", async ({
+  page,
+}) => {
+  await mockSecurityEvents(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  const bar = controls(page);
+  const outcomeChip = bar.getByRole("button", {
+    name: "Outcome: all",
+    exact: true,
+  });
+  await outcomeChip.click();
+  await page
+    .getByRole("dialog", { name: "Outcome filter", exact: true })
+    .getByRole("radio", { name: "Success", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await bar
+    .getByRole("searchbox", { name: "Search security events", exact: true })
+    .fill("identity");
+  const dialog = await openEventChip(page, "Error code");
+  const fullId = "019A4C2E-7B1D-7C3E-9F00-4F9C2E1A0B2C";
+  await dialog.getByLabel("Error code", { exact: true }).fill(fullId);
+  const clearAll = bar.getByRole("button", {
+    name: "Clear all",
+    exact: true,
+  });
+  await expect(clearAll).toBeVisible();
+  const box = await clearAll.boundingBox();
+  if (!box) throw new Error("Clear all has no box");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y);
+  await page.mouse.up();
+  await expect(
+    bar.getByRole("searchbox", { name: "Search security events", exact: true }),
+  ).toHaveValue("");
+  await expect(
+    bar.getByRole("button", { name: "Outcome: all", exact: true }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: /^Remove filter:/ }),
+  ).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: "Clear all", exact: true }),
+  ).toHaveCount(0);
+  await expect(dialog).toBeHidden();
+});
+
+test("a press on Clear all that slides off the button clears nothing", async ({
+  page,
+}) => {
+  await mockSecurityEvents(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  const bar = controls(page);
+  await bar.getByRole("button", { name: "Outcome: all", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Outcome filter", exact: true })
+    .getByRole("radio", { name: "Success", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  const search = bar.getByRole("searchbox", {
+    name: "Search security events",
+    exact: true,
+  });
+  await search.fill("identity");
+  // An open filter without a choice adds a chip to the row while it is open.
+  const dialog = await openEventChip(page, "Date");
+  const clearAll = bar.getByRole("button", { name: "Clear all", exact: true });
+  await clearAll.hover();
+  await page.mouse.down();
+  await page.mouse.move(960, 1000);
+  await page.mouse.up();
+  await expect(search).toHaveValue("identity");
+  await expect(
+    bar.getByRole("button", { name: "Outcome: Success", exact: true }),
+  ).toBeVisible();
+  // A full click still clears everything and closes the open filter.
+  await clearAll.click();
+  await expect(search).toHaveValue("");
+  await expect(
+    bar.getByRole("button", { name: "Outcome: all", exact: true }),
+  ).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
+
+test("clicking another chip while Error code has a valid draft applies it and opens the other chip", async ({
+  page,
+}) => {
+  const state = await mockSecurityEvents(page);
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  const bar = controls(page);
+  const dialog = await openEventChip(page, "Error code");
+  const fullId = "019A4C2E-7B1D-7C3E-9F00-4F9C2E1A0B2C";
+  await dialog.getByLabel("Error code", { exact: true }).fill(fullId);
+  await bar.getByRole("button", { name: "Outcome: all", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    bar.getByRole("button", {
+      name: `Error code: ${fullId.toLowerCase()}`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Outcome filter", exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(() => state.reads.at(-1)?.get("reference"))
+    .toBe(fullId.toLowerCase());
+});
+
+test.describe("Security events Person directory error on a touch phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("opening Person by tap shows the directory error and Try again loads the list", async ({
+    page,
+  }) => {
+    const state = await mockSecurityEvents(page);
+    state.usersStatus = 503;
+    await page.goto("/manage?view=audit&audit=security-events");
+    await expect(feed(page)).toBeVisible();
+    const listReads = () =>
+      state.userQueries.filter((query) => query.getAll("ids").length === 0);
+    expect(listReads()).toHaveLength(0);
+    const bar = controls(page);
+    await bar.getByRole("button", { name: "Filter", exact: true }).tap();
+    await page.getByRole("menuitem", { name: "Person", exact: true }).tap();
+    const dialog = page.getByRole("dialog", {
+      name: "Person filter",
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => listReads().length).toBeGreaterThan(0);
+    await expect(
+      dialog
+        .getByRole("alert")
+        .filter({ hasText: "People could not be loaded" }),
+    ).toBeVisible();
+    state.usersStatus = 200;
+    await dialog.getByRole("button", { name: "Try again", exact: true }).tap();
+    await expect(
+      dialog.getByRole("radio", { name: "Mara", exact: true }),
+    ).toBeVisible();
+  });
 });

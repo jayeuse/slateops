@@ -9351,3 +9351,26 @@ test("keeps the table vertical position steady when opening, choosing, closing, 
   await expect(statusChip).toBeVisible();
   expect((await table.boundingBox())?.y).toBe(initialY);
 });
+
+test("choice checkbox rows move focus with the arrow keys without checking or unchecking", async ({
+  page,
+}) => {
+  await installViewsApi(page, { disableInitialSearch: true });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const dialog = await openFilterChip(page, "Status");
+  const inService = dialog.getByRole("checkbox", { name: /^In service/ });
+  const inspection = dialog.getByRole("checkbox", {
+    name: /^Inspection due/,
+  });
+  await expect(inService).toBeVisible();
+  await inService.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(inspection).toBeFocused();
+  await expect(inService).not.toBeChecked();
+  await expect(inspection).not.toBeChecked();
+  await page.keyboard.press("ArrowUp");
+  await expect(inService).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect(inspection).toBeChecked();
+});
