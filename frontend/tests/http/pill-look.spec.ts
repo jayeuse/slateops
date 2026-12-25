@@ -34,15 +34,19 @@ const railLook = (rail: Locator) =>
     };
   });
 
-const pillLook = (pill: Locator) =>
-  pill.evaluate((node) => {
-    const style = getComputedStyle(node);
+// Found and read in one step: the still pill gives way to the sliding one
+// when Motion loads, and a pill that has left the page has no style.
+const pillLook = (option: Locator, pill = "[data-pill]") =>
+  option.evaluate((node, selector) => {
+    const found = node.querySelector(selector);
+    if (!found) throw new Error(`No ${selector} in this rail`);
+    const style = getComputedStyle(found);
     return {
       fill: style.backgroundColor,
       edge: style.boxShadow,
       corner: style.borderRadius,
     };
-  });
+  }, pill);
 
 const chosenLook = (option: Locator) =>
   option.evaluate((node) => {
@@ -97,18 +101,13 @@ const spec = (page: Page) =>
     };
   });
 
-async function expectTabLook(
-  page: Page,
-  rail: Locator,
-  pill: Locator,
-  chosen: Locator,
-) {
+async function expectTabLook(page: Page, rail: Locator, chosen: Locator) {
   const wanted = await spec(page);
   const want = {
     ...wanted,
     pill: { ...wanted.pill, edge: visibleShadow(wanted.pill.edge) },
   };
-  const got = { rail: await railLook(rail), pill: await pillLook(pill) };
+  const got = { rail: await railLook(rail), pill: await pillLook(chosen) };
   expect({
     rail: { ...got.rail, edge: visibleShadow(got.rail.edge) },
     pill: { ...got.pill, edge: visibleShadow(got.pill.edge) },
@@ -131,12 +130,7 @@ test("a segmented control and the tabs on its page share one look and height, in
   await expect(filterPill).toHaveCount(1);
   await expect(tabs).toBeVisible();
 
-  await expectTabLook(
-    page,
-    filter,
-    filterPill,
-    filter.locator('[aria-pressed="true"]'),
-  );
+  await expectTabLook(page, filter, filter.locator('[aria-pressed="true"]'));
   const height = (rail: Locator) =>
     rail.evaluate((node) => Math.round(node.getBoundingClientRect().height));
   expect(await height(filter)).toBe(36);
@@ -150,8 +144,8 @@ test("a segmented control and the tabs on its page share one look and height, in
     expect(await railLook(filter), `${look} rail`).toEqual(
       await railLook(tabs),
     );
-    expect(await pillLook(filterPill), `${look} pill`).toEqual(
-      await pillLook(tabs.locator('[data-slot="tabs-indicator"]')),
+    expect(await pillLook(filter), `${look} pill`).toEqual(
+      await pillLook(tabs, '[data-slot="tabs-indicator"]'),
     );
   }
 });
@@ -165,7 +159,7 @@ test("Color mode in Preferences has the tab look and height", async ({
   const mode = page.getByRole("radiogroup", { name: "Color mode" });
   await expect(mode).toBeVisible();
   const chosen = mode.locator('[role="radio"][aria-checked="true"]');
-  await expectTabLook(page, mode, chosen.locator("[data-pill]"), chosen);
+  await expectTabLook(page, mode, chosen);
   expect(
     await mode.evaluate((node) =>
       Math.round(node.getBoundingClientRect().height),
@@ -191,7 +185,7 @@ test("the phone stage switcher on a Kanban board has the tab look, keeps counts,
   const switcher = page.getByRole("navigation", { name: "Stages" });
   const current = switcher.locator('[aria-current="true"]');
   await expect(current).toBeVisible();
-  await expectTabLook(page, switcher, current.locator("[data-pill]"), current);
+  await expectTabLook(page, switcher, current);
   await expect(current).toHaveAccessibleName(
     "To do, 2 cards, over its limit of 1",
   );
