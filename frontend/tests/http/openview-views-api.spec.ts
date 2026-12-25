@@ -561,36 +561,45 @@ for (const broken of ["foreign", "department", "pagination"] as const) {
       })
       .click();
     await expect(
-      files.getByRole("button", { name: "Download Manual 24.pdf" }),
+      files.getByRole("button", { name: "Download Manual 19.pdf" }),
     ).toBeVisible();
     api.setListStatus(503);
-    await files.getByRole("button", { name: "Load more files" }).click();
+    await files
+      .getByRole("button", { name: "Load more", exact: true })
+      .scrollIntoViewIfNeeded();
     await expect(files.getByRole("alert")).toBeVisible();
     await expect(
       files.getByRole("button", { name: "Download Equipment guide.pdf" }),
     ).toBeVisible();
     api.setListStatus(200);
-    await files.getByRole("button", { name: "Load more files" }).click();
+    await files.getByRole("button", { name: "Try again" }).click();
     await expect(
       files.getByRole("button", { name: "Download Manual 26.pdf" }),
     ).toBeVisible();
-    expect(api.listReads.filter((read) => read.offset === 25)).toHaveLength(2);
+    expect(api.listReads.filter((read) => read.offset === 15)).toHaveLength(2);
     await expect(
-      files.getByRole("button", { name: "Load more files" }),
+      files.getByRole("button", { name: "Load more", exact: true }),
     ).toHaveCount(0);
     await api.views.triggerInvalidation("files");
+    await expect(files.getByText("New updates available")).toBeVisible();
     await expect(
-      files.getByRole("button", { name: "Load more files" }),
+      files.getByRole("button", { name: "Download Manual 26.pdf" }),
     ).toBeVisible();
+    await files.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(
       files.getByRole("button", { name: "Download Manual 26.pdf" }),
     ).toHaveCount(0);
+    await expect(
+      files.getByRole("button", { name: "Load more", exact: true }),
+    ).toBeVisible();
     // Another writer archived later rows after the first page was read.
     // A terminal empty page beyond the new total is still a valid response.
     api.files.splice(3);
-    await files.getByRole("button", { name: "Load more files" }).click();
+    await files
+      .getByRole("button", { name: "Load more", exact: true })
+      .scrollIntoViewIfNeeded();
     await expect(
-      files.getByRole("button", { name: "Load more files" }),
+      files.getByRole("button", { name: "Load more", exact: true }),
     ).toHaveCount(0);
     await expect(files.getByRole("alert")).toHaveCount(0);
   });
