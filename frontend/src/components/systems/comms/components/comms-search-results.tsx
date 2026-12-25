@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { PersonAvatar } from "@/components/person-avatar";
 import { InfiniteListEnd } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
@@ -62,51 +62,14 @@ export function CommsSearchResults({
   onScrollElement: (element: HTMLElement | null) => void;
 }) {
   const region = useWorkspaceDisplayRegion();
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const [scrollNode, setScrollNode] = useState<HTMLDivElement | null>(null);
-  const pendingFocusRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     onScrollElement(desktop ? scrollNode : null);
   }, [desktop, onScrollElement, scrollNode]);
   const items = list.items;
-  useEffect(() => {
-    const previous = pendingFocusRef.current;
-    if (!previous || list.loadingMore) return;
-    pendingFocusRef.current = null;
-    if (list.error) {
-      list.retryTargetRef.current
-        ?.querySelector<HTMLElement>("button")
-        ?.focus({ preventScroll: true });
-      return;
-    }
-    const firstNew = list.items.find((hit) => !previous.has(hit.message_id));
-    if (firstNew) {
-      rootRef.current
-        ?.querySelector<HTMLElement>(
-          `[data-hit-id="${CSS.escape(firstNew.message_id)}"] button`,
-        )
-        ?.focus();
-      return;
-    }
-    list.endRef.current?.focus({ preventScroll: true });
-  }, [
-    list.endRef,
-    list.error,
-    list.items,
-    list.loadingMore,
-    list.retryTargetRef,
-  ]);
-  const captureFocus = () => {
-    const active = document.activeElement;
-    if (
-      active instanceof HTMLElement &&
-      list.endContainerRef.current?.contains(active)
-    )
-      pendingFocusRef.current = new Set(items.map((hit) => hit.message_id));
-  };
   const total = list.total ?? items.length;
   return (
-    <div ref={rootRef}>
+    <div>
       <div className="mb-2 flex items-center justify-between gap-3 text-xs">
         <p className="text-muted-foreground">
           {listTotalText(total, list.totalIsCapped)} results
@@ -185,14 +148,8 @@ export function CommsSearchResults({
             statusRef={list.statusRef}
             endRef={list.endRef}
             retryTargetRef={list.retryTargetRef}
-            onLoadMore={() => {
-              captureFocus();
-              void list.loadMore();
-            }}
-            onRetry={() => {
-              captureFocus();
-              void list.retry();
-            }}
+            onLoadMore={() => void list.loadMore()}
+            onRetry={() => void list.retry()}
             onRefresh={() => void list.refresh()}
             className="px-3 py-2"
           />
