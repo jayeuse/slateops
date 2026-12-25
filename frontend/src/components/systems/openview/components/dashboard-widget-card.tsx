@@ -1,26 +1,31 @@
 "use client";
 
 import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type HTMLAttributes,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import Link from "next/link";
 import type { Route } from "next";
-import { useQuery } from "@tanstack/react-query";
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  GripVertical,
-  MoreHorizontal,
-} from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, GripVertical, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
+import {
+  InfiniteListEnd,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,6 +38,8 @@ import {
 import { serializeCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 import { saveFile } from "@/lib/save-file";
+import { ApiError, ApiContractError } from "@/lib/api";
+import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { moduleHref } from "@/components/department-navigation-model";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import type { OpenViewAggregateSnapshotResult } from "../adapters/analytics-api";
@@ -43,11 +50,29 @@ import type {
   OpenViewDashboardGroupQuery,
   OpenViewDashboardWidgetConfig,
 } from "../adapters/dashboards-api";
-import { fieldsFirstPageOptions } from "../adapters/openview-queries";
+import {
+  dashboardKeys,
+  dashboardSnapshotSignature,
+  dashboardWidgetRecordsKey,
+  dashboardWidgetRecordsOptions,
+  queryDashboardWidgetRecordsPage,
+} from "../adapters/dashboard-queries";
+import {
+  isOpenViewAccessDenied,
+  useOpenViewAccessDenied,
+} from "../adapters/openview-access";
+import {
+  fieldsFirstPageOptions,
+  invalidatesRecords,
+  readStamp,
+  recordListDenial,
+} from "../adapters/openview-queries";
+import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import type {
   OpenViewDataSource,
   OpenViewDataSourceField,
   OpenViewQueryDefinition,
+  OpenViewRecord,
 } from "../adapters/views-api";
 import {
   useOpenViewSelectedFields,
@@ -55,9 +80,15 @@ import {
 } from "../hooks/use-openview-catalog";
 import {
   savedWidgetUnchanged,
-  useDashboardRecordSnapshot,
+  useDashboardVisibility,
   type WidgetRead,
 } from "../hooks/use-dashboard-snapshot";
+import {
+  DEFAULT_OVERLAP,
+  PANEL_PAGE_SIZE,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
+import { listCountText } from "@/lib/list-pagination";
 import type { DraftWidget } from "../domain/dashboard-draft";
 import type {
   Direction,
@@ -136,6 +167,8 @@ type CardProps = {
   refreshSignal: number;
   /** The builder's preview: it shows the given read and offers no menu. */
   preview?: boolean;
+  /** The saved records widget's own list state. */
+  recordsList?: RecordsListProps;
 };
 
 export function DashboardWidgetCard(props: CardProps) {
@@ -156,44 +189,255 @@ export function DashboardWidgetCard(props: CardProps) {
   );
 }
 
+type WidgetRecordsList = ReturnType<typeof useInfiniteList<OpenViewRecord>>;
+
 function RecordsWidgetCard(props: CardProps) {
-  const [page, setPage] = useState(0);
-  const pageSize = rowsForSpan(
-    props.stacked ? null : (props.widget.placement?.rowSpan ?? null),
+  const client = useQueryClient();
+  const accessDenied = useOpenViewAccessDenied();
+  const visible = useDashboardVisibility();
+  const persisted = savedWidgetUnchanged(props.dashboard, props.widget);
+  const dashboardId = props.dashboard?.id ?? "";
+  const recordsKeyString = JSON.stringify(
+    dashboardWidgetRecordsKey(dashboardId, props.widget, PANEL_PAGE_SIZE),
   );
-  const read = useDashboardRecordSnapshot(
-    props.dashboard,
-    props.widget,
-    true,
-    props.modeProps.mode === "edit",
-    page,
-    pageSize,
+  const recordsKey = useMemo(
+    () => JSON.parse(recordsKeyString) as unknown[],
+    [recordsKeyString],
   );
-  const [signal, setSignal] = useState(props.refreshSignal);
-  if (signal !== props.refreshSignal) {
-    setSignal(props.refreshSignal);
-    read.refresh();
-  }
+  const query = useQuery({
+    ...dashboardWidgetRecordsOptions(
+      dashboardId,
+      props.widget,
+      PANEL_PAGE_SIZE,
+    ),
+    queryKey: recordsKey,
+    // A refused read waits for Refresh.
+    enabled: (candidate) =>
+      persisted &&
+      Boolean(props.dashboard) &&
+      visible &&
+      !accessDenied &&
+      !(
+        candidate.state.error instanceof ApiError &&
+        [401, 403, 404].includes(candidate.state.error.status)
+      ),
+  });
+  const read = useMemo<WidgetRead>(() => {
+    const error = query.error;
+    const refused =
+      error instanceof ApiContractError ||
+      (error instanceof ApiError && [401, 403, 404].includes(error.status));
+    const locked =
+      error instanceof ApiError &&
+      (error.status === 403 ||
+        error.status === 404 ||
+        error.code === "chart_source_unavailable");
+    const data = refused ? undefined : query.data;
+    return {
+      snapshot:
+        persisted && data
+          ? {
+              widgetKey: props.widget.key,
+              configSignature: dashboardSnapshotSignature(
+                props.widget,
+                0,
+                PANEL_PAGE_SIZE,
+              ),
+              data,
+            }
+          : null,
+      loading: query.isFetching,
+      error:
+        error && !query.isFetching && !locked
+          ? apiErrorMessage(error, "These results could not be refreshed.")
+          : "",
+      reference:
+        error && !query.isFetching && !locked
+          ? apiErrorReference(error)
+          : undefined,
+      locked,
+      refresh: () => {
+        if (!query.isFetching) void query.refetch();
+      },
+    };
+  }, [persisted, props.widget, query]);
+  const data = read.snapshot?.data;
+  const config = data?.config ?? null;
+  const result = data?.kind === "records" ? data.result : null;
+  const firstPage = useMemo<InfinitePage<OpenViewRecord> | null>(() => {
+    if (!result) return null;
+    const page = result.pagination;
+    return {
+      items: result.items,
+      hasMore: page.hasMore,
+      nextOffset: page.offset + page.count,
+      total: page.total,
+      totalIsCapped: page.totalIsCapped,
+    };
+  }, [result]);
+  const resetKey = useMemo(
+    () =>
+      JSON.stringify({
+        dashboardId,
+        widgetKey: props.widget.key,
+        config: dashboardSnapshotSignature(props.widget, 0, PANEL_PAGE_SIZE),
+        source: data?.sourceStamp ?? "",
+      }),
+    [dashboardId, data?.sourceStamp, props.widget],
+  );
+  const loadPage = useCallback(
+    async ({
+      offset,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<OpenViewRecord>> => {
+      if (!config || "mode" in config.query) throw new ApiContractError();
+      const page = await queryDashboardWidgetRecordsPage({
+        moduleId: config.query.moduleId,
+        definition: config.query.definition,
+        limit: PANEL_PAGE_SIZE,
+        offset,
+      });
+      const pagination = page.pagination;
+      return {
+        items: page.items,
+        hasMore: pagination.hasMore,
+        nextOffset: pagination.offset + pagination.count,
+        total: pagination.total,
+        totalIsCapped: pagination.totalIsCapped,
+      };
+    },
+    [config],
+  );
+  const refreshFirstPage = useCallback(async () => {
+    const result = await query.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [query]);
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      if (error.status === 404) recordListDenial(client, [recordsKey], error);
+      else
+        recordListDenial(
+          client,
+          [dashboardKeys.snapshots, dashboardKeys.widgetRecords],
+          error,
+        );
+    },
+    [client, recordsKey],
+  );
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const list = useInfiniteList<OpenViewRecord>({
+    resetKey,
+    firstPage: accessDenied ? null : firstPage,
+    firstPageError: query.error,
+    readAt: readStamp(query),
+    getId: (record) => record.id,
+    loadPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More records could not be loaded.",
+    onRefresh: refreshFirstPage,
+    onAccessLost: handleAccessLost,
+    scrollElement,
+    enabled: persisted && Boolean(props.dashboard) && visible && !accessDenied,
+    onFocusItem: (_id, index) => {
+      const row =
+        scrollElement?.querySelectorAll<HTMLElement>("tbody tr")[index];
+      (row?.querySelector<HTMLElement>("a") ?? row)?.focus();
+    },
+    focusTopRef: titleRef,
+  });
+  const listRef = useRef<WidgetRecordsList>(list);
+  useLayoutEffect(() => {
+    listRef.current = list;
+  });
+  const widgetModule =
+    config?.query.moduleId ?? props.widget.config?.query.moduleId ?? "";
+  // A change that arrives while the page is hidden.
+  const missedChange = useRef(false);
+  useEffect(() => {
+    if (!visible || !missedChange.current) return;
+    missedChange.current = false;
+    if (listRef.current.loadedPages > 0)
+      void listRef.current.notifyUpdate({ ownable: false });
+  }, [visible]);
+  useEffect(() => {
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (!persisted || accessDenied) return;
+        if (event.type === "invalidate") {
+          if (event.entity === "dashboards") return;
+          if (!invalidatesRecords(event.entity)) return;
+          if (event.moduleId && widgetModule && event.moduleId !== widgetModule)
+            return;
+        }
+        if (!visible) missedChange.current = true;
+        void listRef.current.notifyUpdate({
+          ownable: event.type === "invalidate",
+        });
+      },
+      () => {
+        if (subscribing || !persisted || accessDenied) return;
+        if (!visible) missedChange.current = true;
+        void listRef.current.notifyUpdate({ ownable: false });
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, [accessDenied, persisted, visible, widgetModule]);
+  const previousRefresh = useRef(props.refreshSignal);
+  useEffect(() => {
+    if (previousRefresh.current === props.refreshSignal) return;
+    previousRefresh.current = props.refreshSignal;
+    if (listRef.current.accessLost) void query.refetch();
+    else void listRef.current.refresh();
+  }, [props.refreshSignal, query]);
+  useEffect(() => {
+    const dashboard = props.dashboard;
+    if (
+      !visible ||
+      !dashboard ||
+      dashboard.isDeleted ||
+      dashboard.refreshCadence === "manual" ||
+      props.modeProps.mode === "edit"
+    )
+      return;
+    const interval =
+      dashboard.refreshCadence === "one-minute" ? 60_000 : 300_000;
+    const timer = window.setInterval(() => {
+      void listRef.current.notifyUpdate({ ownable: false });
+    }, interval);
+    return () => window.clearInterval(timer);
+  }, [props.dashboard, props.modeProps.mode, visible]);
+  useEffect(() => {
+    const queryKey = JSON.parse(recordsKeyString) as unknown[];
+    return () => {
+      if (isOpenViewAccessDenied())
+        client.removeQueries({ queryKey, exact: true });
+    };
+  }, [client, recordsKeyString]);
+
   return (
     <WidgetCardFrame
       {...props}
-      read={{
-        snapshot: read.snapshot,
-        loading: read.loading,
-        error: read.error,
-        reference: read.reference,
-        locked: read.locked,
-        refresh: read.refresh,
-      }}
-      paging={{ page, setPage, pageSize }}
+      read={read}
+      recordsList={{ list, setScrollElement, titleRef }}
     />
   );
 }
 
-type Paging = {
-  page: number;
-  setPage: (page: number) => void;
-  pageSize: number;
+type RecordsListProps = {
+  list: WidgetRecordsList;
+  setScrollElement: (element: HTMLDivElement | null) => void;
+  /** The card's title, which takes the focus after Refresh. */
+  titleRef: RefObject<HTMLHeadingElement | null>;
 };
 
 /**
@@ -244,7 +488,7 @@ function useWidgetMeta(
 }
 
 function WidgetCardFrame(
-  props: Omit<CardProps, "read"> & { read: WidgetRead; paging?: Paging },
+  props: Omit<CardProps, "read"> & { read: WidgetRead },
 ) {
   const { widget, kind, read, modeProps } = props;
   const config = read.snapshot?.data.config ?? widget.config ?? null;
@@ -362,8 +606,10 @@ function WidgetCardFrame(
           </button>
         ) : null}
         <h2
+          ref={props.recordsList?.titleRef}
+          tabIndex={props.recordsList ? -1 : undefined}
           data-slot="card-title"
-          className="min-w-0 truncate text-sm font-semibold"
+          className="min-w-0 truncate text-sm font-semibold outline-none"
         >
           {title}
         </h2>
@@ -410,7 +656,8 @@ function WidgetCardFrame(
           config={config}
           moduleName={source?.name ?? null}
           fields={fields}
-          paging={props.paging}
+          stacked={props.stacked}
+          recordsList={props.recordsList}
           openHref={openHref}
           links={links}
         />
@@ -447,7 +694,8 @@ function WidgetBody({
   config,
   moduleName,
   fields,
-  paging,
+  stacked,
+  recordsList,
   openHref,
   links,
 }: {
@@ -458,7 +706,8 @@ function WidgetBody({
   config: OpenViewDashboardWidgetConfig | null;
   moduleName: string | null;
   fields: readonly OpenViewDataSourceField[];
-  paging?: Paging;
+  stacked: boolean;
+  recordsList?: RecordsListProps;
   openHref: string | null;
   links: CardLinks | null;
 }) {
@@ -525,7 +774,8 @@ function WidgetBody({
         result={data.result}
         config={config}
         fields={fields}
-        paging={paging}
+        stacked={stacked}
+        recordsList={recordsList}
         moduleName={moduleName}
         openHref={openHref}
         recordHref={
@@ -594,7 +844,7 @@ function WidgetBody({
               query?.mode === "groups" && field.id === query.dimension.fieldId,
           )?.name ?? "Group"
         }
-        rows={rowsForSpan(widget.placement?.rowSpan ?? null)}
+        stacked={stacked}
         groupHref={
           links?.input && query?.mode === "groups"
             ? groupHref(links.moduleId, links.input, query.dimension)
@@ -708,78 +958,75 @@ function TableBody({
   result,
   valueLabel,
   groupLabel,
-  rows,
+  stacked,
   groupHref,
 }: {
   result: OpenViewAggregateSnapshotResult;
   valueLabel: string;
   groupLabel: string;
-  rows: number;
+  stacked: boolean;
   /** A group's records, or null when it cannot be stated exactly (SI-6.2). */
   groupHref: ((key: string | null) => string | null) | null;
 }) {
-  const [page, setPage] = useState(0);
-  const pages = Math.max(1, Math.ceil(result.items.length / rows));
-  const current = Math.min(page, pages - 1);
-  const offset = current * rows;
-  const visible = result.items.slice(offset, offset + rows);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <table className="w-full table-fixed text-sm">
-        <thead>
-          <tr className="text-muted-foreground h-7 border-b text-xs">
-            <th
-              data-slot="table-head"
-              scope="col"
-              className="truncate text-left font-normal"
-            >
-              {groupLabel}
-            </th>
-            <th
-              data-slot="table-head"
-              scope="col"
-              className="w-28 text-right font-normal"
-            >
-              {valueLabel}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {visible.map((item, index) => {
-            const href = groupHref?.(item.key) ?? null;
-            return (
-              <tr
-                key={`${item.key ?? "none"}-${offset + index}`}
-                className="h-8 border-b"
+      <div
+        data-slot="widget-scroll"
+        className={cn("min-h-0 flex-1 overflow-y-auto", stacked && "max-h-72")}
+      >
+        <table className="w-full table-fixed text-sm">
+          <thead>
+            <tr className="text-muted-foreground h-7 border-b text-xs">
+              <th
+                data-slot="table-head"
+                scope="col"
+                className="truncate text-left font-normal"
               >
-                {/* A linked cell does not clip: its link truncates itself, and
+                {groupLabel}
+              </th>
+              <th
+                data-slot="table-head"
+                scope="col"
+                className="w-28 text-right font-normal"
+              >
+                {valueLabel}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.items.map((item, index) => {
+              const href = groupHref?.(item.key) ?? null;
+              return (
+                <tr
+                  key={`${item.key ?? "none"}-${index}`}
+                  className="h-8 border-b"
+                >
+                  {/* A linked cell does not clip: its link truncates itself, and
                     the focus ring draws outside the link. */}
-                <td className={href ? undefined : "truncate"}>
-                  {href ? (
-                    <Link
-                      href={href as Route}
-                      aria-label={`Open the ${item.label} ${groupLabel} records`}
-                      className={LINK_CELL}
-                    >
-                      {item.label}
-                    </Link>
-                  ) : (
-                    item.label
-                  )}
-                </td>
-                <td className="text-right tabular-nums">
-                  {item.value === null ? "—" : String(item.value)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <CompactPager
-        label="Table pages"
-        range={pageRange(offset, visible.length, result.items.length)}
-        previous={current > 0 ? () => setPage(current - 1) : null}
-        next={current < pages - 1 ? () => setPage(current + 1) : null}
+                  <td className={href ? undefined : "truncate"}>
+                    {href ? (
+                      <Link
+                        href={href as Route}
+                        aria-label={`Open the ${item.label} ${groupLabel} records`}
+                        className={LINK_CELL}
+                      >
+                        {item.label}
+                      </Link>
+                    ) : (
+                      item.label
+                    )}
+                  </td>
+                  <td className="text-right tabular-nums">
+                    {item.value === null ? "—" : String(item.value)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <WidgetFooter
+        label={pageRange(0, result.items.length, result.items.length)}
       />
     </div>
   );
@@ -789,7 +1036,8 @@ function RecordsBody({
   result,
   config,
   fields,
-  paging,
+  stacked,
+  recordsList,
   moduleName,
   openHref,
   recordHref,
@@ -801,7 +1049,8 @@ function RecordsBody({
   >["result"];
   config: OpenViewDashboardWidgetConfig | null;
   fields: readonly OpenViewDataSourceField[];
-  paging?: Paging;
+  stacked: boolean;
+  recordsList?: RecordsListProps;
   moduleName: string | null;
   openHref: string | null;
   /** The record's own page (SI-6.3); null where rows do not link. */
@@ -820,70 +1069,114 @@ function RecordsBody({
         config: field?.config ?? {},
       };
     });
-  const { pagination } = result;
+  const list = recordsList?.list;
+  const items = list ? list.items : result.items;
+  const total = list
+    ? (list.total ?? result.pagination.total)
+    : result.pagination.total;
+  const totalIsCapped = list
+    ? list.totalIsCapped
+    : result.pagination.totalIsCapped;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <table className="w-full table-fixed text-sm">
-        <thead>
-          <tr className="text-muted-foreground h-7 border-b text-xs">
-            {columns.map((column) => (
-              <th
-                data-slot="table-head"
-                key={column.id}
-                scope="col"
-                className="truncate text-left font-normal"
-              >
-                {column.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {result.items.map((record) => (
-            <tr key={record.id} className="h-8 border-b">
-              {columns.map((column, index) =>
-                index === 0 && recordHref ? (
-                  // SI-6.3: the first cell opens the record. A person in it
-                  // shows as text, since a link cannot hold the card's button.
-                  // The cell does not clip, so the link's focus ring shows.
-                  <td key={column.id}>
-                    <Link
-                      href={recordHref(record.id) as Route}
-                      aria-label={recordRowName(
-                        displayValue(openViewRecordFieldValue(record, column)),
-                        openViewRecordTitle(record, titleFieldId),
-                        column.id === titleFieldId,
-                      )}
-                      className={LINK_CELL}
-                    >
-                      {displayValue(openViewRecordFieldValue(record, column))}
-                    </Link>
-                  </td>
-                ) : (
-                  <td key={column.id} className="truncate">
-                    <RecordPersonCard row={record} field={column}>
-                      {displayValue(openViewRecordFieldValue(record, column))}
-                    </RecordPersonCard>
-                  </td>
-                ),
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <CompactPager
-        label="Record pages"
-        range={pageRange(pagination.offset, pagination.count, pagination.total)}
-        previous={
-          paging && paging.page > 0
-            ? () => paging.setPage(paging.page - 1)
-            : null
-        }
-        next={
-          paging && pagination.hasMore
-            ? () => paging.setPage(paging.page + 1)
-            : null
-        }
+      {list?.hasUpdates ? (
+        <InfiniteListUpdates
+          onRefresh={() => void list.refresh()}
+          className="rounded-md border-b"
+        />
+      ) : null}
+      <div
+        ref={recordsList?.setScrollElement}
+        data-slot="widget-scroll"
+        className={cn("min-h-0 flex-1 overflow-y-auto", stacked && "max-h-72")}
+      >
+        {items.length === 0 ? (
+          <p className="text-muted-foreground px-3 py-6 text-center text-sm">
+            No records match this view.
+          </p>
+        ) : (
+          <table className="w-full table-fixed text-sm">
+            <thead>
+              <tr className="text-muted-foreground h-7 border-b text-xs">
+                {columns.map((column) => (
+                  <th
+                    data-slot="table-head"
+                    key={column.id}
+                    scope="col"
+                    className="truncate text-left font-normal"
+                  >
+                    {column.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((record) => (
+                <tr
+                  key={record.id}
+                  tabIndex={-1}
+                  className="h-8 border-b outline-none"
+                >
+                  {columns.map((column, index) =>
+                    index === 0 && recordHref ? (
+                      // SI-6.3: the first cell opens the record. A person in it
+                      // shows as text, since a link cannot hold the card's button.
+                      // The cell does not clip, so the link's focus ring shows.
+                      <td key={column.id}>
+                        <Link
+                          href={recordHref(record.id) as Route}
+                          aria-label={recordRowName(
+                            displayValue(
+                              openViewRecordFieldValue(record, column),
+                            ),
+                            openViewRecordTitle(record, titleFieldId),
+                            column.id === titleFieldId,
+                          )}
+                          className={LINK_CELL}
+                        >
+                          {displayValue(
+                            openViewRecordFieldValue(record, column),
+                          )}
+                        </Link>
+                      </td>
+                    ) : (
+                      <td key={column.id} className="truncate">
+                        <RecordPersonCard row={record} field={column}>
+                          {displayValue(
+                            openViewRecordFieldValue(record, column),
+                          )}
+                        </RecordPersonCard>
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {list ? (
+          <InfiniteListEnd
+            hasMore={list.hasMore}
+            loadingMore={list.loadingMore}
+            error={list.error}
+            loadedPages={list.loadedPages}
+            itemCount={list.items.length}
+            stalled={list.stalled}
+            hasUpdates={list.hasUpdates}
+            sentinelRef={list.sentinelRef}
+            loadMoreButtonRef={list.loadMoreButtonRef}
+            containerRef={list.endContainerRef}
+            statusRef={list.statusRef}
+            endRef={list.endRef}
+            retryTargetRef={list.retryTargetRef}
+            onLoadMore={() => void list.loadMore()}
+            onRetry={() => void list.retry()}
+            onRefresh={() => void list.refresh()}
+          />
+        ) : null}
+      </div>
+      <WidgetFooter
+        label={listCountText(total, totalIsCapped, "record", "records")}
         end={
           openHref ? (
             <Link
@@ -907,53 +1200,14 @@ function displayValue(value: unknown): string {
   return "—";
 }
 
-function CompactPager({
-  label,
-  range,
-  previous,
-  next,
-  end,
-}: {
-  label: string;
-  range: string;
-  previous: (() => void) | null;
-  next: (() => void) | null;
-  end?: ReactNode;
-}) {
+function WidgetFooter({ label, end }: { label: string; end?: ReactNode }) {
   return (
-    <nav
-      aria-label={label}
-      className="text-muted-foreground mt-auto flex items-center gap-1 pt-2 text-xs"
-    >
+    <div className="text-muted-foreground mt-auto flex items-center gap-1 pt-2 text-xs">
       <span className="tabular-nums" aria-live="polite">
-        {range}
+        {label}
       </span>
-      {previous || next ? (
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Previous rows"
-            disabled={!previous}
-            onClick={previous ?? undefined}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Next rows"
-            disabled={!next}
-            onClick={next ?? undefined}
-          >
-            <ChevronRight aria-hidden="true" />
-          </Button>
-        </>
-      ) : null}
       {end ? <span className="ml-auto">{end}</span> : null}
-    </nav>
+    </div>
   );
 }
 

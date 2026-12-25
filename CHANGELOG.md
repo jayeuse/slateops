@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- OpenView record lists, groups, and records widgets load more rows as you scroll. (#237)
 - Boards lists and OpenComms search results load more as you scroll, and their page buttons are gone. (#236)
 - Access lists, pickers, and Sign-in history load more as you scroll, with no page buttons. (#235)
 - Record history, linked records, files, report fields, and rule runs in OpenView now load more as you scroll. (#233)

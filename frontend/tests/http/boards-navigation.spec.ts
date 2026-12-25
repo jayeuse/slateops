@@ -204,6 +204,19 @@ test("a slow Board list shows its skeleton only after 300ms, and for at least 30
     )
     .toBe(1);
   // The region now holds the Board's posts (here, its fail-closed notice).
+  // Its answer also reaches the page on the paused clock.
+  const notice = region.getByText(
+    "Posts unavailable. Check your access or try again.",
+  );
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(1);
+        return notice.count();
+      },
+      { intervals: [50] },
+    )
+    .toBe(1);
   await expect(
     region.getByText("Posts unavailable. Check your access or try again."),
   ).toBeVisible();

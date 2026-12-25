@@ -26,7 +26,10 @@ import {
   LiveRecordCalculatedSection,
   RecordCalculatedSection,
 } from "@/components/systems/openview/components/record-calculated-explanation";
-import { RecordDetailsControls } from "@/components/systems/openview/components/record-details-controls";
+import {
+  RecordDetailsControls,
+  type RecordActionStart,
+} from "@/components/systems/openview/components/record-details-controls";
 import type { RecordInPlaceStatus } from "@/components/systems/openview/domain/record-inplace-change";
 import { RecordHistoryPanel } from "@/components/systems/openview/components/record-history-panel";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
@@ -96,6 +99,8 @@ export type RecordControls = {
    * the caller shows its values at once, before its reread lands (D6).
    */
   onSaved?: (record: OpenViewRecord) => void;
+  /** Marks the live events of this sheet's own writes. */
+  onOwnActionStart?: RecordActionStart;
   onEditingChange: (editing: boolean) => void;
   /**
    * Choice list, Checkbox, Date, and Date and time values change in place on
@@ -462,6 +467,7 @@ export function LiveRecordInspector({
                 canWrite={controls.canWrite}
                 onChanged={controls.onChanged}
                 onSaved={controls.onSaved}
+                onOwnActionStart={controls.onOwnActionStart}
                 onEditingChange={controls.onEditingChange}
                 actionsSlot={actionsSlot}
                 menuItems={menuItems}

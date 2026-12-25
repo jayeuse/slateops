@@ -514,6 +514,9 @@ export function useInfiniteList<Item>({
     const pending = pendingFocusRef.current;
     if (!pending || pending.resetKey !== resetKey || currentStore.loadingMore)
       return;
+    // React can run the effect of an earlier render after a load has started:
+    // the new rows are not in that render yet.
+    if (controllerRef.current) return;
     pendingFocusRef.current = null;
 
     const activeElement = document.activeElement;

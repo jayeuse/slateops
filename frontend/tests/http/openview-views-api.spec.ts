@@ -1017,6 +1017,8 @@ async function installViewsApi(
     deepViewBeyondBound?: boolean;
     weekStart?: "monday" | "sunday";
     recordTotal?: number;
+    recordCount?: number;
+    groupCount?: number;
   } = {},
 ) {
   await installOpenViewEventSource(page);
@@ -1546,12 +1548,14 @@ async function installViewsApi(
           }
         : firstRecord,
       record(recordTwoId, "Cooling panel 02", "Inspection due"),
-      ...Array.from({ length: 28 }, (_, index) =>
-        record(
-          `00000000-0000-4000-8000-${(index + 32).toString().padStart(12, "0")}`,
-          index === 0 ? "Compressor 01" : `Equipment ${index + 3}`,
-          "In service",
-        ),
+      ...Array.from(
+        { length: Math.max(0, (options.recordCount ?? 30) - 2) },
+        (_, index) =>
+          record(
+            `00000000-0000-4000-8000-${(index + 32).toString().padStart(12, "0")}`,
+            index === 0 ? "Compressor 01" : `Equipment ${index + 3}`,
+            "In service",
+          ),
       ),
     ];
     const allRows = [
@@ -1604,7 +1608,16 @@ async function installViewsApi(
         body: JSON.stringify({ detail: "Private grouped failure canary" }),
       });
     }
-    const rows = kanbanRows;
+    const rows =
+      options.groupCount !== undefined
+        ? Array.from({ length: options.groupCount }, (_, index) =>
+            record(
+              `00000000-0000-4000-8000-${String(index + 300).padStart(12, "0")}`,
+              `Group ${index + 1} record`,
+              `Group ${index + 1}`,
+            ),
+          )
+        : kanbanRows;
     const fieldId = body.group_by.field_id;
     const groupValue = (row: ReturnType<typeof record>) =>
       (row.data as Record<string, unknown>)[fieldId];
@@ -3104,7 +3117,7 @@ test("saved Views send, save, and reload up to three ordered sort rules", async 
 });
 
 for (const layout of ["table", "grid"] as const) {
-  test(`${layout} grouping uses server counts and separately paginates selected records`, async ({
+  test(`${layout} grouping uses server counts and loads the chosen group in one 50-row page`, async ({
     page,
   }) => {
     const api = await installViewsApi(page, { disableInitialSearch: true });
@@ -3114,51 +3127,9 @@ for (const layout of ["table", "grid"] as const) {
     );
     const settings = await openLayoutSettings(page);
     await settings.getByLabel("Presentation layout").selectOption(layout);
+    if (layout === "table") api.failNextGroupedQuery();
     await settings.getByLabel("Group records by").selectOption(statusFieldId);
     await closeDialog(settings);
-
-    const group = page.getByRole("button", {
-      name: "In service, 38 records",
-    });
-    await expect(group).toBeVisible();
-    await expect(group).toHaveAttribute("aria-pressed", "false");
-    await expect(page.getByText("Groups 1–1 of 1").first()).toBeVisible();
-    const ordinaryRequestCount = api.recordQueryRequests.length;
-    expect(api.groupedQueryRequests.at(-1)).toMatchObject({
-      group_by: { field_id: statusFieldId, expected_type: "select" },
-      limit: 25,
-      offset: 0,
-      group_limit: 12,
-      group_offset: 0,
-      selected_group: null,
-    });
-    await group.click();
-    await expect(group).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByText("Showing 1–25 of 38")).toBeVisible();
-    if (layout === "table") {
-      await expect(page.getByRole("table").getByRole("row")).toHaveCount(26);
-    } else {
-      await expect(
-        page
-          .getByRole("list", {
-            name: "Grid records",
-          })
-          .getByRole("listitem"),
-      ).toHaveCount(25);
-    }
-    expect(api.groupedQueryRequests.at(-1)).toMatchObject({
-      limit: 25,
-      offset: 0,
-      group_offset: 0,
-      selected_group: { kind: "value", value: inServiceChoiceId },
-    });
-    expect(api.recordQueryRequests).toHaveLength(ordinaryRequestCount);
-
-    if (layout === "table") api.failNextGroupedQuery();
-    await page
-      .getByRole("navigation", { name: "Record result pages" })
-      .getByRole("button", { name: "Go to next page" })
-      .click();
     if (layout === "table") {
       const grouping = page.getByRole("region", {
         name: "Grouping results",
@@ -3182,9 +3153,32 @@ for (const layout of ["table", "grid"] as const) {
         .getByRole("button", { name: "Try again", exact: true })
         .click();
     }
-    await expect(page.getByText("Showing 26–38 of 38")).toBeVisible();
+
+    const group = page.getByRole("button", {
+      name: "In service, 38 records",
+    });
+    await expect(group).toBeVisible();
+    await expect(group).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByText("Groups 1–1 of 1").first()).toBeVisible();
+    const ordinaryRequestCount = api.recordQueryRequests.length;
+    expect(api.groupedQueryRequests.at(-1)).toMatchObject({
+      group_by: { field_id: statusFieldId, expected_type: "select" },
+      limit: 50,
+      offset: 0,
+      group_limit: 50,
+      group_offset: 0,
+      selected_group: null,
+    });
+    await group.click();
+    await expect(group).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.locator('[data-slot="infinite-list-footer"]'),
+    ).toContainText("38 records");
+    await expect(
+      page.getByRole("button", { name: "Go to next page" }),
+    ).toHaveCount(0);
     if (layout === "table") {
-      await expect(page.getByRole("table").getByRole("row")).toHaveCount(14);
+      await expect(page.getByRole("table").getByRole("row")).toHaveCount(39);
     } else {
       await expect(
         page
@@ -3192,16 +3186,18 @@ for (const layout of ["table", "grid"] as const) {
             name: "Grid records",
           })
           .getByRole("listitem"),
-      ).toHaveCount(13);
+      ).toHaveCount(38);
     }
     expect(api.groupedQueryRequests.at(-1)).toMatchObject({
-      limit: 25,
-      offset: 25,
+      limit: 50,
+      offset: 0,
       group_offset: 0,
       selected_group: { kind: "value", value: inServiceChoiceId },
     });
     expect(api.recordQueryRequests).toHaveLength(ordinaryRequestCount);
+
     if (layout === "table") {
+      const groupedRequestsBefore = api.groupedQueryRequests.length;
       await page
         .getByRole("table")
         .getByRole("row")
@@ -3212,24 +3208,15 @@ for (const layout of ["table", "grid"] as const) {
       await expect(
         inspector.getByRole("heading", { name: "In service" }),
       ).toBeVisible();
-      await inspector.getByRole("button", { name: "Previous record" }).click();
-      await expect(page).toHaveURL(
-        /record=00000000-0000-4000-8000-000000000124/,
-      );
       await inspector.getByRole("button", { name: "Next record" }).click();
       await expect(page).toHaveURL(
-        /record=00000000-0000-4000-8000-000000000125/,
+        /record=00000000-0000-4000-8000-000000000101/,
       );
-      expect(api.groupedQueryRequests.slice(-2)).toMatchObject([
-        {
-          offset: 0,
-          selected_group: { kind: "value", value: inServiceChoiceId },
-        },
-        {
-          offset: 25,
-          selected_group: { kind: "value", value: inServiceChoiceId },
-        },
-      ]);
+      await inspector.getByRole("button", { name: "Previous record" }).click();
+      await expect(page).toHaveURL(
+        /record=00000000-0000-4000-8000-000000000100/,
+      );
+      expect(api.groupedQueryRequests).toHaveLength(groupedRequestsBefore);
     }
   });
 }
@@ -3530,7 +3517,7 @@ test("Grid uses the current server page and saves only the selected layout", asy
     layout: "grid",
   });
   const grid = page.getByRole("list", { name: "Grid records" });
-  await expect(grid.getByRole("listitem")).toHaveCount(25);
+  await expect(grid.getByRole("listitem")).toHaveCount(30);
   const firstGridRecord = grid.getByRole("listitem").first();
   await expect(
     firstGridRecord.getByRole("button", {
@@ -3549,11 +3536,10 @@ test("Grid uses the current server page and saves only the selected layout", asy
   const shortTitleBounds = await shortTitle.boundingBox();
   expect(shortTitleBounds?.width).toBeGreaterThanOrEqual(44);
   await expect(page.getByRole("table")).toHaveCount(0);
-  await expect(page.getByText("Showing 1–25 of 30")).toBeVisible();
+  await expect(
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("30 records");
 
-  await page.getByRole("button", { name: "Go to next page" }).click();
-  await expect(page.getByText("Showing 26–30 of 30")).toBeVisible();
-  await expect(grid.getByRole("listitem")).toHaveCount(5);
   await grid.getByRole("button", { name: "Open record: SN-55" }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(
@@ -3879,7 +3865,9 @@ test("Views inspector follows the filtered page in both directions and reopens s
   const api = await installViewsApi(page, { disableInitialSearch: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  await expect(page.getByText("Showing 1–25 of 30")).toBeVisible();
+  await expect(
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("30 records");
 
   await page.getByRole("button", { name: "Equipment 25", exact: true }).click();
   const inspector = page.getByRole("dialog", { name: "Record details" });
@@ -3891,7 +3879,9 @@ test("Views inspector follows the filtered page in both directions and reopens s
     inspector.getByRole("heading", { name: "Equipment 26" }),
   ).toBeVisible();
   await inspector.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByText("Showing 26–30 of 30")).toBeVisible();
+  await expect(
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("30 records");
   await page.getByRole("button", { name: "Equipment 26", exact: true }).click();
   await inspector.getByRole("button", { name: "Previous record" }).click();
   await expect(
@@ -3900,8 +3890,7 @@ test("Views inspector follows the filtered page in both directions and reopens s
   const resultOffsets = api.recordQueryRequests
     .filter(({ definition }) => definition.search === null)
     .map(({ offset }) => offset);
-  expect(resultOffsets).toContain(25);
-  expect(resultOffsets.at(-1)).toBe(0);
+  expect(resultOffsets.every((offset) => offset === 0)).toBe(true);
   expect(api.saved().definition.search).toBeNull();
 
   await page.evaluate(() => {
@@ -3946,77 +3935,51 @@ test("Views inspector follows the filtered page in both directions and reopens s
   ).toHaveCount(0);
 });
 
-test("Views page size drives server offsets and inspector adjacency", async ({
+test("Views loads 50-row pages without page controls and inspector adjacency stays on loaded rows", async ({
   page,
 }) => {
   const api = await installViewsApi(page, { disableInitialSearch: true });
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
 
   const results = page.getByRole("region", { name: "Record results" });
-  const pageSize = results.getByLabel("Rows per page");
-  await expect(pageSize).toHaveValue("25");
-  await expect(pageSize.locator("option")).toHaveText(["5", "10", "25", "50"]);
-  await pageSize.selectOption("5");
-  await expect.poll(() => api.recordQueryRequests.at(-1)?.limit).toBe(5);
+  await expect(results.getByLabel("Rows per page")).toHaveCount(0);
+  await expect(
+    results.getByRole("navigation", { name: "Record result pages" }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("30 records");
   expect(api.recordQueryRequests.at(-1)).toMatchObject({
-    limit: 5,
+    limit: 50,
     offset: 0,
   });
-  await expect(results.getByText("Showing 1–5 of 30")).toBeVisible();
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(31);
 
-  const resultPages = page.getByRole("navigation", {
-    name: "Record result pages",
-  });
-  await resultPages.getByRole("button", { name: "Go to next page" }).click();
-  await expect.poll(() => api.recordQueryRequests.at(-1)?.offset).toBe(5);
-  expect(api.recordQueryRequests.at(-1)).toMatchObject({
-    limit: 5,
-    offset: 5,
-  });
-  await expect(results.getByText("Showing 6–10 of 30")).toBeVisible();
-
-  await pageSize.selectOption("10");
-  await expect.poll(() => api.recordQueryRequests.at(-1)?.limit).toBe(10);
-  expect(api.recordQueryRequests.at(-1)).toMatchObject({
-    limit: 10,
-    offset: 0,
-  });
-  await expect(results.getByText("Showing 1–10 of 30")).toBeVisible();
-
-  await resultPages.getByRole("button", { name: "Go to next page" }).click();
-  await expect(results.getByText("Showing 11–20 of 30")).toBeVisible();
+  const resultReadsBefore = api.recordQueryRequests.filter(
+    ({ definition }) => definition.search === null,
+  ).length;
   await page.getByRole("button", { name: "Equipment 20", exact: true }).click();
   const inspector = page.getByRole("dialog", { name: "Record details" });
-  const requestsBeforeNextRecord = api.recordQueryRequests.length;
   await inspector.getByRole("button", { name: "Next record" }).click();
   await expect(
     inspector.getByRole("heading", { name: "Equipment 21" }),
   ).toBeVisible();
-  await expect
-    .poll(() =>
-      api.recordQueryRequests
-        .slice(requestsBeforeNextRecord)
-        .some(({ limit, offset }) => limit === 10 && offset === 20),
-    )
-    .toBe(true);
-
-  const requestsBeforePreviousRecord = api.recordQueryRequests.length;
   await inspector.getByRole("button", { name: "Previous record" }).click();
   await expect(
     inspector.getByRole("heading", { name: "Equipment 20" }),
   ).toBeVisible();
-  await expect
-    .poll(() =>
-      api.recordQueryRequests
-        .slice(requestsBeforePreviousRecord)
-        .some(({ limit, offset }) => limit === 10 && offset === 10),
-    )
-    .toBe(true);
+  expect(
+    api.recordQueryRequests.filter(
+      ({ definition }) => definition.search === null,
+    ),
+  ).toHaveLength(resultReadsBefore);
   await inspector.getByRole("button", { name: "Close" }).click();
-  await expect(results.getByText("Showing 11–20 of 30")).toBeVisible();
+  await expect(
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("30 records");
 });
 
-test("Views grouped member page size preserves twelve-group directory paging", async ({
+test("Views grouped members load 50 rows with no page controls", async ({
   page,
 }) => {
   const api = await installViewsApi(page, { disableInitialSearch: true });
@@ -4033,30 +3996,18 @@ test("Views grouped member page size preserves twelve-group directory paging", a
   await group.click();
 
   const results = page.getByRole("region", { name: "Record results" });
-  await results.getByLabel("Rows per page").selectOption("5");
-  await expect.poll(() => api.groupedQueryRequests.at(-1)?.limit).toBe(5);
+  await expect(results.getByLabel("Rows per page")).toHaveCount(0);
+  await expect(
+    results.getByRole("navigation", { name: "Record result pages" }),
+  ).toHaveCount(0);
   expect(api.groupedQueryRequests.at(-1)).toMatchObject({
-    limit: 5,
+    limit: 50,
     offset: 0,
-    group_limit: 12,
+    group_limit: 50,
     group_offset: 0,
     selected_group: { kind: "value", value: inServiceChoiceId },
   });
-  await expect(results.getByText("Showing 1–5 of 38")).toBeVisible();
-
-  await page
-    .getByRole("navigation", { name: "Record result pages" })
-    .getByRole("button", { name: "Go to next page" })
-    .click();
-  await expect.poll(() => api.groupedQueryRequests.at(-1)?.offset).toBe(5);
-  expect(api.groupedQueryRequests.at(-1)).toMatchObject({
-    limit: 5,
-    offset: 5,
-    group_limit: 12,
-    group_offset: 0,
-    selected_group: { kind: "value", value: inServiceChoiceId },
-  });
-  await expect(results.getByText("Showing 6–10 of 38")).toBeVisible();
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(39);
   await expect(page.getByText("Groups 1–1 of 1").first()).toBeVisible();
 });
 
@@ -4088,7 +4039,9 @@ test("closing record details returns to the page reached through inspector navig
   await installViewsApi(page, { disableInitialSearch: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  await expect(page.getByText("Showing 1–25 of 30")).toBeVisible();
+  await expect(
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("30 records");
 
   await page.getByRole("button", { name: "Equipment 25", exact: true }).click();
   const inspector = page.getByRole("dialog", { name: "Record details" });
@@ -4098,10 +4051,12 @@ test("closing record details returns to the page reached through inspector navig
   ).toBeVisible();
   await inspector.getByRole("button", { name: "Close" }).click();
 
-  await expect(page.getByText("Showing 26–30 of 30")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Equipment 26", exact: true }),
   ).toBeVisible();
+  await expect(
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("30 records");
 });
 
 test("OpenView invalidations refresh Views while preserving dirty edits and clear denied records", async ({
@@ -5052,7 +5007,9 @@ test("a saved view beyond the first page loads through its UUID deep link", asyn
   await expect(page.getByLabel("Saved view")).toHaveValue(viewId);
 });
 
-test("changing saved views resets record pagination", async ({ page }) => {
+test("changing saved views resets loaded record rows and scroll", async ({
+  page,
+}) => {
   const secondView = {
     ...baseView(),
     id: secondViewId,
@@ -5062,7 +5019,10 @@ test("changing saved views resets record pagination", async ({ page }) => {
       search: "compressor",
     },
   };
-  await installViewsApi(page, { additionalViews: [secondView] });
+  await installViewsApi(page, {
+    additionalViews: [secondView],
+    recordCount: 120,
+  });
 
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
   await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
@@ -5073,12 +5033,21 @@ test("changing saved views resets record pagination", async ({ page }) => {
       .getByRole("status")
       .filter({ hasText: "Equipment register” was saved" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Go to next page" }).click();
-  await expect(page.getByText("Showing 26–30 of 30")).toBeVisible();
+  const footer = page.locator('[data-slot="infinite-list-footer"]');
+  await expect(footer).toContainText("120 records");
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(96);
+  await expect(footer).toContainText("120 records");
 
   await page.getByLabel("Saved view").selectOption(secondViewId);
   await expect(page.getByText("Compressor 01")).toBeVisible();
-  await expect(page.getByText("Showing 1–1 of 1")).toBeVisible();
+  await expect(page.getByText("Centrifugal pump 04")).toHaveCount(0);
+  await expect(footer).toContainText("1 record");
 });
 
 test("invalid UUID view links recover to the first active catalog source", async ({
@@ -6035,8 +6004,8 @@ for (const state of ["disabled", "unknown", "unavailable"] as const) {
   });
 }
 
-// Item 6: the 30th record of the views mock, on page 2 at 25 a page, stands
-// in for a record the person creates, so page 1 does not hold it.
+// Item 6: the 30th and last record of the views mock stands in for a record
+// the person creates.
 const createdRecordId = "00000000-0000-4000-8000-000000000059";
 const createdRecordName = "Equipment 30";
 
@@ -6203,7 +6172,9 @@ for (const presentation of [
     await page.goto(
       `/openview?section=views&module=${moduleId}&view=${viewId}`,
     );
-    const pager = page.getByText(/^Showing 1–25 of 30/);
+    const pager = page
+      .locator('[data-slot="infinite-list-footer"]')
+      .filter({ hasText: "30 records" });
     await expect(pager).toBeVisible();
     const toolbar = page.getByRole("searchbox", { name: "Search Equipment" });
     const toolbarTop = (await toolbar.boundingBox())?.y;
@@ -6314,8 +6285,8 @@ test("UF-C6.3: a deleted new record leaves the list", async ({ page }) => {
   await viewAs(page, "writer");
   await installCreatedRecord(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  const pager = page.getByText(/^Showing 1–25 of 30/);
-  await expect(pager).toBeVisible();
+  const pager = page.locator('[data-slot="infinite-list-footer"]');
+  await expect(pager).toContainText("30 records");
   await createRecord(page);
   await page.keyboard.press("Escape");
   const table = page.getByRole("table");
@@ -6345,6 +6316,7 @@ test("UF-C6.3: a deleted new record leaves the list", async ({ page }) => {
   ).toHaveCount(0);
   await expect(table.getByText("New", { exact: true })).toHaveCount(0);
   await expect(pager).toBeVisible();
+  await expect(pager).not.toContainText("30 records");
 });
 
 // Item 6 (CI re-check): a department name far longer than the line, so the
@@ -6837,7 +6809,9 @@ test("UF-C6.3: a sort change ends the New tag and the status; the record shows o
   await viewAs(page, "writer");
   await installCreatedRecord(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  const pager = page.getByText(/^Showing 1–25 of 30/);
+  const pager = page
+    .locator('[data-slot="infinite-list-footer"]')
+    .filter({ hasText: "30 records" });
   await expect(pager).toBeVisible();
   await createRecord(page);
   await page.keyboard.press("Escape");
@@ -6850,10 +6824,17 @@ test("UF-C6.3: a sort change ends the New tag and the status; the record shows o
 
   await expect(table.getByText("New", { exact: true })).toHaveCount(0);
   await expect(pageStatus(page)).toHaveCount(0);
-  // Page 1 of the server order does not hold it; the pager counts it once.
+  // The server's order puts it last; the list holds it once.
+  await expect(table.getByRole("row")).toHaveCount(31);
+  await expect(
+    table
+      .getByRole("row")
+      .last()
+      .getByRole("button", { name: createdRecordName, exact: true }),
+  ).toBeVisible();
   await expect(
     table.getByRole("button", { name: createdRecordName, exact: true }),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
   await expect(pager).toBeVisible();
 });
 
@@ -9573,4 +9554,499 @@ test("choice checkbox rows move focus with the arrow keys without checking or un
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Space");
   await expect(inspection).toBeChecked();
+});
+
+test("N19-AC12: Next record appends page 2, opens record 51, and closing keeps the scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installViewsApi(page, {
+    disableInitialSearch: true,
+    recordCount: 120,
+  });
+  const page2 = gate();
+  let held = true;
+  await page.route("**/api/records/query", async (route) => {
+    const body = route.request().postDataJSON() as {
+      definition: QueryDefinition;
+      offset?: number;
+    };
+    if (held && body.definition.search === null && body.offset === 45) {
+      held = false;
+      page2.signalStarted();
+      await page2.wait;
+    }
+    return route.fallback();
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  await expect
+    .poll(() => api.recordQueryRequests.at(-1))
+    .toMatchObject({ limit: 50, offset: 0 });
+  const results = page.getByRole("region", { name: "Record results" });
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await page2.started;
+  await page.getByRole("button", { name: "Equipment 50", exact: true }).click();
+  const inspector = page.getByRole("dialog", { name: "Record details" });
+  await expect(
+    inspector.getByRole("heading", { name: "Equipment 50" }),
+  ).toBeVisible();
+  const scrollBefore = await scroller.evaluate((element) => element.scrollTop);
+  await inspector.getByRole("button", { name: "Next record" }).click();
+  page2.release();
+  await expect(
+    inspector.getByRole("heading", { name: "Equipment 51" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/record=00000000-0000-4000-8000-000000000080/);
+  await inspector.getByRole("button", { name: "Close" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Record details" }),
+  ).toHaveCount(0);
+  await expect(results.getByRole("table").getByRole("row")).toHaveCount(96);
+  expect(
+    await scroller.evaluate((element) => element.scrollTop),
+  ).toBeGreaterThanOrEqual(scrollBefore - 1);
+  await expect(
+    page.getByRole("button", { name: "Equipment 51", exact: true }),
+  ).toBeVisible();
+});
+
+test("a failed next record page keeps the loaded rows and Try again appends", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installViewsApi(page, {
+    disableInitialSearch: true,
+    recordCount: 120,
+  });
+  let failOnce = true;
+  await page.route("**/api/records/query", (route) => {
+    const body = route.request().postDataJSON() as {
+      definition: QueryDefinition;
+      offset?: number;
+    };
+    if (failOnce && body.definition.search === null && body.offset === 45) {
+      failOnce = false;
+      return route.fulfill({
+        status: 503,
+        headers: answeredHeaders,
+        json: { detail: "Backend unavailable" },
+      });
+    }
+    return route.fallback();
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const results = page.getByRole("region", { name: "Record results" });
+  await expect(results.getByRole("table").getByRole("row")).toHaveCount(51);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const alert = results.getByRole("alert");
+  await expect(alert).toContainText("More records could not be loaded.");
+  await expect(results.getByRole("table").getByRole("row")).toHaveCount(51);
+  await alert.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(results.getByRole("table").getByRole("row")).toHaveCount(96);
+});
+
+test("after a failed next page, Next record in the sheet reads that page again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installViewsApi(page, {
+    disableInitialSearch: true,
+    recordCount: 120,
+  });
+  let failOnce = true;
+  await page.route("**/api/records/query", (route) => {
+    const body = route.request().postDataJSON() as {
+      definition: QueryDefinition;
+      offset?: number;
+    };
+    if (failOnce && body.definition.search === null && body.offset === 45) {
+      failOnce = false;
+      return route.fulfill({
+        status: 503,
+        headers: answeredHeaders,
+        json: { detail: "Backend unavailable" },
+      });
+    }
+    return route.fallback();
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  await page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true })
+    .evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+  await expect(
+    page.getByText("More records could not be loaded."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Equipment 50", exact: true }).click();
+  const inspector = page.getByRole("dialog", { name: "Record details" });
+  await inspector.getByRole("button", { name: "Next record" }).click();
+  await expect(
+    inspector.getByRole("heading", { name: "Equipment 51" }),
+  ).toBeVisible();
+});
+
+test("a live record invalidation on a scrolled list offers New updates available and Refresh reloads page 1", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installViewsApi(page, {
+    disableInitialSearch: true,
+    recordCount: 120,
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const results = page.getByRole("region", { name: "Record results" });
+  await expect(results.getByRole("table").getByRole("row")).toHaveCount(51);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(results.getByRole("table").getByRole("row")).toHaveCount(96);
+  await api.triggerInvalidation("records");
+  await expect(page.getByText("New updates available")).toBeVisible();
+  await expect(results.getByRole("table").getByRole("row")).toHaveCount(96);
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByText("New updates available")).toHaveCount(0);
+  await expect(results.getByRole("table").getByRole("row")).toHaveCount(51);
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test("a filtered view with no matches shows its empty state and no footer", async ({
+  page,
+}) => {
+  await installViewsApi(page, { disableInitialSearch: true });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  await page
+    .getByRole("searchbox", { name: "Search Equipment" })
+    .fill("no-such-record-anywhere");
+  await expect(
+    page.getByText("No records match this view", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('[data-slot="infinite-list-footer"]')).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("changing sort aborts a stale continuation and scrolls to the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installViewsApi(page, {
+    disableInitialSearch: true,
+    recordCount: 120,
+  });
+  const stale = gate();
+  await page.route("**/api/records/query", async (route) => {
+    const body = route.request().postDataJSON() as {
+      definition: QueryDefinition;
+      offset?: number;
+    };
+    if (
+      body.definition.search === null &&
+      body.offset === 45 &&
+      body.definition.sort.length === 0
+    ) {
+      stale.signalStarted();
+      await stale.wait;
+    }
+    return route.fallback();
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await stale.started;
+  await page
+    .getByRole("combobox", { name: "Sort", exact: true })
+    .selectOption(`${nameFieldId}:desc`);
+  await expect
+    .poll(() => api.recordQueryRequests.at(-1)?.definition.sort[0]?.direction)
+    .toBe("desc");
+  await expect
+    .poll(() => scroller.evaluate((element) => element.scrollTop))
+    .toBe(0);
+  stale.release();
+  await settleReact(page);
+  await expect(
+    page
+      .getByRole("region", { name: "Record results" })
+      .getByRole("table")
+      .getByRole("row"),
+  ).toHaveCount(51);
+  await expect(
+    page.getByRole("region", { name: "Record results" }).getByRole("alert"),
+  ).toHaveCount(0);
+});
+
+for (const status of [401, 403, 404] as const) {
+  test(`losing access (${status}) on a later record page clears every loaded row`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installViewsApi(page, {
+      disableInitialSearch: true,
+      recordCount: 120,
+    });
+    let sessionEnded = false;
+    if (status === 401) {
+      await page.route("**/api/auth/session", (route) =>
+        route.fulfill({
+          json: sessionEnded
+            ? { authenticated: false }
+            : {
+                authenticated: true,
+                user_id: userId,
+                organization_id: defaultOrganization.org_id,
+                default_organization_blocked: null,
+                setup_required: false,
+              },
+        }),
+      );
+      await page.route("**/api/auth/refresh", (route) =>
+        route.fulfill({ status: 401, json: { detail: "Unauthenticated" } }),
+      );
+    }
+    await page.route("**/api/records/query", (route) => {
+      const body = route.request().postDataJSON() as {
+        definition: QueryDefinition;
+        offset?: number;
+      };
+      if (body.definition.search === null && body.offset === 45) {
+        if (status === 401) sessionEnded = true;
+        return route.fulfill({
+          status,
+          headers: answeredHeaders,
+          json: { detail: "Access ended" },
+        });
+      }
+      return route.fallback();
+    });
+    await page.goto(
+      `/openview?section=views&module=${moduleId}&view=${viewId}`,
+    );
+    const results = page.getByRole("region", { name: "Record results" });
+    await expect(results.getByRole("table").getByRole("row")).toHaveCount(51);
+    const scroller = page
+      .locator('[data-slot="table-container"]')
+      .filter({ visible: true });
+    await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    if (status === 401) {
+      await expect(page).toHaveURL(/\/login$/);
+    } else if (status === 403) {
+      await expect(
+        page
+          .getByText(
+            "OpenView data is unavailable. Sign in or ask for access, then retry.",
+          )
+          .first(),
+      ).toBeVisible();
+      await expect(page.getByRole("table")).toHaveCount(0);
+    } else {
+      await expect(
+        page.getByText("Records could not be loaded", { exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole("table")).toHaveCount(0);
+      await page.getByRole("button", { name: "Try again: records" }).click();
+      await expect(
+        page
+          .getByRole("region", { name: "Record results" })
+          .getByRole("table")
+          .getByRole("row"),
+      ).toHaveCount(51);
+    }
+  });
+}
+
+test("a first-page refusal on another filter denies cached rows and starts no read while denied", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installViewsApi(page, { disableInitialSearch: true });
+  const returnRead = gate();
+  let holdReturn = false;
+  await page.route("**/api/records/query", async (route) => {
+    const body = route.request().postDataJSON() as {
+      definition: QueryDefinition;
+      offset?: number;
+    };
+    if (body.definition.search === "blocked")
+      return route.fulfill({
+        status: 404,
+        headers: answeredHeaders,
+        json: { detail: "Not found" },
+      });
+    if (holdReturn && body.definition.search === null && body.offset === 0) {
+      holdReturn = false;
+      returnRead.signalStarted();
+      await returnRead.wait;
+    }
+    return route.fallback();
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(31);
+  const search = page.getByRole("searchbox", { name: "Search Equipment" });
+  await search.fill("blocked");
+  await expect(
+    page.getByText("Records could not be loaded", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("table")).toHaveCount(0);
+  holdReturn = true;
+  await search.fill("");
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await page.getByRole("button", { name: "Try again: records" }).click();
+  await returnRead.started;
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(page.getByText("Centrifugal pump 04")).toHaveCount(0);
+  returnRead.release();
+  await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
+});
+
+test("groups load 50 at a time in their scroll box, append on scroll, and choosing a group resets members only", async ({
+  page,
+}) => {
+  await installViewsApi(page, {
+    disableInitialSearch: true,
+    initialGroupByFieldId: statusFieldId,
+    groupCount: 60,
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const groups = page.getByRole("list", { name: "View groups" });
+  await expect(groups.getByRole("listitem")).toHaveCount(50);
+  await expect(page.getByText("Groups 1–50 of 60").first()).toBeVisible();
+  const scroller = page.locator('[data-slot="group-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(groups.getByRole("listitem")).toHaveCount(60);
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+  await groups.getByRole("button", { name: "Group 55, 1 records" }).click();
+  const scrollBefore = await scroller.evaluate((element) => element.scrollTop);
+  await expect(
+    page
+      .getByRole("region", { name: "Record results" })
+      .getByRole("table")
+      .getByRole("row"),
+  ).toHaveCount(2);
+  await expect(
+    page.getByText("Group 55 record", { exact: true }),
+  ).toBeVisible();
+  await groups.getByRole("button", { name: "Group 56, 1 records" }).click();
+  await expect(
+    page.getByText("Group 56 record", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Group 55 record", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(groups.getByRole("listitem")).toHaveCount(60);
+  expect(
+    await scroller.evaluate((element) => element.scrollTop),
+  ).toBeGreaterThanOrEqual(scrollBefore - 1);
+});
+
+test("Load more with the keyboard moves the focus to the first new group", async ({
+  page,
+}) => {
+  await installViewsApi(page, {
+    disableInitialSearch: true,
+    initialGroupByFieldId: statusFieldId,
+    groupCount: 60,
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const groups = page.getByRole("list", { name: "View groups" });
+  await expect(groups.getByRole("listitem")).toHaveCount(50);
+  const more = page
+    .locator('[data-slot="group-scroll"]')
+    .getByRole("button", { name: "Load more", exact: true });
+  await more.evaluate((element) => element.focus({ preventScroll: true }));
+  await page.keyboard.press("Enter");
+  await expect(groups.getByRole("listitem")).toHaveCount(60);
+  await expect(groups.getByRole("button").nth(50)).toBeFocused();
+});
+
+test("groups show an empty state when no group matches", async ({ page }) => {
+  await installViewsApi(page, {
+    disableInitialSearch: true,
+    initialGroupByFieldId: statusFieldId,
+    groupCount: 0,
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  await expect(
+    page.getByText("No groups match this view.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("list", { name: "View groups" })).toHaveCount(0);
+});
+
+test("a failed groups page keeps the loaded groups and Try again appends, and a live update holds groups", async ({
+  page,
+}) => {
+  await installViewsApi(page, {
+    disableInitialSearch: true,
+    initialGroupByFieldId: statusFieldId,
+    groupCount: 60,
+  });
+  let failOnce = true;
+  await page.route("**/api/records/grouped-query", (route) => {
+    const body = route.request().postDataJSON() as {
+      group_offset?: number;
+      selected_group?: unknown;
+    };
+    if (failOnce && body.selected_group === null && body.group_offset === 45) {
+      failOnce = false;
+      return route.fulfill({
+        status: 503,
+        headers: answeredHeaders,
+        json: { detail: "Unavailable" },
+      });
+    }
+    return route.fallback();
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const grouping = page.getByRole("region", {
+    name: "Grouping results",
+    exact: true,
+  });
+  const groups = grouping.getByRole("list", { name: "View groups" });
+  await expect(groups.getByRole("listitem")).toHaveCount(50);
+  const scroller = grouping.locator('[data-slot="group-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(grouping.getByRole("alert")).toContainText(
+    "More groups could not be loaded.",
+  );
+  await expect(groups.getByRole("listitem")).toHaveCount(50);
+  await grouping
+    .getByRole("button", { name: "Try again", exact: true })
+    .click();
+  await expect(groups.getByRole("listitem")).toHaveCount(60);
+  await scroller.evaluate((element) => {
+    element.scrollTop = 80;
+  });
+  await sendOpenViewEvent(page, "invalidate", { entity: "records" });
+  await expect(grouping.getByText("New updates available")).toBeVisible();
+  await expect(groups.getByRole("listitem")).toHaveCount(60);
+  await grouping.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(grouping.getByText("New updates available")).toHaveCount(0);
+  await expect(groups.getByRole("listitem")).toHaveCount(50);
 });

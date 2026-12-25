@@ -100,7 +100,7 @@ The top bar is on every page. From left to right, it shows the page name, then t
 
 To search fast, press Ctrl+K (Windows) or Command+K (Mac). This works when **Use shortcuts** is on. In OpenComms, the same keys switch conversations.
 
-The Search page, **Notifications**, **Files**, **Import & export**, **Sandbox** versions, the lists in **Access** and **Boards**, OpenComms search, and **Sign-in history** show the first items and load more as you scroll. You can also select **Load more**. The foot of the list shows the total, and **Back to top** takes you to the first item.
+The Search page, **Notifications**, **Files**, **Import & export**, **Sandbox** versions, the lists in **Access** and **Boards**, the record lists in OpenView, OpenComms search, and **Sign-in history** show the first items and load more as you scroll. You can also select **Load more**. The foot of the list shows the total, and **Back to top** takes you to the first item.
 
 ### 1.5 Account settings and Preferences
 
@@ -274,6 +274,8 @@ The pages in **Access** use the same bar. On **People**, **Status** shows how ma
 
 The lists in **Manage** use the same bar: **Audit**, **Jobs**, the **Backup** history, and the request log in **Logs & details**. **Jobs** has no search and no sort. The request log shows how many requests match **Failed only** and **> 500 ms**.
 
+The list shows the first records and loads more as you scroll. You can also select **Load more**. If more records do not load, select **Try again**. If somebody else changes the records while you read further down, **New updates available** shows. Select **Refresh** to go to the first records. When you use **Group records by**, the groups and the records of the chosen group load in the same way.
+
 To change how the list looks, choose **Table** or **Grid** in the layout menu. To choose which fields show, select **Columns**.
 
 A saved view is a stored search, filter, and layout. To use one, choose it in **View**. **All records** shows the records with no saved view.
@@ -376,6 +378,8 @@ An export can hold up to 10,000 rows. If your list is larger, add a filter and e
 2. Select **Dashboard**.
 
 The dashboard shows widgets: charts and numbers from the records of the department. A widget does not give you access to its records. To get the latest numbers, select **Refresh**.
+
+A records widget loads more records as you scroll. Select **Open** and the module's name to open the module page with the widget's conditions.
 
 People with **Manage** on the department can change the dashboard with **Edit layout**, **Add widget**, and **Save layout**.
 
