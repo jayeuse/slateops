@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 
 import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
@@ -8,6 +8,7 @@ import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { skeletonWidth } from "@/components/ui/skeleton-parts";
+import { useLoadNearEnd } from "@/components/ui/use-load-near-end";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -269,6 +270,23 @@ export function GroupAccessEditor({
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  const setContainerRef = useCallback((node: HTMLElement | null) => {
+    setScrollElement(node?.closest<HTMLElement>('[role="tabpanel"]') ?? null);
+  }, []);
+  const canAutoLoad =
+    Boolean(scrollElement) &&
+    departmentSearch.hasMore &&
+    !departmentSearch.loading &&
+    !departmentSearch.loadingMore &&
+    !departmentSearch.error;
+  const { sentinelRef, loadMoreButtonRef } = useLoadNearEnd({
+    root: scrollElement,
+    enabled: canAutoLoad,
+    onLoad: () => void departmentSearch.loadMore(),
+    rootMargin: "240px 0px",
+    contentKey: departmentSearch.combined.length,
+  });
   const position = useDepartmentOrder();
   const draft = accessDraftFromEntries(entries);
   const rows = departmentRows(entries, departments, modules);
@@ -283,7 +301,7 @@ export function GroupAccessEditor({
   }
 
   return (
-    <div className="space-y-3">
+    <div ref={setContainerRef} className="space-y-3">
       <SearchField
         label="Search departments"
         placeholder="Search departments"
@@ -435,14 +453,20 @@ export function GroupAccessEditor({
           );
         })}
       </ul>
-      {departmentSearch.hasMore ? (
+      {canAutoLoad ? (
+        <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
+      ) : null}
+      {departmentSearch.hasMore && !departmentSearch.error ? (
         <Button
+          ref={loadMoreButtonRef}
           type="button"
           variant="outline"
-          disabled={departmentSearch.loadingMore}
+          disabled={departmentSearch.loadingMore || departmentSearch.loading}
           onClick={() => void departmentSearch.loadMore()}
         >
-          Load more departments
+          {departmentSearch.loadingMore
+            ? "Loading more…"
+            : "Load more departments"}
         </Button>
       ) : null}
     </div>

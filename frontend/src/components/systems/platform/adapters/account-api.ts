@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { apiFetch } from "@/lib/api";
+import { PANEL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { pageSchema } from "@/components/systems/access/state/api-contracts";
 
 const timestampSchema = z.iso.datetime({ offset: true });
@@ -70,8 +71,8 @@ const signInEventPageSchema = pageSchema(signInEventSchema);
 
 export type SignInEvent = z.output<typeof signInEventSchema>;
 export type SignInEventPage = z.output<typeof signInEventPageSchema>;
-/** Settings shows the history ten events at a time (D9.3). */
-export const SIGN_IN_EVENT_PAGE_SIZE = 10;
+/** Settings shows the history twenty events at a time on scroll (N19-AC6). */
+export const SIGN_IN_EVENT_PAGE_SIZE = PANEL_PAGE_SIZE;
 
 export function listOwnSignInEvents(offset: number, signal?: AbortSignal) {
   const query = new URLSearchParams({

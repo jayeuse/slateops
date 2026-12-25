@@ -55,7 +55,7 @@ test("security events list sends the default request and accepts recorded and em
     const page = await listAccessSecurityEvents(defaultSecurityEventsRequest);
     expect(page.items).toEqual(items);
     expect(String(mock.requests[0]?.input)).toBe(
-      "/api/security-events?limit=10&offset=0&search=&sort_by=occurred_at&sort_order=desc",
+      "/api/security-events?limit=50&offset=0&search=&sort_by=occurred_at&sort_order=desc",
     );
     expect(mock.requests[0]?.init?.cache).toBe("no-store");
   } finally {
@@ -99,7 +99,7 @@ test("D7-C1: the security events list finds an event by its reference", async ()
       reference: "4f9c2e1a",
     });
     expect(String(mock.requests[0]?.input)).toBe(
-      "/api/security-events?limit=10&offset=0&search=&sort_by=occurred_at&sort_order=desc&reference=4f9c2e1a",
+      "/api/security-events?limit=50&offset=0&search=&sort_by=occurred_at&sort_order=desc&reference=4f9c2e1a",
     );
   } finally {
     mock.restore();

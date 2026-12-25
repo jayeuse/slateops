@@ -100,7 +100,7 @@ The top bar is on every page. From left to right, it shows the page name, then t
 
 To search fast, press Ctrl+K (Windows) or Command+K (Mac). This works when **Use shortcuts** is on. In OpenComms, the same keys switch conversations.
 
-The Search page, **Notifications**, **Files**, **Import & export**, and **Sandbox** versions show the first items and load more as you scroll. You can also select **Load more**. The foot of the list shows the total, and **Back to top** takes you to the first item.
+The Search page, **Notifications**, **Files**, **Import & export**, **Sandbox** versions, the lists in **Access**, and **Sign-in history** show the first items and load more as you scroll. You can also select **Load more**. The foot of the list shows the total, and **Back to top** takes you to the first item.
 
 ### 1.5 Account settings and Preferences
 

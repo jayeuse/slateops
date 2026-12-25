@@ -8,6 +8,7 @@ import {
 import { getMfaStatus } from "@/lib/mfa-api";
 import { INACTIVE_DAYS_DEFAULT } from "../state/api-contracts";
 import { ApiError } from "@/lib/api";
+import { PANEL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import {
   defaultAccessSessionsRequest,
   getAccessSecurityPolicy,
@@ -152,7 +153,7 @@ export const userAccessOptions = (userId: string) =>
 /** One page of a person's sign-in sessions. */
 export const userSessionsOptions = (
   userId: string,
-  request: AccessSessionListOptions = { limit: 10, offset: 0 },
+  request: AccessSessionListOptions = { limit: PANEL_PAGE_SIZE, offset: 0 },
 ) =>
   queryOptions({
     queryKey: accessKeys.userSessionPage(userId, request),

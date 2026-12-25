@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ApiError, apiFetch } from "@/lib/api";
+import { FULL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 const timeoutChoices = {
@@ -331,7 +332,7 @@ export type AccessSessionsRequest = {
   device: "all" | z.output<typeof sessionDeviceSchema>;
 };
 export const defaultAccessSessionsRequest: AccessSessionsRequest = {
-  limit: 10,
+  limit: FULL_PAGE_SIZE,
   offset: 0,
   search: "",
   sort_by: "refreshed_at",

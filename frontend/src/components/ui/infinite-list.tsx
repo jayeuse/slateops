@@ -190,12 +190,13 @@ export function InfiniteListEnd({
   );
 }
 
-/** Pinned footer holding the formatted total and "Back to top" past 400px. */
+/** Pinned footer holding the formatted total (or `label`) and "Back to top" past 400px. */
 export function InfiniteListFooter({
   total,
   totalIsCapped = false,
   one,
   many,
+  label,
   showBackToTop,
   onBackToTop,
   className,
@@ -204,6 +205,7 @@ export function InfiniteListFooter({
   totalIsCapped?: boolean;
   one: string;
   many: string;
+  label?: string;
   showBackToTop: boolean;
   onBackToTop: () => void;
   className?: string;
@@ -252,7 +254,11 @@ export function InfiniteListFooter({
         className="text-muted-foreground text-sm tabular-nums"
         aria-live="polite"
       >
-        {total !== null ? listCountText(total, totalIsCapped, one, many) : ""}
+        {label !== undefined
+          ? label
+          : total !== null
+            ? listCountText(total, totalIsCapped, one, many)
+            : ""}
       </p>
       {showBackToTop ? (
         <Button

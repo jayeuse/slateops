@@ -475,10 +475,6 @@ test("partial revocation is truthful and performs session read-back without repl
   });
   const sheet = await open(page);
   await sheet.getByRole("tab", { name: "Sessions", exact: true }).click();
-  await sheet
-    .getByRole("navigation", { name: "Session pages", exact: true })
-    .getByRole("button", { name: "Go to next page", exact: true })
-    .click();
   await expect(
     sheet.getByRole("list", { name: "Sessions", exact: true }),
   ).toContainText("Old device 12");
@@ -499,10 +495,6 @@ test("partial revocation is truthful and performs session read-back without repl
   await expect(
     sheet.getByRole("list", { name: "Sessions", exact: true }),
   ).toContainText("New device 0");
-  await sheet
-    .getByRole("navigation", { name: "Session pages", exact: true })
-    .getByRole("button", { name: "Go to next page", exact: true })
-    .click();
   await expect(
     sheet.getByRole("list", { name: "Sessions", exact: true }),
   ).toContainText("New device 12");

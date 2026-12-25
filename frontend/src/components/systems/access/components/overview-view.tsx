@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import {
@@ -17,23 +24,34 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
-import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
+} from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  readStamp,
+  recordListDenial,
+} from "../../openview/adapters/openview-queries";
 import { ApiError } from "@/lib/api";
 import { formatWorkspaceDateTime } from "@/lib/date-time-display";
+import { PANEL_PAGE_SIZE, type InfinitePage } from "@/lib/infinite-list-state";
 
 import {
   accessAdminSessionsOptions,
+  accessKeys,
   accessSecurityEventsOptions,
-  OVERVIEW_FEED_MAX_ROWS,
   overviewGroupsOptions,
   overviewSessionsRequest,
   overviewSignInRequests,
   groupListOptions,
+  setAccessSecurityDenied,
   statusCountOptions,
   userListOptions,
   userSummaryOptions,
 } from "../adapters/access-queries";
+import { listAccessSecurityEvents } from "../adapters/security-events-api";
 import { accessCatalogOptions } from "../hooks/use-access-catalog";
 import {
   attentionItems,
@@ -48,7 +66,7 @@ import {
 } from "../helpers/overview-dashboard";
 import { personName } from "../helpers/people";
 import { catalogDepartments } from "../hooks/use-access-catalog";
-import { useScrollCue } from "../hooks/use-scroll-cue";
+import { listAccessUsers, type AccessDirectoryUser } from "../state/api";
 import { AccessHeaderActions } from "./access-header-actions";
 import { CreateGroupDialog, hasKeptNewGroup } from "./create-group-dialog";
 import { hasKeptInvitation, InvitePersonDialog } from "./invite-person-dialog";
@@ -63,17 +81,15 @@ import {
 import { apiErrorReference } from "@/lib/api-errors";
 import { listCountText, listTotalText } from "@/lib/list-pagination";
 
-/** From 1280px the page is still and the feed shows the rows that fit. */
+/** From 1280px the page is still and the feed scrolls inside its panel. */
 const stillQuery = "(min-width: 80rem)";
 function subscribeStill(notify: () => void) {
   const query = window.matchMedia(stillQuery);
   query.addEventListener("change", notify);
   return () => query.removeEventListener("change", notify);
 }
-/** A feed row from 1280px; the body height divided by it is the page. */
-const FEED_ROW_PX = 40;
-/** Below 1280px the page scrolls, so the feed shows a fixed page. */
-const FEED_PHONE_ROWS = 10;
+
+const getSignInId = (row: SignInRow) => row.id;
 
 /** The people one names lookup covers: the feed page and the first chips. */
 function lookupIds(
@@ -113,8 +129,13 @@ const overviewDepartmentsOptions = () =>
  * holds the line while they load, so nothing below it moves.
  */
 export function useOverviewMeta(enabled: boolean): string {
-  const groups = useQuery({ ...overviewGroupsOptions(), enabled });
-  const departments = useQuery({ ...overviewDepartmentsOptions(), enabled });
+  const suspended = useWorkspaceInteractionSuspended();
+  const active = enabled && !suspended;
+  const groups = useQuery({ ...overviewGroupsOptions(), enabled: active });
+  const departments = useQuery({
+    ...overviewDepartmentsOptions(),
+    enabled: active,
+  });
   if (!enabled) return "";
   if (!groups.data || !departments.data) return " ";
   return `${listCountText(
@@ -165,6 +186,7 @@ export function OverviewView() {
   const router = useRouter();
   const region = useWorkspaceDisplayRegion();
   const viewerId = useVerifiedWorkspaceUserId();
+  const suspended = useWorkspaceInteractionSuspended();
   const [now] = useState(() => Date.now());
   // A kept invitation or new group opens again on return (Back, Forward),
   // as it does on People and Groups; the invitation goes first.
@@ -174,128 +196,303 @@ export function OverviewView() {
   const [createOpen, setCreateOpen] = useState(
     () => !hasKeptInvitation(viewerId) && hasKeptNewGroup(viewerId),
   );
+  const rootRef = useRef<HTMLDivElement>(null);
+  const feedHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [feedBodyElement, setFeedBodyElement] = useState<HTMLElement | null>(
+    null,
+  );
+  const [frameScrollElement, setFrameScrollElement] =
+    useState<HTMLElement | null>(null);
+  const [extraPeople, setExtraPeople] = useState<
+    ReadonlyMap<string, AccessDirectoryUser>
+  >(() => new Map());
 
-  // One-row totals, shared with the People status filters.
-  const administrators = useQuery(
-    userListOptions("exclude", {
-      role: "admin",
-      status: "active",
-      limit: 1,
-      offset: 0,
-    }),
-  );
-  const unassigned = useQuery(
-    userListOptions("exclude", { group_id: "none", limit: 1, offset: 0 }),
-  );
-  const noAccess = useQuery(
-    groupListOptions("exclude", { without_access: true, limit: 1, offset: 0 }),
-  );
-  const noMembers = useQuery(
-    groupListOptions("exclude", { without_members: true, limit: 1, offset: 0 }),
-  );
-  const ending = useQuery(statusCountOptions("ending"));
-  const pending = useQuery(statusCountOptions("pending"));
-  const active = useQuery(statusCountOptions("active"));
-  // Who's here leaves disabled people out and says how many (People's
-  // Disabled total, the same one-row read).
-  const disabled = useQuery(statusCountOptions("disabled"));
-  // The activity windows: active people inactive for more than 1, 7, 30 days.
-  const day = useQuery(userSummaryOptions(1));
-  const week = useQuery(userSummaryOptions(7));
-  const month = useQuery(userSummaryOptions(30));
-  const sessions = useQuery(
-    accessAdminSessionsOptions(client, overviewSessionsRequest),
-  );
-  // The sign-in feed pages by time from a cursor; each page's reads are
-  // cached under their cursor.
+  useLayoutEffect(() => {
+    setFrameScrollElement(
+      rootRef.current?.closest<HTMLElement>(".access-ui") ?? null,
+    );
+  }, []);
+
   const still = useSyncExternalStore(
     subscribeStill,
     () => window.matchMedia(stillQuery).matches,
     () => false,
   );
-  const [feedBody, feedCue] = useScrollCue();
-  const pageSize = !still
-    ? FEED_PHONE_ROWS
-    : feedCue.height === null
-      ? null
-      : Math.min(
-          OVERVIEW_FEED_MAX_ROWS,
-          Math.max(1, Math.floor(feedCue.height / FEED_ROW_PX)),
-        );
-  const [cursor, setCursor] = useState<SignInCursor>(null);
-  const [turning, setTurning] = useState(false);
-  const [signInRequest, lockoutRequest] = overviewSignInRequests(cursor);
-  const signIns = useQuery(accessSecurityEventsOptions(client, signInRequest));
-  const lockouts = useQuery(
-    accessSecurityEventsOptions(client, lockoutRequest),
+  const feedScrollElement = still ? feedBodyElement : frameScrollElement;
+
+  // One-row totals, shared with the People status filters.
+  const administrators = useQuery({
+    ...userListOptions("exclude", {
+      role: "admin",
+      status: "active",
+      limit: 1,
+      offset: 0,
+    }),
+    enabled: !suspended,
+  });
+  const unassigned = useQuery({
+    ...userListOptions("exclude", { group_id: "none", limit: 1, offset: 0 }),
+    enabled: !suspended,
+  });
+  const noAccess = useQuery({
+    ...groupListOptions("exclude", {
+      without_access: true,
+      limit: 1,
+      offset: 0,
+    }),
+    enabled: !suspended,
+  });
+  const noMembers = useQuery({
+    ...groupListOptions("exclude", {
+      without_members: true,
+      limit: 1,
+      offset: 0,
+    }),
+    enabled: !suspended,
+  });
+  const ending = useQuery({
+    ...statusCountOptions("ending"),
+    enabled: !suspended,
+  });
+  const pending = useQuery({
+    ...statusCountOptions("pending"),
+    enabled: !suspended,
+  });
+  const active = useQuery({
+    ...statusCountOptions("active"),
+    enabled: !suspended,
+  });
+  // Who's here leaves disabled people out and says how many (People's
+  // Disabled total, the same one-row read).
+  const disabled = useQuery({
+    ...statusCountOptions("disabled"),
+    enabled: !suspended,
+  });
+  // The activity windows: active people inactive for more than 1, 7, 30 days.
+  const day = useQuery({ ...userSummaryOptions(1), enabled: !suspended });
+  const week = useQuery({ ...userSummaryOptions(7), enabled: !suspended });
+  const month = useQuery({ ...userSummaryOptions(30), enabled: !suspended });
+  const sessions = useQuery({
+    ...accessAdminSessionsOptions(client, overviewSessionsRequest),
+    enabled: !suspended,
+  });
+  // The sign-in feed appends older events via the `occurred_before` cursor.
+  const [signInRequest, lockoutRequest] = useMemo(
+    () => overviewSignInRequests(null),
+    [],
   );
-  const groups = useQuery(overviewGroupsOptions());
-  const departments = useQuery(overviewDepartmentsOptions());
+  const signIns = useQuery({
+    ...accessSecurityEventsOptions(client, signInRequest),
+    enabled: !suspended,
+  });
+  const lockouts = useQuery({
+    ...accessSecurityEventsOptions(client, lockoutRequest),
+    enabled: !suspended,
+  });
+  const groups = useQuery({ ...overviewGroupsOptions(), enabled: !suspended });
+  const departments = useQuery({
+    ...overviewDepartmentsOptions(),
+    enabled: !suspended,
+  });
   // Guests are capped at Read; group members carry no role, so one bounded
   // read of the guests applies the cap.
-  const guests = useQuery(
-    userListOptions("exclude", { role: "guest", limit: 100, offset: 0 }),
-  );
+  const guests = useQuery({
+    ...userListOptions("exclude", { role: "guest", limit: 100, offset: 0 }),
+    enabled: !suspended,
+  });
 
   // The viewer's own chip goes last, after the other people signed in.
   const signedIn = sessions.data ? signedInNow(sessions.data.items) : null;
-  const roster = signedIn
-    ? [
-        ...signedIn.filter((person) => person.id !== viewerId),
-        ...signedIn.filter((person) => person.id === viewerId),
-      ]
-    : null;
-  const page =
-    signIns.data && lockouts.data && pageSize !== null
-      ? signInPage([signIns.data.items, lockouts.data.items], cursor, pageSize)
-      : null;
-  const feed = page?.rows ?? null;
-  // One lookup names the people the feed and the roster show; it waits for
-  // both reads to settle, so it runs once per page.
-  const ids = lookupIds(feed ?? [], roster);
-  const names = useQuery({
-    ...namesOptions(ids),
-    enabled: feed !== null && !sessions.isPending && ids.length > 0,
-  });
+  const roster = useMemo(
+    () =>
+      signedIn
+        ? [
+            ...signedIn.filter((person) => person.id !== viewerId),
+            ...signedIn.filter((person) => person.id === viewerId),
+          ]
+        : null,
+    [signedIn, viewerId],
+  );
+  const initialPage = useMemo(
+    () =>
+      signIns.data && lockouts.data
+        ? signInPage(
+            [signIns.data.items, lockouts.data.items],
+            null,
+            PANEL_PAGE_SIZE,
+          )
+        : null,
+    [lockouts.data, signIns.data],
+  );
+  const firstFeedPage = useMemo<InfinitePage<SignInRow> | null>(() => {
+    if (!initialPage) return null;
+    const oldest = initialPage.rows.at(-1);
+    const nextCursor =
+      initialPage.hasOlder && oldest
+        ? JSON.stringify({
+            direction: "older",
+            at: oldest.occurredAt,
+            id: oldest.id,
+          } satisfies SignInCursor)
+        : null;
+    return {
+      items: initialPage.rows,
+      hasMore: initialPage.hasOlder && nextCursor !== null,
+      nextOffset: initialPage.rows.length,
+      cursor: nextCursor,
+    };
+  }, [initialPage]);
+  const feedReadAt =
+    signIns.data && lockouts.data
+      ? Math.max(readStamp(signIns), readStamp(lockouts))
+      : 0;
 
-  /**
-   * Turn the feed a page. The next page's reads and names load first while
-   * the current page stays, so no row shows without its name. Newer that
-   * reaches the newest events lands on the first page.
-   */
-  async function turn(direction: "older" | "newer") {
-    if (!page || turning || pageSize === null) return;
-    const edge = direction === "older" ? page.rows.at(-1) : page.rows[0];
-    if (!edge) return;
-    const read = async (next: SignInCursor) => {
+  const loadOlderSignIns = useCallback(
+    async ({
+      cursor,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<SignInRow>> => {
+      const parsed = cursor ? (JSON.parse(cursor) as SignInCursor) : null;
       const [events, locks] = await Promise.all(
-        overviewSignInRequests(next).map((request) =>
-          client.fetchQuery(accessSecurityEventsOptions(client, request)),
+        overviewSignInRequests(parsed).map((request) =>
+          listAccessSecurityEvents(request, signal),
         ),
       );
-      return signInPage([events.items, locks.items], next, pageSize);
-    };
-    let next: SignInCursor = { direction, at: edge.occurredAt, id: edge.id };
-    setTurning(true);
-    try {
-      let target = await read(next);
-      if (direction === "newer" && !target.hasNewer) {
-        next = null;
-        target = await read(next);
+      const next = signInPage(
+        [events.items, locks.items],
+        parsed,
+        PANEL_PAGE_SIZE,
+      );
+      const named = lookupIds(next.rows, null);
+      if (named.length > 0 && !signal.aborted) {
+        try {
+          const usersPage = await listAccessUsers({
+            deleted: "include",
+            sort_by: "username",
+            ids: named,
+            limit: Math.max(1, named.length),
+            offset: 0,
+            signal,
+          });
+          if (!signal.aborted) {
+            setExtraPeople((current) => {
+              const merged = new Map(current);
+              for (const user of usersPage.items) merged.set(user.id, user);
+              return merged;
+            });
+          }
+        } catch (error) {
+          if (
+            error instanceof ApiError &&
+            (error.status === 401 || error.status === 403)
+          )
+            throw error;
+          // Names fall back to "Former member" without failing the event feed.
+        }
       }
-      const named = lookupIds(target.rows, roster);
-      if (named.length && !sessions.isPending)
-        await client.fetchQuery(namesOptions(named));
-    } catch {
-      // The block shows the failed read with Retry.
-    } finally {
-      setCursor(next);
-      setTurning(false);
-    }
-  }
-  const people = new Map(
-    (names.data?.items ?? []).map((user) => [user.id, user]),
+      const oldest = next.rows.at(-1);
+      const nextCursor =
+        next.hasOlder && oldest
+          ? JSON.stringify({
+              direction: "older",
+              at: oldest.occurredAt,
+              id: oldest.id,
+            } satisfies SignInCursor)
+          : null;
+      return {
+        items: next.rows,
+        hasMore: next.hasOlder && nextCursor !== null,
+        nextOffset: next.rows.length,
+        cursor: nextCursor,
+      };
+    },
+    [],
   );
+
+  const refreshSignIns = useCallback(async () => {
+    const [first, second] = await Promise.all([
+      signIns.refetch(),
+      lockouts.refetch(),
+    ]);
+    if (first.isError) throw first.error;
+    if (second.isError) throw second.error;
+  }, [lockouts, signIns]);
+
+  const handleFeedAccessLost = useCallback(
+    (error: ApiError) => {
+      setExtraPeople(new Map());
+      if (error.status === 401) {
+        setAccessSecurityDenied(client, "policy", true);
+        setAccessSecurityDenied(client, "sessions", true);
+        setAccessSecurityDenied(client, "events", true);
+        recordListDenial(
+          client,
+          [
+            accessKeys.securityEvents(),
+            accessKeys.security(),
+            accessKeys.adminSessions(),
+          ],
+          error,
+        );
+      } else if (error.status === 403) {
+        setAccessSecurityDenied(client, "events", true);
+        recordListDenial(client, [accessKeys.securityEvents()], error);
+      } else {
+        recordListDenial(client, [accessKeys.securityEvents()], error);
+      }
+    },
+    [client],
+  );
+
+  const handleFocusSignIn = useCallback(
+    (id: string) => {
+      feedBodyElement
+        ?.querySelector<HTMLElement>(`[data-signin-id="${CSS.escape(id)}"]`)
+        ?.focus({ preventScroll: true });
+    },
+    [feedBodyElement],
+  );
+
+  const feedList = useInfiniteList({
+    resetKey: viewerId,
+    firstPage: firstFeedPage,
+    firstPageError: signIns.error ?? lockouts.error,
+    readAt: feedReadAt,
+    getId: getSignInId,
+    loadPage: loadOlderSignIns,
+    overlap: 0,
+    loadErrorMessage: "More sign-ins could not be loaded.",
+    onRefresh: refreshSignIns,
+    onAccessLost: handleFeedAccessLost,
+    scrollElement: feedScrollElement,
+    rootMargin: still ? "240px 0px" : "-999999px 0px",
+    enabled: !suspended,
+    onFocusItem: handleFocusSignIn,
+    focusTopRef: feedHeadingRef,
+  });
+
+  // One lookup names the people the first feed page and the roster show.
+  const ids = useMemo(
+    () => lookupIds(initialPage?.rows ?? [], roster),
+    [initialPage?.rows, roster],
+  );
+  const names = useQuery({
+    ...namesOptions(ids),
+    enabled:
+      initialPage !== null &&
+      !sessions.isPending &&
+      ids.length > 0 &&
+      !suspended,
+  });
+  const people = useMemo(() => {
+    const map = new Map(extraPeople);
+    for (const user of names.data?.items ?? []) map.set(user.id, user);
+    return map;
+  }, [extraPeople, names.data?.items]);
 
   const all = [
     administrators,
@@ -316,11 +513,16 @@ export function OverviewView() {
     departments,
     guests,
   ];
-  const denied = all.some(
-    (query) =>
-      query.error instanceof ApiError &&
-      [401, 403].includes(query.error.status),
-  );
+  const denied =
+    all.some(
+      (query) =>
+        query.error instanceof ApiError &&
+        [401, 403].includes(query.error.status),
+    ) ||
+    Boolean(
+      feedList.accessLost && [401, 403].includes(feedList.accessLost.status),
+    );
+  const feedDenied = Boolean(feedList.accessLost);
 
   const presence = blockState(
     [day, week, month, active, pending, disabled, sessions],
@@ -359,9 +561,9 @@ export function OverviewView() {
   const feedState = blockState<FeedRow[]>(
     [signIns, lockouts, ...(ids.length ? [names] : [])],
     () => {
-      if (!feed) return null;
+      if (firstFeedPage === null || feedDenied) return null;
       const online = new Set((roster ?? []).map((person) => person.id));
-      return feed.map((row) => {
+      return feedList.items.map((row) => {
         const user = row.personId ? people.get(row.personId) : undefined;
         const name = user
           ? personName(user)
@@ -484,7 +686,7 @@ export function OverviewView() {
     );
 
   return (
-    <div className="access-overview flex min-w-0 flex-col gap-4">
+    <div ref={rootRef} className="access-overview flex min-w-0 flex-col gap-4">
       <AccessHeaderActions>
         <Button variant="outline" onClick={() => setCreateOpen(true)}>
           <Plus aria-hidden="true" />
@@ -522,19 +724,28 @@ export function OverviewView() {
       />
       <RecentSignIns
         state={feedState}
-        bodyRef={feedBody}
-        rows={pageSize ?? FEED_PHONE_ROWS}
-        pager={
-          page
-            ? {
-                hasNewer: page.hasNewer,
-                hasOlder: page.hasOlder,
-                turning,
-                onNewer: () => void turn("newer"),
-                onOlder: () => void turn("older"),
-              }
-            : null
-        }
+        bodyRef={setFeedBodyElement}
+        headingRef={feedHeadingRef}
+        rows={PANEL_PAGE_SIZE}
+        feed={{
+          hasMore: feedList.hasMore,
+          loadingMore: feedList.loadingMore,
+          error: feedList.error,
+          loadedPages: feedList.loadedPages,
+          stalled: feedList.stalled,
+          showBackToTop: feedList.showBackToTop,
+          denied: feedDenied,
+          sentinelRef: feedList.sentinelRef,
+          loadMoreButtonRef: feedList.loadMoreButtonRef,
+          endContainerRef: feedList.endContainerRef,
+          statusRef: feedList.statusRef,
+          endRef: feedList.endRef,
+          retryTargetRef: feedList.retryTargetRef,
+          onLoadMore: () => void feedList.loadMore(),
+          onRetry: () => void feedList.retry(),
+          onRefresh: () => void feedList.refresh(),
+          onBackToTop: feedList.backToTop,
+        }}
       />
       <AccessByDepartment state={byDepartment} />
       <InvitePersonDialog

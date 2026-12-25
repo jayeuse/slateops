@@ -17,6 +17,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useLoadNearEnd } from "@/components/ui/use-load-near-end";
 import {
   Dialog,
   DialogContent,
@@ -27,7 +28,10 @@ import {
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { toast } from "@/components/ui/toast";
-import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
+} from "@/components/systems/shared/runtime/workspace-identity";
 
 import {
   afterAccessUserChange,
@@ -161,8 +165,12 @@ export function InvitePersonDialog({
   const region = useWorkspaceDisplayRegion();
   const client = useQueryClient();
   const signedInId = useVerifiedWorkspaceUserId();
+  const suspended = useWorkspaceInteractionSuspended();
   const organizationName = useInvitingOrganizationName();
-  const settings = useQuery({ ...invitationSettingsOptions(), enabled: open });
+  const settings = useQuery({
+    ...invitationSettingsOptions(),
+    enabled: open && !suspended,
+  });
   // An unsent invitation comes back from the journal, for example after
   // Back and Forward.
   const [form, setForm] = useState<InviteForm>(
@@ -177,7 +185,10 @@ export function InvitePersonDialog({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [now] = useState(() => Date.now());
   // DEC-0042: with email not set up, a copied link is the only delivery.
-  const emailStatus = useQuery({ ...emailSetupStatusOptions(), enabled: open });
+  const emailStatus = useQuery({
+    ...emailSetupStatusOptions(),
+    enabled: open && !suspended,
+  });
   const linkOnly = emailNotSetUp(emailStatus.data);
   const [chosenDelivery, setChosenDelivery] = useState<Delivery>("email");
   const delivery: Delivery = linkOnly ? "link" : chosenDelivery;
@@ -203,7 +214,28 @@ export function InvitePersonDialog({
   const groupSearch = useAccessCatalog({
     kind: "groups",
     selectedIds: form.group_ids,
-    enabled: open && form.role !== "admin",
+    enabled: open && form.role !== "admin" && !suspended,
+  });
+  const [groupsListElement, setGroupsListElement] =
+    useState<HTMLElement | null>(null);
+  const canAutoLoadGroups =
+    open &&
+    form.role !== "admin" &&
+    !suspended &&
+    Boolean(groupsListElement) &&
+    groupSearch.hasMore &&
+    !groupSearch.loading &&
+    !groupSearch.loadingMore &&
+    !groupSearch.error;
+  const {
+    sentinelRef: groupsSentinelRef,
+    loadMoreButtonRef: groupsLoadMoreRef,
+  } = useLoadNearEnd({
+    root: groupsListElement,
+    enabled: canAutoLoadGroups,
+    onLoad: () => void groupSearch.loadMore(),
+    rootMargin: "120px 0px",
+    contentKey: groupSearch.combined.length,
   });
   const groups = catalogGroups(groupSearch.combined);
   const guestEnds = guestExpiryFromDays(days, new Date(now));
@@ -550,7 +582,10 @@ export function InvitePersonDialog({
                         groupSearch.onSearchChange(event.target.value)
                       }
                     />
-                    <ul className="bg-muted rounded-concentric shadow-well grid gap-1 border p-2 sm:max-h-56 sm:grid-cols-2 sm:overflow-y-auto">
+                    <ul
+                      ref={setGroupsListElement}
+                      className="bg-muted rounded-concentric shadow-well grid gap-1 border p-2 sm:max-h-56 sm:grid-cols-2 sm:overflow-y-auto sm:overscroll-auto"
+                    >
                       {groups.map((group) => {
                         const checked = form.group_ids.includes(group.id);
                         // The name stays the checkbox's name; what the group
@@ -594,6 +629,17 @@ export function InvitePersonDialog({
                           </li>
                         );
                       })}
+                      {canAutoLoadGroups ? (
+                        <li
+                          aria-hidden="true"
+                          className="h-px w-full sm:col-span-2"
+                        >
+                          <div
+                            ref={groupsSentinelRef}
+                            className="h-px w-full"
+                          />
+                        </li>
+                      ) : null}
                     </ul>
                   </>
                 )}
@@ -607,14 +653,17 @@ export function InvitePersonDialog({
                     onRetry={() => void groupSearch.retry()}
                   />
                 ) : null}
-                {groupSearch.hasMore ? (
+                {groupSearch.hasMore && !groupSearch.error ? (
                   <Button
+                    ref={groupsLoadMoreRef}
                     type="button"
                     variant="outline"
-                    disabled={groupSearch.loadingMore}
+                    disabled={groupSearch.loading || groupSearch.loadingMore}
                     onClick={() => void groupSearch.loadMore()}
                   >
-                    Load more groups
+                    {groupSearch.loadingMore
+                      ? "Loading more…"
+                      : "Load more groups"}
                   </Button>
                 ) : null}
               </FieldSet>

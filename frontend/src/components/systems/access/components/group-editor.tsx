@@ -169,6 +169,8 @@ export function GroupEditor({
   listFresh,
   tab,
   onTabChange,
+  onOwnActionStart,
+  onChanged,
   onDeleted,
 }: {
   group: AccessGroup;
@@ -177,7 +179,9 @@ export function GroupEditor({
   listFresh: boolean;
   tab: GroupEditorTab;
   onTabChange: (tab: GroupEditorTab) => void;
-  onDeleted: () => void;
+  onOwnActionStart?: () => () => void;
+  onChanged?: (group: AccessGroup) => void;
+  onDeleted: (groupId: string) => void;
 }) {
   const id = useId();
   const client = useQueryClient();
@@ -434,9 +438,11 @@ export function GroupEditor({
     const keepsJournal = () =>
       discarded.current === run && accessDraftJournalGeneration() === journal;
     let result: AccessVersioned<AccessGroup>;
+    const endOwnAction = onOwnActionStart?.();
     try {
       result = await request(section, fresh, resolved);
     } catch (caught) {
+      endOwnAction?.();
       if (isUnansweredRequest(caught)) {
         // The journal keeps the unanswered save for review on return.
         if (discarded.current !== run || !mounted.current) return;
@@ -495,6 +501,8 @@ export function GroupEditor({
     setPending(null);
     commitEdits({ ...others, [section]: null });
     setLatest(result.data);
+    onChanged?.(result.data);
+    endOwnAction?.();
     focusNext.current = { section, target: "field" };
     toast.add({ title: savedCopy[section], type: "success" });
     void afterAccessGroupChange(client);
@@ -646,6 +654,7 @@ export function GroupEditor({
     if (pending || verifying) return;
     setPending("delete");
     setDeleteError("");
+    const endOwnAction = onOwnActionStart?.();
     try {
       const fresh = await getAccessGroup(group.id);
       if (fresh.data.member_ids.length) {
@@ -660,8 +669,8 @@ export function GroupEditor({
       setEdits(noEdits);
       setDeleting(false);
       toast.add({ title: `${fresh.data.name} is deleted`, type: "success" });
+      onDeleted(group.id);
       void afterAccessGroupChange(client);
-      onDeleted();
     } catch (caught) {
       setDeleteError(
         groupErrorMessage(caught, "The group could not be deleted. Try again."),
@@ -669,6 +678,7 @@ export function GroupEditor({
       );
       void afterAccessGroupChange(client);
     } finally {
+      endOwnAction?.();
       setPending(null);
     }
   }

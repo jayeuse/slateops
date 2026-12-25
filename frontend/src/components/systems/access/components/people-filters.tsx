@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FieldErrorText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useLoadNearEnd } from "@/components/ui/use-load-near-end";
 
 import {
   ChoiceFilterList,
@@ -255,6 +256,63 @@ const anyGroup = { id: "all", label: "Any group" };
 const noGroup = { id: "none", label: "In no group" };
 const anyDepartment = { id: "all", label: "Any department" };
 
+/** Connects a portal filter list's footer button to its options scroll box. */
+export function FilterScrollLoadMore({
+  loading,
+  loadingMore,
+  error,
+  hasMore,
+  contentKey,
+  onLoadMore,
+  disabled = false,
+}: {
+  loading: boolean;
+  loadingMore: boolean;
+  error: string;
+  hasMore: boolean;
+  contentKey: number;
+  onLoadMore: () => void;
+  disabled?: boolean;
+}) {
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const setFooterRef = useCallback((node: HTMLElement | null) => {
+    setScroller(
+      node?.closest<HTMLElement>('[data-filter-group="options"]') ?? null,
+    );
+  }, []);
+  const canAutoLoad =
+    Boolean(scroller) &&
+    hasMore &&
+    !loading &&
+    !loadingMore &&
+    !error &&
+    !disabled;
+  const { sentinelRef, loadMoreButtonRef } = useLoadNearEnd({
+    root: scroller,
+    enabled: canAutoLoad,
+    onLoad: onLoadMore,
+    rootMargin: "120px 0px",
+    contentKey,
+  });
+  if (!hasMore || error) return null;
+  return (
+    <div ref={setFooterRef} className="px-2 py-1">
+      {canAutoLoad ? (
+        <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
+      ) : null}
+      <Button
+        ref={loadMoreButtonRef}
+        type="button"
+        variant="outline"
+        disabled={disabled || loading || loadingMore}
+        onClick={onLoadMore}
+      >
+        {loadingMore ? "Loading more…" : "Load more"}
+      </Button>
+    </div>
+  );
+}
+
 /** Group search inside its chip. */
 export function GroupFilterBody({
   groupId,
@@ -289,18 +347,14 @@ export function GroupFilterBody({
       emptyText="No groups match."
       onSelect={(optionId) => onChange({ groupId: optionId })}
       footer={
-        groups.hasMore ? (
-          <div className="px-2 py-1">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={groups.loading || groups.loadingMore}
-              onClick={() => void groups.loadMore()}
-            >
-              {groups.loadingMore ? "Loading more…" : "Load more"}
-            </Button>
-          </div>
-        ) : null
+        <FilterScrollLoadMore
+          loading={groups.loading}
+          loadingMore={groups.loadingMore}
+          error={groups.error}
+          hasMore={groups.hasMore}
+          contentKey={groups.combined.length}
+          onLoadMore={() => void groups.loadMore()}
+        />
       }
     />
   );
@@ -345,18 +399,14 @@ export function DepartmentFilterBody({
       emptyText="No departments match."
       onSelect={(optionId) => onChange({ departmentId: optionId })}
       footer={
-        departments.hasMore ? (
-          <div className="px-2 py-1">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={departments.loading || departments.loadingMore}
-              onClick={() => void departments.loadMore()}
-            >
-              {departments.loadingMore ? "Loading more…" : "Load more"}
-            </Button>
-          </div>
-        ) : null
+        <FilterScrollLoadMore
+          loading={departments.loading}
+          loadingMore={departments.loadingMore}
+          error={departments.error}
+          hasMore={departments.hasMore}
+          contentKey={departments.combined.length}
+          onLoadMore={() => void departments.loadMore()}
+        />
       }
     />
   );

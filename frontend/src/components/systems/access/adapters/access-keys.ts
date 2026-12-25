@@ -39,6 +39,7 @@ export const accessKeys = {
   /** The signed-in viewer's own two-step verification status. */
   ownMfa: () => ["access", "own-mfa"] as const,
   ownMfaFor: (userId: string) => ["access", "own-mfa", userId] as const,
+  userSessionsAll: ["access", "users", "sessions"] as const,
   userSessions: (userId: string) =>
     ["access", "users", "sessions", userId] as const,
   userSessionPage: (userId: string, request: AccessSessionListOptions) =>

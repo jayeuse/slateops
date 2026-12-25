@@ -26,6 +26,7 @@ import {
   type FilterBarAddItem,
   filterRowClassName,
 } from "../../shared/components/filter-bar";
+import { FilterScrollLoadMore } from "./people-filters";
 import { outcomes } from "./security-event-facts";
 
 export const securityEventSorts = [
@@ -422,23 +423,15 @@ export function SecurityEventsToolbar({
                 onChange({ person: optionId });
               }}
               footer={
-                people.hasMore ? (
-                  <div className="px-2 py-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={
-                        pending ||
-                        denied ||
-                        people.loading ||
-                        people.loadingMore
-                      }
-                      onClick={() => void people.loadMore()}
-                    >
-                      {people.loadingMore ? "Loading more…" : "Load more"}
-                    </Button>
-                  </div>
-                ) : null
+                <FilterScrollLoadMore
+                  disabled={pending || denied}
+                  loading={people.loading}
+                  loadingMore={people.loadingMore}
+                  error={people.error}
+                  hasMore={people.hasMore}
+                  contentKey={people.items.length}
+                  onLoadMore={() => void people.loadMore()}
+                />
               }
             />
           </div>

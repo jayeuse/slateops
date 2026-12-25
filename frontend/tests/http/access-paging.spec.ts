@@ -32,9 +32,9 @@ test("Groups pages and server search preserve enriched reach without catalog cra
 }) => {
   const api = await mockAccessApi(page);
   api.groups.clear();
-  for (let index = 0; index < 31; index++) {
+  for (let index = 0; index < 60; index++) {
     const access: AccessEntry[] =
-      index === 30
+      index === 55
         ? [
             {
               department_id: fixtureId(888),
@@ -60,34 +60,41 @@ test("Groups pages and server search preserve enriched reach without catalog cra
     return "next";
   });
   await page.goto("/access?view=groups");
+  const table = page.getByRole("table", { name: "Groups" });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
   await expect(
-    page.getByText("Showing 1–10 of 31", { exact: true }),
-  ).toBeVisible();
-  expect(reads.every((url) => url.searchParams.get("offset") === "0")).toBe(
-    true,
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("60 groups");
+  await expect(page.getByLabel("Rows per page", { exact: true })).toHaveCount(
+    0,
   );
-  await page
-    .getByRole("navigation", { name: "Group pages" })
-    .getByRole("button", { name: "Go to next page" })
-    .click();
-  await expect(
-    page.getByText("Showing 11–20 of 31", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("table", { name: "Groups" })).toContainText(
-    "Group 10",
-  );
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(60);
+  await expect(table).toContainText("Group 55");
+  expect(
+    reads.some(
+      (url) =>
+        url.searchParams.get("limit") === "50" &&
+        url.searchParams.get("offset") === "45",
+    ),
+  ).toBe(true);
   await page
     .getByRole("searchbox", { name: "Search groups" })
     .fill("Remote department");
-  await expect(page.getByRole("table", { name: "Groups" })).toContainText(
-    "Remote department · Read",
-  );
+  await expect(table).toContainText("Remote department · Read");
   await expect(
-    page.getByText("Showing 1–1 of 1", { exact: true }),
-  ).toBeVisible();
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("1 group");
   // A search adds one one-row read for the header's organization total,
   // which still counts every group.
-  await expect(page.getByText("31 groups", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("60 groups", { exact: true }).first(),
+  ).toBeVisible();
   const pageReads = reads.filter(
     (url) => url.searchParams.get("limit") !== "1",
   );
@@ -145,11 +152,11 @@ test("selected sponsor reload and username server search keep labels and write n
   expectNoWrites(api);
 });
 
-test("session pages expose later devices and retain global revocation", async ({
+test("session pages expose later devices on scroll and retain global revocation", async ({
   page,
 }) => {
   const api = await mockAccessApi(page);
-  for (let index = 0; index < 11; index++)
+  for (let index = 0; index < 23; index++)
     api.sessions.push({
       id: fixtureId(3000 + index),
       created_at: at(-1000),
@@ -165,20 +172,28 @@ test("session pages expose later devices and retain global revocation", async ({
   );
   await sheet.getByRole("tab", { name: "Sessions", exact: true }).click();
   await expect(
-    sheet.getByText("13 active sessions", { exact: true }),
+    sheet.getByText("25 active sessions", { exact: true }),
   ).toBeVisible();
-  await expect(
-    sheet
-      .getByRole("list", { name: "Sessions", exact: true })
-      .getByRole("listitem"),
-  ).toHaveCount(10);
-  await sheet
-    .getByRole("navigation", { name: "Session pages" })
-    .getByRole("button", { name: "Go to next page" })
+  const list = sheet.getByRole("list", { name: "Sessions", exact: true });
+  await expect(list.getByRole("listitem")).toHaveCount(20);
+  const tabPanel = sheet.getByRole("tabpanel");
+  await tabPanel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(list.getByRole("listitem")).toHaveCount(25);
+  await expect(list).toContainText("Later device 22");
+  // Revoking one session moves focus to the next row (or its button).
+  await list.getByRole("button", { name: /Sign out Later device 0,/ }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Sign out session", exact: true })
     .click();
+  await expect(list.getByRole("listitem")).toHaveCount(24);
+  // Focus moves to the next row's Sign out button, never the body.
   await expect(
-    sheet.getByRole("list", { name: "Sessions", exact: true }),
-  ).toContainText("Later device 10");
+    list.getByRole("button", { name: /Sign out Later device 1,/ }),
+  ).toBeFocused();
+  await expect(page.locator("body")).not.toBeFocused();
   await sheet
     .getByRole("button", { name: "Sign out everywhere", exact: true })
     .click();
@@ -189,9 +204,133 @@ test("session pages expose later devices and retain global revocation", async ({
   await expect(
     sheet.getByText("No active sessions.", { exact: true }),
   ).toBeVisible();
+  await expect(
+    sheet.getByRole("heading", { name: "Sessions", exact: true }),
+  ).toBeFocused();
   // The empty state says it once; no "0 active sessions" line above it.
   await expect(sheet.getByText(/^0 active sessions$/)).toHaveCount(0);
   expect(api.sent("DELETE", `/api/users/${ids.ben}/sessions`)).toHaveLength(1);
+});
+
+test("Sponsor search select appends page 2 on scroll inside the portal popup without closing", async ({
+  page,
+}) => {
+  const api = await mockAccessApi(page);
+  addPeople(api, 35, 900);
+  await page.goto(`/access?view=people&user=${ids.ana}`);
+  const sheet = await openedSheet(
+    page.getByRole("dialog", { name: "Ana Santos", exact: true }),
+  );
+  await sheet.getByRole("combobox", { name: "Sponsor", exact: true }).click();
+  const popup = page.locator('[data-slot="combobox-popup"]');
+  await expect(popup).toBeVisible();
+  await expect.poll(() => popup.getByRole("option").count()).toBeGreaterThan(0);
+  const initialCount = await popup.getByRole("option").count();
+  expect(initialCount).toBeLessThanOrEqual(25);
+  await popup.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(() => popup.getByRole("option").count())
+    .toBeGreaterThan(initialCount);
+  await expect(popup).toBeVisible();
+  expect(
+    api.listReads.some(
+      (query) => query.get("limit") === "25" && query.get("offset") === "25",
+    ),
+  ).toBe(true);
+});
+
+test("Sponsor search select keyboard Load more keeps focus while loading then focuses first new option", async ({
+  page,
+}) => {
+  const api = await mockAccessApi(page);
+  addPeople(api, 35, 900);
+  const held = heldResponse();
+  api.on("GET", "/api/users", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("limit") === "25" && query.get("offset") === "25") {
+      await held.released;
+    }
+    return "next" as const;
+  });
+  await page.goto(`/access?view=people&user=${ids.ana}`);
+  const sheet = await openedSheet(
+    page.getByRole("dialog", { name: "Ana Santos", exact: true }),
+  );
+  await sheet.getByRole("combobox", { name: "Sponsor", exact: true }).click();
+  const popup = page.locator('[data-slot="combobox-popup"]');
+  await expect(popup).toBeVisible();
+  await expect.poll(() => popup.getByRole("option").count()).toBeGreaterThan(0);
+  const initialCount = await popup.getByRole("option").count();
+  const loadMore = popup.getByRole("button", {
+    name: /^(Load more|Loading more…)$/,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(loadMore).toHaveAttribute("aria-disabled", "true");
+  await expect(loadMore).toContainText("Loading more…");
+  await expect(loadMore).toBeFocused();
+  held.release();
+  await expect
+    .poll(() => popup.getByRole("option").count())
+    .toBeGreaterThan(initialCount);
+  await expect(popup.getByRole("option").nth(initialCount)).toBeFocused();
+});
+
+test("Person sessions refusal on continuation clears rows and persists across sheet reopen", async ({
+  page,
+}) => {
+  const api = await mockAccessApi(page);
+  for (let index = 0; index < 25; index++)
+    api.sessions.push({
+      id: fixtureId(3500 + index),
+      created_at: at(-1000),
+      refreshed_at: at(-1000),
+      expires_at: at(100000),
+      current: false,
+      ip_address: null,
+      user_agent: `Refusal device ${index}`,
+    });
+  let denyAll = false;
+  api.on("GET", `/api/users/${ids.ben}/sessions`, (route) => {
+    if (denyAll)
+      return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+    return "next";
+  });
+  await page.goto(`/access?view=people&user=${ids.ben}`);
+  const sheet = await openedSheet(
+    page.getByRole("dialog", { name: "Ben Cruz", exact: true }),
+  );
+  await sheet.getByRole("tab", { name: "Sessions", exact: true }).click();
+  await expect(
+    sheet
+      .getByRole("list", { name: "Sessions", exact: true })
+      .getByRole("listitem"),
+  ).toHaveCount(20);
+  denyAll = true;
+  const tabPanel = sheet.getByRole("tabpanel");
+  await tabPanel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(sheet.getByText("You cannot see sessions.")).toBeVisible();
+  await expect(
+    sheet.getByRole("list", { name: "Sessions", exact: true }),
+  ).toHaveCount(0);
+
+  // Closing and reopening the sheet keeps the refusal from returning stale rows.
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Manage Ben Cruz", exact: true })
+    .click();
+  const reopened = await openedSheet(
+    page.getByRole("dialog", { name: "Ben Cruz", exact: true }),
+  );
+  await reopened.getByRole("tab", { name: "Sessions", exact: true }).click();
+  await expect(reopened.getByText("You cannot see sessions.")).toBeVisible();
+  await expect(
+    reopened.getByRole("list", { name: "Sessions", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("member search preserves off-page members and marks ended manager candidates", async ({
@@ -292,7 +431,8 @@ test("a refused people continuation conceals selected names until an explicit fr
   await expect(members).toContainText("Ana Santos");
   await sheet
     .getByRole("button", { name: "Load more people", exact: true })
-    .click();
+    .focus();
+  await page.keyboard.press("Enter");
   await expect(sheet.getByRole("alert")).toBeVisible();
   await expect(members).not.toContainText("Ana Santos");
   await expect(

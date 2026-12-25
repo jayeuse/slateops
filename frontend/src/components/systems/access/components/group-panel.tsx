@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/sheet";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 
+import type { AccessGroup } from "../state/api";
 import type { GroupRow } from "../helpers/groups";
 import { useAccessDraftNavigation } from "../state/draft-navigation";
 import type { DraftScope } from "../state/draft-registry";
@@ -34,6 +35,10 @@ export function GroupPanel({
   listFresh,
   initialTab,
   searchId,
+  onOwnActionStart,
+  onChanged,
+  onDeleted,
+  getCloseFocusTarget,
   onClose,
 }: {
   row: GroupRow | null;
@@ -42,6 +47,10 @@ export function GroupPanel({
   initialTab: GroupEditorTab | null;
   /** The list search, where focus goes when the group is deleted. */
   searchId: string;
+  onOwnActionStart?: () => () => void;
+  onChanged?: (group: AccessGroup) => void;
+  onDeleted?: (groupId: string) => void;
+  getCloseFocusTarget?: (deleted: boolean) => HTMLElement | true;
   onClose: () => void;
 }) {
   const { unsavedIn, pendingIn, discardUnsavedDrafts } =
@@ -88,8 +97,10 @@ export function GroupPanel({
         <SheetContent
           className="access-ui slim-ui flex w-full max-w-none flex-col gap-0 overflow-hidden p-0 sm:w-[min(92vw,44rem)]"
           finalFocus={() => {
-            if (!deleted.current) return true;
+            const wasDeleted = deleted.current;
             deleted.current = false;
+            if (getCloseFocusTarget) return getCloseFocusTarget(wasDeleted);
+            if (!wasDeleted) return true;
             return document.getElementById(searchId) ?? true;
           }}
         >
@@ -138,8 +149,11 @@ export function GroupPanel({
                 listFresh={listFresh}
                 tab={tab ?? initialTab ?? defaultTab}
                 onTabChange={setTab}
-                onDeleted={() => {
+                onOwnActionStart={onOwnActionStart}
+                onChanged={onChanged}
+                onDeleted={(groupId) => {
                   deleted.current = true;
+                  onDeleted?.(groupId);
                   close();
                 }}
               />

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetch } from "@/lib/api";
+import { FULL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { pageSchema } from "../state/api-contracts";
 
 const instant = z.iso.datetime({ offset: true });
@@ -50,7 +51,7 @@ export type AccessSecurityEventsRequest = {
   reference: string;
 };
 export const defaultSecurityEventsRequest: AccessSecurityEventsRequest = {
-  limit: 10,
+  limit: FULL_PAGE_SIZE,
   offset: 0,
   search: "",
   sort_by: "occurred_at",

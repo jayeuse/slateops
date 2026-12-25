@@ -5,7 +5,7 @@ import {
   test,
   type Page,
 } from "./helpers/test";
-import { ids, mockAccessApi } from "./helpers/access-api";
+import { fixtureId, group, ids, mockAccessApi } from "./helpers/access-api";
 import { settled } from "./helpers/layout";
 
 // The Access filter rows are built on the shared FilterBar: search, pinned
@@ -652,6 +652,50 @@ test("a chip opened by keyboard moves focus into its popover first control", asy
       exact: true,
     }),
   ).toBeFocused();
+});
+
+test("scrolling inside the Group filter chip loads the second page of groups", async ({
+  page,
+}) => {
+  const api = await mockAccessApi(page);
+  api.groups.clear();
+  for (let index = 0; index < 35; index += 1) {
+    api.groups.set(
+      fixtureId(9100 + index),
+      group(
+        fixtureId(9100 + index),
+        `Filter Team ${String(index).padStart(2, "0")}`,
+        [],
+        [],
+      ),
+    );
+  }
+  const groupReads: URLSearchParams[] = [];
+  api.on("GET", "/api/access/groups", (route) => {
+    groupReads.push(new URL(route.request().url()).searchParams);
+    return "next";
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/access?view=people");
+  const controls = peopleControls(page);
+  await controls
+    .getByRole("button", { name: "Group: any", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Group filter",
+    exact: true,
+  });
+  const options = dialog.locator('[data-filter-group="options"]');
+  await expect(options.getByRole("radio")).toHaveCount(27);
+  await options.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect.poll(() => options.getByRole("radio").count()).toBe(37);
+  expect(
+    groupReads.some(
+      (query) => query.get("limit") === "25" && query.get("offset") === "25",
+    ),
+  ).toBe(true);
 });
 
 test("Group and Department searches reset when their chips close", async ({
