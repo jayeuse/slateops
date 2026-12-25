@@ -143,8 +143,30 @@ test("record history reads a capped keyset page with its cursor", async () => {
   );
   try {
     await expect(
-      listOpenViewRecordHistory({ recordId, departmentId, manages: true }),
-    ).resolves.toEqual([]);
+      listOpenViewRecordHistory({
+        recordId,
+        departmentId,
+        manages: true,
+        limit: 20,
+      }),
+    ).resolves.toEqual({
+      items: [],
+      hasMore: true,
+      nextCursor: "cursor-after-50",
+    });
+    expect(String(fetchStub.requests[0]?.input)).toBe(
+      `/api/audit-logs?entity_id=${recordId}&department_id=${departmentId}&limit=20`,
+    );
+    await listOpenViewRecordHistory({
+      recordId,
+      departmentId,
+      manages: false,
+      limit: 20,
+      cursor: "cursor-after-50",
+    });
+    expect(String(fetchStub.requests[1]?.input)).toBe(
+      `/api/audit-logs?entity_type=records&entity_id=${recordId}&limit=20&cursor=cursor-after-50`,
+    );
   } finally {
     fetchStub.restore();
   }
@@ -170,11 +192,13 @@ test("S4-C5: each entry keeps the server's name of the person who made it", asyn
     }),
   );
   try {
-    const [first] = await listOpenViewRecordHistory({
-      recordId,
-      departmentId,
-      manages: false,
-    });
+    const first = (
+      await listOpenViewRecordHistory({
+        recordId,
+        departmentId,
+        manages: false,
+      })
+    ).items[0];
     expect(first?.actorName).toBe("Ana Cruz");
   } finally {
     fetchStub.restore();

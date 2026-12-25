@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createElement } from "react";
 
 import { ApiError } from "../../../src/lib/api";
 import type {
@@ -8,6 +9,7 @@ import type {
 } from "../../../src/components/systems/openview/adapters/rules-api";
 import type { OpenViewDataSourceField } from "../../../src/components/systems/openview/adapters/views-schemas";
 import { DepartmentAutomationsBody } from "../../../src/components/systems/openview/components/department-automations";
+import { InfiniteListEnd } from "../../../src/components/ui/infinite-list";
 import { ModuleRulesSection } from "../../../src/components/systems/openview/components/module-rules-section";
 import { RuleRunsPanelBody } from "../../../src/components/systems/openview/components/rule-runs-panel";
 import { staticMarkup, markupText } from "../sandbox/static-markup";
@@ -308,16 +310,22 @@ test("AC-17 RuleRunsPanelBody renders Stopped: loop, Refused by guard <name>, re
     runs,
     loading: false,
     refreshing: false,
-    loadingMore: false,
-    hasMore: true,
     error: null,
     stateFilter: "",
     region,
     titleAsPlainHeading: true,
     onStateFilterChange: () => {},
     onRefresh: () => {},
-    onLoadMore: () => {},
     onClose: () => {},
+    end: createElement(InfiniteListEnd, {
+      hasMore: true,
+      loadingMore: false,
+      error: null,
+      loadedPages: 1,
+      itemCount: runs.length,
+      onLoadMore: () => {},
+      onRetry: () => {},
+    }),
   });
 
   expect(html).toContain("Create disbursement runs");
@@ -328,7 +336,7 @@ test("AC-17 RuleRunsPanelBody renders Stopped: loop, Refused by guard <name>, re
   expect(html).toContain("Post failed: Mara cannot post in #payroll");
   expect(html).toContain("Succeeded");
   expect(html).toContain("Post sent");
-  expect(html).toContain("Load more runs");
+  expect(html).toContain("Load more");
 });
 
 test("AC-T15 RuleRunsPanelBody renders Scheduled run when recordId is null and date-reached skip message", () => {
@@ -361,15 +369,12 @@ test("AC-T15 RuleRunsPanelBody renders Scheduled run when recordId is null and d
     runs,
     loading: false,
     refreshing: false,
-    loadingMore: false,
-    hasMore: false,
     error: null,
     stateFilter: "",
     region,
     titleAsPlainHeading: true,
     onStateFilterChange: () => {},
     onRefresh: () => {},
-    onLoadMore: () => {},
     onClose: () => {},
   });
 

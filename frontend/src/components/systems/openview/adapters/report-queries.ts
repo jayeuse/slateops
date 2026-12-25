@@ -2,6 +2,7 @@
 
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
+import { PANEL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { getOpenViewReportSchedule } from "./report-schedule-api";
 import { listOpenViewReportRuns, listOpenViewReports } from "./reports-api";
 
@@ -13,7 +14,7 @@ import { listOpenViewReportRuns, listOpenViewReports } from "./reports-api";
 /** A module's reports are few; one page holds them (DC2). */
 export const MODULE_REPORT_LIMIT = 100;
 /** The latest copies of a report: its list line, step 3, and Older copies. */
-export const REPORT_COPY_PAGE_SIZE = 25;
+export const REPORT_COPY_PAGE_SIZE = PANEL_PAGE_SIZE;
 
 export type ReportListFilter = "exclude" | "only";
 

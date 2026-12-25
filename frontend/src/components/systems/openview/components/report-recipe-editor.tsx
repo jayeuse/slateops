@@ -1,10 +1,23 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { ReadError } from "@/components/ui/read-error";
+import {
+  InfiniteListEnd,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { Alert } from "@/components/ui/alert";
 import { ErrorReference } from "@/components/ui/error-reference";
 import {
@@ -40,12 +53,10 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
   assignableUsersOptions,
-  CATALOG_PAGE_SIZE,
-  fieldsFirstPageOptions,
   isAuthorizationDenied,
   moduleFieldKeys,
   readStamp,
-  recordPageDenial,
+  recordListDenial,
 } from "../adapters/openview-queries";
 import { useOpenViewAccessDenied } from "../adapters/openview-access";
 import {
@@ -76,9 +87,19 @@ import {
   SelectShellSkeleton,
 } from "./openview-sheet-skeletons";
 import { useErrorText } from "@/lib/use-error-text";
-import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
+} from "@/components/systems/shared/runtime/workspace-identity";
 import { readsExact } from "../domain/server-view-draft";
 import { openViewEffectiveFieldType } from "../domain/record-display";
+import {
+  DEFAULT_OVERLAP,
+  PANEL_PAGE_SIZE,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
+import { ApiError } from "@/lib/api";
+import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 
 type FilterOperator = ReportFilterDraft["operator"];
 const VALUELESS = new Set<FilterOperator>([
@@ -206,14 +227,6 @@ export type ReportRecipeEditorProps = {
   onSaved: (report: OpenViewReport, created: boolean) => void;
 };
 
-type FieldPages = {
-  moduleId: string;
-  readAt: number;
-  items: OpenViewDataSourceField[];
-  hasMore: boolean;
-  nextOffset: number;
-};
-
 /**
  * New report and Edit (DC6) on the shared dialog frame. The module is the
  * page's module, so there is no module picker. Basics, Columns, then Filters
@@ -227,8 +240,17 @@ export function ReportRecipeEditor({
   onSaved,
 }: ReportRecipeEditorProps) {
   const queryClient = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
   const accessDenied = useOpenViewAccessDenied();
   const identityId = useVerifiedWorkspaceUserId();
+  const [formNode, setFormNode] = useState<HTMLFormElement | null>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    let node: HTMLElement | null = formNode?.parentElement ?? null;
+    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
+      node = node.parentElement;
+    setScrollElement(node);
+  }, [formNode]);
   const [baselineReport, setBaselineReport] = useState<OpenViewReport | null>(
     target.kind === "edit" ? target.report : null,
   );
@@ -249,68 +271,176 @@ export function ReportRecipeEditor({
     reportDraftSignature(draft) !== reportDraftSignature(baselineDraft);
   const canEdit = !pending;
 
-  // The module's fields: the cached first page, then pages loaded on request.
-  const fieldsQuery = useQuery(fieldsFirstPageOptions(moduleId));
+  // The module's fields: the first page, then pages loaded near the end.
+  const fieldsKey = useMemo(
+    () =>
+      [
+        "openview",
+        "fields",
+        moduleId,
+        "report-first-page",
+        { limit: PANEL_PAGE_SIZE, offset: 0 },
+      ] as const,
+    [moduleId],
+  );
+  const fieldsQuery = useQuery({
+    queryKey: fieldsKey,
+    queryFn: ({ signal }) =>
+      listOpenViewDataSourceFields(moduleId, {
+        limit: PANEL_PAGE_SIZE,
+        offset: 0,
+        signal,
+      }),
+    enabled: Boolean(moduleId) && !suspended,
+  });
   const fieldsDenied = accessDenied || isAuthorizationDenied(fieldsQuery.error);
   const fieldsBase = fieldsDenied ? undefined : fieldsQuery.data;
-  const fieldsReadAt = fieldsBase ? readStamp(fieldsQuery) : 0;
-  const [extension, setExtension] = useState<FieldPages | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  // The failed "more fields" read, kept for its reference (D1.6).
-  const [moreFailed, setMoreFailed] = useState<{ cause: unknown } | null>(null);
-  const more =
-    extension &&
-    extension.moduleId === moduleId &&
-    extension.readAt === fieldsReadAt
-      ? extension
-      : null;
-  const moduleFields: OpenViewDataSourceField[] = [
-    ...(fieldsBase?.items ?? []),
-    ...(more?.items ?? []),
-  ];
-  const fieldsHasMore = more
-    ? more.hasMore
-    : (fieldsBase?.pagination.hasMore ?? false);
-  const fieldsLoading = fieldsQuery.isFetching || loadingMore;
-  const fieldsError = moreFailed
-    ? "More fields could not be loaded. Try again."
-    : fieldsQuery.isError && !fieldsQuery.isFetching
-      ? "Fields could not be loaded. Try again."
-      : "";
-  const fieldsReference = moreFailed
-    ? apiErrorReference(moreFailed.cause)
-    : apiErrorReference(fieldsQuery.error);
-  function onRetryFields(): void {
-    setExtension(null);
-    setMoreFailed(null);
-    void fieldsQuery.refetch();
-  }
-  async function loadMoreFields(): Promise<void> {
-    if (fieldsLoading || !fieldsHasMore || !fieldsBase) return;
-    const offset = more ? more.nextOffset : fieldsBase.pagination.count;
-    const loaded = more?.items ?? [];
-    const readAt = fieldsReadAt;
-    setLoadingMore(true);
-    setMoreFailed(null);
-    try {
+  const fieldsFirstPage =
+    useMemo<InfinitePage<OpenViewDataSourceField> | null>(() => {
+      if (!fieldsBase) return null;
+      const p = fieldsBase.pagination;
+      return {
+        items: fieldsBase.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    }, [fieldsBase]);
+  const loadFieldsPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<OpenViewDataSourceField>> => {
       const page = await listOpenViewDataSourceFields(moduleId, {
-        limit: CATALOG_PAGE_SIZE,
+        limit: PANEL_PAGE_SIZE,
         offset,
+        signal,
       });
-      setExtension({
-        moduleId,
-        readAt,
-        items: [...loaded, ...page.items],
-        hasMore: page.pagination.hasMore,
-        nextOffset: offset + page.pagination.count,
-      });
-    } catch (failure) {
-      if (isAuthorizationDenied(failure))
-        void recordPageDenial(queryClient, moduleFieldKeys(moduleId), failure);
-      else setMoreFailed({ cause: failure });
-    } finally {
-      setLoadingMore(false);
+      const p = page.pagination;
+      return {
+        items: page.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [moduleId],
+  );
+  const refreshFieldsFirstPage = useCallback(async () => {
+    // Let another listener on the same event start its query read first.
+    await Promise.resolve();
+    const query = queryClient
+      .getQueryCache()
+      .find({ queryKey: fieldsKey, exact: true });
+    if (query && query.state.fetchStatus !== "idle") {
+      await query.fetch();
+      return;
     }
+    const result = await fieldsQuery.refetch();
+    if (result.isError) throw result.error;
+  }, [fieldsKey, fieldsQuery, queryClient]);
+  const handleFieldsAccessLost = useCallback(
+    (error: ApiError) => {
+      recordListDenial(
+        queryClient,
+        [fieldsKey, ...moduleFieldKeys(moduleId)],
+        error,
+      );
+    },
+    [fieldsKey, moduleId, queryClient],
+  );
+  const focusField = useCallback((id: string) => {
+    document.getElementById(`report-field-${id}`)?.focus();
+  }, []);
+  const handleFieldsFocus = useCallback(
+    (id: string) => focusField(id),
+    [focusField],
+  );
+  const fieldsList = useInfiniteList<OpenViewDataSourceField>({
+    resetKey: JSON.stringify({ moduleId, limit: PANEL_PAGE_SIZE }),
+    firstPage: fieldsFirstPage,
+    firstPageError: fieldsQuery.error,
+    readAt: fieldsBase ? readStamp(fieldsQuery) : 0,
+    getId: (field) => field.id,
+    loadPage: loadFieldsPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More fields could not be loaded.",
+    onRefresh: refreshFieldsFirstPage,
+    onAccessLost: handleFieldsAccessLost,
+    scrollElement,
+    enabled: !suspended && Boolean(moduleId),
+    onFocusItem: handleFieldsFocus,
+  });
+  const notifyFieldsUpdateRef = useRef(fieldsList.notifyUpdate);
+  useLayoutEffect(() => {
+    notifyFieldsUpdateRef.current = fieldsList.notifyUpdate;
+  });
+  useEffect(() => {
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (
+          event.type === "resync" ||
+          (event.type === "invalidate" &&
+            (event.entity === "fields" ||
+              event.entity === "modules" ||
+              event.entity === "departments"))
+        )
+          void notifyFieldsUpdateRef.current({
+            ownable: event.type === "invalidate",
+          });
+      },
+      () => {
+        if (!subscribing)
+          void notifyFieldsUpdateRef.current({ ownable: false });
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, []);
+  const endFocusRef = useRef(false);
+  const prevIdsRef = useRef<Set<string>>(new Set());
+  useLayoutEffect(() => {
+    const ids = fieldsList.items.map((field) => field.id);
+    const previous = prevIdsRef.current;
+    prevIdsRef.current = new Set(ids);
+    if (!endFocusRef.current) return;
+    endFocusRef.current = false;
+    const newId = ids.find((id) => !previous.has(id));
+    if (newId) focusField(newId);
+  }, [fieldsList.items, focusField]);
+  useEffect(() => {
+    if (fieldsList.stalled || fieldsList.error) endFocusRef.current = false;
+  }, [fieldsList.error, fieldsList.stalled]);
+  const endFocus = () =>
+    Boolean(
+      document.activeElement &&
+      fieldsList.endContainerRef.current?.contains(document.activeElement),
+    );
+  const moduleFields: OpenViewDataSourceField[] = fieldsDenied
+    ? []
+    : fieldsList.items;
+  const fieldsHasMore = fieldsList.hasMore;
+  const fieldsLoading = fieldsQuery.isFetching || fieldsList.loadingMore;
+  const firstFieldsFailure =
+    Boolean(fieldsList.accessLost) ||
+    (fieldsQuery.isError && !fieldsQuery.isFetching);
+  const fieldsError = firstFieldsFailure
+    ? "Fields could not be loaded. Try again."
+    : "";
+  const fieldsReference = apiErrorReference(
+    fieldsList.accessLost ?? fieldsQuery.error,
+  );
+  function onRetryFields(): void {
+    void fieldsQuery.refetch();
   }
 
   const hasValuedUserFilter = draft.filters.some(
@@ -459,7 +589,7 @@ export function ReportRecipeEditor({
   // A save that cannot run says why (the Four Moments Rule).
   const saveBlocked = pending
     ? null
-    : fieldsError
+    : fieldsError || fieldsList.error
       ? "Fields could not be loaded."
       : fieldsLoading
         ? "Wait for the fields to load."
@@ -490,6 +620,7 @@ export function ReportRecipeEditor({
             onClose={close}
           />
           <form
+            ref={setFormNode}
             noValidate
             onSubmit={(event) => void save(event)}
             className="flex min-h-0 flex-col gap-6"
@@ -580,6 +711,11 @@ export function ReportRecipeEditor({
                     No available fields for this source.
                   </p>
                 ) : null}
+                {fieldsList.hasUpdates ? (
+                  <InfiniteListUpdates
+                    onRefresh={() => void fieldsList.refresh()}
+                  />
+                ) : null}
                 {/* Chosen columns first, in report order, then the rest:
                   the rows show the order the arrows change (DC6). */}
                 <div className="flex flex-col">
@@ -654,16 +790,35 @@ export function ReportRecipeEditor({
                     fields to inspect them.
                   </p>
                 ) : null}
-                {fieldsHasMore ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="self-start"
-                    disabled={fieldsLoading}
-                    onClick={() => void loadMoreFields()}
-                  >
-                    Load more fields
-                  </Button>
+                {fieldsHasMore ||
+                fieldsList.loadingMore ||
+                Boolean(fieldsList.error) ||
+                fieldsList.loadedPages > 1 ||
+                fieldsList.stalled ? (
+                  <InfiniteListEnd
+                    hasMore={fieldsList.hasMore}
+                    loadingMore={fieldsList.loadingMore}
+                    error={fieldsList.error}
+                    loadedPages={fieldsList.loadedPages}
+                    itemCount={moduleFields.length}
+                    stalled={fieldsList.stalled}
+                    hasUpdates={fieldsList.hasUpdates}
+                    sentinelRef={fieldsList.sentinelRef}
+                    loadMoreButtonRef={fieldsList.loadMoreButtonRef}
+                    containerRef={fieldsList.endContainerRef}
+                    statusRef={fieldsList.statusRef}
+                    endRef={fieldsList.endRef}
+                    retryTargetRef={fieldsList.retryTargetRef}
+                    onLoadMore={() => {
+                      endFocusRef.current = endFocus();
+                      void fieldsList.loadMore();
+                    }}
+                    onRetry={() => {
+                      endFocusRef.current = endFocus();
+                      void fieldsList.retry();
+                    }}
+                    onRefresh={() => void fieldsList.refresh()}
+                  />
                 ) : null}
               </FieldSet>
             </div>

@@ -46,6 +46,8 @@ import {
 } from "./report-purge-dialog";
 import { ReportScheduleControls } from "./report-schedule-controls";
 import { ReportSteps } from "./report-steps";
+import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
+import { readStamp } from "../adapters/openview-queries";
 import { useErrorText } from "@/lib/use-error-text";
 
 export type ReportDetailProps = {
@@ -94,15 +96,16 @@ export function ReportDetail({
   onPurged,
 }: ReportDetailProps) {
   const queryClient = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
   const scheduleId = useId();
   const archived = report.isDeleted;
   const schedule = useQuery({
     ...reportScheduleOptions(report.id),
-    enabled: !archived,
+    enabled: !archived && !suspended,
   });
   const copies = useQuery({
     ...reportCopiesOptions(report.id),
-    enabled: !archived,
+    enabled: !archived && !suspended,
   });
   const purgeEnabled = useReportPurgeEnabled(isAdmin, archived);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -380,6 +383,8 @@ export function ReportDetail({
           copies={copies.data}
           copiesPending={copies.isPending}
           copiesFailed={copies.isError}
+          copiesError={copies.error}
+          copiesReadAt={readStamp(copies)}
           copiesReference={apiErrorReference(copies.error)}
           onRetryCopies={() => void copies.refetch()}
           copyId={copyId}

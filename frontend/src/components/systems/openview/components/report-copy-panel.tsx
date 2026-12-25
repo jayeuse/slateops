@@ -1,7 +1,15 @@
 "use client";
 
 import { Check, ChevronDown, Download, Maximize2, Printer } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   apiErrorMessage,
   apiErrorReference,
@@ -13,6 +21,11 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogFrameHeader } from "@/components/ui/dialog-frame";
 import {
+  InfiniteListEnd,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -22,7 +35,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -34,13 +46,18 @@ import {
   type OpenViewReport,
   type OpenViewReportRun,
 } from "../adapters/reports-api";
-import { REPORT_COPY_PAGE_SIZE } from "../adapters/report-queries";
+import { reportCopiesOptions, reportKeys } from "../adapters/report-queries";
 import type { OpenViewPage } from "../adapters/views-api";
+import { recordListDenial } from "../adapters/openview-queries";
 import { copyFromCsv, type ReportCopyTable } from "../domain/report-copy";
 import { copyDate } from "../domain/report-words";
 import { useNarrowScreen } from "./live-record-results";
 import { listTotalText } from "@/lib/list-pagination";
 import { saveFile } from "@/lib/save-file";
+import { PANEL_PAGE_SIZE, type InfinitePage } from "@/lib/infinite-list-state";
+import { ApiError } from "@/lib/api";
+import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 
 /** Rows a copy shows on the page; Print and CSV keep every row. */
 const COPY_ROW_LIMIT = 500;
@@ -235,6 +252,10 @@ type ReportCopyPanelProps = {
   copies: OpenViewPage<OpenViewReportRun> | undefined;
   copiesPending: boolean;
   copiesFailed: boolean;
+  /** The error of the copies query so refusals on page 1 clear every row. */
+  copiesError?: unknown;
+  /** Positive stamp for the current copies read (`readStamp(copies)`). */
+  copiesReadAt?: number;
   /** The failed copies read's request ID, shown as its error reference. */
   copiesReference?: string;
   onRetryCopies: () => void;
@@ -254,18 +275,43 @@ export function ReportCopyPanel({
   copies,
   copiesPending,
   copiesFailed,
+  copiesError = null,
+  copiesReadAt,
   copiesReference,
   onRetryCopies,
   copyId,
   region,
   onSelectCopy,
 }: ReportCopyPanelProps) {
-  const [older, setOlder] = useState<{
-    reportId: string;
-    items: OpenViewReportRun[];
-    hasMore: boolean;
-  } | null>(null);
-  const [olderLoading, setOlderLoading] = useState(false);
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
+  const [olderOpen, setOlderOpen] = useState(false);
+  const [menuList, setMenuList] = useState<HTMLDivElement | null>(null);
+  const [menuScrollElement, setMenuScrollElement] =
+    useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!olderOpen || !menuList) {
+      setMenuScrollElement(null);
+      return;
+    }
+    let node: HTMLElement | null = menuList.parentElement;
+    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
+      node = node.parentElement;
+    setMenuScrollElement(node);
+  }, [menuList, olderOpen]);
+  // Keep initial focus on a copy, not on Load more, so scrolling the menu
+  // starts the next page instead of holding it for a button press.
+  useEffect(() => {
+    if (!olderOpen || !menuList) return;
+    const active = document.activeElement;
+    if (
+      active &&
+      menuList.contains(active) &&
+      active.closest('[role="menuitemradio"]')
+    )
+      return;
+    menuList.querySelector<HTMLElement>('[role="menuitemradio"]')?.focus();
+  }, [menuList, olderOpen]);
   const [linked, setLinked] = useState<
     | { id: string; status: "loading" }
     | { id: string; status: "missing" }
@@ -279,10 +325,132 @@ export function ReportCopyPanel({
   const [printing, setPrinting] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const narrow = useNarrowScreen();
-
-  const loadedOlder = older?.reportId === report.id ? older : null;
-  const listed = [...(copies?.items ?? []), ...(loadedOlder?.items ?? [])];
-  const total = copies?.pagination.total ?? 0;
+  const [readAt, setReadAt] = useState(1);
+  useEffect(() => {
+    if (copies) setReadAt((value) => value + 1);
+  }, [copies]);
+  const firstPage = useMemo<InfinitePage<OpenViewReportRun> | null>(() => {
+    if (!copies) return null;
+    const p = copies.pagination;
+    return {
+      items: copies.items,
+      hasMore: p.hasMore,
+      nextOffset: p.offset + p.count,
+      total: p.total,
+      totalIsCapped: p.totalIsCapped,
+    };
+  }, [copies]);
+  const loadPage = useCallback(
+    async ({
+      offset,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<OpenViewReportRun>> => {
+      const page = await listOpenViewReportRuns(report.id, {
+        limit: PANEL_PAGE_SIZE,
+        offset,
+      });
+      const p = page.pagination;
+      return {
+        items: page.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [report.id],
+  );
+  const refreshCopies = useCallback(async () => {
+    // Let another listener on the same event start its query read first.
+    await Promise.resolve();
+    await client.fetchQuery({
+      ...reportCopiesOptions(report.id),
+      staleTime: 0,
+    });
+  }, [client, report.id]);
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      const targetKeys =
+        error.status === 401
+          ? [reportKeys.all]
+          : [reportKeys.copies(report.id)];
+      recordListDenial(client, targetKeys, error);
+    },
+    [client, report.id],
+  );
+  const focusCopyItem = useCallback(
+    (id: string) => {
+      if (!menuList) return;
+      const item = [
+        ...menuList.querySelectorAll<HTMLElement>("[data-copy-id]"),
+      ].find((element) => element.dataset.copyId === id);
+      item?.focus();
+    },
+    [menuList],
+  );
+  const handleFocusItem = useCallback(
+    (id: string) => focusCopyItem(id),
+    [focusCopyItem],
+  );
+  const list = useInfiniteList<OpenViewReportRun>({
+    resetKey: JSON.stringify({ reportId: report.id, limit: PANEL_PAGE_SIZE }),
+    firstPage,
+    firstPageError: copiesError,
+    readAt: copiesReadAt && copiesReadAt > 0 ? copiesReadAt : readAt,
+    getId: (run) => run.id,
+    loadPage,
+    overlap: 0,
+    loadErrorMessage: "Older copies could not be loaded.",
+    onRefresh: refreshCopies,
+    onAccessLost: handleAccessLost,
+    scrollElement: menuScrollElement,
+    enabled: !suspended,
+    onFocusItem: handleFocusItem,
+  });
+  const notifyUpdateRef = useRef(list.notifyUpdate);
+  useLayoutEffect(() => {
+    notifyUpdateRef.current = list.notifyUpdate;
+  });
+  useEffect(() => {
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (event.type === "resync")
+          void notifyUpdateRef.current({ ownable: false });
+      },
+      () => {
+        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, []);
+  const endFocusRef = useRef(false);
+  const prevIdsRef = useRef<Set<string>>(new Set());
+  useLayoutEffect(() => {
+    const ids = list.items.map((run) => run.id);
+    const previous = prevIdsRef.current;
+    prevIdsRef.current = new Set(ids);
+    if (!endFocusRef.current) return;
+    endFocusRef.current = false;
+    const newId = ids.find((id) => !previous.has(id));
+    if (newId) focusCopyItem(newId);
+  }, [focusCopyItem, list.items]);
+  useEffect(() => {
+    if (list.stalled || list.error) endFocusRef.current = false;
+  }, [list.error, list.stalled]);
+  const endFocus = () =>
+    Boolean(
+      document.activeElement &&
+      list.endContainerRef.current?.contains(document.activeElement),
+    );
+  const listed = list.items;
+  const total = list.total ?? copies?.pagination.total ?? 0;
   const listedMatch = copyId
     ? listed.find((run) => run.id === copyId)
     : undefined;
@@ -344,34 +512,6 @@ export function ReportCopyPanel({
     };
   }, [currentId, report.id, retry]);
   const currentRead = read?.runId === currentId ? read : null;
-
-  async function loadOlder(): Promise<void> {
-    if (olderLoading || !copies) return;
-    setOlderLoading(true);
-    try {
-      const page = await listOpenViewReportRuns(report.id, {
-        limit: REPORT_COPY_PAGE_SIZE,
-        offset: listed.length,
-      });
-      setOlder({
-        reportId: report.id,
-        items: [
-          ...(loadedOlder?.items ?? []),
-          ...page.items.filter(
-            (run) => !listed.some((known) => known.id === run.id),
-          ),
-        ],
-        hasMore: page.pagination.hasMore,
-      });
-    } catch (reason) {
-      setActionError({
-        message: "Older copies could not be loaded. Try again.",
-        reference: apiErrorReference(reason),
-      });
-    } finally {
-      setOlderLoading(false);
-    }
-  }
 
   async function download(): Promise<void> {
     if (!current) return;
@@ -444,12 +584,16 @@ export function ReportCopyPanel({
         skeleton={<CopySkeleton />}
       />
     );
-  if (copiesFailed && !copies)
+  if (list.accessLost || (copiesFailed && !copies))
     return (
       <div className="border-t p-4">
         <ReadError
           message="Copies could not be loaded. Try again."
-          reference={copiesReference}
+          reference={
+            list.accessLost
+              ? apiErrorReference(list.accessLost)
+              : copiesReference
+          }
           onRetry={onRetryCopies}
         />
       </div>
@@ -480,15 +624,13 @@ export function ReportCopyPanel({
   const others = listed.filter((run) => run.id !== current.id);
   // A capped total is a lower bound: no subtraction from it, and more older
   // copies exist exactly when the server says so (U8).
-  const totalIsCapped = copies?.pagination.totalIsCapped ?? false;
+  const totalIsCapped =
+    list.totalIsCapped ?? copies?.pagination.totalIsCapped ?? false;
   const olderCount = totalIsCapped ? total : Math.max(total - 1, others.length);
-  const hasMoreOlder = loadedOlder
-    ? loadedOlder.hasMore
-    : (copies?.pagination.hasMore ?? false);
   const actions = (
     <span className="flex flex-wrap items-center gap-1 md:ml-auto">
       {olderCount > 0 ? (
-        <DropdownMenu>
+        <DropdownMenu open={olderOpen} onOpenChange={setOlderOpen}>
           <DropdownMenuTrigger
             render={<Button type="button" variant="ghost" />}
           >
@@ -499,41 +641,62 @@ export function ReportCopyPanel({
             align="end"
             className="slim-ui max-h-80 min-w-64 overflow-y-auto"
           >
-            {/* Plain items marked as radios: the menu's radio parts would
-                join the shared menu code every page loads. */}
-            {listed.map((run) => (
-              <DropdownMenuItem
-                key={run.id}
-                role="menuitemradio"
-                aria-checked={run.id === current.id}
-                className="tabular-nums"
-                onClick={() => onSelectCopy(run.id)}
-              >
-                <span className="min-w-0 flex-1 truncate">
-                  {copyDate(run.createdAt, region)}
-                </span>
-                <span className="text-muted-foreground">
-                  {rowsWords(run.rowCount)}
-                </span>
-                {run.id === current.id ? (
-                  <Check aria-hidden="true" />
-                ) : (
-                  <span aria-hidden="true" className="size-4" />
-                )}
-              </DropdownMenuItem>
-            ))}
-            {hasMoreOlder ? (
-              <>
-                <DropdownMenuSeparator />
+            <div ref={setMenuList}>
+              {/* Plain items marked as radios: the menu's radio parts would
+                  join the shared menu code every page loads. */}
+              {listed.map((run) => (
                 <DropdownMenuItem
-                  disabled={olderLoading}
-                  closeOnClick={false}
-                  onClick={() => void loadOlder()}
+                  key={run.id}
+                  role="menuitemradio"
+                  aria-checked={run.id === current.id}
+                  data-copy-id={run.id}
+                  className="tabular-nums"
+                  onClick={() => onSelectCopy(run.id)}
                 >
-                  {olderLoading ? "Loading…" : "Load older copies"}
+                  <span className="min-w-0 flex-1 truncate">
+                    {copyDate(run.createdAt, region)}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {rowsWords(run.rowCount)}
+                  </span>
+                  {run.id === current.id ? (
+                    <Check aria-hidden="true" />
+                  ) : (
+                    <span aria-hidden="true" className="size-4" />
+                  )}
                 </DropdownMenuItem>
-              </>
-            ) : null}
+              ))}
+              {list.hasMore ||
+              list.loadingMore ||
+              Boolean(list.error) ||
+              list.loadedPages > 1 ||
+              list.stalled ? (
+                <InfiniteListEnd
+                  hasMore={list.hasMore}
+                  loadingMore={list.loadingMore}
+                  error={list.error}
+                  loadedPages={list.loadedPages}
+                  itemCount={listed.length}
+                  stalled={list.stalled}
+                  hasUpdates={list.hasUpdates}
+                  sentinelRef={list.sentinelRef}
+                  loadMoreButtonRef={list.loadMoreButtonRef}
+                  containerRef={list.endContainerRef}
+                  statusRef={list.statusRef}
+                  endRef={list.endRef}
+                  retryTargetRef={list.retryTargetRef}
+                  onLoadMore={() => {
+                    endFocusRef.current = endFocus();
+                    void list.loadMore();
+                  }}
+                  onRetry={() => {
+                    endFocusRef.current = endFocus();
+                    void list.retry();
+                  }}
+                  onRefresh={() => void list.refresh()}
+                />
+              ) : null}
+            </div>
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
@@ -563,12 +726,15 @@ export function ReportCopyPanel({
       aria-label={title}
       className="access-fill flex min-h-0 min-w-0 flex-col"
     >
+      {list.hasUpdates ? (
+        <InfiniteListUpdates onRefresh={() => void list.refresh()} />
+      ) : null}
       <div className="flex min-w-0 flex-col gap-2 border-y px-4 py-2 md:flex-row md:flex-wrap md:items-center md:gap-x-3">
         <h3 className="text-sm font-semibold tabular-nums">{title}</h3>
         <span className="text-muted-foreground text-xs tabular-nums">
           {note}
         </span>
-        {actions}
+        {fullScreen ? null : actions}
         <Button
           type="button"
           variant="outline"
@@ -614,7 +780,7 @@ export function ReportCopyPanel({
             closeLabel="Close copy"
             onClose={() => setFullScreen(false)}
           />
-          {actions}
+          {fullScreen ? actions : null}
           <div className="relative -mx-5 min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
             {fullScreen ? (
               <CopyRows

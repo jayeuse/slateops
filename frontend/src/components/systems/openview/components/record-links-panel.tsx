@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -16,7 +17,6 @@ import {
   errorTextFor,
   type ApiErrorText,
 } from "@/lib/api-errors";
-import { useErrorText } from "@/lib/use-error-text";
 import {
   recordSaveErrorMessage,
   referenceableSaveError,
@@ -39,10 +39,8 @@ import {
   type OpenViewRelationshipField,
 } from "../adapters/records-api";
 import {
-  extendsRead,
   readStamp,
-  isAuthorizationDenied,
-  recordPageDenial,
+  recordListDenial,
   fieldsFirstPageOptions,
 } from "../adapters/openview-queries";
 import {
@@ -61,7 +59,12 @@ import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  InfiniteListEnd,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import {
   Table,
   TableBody,
@@ -74,12 +77,20 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  DEFAULT_OVERLAP,
+  PANEL_PAGE_SIZE,
+  SEARCH_PAGE_SIZE,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
 
 import {
   useOpenViewDepartmentNames,
   useOpenViewSource,
 } from "../hooks/use-openview-catalog";
 import { LinksPanelSkeleton } from "./openview-skeletons";
+import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 
 const SEARCHABLE = new Set(["text", "long_text", "email", "url", "select"]);
 
@@ -118,6 +129,11 @@ type RelationshipLinkState = {
   invalidateLinks: () => void;
   /** Read the links again now, so a picker that stays open drops linked rows. */
   refreshLinks: () => Promise<void>;
+  /** Show a saved link at once and keep the list's own change marked. */
+  linkAdded: (message: string) => void;
+  /** Take a removed link out in place, keeping loaded pages and scroll. */
+  linkRemoved: (relationshipId: string | null, message: string) => void;
+  beginOwnChange: () => () => void;
 };
 
 type RecordLinksPanelProps = {
@@ -254,6 +270,7 @@ function LinkPicker({
   linkedIds,
   dataSources,
   linkState,
+  scrollElement,
   onLinked,
   onCancel,
 }: {
@@ -262,6 +279,7 @@ function LinkPicker({
   linkedIds: ReadonlySet<string>;
   dataSources: readonly OpenViewDataSource[];
   linkState: RelationshipLinkState;
+  scrollElement: HTMLElement | null;
   onLinked: (message: string) => void;
   onCancel: () => void;
 }) {
@@ -293,7 +311,12 @@ function LinkPicker({
       mounted.current = false;
     };
   }, [searchId]);
-  const targetFields = useQuery(fieldsFirstPageOptions(field.targetModuleId));
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
+  const targetFields = useQuery({
+    ...fieldsFirstPageOptions(field.targetModuleId),
+    enabled: !suspended,
+  });
   const target = useOpenViewSource(dataSources, field.targetModuleId);
   const targetDepartment = useOtherDepartmentName(
     dataSources,
@@ -306,68 +329,229 @@ function LinkPicker({
     fields.find((item) => SEARCHABLE.has(item.type)) ??
     fields[0];
   const extraFields = linkExtraFields(fields, titleField?.id);
-  const client = useQueryClient();
-  const [resultOffset, setResultOffset] = useState(0);
+  const [searchRun, setSearchRun] = useState(0);
+  const searchFields = useMemo(
+    () =>
+      fields
+        .filter((item) => SEARCHABLE.has(item.type))
+        .map((item) => ({ fieldId: item.id, expectedType: item.type })),
+    [fields],
+  );
+  const definition = useMemo(
+    () => ({
+      version: 1 as const,
+      logic: "and" as const,
+      columns: [titleField, ...extraFields].flatMap((item) =>
+        item ? [{ fieldId: item.id, expectedType: item.type }] : [],
+      ),
+      filters: [],
+      sort: [],
+      deleted: "exclude" as const,
+      search: submitted || null,
+      searchFields,
+    }),
+    [submitted, titleField, extraFields, searchFields],
+  );
+  const resultsKey = useMemo(
+    () =>
+      [
+        "openview",
+        "record-controls",
+        "link-search",
+        field.targetModuleId,
+        submitted,
+        searchRun,
+        titleField?.id,
+        fields.map((item) => item.id),
+        SEARCH_PAGE_SIZE,
+      ] as const,
+    [field.targetModuleId, submitted, searchRun, titleField?.id, fields],
+  );
   const results = useQuery({
-    queryKey: [
-      "openview",
-      "record-controls",
-      "link-search",
-      field.targetModuleId,
-      submitted,
-      resultOffset,
-      titleField?.id,
-      fields.map((item) => item.id),
-    ],
-    enabled: submitted !== null && targetFields.isSuccess,
+    queryKey: resultsKey,
+    enabled: submitted !== null && targetFields.isSuccess && !suspended,
     retry: false,
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       searchOpenViewLinkTargets({
         moduleId: field.targetModuleId,
-        offset: resultOffset,
-        definition: {
-          version: 1,
-          logic: "and",
-          columns: [titleField, ...extraFields].flatMap((item) =>
-            item ? [{ fieldId: item.id, expectedType: item.type }] : [],
-          ),
-          filters: [],
-          sort: [],
-          deleted: "exclude",
-          search: submitted || null,
-          searchFields: fields
-            .filter((item) => SEARCHABLE.has(item.type))
-            .map((item) => ({ fieldId: item.id, expectedType: item.type })),
-        },
+        offset: 0,
+        limit: SEARCH_PAGE_SIZE,
+        definition,
+        signal,
       }),
   });
-  const [resultPages, setResultPages] = useState<{
-    search: string;
-    items: OpenViewRecord[];
-  } | null>(null);
-  const candidates = useMemo(
-    () => [
-      ...(resultPages?.search === submitted ? resultPages.items : []),
-      ...(results.data?.items ?? []),
-    ],
-    [resultPages, submitted, results.data],
+  const resultsFirstPage = useMemo<InfinitePage<OpenViewRecord> | null>(() => {
+    if (!results.data) return null;
+    const p = results.data.pagination;
+    return {
+      items: results.data.items,
+      hasMore: p.hasMore,
+      nextOffset: p.offset + p.count,
+      total: p.total,
+      totalIsCapped: p.totalIsCapped,
+    };
+  }, [results.data]);
+  const loadResultsPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<OpenViewRecord>> => {
+      const page = await searchOpenViewLinkTargets({
+        moduleId: field.targetModuleId,
+        offset,
+        limit: SEARCH_PAGE_SIZE,
+        definition,
+        signal,
+      });
+      const p = page.pagination;
+      return {
+        items: page.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [definition, field.targetModuleId],
   );
+  const refreshResults = useCallback(async () => {
+    const query = client
+      .getQueryCache()
+      .find({ queryKey: resultsKey, exact: true });
+    if (query && query.state.fetchStatus !== "idle") {
+      await query.fetch();
+      return;
+    }
+    const result = await results.refetch();
+    if (result.isError) throw result.error;
+  }, [client, results, resultsKey]);
+  const resetKey = useMemo(
+    () =>
+      JSON.stringify({
+        fieldId: field.id,
+        moduleId: field.targetModuleId,
+        submitted,
+        searchRun,
+        titleFieldId: titleField?.id ?? null,
+        fields: fields.map((item) => item.id),
+        limit: SEARCH_PAGE_SIZE,
+      }),
+    [
+      field.id,
+      field.targetModuleId,
+      submitted,
+      searchRun,
+      titleField?.id,
+      fields,
+    ],
+  );
+  const handleResultsAccessLost = useCallback(
+    (error: ApiError) => {
+      const targetKeys =
+        error.status === 401
+          ? [["openview", "record-controls", "link-search"]]
+          : [
+              [
+                "openview",
+                "record-controls",
+                "link-search",
+                field.targetModuleId,
+              ],
+            ];
+      recordListDenial(client, targetKeys, error);
+    },
+    [client, field.targetModuleId],
+  );
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const focusPickerTarget = useCallback((id: string) => {
+    const row = [
+      ...(pickerRef.current?.querySelectorAll<HTMLElement>(
+        "tr[data-target-id]",
+      ) ?? []),
+    ].find((item) => item.dataset.targetId === id);
+    if (!row) return;
+    (row.querySelector<HTMLElement>("button, input") ?? row).focus();
+  }, []);
+  const handleResultsFocus = useCallback(
+    (id: string) => focusPickerTarget(id),
+    [focusPickerTarget],
+  );
+  const searchList = useInfiniteList<OpenViewRecord>({
+    resetKey,
+    firstPage: resultsFirstPage,
+    firstPageError: results.error,
+    readAt: readStamp(results),
+    getId: (row) => row.id,
+    loadPage: loadResultsPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More records could not be loaded.",
+    onRefresh: refreshResults,
+    onAccessLost: handleResultsAccessLost,
+    scrollElement,
+    enabled: submitted !== null && targetFields.isSuccess && !suspended,
+    onFocusItem: handleResultsFocus,
+  });
+  const candidates = searchList.items;
+  const pickerEndFocusRef = useRef(false);
+  const pickerPrevIdsRef = useRef<Set<string>>(new Set());
+  const pendingPickerFocusRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const ids = searchList.items.map((item) => item.id);
+    const previous = pickerPrevIdsRef.current;
+    pickerPrevIdsRef.current = new Set(ids);
+    if (!pickerEndFocusRef.current) return;
+    pickerEndFocusRef.current = false;
+    pendingPickerFocusRef.current = ids.find((id) => !previous.has(id)) ?? null;
+  }, [searchList.items]);
+  useEffect(() => {
+    if (searchList.stalled || searchList.error)
+      pickerEndFocusRef.current = false;
+  }, [searchList.error, searchList.stalled]);
   // Only the current candidate collection needs occupancy checks. Exact target
-  // filters cannot miss an edge beyond an unrelated field-link page.
+  // filters cannot miss an edge beyond an unrelated field-link page. Each
+  // loaded page is checked once and its occupied ids are kept.
+  const [occupancy, setOccupancy] = useState<{
+    key: string;
+    checked: Set<string>;
+    taken: Set<string>;
+  } | null>(null);
+  const occupancyState = occupancy?.key === resetKey ? occupancy : null;
+  const occupiedIds = occupancyState?.taken ?? new Set<string>();
+  const unchecked = useMemo(() => {
+    if (field.multipleSources) return [];
+    const checked = occupancyState?.checked ?? new Set<string>();
+    return candidates.filter(
+      (candidate) =>
+        candidate.id !== record.id &&
+        !linkedIds.has(candidate.id) &&
+        !checked.has(candidate.id),
+    );
+  }, [field.multipleSources, candidates, occupancyState, record.id, linkedIds]);
+  const uncheckedKey = unchecked.map((candidate) => candidate.id).join(",");
   const taken = useQuery({
     queryKey: [
       "openview",
       "record-controls",
       "candidate-occupancy",
       field.id,
-      (results.data?.items ?? []).map((item) => item.id),
+      resetKey,
+      uncheckedKey,
     ],
-    enabled: !field.multipleSources && results.isSuccess,
+    enabled:
+      !suspended &&
+      !field.multipleSources &&
+      results.isSuccess &&
+      searchList.loadedPages > 0 &&
+      unchecked.length > 0,
     queryFn: async ({ signal }) => {
       const occupied: string[] = [];
       // Bound concurrency to one: these are at most the user-requested search
       // pages, never a crawl of the field's complete relationship collection.
-      for (const candidate of results.data?.items ?? []) {
+      for (const candidate of unchecked) {
         if (signal.aborted) throw new DOMException("Aborted", "AbortError");
         const page = await client.fetchQuery({
           queryKey: [
@@ -392,7 +576,25 @@ function LinkPicker({
       return occupied;
     },
   });
-  const takenIds = new Set(taken.data ?? []);
+  useEffect(() => {
+    if (!taken.isSuccess || !taken.data) return;
+    const ids = unchecked.map((candidate) => candidate.id);
+    setOccupancy((previous) => {
+      const base =
+        previous?.key === resetKey
+          ? previous
+          : {
+              key: resetKey,
+              checked: new Set<string>(),
+              taken: new Set<string>(),
+            };
+      const checked = new Set(base.checked);
+      for (const id of ids) checked.add(id);
+      const occupied = new Set(base.taken);
+      for (const id of taken.data) occupied.add(id);
+      return { key: resetKey, checked, taken: occupied };
+    });
+  }, [resetKey, taken.data, taken.isSuccess, unchecked]);
 
   /** What an authoritative read says about a link whose save was uncertain. */
   const reconcileLink = async (
@@ -429,11 +631,13 @@ function LinkPicker({
     linkState.setWriteCheck(nextCheck);
     setPendingId(nextCheck.targetRecordId);
     setError(null);
+    const endOwn = linkState.beginOwnChange();
     try {
       const outcome = await reconcileLink(nextCheck);
       if (outcome === "saved" && mounted.current)
         onLinked(`Linked in ${field.name}.`);
     } finally {
+      endOwn();
       setPendingId(null);
     }
   };
@@ -514,11 +718,16 @@ function LinkPicker({
   };
 
   const choose = async (targetRecordId: string) => {
-    const outcome = await linkOne(targetRecordId);
-    if (!mounted.current) return;
-    if (outcome.status === "saved") onLinked(`Linked in ${field.name}.`);
-    else if (outcome.status === "failed")
-      setError({ message: outcome.message, reference: outcome.reference });
+    const endOwn = linkState.beginOwnChange();
+    try {
+      const outcome = await linkOne(targetRecordId);
+      if (!mounted.current) return;
+      if (outcome.status === "saved") onLinked(`Linked in ${field.name}.`);
+      else if (outcome.status === "failed")
+        setError({ message: outcome.message, reference: outcome.reference });
+    } finally {
+      endOwn();
+    }
   };
 
   const togglePicked = (row: OpenViewRecord, on: boolean) => {
@@ -542,6 +751,7 @@ function LinkPicker({
     setError(null);
     let saved = 0;
     setRunning({ done: 0, total: queue.length });
+    const endOwn = linkState.beginOwnChange();
     try {
       for (const id of queue) {
         const outcome = await linkOne(id);
@@ -577,6 +787,7 @@ function LinkPicker({
       }
       onLinked(linkDoneMessage(saved, field.name));
     } finally {
+      endOwn();
       if (mounted.current) setRunning(null);
     }
   };
@@ -602,10 +813,26 @@ function LinkPicker({
   const visibleError: ApiErrorText | null =
     error ?? (resolutionNotice ? errorTextFor(resolutionNotice) : null);
 
+  const pendingOccupancyIds = new Set(
+    unchecked.map((candidate) => candidate.id),
+  );
   const rows = candidates.filter(
     (row) =>
-      row.id !== record.id && !linkedIds.has(row.id) && !takenIds.has(row.id),
+      row.id !== record.id &&
+      !linkedIds.has(row.id) &&
+      !pendingOccupancyIds.has(row.id) &&
+      (field.multipleSources ||
+        (Boolean(occupancyState?.checked.has(row.id)) &&
+          !occupiedIds.has(row.id))),
   );
+  const searchError =
+    searchList.accessLost ??
+    results.error ??
+    (field.multipleSources ? null : taken.error);
+  const occupancyWaiting =
+    !field.multipleSources &&
+    candidates.length > 0 &&
+    pendingOccupancyIds.size > 0;
   const multi = field.multipleTargets;
   const busy = pendingId !== null || unresolvedCheck || running !== null;
   const allPicked =
@@ -626,19 +853,34 @@ function LinkPicker({
         : current.filter((id) => !rows.some((row) => row.id === id)),
     );
   };
+  useLayoutEffect(() => {
+    const targetId = pendingPickerFocusRef.current;
+    if (!targetId) return;
+    const row = [
+      ...(pickerRef.current?.querySelectorAll<HTMLElement>(
+        "tr[data-target-id]",
+      ) ?? []),
+    ].find((item) => item.dataset.targetId === targetId);
+    if (!row) return;
+    pendingPickerFocusRef.current = null;
+    (row.querySelector<HTMLElement>("button, input") ?? row).focus();
+  }, [rows.length]);
+  const searchEndFocus = () =>
+    Boolean(
+      document.activeElement &&
+      searchList.endContainerRef.current?.contains(document.activeElement),
+    );
   return (
-    <div className="bg-muted shadow-well rounded-concentric flex min-w-0 flex-col gap-3 border p-3 [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]">
+    <div
+      ref={pickerRef}
+      className="bg-muted shadow-well rounded-concentric flex min-w-0 flex-col gap-3 border p-3 [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]"
+    >
       <form
         className="flex min-w-0 flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          if (submitted === search.trim() && resultOffset === 0) {
-            void results.refetch();
-            if (!field.multipleSources) void taken.refetch();
-          }
           setSubmitted(search.trim());
-          setResultOffset(0);
-          setResultPages(null);
+          setSearchRun((value) => value + 1);
         }}
       >
         <Field className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
@@ -743,19 +985,17 @@ function LinkPicker({
         </p>
       ) : null}
       {submitted === null ? null : results.isPending ||
-        (!field.multipleSources && taken.isPending) ? (
+        (occupancyWaiting && rows.length === 0 && !searchError) ? (
         <p role="status" className="text-muted-foreground text-sm">
           Searching…
         </p>
-      ) : results.isError || (!field.multipleSources && taken.isError) ? (
+      ) : searchError ? (
         <p role="alert" className="text-destructive text-sm">
           {apiErrorMessage(
-            results.error ?? taken.error,
+            searchError,
             "Records could not be searched. Try the search again.",
           )}
-          <ErrorReference
-            id={apiErrorReference(results.error ?? taken.error)}
-          />
+          <ErrorReference id={apiErrorReference(searchError)} />
         </p>
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">
@@ -771,7 +1011,7 @@ function LinkPicker({
                 <TableHead className="w-11 p-0">
                   <label className="flex min-h-11 min-w-11 items-center justify-center">
                     <Checkbox
-                      aria-label="Select all records on this page"
+                      aria-label="Select all loaded linked records"
                       checked={allPicked}
                       disabled={busy}
                       onCheckedChange={(on) => toggleAll(on)}
@@ -797,6 +1037,7 @@ function LinkPicker({
               return (
                 <TableRow
                   key={row.id}
+                  data-target-id={row.id}
                   data-state={isPicked ? "selected" : undefined}
                 >
                   {multi ? (
@@ -854,30 +1095,30 @@ function LinkPicker({
           </TableBody>
         </Table>
       )}
-      {results.data?.pagination.hasMore ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={
-            results.isFetching ||
-            unresolvedCheck ||
-            (!field.multipleSources && !taken.isSuccess)
-          }
-          onClick={() => {
-            if (!results.data || submitted === null) return;
-            setResultPages({
-              search: submitted,
-              items: candidates.filter((item) => !takenIds.has(item.id)),
-            });
-            setResultOffset(
-              results.data.pagination.offset + results.data.pagination.count,
-            );
-          }}
-        >
-          Load more records to link
-        </Button>
-      ) : null}
+      <InfiniteListEnd
+        hasMore={searchList.hasMore}
+        loadingMore={searchList.loadingMore}
+        error={searchList.error}
+        loadedPages={searchList.loadedPages}
+        itemCount={candidates.length}
+        stalled={searchList.stalled}
+        hasUpdates={searchList.hasUpdates}
+        sentinelRef={searchList.sentinelRef}
+        loadMoreButtonRef={searchList.loadMoreButtonRef}
+        containerRef={searchList.endContainerRef}
+        statusRef={searchList.statusRef}
+        endRef={searchList.endRef}
+        retryTargetRef={searchList.retryTargetRef}
+        onLoadMore={() => {
+          pickerEndFocusRef.current = searchEndFocus();
+          void searchList.loadMore();
+        }}
+        onRetry={() => {
+          pickerEndFocusRef.current = searchEndFocus();
+          void searchList.retry();
+        }}
+        onRefresh={() => void searchList.refresh()}
+      />
       {multi && picked.length > 0 ? (
         <div
           role="group"
@@ -928,7 +1169,7 @@ function FieldLinks({
   dataSources,
   canChange,
   linkState,
-  onChanged,
+  scrollElement,
 }: {
   field: OpenViewRelationshipField;
   record: OpenViewRecord;
@@ -936,7 +1177,7 @@ function FieldLinks({
   dataSources: readonly OpenViewDataSource[];
   canChange: boolean;
   linkState: RelationshipLinkState;
-  onChanged: (message: string) => void;
+  scrollElement: HTMLElement | null;
 }) {
   const fieldCheck =
     linkState.writeCheck?.fieldId === field.id ? linkState.writeCheck : null;
@@ -998,7 +1239,10 @@ function FieldLinks({
         linkState.setWriteCheck(null);
         if (mounted.current) {
           setError(null);
-          onChanged(`Link removed from ${field.name}.`);
+          linkState.linkRemoved(
+            check.relationshipId,
+            `Link removed from ${field.name}.`,
+          );
         }
         return;
       }
@@ -1023,9 +1267,11 @@ function FieldLinks({
     linkState.setWriteCheck(nextCheck);
     setPendingId(nextCheck.relationshipId);
     setError(null);
+    const endOwn = linkState.beginOwnChange();
     try {
       await reconcileUnlink(nextCheck);
     } finally {
+      endOwn();
       setPendingId(null);
     }
   };
@@ -1046,11 +1292,12 @@ function FieldLinks({
     linkState.setWriteCheck(check);
     setPendingId(link.id);
     setError(null);
+    const endOwn = linkState.beginOwnChange();
     try {
       await unlinkOpenViewRecords(link.id);
       linkState.setWriteCheck(null);
-      linkState.invalidateLinks();
-      if (mounted.current) onChanged(`Link removed from ${field.name}.`);
+      if (mounted.current)
+        linkState.linkRemoved(link.id, `Link removed from ${field.name}.`);
     } catch (caught) {
       if (isBusyRelationship(caught)) {
         const uncertain = { ...check, state: "unknown" as const };
@@ -1067,6 +1314,7 @@ function FieldLinks({
           );
       }
     } finally {
+      endOwn();
       setPendingId(null);
     }
   };
@@ -1084,9 +1332,14 @@ function FieldLinks({
     error ?? (resolutionNotice ? errorTextFor(resolutionNotice) : null);
 
   return (
-    <section className="flex min-w-0 flex-col gap-2 py-3">
+    <section
+      data-field-id={field.id}
+      className="flex min-w-0 flex-col gap-2 py-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">{field.name}</h3>
+        <h3 tabIndex={-1} className="text-sm font-medium outline-none">
+          {field.name}
+        </h3>
         {canChange && targetModuleId && !picking ? (
           <Button
             ref={addRef}
@@ -1120,7 +1373,7 @@ function FieldLinks({
           </TableHeader>
           <TableBody>
             {links.map((link) => (
-              <TableRow key={link.id}>
+              <TableRow key={link.id} data-link-id={link.id} tabIndex={-1}>
                 <TableCell className="min-w-0 text-sm whitespace-normal">
                   <LinkedRecordName
                     id={`${namePrefix}-${link.id}`}
@@ -1199,10 +1452,11 @@ function FieldLinks({
           linkedIds={new Set(links.map((link) => link.targetRecordId))}
           dataSources={dataSources}
           linkState={linkState}
+          scrollElement={scrollElement}
           onCancel={closePicker}
           onLinked={(message) => {
             closePicker();
-            onChanged(message);
+            linkState.linkAdded(message);
           }}
         />
       ) : null}
@@ -1218,107 +1472,296 @@ export function RecordLinksPanel({
   onChanged,
 }: RecordLinksPanelProps) {
   const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
+  const [rootNode, setRootNode] = useState<HTMLDivElement | null>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    let node: HTMLElement | null = rootNode?.parentElement ?? null;
+    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
+      node = node.parentElement;
+    setScrollElement(node);
+  }, [rootNode]);
   const fields = useQuery({
     queryKey: linkKeys.fields(record.moduleId),
-    queryFn: () => listOpenViewRelationshipFields(record.moduleId),
+    queryFn: ({ signal }) =>
+      listOpenViewRelationshipFields(record.moduleId, {
+        limit: PANEL_PAGE_SIZE,
+        signal,
+      }),
     retry: false,
+    enabled: !suspended,
   });
   const links = useQuery({
     queryKey: linkKeys.links(record.id),
-    queryFn: () => listOpenViewRecordLinks(record.id),
+    queryFn: ({ signal }) =>
+      listOpenViewRecordLinks(record.id, { limit: PANEL_PAGE_SIZE, signal }),
     retry: false,
+    enabled: !suspended,
   });
-  const [moreFields, setMoreFields] = useState<{
-    readAt: number;
-    items: OpenViewRelationshipField[];
-    hasMore: boolean;
-    nextOffset: number;
-  } | null>(null);
-  const [moreLinks, setMoreLinks] = useState<{
-    readAt: number;
-    items: OpenViewRelationship[];
-    hasMore: boolean;
-    nextCursor: string | null;
-  } | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useErrorText();
-  const fieldExtension =
-    moreFields && extendsRead(moreFields.readAt, fields) ? moreFields : null;
-  const linkExtension =
-    moreLinks && extendsRead(moreLinks.readAt, links) ? moreLinks : null;
-  const fieldItems = [
-    ...(fields.data?.items ?? []),
-    ...(fieldExtension?.items ?? []),
-  ];
-  const linkItems = [
-    ...(links.data?.items ?? []),
-    ...(linkExtension?.items ?? []),
-  ];
-  const fieldsHasMore =
-    fieldExtension?.hasMore ?? fields.data?.pagination.hasMore ?? false;
-  const linksHasMore =
-    linkExtension?.hasMore ?? links.data?.pagination.hasMore ?? false;
-  const loadMore = async () => {
-    if (loadingMore) return;
-    setLoadingMore(true);
-    setMoreError("");
-    const fieldReadAt = readStamp(fields);
-    const linkReadAt = readStamp(links);
-    try {
-      const [fieldPage, linkPage] = await Promise.all([
-        fieldsHasMore
-          ? listOpenViewRelationshipFields(record.moduleId, {
-              limit: 100,
-              offset:
-                fieldExtension?.nextOffset ??
-                fields.data?.pagination.count ??
-                0,
-            })
-          : null,
-        linksHasMore
-          ? listOpenViewRecordLinks(record.id, {
-              limit: 100,
-              cursor:
-                (linkExtension
-                  ? linkExtension.nextCursor
-                  : links.data?.pagination.nextCursor) ?? undefined,
-            })
-          : null,
-      ]);
-      if (fieldPage)
-        setMoreFields({
-          readAt: fieldReadAt,
-          items: [...(fieldExtension?.items ?? []), ...fieldPage.items],
-          hasMore: fieldPage.pagination.hasMore,
-          nextOffset: fieldPage.pagination.offset + fieldPage.pagination.count,
-        });
-      if (linkPage)
-        setMoreLinks({
-          readAt: linkReadAt,
-          items: [...(linkExtension?.items ?? []), ...linkPage.items],
-          hasMore: linkPage.pagination.hasMore,
-          nextCursor: linkPage.pagination.nextCursor,
-        });
-    } catch (caught) {
-      if (isAuthorizationDenied(caught)) {
-        recordPageDenial(
-          client,
-          [linkKeys.fields(record.moduleId), linkKeys.links(record.id)],
-          caught,
-        );
-        return;
-      }
-      setMoreError(
-        apiErrorMessage(
-          caught,
-          "More linked records could not be loaded. Try again.",
-        ),
-        caught,
-      );
-    } finally {
-      setLoadingMore(false);
+  const fieldsQueryKey = useMemo(
+    () => linkKeys.fields(record.moduleId),
+    [record.moduleId],
+  );
+  const linksQueryKey = useMemo(() => linkKeys.links(record.id), [record.id]);
+  const fieldsFirstPage =
+    useMemo<InfinitePage<OpenViewRelationshipField> | null>(() => {
+      if (!fields.data) return null;
+      const p = fields.data.pagination;
+      return {
+        items: fields.data.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    }, [fields.data]);
+  const linksFirstPage =
+    useMemo<InfinitePage<OpenViewRelationship> | null>(() => {
+      if (!links.data) return null;
+      const p = links.data.pagination;
+      return {
+        items: links.data.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        cursor: p.nextCursor,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    }, [links.data]);
+  const loadFieldsPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<OpenViewRelationshipField>> => {
+      const page = await listOpenViewRelationshipFields(record.moduleId, {
+        limit: PANEL_PAGE_SIZE,
+        offset,
+        signal,
+      });
+      const p = page.pagination;
+      return {
+        items: page.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [record.moduleId],
+  );
+  const loadLinksPage = useCallback(
+    async ({
+      cursor,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<OpenViewRelationship>> => {
+      const page = await listOpenViewRecordLinks(record.id, {
+        limit: PANEL_PAGE_SIZE,
+        cursor: cursor ?? undefined,
+        signal,
+      });
+      const p = page.pagination;
+      return {
+        items: page.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        cursor: p.nextCursor,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [record.id],
+  );
+  const refreshFieldsFirstPage = useCallback(async () => {
+    // Let another listener on the same event start its query read first.
+    await Promise.resolve();
+    const query = client
+      .getQueryCache()
+      .find({ queryKey: fieldsQueryKey, exact: true });
+    if (query && query.state.fetchStatus !== "idle") {
+      await query.fetch();
+      return;
     }
-  };
+    const result = await fields.refetch();
+    if (result.isError) throw result.error;
+  }, [client, fields, fieldsQueryKey]);
+  const refreshLinksFirstPage = useCallback(async () => {
+    // Let another listener on the same event start its query read first.
+    await Promise.resolve();
+    const query = client
+      .getQueryCache()
+      .find({ queryKey: linksQueryKey, exact: true });
+    if (query && query.state.fetchStatus !== "idle") {
+      await query.fetch();
+      return;
+    }
+    const result = await links.refetch();
+    if (result.isError) throw result.error;
+  }, [client, links, linksQueryKey]);
+  const handleFieldsAccessLost = useCallback(
+    (error: ApiError) => {
+      const targetKeys =
+        error.status === 401
+          ? [["openview", "record-controls", "link-fields"]]
+          : [linkKeys.fields(record.moduleId)];
+      recordListDenial(client, targetKeys, error);
+    },
+    [client, record.moduleId],
+  );
+  const handleLinksAccessLost = useCallback(
+    (error: ApiError) => {
+      const targetKeys =
+        error.status === 401
+          ? [["openview", "record-controls", "links"]]
+          : [linkKeys.links(record.id)];
+      recordListDenial(client, targetKeys, error);
+    },
+    [client, record.id],
+  );
+  const focusFieldSection = useCallback(
+    (id: string) => {
+      const section = [
+        ...(rootNode?.querySelectorAll<HTMLElement>("section[data-field-id]") ??
+          []),
+      ].find((item) => item.dataset.fieldId === id);
+      section?.querySelector<HTMLElement>("h3")?.focus();
+    },
+    [rootNode],
+  );
+  const focusLinkRow = useCallback(
+    (id: string) => {
+      const row = [
+        ...(rootNode?.querySelectorAll<HTMLElement>("tr[data-link-id]") ?? []),
+      ].find((item) => item.dataset.linkId === id);
+      if (!row) return;
+      (row.querySelector<HTMLElement>("button, a, input") ?? row).focus();
+    },
+    [rootNode],
+  );
+  const handleFieldsFocus = useCallback(
+    (id: string) => focusFieldSection(id),
+    [focusFieldSection],
+  );
+  const handleLinksFocus = useCallback(
+    (id: string) => focusLinkRow(id),
+    [focusLinkRow],
+  );
+  const fieldsList = useInfiniteList<OpenViewRelationshipField>({
+    resetKey: JSON.stringify({
+      moduleId: record.moduleId,
+      limit: PANEL_PAGE_SIZE,
+    }),
+    firstPage: fieldsFirstPage,
+    firstPageError: fields.error,
+    readAt: readStamp(fields),
+    getId: (field) => field.id,
+    loadPage: loadFieldsPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More link fields could not be loaded.",
+    onRefresh: refreshFieldsFirstPage,
+    onAccessLost: handleFieldsAccessLost,
+    scrollElement,
+    enabled: !suspended,
+    onFocusItem: handleFieldsFocus,
+  });
+  const linksList = useInfiniteList<OpenViewRelationship>({
+    resetKey: JSON.stringify({
+      recordId: record.id,
+      limit: PANEL_PAGE_SIZE,
+    }),
+    firstPage: linksFirstPage,
+    firstPageError: links.error,
+    readAt: readStamp(links),
+    getId: (link) => link.id,
+    loadPage: loadLinksPage,
+    overlap: 0,
+    loadErrorMessage: "More linked records could not be loaded.",
+    onRefresh: refreshLinksFirstPage,
+    onAccessLost: handleLinksAccessLost,
+    scrollElement,
+    enabled: !suspended,
+    onFocusItem: handleLinksFocus,
+  });
+  const notifyRef = useRef({
+    fields: fieldsList.notifyUpdate,
+    links: linksList.notifyUpdate,
+  });
+  useLayoutEffect(() => {
+    notifyRef.current = {
+      fields: fieldsList.notifyUpdate,
+      links: linksList.notifyUpdate,
+    };
+  });
+  useEffect(() => {
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (event.type === "resync") {
+          void notifyRef.current.fields({ ownable: false });
+          void notifyRef.current.links({ ownable: false });
+          return;
+        }
+        if (event.type !== "invalidate") return;
+        if (event.entity === "relationship_edges")
+          void notifyRef.current.links({ ownable: true });
+        else if (
+          event.entity === "fields" ||
+          event.entity === "modules" ||
+          event.entity === "departments"
+        )
+          void notifyRef.current.fields({ ownable: true });
+      },
+      () => {
+        if (subscribing) return;
+        void notifyRef.current.fields({ ownable: false });
+        void notifyRef.current.links({ ownable: false });
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, []);
+  const fieldsEndFocusRef = useRef(false);
+  const fieldsPrevIdsRef = useRef<Set<string>>(new Set());
+  const linksEndFocusRef = useRef(false);
+  const linksPrevIdsRef = useRef<Set<string>>(new Set());
+  useLayoutEffect(() => {
+    const ids = fieldsList.items.map((field) => field.id);
+    const previous = fieldsPrevIdsRef.current;
+    fieldsPrevIdsRef.current = new Set(ids);
+    if (!fieldsEndFocusRef.current) return;
+    fieldsEndFocusRef.current = false;
+    const newId = ids.find((id) => !previous.has(id));
+    if (newId) focusFieldSection(newId);
+  }, [fieldsList.items, focusFieldSection]);
+  useLayoutEffect(() => {
+    const ids = linksList.items.map((link) => link.id);
+    const previous = linksPrevIdsRef.current;
+    linksPrevIdsRef.current = new Set(ids);
+    if (!linksEndFocusRef.current) return;
+    linksEndFocusRef.current = false;
+    const newId = ids.find((id) => !previous.has(id));
+    if (newId) focusLinkRow(newId);
+  }, [focusLinkRow, linksList.items]);
+  useEffect(() => {
+    if (fieldsList.stalled || fieldsList.error)
+      fieldsEndFocusRef.current = false;
+  }, [fieldsList.error, fieldsList.stalled]);
+  useEffect(() => {
+    if (linksList.stalled || linksList.error) linksEndFocusRef.current = false;
+  }, [linksList.error, linksList.stalled]);
+  const endFocusIn = (container: HTMLElement | null) =>
+    Boolean(
+      document.activeElement && container?.contains(document.activeElement),
+    );
   const writeCheckKey = linkKeys.writeCheck(record.id);
   const writeCheckQuery = useQuery<RelationshipWriteCheck | null>({
     queryKey: writeCheckKey,
@@ -1334,6 +1777,32 @@ export function RecordLinksPanel({
         client.removeQueries({ queryKey, exact: true });
     };
   }, [client, record.id]);
+  const removeFromLinksCache = useCallback(
+    (relationshipId: string | null) => {
+      if (!relationshipId) return;
+      client.setQueryData(
+        linksQueryKey,
+        (
+          previous:
+            Awaited<ReturnType<typeof listOpenViewRecordLinks>> | undefined,
+        ) =>
+          previous
+            ? {
+                ...previous,
+                items: previous.items.filter(
+                  (item) => item.id !== relationshipId,
+                ),
+                pagination: {
+                  ...previous.pagination,
+                  count: Math.max(0, previous.pagination.count - 1),
+                  total: Math.max(0, previous.pagination.total - 1),
+                },
+              }
+            : previous,
+      );
+    },
+    [client, linksQueryKey],
+  );
   const linkState: RelationshipLinkState = {
     writeCheck: writeCheckQuery.data,
     setWriteCheck: (next) => client.setQueryData(writeCheckKey, next),
@@ -1351,7 +1820,7 @@ export function RecordLinksPanel({
       ).items,
     storeLinks: (next, check) => {
       client.setQueryData(
-        linkKeys.links(record.id),
+        linksQueryKey,
         (
           previous:
             Awaited<ReturnType<typeof listOpenViewRecordLinks>> | undefined,
@@ -1368,52 +1837,80 @@ export function RecordLinksPanel({
               }
             : previous,
       );
-      setMoreLinks(null);
     },
     invalidateLinks: () => {
       void client.invalidateQueries({
-        queryKey: linkKeys.links(record.id),
+        queryKey: linksQueryKey,
         refetchType: "none",
       });
     },
-    refreshLinks: () =>
-      client.invalidateQueries({ queryKey: linkKeys.links(record.id) }),
-  };
-  const changed = (message: string) => {
-    void client.invalidateQueries({ queryKey: linkKeys.links(record.id) });
-    onChanged(message);
+    refreshLinks: async () => {
+      await linksList.refresh({ own: true });
+    },
+    linkAdded: (message) => {
+      void linksList.refresh({ own: true });
+      onChanged(message);
+    },
+    linkRemoved: (relationshipId, message) => {
+      if (relationshipId) {
+        linksList.removeItem(relationshipId);
+        removeFromLinksCache(relationshipId);
+      }
+      onChanged(message);
+    },
+    beginOwnChange: () => linksList.beginOwnChange(),
   };
 
   if (fields.isPending || links.isPending)
     return (
-      <LoadingRegion
-        loading
-        label="Loading linked records…"
-        className="min-w-0"
-        skeleton={
-          <LinksPanelSkeleton
-            fieldNames={
-              fields.data ? fieldItems.map((field) => field.name) : undefined
-            }
-            showLinkedFrom={Boolean(fields.data) && fieldItems.length === 0}
-            showActions={canWrite && !record.isDeleted}
-          />
-        }
-      />
+      <div ref={setRootNode} className="min-w-0">
+        <LoadingRegion
+          loading
+          label="Loading linked records…"
+          className="min-w-0"
+          skeleton={
+            <LinksPanelSkeleton
+              fieldNames={
+                fields.data
+                  ? fieldsList.items.map((field) => field.name)
+                  : undefined
+              }
+              showLinkedFrom={
+                Boolean(fields.data) && fieldsList.items.length === 0
+              }
+              showActions={canWrite && !record.isDeleted}
+            />
+          }
+        />
+      </div>
     );
-  if (fields.isError || links.isError)
+  if (
+    fields.isError ||
+    links.isError ||
+    fieldsList.accessLost ||
+    linksList.accessLost
+  )
     return (
-      <ReadError
-        className="my-4"
-        message="Linked records could not be loaded."
-        reference={apiErrorReference(fields.error ?? links.error)}
-        onRetry={() => {
-          void fields.refetch();
-          void links.refetch();
-        }}
-      />
+      <div ref={setRootNode}>
+        <ReadError
+          className="my-4"
+          message="Linked records could not be loaded."
+          reference={apiErrorReference(
+            fieldsList.accessLost ??
+              linksList.accessLost ??
+              fields.error ??
+              links.error,
+          )}
+          onRetry={() => {
+            void fields.refetch();
+            void links.refetch();
+          }}
+        />
+      </div>
     );
 
+  const fieldItems = fieldsList.items;
+  const linkItems = linksList.items;
   const outgoing = linkItems.filter(
     (link) => link.sourceRecordId === record.id,
   );
@@ -1421,13 +1918,33 @@ export function RecordLinksPanel({
     (link) => link.targetRecordId === record.id,
   );
   const canChange = canWrite && !record.isDeleted;
+  const fieldsEndActive =
+    fieldsList.hasMore ||
+    fieldsList.loadingMore ||
+    Boolean(fieldsList.error) ||
+    fieldsList.loadedPages > 1 ||
+    fieldsList.stalled;
+  const linksEndActive =
+    linksList.hasMore ||
+    linksList.loadingMore ||
+    Boolean(linksList.error) ||
+    linksList.loadedPages > 1 ||
+    linksList.stalled;
   return (
-    <div className="flex min-w-0 flex-col">
+    <div ref={setRootNode} className="flex min-w-0 flex-col">
       {record.isDeleted ? (
         <Alert role="note" className="mb-2">
           Links of a deleted record are hidden. Restore the record to see and
           change them.
         </Alert>
+      ) : null}
+      {linksList.hasUpdates || fieldsList.hasUpdates ? (
+        <InfiniteListUpdates
+          onRefresh={() => {
+            void linksList.refresh();
+            void fieldsList.refresh();
+          }}
+        />
       ) : null}
       {fieldItems.length === 0 && incoming.length === 0 ? (
         <p className="text-muted-foreground py-4 text-sm">
@@ -1445,10 +1962,40 @@ export function RecordLinksPanel({
             dataSources={dataSources}
             canChange={canChange}
             linkState={linkState}
-            onChanged={changed}
+            scrollElement={scrollElement}
           />
         ))}
       </div>
+      {fieldsEndActive ? (
+        <InfiniteListEnd
+          hasMore={fieldsList.hasMore}
+          loadingMore={fieldsList.loadingMore}
+          error={fieldsList.error}
+          loadedPages={fieldsList.loadedPages}
+          itemCount={fieldItems.length}
+          stalled={fieldsList.stalled}
+          hasUpdates={fieldsList.hasUpdates}
+          sentinelRef={fieldsList.sentinelRef}
+          loadMoreButtonRef={fieldsList.loadMoreButtonRef}
+          containerRef={fieldsList.endContainerRef}
+          statusRef={fieldsList.statusRef}
+          endRef={fieldsList.endRef}
+          retryTargetRef={fieldsList.retryTargetRef}
+          onLoadMore={() => {
+            fieldsEndFocusRef.current = endFocusIn(
+              fieldsList.endContainerRef.current,
+            );
+            void fieldsList.loadMore();
+          }}
+          onRetry={() => {
+            fieldsEndFocusRef.current = endFocusIn(
+              fieldsList.endContainerRef.current,
+            );
+            void fieldsList.retry();
+          }}
+          onRefresh={() => void fieldsList.refresh()}
+        />
+      ) : null}
       {incoming.length > 0 ? (
         <section className="flex min-w-0 flex-col gap-2 border-t py-3">
           <h3 className="text-sm font-medium">Linked from</h3>
@@ -1460,7 +2007,7 @@ export function RecordLinksPanel({
             </TableHeader>
             <TableBody>
               {incoming.map((link) => (
-                <TableRow key={link.id}>
+                <TableRow key={link.id} data-link-id={link.id} tabIndex={-1}>
                   <TableCell className="min-w-0 text-sm whitespace-normal">
                     <LinkedRecordName
                       recordId={link.sourceRecordId}
@@ -1474,22 +2021,35 @@ export function RecordLinksPanel({
           </Table>
         </section>
       ) : null}
-      {moreError ? (
-        <p role="alert" className="text-destructive text-sm">
-          {moreError.message}
-          <ErrorReference id={moreError.reference} />
-        </p>
-      ) : null}
-      {fieldsHasMore || linksHasMore ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={loadingMore}
-          onClick={() => void loadMore()}
-        >
-          {loadingMore ? "Loading linked records…" : "Load more linked records"}
-        </Button>
+      {linksEndActive ? (
+        <InfiniteListEnd
+          hasMore={linksList.hasMore}
+          loadingMore={linksList.loadingMore}
+          error={linksList.error}
+          loadedPages={linksList.loadedPages}
+          itemCount={linksList.items.length}
+          stalled={linksList.stalled}
+          hasUpdates={linksList.hasUpdates}
+          sentinelRef={linksList.sentinelRef}
+          loadMoreButtonRef={linksList.loadMoreButtonRef}
+          containerRef={linksList.endContainerRef}
+          statusRef={linksList.statusRef}
+          endRef={linksList.endRef}
+          retryTargetRef={linksList.retryTargetRef}
+          onLoadMore={() => {
+            linksEndFocusRef.current = endFocusIn(
+              linksList.endContainerRef.current,
+            );
+            void linksList.loadMore();
+          }}
+          onRetry={() => {
+            linksEndFocusRef.current = endFocusIn(
+              linksList.endContainerRef.current,
+            );
+            void linksList.retry();
+          }}
+          onRefresh={() => void linksList.refresh()}
+        />
       ) : null}
     </div>
   );

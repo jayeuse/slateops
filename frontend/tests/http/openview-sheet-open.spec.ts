@@ -8,6 +8,10 @@ import {
   wireSheetRow,
   wireSheetSummary,
 } from "./helpers/openview-sheets-api";
+import {
+  installOpenViewEventSource,
+  sendOpenViewEvent,
+} from "./helpers/openview-event-source";
 
 // docs/specs/sheets.md L2, L7, L10, X2, X3, H3 (SH-18, SH-31 menu, SH-46)
 // and Screens 3 and 5: an open sheet after its owner left, the Export menu
@@ -158,13 +162,87 @@ test("a reader of an open sheet sees why it is read-only, downloads it and reads
   await expect(entries.nth(1)).toContainText("Student: No access");
   // Development mode's Strict Mode may read twice; every read asks the same.
   expect([...new Set(api.historyReads)]).toEqual([
-    "?limit=50&offset=0&sort_order=desc",
+    "?limit=20&offset=0&sort_order=desc",
   ]);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(
     header(page).getByRole("button", { name: "More sheet actions" }),
   ).toBeFocused();
+});
+
+test("sheet history loads older changes on scroll and keeps rows on a live update", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page);
+  await signedInAs(page, reader);
+  const sheetState = await installSheetPageApi(page, openSheet());
+  const many = Array.from({ length: 30 }, (_, index) => ({
+    id: rowId(100 + index),
+    row_id: rowId(10),
+    revision: index + 1,
+    action: "update" as const,
+    changed_keys: ["c2"],
+    cells: {
+      c1: { link: { record_id: rowId(50), label: "Alyssa Mercado" } },
+      c2: { value: index },
+    },
+    author: diego,
+    created_at: `2026-11-${String(30 - index).padStart(2, "0")}T09:00:00Z`,
+  }));
+  const api = await installSheetActionsApi(page, sheetState, {
+    history: many,
+  });
+  await page.goto(address);
+  await header(page)
+    .getByRole("button", { name: "More sheet actions" })
+    .click();
+  await page.getByRole("menuitem", { name: "Sheet history" }).click();
+  const panel = page.getByRole("dialog", { name: "Sheet history" });
+  const entries = panel.getByRole("listitem");
+  await expect(entries).toHaveCount(20);
+
+  // Scrolling page 1 holds rows on a live update, and Refresh returns to the top.
+  await panel.evaluate((element) => {
+    element.scrollTop = 250;
+  });
+  many.unshift({
+    id: rowId(500),
+    row_id: rowId(11),
+    revision: 4,
+    action: "update",
+    changed_keys: ["c2"],
+    cells: {
+      c1: { link: { record_id: rowId(50), label: "Alyssa Mercado" } },
+      c2: { value: 99 },
+    },
+    author: diego,
+    created_at: "2026-12-01T09:00:00Z",
+  });
+  const readsBefore = api.historyReads.length;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "worksheets",
+    entity_id: sheetId,
+  });
+  await expect(panel.getByText("New updates available")).toBeVisible();
+  await expect(entries.nth(0)).not.toContainText("Quiz 1: 99");
+  expect(api.historyReads.length).toBeGreaterThan(readsBefore);
+  expect([...new Set(api.historyReads.slice(readsBefore))]).toEqual([
+    "?limit=20&offset=0&sort_order=desc",
+  ]);
+  await panel.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(entries).toHaveCount(20);
+  await expect(entries.nth(0)).toContainText("Quiz 1: 99");
+  await expect(panel.getByText("New updates available")).toHaveCount(0);
+  await expect
+    .poll(() => panel.evaluate((element) => element.scrollTop))
+    .toBe(0);
+
+  await panel
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(entries).toHaveCount(31);
+  await expect(panel.getByText("End of list", { exact: true })).toBeVisible();
 });
 
 test("a refused export says why and downloads nothing", async ({ page }) => {
