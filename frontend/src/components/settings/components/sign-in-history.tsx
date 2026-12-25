@@ -2,31 +2,48 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronLeft,
-  ChevronRight,
   Lock,
   LogIn,
   LogOut,
   ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 
-import { Button } from "@/components/ui/button";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { ReadError } from "@/components/ui/read-error";
 import {
+  useInfiniteList,
+  type InfiniteListError,
+} from "@/components/ui/use-infinite-list";
+import {
   listOwnSignInEvents,
-  SIGN_IN_EVENT_PAGE_SIZE,
   type SignInEvent,
-  type SignInEventPage,
 } from "@/components/systems/platform/adapters/account-api";
 import {
   platformKeys,
   signInHistoryOptions,
 } from "@/components/systems/platform/adapters/platform-queries";
+import {
+  readStamp,
+  recordListDenial,
+} from "@/components/systems/openview/adapters/openview-queries";
+import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
+import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
-import { listNumberText, listTotalText } from "@/lib/list-pagination";
+import { type InfinitePage } from "@/lib/infinite-list-state";
 import { cn } from "@/lib/utils";
 
 import { signInEventWords, type SignInEventWords } from "../domain/sessions";
@@ -38,17 +55,19 @@ export type SignInHistoryState =
   | { kind: "waiting" }
   | { kind: "loading" }
   | { kind: "error"; reference: string | undefined }
+  | { kind: "denied"; status: number }
   | {
       kind: "rows";
       rows: SignInEventWords[];
-      page: number;
-      start: number;
-      end: number;
-      total: number;
+      total: number | null;
       totalIsCapped: boolean;
       hasMore: boolean;
-      loading?: "newer" | "older";
-      pageError?: { message: string; reference: string | undefined };
+      loadedPages: number;
+      loadingMore: boolean;
+      hasUpdates?: boolean;
+      stalled: boolean;
+      loadError: InfiniteListError | null;
+      showBackToTop: boolean;
     };
 
 const ICONS: Readonly<Record<SignInEvent["kind"], LucideIcon>> = {
@@ -64,12 +83,12 @@ const TONES: Readonly<Record<SignInEventWords["tone"], string>> = {
   warn: "text-warn-text",
 };
 
+const getEventKey = (event: SignInEvent) => `${event.kind}:${event.id}`;
+
 /**
- * Sign-in history (N11, docs/specs/system-health.md D9): a fixed-height
- * four-column table with ten events per page and Newer/Older controls.
- * Page 1 uses the cached query so ending a session updates it; pages after
- * the first stay pinned to the rows they loaded until the person switches
- * pages, so new sign-ins never shift rows under their eyes.
+ * Sign-in history (N11, N19-AC6, docs/specs/system-health.md D9): a fixed-height
+ * four-column table that loads twenty events at a time on scroll with no
+ * Newer/Older controls. Keys are unique as `kind:id` (append-only offset).
  */
 export function SignInHistory({
   accountId,
@@ -82,174 +101,197 @@ export function SignInHistory({
   region: SettingsRegion;
 }) {
   const queryClient = useQueryClient();
-  const query = useQuery(signInHistoryOptions(accountId));
-  const [loaded, setLoaded] = useState<{
-    accountId: string;
-    page: number;
-    data: SignInEventPage;
-  } | null>(null);
-  const [navigating, setNavigating] = useState<{
-    accountId: string;
-    direction: "newer" | "older";
-  } | null>(null);
-  const [pageError, setPageError] = useState<{
-    accountId: string;
-    direction: "newer" | "older";
-    message: string;
-    reference: string | undefined;
-  } | null>(null);
-  const tableRef = useRef<HTMLDivElement | null>(null);
-  const newerRef = useRef<HTMLButtonElement | null>(null);
-  const olderRef = useRef<HTMLButtonElement | null>(null);
-  const requestSeq = useRef(0);
-  const controllerRef = useRef<AbortController | null>(null);
+  const suspended = useWorkspaceInteractionSuspended();
+  const query = useQuery({
+    ...signInHistoryOptions(accountId),
+    enabled: Boolean(accountId) && !suspended,
+  });
+  const [tableElement, setTableElement] = useState<HTMLElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
 
-  useEffect(() => {
-    return () => {
-      requestSeq.current += 1;
-      controllerRef.current?.abort();
+  const firstPage = useMemo<InfinitePage<SignInEvent> | null>(() => {
+    if (!query.data) return null;
+    return {
+      items: query.data.items,
+      hasMore: query.data.pagination.has_more,
+      nextOffset: query.data.pagination.offset + query.data.pagination.count,
+      total: query.data.pagination.total,
+      totalIsCapped: query.data.pagination.total_is_capped,
     };
-  }, [accountId]);
+  }, [query.data]);
+  const readAt = readStamp(query);
 
-  const activeLoaded = loaded && loaded.accountId === accountId ? loaded : null;
-  const currentPage = activeLoaded ? activeLoaded.page : 0;
-  const activeData = activeLoaded ? activeLoaded.data : query.data;
-  const activeLoading =
-    navigating && navigating.accountId === accountId
-      ? navigating.direction
-      : undefined;
-  const activeError =
-    pageError && pageError.accountId === accountId ? pageError : null;
+  const loadPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<SignInEvent>> => {
+      const next = await listOwnSignInEvents(offset, signal);
+      return {
+        items: next.items,
+        hasMore: next.pagination.has_more,
+        nextOffset: next.pagination.offset + next.pagination.count,
+        total: next.pagination.total,
+        totalIsCapped: next.pagination.total_is_capped,
+      };
+    },
+    [],
+  );
+
+  const refreshFirstPage = useCallback(async () => {
+    const result = await query.refetch();
+    if (result.isError) throw result.error;
+  }, [query]);
+
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      if (!accountId) return;
+      recordListDenial(
+        queryClient,
+        [platformKeys.signInHistory(accountId)],
+        error,
+      );
+    },
+    [accountId, queryClient],
+  );
+
+  const handleFocusItem = useCallback(
+    (key: string) => {
+      tableElement
+        ?.querySelector<HTMLElement>(`[data-history-key="${CSS.escape(key)}"]`)
+        ?.focus({ preventScroll: true });
+    },
+    [tableElement],
+  );
+
+  const list = useInfiniteList({
+    resetKey: accountId,
+    firstPage,
+    firstPageError: query.error,
+    readAt,
+    getId: getEventKey,
+    loadPage,
+    overlap: 0,
+    loadErrorMessage: "More sign-in events could not be loaded.",
+    onRefresh: refreshFirstPage,
+    onAccessLost: handleAccessLost,
+    scrollElement: tableElement,
+    enabled: Boolean(accountId) && !suspended,
+    onFocusItem: handleFocusItem,
+    focusTopRef: headingRef,
+  });
+
+  const seenFirstPageRef = useRef<{
+    accountId: string;
+    signature: string;
+  } | null>(null);
+  const firstPageSignature = firstPage
+    ? `${firstPage.total ?? ""}:${firstPage.items.map(getEventKey).join(",")}`
+    : null;
+  const notifyUpdate = list.notifyUpdate;
+  useEffect(() => {
+    if (!accountId || !firstPageSignature) return;
+    const seen = seenFirstPageRef.current;
+    if (!seen || seen.accountId !== accountId) {
+      seenFirstPageRef.current = { accountId, signature: firstPageSignature };
+      return;
+    }
+    if (seen.signature === firstPageSignature) return;
+    seenFirstPageRef.current = { accountId, signature: firstPageSignature };
+    if (list.loadedPages > 1) void notifyUpdate({ ownable: false });
+  }, [accountId, firstPageSignature, list.loadedPages, notifyUpdate]);
 
   let state: SignInHistoryState;
-  if (activeData) {
-    const start =
-      activeData.items.length === 0 ? 0 : activeData.pagination.offset + 1;
-    const end =
-      activeData.items.length === 0
-        ? 0
-        : activeData.pagination.offset + activeData.items.length;
+  if (list.accessLost) {
+    state = { kind: "denied", status: list.accessLost.status };
+  } else if (!accountId && identityFailed) {
+    state = { kind: "waiting" };
+  } else if (firstPage !== null) {
     state = {
       kind: "rows",
-      rows: activeData.items.map((event) =>
-        signInEventWords(event, region.display),
-      ),
-      page: currentPage,
-      start,
-      end,
-      total: activeData.pagination.total,
-      totalIsCapped: activeData.pagination.total_is_capped,
-      hasMore: activeData.pagination.has_more,
-      loading: activeLoading,
-      pageError: activeError
-        ? { message: activeError.message, reference: activeError.reference }
-        : undefined,
+      rows: list.items.map((event) => signInEventWords(event, region.display)),
+      total: list.total,
+      totalIsCapped: list.totalIsCapped,
+      hasMore: list.hasMore,
+      loadedPages: list.loadedPages,
+      loadingMore: list.loadingMore,
+      hasUpdates: list.hasUpdates,
+      stalled: list.stalled,
+      loadError: list.error,
+      showBackToTop: list.showBackToTop,
     };
-  } else if (!accountId && identityFailed) state = { kind: "waiting" };
-  else if (query.isError)
+  } else if (query.isError) {
     state = { kind: "error", reference: apiErrorReference(query.error) };
-  else state = { kind: "loading" };
-
-  async function goToPage(direction: "newer" | "older") {
-    if (!activeData || activeLoading) return;
-    const nextPage =
-      direction === "older" ? currentPage + 1 : Math.max(0, currentPage - 1);
-    if (direction === "older" && !activeData.pagination.has_more) return;
-    if (direction === "newer" && currentPage === 0) return;
-
-    const seq = (requestSeq.current += 1);
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    const requestedAccount = accountId;
-
-    setNavigating({ accountId: requestedAccount, direction });
-    setPageError(null);
-    try {
-      const nextData = await listOwnSignInEvents(
-        nextPage * SIGN_IN_EVENT_PAGE_SIZE,
-        controller.signal,
-      );
-      if (seq !== requestSeq.current || controller.signal.aborted) return;
-      if (nextPage === 0) {
-        queryClient.setQueryData(
-          platformKeys.signInHistory(requestedAccount),
-          nextData,
-        );
-        setLoaded(null);
-      } else {
-        setLoaded({
-          accountId: requestedAccount,
-          page: nextPage,
-          data: nextData,
-        });
-      }
-      if (tableRef.current) tableRef.current.scrollTop = 0;
-      if (direction === "newer" && nextPage === 0)
-        requestAnimationFrame(() => olderRef.current?.focus());
-      else if (direction === "older" && !nextData.pagination.has_more)
-        requestAnimationFrame(() => newerRef.current?.focus());
-    } catch (error) {
-      if (seq !== requestSeq.current || controller.signal.aborted) return;
-      setPageError({
-        accountId: requestedAccount,
-        direction,
-        message:
-          direction === "older"
-            ? "Older sign-in events could not be loaded."
-            : "Sign-in events could not be loaded.",
-        reference: apiErrorReference(error),
-      });
-    } finally {
-      if (seq === requestSeq.current) {
-        controllerRef.current = null;
-        setNavigating(null);
-      }
-    }
+  } else {
+    state = { kind: "loading" };
   }
 
   return (
     <SignInHistoryView
       state={state}
       timeState={region.state}
-      tableRef={tableRef}
-      newerRef={newerRef}
-      olderRef={olderRef}
+      tableRef={setTableElement}
+      headingRef={headingRef}
+      sentinelRef={list.sentinelRef}
+      loadMoreButtonRef={list.loadMoreButtonRef}
+      endContainerRef={list.endContainerRef}
+      statusRef={list.statusRef}
+      endRef={list.endRef}
+      retryTargetRef={list.retryTargetRef}
       onRetry={() => void query.refetch()}
-      onPageChange={(direction) => void goToPage(direction)}
-      onRetryPage={() => {
-        if (activeError) void goToPage(activeError.direction);
-      }}
+      onLoadMore={() => void list.loadMore()}
+      onRetryMore={() => void list.retry()}
+      onRefresh={() => void list.refresh()}
+      onBackToTop={list.backToTop}
     />
   );
 }
 
-/** The fixed four-column sign-in history table and its pager (N11, D9). */
+/** The fixed four-column sign-in history table with infinite scroll (N19-AC6). */
 export function SignInHistoryView({
   state,
   timeState,
   tableRef,
-  newerRef,
-  olderRef,
+  headingRef,
+  sentinelRef,
+  loadMoreButtonRef,
+  endContainerRef,
+  statusRef,
+  endRef,
+  retryTargetRef,
   onRetry,
-  onPageChange,
-  onRetryPage,
+  onLoadMore,
+  onRetryMore,
+  onRefresh,
+  onBackToTop,
 }: {
   state: SignInHistoryState;
   timeState: SettingsRegion["state"];
   tableRef?: Ref<HTMLDivElement>;
-  newerRef?: Ref<HTMLButtonElement>;
-  olderRef?: Ref<HTMLButtonElement>;
+  headingRef?: Ref<HTMLHeadingElement>;
+  sentinelRef?: Ref<HTMLDivElement>;
+  loadMoreButtonRef?: Ref<HTMLButtonElement>;
+  endContainerRef?: Ref<HTMLDivElement>;
+  statusRef?: Ref<HTMLDivElement>;
+  endRef?: Ref<HTMLParagraphElement>;
+  retryTargetRef?: Ref<HTMLDivElement>;
   onRetry: () => void;
-  onPageChange: (direction: "newer" | "older") => void;
-  onRetryPage?: () => void;
+  onLoadMore: () => void;
+  onRetryMore?: () => void;
+  onRefresh?: () => void;
+  onBackToTop?: () => void;
 }) {
-  const busy = state.kind === "rows" && state.loading !== undefined;
   return (
     <div className="flex min-w-0 flex-col xl:min-h-0 xl:flex-1">
       <h3
+        ref={headingRef}
+        tabIndex={-1}
         id="sign-in-history-heading"
-        className="text-foreground mt-2 flex min-h-10 shrink-0 items-center text-sm font-semibold"
+        className="text-foreground mt-2 flex min-h-10 shrink-0 items-center text-sm font-semibold outline-none"
       >
         Sign-in history
       </h3>
@@ -265,6 +307,12 @@ export function SignInHistoryView({
           <span className="text-muted-foreground flex min-h-11 items-center text-sm">
             Your sign-in history shows when your sessions load.
           </span>
+        ) : state.kind === "denied" ? (
+          <span className="text-muted-foreground flex min-h-11 items-center text-sm">
+            {state.status === 401
+              ? "Sign in again to see your sign-in history."
+              : "Sign-in history is not available."}
+          </span>
         ) : state.kind === "error" ? (
           <ReadError
             message="Sign-in history could not be loaded. Try again."
@@ -277,12 +325,15 @@ export function SignInHistoryView({
           </span>
         ) : state.kind === "rows" ? (
           <div className="flex min-w-0 flex-col xl:min-h-0 xl:flex-1">
+            {(state.hasUpdates || state.stalled) && onRefresh ? (
+              <InfiniteListUpdates onRefresh={onRefresh} />
+            ) : null}
             <div
               ref={tableRef}
               tabIndex={0}
               role="region"
               aria-labelledby="sign-in-history-heading"
-              className="bg-muted focus-visible:outline-ring h-[22.25rem] min-h-[13.75rem] overflow-auto rounded-t-lg outline-offset-2 focus-visible:outline-2 xl:h-auto xl:min-h-40 xl:flex-1"
+              className="bg-muted focus-visible:outline-ring h-[22.25rem] min-h-[13.75rem] overflow-auto overscroll-auto rounded-t-lg outline-offset-2 focus-visible:outline-2 xl:h-auto xl:min-h-40 xl:flex-1"
             >
               <table
                 aria-labelledby="sign-in-history-heading"
@@ -328,52 +379,34 @@ export function SignInHistoryView({
                   ))}
                 </tbody>
               </table>
+              <InfiniteListEnd
+                hasMore={state.hasMore}
+                loadingMore={state.loadingMore}
+                error={state.loadError}
+                loadedPages={state.loadedPages}
+                itemCount={state.rows.length}
+                stalled={state.stalled}
+                hasUpdates={Boolean(state.hasUpdates || state.stalled)}
+                sentinelRef={sentinelRef}
+                loadMoreButtonRef={loadMoreButtonRef}
+                containerRef={endContainerRef}
+                statusRef={statusRef}
+                endRef={endRef}
+                retryTargetRef={retryTargetRef}
+                onLoadMore={onLoadMore}
+                onRetry={onRetryMore ?? onLoadMore}
+                onRefresh={onRefresh}
+              />
             </div>
-            {state.pageError ? (
-              <div className="mt-2 shrink-0">
-                <ReadError
-                  message={state.pageError.message}
-                  reference={state.pageError.reference}
-                  onRetry={() => onRetryPage?.()}
-                />
-              </div>
-            ) : null}
-            <div className="text-muted-foreground flex min-h-11 shrink-0 items-center gap-1 text-[0.8125rem] tabular-nums">
-              <span role="status" className="mr-auto">
-                {listNumberText(state.start)}–{listNumberText(state.end)} of{" "}
-                {listTotalText(state.total, state.totalIsCapped)}
-              </span>
-              <Button
-                ref={newerRef}
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Newer events"
-                disabled={state.page === 0}
-                aria-disabled={busy || undefined}
-                aria-busy={state.loading === "newer" || undefined}
-                onClick={() => {
-                  if (!busy && state.page > 0) onPageChange("newer");
-                }}
-              >
-                <ChevronLeft aria-hidden="true" />
-              </Button>
-              <Button
-                ref={olderRef}
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Older events"
-                disabled={!state.hasMore}
-                aria-disabled={busy || undefined}
-                aria-busy={state.loading === "older" || undefined}
-                onClick={() => {
-                  if (!busy && state.hasMore) onPageChange("older");
-                }}
-              >
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            </div>
+            <InfiniteListFooter
+              total={state.total}
+              totalIsCapped={state.totalIsCapped}
+              one="event"
+              many="events"
+              showBackToTop={state.showBackToTop}
+              onBackToTop={onBackToTop ?? (() => {})}
+              className="rounded-b-lg"
+            />
           </div>
         ) : null}
       </LoadingRegion>
@@ -393,7 +426,11 @@ function HistoryRow({
     timeState === "loading" ? "Loading organization date settings…" : row.time;
   const shortened = row.label !== row.sentence;
   return (
-    <tr className="group hover:bg-tint-hover max-sm:border-border max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:border-t max-sm:px-3 max-sm:py-2 max-sm:first:border-t-0">
+    <tr
+      data-history-key={row.key}
+      tabIndex={-1}
+      className="group hover:bg-tint-hover focus-visible:outline-ring max-sm:border-border outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:border-t max-sm:px-3 max-sm:py-2 max-sm:first:border-t-0"
+    >
       <td
         title={row.sentence}
         className={cn(

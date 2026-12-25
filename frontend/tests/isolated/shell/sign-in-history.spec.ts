@@ -10,9 +10,9 @@ import { ApiContractError } from "../../../src/lib/api";
 import { installFetch } from "../helpers/fake-fetch";
 import { staticMarkup } from "../sandbox/static-markup";
 
-// Sign-in history in Account settings › Sign-in (N11,
+// Sign-in history in Account settings › Sign-in (N11, N19-AC6,
 // docs/specs/system-health.md D9): the read (API contract S4), the words of
-// each row, and the fixed paged table with Newer and Older events.
+// each row, and the fixed infinite-scroll table with no Newer/Older buttons.
 
 const chromeMac =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36";
@@ -36,7 +36,7 @@ const event = (
 const page = (items: SignInEvent[], hasMore: boolean, offset = 0) => ({
   items,
   pagination: {
-    limit: 10,
+    limit: 20,
     offset,
     count: items.length,
     total: offset + items.length + (hasMore ? 1 : 0),
@@ -51,13 +51,13 @@ const json = (body: unknown) =>
     headers: { "Content-Type": "application/json" },
   });
 
-test("S4-C2: the history reads its own events ten at a time, newest first", async () => {
-  const body = page([event("signed_in", "1")], true, 10);
+test("S4-C2: the history reads its own events twenty at a time, newest first", async () => {
+  const body = page([event("signed_in", "1")], true, 20);
   const fetchStub = installFetch(() => json(body));
   try {
-    expect(await listOwnSignInEvents(10)).toEqual(body);
+    expect(await listOwnSignInEvents(20)).toEqual(body);
     expect(String(fetchStub.requests[0].input)).toBe(
-      "/api/auth/sign-in-events?limit=10&offset=10",
+      "/api/auth/sign-in-events?limit=20&offset=20",
     );
   } finally {
     fetchStub.restore();
@@ -134,8 +134,10 @@ function history(props: Partial<Parameters<typeof SignInHistoryView>[0]>) {
       state: { kind: "loading" },
       timeState: "ready",
       onRetry: () => {},
-      onPageChange: () => {},
-      onRetryPage: () => {},
+      onLoadMore: () => {},
+      onRetryMore: () => {},
+      onRefresh: () => {},
+      onBackToTop: () => {},
       ...props,
     }),
   );
@@ -147,17 +149,19 @@ const rows = [
   signInEventWords(event("locked_out", "3", { ip_address: ipv6 }), region),
 ];
 
-test("N11: the history renders a fixed four-column table with tooltips and screen-reader wording", () => {
+test("N11: the history renders a fixed four-column table with tooltips, screen-reader wording, and infinite footer", () => {
   const markup = history({
     state: {
       kind: "rows",
       rows,
-      page: 0,
-      start: 1,
-      end: 10,
       total: 48,
       totalIsCapped: false,
       hasMore: true,
+      loadedPages: 1,
+      loadingMore: false,
+      stalled: false,
+      loadError: null,
+      showBackToTop: false,
     },
   });
   expect(markup).toContain(">Sign-in history</h3>");
@@ -183,89 +187,90 @@ test("N11: the history renders a fixed four-column table with tooltips and scree
   expect(body).toContain(
     '<td title="Nov 2, 2026, 9:42 AM">Nov 2, 2026, 9:42 AM</td>',
   );
-  expect(markup).toContain('<span role="status">1–10 of 48</span>');
+  expect(markup).toContain(">48 events</p>");
+  expect(markup).toMatch(/<button[^>]*>Load more<\/button>/);
+  expect(markup).not.toMatch(/Newer events|Older events/);
 });
 
-test("N11: Newer and Older buttons reflect bounds and busy state without dropping focus", () => {
-  const firstPage = history({
+test("N19-AC6: infinite states show Loading more, End of list, Back to top, stalled notice, and access denial", () => {
+  const loadingMore = history({
     state: {
       kind: "rows",
       rows,
-      page: 0,
-      start: 1,
-      end: 10,
       total: 48,
       totalIsCapped: false,
       hasMore: true,
+      loadedPages: 1,
+      loadingMore: true,
+      stalled: false,
+      loadError: null,
+      showBackToTop: false,
     },
   });
-  expect(firstPage).toMatch(
-    /<button[^>]*disabled=""[^>]*aria-label="Newer events"/,
-  );
-  expect(firstPage).toMatch(
-    /<button(?![^>]*disabled)[^>]*aria-label="Older events"/,
-  );
+  expect(loadingMore).toContain(">Loading more…</div>");
 
-  const lastPage = history({
+  const end = history({
     state: {
       kind: "rows",
       rows,
-      page: 4,
-      start: 41,
-      end: 48,
-      total: 48,
+      total: 25,
       totalIsCapped: false,
       hasMore: false,
+      loadedPages: 2,
+      loadingMore: false,
+      stalled: false,
+      loadError: null,
+      showBackToTop: true,
     },
   });
-  expect(lastPage).toContain(">41–48 of 48<");
-  expect(lastPage).toMatch(
-    /<button(?![^>]*disabled)[^>]*aria-label="Newer events"/,
-  );
-  expect(lastPage).toMatch(
-    /<button[^>]*disabled=""[^>]*aria-label="Older events"/,
-  );
+  expect(end).toContain(">End of list</p>");
+  expect(end).toContain(">25 events</p>");
+  expect(end).toContain("Back to top");
+  expect(end).not.toContain(">Load more<");
 
-  const busy = history({
+  const stalled = history({
     state: {
       kind: "rows",
       rows,
-      page: 1,
-      start: 11,
-      end: 20,
-      total: 48,
+      total: 25,
       totalIsCapped: false,
       hasMore: true,
-      loading: "older",
+      loadedPages: 2,
+      loadingMore: false,
+      stalled: true,
+      loadError: null,
+      showBackToTop: false,
     },
   });
-  const olderButton = busy.match(
-    /<button[^>]*aria-label="Older events"[^>]*>.*?<\/button>/,
-  )?.[0];
-  expect(olderButton).toContain('aria-busy="true"');
-  expect(olderButton).toContain('aria-disabled="true"');
-  expect(olderButton).not.toContain('disabled=""');
+  expect(stalled).toContain(">New updates available</span>");
+  expect(stalled).toMatch(/<button[^>]*>Refresh<\/button>/);
+
+  const denied = history({ state: { kind: "denied", status: 403 } });
+  expect(denied).toContain(">Sign-in history is not available.<");
+  expect(denied).not.toMatch(/<table|Signed in|Load more/);
 });
 
-test("N11: a failed page load keeps the current rows and offers Retry with the error code", () => {
+test("N11: a failed continuation keeps loaded rows and offers Try again with the error code", () => {
   const markup = history({
     state: {
       kind: "rows",
       rows,
-      page: 0,
-      start: 1,
-      end: 10,
       total: 48,
       totalIsCapped: false,
       hasMore: true,
-      pageError: {
-        message: "Older sign-in events could not be loaded.",
+      loadedPages: 1,
+      loadingMore: false,
+      stalled: false,
+      loadError: {
+        status: 503,
+        message: "More sign-in events could not be loaded.",
         reference,
       },
+      showBackToTop: false,
     },
   });
   expect(markup).toContain(">Signed in<");
-  expect(markup).toContain(">Older sign-in events could not be loaded.</p>");
+  expect(markup).toContain(">More sign-in events could not be loaded.</p>");
   expect(markup).toMatch(/<button[^>]*>Try again<\/button>/);
   expect(markup).toContain(">2e1a0b2c</code>");
 });
@@ -276,12 +281,14 @@ test("N11: the history says when it is empty, loading or failed", () => {
       state: {
         kind: "rows",
         rows: [],
-        page: 0,
-        start: 0,
-        end: 0,
         total: 0,
         totalIsCapped: false,
         hasMore: false,
+        loadedPages: 1,
+        loadingMore: false,
+        stalled: false,
+        loadError: null,
+        showBackToTop: false,
       },
     }),
   ).toContain(">No sign-in events are recorded yet.<");
@@ -300,12 +307,14 @@ test("N11: the history says when it is empty, loading or failed", () => {
       state: {
         kind: "rows",
         rows,
-        page: 0,
-        start: 1,
-        end: 10,
         total: 48,
         totalIsCapped: false,
         hasMore: true,
+        loadedPages: 1,
+        loadingMore: false,
+        stalled: false,
+        loadError: null,
+        showBackToTop: false,
       },
       timeState: "loading",
     }),
@@ -318,6 +327,6 @@ test("S4-C2, D13 item 4: when the identity read fails, the history waits for the
   expect(markup).toContain(
     ">Your sign-in history shows when your sessions load.<",
   );
-  expect(markup).not.toMatch(/<table|Older events|role="alert"|Try again/);
+  expect(markup).not.toMatch(/<table|Load more|role="alert"|Try again/);
   expect(markup).not.toContain("Loading sign-in history");
 });

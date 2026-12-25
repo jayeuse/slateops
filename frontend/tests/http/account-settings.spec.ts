@@ -1037,7 +1037,7 @@ function signInEventPage(
   return {
     items,
     pagination: {
-      limit: 10,
+      limit: 20,
       offset,
       count: items.length,
       total,
@@ -1047,89 +1047,112 @@ function signInEventPage(
   };
 }
 
-test("N11: Sign-in history shows 10 of 48 events, and Older shows 11–20 in the same height", async ({
+test("N19-AC6: Sign-in history appends events on scroll in a fixed box with no Newer/Older and overscroll auto", async ({
   page,
 }) => {
   await installProfileApi(page);
   await installSessions(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const events = Array.from({ length: 48 }, (_, index) =>
+  const events = Array.from({ length: 25 }, (_, index) =>
     signInEvent(index + 1),
   );
   const offsets: string[] = [];
   await page.route("**/api/auth/sign-in-events?**", (route) => {
     const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit"));
     const offset = Number(url.searchParams.get("offset"));
-    offsets.push(`${url.searchParams.get("limit")}:${offset}`);
+    offsets.push(`${limit}:${offset}`);
     return route.fulfill({
-      json: signInEventPage(events.slice(offset, offset + 10), offset, 48),
+      json: signInEventPage(events.slice(offset, offset + limit), offset, 25),
     });
   });
   await page.goto("/settings#security");
-  const history = signInPanel(page).getByRole("table", {
+  const panel = signInPanel(page);
+  const history = panel.getByRole("table", {
     name: "Sign-in history",
     exact: true,
   });
-  await expect(history.locator("tbody tr")).toHaveCount(10);
-  await expect(
-    signInPanel(page).getByText("1–10 of 48", { exact: true }),
-  ).toBeVisible();
-  const container = signInPanel(page).getByRole("region", {
+  await expect(history.locator("tbody tr")).toHaveCount(20);
+  await expect(panel.getByText("25 events", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /Newer|Older/ })).toHaveCount(
+    0,
+  );
+  const container = panel.getByRole("region", {
     name: "Sign-in history",
     exact: true,
   });
   const firstHeight = (await container.boundingBox())!.height;
-  await signInPanel(page)
-    .getByRole("button", { name: "Older events", exact: true })
-    .click();
-  await expect(
-    signInPanel(page).getByText("11–20 of 48", { exact: true }),
-  ).toBeVisible();
-  await expect(history.locator("tbody tr")).toHaveCount(10);
-  await expect(history.locator("tbody tr").first()).toContainText("10.0.5.11");
+  expect(
+    await container.evaluate((el) => getComputedStyle(el).overscrollBehavior),
+  ).toBe("auto");
+  await container.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(history.locator("tbody tr")).toHaveCount(25);
+  await expect(history.locator("tbody tr").nth(20)).toContainText("10.0.5.21");
+  await expect(history.locator("tbody tr").last()).toContainText("10.0.5.25");
+  await expect(panel.getByText("End of list", { exact: true })).toBeVisible();
   expect((await container.boundingBox())!.height).toBe(firstHeight);
-  expect(offsets).toEqual(["10:0", "10:10"]);
+  expect(offsets).toEqual(["20:0", "20:20"]);
 });
 
-test("N11: a new sign-in while page 2 is open keeps page 2 rows until switching pages", async ({
+test("Sign-in history keeps loaded pages on session end, retries failed continuation, and clears rows on 403 across revisits", async ({
   page,
 }) => {
   await installProfileApi(page);
   await installSessions(page);
-  const events = Array.from({ length: 48 }, (_, index) =>
+  const events = Array.from({ length: 45 }, (_, index) =>
     signInEvent(index + 1),
   );
+  let failMore = true;
+  let denied = false;
   await page.route("**/api/auth/sign-in-events?**", (route) => {
     const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit"));
     const offset = Number(url.searchParams.get("offset"));
+    if (denied)
+      return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+    if (offset === 20 && failMore)
+      return route.fulfill({
+        status: 503,
+        headers: { "X-Request-Id": "019a4c2e-7b1d-7c3e-9f00-4f9c2e1a0b2c" },
+        json: { detail: "Unavailable" },
+      });
     return route.fulfill({
       json: signInEventPage(
-        events.slice(offset, offset + 10),
+        events.slice(offset, offset + limit),
         offset,
         events.length,
       ),
     });
   });
   await page.goto("/settings#security");
-  const history = signInPanel(page).getByRole("table", {
+  const panel = signInPanel(page);
+  const history = panel.getByRole("table", {
     name: "Sign-in history",
     exact: true,
   });
-  await expect(
-    signInPanel(page).getByText("1–10 of 48", { exact: true }),
-  ).toBeVisible();
-  await signInPanel(page)
-    .getByRole("button", { name: "Older events", exact: true })
-    .click();
-  await expect(
-    signInPanel(page).getByText("11–20 of 48", { exact: true }),
-  ).toBeVisible();
-  await expect(history.locator("tbody tr").first()).toContainText("10.0.5.11");
+  const container = panel.getByRole("region", {
+    name: "Sign-in history",
+    exact: true,
+  });
+  await expect(history.locator("tbody tr")).toHaveCount(20);
+  await container.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(panel.getByRole("alert")).toContainText(
+    "More sign-in events could not be loaded.",
+  );
+  await expect(history.locator("tbody tr")).toHaveCount(20);
+  failMore = false;
+  await panel.getByRole("button", { name: "Try again", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(history.locator("tbody tr")).toHaveCount(40);
 
-  // A new sign-in arrives on the server and a session ends (invalidating the
-  // cached page-1 query); page 2 must keep the exact rows it loaded.
+  // A new sign-in arrives and ending a session invalidates page 1; loaded
+  // rows stay pinned with no jump.
   events.unshift(signInEvent(0, "session_ended", "10.0.9.99"));
-  await signInPanel(page)
+  await panel
     .getByRole("button", {
       name: "Session actions, Chrome on Windows",
       exact: true,
@@ -1146,21 +1169,35 @@ test("N11: a new sign-in while page 2 is open keeps page 2 rows until switching 
     .getByRole("button", { name: "End session", exact: true })
     .click();
   await expect(
-    signInPanel(page).getByText("Session ended. That device signs out."),
+    panel.getByText("Session ended. That device signs out."),
   ).toBeVisible();
-  await expect(
-    signInPanel(page).getByText("11–20 of 48", { exact: true }),
-  ).toBeVisible();
-  await expect(history.locator("tbody tr").first()).toContainText("10.0.5.11");
-
-  // Moving back to page 1 picks up the new row and updated total.
-  await signInPanel(page)
-    .getByRole("button", { name: "Newer events", exact: true })
-    .click();
-  await expect(
-    signInPanel(page).getByText("1–10 of 49", { exact: true }),
-  ).toBeVisible();
+  await expect(history.locator("tbody tr")).toHaveCount(40);
+  await expect(history.locator("tbody tr").first()).toContainText("10.0.5.1");
+  const updates = panel
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(updates).toBeVisible();
+  await updates.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(history.locator("tbody tr").first()).toContainText("10.0.9.99");
+
+  // A 403 on a continuation clears every row and persists across client revisit.
+  denied = true;
+  await container.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(
+    panel.getByText("Sign-in history is not available.", { exact: true }),
+  ).toBeVisible();
+  await expect(history).toHaveCount(0);
+  await page
+    .getByRole("link", { name: "View your profile", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/profile/);
+  await page.goBack();
+  await expect(
+    panel.getByText("Sign-in history is not available.", { exact: true }),
+  ).toBeVisible();
+  await expect(history).toHaveCount(0);
 });
 
 test("N11: failed and paused sign-ins use distinct colors, full sentence tooltip/SR, and truncated address tooltip", async ({
@@ -1214,7 +1251,7 @@ test("N11: failed and paused sign-ins use distinct colors, full sentence tooltip
   ).toBe(true);
 });
 
-test("N11: at 1280×720 the history table gives way, so its pager is never cut off", async ({
+test("N11: at 1280×720 the history table gives way, so its footer is never cut off", async ({
   page,
 }) => {
   await installProfileApi(page);
@@ -1224,26 +1261,26 @@ test("N11: at 1280×720 the history table gives way, so its pager is never cut o
     signInEvent(index + 1),
   );
   await page.route("**/api/auth/sign-in-events?**", (route) =>
-    route.fulfill({ json: signInEventPage(events.slice(0, 10), 0, 48) }),
+    route.fulfill({ json: signInEventPage(events.slice(0, 20), 0, 48) }),
   );
   await page.goto("/settings#security");
   const panel = signInPanel(page);
-  const older = panel.getByRole("button", { name: "Older events" });
-  await expect(older).toBeEnabled();
-  const [panelBox, olderBox, tableBox] = await Promise.all([
+  const footerEl = panel.locator('[data-slot="infinite-list-footer"]');
+  await expect(footerEl).toContainText("48 events");
+  const [panelBox, footerBox, tableBox] = await Promise.all([
     panel.boundingBox(),
-    older.boundingBox(),
+    footerEl.boundingBox(),
     panel
       .getByRole("region", { name: "Sign-in history", exact: true })
       .boundingBox(),
   ]);
-  if (!panelBox || !olderBox || !tableBox)
+  if (!panelBox || !footerBox || !tableBox)
     throw new Error("Sign-in history geometry missing");
   const bottom = panelBox.y + panelBox.height;
-  expect(olderBox.y + olderBox.height).toBeLessThanOrEqual(bottom);
-  // The table fills the room above the pager; it does not stop at its rows.
-  expect(bottom - (olderBox.y + olderBox.height)).toBeLessThan(32);
-  expect(tableBox.y + tableBox.height).toBeLessThanOrEqual(olderBox.y);
+  expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(bottom);
+  // The table fills the room above the footer; it does not stop at its rows.
+  expect(bottom - (footerBox.y + footerBox.height)).toBeLessThan(32);
+  expect(tableBox.y + tableBox.height).toBeLessThanOrEqual(footerBox.y);
 });
 
 test("without an organization the old Appearance link still opens Preferences", async ({
@@ -1270,7 +1307,7 @@ test("N11: on a phone each sign-in history event has two lines and the page does
     const url = new URL(route.request().url());
     const offset = Number(url.searchParams.get("offset"));
     return route.fulfill({
-      json: signInEventPage(events.slice(offset, offset + 10), offset, 12),
+      json: signInEventPage(events.slice(offset, offset + 20), offset, 12),
     });
   });
   await page.goto("/settings#security");
@@ -1278,7 +1315,7 @@ test("N11: on a phone each sign-in history event has two lines and the page does
     name: "Sign-in history",
     exact: true,
   });
-  await expect(table.locator("tbody tr")).toHaveCount(10);
+  await expect(table.locator("tbody tr")).toHaveCount(12);
   await expect(table.locator("thead")).toBeHidden();
   const rowBox = await table.locator("tbody tr").first().boundingBox();
   expect(rowBox!.height).toBeGreaterThanOrEqual(48);
