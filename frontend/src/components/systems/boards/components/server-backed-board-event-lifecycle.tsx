@@ -1,6 +1,6 @@
 "use client";
 
-import { createElement } from "react";
+import { createElement, useEffect } from "react";
 import type { BoardEvent, BoardEventPage } from "../adapters/board-events-api";
 import type { BoardMyAccess } from "../adapters/board-tools-api";
 
@@ -47,17 +47,27 @@ export function prepareBoardEventLifecycleAction(
 
 export function ServerArchivedBoardEventsDisplay({
   page,
+  focusId = null,
   canRestoreEvent,
   onRestoreEvent,
   canPurgeEvent = () => false,
   onPurgeEvent = () => undefined,
 }: {
   page: BoardEventPage;
+  focusId?: string | null;
   canRestoreEvent: (event: BoardEvent) => boolean;
   onRestoreEvent: (event: BoardEvent) => void;
   canPurgeEvent?: (event: BoardEvent) => boolean;
   onPurgeEvent?: (event: BoardEvent) => void;
 }) {
+  useEffect(() => {
+    if (!focusId) return;
+    document
+      .querySelector<HTMLElement>(
+        `[data-archived-event-id="${CSS.escape(focusId)}"]`,
+      )
+      ?.focus();
+  }, [focusId]);
   return createElement(
     "section",
     { "aria-label": "Archived events" },
@@ -70,7 +80,7 @@ export function ServerArchivedBoardEventsDisplay({
       ? createElement(
           "p",
           { className: "text-muted-foreground mt-2 text-sm" },
-          "No archived events on this page.",
+          "No archived events.",
         )
       : createElement(
           "ul",
@@ -80,8 +90,10 @@ export function ServerArchivedBoardEventsDisplay({
               "li",
               {
                 key: event.id,
+                "data-archived-event-id": event.id,
+                tabIndex: event.id === focusId ? -1 : undefined,
                 className:
-                  "border-card-edge bg-card shadow-card rounded-container flex flex-wrap items-center justify-between gap-3 border p-3",
+                  "border-card-edge bg-card shadow-card rounded-container focus:ring-ring flex flex-wrap items-center justify-between gap-3 border p-3 outline-none focus:ring-2 focus:ring-inset",
               },
               createElement(
                 "span",

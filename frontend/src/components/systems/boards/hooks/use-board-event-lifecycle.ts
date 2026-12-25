@@ -17,7 +17,6 @@ import {
 } from "../../manage/adapters/workspace-api";
 import {
   archiveBoardEvent,
-  listBoardEvents,
   previewBoardEventPurge,
   purgeBoardEvent,
   restoreBoardEvent,
@@ -47,7 +46,6 @@ export function useBoardEventLifecycle({
   viewerId,
   boardActive,
   refreshKey,
-  liveKey,
   show,
   isPurgeAdmin,
   accessDenied,
@@ -55,6 +53,8 @@ export function useBoardEventLifecycle({
   canManage,
   canBrowseArchived,
   calendarPage,
+  archivedPage,
+  refreshArchived,
   hasDraft,
   selectedEventId,
   onArchivedSelected,
@@ -66,7 +66,6 @@ export function useBoardEventLifecycle({
   viewerId: string;
   boardActive: boolean;
   refreshKey: number;
-  liveKey: number;
   show: CalendarShow;
   isPurgeAdmin: boolean;
   accessDenied: boolean;
@@ -74,6 +73,8 @@ export function useBoardEventLifecycle({
   canManage: boolean;
   canBrowseArchived: boolean;
   calendarPage: BoardEventOccurrencePage | null;
+  archivedPage: BoardEventPage | null;
+  refreshArchived: () => void;
   /** An event draft is open; lifecycle actions wait for it. */
   hasDraft: boolean;
   selectedEventId: string | null;
@@ -86,16 +87,6 @@ export function useBoardEventLifecycle({
   onAccessDenied: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [archivedOffset, setArchivedOffset] = useState(0);
-  const [archivedVersion, setArchivedVersion] = useState(0);
-  const [archivedState, setArchivedState] = useState<{
-    key: string;
-    status: "loading" | "ready" | "error";
-    page: BoardEventPage | null;
-    error: string | null;
-    reference?: string;
-  } | null>(null);
-  const archivedRequest = useRef(0);
   const lifecycleRequest = useRef(0);
   const lifecyclePendingRef = useRef(false);
   const [lifecyclePending, setLifecyclePending] = useState(false);
@@ -108,7 +99,6 @@ export function useBoardEventLifecycle({
   } | null>(null);
   const [lifecycleFailure, setLifecycleError] = useErrorText();
   const lifecycleError = lifecycleFailure?.message ?? null;
-  const invalidateRef = useRef(invalidate);
   const latest = useRef({
     boardId,
     onAccessDenied,
@@ -116,21 +106,10 @@ export function useBoardEventLifecycle({
     invalidate,
   });
   useEffect(() => {
-    invalidateRef.current = invalidate;
     latest.current = { boardId, onAccessDenied, onAccessChanged, invalidate };
   });
 
-  const archivedKey = `${boardId}:${liveKey}:${archivedOffset}:${archivedVersion}`;
-  const archivedPage =
-    canBrowseArchived &&
-    archivedState?.key === archivedKey &&
-    archivedState.status === "ready"
-      ? archivedState.page
-      : null;
-
   useEffect(() => {
-    setArchivedOffset(0);
-    setArchivedState(null);
     setLifecycleTarget(null);
     setRestoreStageState(null);
     setLifecycleError(null);
@@ -144,67 +123,12 @@ export function useBoardEventLifecycle({
   }, [refreshKey]);
 
   useEffect(() => {
-    if (!canBrowseArchived) {
-      setArchivedState(null);
-      setLifecycleTarget(null);
-    }
+    if (!canBrowseArchived) setLifecycleTarget(null);
   }, [canBrowseArchived]);
 
   useEffect(() => {
-    if (!boardActive) {
-      setLifecycleTarget(null);
-      if (!isPurgeAdmin) setArchivedState(null);
-    }
+    if (!boardActive) setLifecycleTarget(null);
   }, [boardActive, isPurgeAdmin]);
-
-  useEffect(() => {
-    if (show !== "archived" || !canBrowseArchived) return;
-    const request = ++archivedRequest.current;
-    setArchivedState({
-      key: archivedKey,
-      status: "loading",
-      page: null,
-      error: null,
-    });
-    void listBoardEvents(boardId, {
-      archived: "archived",
-      limit: 25,
-      offset: archivedOffset,
-      sortBy: "title",
-      sortOrder: "asc",
-    })
-      .then((page) => {
-        if (request !== archivedRequest.current) return;
-        setArchivedState({
-          key: archivedKey,
-          status: "ready",
-          page,
-          error: null,
-        });
-      })
-      .catch((error: unknown) => {
-        if (request !== archivedRequest.current) return;
-        const denied =
-          error instanceof ApiError && [401, 403, 404].includes(error.status);
-        setArchivedState({
-          key: archivedKey,
-          status: "error",
-          page: null,
-          error: denied
-            ? "Archived events are unavailable. Ask a board manager to check your access."
-            : "Could not load archived events. Try again.",
-          reference: apiErrorReference(error),
-        });
-        if (denied) {
-          setLifecycleTarget(null);
-          latest.current.onAccessDenied();
-          invalidateRef.current();
-        }
-      });
-    return () => {
-      archivedRequest.current += 1;
-    };
-  }, [archivedKey, archivedOffset, boardId, canBrowseArchived, show]);
 
   const lifecycleSettings = useQuery({
     ...workspaceLifecycleQueryOptions(),
@@ -313,8 +237,7 @@ export function useBoardEventLifecycle({
       setPurgePassword("");
       reportDone("Event deleted forever.");
       invalidate();
-      setArchivedState(null);
-      setArchivedVersion((value) => value + 1);
+      refreshArchived();
       onAccessChanged();
     } catch (failure) {
       if (request !== purgeRequest.current) return;
@@ -398,16 +321,14 @@ export function useBoardEventLifecycle({
       invalidateBoardEventReads(queryClient, target.boardId);
       if (isSameBoard()) {
         latest.current.invalidate(target.boardId);
-        setArchivedState(null);
-        setArchivedVersion((value) => value + 1);
+        refreshArchived();
         latest.current.onAccessChanged();
       }
       toast.add({ title: "Event restored.", type: "success" });
     } catch (error) {
       invalidateBoardEventReads(queryClient, target.boardId);
       if (isSameBoard()) {
-        setArchivedState(null);
-        setArchivedVersion((value) => value + 1);
+        refreshArchived();
         latest.current.invalidate(target.boardId);
       }
       const reference = apiErrorReference(error);
@@ -543,8 +464,7 @@ export function useBoardEventLifecycle({
       if (action.kind === "archive" && selectedEventId === action.eventId)
         onArchivedSelected();
       invalidate(action.boardId);
-      setArchivedState(null);
-      setArchivedVersion((value) => value + 1);
+      refreshArchived();
       onAccessChanged();
     } catch (error) {
       if (request !== lifecycleRequest.current) return;
@@ -582,9 +502,8 @@ export function useBoardEventLifecycle({
         }
         return;
       }
-      setArchivedState(null);
+      refreshArchived();
       invalidate();
-      setArchivedVersion((value) => value + 1);
       if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
         setLifecycleTarget(null);
         onAccessDenied();
@@ -651,8 +570,7 @@ export function useBoardEventLifecycle({
       reportDone("Event archived.");
       if (selectedEventId === action.eventId) onArchivedSelected();
       invalidate();
-      setArchivedState(null);
-      setArchivedVersion((value) => value + 1);
+      refreshArchived();
       onAccessChanged();
     } catch (error) {
       if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
@@ -701,19 +619,10 @@ export function useBoardEventLifecycle({
 
   /** The board's access was refused: close the list and any confirmation. */
   function closeOnDenial() {
-    setArchivedState(null);
     setLifecycleTarget(null);
   }
 
   return {
-    archived: {
-      key: archivedKey,
-      state: archivedState,
-      page: archivedPage,
-      offset: archivedOffset,
-      setOffset: setArchivedOffset,
-      retry: () => setArchivedVersion((value) => value + 1),
-    },
     pending: lifecyclePending,
     target: lifecycleTarget,
     error: lifecycleError,

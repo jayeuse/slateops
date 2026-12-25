@@ -136,12 +136,14 @@ export function useServerBoardEvents(
 
   useEffect(() => {
     const request = ++sequence.current;
+    const controller = new AbortController();
     setLoadMoreFailure("");
     setIsLoadingMore(false);
     loadingMore.current = false;
     if (!window) {
       setState({ ...initialState, key, sequence: request, status: "loading" });
       return () => {
+        controller.abort();
         sequence.current += 1;
       };
     }
@@ -157,10 +159,11 @@ export function useServerBoardEvents(
       windowEnd: window.end,
       limit: 100,
       offset: 0,
+      signal: controller.signal,
       ...(normalizedSearch ? { search: normalizedSearch } : {}),
     })
       .then((data) => {
-        if (request !== sequence.current) return;
+        if (request !== sequence.current || controller.signal.aborted) return;
         setState((current) =>
           transitionCalendarState(current, {
             type: "resolve",
@@ -171,7 +174,7 @@ export function useServerBoardEvents(
         );
       })
       .catch((error: unknown) => {
-        if (request !== sequence.current) return;
+        if (request !== sequence.current || controller.signal.aborted) return;
         setState((current) =>
           transitionCalendarState(current, {
             type: "reject",
@@ -187,6 +190,7 @@ export function useServerBoardEvents(
         );
       });
     return () => {
+      controller.abort();
       sequence.current += 1;
     };
   }, [

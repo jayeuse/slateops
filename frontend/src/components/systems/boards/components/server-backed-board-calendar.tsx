@@ -3,8 +3,10 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -15,6 +17,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   authMeOptions,
   invalidatesRecords,
+  readStamp,
+  recordListDenial,
 } from "../../openview/adapters/openview-queries";
 import { personCardOptions } from "@/components/profile/adapters/profile-queries";
 import { encodeTemporaryDefinition } from "../../openview/domain/temporary-view";
@@ -23,6 +27,18 @@ import { departmentTone } from "@/lib/sandbox/department-tone";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import {
+  DEFAULT_OVERLAP,
+  PANEL_PAGE_SIZE,
+  isAccessLossStatus,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ApiError } from "@/lib/api";
@@ -35,11 +51,14 @@ import {
 } from "@/components/systems/shared/runtime/workspace-identity";
 import {
   eventReadRefused,
+  listBoardEvents,
   readBoardEvent,
   updateBoardEvent,
   type BoardEvent,
   type BoardEventOccurrencePage,
+  type BoardEventPage,
 } from "../adapters/board-events-api";
+import { boardsKeys } from "../adapters/boards-queries";
 import {
   addBoardCalendarSource,
   addMyCalendarSource,
@@ -144,7 +163,13 @@ import {
   BoardEventPurgeDialog,
 } from "./board-event-lifecycle-dialogs";
 import { laterUpcomingGroups } from "../domain/calendar-items";
-import { listNumberText, listTotalText } from "@/lib/list-pagination";
+
+const desktopQuery = "(min-width: 80rem)";
+function subscribeDesktop(notify: () => void) {
+  const query = window.matchMedia(desktopQuery);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
 
 export function canEditBoardEvent(
   event: BoardEvent,
@@ -418,13 +443,173 @@ export function ServerBackedBoardCalendar({
       if (recheck) setAccessVersion((value) => value + 1);
     },
   });
+  const [archivedDenied, setArchivedDenied] = useState<ApiError | null>(null);
+  const [archivedFocusId, setArchivedFocusId] = useState<string | null>(null);
+  const [archivedReset, setArchivedReset] = useState(0);
+  const [archivedScrollElement, setArchivedScrollElement] =
+    useState<HTMLDivElement | null>(null);
+  const archivedDesktop = useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(desktopQuery).matches,
+    () => true,
+  );
+  const archivedTopRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    setArchivedDenied(null);
+    setArchivedFocusId(null);
+    setArchivedReset((value) => value + 1);
+  }, [boardId]);
+  const archivedEnabled =
+    show === "archived" &&
+    canBrowseArchived &&
+    !suspended &&
+    archivedDenied === null;
+  const archivedQuery = useQuery({
+    queryKey: boardsKeys.archivedEvents(boardId),
+    queryFn: ({ signal }) =>
+      listBoardEvents(boardId, {
+        archived: "archived",
+        limit: PANEL_PAGE_SIZE,
+        offset: 0,
+        sortBy: "title",
+        sortOrder: "asc",
+        signal,
+      }),
+    enabled: archivedEnabled,
+    staleTime: 0,
+  });
+  const archivedFirstPage = useMemo<InfinitePage<BoardEvent> | null>(() => {
+    if (!archivedQuery.data) return null;
+    const p = archivedQuery.data.pagination;
+    return {
+      items: archivedQuery.data.items,
+      hasMore: p.hasMore,
+      nextOffset: p.offset + p.count,
+      total: p.total,
+      totalIsCapped: p.totalIsCapped,
+    };
+  }, [archivedQuery.data]);
+  const loadArchivedPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<BoardEvent>> => {
+      const next = await listBoardEvents(boardId, {
+        archived: "archived",
+        limit: PANEL_PAGE_SIZE,
+        offset,
+        sortBy: "title",
+        sortOrder: "asc",
+        signal,
+      });
+      const p = next.pagination;
+      return {
+        items: next.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [boardId],
+  );
+  const refreshArchived = useCallback(async () => {
+    const result = await archivedQuery.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [archivedQuery]);
+  const archivedAccessLost = (error: ApiError) => {
+    setArchivedDenied(error);
+    recordListDenial(
+      queryClient,
+      [
+        error.status === 404
+          ? boardsKeys.archivedEvents(boardId)
+          : boardsKeys.archivedEventsAll,
+      ],
+      error,
+    );
+    setBlockedBoardId(boardId);
+    editor.dropDraft();
+    setAccessVersion((value) => value + 1);
+    invalidateEventViews();
+  };
+  const archivedList = useInfiniteList<BoardEvent>({
+    resetKey: `${boardId}:${archivedReset}`,
+    firstPage: archivedFirstPage,
+    firstPageError: archivedQuery.error ?? archivedDenied,
+    readAt: readStamp(archivedQuery),
+    getId: (event) => event.id,
+    loadPage: loadArchivedPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "Could not load archived events. Try again.",
+    onRefresh: refreshArchived,
+    onAccessLost: archivedAccessLost,
+    scrollElement: archivedDesktop ? archivedScrollElement : null,
+    enabled: archivedEnabled,
+    onFocusItem: (id) => setArchivedFocusId(id),
+    focusTopRef: archivedTopRef,
+  });
+  const archivedNotifyRef = useRef(archivedList.notifyUpdate);
+  const lastArchivedLiveKeyRef = useRef(liveKey);
+  useEffect(() => {
+    archivedNotifyRef.current = archivedList.notifyUpdate;
+  });
+  useEffect(() => {
+    if (lastArchivedLiveKeyRef.current === liveKey) return;
+    lastArchivedLiveKeyRef.current = liveKey;
+    void archivedNotifyRef.current({ ownable: true });
+  }, [liveKey]);
+  const activeArchivedError =
+    archivedDenied ?? archivedList.accessLost ?? archivedQuery.error;
+  const archivedRefused =
+    archivedDenied !== null ||
+    archivedList.accessLost !== null ||
+    (activeArchivedError instanceof ApiError &&
+      isAccessLossStatus(activeArchivedError.status));
+  const archivedPage: BoardEventPage | null =
+    canBrowseArchived && !archivedRefused && archivedFirstPage
+      ? {
+          items: archivedList.items,
+          boardRevision: archivedQuery.data?.boardRevision ?? 0,
+          pagination: {
+            limit: PANEL_PAGE_SIZE,
+            offset: 0,
+            count: archivedList.items.length,
+            total: archivedList.total ?? archivedList.items.length,
+            hasMore: archivedList.hasMore,
+            totalIsCapped: archivedList.totalIsCapped,
+          },
+        }
+      : null;
+  const archivedError = archivedRefused
+    ? "Archived events are unavailable. Ask a board manager to check your access."
+    : !archivedFirstPage && archivedQuery.isError
+      ? "Could not load archived events. Try again."
+      : null;
+  const archivedLoading =
+    archivedEnabled && !archivedFirstPage && archivedQuery.isPending;
+  const archivedRetry = () => {
+    setArchivedDenied(null);
+    void archivedQuery.refetch({ cancelRefetch: false });
+  };
+  const refreshArchivedOwn = () => {
+    if (archivedEnabled) {
+      void archivedList.refresh({ own: true });
+      return;
+    }
+    setArchivedReset((value) => value + 1);
+    void archivedQuery.refetch({ cancelRefetch: false });
+  };
   const activeDraft = editor.activeDraft;
   const lifecycle = useBoardEventLifecycle({
     boardId,
     viewerId,
     boardActive,
     refreshKey,
-    liveKey,
     show,
     isPurgeAdmin,
     accessDenied,
@@ -432,6 +617,8 @@ export function ServerBackedBoardCalendar({
     canManage,
     canBrowseArchived,
     calendarPage: lifecycleCalendarPage,
+    archivedPage,
+    refreshArchived: refreshArchivedOwn,
     hasDraft: activeDraft !== null,
     selectedEventId,
     // Archiving the open event closes its sheet, as Close does.
@@ -444,7 +631,6 @@ export function ServerBackedBoardCalendar({
       setAccessVersion((value) => value + 1);
     },
   });
-  const archivedPage = lifecycle.archived.page;
 
   useEffect(() => {
     if (!viewerId || selectedEventId === null || accessDenied) {
@@ -541,6 +727,12 @@ export function ServerBackedBoardCalendar({
           setBlockedBoardId(boardId);
           editor.dropDraft();
           lifecycle.closeOnDenial();
+          setArchivedDenied(null);
+          setArchivedFocusId(null);
+          setArchivedReset((value) => value + 1);
+          queryClient.removeQueries({
+            queryKey: boardsKeys.archivedEvents(boardId),
+          });
           editor.setEditorError("Event editing is unavailable for this board.");
           invalidateRef.current();
         }
@@ -1056,25 +1248,28 @@ export function ServerBackedBoardCalendar({
   let main: ReactNode;
   if (show === "archived") {
     main = (
-      <div className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-w-0 flex-col gap-3 border p-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
+      <div
+        ref={setArchivedScrollElement}
+        data-slot="archived-events-scroll"
+        className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-w-0 flex-col gap-3 border p-4 xl:min-h-0 xl:flex-1 xl:overflow-y-auto"
+      >
+        <span
+          ref={archivedTopRef}
+          tabIndex={-1}
+          className="sr-only outline-none"
+        >
+          Archived events
+        </span>
         {canBrowseArchived && archivedPage ? (
           <>
-            <p className="text-muted-foreground text-sm" role="status">
-              {listTotalText(
-                archivedPage.pagination.total,
-                archivedPage.pagination.totalIsCapped,
-              )}{" "}
-              archived events · Showing{" "}
-              {archivedPage.items.length === 0
-                ? 0
-                : listNumberText(lifecycle.archived.offset + 1)}
-              –
-              {listNumberText(
-                lifecycle.archived.offset + archivedPage.items.length,
-              )}
-            </p>
+            {archivedList.hasUpdates ? (
+              <InfiniteListUpdates
+                onRefresh={() => void archivedList.refresh()}
+              />
+            ) : null}
             <ServerArchivedBoardEventsDisplay
               page={archivedPage}
+              focusId={archivedFocusId}
               canRestoreEvent={(event) =>
                 prepareBoardEventLifecycleAction(
                   event,
@@ -1091,46 +1286,50 @@ export function ServerBackedBoardCalendar({
               canPurgeEvent={lifecycle.purge.mayPurge}
               onPurgeEvent={(event) => void lifecycle.purge.review(event)}
             />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={lifecycle.archived.offset === 0}
-                onClick={() =>
-                  lifecycle.archived.setOffset((current) =>
-                    Math.max(0, current - 25),
-                  )
-                }
-              >
-                Previous archived events
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!archivedPage.pagination.hasMore}
-                onClick={() =>
-                  lifecycle.archived.setOffset((current) => current + 25)
-                }
-              >
-                Next archived events
-              </Button>
-            </div>
+            {archivedPage.items.length > 0 ? (
+              <>
+                <InfiniteListEnd
+                  hasMore={archivedList.hasMore}
+                  loadingMore={archivedList.loadingMore}
+                  error={archivedList.error}
+                  loadedPages={archivedList.loadedPages}
+                  itemCount={archivedPage.items.length}
+                  stalled={archivedList.stalled}
+                  hasUpdates={archivedList.hasUpdates}
+                  sentinelRef={archivedList.sentinelRef}
+                  loadMoreButtonRef={archivedList.loadMoreButtonRef}
+                  containerRef={archivedList.endContainerRef}
+                  statusRef={archivedList.statusRef}
+                  endRef={archivedList.endRef}
+                  retryTargetRef={archivedList.retryTargetRef}
+                  onLoadMore={() => void archivedList.loadMore()}
+                  onRetry={() => void archivedList.retry()}
+                  onRefresh={() => void archivedList.refresh()}
+                  className="px-0"
+                />
+                <InfiniteListFooter
+                  total={archivedList.total}
+                  totalIsCapped={archivedList.totalIsCapped}
+                  one="event"
+                  many="events"
+                  showBackToTop={archivedList.showBackToTop}
+                  onBackToTop={archivedList.backToTop}
+                  className="sticky bottom-0 z-10 px-0"
+                />
+              </>
+            ) : null}
           </>
         ) : null}
-        {canBrowseArchived &&
-        lifecycle.archived.state?.key === lifecycle.archived.key &&
-        lifecycle.archived.state.status === "loading" ? (
+        {canBrowseArchived && archivedLoading ? (
           <p role="status" className="text-muted-foreground py-8 text-sm">
             Loading archived events…
           </p>
         ) : null}
-        {canBrowseArchived &&
-        lifecycle.archived.state?.key === lifecycle.archived.key &&
-        lifecycle.archived.state.error ? (
+        {canBrowseArchived && archivedError ? (
           <ReadError
-            message={lifecycle.archived.state.error}
-            reference={lifecycle.archived.state.reference}
-            onRetry={lifecycle.archived.retry}
+            message={archivedError}
+            reference={apiErrorReference(activeArchivedError)}
+            onRetry={archivedRetry}
           />
         ) : null}
       </div>
