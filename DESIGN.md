@@ -847,7 +847,7 @@ Correct: `<DropdownMenuItem onClick={rename}>Rename</DropdownMenuItem>`.
 
 Wrong: `<DropdownMenuItem className="min-h-9" onClick={rename}>Rename</DropdownMenuItem>`.
 
-**Row menus.** Right-click, `Shift+F10`, the `Menu` key, and a row's `...` button open one menu from one list. A person sees only the actions they can use; an action that is off says why. Links, fields and selected text keep the browser's own menu. On a computer a row's `...` button shows on hover or focus; on a phone it always shows at 44px, and a long press opens nothing. An action that opens a dialog leaves focus to the dialog; every other way out returns it to the opener.
+**Row menus.** Right-click, `Shift+F10`, the `Menu` key, and a row's `...` button open one menu from one list. A person sees only the actions they can use; an action that is off says why. Links, fields and selected text keep the browser's own menu. On a computer a row's `...` button shows on hover or focus; on a phone it always shows at 44px, and a long press opens nothing. An action that opens a dialog leaves focus to the dialog; every other way out returns it to the opener. On the Calendar the menu opens on an event chip or row, and the `...` button shows in Upcoming and in the day list on a phone; a right-click on an empty day offers `New event on this day` to people who can post.
 
 In OpenView, a record's `...` button sits beside the name in Table and at the top right of a Grid card. `Filter by "<value>"` and `Copy "<value>"` name the clicked cell's value, or the title value from the button. Right-clicking one of several selected rows offers only `Change status >` and `Assign to >`.
 

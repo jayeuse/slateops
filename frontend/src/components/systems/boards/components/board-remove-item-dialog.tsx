@@ -29,6 +29,8 @@ export function BoardRemoveItemDialog({
   otherTabs,
   hideDelete = false,
   remindersPause = false,
+  finalFocus,
+  onOpenChangeComplete,
   onCancel,
   onConfirm,
 }: {
@@ -39,6 +41,8 @@ export function BoardRemoveItemDialog({
   hideDelete?: boolean;
   /** Removing an event from Calendar pauses its reminders. */
   remindersPause?: boolean;
+  finalFocus?: () => HTMLElement | boolean | null | undefined;
+  onOpenChangeComplete?: (open: boolean) => void;
   onCancel: () => void;
   onConfirm: (choice: "remove" | "delete") => Promise<void>;
 }) {
@@ -76,6 +80,7 @@ export function BoardRemoveItemDialog({
       onOpenChange={(next) => {
         if (!next) close();
       }}
+      onOpenChangeComplete={onOpenChangeComplete}
     >
       <DialogContent
         role="alertdialog"
@@ -83,6 +88,7 @@ export function BoardRemoveItemDialog({
         initialFocus={() =>
           document.getElementById(`${id}-${canRemove ? "remove" : "delete"}`)
         }
+        finalFocus={finalFocus ? () => finalFocus() ?? true : undefined}
       >
         <DialogHeader>
           <DialogTitle className="pr-10">

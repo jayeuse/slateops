@@ -5,6 +5,8 @@ import {
   useId,
   useRef,
   useState,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -24,12 +26,12 @@ import { DepartmentMark } from "@/components/systems/shared/components/departmen
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import {
   InputGroup,
   InputGroupAddon,
@@ -37,6 +39,7 @@ import {
 } from "@/components/ui/input-group";
 import { ReadError } from "@/components/ui/read-error";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { shouldUseNativeContextMenu } from "@/lib/context-menu-guard";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
 import { departmentTone } from "@/lib/sandbox/department-tone";
 import { cn } from "@/lib/utils";
@@ -303,67 +306,49 @@ type PostActionsProps = {
   onMenuOpen: (post: BoardPost) => void;
 };
 
+type PostWallMenuProps = PostActionsProps & {
+  openPostId: string | null;
+  onOpenMenu: (post: BoardPost, opener: HTMLElement) => void;
+};
+
+const POST_BUSY_REASON = "Wait for the post change to finish.";
+
+function postItemsFor(post: BoardPost, actions: PostActionsProps) {
+  return postMenuActions(
+    post,
+    actions.viewer,
+    actions.publishedBeforeFor(post.id),
+  ).filter((action) => action !== "edit" || actions.canEditPosts);
+}
+
 function PostActionButtons({
   post,
   actions,
 }: {
   post: BoardPost;
-  actions: PostActionsProps;
+  actions: PostWallMenuProps;
 }) {
-  const menu = postMenuActions(
-    post,
-    actions.viewer,
-    actions.publishedBeforeFor(post.id),
-  ).filter((action) => action !== "edit" || actions.canEditPosts);
+  const menu = postItemsFor(post, actions);
   const busy = actions.editorBusy || actions.busyPostId === post.id;
   if (menu.length === 0) return null;
-  const primary = menu.filter((action) => PRIMARY_ACTIONS.has(action));
-  const lifecycle = menu.filter((action) => !PRIMARY_ACTIONS.has(action));
+  const open = actions.openPostId === post.id;
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
-      <DropdownMenu
-        onOpenChange={(open) => {
-          if (open && readsPostManageState(post, actions.viewer))
-            actions.onMenuOpen(post);
-        }}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="shrink-0"
+        aria-label="More post actions"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-post-menu-opener={post.id}
+        data-menu-open={open ? "" : undefined}
+        disabled={busy}
+        onClick={(event) => actions.onOpenMenu(post, event.currentTarget)}
       >
-        <DropdownMenuTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="shrink-0"
-              aria-label="More post actions"
-              disabled={busy}
-            />
-          }
-        >
-          <Ellipsis aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="slim-ui min-w-44">
-          {primary.map((action) => (
-            <DropdownMenuItem
-              key={action}
-              onClick={() => actions.onAction(post, action)}
-            >
-              {MENU_LABELS[action]}
-            </DropdownMenuItem>
-          ))}
-          {primary.length > 0 && lifecycle.length > 0 ? (
-            <DropdownMenuSeparator />
-          ) : null}
-          {lifecycle.map((action) => (
-            <DropdownMenuItem
-              key={action}
-              className={action === "delete" ? "text-danger-text" : undefined}
-              onClick={() => actions.onAction(post, action)}
-            >
-              {MENU_LABELS[action]}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        <Ellipsis aria-hidden="true" />
+      </Button>
     </div>
   );
 }
@@ -387,7 +372,7 @@ function LeadNotice({
   now: number;
   expanded: boolean;
   onToggle: () => void;
-  actions: PostActionsProps;
+  actions: PostWallMenuProps;
 }) {
   const titleId = useId();
   const bodyRef = useRef<HTMLParagraphElement>(null);
@@ -406,6 +391,7 @@ function LeadNotice({
   );
   return (
     <article
+      data-post-id={post.id}
       aria-labelledby={titleId}
       style={{ backgroundColor: leadBg }}
       className="max-md:rounded-container flex min-w-0 flex-col p-4 md:p-6 lg:px-8 lg:py-7"
@@ -511,7 +497,7 @@ function RecentStory({
   now: number;
   expanded: boolean;
   onToggle: () => void;
-  actions: PostActionsProps;
+  actions: PostWallMenuProps;
 }) {
   const titleId = useId();
   const bodyRef = useRef<HTMLParagraphElement>(null);
@@ -527,6 +513,7 @@ function RecentStory({
   );
   return (
     <article
+      data-post-id={post.id}
       aria-labelledby={titleId}
       className="border-border flex min-w-0 flex-1 flex-col pt-4 pb-2 not-first:border-t"
     >
@@ -632,7 +619,7 @@ function HeadlineRow({
   query: string;
   expanded: boolean;
   onToggle: () => void;
-  actions: PostActionsProps;
+  actions: PostWallMenuProps;
 }) {
   const titleId = useId();
   const panelId = useId();
@@ -644,6 +631,7 @@ function HeadlineRow({
   );
   return (
     <article
+      data-post-id={post.id}
       aria-labelledby={titleId}
       className="border-border border-t first:border-t-0"
     >
@@ -799,7 +787,7 @@ function GroupedHeadlines({
   authorLabelFor: (authorId: string) => string;
   expandedIds: ReadonlySet<string>;
   onToggle: (postId: string) => void;
-  actions: PostActionsProps;
+  actions: PostWallMenuProps;
 }) {
   const groups = groupPostsByDate(posts, region, prefixFirstMonth);
   return (
@@ -914,6 +902,26 @@ export function BoardPostWall({
   actions: PostActionsProps;
 }) {
   const unavailableTitleId = useId();
+  const busyReasonId = useId();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [menu, setMenu] = useState<{
+    postId: string;
+    anchor: HTMLElement | null;
+  } | null>(null);
+  const menuCandidate = useRef<{
+    postId: string;
+    opener: HTMLElement | null;
+  } | null>(null);
+  const menuOpener = useRef<HTMLElement | null>(null);
+  const menuLeavesFocus = useRef(false);
+  const menuNeighbors = useRef<{
+    nextId: string | null;
+    prevId: string | null;
+  }>({
+    nextId: null,
+    prevId: null,
+  });
+
   const isSearching = appliedSearch !== "";
   const total = page?.pagination.total ?? posts.length;
   const statusText =
@@ -929,238 +937,461 @@ export function BoardPostWall({
   const showOffPageDeepLink =
     deepLinkedPost !== null &&
     !posts.some((post) => post.id === deepLinkedPost.id);
+  const allPosts =
+    showOffPageDeepLink && deepLinkedPost ? [...posts, deepLinkedPost] : posts;
+  const menuPost = menu
+    ? (allPosts.find((post) => post.id === menu.postId) ?? null)
+    : null;
+  const menuItems = menuPost ? postItemsFor(menuPost, actions) : [];
+  const menuPrimary = menuItems.filter((action) => PRIMARY_ACTIONS.has(action));
+  const menuLifecycle = menuItems.filter(
+    (action) => !PRIMARY_ACTIONS.has(action),
+  );
+  const menuBusy =
+    menuPost !== null &&
+    (actions.editorBusy || actions.busyPostId === menuPost.id);
+  const menuOpen = menu !== null && menuPost !== null && menuItems.length > 0;
+
+  const captureNeighbors = (postId: string) => {
+    const scope = containerRef.current;
+    if (!scope) return { nextId: null, prevId: null };
+    const seen = [
+      ...scope.querySelectorAll<HTMLElement>("article[data-post-id]"),
+    ]
+      .map((element) => element.dataset.postId)
+      .filter((id): id is string => Boolean(id));
+    const index = seen.indexOf(postId);
+    if (index < 0) return { nextId: null, prevId: null };
+    return {
+      nextId: seen[index + 1] ?? null,
+      prevId: seen[index - 1] ?? null,
+    };
+  };
+
+  const focusForPost = (postId: string) => {
+    const scope = containerRef.current;
+    if (!scope) return null;
+    const escaped = CSS.escape(postId);
+    return (
+      scope.querySelector<HTMLElement>(
+        `[data-post-menu-opener="${escaped}"]`,
+      ) ??
+      scope.querySelector<HTMLElement>(
+        `article[data-post-id="${escaped}"] button`,
+      )
+    );
+  };
+
+  // Live removal or permission loss closes the menu and keeps focus off body.
+  useEffect(() => {
+    if (menu === null || menuOpen) return;
+    setMenu(null);
+    menuCandidate.current = null;
+    const active = document.activeElement;
+    const inMenu =
+      active instanceof Element && active.closest('[role="menu"]') !== null;
+    if (active !== document.body && !inMenu) return;
+    const opener = menuOpener.current;
+    if (opener?.isConnected) {
+      opener.focus();
+      return;
+    }
+    const { nextId, prevId } = menuNeighbors.current;
+    const target =
+      (nextId ? focusForPost(nextId) : null) ??
+      (prevId ? focusForPost(prevId) : null) ??
+      containerRef.current?.querySelector<HTMLElement>(
+        "[data-post-menu-opener], article[data-post-id] button",
+      ) ??
+      containerRef.current?.querySelector<HTMLElement>('input[type="search"]');
+    target?.focus();
+  });
+
+  const openPostMenu = (
+    post: BoardPost,
+    opener: HTMLElement | null,
+    anchor: HTMLElement | null,
+  ) => {
+    if (postItemsFor(post, actions).length === 0) return;
+    menuCandidate.current = null;
+    menuOpener.current = opener;
+    menuLeavesFocus.current = false;
+    menuNeighbors.current = captureNeighbors(post.id);
+    if (readsPostManageState(post, actions.viewer)) actions.onMenuOpen(post);
+    setMenu({ postId: post.id, anchor });
+  };
+
+  const onContextMenuCapture = (event: ReactMouseEvent<HTMLElement>) => {
+    const native = event.nativeEvent;
+    const touch = "pointerType" in native && native.pointerType === "touch";
+    if (touch || shouldUseNativeContextMenu(event)) {
+      event.stopPropagation();
+      menuCandidate.current = null;
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    const article = target?.closest<HTMLElement>("article[data-post-id]");
+    const postId = article?.dataset.postId ?? null;
+    const post = postId
+      ? (allPosts.find((item) => item.id === postId) ?? null)
+      : null;
+    if (!article || !post || postItemsFor(post, actions).length === 0) {
+      menuCandidate.current = null;
+      event.stopPropagation();
+      return;
+    }
+    const opener =
+      target?.closest<HTMLElement>("[data-post-menu-opener]") ??
+      article.querySelector<HTMLElement>("[data-post-menu-opener]") ??
+      article.querySelector<HTMLElement>("button");
+    menuCandidate.current = { postId: post.id, opener };
+    menuOpener.current = opener;
+    menuLeavesFocus.current = false;
+    menuNeighbors.current = captureNeighbors(post.id);
+  };
+
+  const onKeyDownCapture = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))
+      return;
+    const target = event.target instanceof Element ? event.target : null;
+    const article = target?.closest<HTMLElement>("article[data-post-id]");
+    const postId = article?.dataset.postId ?? null;
+    const post = postId
+      ? (allPosts.find((item) => item.id === postId) ?? null)
+      : null;
+    if (!article || !post || postItemsFor(post, actions).length === 0) return;
+    event.preventDefault();
+    const opener =
+      target?.closest<HTMLElement>("[data-post-menu-opener]") ??
+      (target instanceof HTMLElement ? target : null) ??
+      article.querySelector<HTMLElement>("[data-post-menu-opener]") ??
+      article.querySelector<HTMLElement>("button");
+    openPostMenu(post, opener, opener);
+  };
+
+  const wallActions: PostWallMenuProps = {
+    ...actions,
+    openPostId: menuOpen && menu ? menu.postId : null,
+    onOpenMenu: (post, opener) => openPostMenu(post, opener, opener),
+  };
 
   return (
-    <section
-      aria-label="Posts"
-      className="flex min-w-0 flex-col gap-3 pb-4"
-      aria-busy={loading}
+    <ContextMenu
+      open={menuOpen}
+      onOpenChange={(open) => {
+        if (!open) {
+          menuCandidate.current = null;
+          setMenu(null);
+          return;
+        }
+        const candidate = menuCandidate.current;
+        menuCandidate.current = null;
+        if (!candidate) return;
+        const post =
+          allPosts.find((item) => item.id === candidate.postId) ?? null;
+        if (!post) return;
+        menuLeavesFocus.current = false;
+        if (readsPostManageState(post, actions.viewer))
+          actions.onMenuOpen(post);
+        setMenu({ postId: post.id, anchor: null });
+      }}
     >
-      <span role="status" className="sr-only">
-        {statusText}
-      </span>
-      <div className="flex flex-wrap items-center gap-3">
-        <InputGroup className="min-w-0 flex-1 max-sm:basis-full sm:max-w-[340px]">
-          <InputGroupAddon aria-hidden="true">
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label="Search posts"
-            placeholder="Search posts"
-            maxLength={100}
-            value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
-          />
-        </InputGroup>
-        {states.length > 1 ? (
-          <ToggleGroup
-            aria-label="Post state"
-            variant="segmented"
-            multiple={false}
-            value={[state]}
-            className="w-full sm:w-fit"
-            onValueChange={(selection) => {
-              const next = states.find((item) => item === selection[0]);
-              if (next) onStateChange(next);
-            }}
-          >
-            {states.map((item) => (
-              <ToggleGroupItem
-                key={item}
-                value={item}
-                className="text-sm max-sm:flex-1 max-sm:px-2"
-              >
-                {POST_STATE_LABELS[item]}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        ) : null}
-      </div>
-
-      {error ? (
-        <ReadError
-          message={error}
-          reference={errorReference}
-          onRetry={onRetry}
-        />
-      ) : null}
-
-      {unavailablePost ? (
-        <article
-          aria-labelledby={unavailableTitleId}
-          data-slot="card"
-          className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-w-0 flex-col gap-3 border p-5"
-        >
-          <h2
-            id={unavailableTitleId}
-            tabIndex={-1}
-            data-slot="card-title"
-            className="text-lg font-semibold outline-none"
-          >
-            This post is not available.
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            It may have been removed, or you may not have access.
-          </p>
-          {unavailablePost.retry ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="self-start"
-              onClick={unavailablePost.retry}
+      <ContextMenuTrigger
+        ref={containerRef}
+        render={<section aria-label="Posts" aria-busy={loading} />}
+        className="flex min-w-0 flex-col gap-3 pb-4 select-text"
+        onPointerDownCapture={(event) => {
+          if (event.ctrlKey) event.stopPropagation();
+        }}
+        onContextMenuCapture={onContextMenuCapture}
+        onKeyDownCapture={onKeyDownCapture}
+        onTouchStartCapture={(event) => event.stopPropagation()}
+      >
+        <span role="status" className="sr-only">
+          {statusText}
+        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <InputGroup className="min-w-0 flex-1 max-sm:basis-full sm:max-w-[340px]">
+            <InputGroupAddon aria-hidden="true">
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
+              type="search"
+              aria-label="Search posts"
+              placeholder="Search posts"
+              maxLength={100}
+              value={query}
+              onChange={(event) => onQueryChange(event.target.value)}
+            />
+          </InputGroup>
+          {states.length > 1 ? (
+            <ToggleGroup
+              aria-label="Post state"
+              variant="segmented"
+              multiple={false}
+              value={[state]}
+              className="w-full sm:w-fit"
+              onValueChange={(selection) => {
+                const next = states.find((item) => item === selection[0]);
+                if (next) onStateChange(next);
+              }}
             >
-              Try again
-            </Button>
+              {states.map((item) => (
+                <ToggleGroupItem
+                  key={item}
+                  value={item}
+                  className="text-sm max-sm:flex-1 max-sm:px-2"
+                >
+                  {POST_STATE_LABELS[item]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           ) : null}
-        </article>
-      ) : showOffPageDeepLink ? (
-        <div
-          data-slot="card"
-          className="border-card-edge bg-card text-card-foreground shadow-card rounded-container min-w-0 border px-4 py-1"
-        >
-          <HeadlineRow
-            post={deepLinkedPost}
-            authorLabel={authorLabelFor(deepLinkedPost.authorId)}
-            region={region}
-            now={now}
-            query={appliedSearch}
-            expanded={expandedIds.has(deepLinkedPost.id)}
-            onToggle={() => onTogglePost(deepLinkedPost.id)}
-            actions={actions}
-          />
         </div>
-      ) : null}
 
-      {!page && loading ? <PostsBoardSkeleton includeToolbar={false} /> : null}
+        {error ? (
+          <ReadError
+            message={error}
+            reference={errorReference}
+            onRetry={onRetry}
+          />
+        ) : null}
 
-      {page && posts.length === 0 ? (
-        isSearching ? (
-          <div className="flex flex-col items-start gap-2 py-5">
-            <p role="status" className="text-muted-foreground text-sm">
-              {`No posts match “${appliedSearch}”. Try a word from the title, the message or the author's name.`}
+        {unavailablePost ? (
+          <article
+            aria-labelledby={unavailableTitleId}
+            data-slot="card"
+            className="border-card-edge bg-card text-card-foreground shadow-card rounded-container flex min-w-0 flex-col gap-3 border p-5"
+          >
+            <h2
+              id={unavailableTitleId}
+              tabIndex={-1}
+              data-slot="card-title"
+              className="text-lg font-semibold outline-none"
+            >
+              This post is not available.
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              It may have been removed, or you may not have access.
             </p>
-            <Button type="button" variant="outline" onClick={onClearSearch}>
-              Clear search
-            </Button>
-          </div>
-        ) : (
+            {unavailablePost.retry ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="self-start"
+                onClick={unavailablePost.retry}
+              >
+                Try again
+              </Button>
+            ) : null}
+          </article>
+        ) : showOffPageDeepLink ? (
           <div
             data-slot="card"
-            className="border-card-edge bg-card text-card-foreground shadow-card rounded-container border"
+            className="border-card-edge bg-card text-card-foreground shadow-card rounded-container min-w-0 border px-4 py-1"
           >
-            {empty}
+            <HeadlineRow
+              post={deepLinkedPost}
+              authorLabel={authorLabelFor(deepLinkedPost.authorId)}
+              region={region}
+              now={now}
+              query={appliedSearch}
+              expanded={expandedIds.has(deepLinkedPost.id)}
+              onToggle={() => onTogglePost(deepLinkedPost.id)}
+              actions={wallActions}
+            />
           </div>
-        )
-      ) : null}
+        ) : null}
 
-      {isSearching && posts.length > 0 ? (
-        <>
-          <p role="status" className="text-muted-foreground py-1 text-sm">
-            {total} {total === 1 ? "post matches" : "posts match"}
-          </p>
+        {!page && loading ? (
+          <PostsBoardSkeleton includeToolbar={false} />
+        ) : null}
+
+        {page && posts.length === 0 ? (
+          isSearching ? (
+            <div className="flex flex-col items-start gap-2 py-5">
+              <p role="status" className="text-muted-foreground text-sm">
+                {`No posts match “${appliedSearch}”. Try a word from the title, the message or the author's name.`}
+              </p>
+              <Button type="button" variant="outline" onClick={onClearSearch}>
+                Clear search
+              </Button>
+            </div>
+          ) : (
+            <div
+              data-slot="card"
+              className="border-card-edge bg-card text-card-foreground shadow-card rounded-container border"
+            >
+              {empty}
+            </div>
+          )
+        ) : null}
+
+        {isSearching && posts.length > 0 ? (
+          <>
+            <p role="status" className="text-muted-foreground py-1 text-sm">
+              {total} {total === 1 ? "post matches" : "posts match"}
+            </p>
+            <GroupedHeadlines
+              posts={posts}
+              region={region}
+              now={now}
+              query={appliedSearch}
+              label="Search results"
+              prefixFirstMonth={false}
+              authorLabelFor={authorLabelFor}
+              expandedIds={expandedIds}
+              onToggle={onTogglePost}
+              actions={wallActions}
+            />
+          </>
+        ) : null}
+
+        {!isSearching && state !== "published" && posts.length > 0 ? (
           <GroupedHeadlines
             posts={posts}
             region={region}
             now={now}
-            query={appliedSearch}
-            label="Search results"
+            query=""
+            label={`${POST_STATE_LABELS[state]} posts`}
             prefixFirstMonth={false}
             authorLabelFor={authorLabelFor}
             expandedIds={expandedIds}
             onToggle={onTogglePost}
-            actions={actions}
+            actions={wallActions}
           />
-        </>
-      ) : null}
+        ) : null}
 
-      {!isSearching && state !== "published" && posts.length > 0 ? (
-        <GroupedHeadlines
-          posts={posts}
-          region={region}
-          now={now}
-          query=""
-          label={`${POST_STATE_LABELS[state]} posts`}
-          prefixFirstMonth={false}
-          authorLabelFor={authorLabelFor}
-          expandedIds={expandedIds}
-          onToggle={onTogglePost}
-          actions={actions}
-        />
-      ) : null}
-
-      {wall && wall.lead ? (
-        <>
-          <div
-            className={cn(
-              "mb-4 flex min-w-0 flex-col gap-1 md:grid md:gap-0 md:overflow-hidden",
-              "md:border-card-edge md:bg-card md:shadow-card md:rounded-container md:border",
-              wall.recent.length > 0 && "md:grid-cols-[1.2fr_1fr]",
-            )}
-          >
-            <LeadNotice
-              post={wall.lead}
-              board={board}
-              departmentIndex={departmentIndex}
-              authorLabel={authorLabelFor(wall.lead.authorId)}
-              region={region}
-              now={now}
-              expanded={expandedIds.has(wall.lead.id)}
-              onToggle={() => onTogglePost(wall.lead!.id)}
-              actions={actions}
-            />
-            {wall.recent.length > 0 ? (
-              <div className="flex min-w-0 flex-col md:px-5 lg:px-6 lg:py-1">
-                {wall.recent.map((post) => (
-                  <RecentStory
-                    key={post.id}
-                    post={post}
-                    authorLabel={authorLabelFor(post.authorId)}
-                    region={region}
-                    now={now}
-                    expanded={expandedIds.has(post.id)}
-                    onToggle={() => onTogglePost(post.id)}
-                    actions={actions}
-                  />
-                ))}
-              </div>
+        {wall && wall.lead ? (
+          <>
+            <div
+              className={cn(
+                "mb-4 flex min-w-0 flex-col gap-1 md:grid md:gap-0 md:overflow-hidden",
+                "md:border-card-edge md:bg-card md:shadow-card md:rounded-container md:border",
+                wall.recent.length > 0 && "md:grid-cols-[1.2fr_1fr]",
+              )}
+            >
+              <LeadNotice
+                post={wall.lead}
+                board={board}
+                departmentIndex={departmentIndex}
+                authorLabel={authorLabelFor(wall.lead.authorId)}
+                region={region}
+                now={now}
+                expanded={expandedIds.has(wall.lead.id)}
+                onToggle={() => onTogglePost(wall.lead!.id)}
+                actions={wallActions}
+              />
+              {wall.recent.length > 0 ? (
+                <div className="flex min-w-0 flex-col md:px-5 lg:px-6 lg:py-1">
+                  {wall.recent.map((post) => (
+                    <RecentStory
+                      key={post.id}
+                      post={post}
+                      authorLabel={authorLabelFor(post.authorId)}
+                      region={region}
+                      now={now}
+                      expanded={expandedIds.has(post.id)}
+                      onToggle={() => onTogglePost(post.id)}
+                      actions={wallActions}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            {wall.headlines.length > 0 ? (
+              <GroupedHeadlines
+                posts={wall.headlines}
+                region={region}
+                now={now}
+                query=""
+                label="Earlier posts"
+                prefixFirstMonth
+                authorLabelFor={authorLabelFor}
+                expandedIds={expandedIds}
+                onToggle={onTogglePost}
+                actions={wallActions}
+              />
             ) : null}
-          </div>
-          {wall.headlines.length > 0 ? (
-            <GroupedHeadlines
-              posts={wall.headlines}
-              region={region}
-              now={now}
-              query=""
-              label="Earlier posts"
-              prefixFirstMonth
-              authorLabelFor={authorLabelFor}
-              expandedIds={expandedIds}
-              onToggle={onTogglePost}
-              actions={actions}
-            />
-          ) : null}
-        </>
-      ) : null}
+          </>
+        ) : null}
 
-      {page?.pagination.hasMore ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {posts.length} of {page.pagination.total}
-            {page.pagination.totalIsCapped ? "+" : ""} posts
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading || loadingMore}
-            pending={loadingMore}
-            pendingLabel="Loading…"
-            onClick={onLoadMore}
-          >
-            Load more posts
-          </Button>
-        </div>
+        {page?.pagination.hasMore ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {posts.length} of {page.pagination.total}
+              {page.pagination.totalIsCapped ? "+" : ""} posts
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading || loadingMore}
+              pending={loadingMore}
+              pendingLabel="Loading…"
+              onClick={onLoadMore}
+            >
+              Load more posts
+            </Button>
+          </div>
+        ) : null}
+      </ContextMenuTrigger>
+      {menuOpen && menuPost ? (
+        <ContextMenuContent
+          anchor={menu?.anchor ?? undefined}
+          aria-label="Post actions"
+          className="slim-ui min-w-44"
+          finalFocus={() => {
+            if (menuLeavesFocus.current) return false;
+            const opener = menuOpener.current;
+            if (opener?.isConnected) return opener;
+            return false;
+          }}
+        >
+          {menuPrimary.map((action) => (
+            <ContextMenuItem
+              key={action}
+              disabled={menuBusy}
+              aria-label={menuBusy ? MENU_LABELS[action] : undefined}
+              aria-describedby={menuBusy ? busyReasonId : undefined}
+              className={menuBusy ? "data-disabled:opacity-100" : undefined}
+              onClick={() => {
+                if (action === "history") menuLeavesFocus.current = true;
+                actions.onAction(menuPost, action);
+              }}
+            >
+              {MENU_LABELS[action]}
+            </ContextMenuItem>
+          ))}
+          {menuPrimary.length > 0 && menuLifecycle.length > 0 ? (
+            <ContextMenuSeparator />
+          ) : null}
+          {menuLifecycle.map((action) => (
+            <ContextMenuItem
+              key={action}
+              disabled={menuBusy}
+              aria-label={menuBusy ? MENU_LABELS[action] : undefined}
+              aria-describedby={menuBusy ? busyReasonId : undefined}
+              className={cn(
+                action === "delete" && "text-danger-text",
+                menuBusy && "data-disabled:opacity-100",
+              )}
+              onClick={() => {
+                actions.onAction(menuPost, action);
+              }}
+            >
+              {MENU_LABELS[action]}
+            </ContextMenuItem>
+          ))}
+          {menuBusy ? (
+            <p
+              id={busyReasonId}
+              className="text-muted-foreground px-2 py-1 text-xs font-normal"
+            >
+              {POST_BUSY_REASON}
+            </p>
+          ) : null}
+        </ContextMenuContent>
       ) : null}
-    </section>
+    </ContextMenu>
   );
 }

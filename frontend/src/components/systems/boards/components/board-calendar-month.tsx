@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -26,6 +27,7 @@ import {
   SkeletonCalendarChip,
   colorStyle,
   dayLabel,
+  useCalendarEventMenu,
   type CalendarInfo,
   type OpenCalendarItem,
 } from "./board-calendar-chips";
@@ -93,6 +95,15 @@ export function BoardCalendarMonth(props: MonthProps) {
     date: string;
     anchor: HTMLElement;
   } | null>(null);
+  const menu = useCalendarEventMenu();
+  const registerPopover = menu?.registerPopover;
+  useEffect(() => {
+    if (!moreDay || !registerPopover) return;
+    return registerPopover(() => {
+      setMoreDay(null);
+      return moreRef.current;
+    });
+  }, [moreDay, registerPopover]);
 
   useLayoutEffect(() => {
     const element = weeksRef.current;
@@ -160,8 +171,14 @@ export function BoardCalendarMonth(props: MonthProps) {
       </div>
       <Popover
         open={moreDay !== null}
-        onOpenChange={(open) => {
-          if (!open) setMoreDay(null);
+        onOpenChange={(open, details) => {
+          if (!open) {
+            if (menu?.isOpen) {
+              details.cancel();
+              return;
+            }
+            setMoreDay(null);
+          }
         }}
       >
         <PopoverContent
@@ -227,6 +244,7 @@ function MonthWeekRow({
         {days.map((date) => (
           <span
             key={date}
+            data-calendar-day={date}
             className={cn(
               "border-l first:border-l-0",
               (monthOf(date) !== month || isWeekend(date)) &&
@@ -235,7 +253,7 @@ function MonthWeekRow({
           />
         ))}
       </div>
-      <div className="relative grid auto-rows-[24px] grid-cols-7 content-start">
+      <div className="pointer-events-none relative grid auto-rows-[24px] grid-cols-7 content-start">
         {days.map((date, column) => (
           <button
             key={date}
@@ -249,7 +267,7 @@ function MonthWeekRow({
             onFocus={() => onDayFocus(date)}
             style={{ gridColumn: column + 1, gridRow: 1 }}
             className={cn(
-              "hover:bg-tint-hover focus-visible:outline-ring ml-1 grid h-6 min-w-6 place-items-center justify-self-start rounded-full px-2 text-xs font-medium tabular-nums outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
+              "hover:bg-tint-hover focus-visible:outline-ring pointer-events-auto ml-1 grid h-6 min-w-6 place-items-center justify-self-start rounded-full px-2 text-xs font-medium tabular-nums outline-none focus-visible:outline-2 focus-visible:-outline-offset-2",
               monthOf(date) !== month && "text-muted-foreground",
               date === today &&
                 "bg-foreground text-background hover:bg-foreground font-semibold",
@@ -293,7 +311,7 @@ function MonthWeekRow({
               continuesAfter={bar.continuesAfter}
               onOpen={onOpen}
               className={cn(
-                "mx-[3px]",
+                "pointer-events-auto mx-[3px]",
                 bar.continuesBefore && "ml-0",
                 bar.continuesAfter && "mr-0",
               )}
@@ -327,7 +345,7 @@ function MonthWeekRow({
                 // A one-day all-day event keeps its pill (BR54).
                 bar={chip.item.kind === "event" && chip.item.allDay}
                 onOpen={onOpen}
-                className="mx-[3px]"
+                className="pointer-events-auto mx-[3px]"
                 style={{
                   gridColumn: cell.column + 1,
                   gridRow: `${chip.lane + 2} / span ${chip.lines}`,
@@ -346,7 +364,7 @@ function MonthWeekRow({
                 gridColumn: cell.column + 1,
                 gridRow: cell.more.lane + 2,
               }}
-              className="text-muted-foreground hover:bg-tint-hover hover:text-foreground focus-visible:outline-ring mx-[3px] h-6 justify-self-start rounded-sm px-2 text-xs leading-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+              className="text-muted-foreground hover:bg-tint-hover hover:text-foreground focus-visible:outline-ring pointer-events-auto mx-[3px] h-6 justify-self-start rounded-sm px-2 text-xs leading-6 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2"
             >
               +{cell.more.count} more
             </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
@@ -238,6 +238,7 @@ export function ServerBoardPostHistory({
   postId,
   title,
   authorLabels,
+  finalFocus,
   onClose,
 }: {
   boardId: string;
@@ -245,6 +246,7 @@ export function ServerBoardPostHistory({
   postId: string;
   title: string;
   authorLabels: Record<string, string> | null;
+  finalFocus?: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
   return (
@@ -254,7 +256,7 @@ export function ServerBoardPostHistory({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-w-3xl p-6">
+      <DialogContent className="max-w-3xl p-6" finalFocus={finalFocus}>
         <DialogHeader className="pr-10">
           <DialogTitle className="text-xl leading-snug break-words">
             Edit history

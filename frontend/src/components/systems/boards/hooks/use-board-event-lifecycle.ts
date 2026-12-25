@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
 import { reportDone } from "@/lib/feedback";
+import { toast } from "@/components/ui/toast";
 import { useErrorText } from "@/lib/use-error-text";
 import {
   lifecycleErrorMessage,
@@ -31,6 +32,9 @@ import {
   prepareBoardEventLifecycleAction,
   type BoardEventLifecycleAction,
 } from "../components/server-backed-board-event-lifecycle";
+import { invalidateBoardEventReads } from "./use-my-calendar-data";
+
+const activeEventUndos = new Set<string>();
 
 /**
  * The board calendar's event lifecycle: its one owner. It holds the archived
@@ -75,7 +79,7 @@ export function useBoardEventLifecycle({
   selectedEventId: string | null;
   /** The open event was archived: close its sheet. */
   onArchivedSelected: () => void;
-  invalidate: () => void;
+  invalidate: (boardId?: string) => void;
   /** A change went through: read the viewer's access again. */
   onAccessChanged: () => void;
   /** A read or action was refused: close the editor, mark the board. */
@@ -105,10 +109,15 @@ export function useBoardEventLifecycle({
   const [lifecycleFailure, setLifecycleError] = useErrorText();
   const lifecycleError = lifecycleFailure?.message ?? null;
   const invalidateRef = useRef(invalidate);
-  const latest = useRef({ onAccessDenied });
+  const latest = useRef({
+    boardId,
+    onAccessDenied,
+    onAccessChanged,
+    invalidate,
+  });
   useEffect(() => {
     invalidateRef.current = invalidate;
-    latest.current = { onAccessDenied };
+    latest.current = { boardId, onAccessDenied, onAccessChanged, invalidate };
   });
 
   const archivedKey = `${boardId}:${liveKey}:${archivedOffset}:${archivedVersion}`;
@@ -355,6 +364,87 @@ export function useBoardEventLifecycle({
     setLifecycleTarget(action);
   }
 
+  async function undoArchive(target: {
+    boardId: string;
+    eventId: string;
+    title: string;
+    boardRevision: number;
+    eventRevision: number;
+  }) {
+    const undoKey = `${target.boardId}:${target.eventId}`;
+    if (activeEventUndos.has(undoKey)) return;
+    const isSameBoard = () => latest.current.boardId === target.boardId;
+    if (isSameBoard() && lifecyclePendingRef.current) {
+      toast.add({
+        title: "Wait for the current event action to finish.",
+        type: "info",
+      });
+      return;
+    }
+    activeEventUndos.add(undoKey);
+    const tracked = isSameBoard();
+    const request = tracked ? ++lifecycleRequest.current : 0;
+    if (tracked) {
+      lifecyclePendingRef.current = true;
+      setLifecyclePending(true);
+    }
+    try {
+      await restoreBoardEvent(
+        target.boardId,
+        target.eventId,
+        target.boardRevision,
+        target.eventRevision,
+      );
+      invalidateBoardEventReads(queryClient, target.boardId);
+      if (isSameBoard()) {
+        latest.current.invalidate(target.boardId);
+        setArchivedState(null);
+        setArchivedVersion((value) => value + 1);
+        latest.current.onAccessChanged();
+      }
+      toast.add({ title: "Event restored.", type: "success" });
+    } catch (error) {
+      invalidateBoardEventReads(queryClient, target.boardId);
+      if (isSameBoard()) {
+        setArchivedState(null);
+        setArchivedVersion((value) => value + 1);
+        latest.current.invalidate(target.boardId);
+      }
+      const reference = apiErrorReference(error);
+      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+        if (isSameBoard()) latest.current.onAccessDenied();
+        toast.add({
+          title: "Your access changed. Could not restore the event.",
+          type: "error",
+          reference,
+        });
+      } else if (
+        error instanceof ApiError &&
+        error.code === "event_not_archived"
+      ) {
+        toast.add({ title: "This event was already restored.", type: "info" });
+      } else if (error instanceof ApiError && error.status === 409) {
+        toast.add({
+          title: "The board or event changed. Refresh before restoring it.",
+          type: "error",
+          reference,
+        });
+      } else {
+        toast.add({
+          title: "Could not restore the event. Try again.",
+          type: "error",
+          reference,
+        });
+      }
+    } finally {
+      activeEventUndos.delete(undoKey);
+      if (tracked && request === lifecycleRequest.current) {
+        lifecyclePendingRef.current = false;
+        setLifecyclePending(false);
+      }
+    }
+  }
+
   async function confirmLifecycle() {
     const action = lifecycleTarget;
     if (!action || lifecyclePendingRef.current) return;
@@ -403,8 +493,12 @@ export function useBoardEventLifecycle({
         ? restoreStage.value || null
         : null;
     try {
+      let archivedResult: {
+        boardRevision: number;
+        eventRevision: number;
+      } | null = null;
       if (action.kind === "archive")
-        await archiveBoardEvent(
+        archivedResult = await archiveBoardEvent(
           boardId,
           action.eventId,
           action.boardRevision,
@@ -422,12 +516,33 @@ export function useBoardEventLifecycle({
       setLifecycleTarget(null);
       setRestoreStageState(null);
       setLifecycleError(null);
-      reportDone(
-        action.kind === "archive" ? "Event archived." : "Event restored.",
-      );
+      if (action.kind === "archive" && archivedResult) {
+        const undoTarget = {
+          boardId: action.boardId,
+          eventId: action.eventId,
+          title: action.title,
+          boardRevision: archivedResult.boardRevision,
+          eventRevision: archivedResult.eventRevision,
+        };
+        let undoSent = false;
+        toast.add({
+          title: "Event archived.",
+          type: "success",
+          action: {
+            label: "Undo",
+            onClick: () => {
+              if (undoSent) return;
+              undoSent = true;
+              void undoArchive(undoTarget);
+            },
+          },
+        });
+      } else {
+        reportDone("Event restored.");
+      }
       if (action.kind === "archive" && selectedEventId === action.eventId)
         onArchivedSelected();
-      invalidate();
+      invalidate(action.boardId);
       setArchivedState(null);
       setArchivedVersion((value) => value + 1);
       onAccessChanged();

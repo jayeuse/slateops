@@ -28,6 +28,7 @@ import type { BoardEvent } from "../adapters/board-events-api";
 import { kanbanErrorMessage } from "../adapters/board-kanban-api";
 import { CARD_TAB_NAMES, type CardTab } from "../domain/kanban";
 import { EVENT_EDIT_REFUSAL } from "../domain/card-sheet";
+import { eventLink, eventMenu } from "../domain/event-menu";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { HydratedBoardAttachments } from "./server-backed-board-attachments";
 import { HydratedBoardRecordLinks } from "./hydrated-board-record-links";
@@ -239,6 +240,18 @@ export function BoardEventSheet({
       }
     }
   };
+  const sheetMenuItems = event
+    ? eventMenu({
+        event,
+        boardActive: canArchive,
+        canWrite: canArchive,
+        canManage: canArchive,
+        viewerId: event.authorId,
+        hasKanbanStages,
+        pending: syncing !== null,
+        surface: "sheet",
+      })
+    : [];
   return (
     <Sheet
       open={open}
@@ -313,37 +326,51 @@ export function BoardEventSheet({
                   <MoreHorizontal aria-hidden="true" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="slim-ui">
-                  <DropdownMenuItem
-                    onClick={() => {
-                      // My calendar copies the board's own address for the
-                      // event, which opens it from any month.
-                      void navigator.clipboard
-                        .writeText(
-                          calendar.href
-                            ? new URL(calendar.href, window.location.href).href
-                            : window.location.href,
-                        )
-                        .then(
-                          () => reportDone("Link copied"),
-                          () => reportError("Could not copy the link"),
-                        );
-                    }}
-                  >
-                    Copy link
-                  </DropdownMenuItem>
-                  {canArchive ? (
-                    <DropdownMenuItem
-                      onClick={() => {
-                        if (tabs.length > 1 && onRemoveOrDelete)
-                          onRemoveOrDelete(event);
-                        else onArchive(event);
-                      }}
-                    >
-                      {tabs.length > 1 && onRemoveOrDelete
-                        ? "Remove or delete…"
-                        : "Archive event"}
-                    </DropdownMenuItem>
-                  ) : null}
+                  {sheetMenuItems.map((item) => {
+                    if (item.id === "copy-link")
+                      return (
+                        <DropdownMenuItem
+                          key={item.id}
+                          onClick={() => {
+                            // My calendar copies the board's own address for the
+                            // event, which opens it from any month.
+                            void navigator.clipboard
+                              .writeText(
+                                calendar.href
+                                  ? new URL(calendar.href, window.location.href)
+                                      .href
+                                  : eventLink(
+                                      window.location.origin,
+                                      event.boardId,
+                                      event.id,
+                                    ),
+                              )
+                              .then(
+                                () => reportDone("Link copied"),
+                                () => reportError("Could not copy the link"),
+                              );
+                          }}
+                        >
+                          {item.label}
+                        </DropdownMenuItem>
+                      );
+                    if (item.id === "archive")
+                      return (
+                        <DropdownMenuItem
+                          key={item.id}
+                          onClick={() => {
+                            if (tabs.length > 1 && onRemoveOrDelete)
+                              onRemoveOrDelete(event);
+                            else onArchive(event);
+                          }}
+                        >
+                          {tabs.length > 1 && onRemoveOrDelete
+                            ? item.label
+                            : "Archive event"}
+                        </DropdownMenuItem>
+                      );
+                    return null;
+                  })}
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}

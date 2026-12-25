@@ -523,7 +523,7 @@ What you can do on a board depends on your access level on that board.
 3. Read the lead notice at the top and the three recent posts beside it (below it on phones).
 4. Scroll to older headlines grouped by date and select a headline to open it in place. You can keep more than one headline open at once.
 
-Long messages in the lead and recent posts show **Read all** to expand the rest. A pinned post stays at the top and shows **Pinned**. Important posts show **Important**. Small icons mark posts with a file or a picture. Every post has one **More post actions** (`...`) button in the same spot, whether open or closed.
+Long messages in the lead and recent posts show **Read all** to expand the rest. A pinned post stays at the top and shows **Pinned**. Important posts show **Important**. Small icons mark posts with a file or a picture. Every post has one **More post actions** (`...`) button in the same spot, whether open or closed. A right-click on the post opens the same menu.
 
 To find a post, type in **Search posts**. Results match the title, the message, and the author's name, with matched words highlighted and a result count. Select **Load more posts** when more posts are available.
 
@@ -576,6 +576,10 @@ To add an event:
 8. Select **Create event**.
 
 You add files and linked records after you create the event.
+
+To add an event on a certain day, right-click an empty part of that day in **Month** or **Week**. Then select **New event on this day**.
+
+To open the menu of an event, right-click it. In **Upcoming** and on a phone, select its **...** button. The menu can open or edit the event, sync it to another tab, copy its link, and archive it. After you archive an event, you can select **Undo** for a short time.
 
 To change an event, open it and select **Edit**. Then select **Save event**. Only the event author or a board manager can change the event text and dates.
 

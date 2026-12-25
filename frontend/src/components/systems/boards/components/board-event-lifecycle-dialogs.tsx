@@ -32,6 +32,8 @@ export function BoardEventLifecycleDialog({
   canConfirm,
   restoreStage = null,
   onRestoreStage,
+  finalFocus,
+  onOpenChangeComplete,
   onCancel,
   onConfirm,
 }: {
@@ -48,6 +50,8 @@ export function BoardEventLifecycleDialog({
     value: string;
   } | null;
   onRestoreStage?: (value: string) => void;
+  finalFocus?: () => HTMLElement | boolean | null | undefined;
+  onOpenChangeComplete?: (open: boolean) => void;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -80,6 +84,8 @@ export function BoardEventLifecycleDialog({
       }
       error={error ?? undefined}
       errorReference={reference}
+      finalFocus={finalFocus}
+      onOpenChangeComplete={onOpenChangeComplete}
       onCancel={onCancel}
       onConfirm={onConfirm}
     >

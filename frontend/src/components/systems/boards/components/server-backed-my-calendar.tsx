@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
@@ -22,7 +22,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { reportDone, reportError } from "@/lib/feedback";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { useWorkspaceNavigationRequest } from "@/components/workspace-navigation-guard";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import {
@@ -49,10 +49,12 @@ import {
   type KanbanCard,
 } from "../adapters/board-kanban-schemas";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
+import type { CrossBoardOccurrence } from "../adapters/board-my-calendar-api";
 import type { WorkspaceCalendarSettings } from "../../manage/adapters/workspace-api";
 import { parseCalendarShow, type CalendarShow } from "../domain/calendar-dates";
 import {
   calendarColor,
+  occurrenceItems,
   type CalendarItem,
   type CalendarTone,
 } from "../domain/calendar-items";
@@ -96,7 +98,12 @@ import {
   canEditBoardEvent,
   type BoardCalendarParams,
 } from "./server-backed-board-calendar";
-import type { CalendarInfo } from "./board-calendar-chips";
+import { eventLink } from "../domain/event-menu";
+import {
+  CalendarMenuFrame,
+  type CalendarInfo,
+  type ResolvedCalendarEvent,
+} from "./board-calendar-chips";
 import { BoardCalendarToolbar } from "./board-calendar-toolbar";
 import { CalendarViews, useCalendarEmpty } from "./board-calendar-views";
 import {
@@ -229,6 +236,38 @@ export function ServerBackedMyCalendar({
   const [cardBoards, setCardBoards] = useState<Record<string, string>>({});
   const [removingCardId, setRemovingCardId] = useState<string | null>(null);
   const [removingEvent, setRemovingEvent] = useState<BoardEvent | null>(null);
+  const [menuEventBoardId, setMenuEventBoardId] = useState<string | null>(null);
+  const [actionBoardId, setActionBoardId] = useState<string | null>(null);
+  const [pendingArchiveEvent, setPendingArchiveEvent] =
+    useState<BoardEvent | null>(null);
+  const [syncingEventId, setSyncingEventId] = useState<string | null>(null);
+  const syncingEventRef = useRef(false);
+  const [removedEventKey, setRemovedEventKey] = useState<string | null>(null);
+  const [removalDialogClosing, setRemovalDialogClosing] = useState(false);
+  const removalFocusHandledRef = useRef(false);
+  const lastArchivedEventRef = useRef<{ eventId: string; key: string } | null>(
+    null,
+  );
+  const [laterWindows, setLaterWindows] = useState<
+    ReadonlyMap<string, readonly CrossBoardOccurrence[]>
+  >(() => new Map());
+  const reportLaterWindow = useCallback(
+    (key: string, occurrences: readonly CrossBoardOccurrence[] | null) => {
+      setLaterWindows((current) => {
+        if (occurrences === null) {
+          if (!current.has(key)) return current;
+          const next = new Map(current);
+          next.delete(key);
+          return next;
+        }
+        if (current.get(key) === occurrences) return current;
+        const next = new Map(current);
+        next.set(key, occurrences);
+        return next;
+      });
+    },
+    [],
+  );
   const identityQuery = useQuery(authMeOptions());
   const [sourceDialogOpen, setSourceDialogOpen] = useState(false);
   const [sourceToRemove, setSourceToRemove] = useState<CalendarSource | null>(
@@ -254,6 +293,16 @@ export function ServerBackedMyCalendar({
   });
   const boards = data.boards;
   const boardById = new Map(boards.map((board) => [board.id, board]));
+  const seenOccurrenceIds = new Set(data.occurrences.map((item) => item.id));
+  const laterOccurrences: CrossBoardOccurrence[] = [];
+  for (const windowOccurrences of laterWindows.values()) {
+    for (const entry of windowOccurrences) {
+      if (seenOccurrenceIds.has(entry.id)) continue;
+      seenOccurrenceIds.add(entry.id);
+      laterOccurrences.push(entry);
+    }
+  }
+  const allOccurrences = [...data.occurrences, ...laterOccurrences];
   const postable = postableBoards(boards);
   const show = parseCalendarShow(requestedShow, {
     mine: postable.length > 0,
@@ -357,12 +406,21 @@ export function ServerBackedMyCalendar({
   const cardStages = cardStagesRead.data ?? [];
   const cardLabels = cardLabelsRead.data ?? [];
   const cardLabelMap = new Map(cardLabels.map((label) => [label.id, label]));
+  const lifecycleBoard =
+    (actionBoardId ? boardById.get(actionBoardId) : undefined) ??
+    (removingEvent ? boardById.get(removingEvent.boardId) : undefined) ??
+    sheetBoard;
+  const lifecycleAccess = boardAccessFromLevel(lifecycleBoard?.level ?? null);
+  const stagesBoardId = menuEventBoardId ?? sheetBoard?.id ?? "";
+  const stagesBoardAccess = boardAccessFromLevel(
+    (stagesBoardId ? boardById.get(stagesBoardId) : undefined)?.level ?? null,
+  );
   const sheetEventStagesRead = useQuery({
-    ...kanbanStagesOptions(sheetBoard?.id ?? ""),
+    ...kanbanStagesOptions(stagesBoardId),
     enabled:
-      selectedEventId !== null &&
-      sheetBoard !== null &&
-      sheetAccess?.edit === true,
+      stagesBoardId !== "" &&
+      ((selectedEventId !== null && sheetAccess?.edit === true) ||
+        (menuEventBoardId !== null && stagesBoardAccess?.edit === true)),
   });
   const sheetEventKanbanHref = (
     sheetBoard && sheetBoard.scope !== null
@@ -420,8 +478,10 @@ export function ServerBackedMyCalendar({
     (editorBoardId ? boardById.get(editorBoardId) : undefined) ??
     postable[0] ??
     null;
-  function invalidateEventViews() {
+  function invalidateEventViews(targetBoardId?: string) {
     invalidateBoardEventReads(queryClient, [
+      targetBoardId ?? "",
+      lifecycleBoard?.id ?? "",
       sheetBoard?.id ?? "",
       editorBoard?.id ?? "",
     ]);
@@ -460,18 +520,18 @@ export function ServerBackedMyCalendar({
   });
   const activeDraft = editor.activeDraft;
   const lifecycle = useBoardEventLifecycle({
-    boardId: sheetBoard?.id ?? "",
+    boardId: lifecycleBoard?.id ?? "",
     viewerId,
-    boardActive: sheetBoard !== null,
+    boardActive: lifecycleBoard !== null,
     refreshKey: 0,
-    liveKey: sheetBoard ? (liveKeys[sheetBoard.id] ?? 0) : 0,
+    liveKey: lifecycleBoard ? (liveKeys[lifecycleBoard.id] ?? 0) : 0,
     show: "all",
     isPurgeAdmin: false,
     accessDenied: false,
-    currentAccess: sheetAccess,
-    canManage: sheetAccess?.manage === true,
+    currentAccess: lifecycleAccess,
+    canManage: lifecycleAccess?.manage === true,
     canBrowseArchived: false,
-    calendarPage: boardPage(sheetBoard, data.occurrences),
+    calendarPage: boardPage(lifecycleBoard, allOccurrences),
     hasDraft: activeDraft !== null,
     selectedEventId,
     onArchivedSelected: () => closeSheet(),
@@ -479,6 +539,42 @@ export function ServerBackedMyCalendar({
     onAccessChanged: refetchWindow,
     onAccessDenied: refreshAccess,
   });
+
+  useEffect(() => {
+    if (
+      !pendingArchiveEvent ||
+      lifecycleBoard?.id !== pendingArchiveEvent.boardId
+    )
+      return;
+    lifecycle.beginLifecycle("archive", pendingArchiveEvent);
+    setPendingArchiveEvent(null);
+  }, [lifecycle, lifecycleBoard?.id, pendingArchiveEvent]);
+
+  const prevLifecycleTargetRef = useRef(lifecycle.target);
+  useEffect(() => {
+    const previous = prevLifecycleTargetRef.current;
+    prevLifecycleTargetRef.current = lifecycle.target;
+    if (
+      previous?.kind === "archive" &&
+      lifecycle.target === null &&
+      lastArchivedEventRef.current?.eventId === previous.eventId
+    ) {
+      if (!lifecycle.error) {
+        removalFocusHandledRef.current = true;
+        setRemovalDialogClosing(true);
+        setRemovedEventKey(lastArchivedEventRef.current.key);
+      }
+      lastArchivedEventRef.current = null;
+    }
+    if (
+      !lifecycle.target &&
+      !lifecycle.error &&
+      !pendingArchiveEvent &&
+      !removingEvent
+    ) {
+      setActionBoardId(null);
+    }
+  }, [lifecycle.error, lifecycle.target, pendingArchiveEvent, removingEvent]);
 
   useEffect(() => {
     onDraftStateChange(
@@ -648,6 +744,19 @@ export function ServerBackedMyCalendar({
         color: "var(--ink-muted)",
       });
   const items = shownItems(data.items, { hidden, show, viewerId, search });
+  const laterRawItems: CalendarItem[] = [];
+  for (const board of boards) {
+    laterRawItems.push(
+      ...occurrenceItems(
+        laterOccurrences.filter((entry) => entry.board.id === board.id),
+        board.calendarId,
+      ),
+    );
+  }
+  const menuItems = [
+    ...items,
+    ...shownItems(laterRawItems, { hidden, show, viewerId, search }),
+  ];
 
   function writeHidden(ids: string[]) {
     if (!hiddenKey) return;
@@ -747,8 +856,7 @@ export function ServerBackedMyCalendar({
     canEditBoardEvent(event, sheetBoard.id, viewerId, sheetAccess, true);
   const sheetEvent = sheet.event;
   async function syncEvent(event: BoardEvent, target: CardTab): Promise<void> {
-    if (!sheetBoard) return;
-    await updateBoardEvent(sheetBoard.id, event.id, {
+    await updateBoardEvent(event.boardId, event.id, {
       boardRevision: event.boardRevision,
       eventRevision: event.revision,
       ...(target === "kanban"
@@ -758,25 +866,71 @@ export function ServerBackedMyCalendar({
           : { inCalendar: true }),
     });
     reportDone(`Synced to ${CARD_TAB_NAMES[target]}.`);
-    sheet.retry();
+    if (selectedEventId === event.id) sheet.retry();
     invalidateBoardEventReads(queryClient, [
-      sheetBoard.id,
+      event.boardId,
       editorBoard?.id ?? "",
     ]);
   }
+  async function syncEventFromMenu(event: BoardEvent, target: CardTab) {
+    if (syncingEventRef.current) return;
+    syncingEventRef.current = true;
+    setSyncingEventId(event.id);
+    try {
+      await syncEvent(event, target);
+    } catch (failure) {
+      invalidateEventViews(event.boardId);
+      reportError(
+        apiErrorMessage(failure, "The change was not saved. Try again."),
+        apiErrorReference(failure),
+      );
+    } finally {
+      syncingEventRef.current = false;
+      setSyncingEventId(null);
+    }
+  }
   async function removeEventFromCalendar(event: BoardEvent): Promise<void> {
-    if (!sheetBoard) return;
-    await updateBoardEvent(sheetBoard.id, event.id, {
+    await updateBoardEvent(event.boardId, event.id, {
       boardRevision: event.boardRevision,
       eventRevision: event.revision,
       inCalendar: false,
     });
-    setRemovingEvent(null);
-    closeSheet();
+    if (selectedEventId === event.id) closeSheet();
     invalidateBoardEventReads(queryClient, [
-      sheetBoard.id,
+      event.boardId,
       editorBoard?.id ?? "",
     ]);
+  }
+  function resolveMenuEventByKey(key: string): ResolvedCalendarEvent | null {
+    const item = menuItems.find(
+      (entry) => entry.key === key && entry.target.kind === "event",
+    );
+    if (!item || item.target.kind !== "event") return null;
+    const eventId = item.target.eventId;
+    const occurrence = allOccurrences.find(
+      (entry) => entry.eventId === eventId,
+    );
+    if (!occurrence) return null;
+    const board = boardById.get(occurrence.event.boardId);
+    const access = boardAccessFromLevel(board?.level ?? null);
+    return {
+      item,
+      event: occurrence.event,
+      boardActive:
+        board !== undefined &&
+        board.status === "ready" &&
+        board.revision !== null,
+      canWrite: access?.edit === true,
+      canManage: access?.manage === true,
+      viewerId,
+      hasKanbanStages:
+        menuEventBoardId === occurrence.event.boardId &&
+        sheetEventStagesRead.isSuccess
+          ? (sheetEventStagesRead.data?.length ?? 0) > 0
+          : null,
+      pending: syncingEventId === occurrence.event.id || lifecycle.pending,
+      hasDraft: activeDraft !== null,
+    };
   }
 
   // ---- The period ----
@@ -802,35 +956,100 @@ export function ServerBackedMyCalendar({
         <MonthGridSkeleton />
       )
     ) : (
-      <CalendarViews
-        period={{ ...period, region, today }}
-        items={items}
-        calendars={calendars}
-        ready={data.eventsReady}
-        nextOccurrence={data.nextOccurrence}
-        empty={empty}
-        onOpen={openItem}
-        onShowDay={(date) => {
-          period.jump(date);
-          onParams({ view: "week" });
+      <CalendarMenuFrame
+        resolveByKey={resolveMenuEventByKey}
+        canCreateOnDay={
+          postable.length > 0 && !activeDraft && postable[0].revision !== null
+        }
+        fallbackFocusRef={period.todayRef}
+        removedKey={removedEventKey}
+        removalDialogOpen={
+          lifecycle.target !== null ||
+          removingEvent !== null ||
+          removalDialogClosing
+        }
+        eventsReady={data.eventsReady}
+        onRemovedHandled={() => setRemovedEventKey(null)}
+        onMenuBoardChange={setMenuEventBoardId}
+        onOpenEvent={openItem}
+        onEditEvent={(event) => {
+          const board = boardById.get(event.boardId);
+          const access = boardAccessFromLevel(board?.level ?? null);
+          if (
+            !board ||
+            !canEditBoardEvent(event, board.id, viewerId, access, true)
+          )
+            return;
+          editorBoards.current = [board.id];
+          setEditorBoardId(board.id);
+          editor.editEvent(event);
         }}
-        renderLater={(window) => (
-          <MyLaterWindow
-            window={window}
-            search={search}
-            sources={sources}
-            hidden={hidden}
-            show={show}
-            viewerId={viewerId}
-            listed={listed}
-            departmentOrder={departmentIndexOf}
-            today={today}
-            calendars={calendars}
-            region={region}
-            onOpen={openItem}
-          />
-        )}
-      />
+        onSyncEvent={(event, target) => void syncEventFromMenu(event, target)}
+        onCopyEventLink={(event) => {
+          const board = boardById.get(event.boardId);
+          const href = board
+            ? new URL(boardEventHref(board, event.id), window.location.origin)
+                .href
+            : eventLink(window.location.origin, event.boardId, event.id);
+          void navigator.clipboard.writeText(href).then(
+            () => reportDone("Link copied"),
+            () => reportError("Could not copy the link"),
+          );
+        }}
+        onArchiveEvent={(event) => {
+          const hit = menuItems.find(
+            (entry) =>
+              entry.target.kind === "event" &&
+              entry.target.eventId === event.id,
+          );
+          if (hit)
+            lastArchivedEventRef.current = {
+              eventId: event.id,
+              key: hit.key,
+            };
+          setActionBoardId(event.boardId);
+          if (event.inKanban || event.inGantt) setRemovingEvent(event);
+          else setPendingArchiveEvent(event);
+        }}
+        onNewEventOnDay={(date) => {
+          const board = postable[0];
+          if (!board || board.revision === null) return;
+          editorBoards.current = [board.id];
+          setEditorBoardId(board.id);
+          editor.newEvent(board.revision, date);
+        }}
+      >
+        <CalendarViews
+          period={{ ...period, region, today }}
+          items={items}
+          calendars={calendars}
+          ready={data.eventsReady}
+          nextOccurrence={data.nextOccurrence}
+          empty={empty}
+          onOpen={openItem}
+          onShowDay={(date) => {
+            period.jump(date);
+            onParams({ view: "week" });
+          }}
+          renderLater={(window) => (
+            <MyLaterWindow
+              window={window}
+              search={search}
+              sources={sources}
+              hidden={hidden}
+              show={show}
+              viewerId={viewerId}
+              listed={listed}
+              departmentOrder={departmentIndexOf}
+              today={today}
+              calendars={calendars}
+              region={region}
+              onOpen={openItem}
+              onWindowData={reportLaterWindow}
+            />
+          )}
+        />
+      </CalendarMenuFrame>
     );
 
   return (
@@ -1163,21 +1382,48 @@ export function ServerBackedMyCalendar({
         remindersPause={(removingEvent?.reminders.length ?? 0) > 0}
         hideDelete={
           removingEvent !== null &&
-          !(sheetAccess?.manage === true || removingEvent.authorId === viewerId)
+          !(
+            lifecycleAccess?.manage === true ||
+            removingEvent.authorId === viewerId
+          )
         }
-        onCancel={() => setRemovingEvent(null)}
+        finalFocus={() =>
+          removalFocusHandledRef.current ||
+          lastArchivedEventRef.current !== null ||
+          removedEventKey !== null
+            ? false
+            : undefined
+        }
+        onOpenChangeComplete={(open) => {
+          if (!open) {
+            setRemovalDialogClosing(false);
+            removalFocusHandledRef.current = false;
+          }
+        }}
+        onCancel={() => {
+          lastArchivedEventRef.current = null;
+          setRemovingEvent(null);
+          setActionBoardId(null);
+        }}
         onConfirm={async (choice) => {
           const event = removingEvent;
           if (!event) return;
           if (choice === "remove") await removeEventFromCalendar(event);
           else await lifecycle.deleteEvent(event);
+          if (lastArchivedEventRef.current?.eventId === event.id) {
+            removalFocusHandledRef.current = true;
+            setRemovalDialogClosing(true);
+            setRemovedEventKey(lastArchivedEventRef.current.key);
+            lastArchivedEventRef.current = null;
+          }
           setRemovingEvent(null);
+          setActionBoardId(null);
         }}
       />
       <BoardEventLifecycleDialog
         open={
           lifecycle.target !== null &&
-          lifecycle.target.boardId === sheetBoard?.id &&
+          lifecycle.target.boardId === lifecycleBoard?.id &&
           (lifecycle.canConfirmLifecycle(lifecycle.target) ||
             Boolean(lifecycle.error))
         }
@@ -1188,7 +1434,23 @@ export function ServerBackedMyCalendar({
         canConfirm={lifecycle.canConfirmLifecycle(lifecycle.target)}
         restoreStage={lifecycle.restoreStage}
         onRestoreStage={lifecycle.setRestoreStage}
-        onCancel={lifecycle.cancelLifecycle}
+        finalFocus={() =>
+          removalFocusHandledRef.current ||
+          lastArchivedEventRef.current !== null ||
+          removedEventKey !== null
+            ? false
+            : undefined
+        }
+        onOpenChangeComplete={(open) => {
+          if (!open) {
+            setRemovalDialogClosing(false);
+            removalFocusHandledRef.current = false;
+          }
+        }}
+        onCancel={() => {
+          lastArchivedEventRef.current = null;
+          lifecycle.cancelLifecycle();
+        }}
         onConfirm={() => void lifecycle.confirmLifecycle()}
       />
     </>
