@@ -12,6 +12,7 @@ import {
   readerAccess,
   userId,
 } from "./helpers/boards-api";
+import { openedSheet } from "./helpers/settled";
 import { pageOf } from "../helpers/pagination";
 import { wireField, wireRecord } from "../helpers/wire";
 
@@ -44,7 +45,9 @@ test("Board settings holds a board's details, access and activity, and All board
   await page
     .getByRole("button", { name: "Board settings", exact: true })
     .click();
-  const settings = page.getByRole("dialog", { name: board.name, exact: true });
+  const settings = await openedSheet(
+    page.getByRole("dialog", { name: board.name, exact: true }),
+  );
   // The exact list leaves no room for a retired item (access grants,
   // templates, favorites, a home Board, a new Board).
   await expect(settings.getByRole("tab")).toHaveText([
@@ -433,10 +436,9 @@ test.describe("Boards workspace regional activity", () => {
     await page
       .getByRole("button", { name: "Board settings", exact: true })
       .click();
-    const activity = page.getByRole("dialog", {
-      name: board.name,
-      exact: true,
-    });
+    const activity = await openedSheet(
+      page.getByRole("dialog", { name: board.name, exact: true }),
+    );
     await activity.getByRole("tab", { name: "Activity", exact: true }).click();
     await expect(
       activity.getByRole("list", { name: "Board activity", exact: true }),

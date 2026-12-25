@@ -18,6 +18,7 @@ import {
 } from "./helpers/mfa";
 import { pageOf, wirePagination } from "../helpers/pagination";
 import { wireBoard } from "../helpers/wire";
+import { openedSheet } from "./helpers/settled";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 test.afterEach(async ({ page }) => {
@@ -115,10 +116,9 @@ test("MFA gate stays accessible over an alert dialog and keeps it open without a
   await page
     .getByRole("button", { name: "Board settings", exact: true })
     .click();
-  const settings = page.getByRole("dialog", {
-    name: "Pending dispatch",
-    exact: true,
-  });
+  const settings = await openedSheet(
+    page.getByRole("dialog", { name: "Pending dispatch", exact: true }),
+  );
   await settings.getByRole("button", { name: /^Advanced/ }).click();
   await settings
     .getByRole("button", { name: "Archive board", exact: true })
