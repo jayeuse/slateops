@@ -998,3 +998,94 @@ test("a refused board offers only the Company board; a failed read offers Retry"
     }),
   ).toBeVisible();
 });
+
+test("All boards scrolls past 100 boards, retries failures, refreshes on live update, and clears on access loss", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page);
+  await installBoardApi(page, () => true);
+  const allBoards = Array.from({ length: 120 }, (_, index) =>
+    wireBoard({
+      id: `00000000-0000-4000-8000-${String(index + 1200).padStart(12, "0")}`,
+      name: `Project Board ${String(index + 1).padStart(3, "0")}`,
+      description: null,
+      scope: "project",
+      level: "read",
+      status: "active",
+      created_at: "2026-09-23T00:00:00Z",
+      updated_at: "2026-09-23T00:00:00Z",
+    }),
+  );
+  const reads: string[] = [];
+  let failMore = true;
+  let statusOverride: number | null = null;
+  await page.route("**/api/boards**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== "/api/boards") return route.fallback();
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const search = (url.searchParams.get("search") ?? "").toLowerCase();
+    reads.push(`${offset}:${limit}:${search}`);
+    if (statusOverride !== null) {
+      return route.fulfill({
+        status: statusOverride,
+        json: { detail: "Forbidden" },
+      });
+    }
+    if (offset > 0 && failMore) {
+      failMore = false;
+      return route.fulfill({
+        status: 503,
+        json: { detail: "Unavailable" },
+      });
+    }
+    const filtered = allBoards.filter((entry) =>
+      entry.name.toLowerCase().includes(search),
+    );
+    const items = filtered.slice(offset, offset + limit);
+    return route.fulfill({
+      json: pageOf(items, {
+        limit,
+        offset,
+        total: filtered.length,
+        hasMore: offset + items.length < filtered.length,
+      }),
+    });
+  });
+
+  await page.goto("/boards?section=all");
+  const list = page.getByRole("list", { name: "All boards", exact: true });
+  await expect(page.getByText("120 boards", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Showing the first/)).toHaveCount(0);
+
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByText("More boards could not be loaded.", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+  expect(await list.getByRole("listitem").count()).toBeLessThan(40);
+
+  // Live update while >1 page loaded keeps rows frozen and shows Refresh.
+  const beforeLive = reads.length;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "boards",
+    board_id: allBoards[0].id,
+  });
+  await expect(
+    page.getByText("New updates available", { exact: true }),
+  ).toBeVisible();
+  expect(reads.slice(beforeLive)).toHaveLength(1);
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByText("End of list", { exact: true })).toHaveCount(0);
+
+  // Search change resets to page 1 with limit 50, then 403 clears all rows.
+  statusOverride = 403;
+  await page
+    .getByRole("searchbox", { name: "Search boards", exact: true })
+    .fill("Project");
+  await expect(list).toHaveCount(0);
+  await expect(page.getByText("Project Board 001")).toHaveCount(0);
+});

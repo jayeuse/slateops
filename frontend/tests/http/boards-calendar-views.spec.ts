@@ -10,8 +10,9 @@ import {
 import {
   expectOpenEventStream,
   installOpenViewEventSource,
+  sendOpenViewEvent,
 } from "./helpers/openview-event-source";
-import { wirePagination } from "../helpers/pagination";
+import { pageOf, wirePagination } from "../helpers/pagination";
 import {
   calendarBoardId,
   calendarHref,
@@ -3124,4 +3125,152 @@ test.describe("Empty day menu uses the clicked day across views and zones", () =
     });
     await expect(page.getByRole("menu")).toHaveCount(0);
   });
+});
+
+test("Archived events scroll 30 rows, retry a failed page, freeze on live updates, and clear on access loss", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  await installCalendarApi(page);
+  const archivedEvents = Array.from({ length: 30 }, (_, index) => ({
+    ...wireEvent({
+      id: `00000000-0000-4000-8000-${String(index + 400).padStart(12, "0")}`,
+      title: `Archived event ${String(index + 1).padStart(2, "0")}`,
+      author: viewerId,
+      allDay: true,
+      start: "2026-11-18",
+      end: "2026-11-18",
+    }),
+    archived: true,
+  }));
+  const reads: string[] = [];
+  let failMore = true;
+  let statusOverride: number | null = null;
+  await page.route(
+    (url) => url.pathname === `/api/boards/${calendarBoardId}/events`,
+    (route) => {
+      const url = new URL(route.request().url());
+      const limit = Number(url.searchParams.get("limit") ?? 20);
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      reads.push(`${offset}:${limit}`);
+      if (statusOverride !== null)
+        return route.fulfill({
+          status: statusOverride,
+          json: { detail: "Unavailable" },
+        });
+      if (offset > 0 && failMore) {
+        failMore = false;
+        return route.fulfill({
+          status: 503,
+          json: { detail: "Transient failure" },
+        });
+      }
+      return route.fulfill({
+        json: {
+          ...pageOf(archivedEvents.slice(offset, offset + limit), {
+            limit,
+            offset,
+            total: archivedEvents.length,
+          }),
+          board_revision: 1,
+        },
+      });
+    },
+  );
+  try {
+    await page.goto(calendarHref("&show=archived"));
+    const archived = page.getByRole("region", {
+      name: "Archived events",
+      exact: true,
+    });
+    await expect(archived.getByRole("listitem")).toHaveCount(20);
+    expect(reads[0]).toBe("0:20");
+    await expect(page.getByText("30 events", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Previous archived events" }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Next archived events" }),
+    ).toHaveCount(0);
+    const scroll = page.locator('[data-slot="archived-events-scroll"]');
+    await scroll.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(
+      page.getByText("Could not load archived events. Try again.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(archived.getByRole("listitem")).toHaveCount(20);
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(archived.getByRole("listitem")).toHaveCount(30);
+    expect(reads).toEqual(["0:20", "15:20", "15:20"]);
+    await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+    await expect(archived.getByRole("listitem").nth(20)).toBeFocused();
+
+    const beforeLive = reads.length;
+    await sendOpenViewEvent(page, "invalidate", {
+      entity: "board_events",
+      board_id: calendarBoardId,
+    });
+    await expect(
+      page.getByText("New updates available", { exact: true }),
+    ).toBeVisible();
+    expect(reads.slice(beforeLive)).toEqual(["0:20"]);
+    await expect(archived.getByRole("listitem")).toHaveCount(30);
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await expect(archived.getByRole("listitem")).toHaveCount(20);
+
+    statusOverride = 403;
+    await scroll.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(archived.getByRole("listitem")).toHaveCount(0);
+    await expect(
+      page.getByText(
+        "Archived events are unavailable. Ask a board manager to check your access.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+  } finally {
+    statusOverride = null;
+  }
+});
+
+test("a refused cold Archived events read stays refused until Try again", async ({
+  page,
+}) => {
+  await installCalendarApi(page);
+  let refuse = true;
+  await page.route(
+    (url) => url.pathname === `/api/boards/${calendarBoardId}/events`,
+    (route) => {
+      if (refuse)
+        return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      return route.fulfill({
+        json: {
+          items: [],
+          pagination: wirePagination({ limit: 20, count: 0, total: 0 }),
+          board_revision: 1,
+        },
+      });
+    },
+  );
+  await page.goto(calendarHref("&show=archived"));
+  const message =
+    "Archived events are unavailable. Ask a board manager to check your access.";
+  await expect(page.getByText(message, { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Archived events", exact: true })
+      .getByRole("listitem"),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByText(message, { exact: true })).toBeVisible();
+  refuse = false;
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    page.getByText("No archived events.", { exact: true }),
+  ).toBeVisible();
 });

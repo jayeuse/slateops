@@ -47,9 +47,10 @@ export type {
 export type { BoardScope, BoardAccessLevel } from "./board-management-schemas";
 
 export async function listBoards(
-  raw: BoardListOptions = {},
+  raw: BoardListOptions & { signal?: AbortSignal } = {},
 ): Promise<BoardManagementPage> {
-  const options = boardListOptionsSchema.parse(raw);
+  const { signal, ...optionInput } = raw;
+  const options = boardListOptionsSchema.parse(optionInput);
   const values: Record<string, string | number> = {
     limit: options.limit,
     offset: options.offset,
@@ -61,7 +62,9 @@ export async function listBoards(
   if (options.scope !== undefined) values.scope = options.scope;
   if (options.departmentId !== undefined)
     values.department_id = options.departmentId;
-  return safeBoardJson(`/boards?${queryString(values)}`, boardListSchema);
+  return safeBoardJson(`/boards?${queryString(values)}`, boardListSchema, {
+    signal,
+  });
 }
 
 export async function createBoard(

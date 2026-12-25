@@ -181,7 +181,7 @@ test("Comms day boundaries and message times use the confirmed display region", 
   await expect(feed.getByText("December 31", { exact: true })).toBeVisible();
 });
 
-test("Comms bounded older and newer history retains the visible message anchor", async ({
+test("Comms scrolling loads older and newer history and retains the visible message anchor", async ({
   page,
 }) => {
   await seedTimeline(page, 180);
@@ -193,7 +193,6 @@ test("Comms bounded older and newer history retains the visible message anchor",
   );
   await feed.hover();
   await page.mouse.wheel(0, -100000);
-  await expect.poll(() => feed.evaluate((node) => node.scrollTop)).toBe(0);
   const anchor = page.locator(`[id="${timelineId(131)}"]`);
   const scrollFreely = async (
     item: typeof anchor,
@@ -208,15 +207,15 @@ test("Comms bounded older and newer history retains the visible message anchor",
       .toBeGreaterThan(start + minimum);
     await expect(item).toBeFocused();
   };
-  const top = (await anchor.boundingBox())!.y;
-  await page
-    .getByRole("button", { name: "Load older messages", exact: true })
-    .click();
+  // Reaching the top loads the older page and keeps the visible anchor.
+  await expect
+    .poll(() =>
+      page.locator(`[id="${timelineId(130)}"]`).getAttribute("aria-posinset"),
+    )
+    .toBe("50");
   await expect(feed).toHaveAttribute("aria-busy", "false");
   await expect(anchor).toHaveAttribute("aria-setsize", "100");
-  await expect
-    .poll(async () => Math.abs((await anchor.boundingBox())!.y - top))
-    .toBeLessThan(2);
+  await expect(anchor).toBeInViewport();
   await scrollFreely(
     anchor,
     async () => {
@@ -227,9 +226,6 @@ test("Comms bounded older and newer history retains the visible message anchor",
   );
   await feed.hover();
   await page.mouse.wheel(0, -100000);
-  await page
-    .getByRole("button", { name: "Load older messages", exact: true })
-    .click();
   await expect(page.locator(`[id="${timelineId(81)}"]`)).toHaveAttribute(
     "aria-posinset",
     "51",
@@ -239,9 +235,6 @@ test("Comms bounded older and newer history retains the visible message anchor",
   const newerAnchor = page.locator(`[id="${timelineId(130)}"]`);
   await expect(newerAnchor).toBeInViewport();
   const newerTop = (await newerAnchor.boundingBox())!.y;
-  await page
-    .getByRole("button", { name: "Load newer messages", exact: true })
-    .click();
   await expect(newerAnchor).toHaveAttribute("aria-posinset", "50");
   await expect
     .poll(async () => Math.abs((await newerAnchor.boundingBox())!.y - newerTop))
@@ -347,9 +340,6 @@ test("Comms keeps an older-reading anchor when the existing client delivers anot
   const feed = page.getByLabel("Messages", { exact: true });
   await feed.hover();
   await page.mouse.wheel(0, -100000);
-  await page
-    .getByRole("button", { name: "Load older messages", exact: true })
-    .click();
   await expect(feed.getByRole("article").first()).toHaveAttribute(
     "aria-setsize",
     "100",
@@ -848,4 +838,31 @@ test.describe("on a touch laptop", () => {
       page.getByRole("menu", { name: /^Message actions:/ }),
     ).toBeVisible();
   });
+});
+
+test("the Load older messages button still loads one older page by keyboard", async ({
+  page,
+}) => {
+  const data = await seedTimeline(page, 180);
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const feed = page.getByLabel("Messages", { exact: true });
+  await expect(page.locator(`[id="${timelineId(180)}"]`)).toBeInViewport();
+  const more = feed.getByRole("button", {
+    name: "Load older messages",
+    exact: true,
+  });
+  await more.focus();
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(feed.getByRole("article").first()).toHaveAttribute(
+    "aria-setsize",
+    "100",
+  );
+  await feed.evaluate((node) => {
+    node.scrollTop = 0;
+  });
+  await expect(page.locator(`[id="${timelineId(81)}"]`)).toHaveAttribute(
+    "aria-setsize",
+    "100",
+  );
 });

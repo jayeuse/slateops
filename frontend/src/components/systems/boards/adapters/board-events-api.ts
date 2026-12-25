@@ -206,10 +206,11 @@ async function eventJson<Schema extends z.ZodType>(
 
 export async function listBoardEvents(
   rawBoardId: string,
-  raw: BoardEventListOptions = {},
+  raw: BoardEventListOptions & { signal?: AbortSignal } = {},
 ): Promise<BoardEventPage> {
   const boardId = uuid.parse(rawBoardId);
-  const options = listOptions.parse(raw);
+  const { signal, ...optionInput } = raw;
+  const options = listOptions.parse(optionInput);
   const values: Record<string, string | number> = {
     limit: options.limit,
     offset: options.offset,
@@ -221,6 +222,7 @@ export async function listBoardEvents(
   const page = await eventJson(
     `/boards/${boardId}/events?${queryString(values)}`,
     eventListWire,
+    { signal },
   );
   if (page.items.some((item) => item.boardId !== boardId))
     throw apiContractError(page);
@@ -435,10 +437,11 @@ export async function purgeBoardEvent(
 
 export async function listBoardEventOccurrences(
   rawBoardId: string,
-  raw: BoardEventOccurrenceOptions,
+  raw: BoardEventOccurrenceOptions & { signal?: AbortSignal },
 ): Promise<BoardEventOccurrencePage> {
   const boardId = uuid.parse(rawBoardId);
-  const options = occurrenceOptions.parse(raw);
+  const { signal, ...optionInput } = raw;
+  const options = occurrenceOptions.parse(optionInput);
   const values: Record<string, string | number> = {
     window_start: options.windowStart,
     window_end: options.windowEnd,
@@ -449,6 +452,7 @@ export async function listBoardEventOccurrences(
   const page = await eventJson(
     `/boards/${boardId}/events/occurrences?${queryString(values)}`,
     occurrenceListWire,
+    { signal },
   );
   if (page.items.some((item) => item.event.boardId !== boardId))
     throw apiContractError(page);

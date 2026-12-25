@@ -189,7 +189,7 @@ const activityPageWire = z
   .object({ items: z.array(activityWire), pagination })
   .strict();
 
-export const CARD_ACTIVITY_PAGE = 25;
+export const CARD_ACTIVITY_PAGE = 20;
 
 /** A card's activity, newest first, read from the audit log (BR81). */
 export async function listCardActivity(
@@ -197,7 +197,13 @@ export async function listCardActivity(
   cardId: string,
   offset: number,
   signal?: AbortSignal,
-): Promise<{ items: CardActivity[]; hasMore: boolean }> {
+): Promise<{
+  items: CardActivity[];
+  hasMore: boolean;
+  offset: number;
+  total: number;
+  totalIsCapped: boolean;
+}> {
   const query = new URLSearchParams({
     limit: String(CARD_ACTIVITY_PAGE),
     offset: String(z.number().int().min(0).parse(offset)),
@@ -209,7 +215,13 @@ export async function listCardActivity(
     { cache: "no-store", signal },
   );
   if (page.pagination.offset !== offset) throw apiContractError(page);
-  return { items: page.items, hasMore: page.pagination.has_more };
+  return {
+    items: page.items,
+    hasMore: page.pagination.has_more,
+    offset: page.pagination.offset,
+    total: page.pagination.total,
+    totalIsCapped: page.pagination.total_is_capped,
+  };
 }
 
 /**

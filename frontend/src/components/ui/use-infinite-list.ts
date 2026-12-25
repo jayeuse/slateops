@@ -508,7 +508,8 @@ export function useInfiniteList<Item>({
   }, [currentStore.loadingMore]);
 
   // Move focus after React draws new rows, error alert, or end line — only if
-  // focus is still inside the end region or on <body> (never steal from sheets).
+  // focus is still inside the end region, on <body>, or on the list's own
+  // dialog (never steal from sheets).
   useEffect(() => {
     const pending = pendingFocusRef.current;
     if (!pending || pending.resetKey !== resetKey || currentStore.loadingMore)
@@ -516,36 +517,61 @@ export function useInfiniteList<Item>({
     pendingFocusRef.current = null;
 
     const activeElement = document.activeElement;
+    const end = endContainerRef.current;
+    // The loading line had the focus and is gone: focus is on <body>, or on the
+    // dialog around the list.
+    const onAncestor = Boolean(
+      activeElement &&
+      activeElement !== document.body &&
+      end &&
+      activeElement !== end &&
+      activeElement.contains(end),
+    );
     const safeToFocus =
       !activeElement ||
       activeElement === document.body ||
-      Boolean(endContainerRef.current?.contains(activeElement));
+      onAncestor ||
+      Boolean(end?.contains(activeElement));
     if (!safeToFocus) return;
 
-    if (currentStore.error) {
-      retryTargetRef.current
-        ?.querySelector<HTMLElement>("button")
-        ?.focus({ preventScroll: true });
-      return;
-    }
-    const items = state?.items ?? [];
-    if (state?.stalled) {
+    const moveFocus = () => {
+      if (currentStore.error) {
+        retryTargetRef.current
+          ?.querySelector<HTMLElement>("button")
+          ?.focus({ preventScroll: true });
+        return;
+      }
+      const items = state?.items ?? [];
+      if (state?.stalled) {
+        focusTopRef?.current?.focus({ preventScroll: true });
+        return;
+      }
+      const newIndex = items.findIndex(
+        (item) => !pending.prevIds.has(getIdRef.current(item)),
+      );
+      if (newIndex >= 0 && items[newIndex] !== undefined) {
+        const newId = getIdRef.current(items[newIndex]);
+        if (onFocusItemRef.current) onFocusItemRef.current(newId, newIndex);
+        return;
+      }
+      if (!state?.hasMore && endRef.current) {
+        endRef.current.focus({ preventScroll: true });
+        return;
+      }
       focusTopRef?.current?.focus({ preventScroll: true });
+    };
+    if (!onAncestor) {
+      moveFocus();
       return;
     }
-    const newIndex = items.findIndex(
-      (item) => !pending.prevIds.has(getIdRef.current(item)),
-    );
-    if (newIndex >= 0 && items[newIndex] !== undefined) {
-      const newId = getIdRef.current(items[newIndex]);
-      if (onFocusItemRef.current) onFocusItemRef.current(newId, newIndex);
-      return;
-    }
-    if (!state?.hasMore && endRef.current) {
-      endRef.current.focus({ preventScroll: true });
-      return;
-    }
-    focusTopRef?.current?.focus({ preventScroll: true });
+    // A dialog takes the lost focus again in the next frame. Move after that.
+    requestAnimationFrame(() => {
+      if (
+        resetKeyRef.current === resetKey &&
+        document.activeElement === activeElement
+      )
+        moveFocus();
+    });
   }, [
     currentStore.error,
     currentStore.loadingMore,

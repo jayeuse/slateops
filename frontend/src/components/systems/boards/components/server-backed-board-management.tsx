@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
@@ -10,6 +10,19 @@ import type { WorkspaceRegion } from "@/lib/date-time";
 import { reportDone } from "@/lib/feedback";
 import type { WorkspaceInvalidation } from "../../shared/adapters/invalidation-events";
 import { useInvalidationRefresh } from "../../shared/adapters/use-invalidation-refresh";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import {
+  DEFAULT_OVERLAP,
+  PANEL_PAGE_SIZE,
+  isAccessLossStatus,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
+import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  readStamp,
+  recordListDenial,
+} from "../../openview/adapters/openview-queries";
+import { boardsKeys } from "../adapters/boards-queries";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -35,7 +48,6 @@ import {
   previewBoardFilePurge,
   purgeBoardFile,
   type BoardUnlinkedFile,
-  type BoardUnlinkedFilePage,
 } from "../adapters/board-files-api";
 import { getMyBoardAccess } from "../adapters/board-tools-api";
 import {
@@ -125,15 +137,10 @@ function SettingsInstance(props: Props) {
   >(null);
   const previewRequest = useRef<number | null>(null);
   const [fileStatus, setFileStatus] = useState<"exclude" | "only">("exclude");
-  const [fileOffset, setFileOffset] = useState(0);
-  const [fileRefresh, setFileRefresh] = useState(0);
-  const [filePage, setFilePage] = useState<{
-    key: string;
-    page: BoardUnlinkedFilePage;
-  } | null>(null);
-  const [fileLoading, setFileLoading] = useState(false);
-  const [fileFailure, setFileError] = useErrorText();
-  const fileError = fileFailure?.message ?? null;
+  const [fileDenied, setFileDenied] = useState<ApiError | null>(null);
+  const fileHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const [fileScrollElement, setFileScrollElement] =
+    useState<HTMLElement | null>(null);
   const [purgePreviewLoading, setPurgePreviewLoading] = useState(false);
   const [purgeReviewAgain, setPurgeReviewAgain] = useState(false);
   const [purgeConfirmationName, setPurgeConfirmationName] = useState("");
@@ -364,8 +371,13 @@ function SettingsInstance(props: Props) {
   };
   const dirty = board !== null && boardUpdateForDraft(board, draft) !== null;
 
+  const suspended = useWorkspaceInteractionSuspended();
   const filesEnabled =
-    open && props.isAdmin && board?.status === "active" && access === "ready";
+    open &&
+    props.tab === "details" &&
+    props.isAdmin &&
+    board?.status === "active" &&
+    access === "ready";
   const acceptsFileInvalidation = useCallback(
     (event: WorkspaceInvalidation) =>
       event.type === "invalidate" &&
@@ -377,50 +389,148 @@ function SettingsInstance(props: Props) {
     filesEnabled ? (board?.id ?? null) : null,
     acceptsFileInvalidation,
   );
-  const filesKey = `${board?.id}:${fileStatus}:${fileOffset}:${fileRefresh}:${fileLiveKey}`;
+  const fileResetKey = JSON.stringify([boardId, fileStatus]);
+  const unlinkedQuery = useQuery({
+    queryKey: boardsKeys.unlinkedFiles(boardId, fileStatus),
+    queryFn: ({ signal }) =>
+      listUnlinkedBoardFiles(
+        boardId,
+        { deleted: fileStatus, limit: PANEL_PAGE_SIZE, offset: 0 },
+        signal,
+      ),
+    enabled: filesEnabled && !suspended && fileDenied === null,
+    staleTime: 0,
+  });
+  const fileFirstPage = useMemo<InfinitePage<BoardUnlinkedFile> | null>(() => {
+    if (!unlinkedQuery.data) return null;
+    const p = unlinkedQuery.data.pagination;
+    return {
+      items: unlinkedQuery.data.items,
+      hasMore: p.hasMore,
+      nextOffset: p.offset + p.count,
+      total: p.total,
+      totalIsCapped: p.totalIsCapped,
+    };
+  }, [unlinkedQuery.data]);
+  const loadUnlinkedPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<BoardUnlinkedFile>> => {
+      const next = await listUnlinkedBoardFiles(
+        boardId,
+        { deleted: fileStatus, limit: PANEL_PAGE_SIZE, offset },
+        signal,
+      );
+      const p = next.pagination;
+      return {
+        items: next.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [boardId, fileStatus],
+  );
+  const refreshUnlinked = useCallback(async () => {
+    const result = await unlinkedQuery.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [unlinkedQuery]);
+  const unlinkedAccessLost = useCallback(
+    (error: ApiError) => {
+      setFileDenied(error);
+      recordListDenial(
+        client,
+        [
+          error.status === 404
+            ? boardsKeys.unlinkedFiles(boardId, fileStatus)
+            : boardsKeys.unlinkedFilesAll,
+        ],
+        error,
+      );
+      handleDenied(error);
+    },
+    [boardId, client, fileStatus, handleDenied],
+  );
+  const fileList = useInfiniteList<BoardUnlinkedFile>({
+    resetKey: fileResetKey,
+    firstPage: fileFirstPage,
+    firstPageError: unlinkedQuery.error ?? fileDenied,
+    readAt: readStamp(unlinkedQuery),
+    getId: (file) => file.id,
+    loadPage: loadUnlinkedPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "Unattached files could not be loaded.",
+    onRefresh: refreshUnlinked,
+    onAccessLost: unlinkedAccessLost,
+    scrollElement: fileScrollElement,
+    enabled: filesEnabled && !suspended && fileDenied === null,
+    onFocusItem: (_id, index) =>
+      fileScrollElement
+        ?.querySelectorAll<HTMLElement>("[data-unattached-file]")
+        [index]?.focus(),
+    focusTopRef: fileHeadingRef,
+  });
+  const unlinkedNotifyRef = useRef(fileList.notifyUpdate);
+  const lastFileLiveKeyRef = useRef(fileLiveKey);
   useEffect(() => {
-    if (!purgeFile || filePage?.key !== filesKey) return;
-    const current = filePage.page.items.find(
-      (file) => file.id === purgeFile.id,
-    );
+    unlinkedNotifyRef.current = fileList.notifyUpdate;
+  });
+  useEffect(() => {
+    if (lastFileLiveKeyRef.current === fileLiveKey) return;
+    lastFileLiveKeyRef.current = fileLiveKey;
+    void unlinkedNotifyRef.current({ ownable: true });
+  }, [fileLiveKey]);
+  useEffect(() => {
+    setFileDenied(null);
+  }, [boardId]);
+  useEffect(() => {
+    if (!purgeFile || !fileFirstPage || unlinkedQuery.isFetching) return;
+    const current = fileList.items.find((file) => file.id === purgeFile.id);
     if (!current || JSON.stringify(current) !== JSON.stringify(purgeFile))
       clearPurgeReview();
-  }, [filePage, filesKey, purgeFile, clearPurgeReview]);
-  useEffect(() => {
-    if (!filesEnabled || !board || deniedRef.current) {
-      setFilePage(null);
-      setFileLoading(false);
-      setFileError(null);
-      return;
-    }
-    const controller = new AbortController();
-    let current = true;
-    setFileLoading(true);
-    setFileError(null);
-    void listUnlinkedBoardFiles(
-      board.id,
-      { deleted: fileStatus, offset: fileOffset },
-      controller.signal,
-    )
-      .then((page) => {
-        if (current && !deniedRef.current) setFilePage({ key: filesKey, page });
-      })
-      .catch((failure: unknown) => {
-        if (!current || controller.signal.aborted) return;
-        if (handleDenied(failure)) {
-          setFilePage(null);
-          return;
-        }
-        setFileError("Unattached files could not be loaded.", failure);
-      })
-      .finally(() => {
-        if (current) setFileLoading(false);
-      });
-    return () => {
-      current = false;
-      controller.abort();
-    };
-  }, [filesEnabled, board?.id, fileStatus, fileOffset, filesKey, handleDenied]);
+  }, [
+    clearPurgeReview,
+    fileFirstPage,
+    fileList.items,
+    purgeFile,
+    unlinkedQuery.isFetching,
+  ]);
+  const activeFileError =
+    fileDenied ?? fileList.accessLost ?? unlinkedQuery.error;
+  const fileInitialError =
+    fileDenied !== null ||
+    fileList.accessLost !== null ||
+    (!fileFirstPage && unlinkedQuery.isError);
+  const fileError = fileInitialError
+    ? "Unattached files could not be loaded."
+    : null;
+  const fileErrorReference = fileInitialError
+    ? apiErrorReference(activeFileError)
+    : undefined;
+  const fileLoading =
+    filesEnabled &&
+    fileDenied === null &&
+    !fileFirstPage &&
+    unlinkedQuery.isPending;
+  const fileReadPending =
+    unlinkedQuery.isFetching || fileList.loadingMore || fileDenied !== null;
+  const fileCannotAct =
+    !fileFirstPage ||
+    fileReadPending ||
+    fileError !== null ||
+    fileList.accessLost !== null ||
+    (activeFileError instanceof ApiError &&
+      isAccessLossStatus(activeFileError.status));
+  const retryUnlinked = () => {
+    setFileDenied(null);
+    void unlinkedQuery.refetch({ cancelRefetch: false });
+  };
 
   /** True when the request is still the newest and the board is still ours. */
   function stillCurrent(request: number): boolean {
@@ -444,15 +554,17 @@ function SettingsInstance(props: Props) {
     )
       return;
     const request = ++actionRequest.current;
+    const startedKey = fileResetKey;
     pendingRef.current = true;
     setPending(true);
     setError(null);
     clearPurgeReview();
+    const endOwn = fileList.beginOwnChange();
     try {
       await archiveUnlinkedBoardFile(board.id, file.id);
       if (!stillCurrent(request)) return;
+      fileList.removeItem(file.id, startedKey);
       setNotice("File archived.");
-      setFileRefresh((value) => value + 1);
     } catch (failure) {
       if (stillCurrent(request) && !handleDenied(failure))
         setError(
@@ -463,6 +575,7 @@ function SettingsInstance(props: Props) {
           failure,
         );
     } finally {
+      endOwn();
       pendingRef.current = false;
       if (mountedRef.current) setPending(false);
     }
@@ -530,10 +643,8 @@ function SettingsInstance(props: Props) {
 
   async function confirmFilePurge() {
     if (
-      fileLoading ||
-      fileError !== null ||
-      filePage?.key !== filesKey ||
-      !filesEnabled ||
+      fileCannotAct ||
+      filesEnabled === false ||
       deniedRef.current ||
       !board ||
       !purgeFile ||
@@ -556,18 +667,20 @@ function SettingsInstance(props: Props) {
     )
       return;
     const request = ++actionRequest.current;
+    const startedKey = fileResetKey;
     pendingRef.current = true;
     setPending(true);
     setError(null);
+    const endOwn = fileList.beginOwnChange();
     try {
-      await purgeBoardFile(board.id, purgeFile.id, {
+      const purged = await purgeBoardFile(board.id, purgeFile.id, {
         token: purgePreview.token,
         confirmationName: purgeConfirmationName,
         password: purgePassword,
       });
       if (!stillCurrent(request)) return;
+      fileList.patchItem(purgeFile.id, () => purged, startedKey);
       clearPurgeReview();
-      setFileRefresh((value) => value + 1);
       // The sheet stays open, so the result shows in it, not in a toast.
       setNotice("File deleted forever.");
     } catch (failure) {
@@ -589,6 +702,7 @@ function SettingsInstance(props: Props) {
       setPurgePreview(null);
       setPurgeConfirmationName("");
     } finally {
+      endOwn();
       pendingRef.current = false;
       setPurgePassword("");
       if (mountedRef.current) setPending(false);
@@ -1027,25 +1141,21 @@ function SettingsInstance(props: Props) {
                       status={fileStatus}
                       onStatusChange={(next) => {
                         setFileStatus(next);
-                        setFileOffset(0);
                         clearPurgeReview();
                       }}
                       loading={fileLoading}
                       error={fileError}
-                      errorReference={fileFailure?.reference}
-                      onRetry={() => setFileRefresh((value) => value + 1)}
-                      page={filePage?.page ?? null}
-                      stale={filePage?.key !== filesKey}
+                      errorReference={fileErrorReference}
+                      onRetry={retryUnlinked}
+                      list={fileList}
+                      stale={fileReadPending}
                       pending={pending}
                       locked={pending || dirty || conflict}
                       purgeEnabled={purgeEnabled}
-                      offset={fileOffset}
                       onArchive={(file) => void archiveFile(file)}
                       onPurge={(file) => void beginFilePurge(file)}
-                      onPrevious={() =>
-                        setFileOffset((value) => Math.max(0, value - 25))
-                      }
-                      onNext={() => setFileOffset((value) => value + 25)}
+                      onScrollElement={setFileScrollElement}
+                      headingRef={fileHeadingRef}
                     />
                   ) : null
                 }
@@ -1117,7 +1227,7 @@ function SettingsInstance(props: Props) {
         confirmBlocked={
           !purgeEnabled
             ? "Deleting forever is turned off for this workspace."
-            : fileLoading || filePage?.key !== filesKey
+            : !fileFirstPage || unlinkedQuery.isFetching || fileList.loadingMore
               ? "Wait for the file list to load."
               : fileError !== null
                 ? "Reload the file list first."

@@ -271,12 +271,10 @@ test("a writer links a record they can read to a card", async ({ page }) => {
     page.getByRole("dialog", { name: "Renewal terms", exact: true }),
   );
   await sheet.getByRole("tab", { name: "Linked records" }).click();
-  await sheet
-    .getByRole("combobox", { name: "Record module" })
-    .selectOption({ label: "Quotes" });
-  await sheet
-    .getByRole("combobox", { name: "Record to link" })
-    .selectOption({ label: "Q-24112" });
+  await sheet.getByRole("combobox", { name: "Module", exact: true }).click();
+  await page.getByRole("option", { name: "Quotes", exact: true }).click();
+  await sheet.getByRole("combobox", { name: "Record", exact: true }).click();
+  await page.getByRole("option", { name: "Q-24112", exact: true }).click();
   await sheet.getByRole("button", { name: "Link record" }).click();
   await expect(sheet.getByRole("link", { name: "Q-24112" })).toBeVisible();
   expect(
@@ -908,4 +906,193 @@ test("from 1280 a card's Description keeps an 8rem box while its other fields st
   expect((await description.boundingBox())!.height).toBeGreaterThanOrEqual(128);
   const item = sheet.getByRole("textbox", { name: "New checklist item" });
   expect((await item.boundingBox())!.height).toBe(32);
+});
+
+test("card Activity scrolls 35 entries, retries a failed page, freezes on live updates, and clears on access loss", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  const renewal = wireCard("Renewal terms", stageIds.doing, 1024);
+  const allEntries = Array.from({ length: 35 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index + 900).padStart(12, "0")}`,
+    created_at: new Date(
+      Date.parse("2026-10-20T12:00:00Z") - index * 60_000,
+    ).toISOString(),
+    kind: "card" as const,
+    action: "update" as const,
+    summary: `Activity entry ${String(index + 1).padStart(2, "0")}`,
+    actor_label: "ana",
+  }));
+  await installKanbanApi(page, { level: "read", cards: [renewal] });
+  const reads: string[] = [];
+  let failMore = true;
+  let statusOverride: number | null = null;
+  await page.route(
+    `**/api/boards/${boardId}/cards/${renewal.id}/activity?*`,
+    (route) => {
+      const url = new URL(route.request().url());
+      const limit = Number(url.searchParams.get("limit"));
+      const offset = Number(url.searchParams.get("offset"));
+      reads.push(`${offset}:${limit}`);
+      if (statusOverride !== null) {
+        return route.fulfill({
+          status: statusOverride,
+          json: { detail: "Unavailable" },
+        });
+      }
+      if (offset > 0 && failMore) {
+        failMore = false;
+        return route.fulfill({
+          status: 503,
+          json: { detail: "Transient error" },
+        });
+      }
+      const items = allEntries.slice(offset, offset + limit);
+      return route.fulfill({
+        json: {
+          items,
+          pagination: {
+            limit,
+            offset,
+            count: items.length,
+            total: allEntries.length,
+            has_more: offset + items.length < allEntries.length,
+            total_is_capped: false,
+          },
+        },
+      });
+    },
+  );
+
+  await page.goto(kanbanHref(`card=${renewal.id}`));
+  const sheet = await openedSheet(
+    page.getByRole("dialog", { name: "Renewal terms", exact: true }),
+  );
+  await sheet.getByRole("tab", { name: "Activity", exact: true }).click();
+  const list = sheet.getByRole("list", { name: "Card activity", exact: true });
+  await expect(list.getByRole("listitem")).toHaveCount(20);
+  expect(reads[0]).toBe("0:20");
+  await expect(sheet.getByText("35 entries", { exact: true })).toBeVisible();
+  await expect(
+    sheet.getByRole("button", { name: "Show more activity" }),
+  ).toHaveCount(0);
+
+  const panel = sheet.getByRole("tabpanel");
+  await panel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(
+    sheet.getByText("More activity could not be loaded.", { exact: true }),
+  ).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(20);
+  await sheet.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(35);
+  await expect(sheet.getByText("End of list", { exact: true })).toBeVisible();
+  // The new row has the focus, and the panel that scrolls offers the way back.
+  await expect(list.getByRole("listitem").nth(20)).toBeFocused();
+  await panel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await sheet.getByRole("button", { name: "Back to top", exact: true }).click();
+  await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0);
+
+  const beforeLive = reads.length;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "board_cards",
+    board_id: boardId,
+  });
+  await expect(
+    sheet.getByText("New updates available", { exact: true }),
+  ).toBeVisible();
+  expect(reads.slice(beforeLive)).toEqual(["0:20"]);
+  await sheet.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(20);
+
+  // Refusal on page 2 clears all loaded entries and keeps them cleared on revisit.
+  statusOverride = 403;
+  await panel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(list).toHaveCount(0);
+  await expect(sheet.getByText("Activity entry 01")).toHaveCount(0);
+  await sheet.getByRole("tab", { name: "Details", exact: true }).click();
+  await sheet.getByRole("tab", { name: "Activity", exact: true }).click();
+  await expect(sheet.getByText("Activity entry 01")).toHaveCount(0);
+  await expect(
+    sheet.getByText("The activity could not be loaded.", { exact: true }),
+  ).toBeVisible();
+});
+
+test("card Activity refusal on a cold second card hides cached entries from the first card on revisit", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const cardA = wireCard("Card Alpha", stageIds.doing, 1024);
+  const cardB = wireCard("Card Beta", stageIds.doing, 2048);
+  await installKanbanApi(page, { level: "read", cards: [cardA, cardB] });
+  let holdA = false;
+  let releaseA = () => {};
+  await page.route(
+    `**/api/boards/${boardId}/cards/${cardA.id}/activity?*`,
+    async (route) => {
+      if (holdA) await new Promise<void>((r) => (releaseA = r));
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: "00000000-0000-4000-8000-0000000ea111",
+              created_at: "2026-10-20T12:00:00Z",
+              kind: "card",
+              action: "update",
+              summary: "Alpha secret entry",
+              actor_label: "ana",
+            },
+          ],
+          pagination: {
+            limit: 20,
+            offset: 0,
+            count: 1,
+            total: 1,
+            has_more: false,
+            total_is_capped: false,
+          },
+        },
+      });
+    },
+  );
+  await page.route(
+    `**/api/boards/${boardId}/cards/${cardB.id}/activity?*`,
+    (route) => route.fulfill({ status: 403, json: { detail: "Forbidden" } }),
+  );
+  await page.goto(kanbanHref(`card=${cardA.id}`));
+  const sheetA = await openedSheet(
+    page.getByRole("dialog", { name: "Card Alpha", exact: true }),
+  );
+  await sheetA.getByRole("tab", { name: "Activity", exact: true }).click();
+  await expect(sheetA.getByText("Alpha secret entry")).toBeVisible();
+  await sheetA.getByRole("button", { name: "Close card" }).click();
+
+  await stage(page, "Doing")
+    .getByRole("button", { name: /^Card Beta, objective/ })
+    .click();
+  const sheetB = await openedSheet(
+    page.getByRole("dialog", { name: "Card Beta", exact: true }),
+  );
+  await sheetB.getByRole("tab", { name: "Activity", exact: true }).click();
+  await expect(
+    sheetB.getByText("The activity could not be loaded.", { exact: true }),
+  ).toBeVisible();
+  await sheetB.getByRole("button", { name: "Close card" }).click();
+
+  holdA = true;
+  await stage(page, "Doing")
+    .getByRole("button", { name: /^Card Alpha, objective/ })
+    .click();
+  const sheetA2 = await openedSheet(
+    page.getByRole("dialog", { name: "Card Alpha", exact: true }),
+  );
+  await sheetA2.getByRole("tab", { name: "Activity", exact: true }).click();
+  await expect(sheetA2.getByText("Alpha secret entry")).toHaveCount(0);
+  releaseA();
 });

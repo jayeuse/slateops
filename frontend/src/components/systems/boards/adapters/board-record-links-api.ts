@@ -66,13 +66,14 @@ function path(target: BoardRecordLinkTarget): string {
 export async function listBoardRecordLinks(
   target: BoardRecordLinkTarget,
   offset = 0,
+  signal?: AbortSignal,
 ): Promise<{ items: BoardRecordLink[]; hasMore: boolean }> {
   const requestedOffset = z.number().int().min(0).parse(offset);
   const view = target.kind === "post" ? `&view=${target.view}` : "";
   const page = await apiFetch(
     `${path(target)}?limit=20&offset=${requestedOffset}${view}`,
     pageSchema,
-    { cache: "no-store" },
+    { cache: "no-store", signal },
   );
   if (page.offset !== requestedOffset) throw apiContractError(page);
   return { items: page.items, hasMore: page.has_more };

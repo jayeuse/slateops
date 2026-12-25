@@ -102,7 +102,11 @@ export async function installBoardApi(
     if (path === "/api/boards")
       return reply(200, {
         items: [visibleBoard, otherBoard],
-        pagination: wirePagination({ limit: 25, count: 2, total: 2 }),
+        pagination: wirePagination({
+          limit: Number(url.searchParams.get("limit") ?? 25),
+          count: 2,
+          total: 2,
+        }),
       });
     if (path === `/api/boards/${boardId}/my-access`) return reply(200, access);
     if (path === `/api/boards/${boardId}/events/occurrences`)
@@ -130,13 +134,21 @@ export async function installBoardApi(
     if (path === `/api/boards/${boardId}/posts`)
       return reply(200, {
         items: [],
-        pagination: wirePagination({ limit: 25, count: 0, total: 0 }),
+        pagination: wirePagination({
+          limit: Number(url.searchParams.get("limit") ?? 25),
+          count: 0,
+          total: 0,
+        }),
         board_revision: 1,
       });
     if (path === `/api/boards/${boardId}/files`)
       return reply(200, {
         items: [],
-        pagination: wirePagination({ limit: 25, count: 0, total: 0 }),
+        pagination: wirePagination({
+          limit: Number(url.searchParams.get("limit") ?? 20),
+          count: 0,
+          total: 0,
+        }),
       });
     if (path === `/api/boards/${boardId}`)
       return isAllowed()
@@ -312,7 +324,11 @@ export async function installBoardDirectory(
       return route.fulfill({
         json: { ...listPage([], 100), board_revision: 1 },
       });
-    if (rest === "/post-authors" || rest === "/files")
+    if (rest === "/files")
+      return route.fulfill({
+        json: listPage([], Number(url.searchParams.get("limit") ?? 20)),
+      });
+    if (rest === "/post-authors")
       return route.fulfill({ json: listPage([], 25) });
     return route.fallback();
   });
@@ -362,7 +378,7 @@ export async function installPublishedPost(page: Page) {
           items:
             url.searchParams.get("view") === "published" ? [publishedPost] : [],
           pagination: wirePagination({
-            limit: 25,
+            limit: Number(url.searchParams.get("limit") ?? 25),
             count: url.searchParams.get("view") === "published" ? 1 : 0,
             total: url.searchParams.get("view") === "published" ? 1 : 0,
           }),
@@ -372,7 +388,9 @@ export async function installPublishedPost(page: Page) {
     if (url.pathname === `${prefix}/${publishedPostId}`)
       return route.fulfill({ json: publishedPost });
     if (url.pathname === `${prefix}/${publishedPostId}/attachments`)
-      return route.fulfill({ json: noItems(25) });
+      return route.fulfill({
+        json: noItems(Number(url.searchParams.get("limit") ?? 20)),
+      });
     if (url.pathname === `${prefix}/${publishedPostId}/record-links`)
       return route.fulfill({ json: noItems(20) });
     return route.fallback();

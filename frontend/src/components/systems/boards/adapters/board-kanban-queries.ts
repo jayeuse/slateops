@@ -27,8 +27,13 @@ export const kanbanKeys = {
    * Outside the board prefix, so a card change never re-reads who can read
    * the board; the server refuses an assignee who no longer can.
    */
+  peopleAll: ["boards", "people"] as const,
+  peopleBoard: (boardId: string) => ["boards", "people", boardId] as const,
   people: (boardId: string, search: string) =>
     ["boards", "people", boardId, search] as const,
+  cardActivityAll: ["boards", "card-activity"] as const,
+  cardActivity: (boardId: string, cardId: string) =>
+    ["boards", "card-activity", boardId, cardId] as const,
 };
 
 export const kanbanStagesOptions = (boardId: string) =>

@@ -402,7 +402,7 @@ test("card activity reads the newest rows first, a page at a time", async () => 
         },
       ],
       pagination: {
-        limit: 25,
+        limit: 20,
         offset: 0,
         count: 1,
         total: 1,
@@ -418,9 +418,12 @@ test("card activity reads the newest rows first, a page at a time", async () => 
         { id: item(1).id, at: stamp, summary: "Dates changed", actor: "ana" },
       ],
       hasMore: false,
+      offset: 0,
+      total: 1,
+      totalIsCapped: false,
     });
     expect(String(mock.requests[0].input)).toBe(
-      `/api/boards/${boardId}/cards/${cardId}/activity?limit=25&offset=0&sort_order=desc`,
+      `/api/boards/${boardId}/cards/${cardId}/activity?limit=20&offset=0&sort_order=desc`,
     );
   } finally {
     mock.restore();

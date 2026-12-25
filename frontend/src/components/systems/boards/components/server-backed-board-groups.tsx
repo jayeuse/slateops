@@ -1,10 +1,33 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
+} from "@/components/systems/shared/runtime/workspace-identity";
 import { ApiError } from "@/lib/api";
+import {
+  DEFAULT_OVERLAP,
+  SEARCH_PAGE_SIZE,
+  isAccessLossStatus,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
 import { ReadError } from "@/components/ui/read-error";
 import { SearchSelect } from "@/components/ui/search-select";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import {
+  readStamp,
+  recordListDenial,
+} from "@/components/systems/openview/adapters/openview-queries";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -19,6 +42,7 @@ import {
   type BoardAccessLevel,
   type BoardGroups,
 } from "../adapters/board-management-api";
+import { boardsKeys } from "../adapters/boards-queries";
 import { BoardLevelChip } from "./board-page-header";
 import { BoardGroupsSkeleton } from "./board-loading-skeletons";
 import { apiErrorReference } from "@/lib/api-errors";
@@ -75,6 +99,8 @@ function saveError(error: unknown): { text: string; reload: boolean } {
  * and Remove, which offers Undo. Board managers see the groups; only admins
  * change them.
  */
+const getGroupChoiceId = (choice: GroupChoice) => choice.id;
+
 export function ServerBackedBoardGroups({
   boardId,
   boardActive,
@@ -87,34 +113,22 @@ export function ServerBackedBoardGroups({
   onChanged?: () => void;
 }) {
   const id = useId();
+  const client = useQueryClient();
   const actorId = useVerifiedWorkspaceUserId();
+  const suspended = useWorkspaceInteractionSuspended();
   const [reloadKey, setReloadKey] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; value: Loaded } | null>(
     null,
   );
-  const [choices, setChoices] = useState<{
-    key: string;
-    items: GroupChoice[];
-    nextOffset: number;
-    hasMore: boolean;
-  } | null>(null);
   const [groupSearch, setGroupSearch] = useState("");
-  const [groupOffset, setGroupOffset] = useState<{
-    key: string;
-    offset: number;
-  } | null>(null);
-  const [groupRetry, setGroupRetry] = useState(0);
-  const [choicesLoading, setChoicesLoading] = useState(false);
-  const [choicesFailure, setChoicesError] = useErrorText();
-  const choicesError = choicesFailure?.message ?? null;
+  const [appliedGroupSearch, setAppliedGroupSearch] = useState("");
+  const [choicesDenied, setChoicesDenied] = useState<ApiError | null>(null);
   const [selectedGroupState, setSelectedGroup] = useState<
     (GroupChoice & { scope: string }) | null
   >(null);
   const scopeKey = `${actorId}:${boardId}`;
   const selectedGroup =
     selectedGroupState?.scope === scopeKey ? selectedGroupState : null;
-  const choicesKey = JSON.stringify([scopeKey, isAdmin, groupSearch.trim()]);
-  const offset = groupOffset?.key === choicesKey ? groupOffset.offset : 0;
   const [adding, setAdding] = useState<{
     groupId: string;
     level: BoardAccessLevel;
@@ -130,6 +144,112 @@ export function ServerBackedBoardGroups({
   const levelRefs = useRef(new Map<string, HTMLSelectElement>());
   const key = `${boardId}:${reloadKey}`;
   const addId = `${id}-group`;
+
+  useEffect(() => {
+    const trimmed = groupSearch.trim();
+    const timer = setTimeout(
+      () => setAppliedGroupSearch(trimmed),
+      trimmed ? 200 : 0,
+    );
+    return () => clearTimeout(timer);
+  }, [groupSearch]);
+
+  const choicesQuery = useQuery({
+    queryKey: boardsKeys.groupChoices(appliedGroupSearch),
+    queryFn: async ({ signal }) => {
+      const page = await listAccessGroups({
+        limit: SEARCH_PAGE_SIZE,
+        offset: 0,
+        search: appliedGroupSearch || undefined,
+        sort_by: "name",
+        sort_order: "asc",
+        signal,
+      });
+      return {
+        items: page.items
+          .filter((group) => !group.is_deleted)
+          .map((group) => ({ id: group.id, name: group.name })),
+        hasMore: page.pagination.has_more,
+        nextOffset: page.pagination.offset + page.pagination.count,
+        total: page.pagination.total,
+        totalIsCapped: page.pagination.total_is_capped,
+      };
+    },
+    enabled: isAdmin && !suspended && choicesDenied === null,
+    staleTime: 0,
+  });
+
+  const choicesFirstPage = useMemo<InfinitePage<GroupChoice> | null>(
+    () => choicesQuery.data ?? null,
+    [choicesQuery.data],
+  );
+
+  const loadMoreChoices = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<GroupChoice>> => {
+      const page = await listAccessGroups({
+        limit: SEARCH_PAGE_SIZE,
+        offset,
+        search: appliedGroupSearch || undefined,
+        sort_by: "name",
+        sort_order: "asc",
+        signal,
+      });
+      return {
+        items: page.items
+          .filter((group) => !group.is_deleted)
+          .map((group) => ({ id: group.id, name: group.name })),
+        hasMore: page.pagination.has_more,
+        nextOffset: page.pagination.offset + page.pagination.count,
+        total: page.pagination.total,
+        totalIsCapped: page.pagination.total_is_capped,
+      };
+    },
+    [appliedGroupSearch],
+  );
+
+  const refreshChoices = useCallback(async () => {
+    const response = await choicesQuery.refetch({ cancelRefetch: false });
+    if (response.isError) throw response.error;
+  }, [choicesQuery]);
+
+  const handleChoicesAccessLost = useCallback(
+    (error: ApiError) => {
+      setChoicesDenied(error);
+      setSelectedGroup(null);
+      setAdding({ groupId: "", level: "read" });
+      recordListDenial(
+        client,
+        [
+          error.status === 404
+            ? boardsKeys.groupChoices(appliedGroupSearch)
+            : boardsKeys.groupChoicesAll,
+        ],
+        error,
+      );
+    },
+    [appliedGroupSearch, client],
+  );
+
+  const choicesList = useInfiniteList<GroupChoice>({
+    resetKey: JSON.stringify([scopeKey, isAdmin, appliedGroupSearch]),
+    firstPage: choicesFirstPage,
+    firstPageError: choicesQuery.error ?? choicesDenied,
+    readAt: readStamp(choicesQuery),
+    getId: getGroupChoiceId,
+    loadPage: loadMoreChoices,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "Group choices could not be loaded. Try again.",
+    onRefresh: refreshChoices,
+    onAccessLost: handleChoicesAccessLost,
+    enabled: isAdmin && !suspended && choicesDenied === null,
+  });
 
   useEffect(() => {
     let current = true;
@@ -155,68 +275,23 @@ export function ServerBackedBoardGroups({
     };
   }, [boardId, key]);
 
-  useEffect(() => {
-    if (!isAdmin) return;
-    const controller = new AbortController();
-    setChoicesLoading(true);
-    setChoicesError(null);
-    const timer = setTimeout(
-      () => {
-        void listAccessGroups({
-          limit: 25,
-          offset,
-          search: groupSearch.trim() || undefined,
-          sort_by: "name",
-          sort_order: "asc",
-          signal: controller.signal,
-        })
-          .then((page) => {
-            if (controller.signal.aborted) return;
-            const items = page.items
-              .filter((group) => !group.is_deleted)
-              .map((group) => ({ id: group.id, name: group.name }));
-            setChoices((current) => ({
-              key: choicesKey,
-              items:
-                offset > 0 && current?.key === choicesKey
-                  ? [
-                      ...new Map(
-                        [...current.items, ...items].map((item) => [
-                          item.id,
-                          item,
-                        ]),
-                      ).values(),
-                    ]
-                  : items,
-              nextOffset: page.pagination.offset + page.pagination.count,
-              hasMore: page.pagination.has_more,
-            }));
-            setChoicesLoading(false);
-          })
-          .catch((failure: unknown) => {
-            if (controller.signal.aborted) return;
-            if (
-              failure instanceof ApiError &&
-              [401, 403, 404].includes(failure.status)
-            ) {
-              setChoices(null);
-              setSelectedGroup(null);
-              setAdding({ groupId: "", level: "read" });
-            }
-            setChoicesError(
-              "Group choices could not be loaded. Try again.",
-              failure,
-            );
-            setChoicesLoading(false);
-          });
-      },
-      groupSearch ? 200 : 0,
-    );
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [choicesKey, groupSearch, groupRetry, isAdmin, offset, setChoicesError]);
+  const activeChoicesError =
+    choicesDenied ?? choicesList.accessLost ?? choicesQuery.error;
+  const choicesRefused =
+    choicesDenied !== null ||
+    choicesList.accessLost !== null ||
+    (activeChoicesError instanceof ApiError &&
+      isAccessLossStatus(activeChoicesError.status));
+  const choicesError =
+    choicesRefused ||
+    (!choicesFirstPage && choicesQuery.isError) ||
+    choicesList.error
+      ? "Group choices could not be loaded. Try again."
+      : null;
+  const choicesReference =
+    choicesRefused || (!choicesFirstPage && choicesQuery.isError)
+      ? apiErrorReference(activeChoicesError)
+      : (choicesList.error?.reference ?? undefined);
 
   const state: Loaded =
     loaded?.key === key ? loaded.value : { status: "loading" };
@@ -243,8 +318,7 @@ export function ServerBackedBoardGroups({
   }, [focusTarget, entries, addId]);
 
   const editable = isAdmin && boardActive && saved !== null;
-  const currentChoices = choices?.key === choicesKey ? choices : null;
-  const available = (currentChoices?.items ?? []).filter(
+  const available = (choicesRefused ? [] : choicesList.items).filter(
     (choice) => !entries.some((entry) => entry.groupId === choice.id),
   );
 
@@ -528,19 +602,27 @@ export function ServerBackedBoardGroups({
                   onSearchChange={(value) =>
                     setGroupSearch(value.slice(0, 100))
                   }
-                  loading={choicesLoading && offset === 0}
-                  loadingMore={choicesLoading && offset > 0}
+                  loading={
+                    !choicesRefused &&
+                    !choicesFirstPage &&
+                    choicesQuery.isPending
+                  }
+                  loadingMore={choicesList.loadingMore}
                   error={choicesError ?? undefined}
-                  reference={choicesFailure?.reference}
-                  onRetry={() => setGroupRetry((value) => value + 1)}
-                  hasMore={currentChoices?.hasMore}
-                  onLoadMore={() => {
-                    if (currentChoices?.hasMore && !choicesLoading)
-                      setGroupOffset({
-                        key: choicesKey,
-                        offset: currentChoices.nextOffset,
-                      });
+                  reference={choicesReference}
+                  onRetry={() => {
+                    if (
+                      choicesRefused ||
+                      (!choicesFirstPage && choicesQuery.isError)
+                    ) {
+                      setChoicesDenied(null);
+                      void choicesQuery.refetch({ cancelRefetch: false });
+                    } else {
+                      void choicesList.retry();
+                    }
                   }}
+                  hasMore={choicesRefused ? false : choicesList.hasMore}
+                  onLoadMore={() => void choicesList.loadMore()}
                   onValueChange={(value) => {
                     const choice =
                       available.find((item) => item.id === value) ??

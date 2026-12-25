@@ -100,7 +100,7 @@ The top bar is on every page. From left to right, it shows the page name, then t
 
 To search fast, press Ctrl+K (Windows) or Command+K (Mac). This works when **Use shortcuts** is on. In OpenComms, the same keys switch conversations.
 
-The Search page, **Notifications**, **Files**, **Import & export**, **Sandbox** versions, the lists in **Access**, and **Sign-in history** show the first items and load more as you scroll. You can also select **Load more**. The foot of the list shows the total, and **Back to top** takes you to the first item.
+The Search page, **Notifications**, **Files**, **Import & export**, **Sandbox** versions, the lists in **Access** and **Boards**, OpenComms search, and **Sign-in history** show the first items and load more as you scroll. You can also select **Load more**. The foot of the list shows the total, and **Back to top** takes you to the first item.
 
 ### 1.5 Account settings and Preferences
 
@@ -531,7 +531,7 @@ What you can do on a board depends on your access level on that board.
 
 Long messages in the lead and recent posts show **Read all** to expand the rest. A pinned post stays at the top and shows **Pinned**. Important posts show **Important**. Small icons mark posts with a file or a picture. Every post has one **More post actions** (`...`) button in the same spot, whether open or closed. A right-click on the post opens the same menu.
 
-To find a post, type in **Search posts**. Results match the title, the message, and the author's name, with matched words highlighted and a result count. Select **Load more posts** when more posts are available.
+To find a post, type in **Search posts**. Results match the title, the message, and the author's name, with matched words highlighted and a result count. More posts load as you scroll. You can also select **Load more**.
 
 If you can only read the board, you see the published posts. With **Write**, you also see **Scheduled** and **Drafts**. With **Manage**, you also see **Archived**. Those tabs show headline rows only.
 

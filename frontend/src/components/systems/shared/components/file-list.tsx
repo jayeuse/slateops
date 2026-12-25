@@ -35,7 +35,8 @@ export function FileList<T extends FileListItem>({
       {items.map((file) => (
         <li
           key={file.id}
-          className="border-border bg-popover rounded-concentric flex min-w-0 flex-wrap items-center justify-between gap-2 border px-3 py-2 shadow-xs [--r-inset:20px] [--r-parent:var(--radius-container)]"
+          tabIndex={-1}
+          className="focus-visible:ring-ring border-border bg-popover rounded-concentric flex min-w-0 flex-wrap items-center justify-between gap-2 border px-3 py-2 shadow-xs outline-none [--r-inset:20px] [--r-parent:var(--radius-container)] focus-visible:ring-2"
         >
           <span className="min-w-0 text-sm break-words">
             {file.filename}{" "}
