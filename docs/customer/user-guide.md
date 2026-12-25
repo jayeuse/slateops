@@ -295,6 +295,10 @@ The record panel has these tabs:
 | **History** | Who changed the record, and when. Only people with the right access see this tab. |
 | **Sheets** | Sheets on this record, and **Appears in**: rows of other sheets that link to this record. |
 
+Long lists in these tabs load more as you scroll. You can also select **Load more**. If somebody else changes a list while you read further down, **New updates available** shows. Select **Refresh** to go to the newest entries.
+
+When you link records, **Select all loaded linked records** selects only the records that the list shows. You can link at most 50 records at a time.
+
 To move to the next or previous record, select **Next record** or **Previous record**. To close the panel, select **Close**.
 
 To give a colleague a link to the record, select **More record actions**, then **Copy link**. (unverified: the place of **Copy link** in the record panel.)
