@@ -194,7 +194,11 @@ function compareDecimalStrings(left: string, right: string): number {
   return af === bf ? 0 : (af < bf ? -1 : 1) * order;
 }
 
-function validBound(type: string, bound: string | number | boolean): boolean {
+/** Whether the server takes this value as one end of a range. */
+export function validBound(
+  type: string,
+  bound: string | number | boolean,
+): boolean {
   if (DATE_TYPES.has(type))
     return typeof bound === "string" && z.iso.date().safeParse(bound).success;
   if (type === "int")
@@ -211,7 +215,7 @@ function validBound(type: string, bound: string | number | boolean): boolean {
   return false;
 }
 
-function compareBounds(
+export function compareBounds(
   type: string,
   min: string | number | boolean,
   max: string | number | boolean,

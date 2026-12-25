@@ -7,6 +7,7 @@ import {
   filterInputValue,
   filterValueForType,
   hasUnsafeIntegerFilter,
+  isFilterApplied,
   isFilterReady,
   operatorChoices,
   operatorLabel,
@@ -187,6 +188,90 @@ test("user fields offer the membership (in) operator", () => {
   expect(operatorChoices("user")).toContain("in");
 });
 
+test("date and number condition labels use plain words for each field type", () => {
+  for (const type of ["date", "datetime"] as const) {
+    expect(
+      (["lt", "lte", "gt", "gte"] as const).map((operator) =>
+        operatorLabel(operator, type),
+      ),
+      type,
+    ).toEqual(["before", "on or before", "after", "on or after"]);
+    expect(operatorChoices(type)).toContain("relative_date");
+    expect(operatorChoices(type)).toContain("between");
+  }
+  for (const type of ["number", "decimal", "int"] as const) {
+    expect(
+      (["lt", "lte", "gt", "gte"] as const).map((operator) =>
+        operatorLabel(operator, type),
+      ),
+      type,
+    ).toEqual(["less than", "at most", "greater than", "at least"]);
+    expect(operatorChoices(type)).toContain("between");
+  }
+});
+
+test("every field type keeps all existing conditions in operatorChoices", () => {
+  for (const type of ["text", "long_text", "email", "url"] as const) {
+    expect(operatorChoices(type), type).toEqual([
+      "eq",
+      "neq",
+      "blank",
+      "not_blank",
+      "contains",
+      "prefix",
+      "suffix",
+    ]);
+  }
+  expect(operatorChoices("select")).toEqual([
+    "eq",
+    "neq",
+    "blank",
+    "not_blank",
+    "contains",
+    "in",
+  ]);
+  expect(operatorChoices("user")).toEqual([
+    "eq",
+    "neq",
+    "blank",
+    "not_blank",
+    "in",
+  ]);
+  for (const type of ["number", "decimal", "int"] as const) {
+    expect(operatorChoices(type), type).toEqual([
+      "eq",
+      "neq",
+      "blank",
+      "not_blank",
+      "lt",
+      "lte",
+      "gt",
+      "gte",
+      "between",
+    ]);
+  }
+  for (const type of ["date", "datetime"] as const) {
+    expect(operatorChoices(type), type).toEqual([
+      "eq",
+      "neq",
+      "blank",
+      "not_blank",
+      "lt",
+      "lte",
+      "gt",
+      "gte",
+      "relative_date",
+      "between",
+    ]);
+  }
+  expect(operatorChoices("boolean")).toEqual([
+    "eq",
+    "neq",
+    "blank",
+    "not_blank",
+  ]);
+});
+
 test("relative_date and between validate, format, check readiness, and serialize cleanly", () => {
   const relative: Filter = {
     fieldId,
@@ -299,4 +384,35 @@ test("createStartingValues resolves user filter me to the signed-in person ID", 
     [fieldId]: meId,
   });
   expect(createStartingValues([ownerField], def, null)).toEqual({});
+});
+
+test("a range the server would refuse or that is the wrong way around is never applied", () => {
+  const range = (
+    expectedType: Filter["expectedType"],
+    min: string | number | null,
+    max: string | number | null,
+  ): Filter => ({
+    fieldId,
+    expectedType,
+    operator: "between",
+    value: { min, max },
+  });
+  for (const good of [
+    range("decimal", "0.5", null),
+    range("decimal", "-2.50", "2.5"),
+    range("number", 1, 1),
+    range("date", "2026-12-01", "2026-12-31"),
+  ])
+    expect(isFilterApplied(good), JSON.stringify(good.value)).toBe(true);
+  for (const bad of [
+    range("decimal", "1e5", null),
+    range("decimal", null, "1".repeat(39)),
+    range("decimal", `0.${"1".repeat(19)}`, null),
+    range("decimal", "10", "9.99"),
+    range("number", "1e309", null),
+    range("number", 50, 10),
+    range("date", "2026-12-31", "2026-12-01"),
+    range("date", "12026-01-01", null),
+  ])
+    expect(isFilterApplied(bad), JSON.stringify(bad.value)).toBe(false);
 });

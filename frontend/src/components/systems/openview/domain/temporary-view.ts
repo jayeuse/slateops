@@ -8,8 +8,7 @@ import type {
   OpenViewQueryDefinition,
 } from "../adapters/views-api";
 import {
-  hasUnsafeIntegerFilter,
-  isFilterReady,
+  isFilterApplied,
   normalizeFilterValues,
   type SavedDraft,
 } from "./server-view-draft";
@@ -52,9 +51,7 @@ function addressDefinition(
   const normalized = normalizeFilterValues(definition);
   return {
     ...normalized,
-    filters: normalized.filters.filter(
-      (filter) => isFilterReady(filter) && !hasUnsafeIntegerFilter(filter),
-    ),
+    filters: normalized.filters.filter(isFilterApplied),
   };
 }
 

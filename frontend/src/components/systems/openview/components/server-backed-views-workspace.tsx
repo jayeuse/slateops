@@ -145,9 +145,9 @@ import {
   duplicateViewName,
   emptyDefinition,
   emptyPresentation,
+  hasInvalidRangeFilter,
   hasUnsafeIntegerFilter,
   isFilterApplied,
-  isFilterReady,
   normalizeFilterValues,
   upsertSavedView,
 } from "../domain/server-view-draft";
@@ -1035,9 +1035,11 @@ export default function ServerBackedViewsWorkspace({
   const incompleteFilters = draft.definition.filters.some(
     (filter) => !isFilterApplied(filter),
   );
-  // An unsafe number keeps its error under the field and blocks a save; an
+  // An unsafe number or a wrong range keeps its error under the field and blocks a save; an
   // unfinished row is named when a save is pressed (DR-3.5, DR-3.6).
-  const unsafeFilters = draft.definition.filters.some(hasUnsafeIntegerFilter);
+  const unsafeFilters = draft.definition.filters.some(
+    (filter) => hasUnsafeIntegerFilter(filter) || hasInvalidRangeFilter(filter),
+  );
   const generalGroupedView = Boolean(
     moduleId && groupByField && !isUuid(requestedRecord),
   );
@@ -1986,8 +1988,10 @@ export default function ServerBackedViewsWorkspace({
       };
     });
 
-  // OD14, N6: the first choice field stays pinned in the filter row even under `or`.
-  const quickField = fields.find((field) => field.type === "select");
+  // OD14, N6, N15: the first choice field stays pinned in the filter row even under `or`.
+  const quickField = fields.find(
+    (field) => openViewEffectiveFieldType(field) === "select",
+  );
   // DR-SI-1.4: "<Field> is <value>" replaces the field's applied conditions;
   // on the quick-filter field it is that strip's choice. Back removes it.
   const applyShowOnly = (field: OpenViewDataSourceField, value: string) => {
@@ -2412,7 +2416,7 @@ export default function ServerBackedViewsWorkspace({
   const refuseUnfinishedSave = () => {
     const keys = new Set(
       draft.definition.filters.flatMap((filter, index) =>
-        isFilterReady(filter) ? [] : [filterRowKeyFor(filter, index)],
+        isFilterApplied(filter) ? [] : [filterRowKeyFor(filter, index)],
       ),
     );
     if (keys.size === 0) return false;

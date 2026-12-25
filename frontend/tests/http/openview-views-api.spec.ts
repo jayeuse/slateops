@@ -1857,6 +1857,7 @@ test("membership View filters select choices by label and submit stable IDs", as
   const api = await installViewsApi(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
   const filtersRegion = await addFilterForField(page, statusFieldId);
+  await filtersRegion.getByRole("button", { name: "More options" }).click();
   const operator = filtersRegion.getByRole("combobox", {
     name: "Condition",
   });
@@ -1924,6 +1925,7 @@ test("UF-C3.3: switching scalar and membership View filters clears incompatible 
   const api = await installViewsApi(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
   const filtersRegion = await addFilterForField(page, statusFieldId);
+  await filtersRegion.getByRole("button", { name: "More options" }).click();
   const operator = filtersRegion.getByRole("combobox", {
     name: "Condition",
   });
@@ -2035,14 +2037,17 @@ test("UF-C3.1 UF-C3.3: clearing a number View filter stays blank instead of quer
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
   const filtersRegion = await addFilterForField(page, numberFieldId);
 
-  const value = filtersRegion.getByLabel("Value");
+  const value = filtersRegion.getByLabel("At least");
   await value.fill("12.5");
   await expect
     .poll(() =>
       api.recordQueryRequests.some(({ definition }) =>
         definition.filters.some(
           (filter) =>
-            filter.field_id === numberFieldId && filter.value === 12.5,
+            filter.field_id === numberFieldId &&
+            filter.operator === "between" &&
+            JSON.stringify(filter.value) ===
+              JSON.stringify({ min: 12.5, max: null }),
         ),
       ),
     )
@@ -2062,7 +2067,11 @@ test("UF-C3.1 UF-C3.3: clearing a number View filter stays blank instead of quer
       .slice(requestCountBeforeClear)
       .some(({ definition }) =>
         definition.filters.some(
-          (filter) => filter.field_id === numberFieldId && filter.value === 0,
+          (filter) =>
+            filter.field_id === numberFieldId &&
+            (filter.value === 0 ||
+              JSON.stringify(filter.value) ===
+                JSON.stringify({ min: 0, max: null })),
         ),
       ),
   ).toBe(false);
@@ -2075,7 +2084,7 @@ test("unsafe integer View filters fail locally without sending a rounded value",
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
   const filtersRegion = await addFilterForField(page, integerFieldId);
 
-  const valueInput = filtersRegion.getByLabel("Value");
+  const valueInput = filtersRegion.getByLabel("At least");
   for (const value of ["9007199254740993", "1.0000000000000001"]) {
     await valueInput.fill(value);
 
@@ -2178,10 +2187,10 @@ test("UF-C3.1 UF-C3.2: an added filter row applies only when complete; the list,
   expect(countRequests).toHaveLength(countReadsBefore);
 
   await filtersRegion
-    .getByRole("textbox", { name: "Value", exact: true })
+    .getByRole("textbox", { name: "Contains", exact: true })
     .fill("pump");
   await expect(
-    bar.getByRole("button", { name: "Equipment name: is pump" }),
+    bar.getByRole("button", { name: "Equipment name: contains pump" }),
   ).toBeVisible();
   await expect(
     filtersRegion.getByText("Not applied yet: choose a value."),
@@ -2191,7 +2200,9 @@ test("UF-C3.1 UF-C3.2: an added filter row applies only when complete; the list,
       api.recordQueryRequests.some(({ definition }) =>
         definition.filters.some(
           (filter) =>
-            filter.field_id === nameFieldId && filter.value === "pump",
+            filter.field_id === nameFieldId &&
+            filter.operator === "contains" &&
+            filter.value === "pump",
         ),
       ),
     )
@@ -2240,7 +2251,7 @@ test("UF-C3.4: an unsafe number keeps its error under the field and the list kee
   const filtersRegion = await addFilterForField(page, integerFieldId);
   const recordReadsBefore = api.recordQueryRequests.length;
 
-  await filtersRegion.getByLabel("Value").fill("9007199254740993");
+  await filtersRegion.getByLabel("At least").fill("9007199254740993");
 
   await expect(
     filtersRegion.getByText(
@@ -5237,10 +5248,9 @@ test("Views show authorized labels while filters keep stable choice and eligible
   await page.keyboard.press("Escape");
 
   const bar = filterBar(page);
-  await bar.getByRole("button", { name: "Filter", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Assignee", exact: true }).click();
-  const userDialog = page.getByRole("dialog", { name: "Assignee filter" });
-  // N6-a: user fields now offer membership ("is one of" / in).
+  const userDialog = await openFilterChip(page, "Assignee");
+  // N6-a: user fields keep membership ("is one of" / in) under More options.
+  await userDialog.getByRole("button", { name: "More options" }).click();
   await expect(
     userDialog
       .getByLabel("Condition", { exact: true })
@@ -7811,7 +7821,7 @@ test("a module with 300 records shows no count in the Records tab and reads only
   expect(otherTabReads).toEqual([]);
 });
 
-test("filter row keeps Status visible under or, toggles and/or in one click, shows counts only under and, and drops empty new filters on close", async ({
+test("filter row keeps Status visible under or, switches Match inside More options, shows counts only under and, and drops empty new filters on close", async ({
   page,
 }) => {
   const api = await installViewsApi(page, { disableInitialSearch: true });
@@ -7859,26 +7869,25 @@ test("filter row keeps Status visible under or, toggles and/or in one click, sho
     bar.getByRole("button", { name: /^Filters are joined by/ }),
   ).toHaveCount(0);
 
-  // Add a second active filter: "and" appears between them; one click switches to "or".
+  // Add a second active filter: "and" stays hidden; switch Match to "or" inside More options.
   await bar.getByRole("button", { name: "Filter", exact: true }).click();
   await page
     .getByRole("menuitem", { name: "Equipment name", exact: true })
     .click();
-  await page
-    .getByRole("dialog", { name: "Equipment name filter" })
-    .getByRole("textbox", { name: "Value" })
-    .fill("pump");
+  const nameDialog = page.getByRole("dialog", {
+    name: "Equipment name filter",
+  });
+  await nameDialog.getByRole("textbox", { name: "Contains" }).fill("pump");
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(0);
+  await nameDialog.getByRole("button", { name: "More options" }).click();
+  await nameDialog.getByRole("combobox", { name: "Match" }).selectOption("or");
   await page.keyboard.press("Escape");
   const joiner = bar.getByRole("button", {
-    name: "Filters are joined by and. Change to or",
+    name: "Filters are joined by or. Change to and",
   });
-  await expect(joiner).toHaveText("and");
-  await joiner.click();
-  await expect(
-    bar.getByRole("button", {
-      name: "Filters are joined by or. Change to and",
-    }),
-  ).toHaveText("or");
+  await expect(joiner).toHaveText("or");
   // Status stays visible under "or" and hides choice counts because they would be wrong.
   await expect(activeStatus).toBeVisible();
   await activeStatus.click();
@@ -7887,6 +7896,10 @@ test("filter row keeps Status visible under or, toggles and/or in one click, sho
   await expect
     .poll(() => api.recordQueryRequests.at(-1)?.definition.logic)
     .toBe("or");
+  await joiner.click();
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(0);
 });
 
 test("module without a choice field shows no pinned choice filter", async ({
@@ -7992,6 +8005,7 @@ test("every field type condition can be chosen, saved, and reopened from its fil
   const textDialog = page.getByRole("dialog", {
     name: "Equipment name filter",
   });
+  await textDialog.getByRole("button", { name: "More options" }).click();
   await expect(
     textDialog.getByRole("combobox", { name: "Condition" }).locator("option"),
   ).toHaveText([
@@ -8012,6 +8026,7 @@ test("every field type condition can be chosen, saved, and reopened from its fil
   // Select: is not condition.
   await bar.getByRole("button", { name: /^Status:/ }).click();
   const statusDialog = page.getByRole("dialog", { name: "Status filter" });
+  await statusDialog.getByRole("button", { name: "More options" }).click();
   await expect(
     statusDialog.getByRole("combobox", { name: "Condition" }).locator("option"),
   ).toHaveText([
@@ -8036,6 +8051,7 @@ test("every field type condition can be chosen, saved, and reopened from its fil
     .getByRole("menuitem", { name: "Measurement", exact: true })
     .click();
   const numberDialog = page.getByRole("dialog", { name: "Measurement filter" });
+  await numberDialog.getByRole("button", { name: "More options" }).click();
   await expect(
     numberDialog.getByRole("combobox", { name: "Condition" }).locator("option"),
   ).toHaveText([
@@ -8043,10 +8059,11 @@ test("every field type condition can be chosen, saved, and reopened from its fil
     "is not",
     "is empty",
     "is not empty",
-    "is before / less than",
-    "is on or before / at most",
-    "is after / greater than",
-    "is on or after / at least",
+    "less than",
+    "at most",
+    "greater than",
+    "at least",
+    "between",
   ]);
   await numberDialog
     .getByRole("combobox", { name: "Condition" })
@@ -8054,23 +8071,39 @@ test("every field type condition can be chosen, saved, and reopened from its fil
   await numberDialog.getByRole("spinbutton", { name: "Value" }).fill("10");
   await page.keyboard.press("Escape");
 
-  // Date: on or before condition.
-  await bar.getByRole("button", { name: "Filter", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Start date", exact: true }).click();
+  // Date: on or before condition (Start date is pinned on the row from 768px).
+  await bar.getByRole("button", { name: /^Start date:/ }).click();
   const dateDialog = page.getByRole("dialog", { name: "Start date filter" });
+  await dateDialog.getByRole("button", { name: "More options" }).click();
+  await expect(
+    dateDialog.getByRole("combobox", { name: "Condition" }).locator("option"),
+  ).toHaveText([
+    "is",
+    "is not",
+    "is empty",
+    "is not empty",
+    "before",
+    "on or before",
+    "after",
+    "on or after",
+    "in period",
+    "between",
+  ]);
   await dateDialog
     .getByRole("combobox", { name: "Condition" })
     .selectOption("lte");
   await dateDialog.getByLabel("Value").fill("2026-10-01");
   await page.keyboard.press("Escape");
 
-  // Boolean: is True condition.
+  // Boolean: Yes row (plus all existing conditions inside More options).
   await bar.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByRole("menuitem", { name: "Calibrated", exact: true }).click();
   const boolDialog = page.getByRole("dialog", { name: "Calibrated filter" });
-  await boolDialog
-    .getByRole("combobox", { name: "Value" })
-    .selectOption("true");
+  await boolDialog.getByRole("button", { name: "More options" }).click();
+  await expect(
+    boolDialog.getByRole("combobox", { name: "Condition" }).locator("option"),
+  ).toHaveText(["is", "is not", "is empty", "is not empty"]);
+  await boolDialog.getByRole("radio", { name: "Yes", exact: true }).click();
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Save view", exact: true }).click();
@@ -8084,16 +8117,16 @@ test("every field type condition can be chosen, saved, and reopened from its fil
   ).toBeVisible();
   await expect(
     bar.getByRole("button", {
-      name: "Measurement: is on or after / at least 10",
+      name: "Measurement: at least 10",
     }),
   ).toBeVisible();
   await expect(
     bar.getByRole("button", {
-      name: "Start date: is on or before / at most 2026-10-01",
+      name: "Start date: on or before 2026-10-01",
     }),
   ).toBeVisible();
   await expect(
-    bar.getByRole("button", { name: "Calibrated: is True" }),
+    bar.getByRole("button", { name: "Calibrated: Yes" }),
   ).toBeVisible();
 });
 
@@ -8214,6 +8247,16 @@ test("saved view with ten filters including two on Status shows and operates all
   ).toBeVisible();
   await expect(
     bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(0);
+  await bar.getByRole("button", { name: "Status: In service" }).click();
+  const statusPopover = page.getByRole("dialog", { name: "Status filter" });
+  await statusPopover.getByRole("button", { name: "More options" }).click();
+  await statusPopover
+    .getByRole("combobox", { name: "Match" })
+    .selectOption("or");
+  await page.keyboard.press("Escape");
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
   ).toHaveCount(9);
   await bar.getByRole("button", { name: "Filter", exact: true }).click();
   await expect(
@@ -8259,7 +8302,6 @@ test("filter row wraps cleanly at 390px with 44px targets and no horizontal over
     bar.getByRole("searchbox", { name: "Search Equipment" }),
     bar.getByRole("button", { name: "Status: In service" }),
     bar.getByRole("button", { name: "Remove filter: Status" }),
-    bar.getByRole("button", { name: /^Filters are joined by/ }),
     bar.getByRole("button", { name: "Filter", exact: true }),
     bar.getByRole("combobox", { name: "Sort" }),
   ]) {
@@ -8281,6 +8323,7 @@ test("choice field contains condition uses the choice list, saves, and reopens",
   const bar = filterBar(page);
 
   const statusDialog = await openFilterChip(page, "Status");
+  await statusDialog.getByRole("button", { name: "More options" }).click();
   await statusDialog
     .getByRole("combobox", { name: "Condition" })
     .selectOption("contains");
@@ -8539,9 +8582,7 @@ test("user filter keeps searched names across searches, clear, and reload when m
 
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
   const bar = filterBar(page);
-  await bar.getByRole("button", { name: "Filter", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Assignee", exact: true }).click();
-  const userDialog = page.getByRole("dialog", { name: "Assignee filter" });
+  const userDialog = await openFilterChip(page, "Assignee");
   const searchPeople = userDialog.getByRole("searchbox", {
     name: "Search people",
   });
@@ -8784,8 +8825,529 @@ test("removing the last unavailable person with the keyboard closes the menu and
   await removeButton.focus();
   await page.keyboard.press("Enter");
   await expect(userDialog).toBeHidden();
-  await expect(bar.getByRole("button", { name: /^Assignee:/ })).toHaveCount(0);
   await expect(
-    bar.getByRole("button", { name: "Filter", exact: true }),
+    bar.getByRole("button", { name: "Assignee: any" }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: any" }),
   ).toBeFocused();
+});
+
+test("shows choice, person, and date chips with More options closed at 1440px and defaults new text filters to contains", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const userFieldId = "00000000-0000-4000-8000-000000000085";
+  const booleanFieldId = "00000000-0000-4000-8000-000000000086";
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  await routeQuickFilterCounts(page);
+  await page.route(`**/api/views/data-sources/${moduleId}/fields*`, (route) =>
+    route.fulfill({
+      json: pageOf(
+        [
+          wireField({
+            id: nameFieldId,
+            module_id: moduleId,
+            name: "Equipment name",
+            type: "text",
+            required: true,
+            position: 0,
+          }),
+          wireField({
+            id: statusFieldId,
+            module_id: moduleId,
+            name: "Status",
+            type: "select",
+            position: 1,
+            config: {
+              options: [
+                { id: inServiceChoiceId, label: "In service" },
+                { id: inspectionDueChoiceId, label: "Inspection due" },
+              ],
+            },
+          }),
+          wireField({
+            id: userFieldId,
+            module_id: moduleId,
+            name: "Assignee",
+            type: "user",
+            position: 2,
+          }),
+          wireField({
+            id: timelineStartFieldId,
+            module_id: moduleId,
+            name: "Start date",
+            type: "date",
+            position: 3,
+          }),
+          wireField({
+            id: numberFieldId,
+            module_id: moduleId,
+            name: "Measurement",
+            type: "number",
+            position: 4,
+          }),
+          wireField({
+            id: booleanFieldId,
+            module_id: moduleId,
+            name: "Calibrated",
+            type: "boolean",
+            position: 5,
+          }),
+        ],
+        { limit: 100 },
+      ),
+    }),
+  );
+  await page.route(`**/api/modules/${moduleId}/assignable-users**`, (route) =>
+    route.fulfill({
+      headers: { "cache-control": "private, no-store" },
+      json: pageOf(
+        [
+          {
+            id: "00000000-0000-4000-8000-000000000105",
+            display_name: "Alex Reader",
+            username: "alex.reader",
+          },
+        ],
+        { limit: 100, hasMore: false },
+      ),
+    }),
+  );
+
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  await expect(bar.getByRole("button", { name: "Status: any" })).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Assignee: any" }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Start date: any" }),
+  ).toBeVisible();
+
+  const statusDialog = await openFilterChip(page, "Status");
+  await expect(statusDialog.getByText("29", { exact: true })).toBeVisible();
+  await expect(
+    statusDialog.getByRole("button", { name: "More options" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Escape");
+
+  // User: Me first, then searchable people checklist (all existing conditions in More options).
+  const userDialog = await openFilterChip(page, "Assignee");
+  await expect(
+    userDialog.getByRole("button", { name: "More options" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  await userDialog.getByRole("button", { name: "More options" }).click();
+  await expect(
+    userDialog.getByRole("combobox", { name: "Condition" }).locator("option"),
+  ).toHaveText(["is", "is not", "is empty", "is not empty", "is one of"]);
+  await userDialog.getByRole("button", { name: "More options" }).click();
+  const meCheckbox = userDialog.getByRole("checkbox", {
+    name: "Me",
+    exact: true,
+  });
+  await expect(meCheckbox).toBeVisible();
+  await expect(userDialog.getByRole("checkbox").first()).toHaveAccessibleName(
+    "Me",
+  );
+  await meCheckbox.check();
+  await expect(bar.getByRole("button", { name: "Assignee: Me" })).toBeVisible();
+  await expect
+    .poll(() =>
+      api.recordQueryRequests.some(({ definition }) =>
+        definition.filters.some(
+          (filter) =>
+            filter.field_id === userFieldId &&
+            filter.operator === "eq" &&
+            filter.value === "me",
+        ),
+      ),
+    )
+    .toBe(true);
+  await page.keyboard.press("Escape");
+
+  const dateDialog = await openFilterChip(page, "Start date");
+  await expect(
+    dateDialog.getByRole("button", { name: "More options" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  for (const preset of ["Today", "This week", "This month"])
+    await expect(
+      dateDialog.getByRole("button", { name: preset, exact: true }),
+    ).toBeVisible();
+  await dateDialog
+    .getByRole("button", { name: "This week", exact: true })
+    .click();
+  await expect(
+    bar.getByRole("button", { name: "Start date: This week" }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      api.recordQueryRequests.some(({ definition }) =>
+        definition.filters.some(
+          (filter) =>
+            filter.field_id === timelineStartFieldId &&
+            filter.operator === "relative_date" &&
+            filter.value === "this_week",
+        ),
+      ),
+    )
+    .toBe(true);
+  await dateDialog.getByLabel("From").fill("2026-12-01");
+  await dateDialog.getByLabel("To").fill("2026-12-31");
+  await expect(
+    bar.getByRole("button", { name: "Start date: 2026-12-01 to 2026-12-31" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Equipment name", exact: true })
+    .click();
+  const textDialog = page.getByRole("dialog", {
+    name: "Equipment name filter",
+  });
+  await expect(
+    textDialog.getByRole("button", { name: "More options" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  await textDialog.getByRole("textbox", { name: "Contains" }).fill("pump");
+  await expect
+    .poll(() =>
+      api.recordQueryRequests.some(({ definition }) =>
+        definition.filters.some(
+          (filter) =>
+            filter.field_id === nameFieldId &&
+            filter.operator === "contains" &&
+            filter.value === "pump",
+        ),
+      ),
+    )
+    .toBe(true);
+  await page.keyboard.press("Escape");
+
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Measurement", exact: true })
+    .click();
+  const numberDialog = page.getByRole("dialog", { name: "Measurement filter" });
+  await expect(
+    numberDialog.getByRole("button", { name: "More options" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  // The wrong way around: a message, no save, and nothing sent.
+  await numberDialog.getByLabel("At least").fill("70");
+  await numberDialog.getByLabel("At most").fill("50");
+  await expect(
+    numberDialog.getByText("At least must be no greater than At most."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save view" })).toBeDisabled();
+  await numberDialog.getByLabel("At least").fill("10");
+  await expect(page.getByRole("button", { name: "Save view" })).toBeEnabled();
+  expect(
+    api.recordQueryRequests.some(({ definition }) =>
+      JSON.stringify(definition.filters).includes('"min":70,"max":50'),
+    ),
+  ).toBe(false);
+  await expect(
+    bar.getByRole("button", { name: "Measurement: 10 to 50" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Calibrated", exact: true }).click();
+  const boolDialog = page.getByRole("dialog", { name: "Calibrated filter" });
+  await expect(
+    boolDialog.getByRole("button", { name: "More options" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  await boolDialog.getByRole("radio", { name: "Yes", exact: true }).click();
+  await expect(
+    bar.getByRole("button", { name: "Calibrated: Yes" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("opens More options automatically for a saved is-not date filter with date words", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  api.saved().definition.filters = [
+    {
+      field_id: timelineStartFieldId,
+      expected_type: "date",
+      operator: "neq",
+      value: "2026-10-01",
+    },
+  ];
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const dateDialog = await openFilterChip(page, "Start date");
+  await expect(
+    dateDialog.getByRole("button", { name: "More options" }),
+  ).toHaveAttribute("aria-expanded", "true");
+  const condition = dateDialog.getByRole("combobox", { name: "Condition" });
+  await expect(condition).toBeVisible();
+  await expect(condition).toHaveValue("neq");
+  await expect(condition.locator("option:checked")).toHaveText("is not");
+  await expect(
+    condition.getByRole("option", { name: "before", exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    condition.getByRole("option", { name: "after", exact: true }),
+  ).toHaveCount(1);
+});
+
+test("moves Match to More options, shows or between active chips, and hides and", async ({
+  page,
+}) => {
+  const api = await installViewsApi(page, { disableInitialSearch: true });
+  api.saved().definition.filters = [
+    {
+      field_id: statusFieldId,
+      expected_type: "select",
+      operator: "eq",
+      value: inServiceChoiceId,
+    },
+    {
+      field_id: nameFieldId,
+      expected_type: "text",
+      operator: "contains",
+      value: "pump",
+    },
+  ];
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(0);
+
+  const statusDialog = await openFilterChip(page, "Status");
+  await statusDialog.getByRole("button", { name: "More options" }).click();
+  await expect(
+    statusDialog.getByText("Applies to all filters in this list.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await statusDialog
+    .getByRole("combobox", { name: "Match" })
+    .selectOption("or");
+  await page.keyboard.press("Escape");
+
+  const joiner = bar.getByRole("button", {
+    name: "Filters are joined by or. Change to and",
+  });
+  await expect(joiner).toHaveText("or");
+  await expect
+    .poll(() => api.recordQueryRequests.at(-1)?.definition.logic)
+    .toBe("or");
+
+  const reopened = await openFilterChip(page, "Status");
+  await reopened.getByRole("button", { name: "More options" }).click();
+  await reopened.getByRole("combobox", { name: "Match" }).selectOption("and");
+  await page.keyboard.press("Escape");
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(0);
+});
+
+test("at 390px keeps only the first inactive pinned chip on the row and puts the rest in Filter", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const userFieldId = "00000000-0000-4000-8000-000000000087";
+  await installViewsApi(page, { disableInitialSearch: true });
+  await page.route(`**/api/views/data-sources/${moduleId}/fields*`, (route) =>
+    route.fulfill({
+      json: pageOf(
+        [
+          wireField({
+            id: nameFieldId,
+            module_id: moduleId,
+            name: "Equipment name",
+            type: "text",
+            required: true,
+            position: 0,
+          }),
+          wireField({
+            id: statusFieldId,
+            module_id: moduleId,
+            name: "Status",
+            type: "select",
+            position: 1,
+            config: {
+              options: [{ id: inServiceChoiceId, label: "In service" }],
+            },
+          }),
+          wireField({
+            id: userFieldId,
+            module_id: moduleId,
+            name: "Assignee",
+            type: "user",
+            position: 2,
+          }),
+          wireField({
+            id: timelineStartFieldId,
+            module_id: moduleId,
+            name: "Start date",
+            type: "date",
+            position: 3,
+          }),
+        ],
+        { limit: 100 },
+      ),
+    }),
+  );
+  await page.route(`**/api/modules/${moduleId}/assignable-users**`, (route) =>
+    route.fulfill({
+      headers: { "cache-control": "private, no-store" },
+      json: pageOf([], { limit: 100, hasMore: false }),
+    }),
+  );
+
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const bar = filterBar(page);
+  const search = bar.getByRole("searchbox", { name: "Search Equipment" });
+  const statusChip = bar.getByRole("button", { name: "Status: any" });
+  const addFilter = bar.getByRole("button", { name: "Filter", exact: true });
+  await expect(search).toBeVisible();
+  await expect(statusChip).toBeVisible();
+  await expect(bar.getByRole("button", { name: /^Assignee:/ })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: /^Start date:/ })).toHaveCount(
+    0,
+  );
+  const barRect = await bar.boundingBox();
+  const searchRect = await search.boundingBox();
+  expect(searchRect?.width ?? 0).toBeGreaterThanOrEqual(
+    (barRect?.width ?? 0) - 2,
+  );
+  for (const control of [search, statusChip, addFilter]) {
+    const rect = await control.boundingBox();
+    expect(rect?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  const initialOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(initialOverflow).toBeLessThanOrEqual(0);
+
+  await addFilter.click();
+  const menuItems = page.getByRole("menuitem");
+  await expect(menuItems.nth(0)).toHaveText("Assignee");
+  await expect(menuItems.nth(1)).toHaveText("Start date");
+  await menuItems.nth(0).click();
+  const userDialog = page.getByRole("dialog", { name: "Assignee filter" });
+  await expect(userDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(userDialog).toBeHidden();
+  await expect(addFilter).toBeFocused();
+  await addFilter.click();
+  await menuItems.nth(0).click();
+  await userDialog.getByRole("checkbox", { name: "Me", exact: true }).check();
+  await page.keyboard.press("Escape");
+
+  const activeAssignee = bar.getByRole("button", { name: "Assignee: Me" });
+  await expect(activeAssignee).toBeVisible();
+  expect(
+    (await activeAssignee.boundingBox())?.height ?? 0,
+  ).toBeGreaterThanOrEqual(44);
+  const afterOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(afterOverflow).toBeLessThanOrEqual(0);
+});
+
+test("keeps the table vertical position steady when opening, choosing, closing, and clearing a filter", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const userFieldId = "00000000-0000-4000-8000-000000000088";
+  await installViewsApi(page, { disableInitialSearch: true });
+  await routeQuickFilterCounts(page);
+  await page.route(`**/api/views/data-sources/${moduleId}/fields*`, (route) =>
+    route.fulfill({
+      json: pageOf(
+        [
+          wireField({
+            id: nameFieldId,
+            module_id: moduleId,
+            name: "Equipment name",
+            type: "text",
+            required: true,
+            position: 0,
+          }),
+          wireField({
+            id: statusFieldId,
+            module_id: moduleId,
+            name: "Status",
+            type: "select",
+            position: 1,
+            config: {
+              options: [
+                { id: inServiceChoiceId, label: "In service" },
+                { id: inspectionDueChoiceId, label: "Inspection due" },
+              ],
+            },
+          }),
+          wireField({
+            id: userFieldId,
+            module_id: moduleId,
+            name: "Assigned to",
+            type: "user",
+            position: 2,
+          }),
+          wireField({
+            id: timelineStartFieldId,
+            module_id: moduleId,
+            name: "Onboarded on",
+            type: "date",
+            position: 3,
+          }),
+        ],
+        { limit: 100 },
+      ),
+    }),
+  );
+
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const table = page.getByRole("table");
+  const bar = filterBar(page);
+  await expect(table).toBeVisible();
+  const statusChip = bar.getByRole("button", { name: "Status: any" });
+  expect((await statusChip.boundingBox())?.height ?? 0).toBe(32);
+  // The row stays one line, with and without an active filter.
+  const oneLine = async () =>
+    expect(
+      (
+        await bar
+          .getByRole("button", { name: "Filter", exact: true })
+          .boundingBox()
+      )?.y,
+    ).toBe((await bar.getByRole("searchbox").boundingBox())?.y);
+  await oneLine();
+  const initialY = (await table.boundingBox())?.y;
+
+  const statusDialog = await openFilterChip(page, "Status");
+  expect((await table.boundingBox())?.y).toBe(initialY);
+
+  await statusDialog.getByRole("checkbox", { name: /^In service/ }).check();
+  await page.keyboard.press("Escape");
+  await expect(statusDialog).toBeHidden();
+  await expect(
+    bar.getByRole("button", { name: "Status: In service" }),
+  ).toBeVisible();
+  await oneLine();
+  expect((await table.boundingBox())?.y).toBe(initialY);
+
+  // One filter has its own remove button; two things to clear show Clear all.
+  const clearAll = bar.getByRole("button", { name: "Clear all" });
+  await expect(clearAll).toHaveCount(0);
+  await bar.getByRole("searchbox").fill("pump");
+  await clearAll.click();
+  await expect(statusChip).toBeVisible();
+  await expect(bar.getByRole("searchbox")).toHaveValue("");
+  await (
+    await openFilterChip(page, "Status")
+  )
+    .getByRole("checkbox", { name: /^In service/ })
+    .check();
+  await page.keyboard.press("Escape");
+
+  await bar.getByRole("button", { name: "Remove filter: Status" }).click();
+  await expect(statusChip).toBeVisible();
+  expect((await table.boundingBox())?.y).toBe(initialY);
 });

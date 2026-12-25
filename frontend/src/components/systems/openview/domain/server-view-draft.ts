@@ -4,6 +4,7 @@ import type {
   OpenViewQueryFieldType,
   OpenViewSavedView,
 } from "../adapters/views-api";
+import { compareBounds, validBound } from "../adapters/views-schemas";
 import { openViewEffectiveFieldType } from "./record-display";
 
 const SEARCHABLE_TYPES = new Set<OpenViewQueryFieldType>([
@@ -220,13 +221,33 @@ export function readsExact(
   );
 }
 
+const DATE_OPERATOR_LABELS: Partial<Record<OpenViewFilterOperator, string>> = {
+  lt: "before",
+  lte: "on or before",
+  gt: "after",
+  gte: "on or after",
+  relative_date: "in period",
+  between: "between",
+};
+const NUMBER_OPERATOR_LABELS: Partial<Record<OpenViewFilterOperator, string>> =
+  {
+    lt: "less than",
+    lte: "at most",
+    gt: "greater than",
+    gte: "at least",
+    between: "between",
+  };
+
 export function operatorLabel(
   operator: OpenViewFilterOperator,
   type: OpenViewQueryFieldType,
 ): string {
-  return readsExact(operator, type)
-    ? `${OPERATOR_LABELS[operator]} (exact)`
-    : OPERATOR_LABELS[operator];
+  if (readsExact(operator, type)) return `${OPERATOR_LABELS[operator]} (exact)`;
+  if (type === "date" || type === "datetime")
+    return DATE_OPERATOR_LABELS[operator] ?? OPERATOR_LABELS[operator];
+  if (type === "number" || type === "decimal" || type === "int")
+    return NUMBER_OPERATOR_LABELS[operator] ?? OPERATOR_LABELS[operator];
+  return OPERATOR_LABELS[operator];
 }
 
 /**
@@ -253,9 +274,51 @@ export function operatorChoices(
       : [...common, "contains", "prefix", "suffix"];
   }
   if (type === "user") return [...common, "in"];
-  if (["number", "decimal", "int", "date", "datetime"].includes(type))
-    return [...common, "lt", "lte", "gt", "gte"];
+  if (type === "date" || type === "datetime")
+    return [...common, "lt", "lte", "gt", "gte", "relative_date", "between"];
+  if (["number", "decimal", "int"].includes(type))
+    return [...common, "lt", "lte", "gt", "gte", "between"];
   return common;
+}
+
+/** Whether an operator belongs to the field type's basic control set (N15). */
+export function isBasicFilterOperator(
+  operator: OpenViewFilterOperator,
+  type: OpenViewQueryFieldType,
+): boolean {
+  if (type === "select" || type === "user")
+    return operator === "eq" || operator === "in";
+  if (type === "date" || type === "datetime")
+    return operator === "relative_date" || operator === "between";
+  if (type === "number" || type === "decimal" || type === "int")
+    return operator === "between";
+  if (type === "boolean") return operator === "eq";
+  if (TEXT_FIELD_TYPES.has(type)) return operator === "contains";
+  return operator === "eq";
+}
+
+/** The initial filter created when a person adds a field from `+ Filter` (N15). */
+export function defaultFilterForField(
+  fieldId: string,
+  expectedType: OpenViewQueryFieldType,
+): OpenViewQueryDefinition["filters"][number] {
+  if (TEXT_FIELD_TYPES.has(expectedType))
+    return { fieldId, expectedType, operator: "contains", value: "" };
+  if (
+    expectedType === "date" ||
+    expectedType === "datetime" ||
+    expectedType === "number" ||
+    expectedType === "decimal" ||
+    expectedType === "int"
+  ) {
+    return {
+      fieldId,
+      expectedType,
+      operator: "between",
+      value: { min: null, max: null },
+    };
+  }
+  return { fieldId, expectedType, operator: "eq", value: "" };
 }
 
 export function isFilterOperator(
@@ -364,15 +427,43 @@ export function isFilterReady(
   );
 }
 
+/** A range end that the server would refuse, such as 1e5 in a decimal field. */
+export function hasInvalidBoundFilter(
+  filter: OpenViewQueryDefinition["filters"][number],
+): boolean {
+  if (filter.operator !== "between" || !isRangeValue(filter.value))
+    return false;
+  return [filter.value.min, filter.value.max].some(
+    (bound) =>
+      bound !== null && bound !== "" && !validBound(filter.expectedType, bound),
+  );
+}
+
+/** A range with an end that cannot be used, or with its ends the wrong way around. */
+export function hasInvalidRangeFilter(
+  filter: OpenViewQueryDefinition["filters"][number],
+): boolean {
+  if (filter.operator !== "between" || !isRangeValue(filter.value))
+    return false;
+  if (hasInvalidBoundFilter(filter)) return true;
+  const { min, max } = filter.value;
+  if (min === null || min === "" || max === null || max === "") return false;
+  return compareBounds(filter.expectedType, min, max) > 0;
+}
+
 /**
- * A condition is applied when it is complete and holds no unsafe integer.
- * Only applied conditions reach a records read, a count, or an export; the
- * others stay in the draft until they are finished (DR-3.1).
+ * A condition is applied when it is complete and holds no unsafe integer or
+ * reversed range. Only applied conditions reach a records read, a count, or
+ * an export; the others stay in the draft until they are finished (DR-3.1).
  */
 export function isFilterApplied(
   filter: OpenViewQueryDefinition["filters"][number],
 ): boolean {
-  return isFilterReady(filter) && !hasUnsafeIntegerFilter(filter);
+  return (
+    isFilterReady(filter) &&
+    !hasUnsafeIntegerFilter(filter) &&
+    !hasInvalidRangeFilter(filter)
+  );
 }
 
 /** The definition with only its applied conditions (DR-3.1). */
