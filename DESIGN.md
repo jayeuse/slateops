@@ -458,6 +458,8 @@ Wrong: a category row with only a colored left edge, or a second, larger mark dr
 
 **Announcement lead tint.** On a department board's announcement wall, the lead signed notice mixes the department color into the card surface (`color-mix(in oklab, var(--dept-n) 20%, var(--surface))`), and its author initials circle uses `40%`, keeping at least 4.5:1 text contrast in light and dark across every look. Company and project boards use a neutral tint (`color-mix(in oklab, var(--ink) 6%, var(--surface))`).
 
+**Announcement post actions.** Every post on the wall (lead notice, closed or open recent post, and collapsed or expanded headline row) shows one `More post actions` (`...`) button, sibling to a headline's toggle. No separate `Edit` button renders. Actions appear in order when allowed: `Edit`, `Pin to top` or `Unpin`, `Copy link`, `Edit history`, a separator, then `Unpublish`, `Archive` or `Restore`, and `Delete draft`.
+
 ### Look-private tokens
 
 A look may define private material tokens for its own skin rules: `--wb-*` (Whiteboard frame, tape, board, grid), `--tp-*` (Triplicate paper rule and perforation), and `--sr-*` (Stockroom steel, tape, and wall). They follow The Full Dark Rule. Components never read them; a component reads only contract tokens.

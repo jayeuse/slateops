@@ -195,3 +195,68 @@ def test_scheduled_publication_fans_out_to_eligible_board_reader_once(
         )
         == recipients
     )
+
+
+def test_post_pin_adds_no_notifications_or_work(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    owner = _actor(db, "pin-inbox-owner")
+    manager = _actor(db, "pin-inbox-manager")
+    viewer = _actor(db, "pin-inbox-viewer")
+    board = _board(db, owner)
+    _grant(db, board, manager, "manage")
+    _grant(db, board, viewer, "view")
+    db.commit()
+    root = f"/api/boards/{board.id}/posts"
+    owner_api, manager_api = _client(db, owner), _client(db, manager)
+    created = owner_api.post(root, json=_create_payload(1))
+    assert created.status_code == 201
+    post_id = created.json()["id"]
+    published = owner_api.post(
+        f"{root}/{post_id}/publish",
+        json={"board_revision": 2, "post_revision": 1, "publication_key": str(uuid7())},
+    )
+    assert published.status_code == 200
+    before_notifications = list(
+        db.scalars(
+            select(InAppNotification.id)
+            .where(InAppNotification.subject_id == post_id)
+            .order_by(InAppNotification.id)
+        )
+    )
+    before_work = list(
+        db.scalars(
+            select(ScheduledWork.id)
+            .where(ScheduledWork.post_id == post_id)
+            .order_by(ScheduledWork.id)
+        )
+    )
+
+    pinned = manager_api.post(
+        f"{root}/{post_id}/pin",
+        json={"board_revision": 3, "post_revision": 2, "pinned": True},
+    )
+    assert pinned.status_code == 200, pinned.text
+    unpinned = manager_api.post(
+        f"{root}/{post_id}/pin",
+        json={"board_revision": 4, "post_revision": 3, "pinned": False},
+    )
+    assert unpinned.status_code == 200, unpinned.text
+
+    after_notifications = list(
+        db.scalars(
+            select(InAppNotification.id)
+            .where(InAppNotification.subject_id == post_id)
+            .order_by(InAppNotification.id)
+        )
+    )
+    after_work = list(
+        db.scalars(
+            select(ScheduledWork.id)
+            .where(ScheduledWork.post_id == post_id)
+            .order_by(ScheduledWork.id)
+        )
+    )
+    assert after_notifications == before_notifications
+    assert after_work == before_work

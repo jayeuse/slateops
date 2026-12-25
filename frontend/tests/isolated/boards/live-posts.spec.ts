@@ -304,7 +304,6 @@ test("published post renders its validated external links and search marks safel
         publishedBeforeFor: () => null,
         editorBusy: false,
         busyPostId: null,
-        onEdit: () => undefined,
         onAction: () => undefined,
         onMenuOpen: () => undefined,
       },

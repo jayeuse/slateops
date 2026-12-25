@@ -55,6 +55,7 @@ from app.systems.boards.label_router import router as board_labels_router
 from app.systems.boards.lifecycle_router import router as board_lifecycle_router
 from app.systems.boards.post_author_router import router as board_post_authors_router
 from app.systems.boards.post_manage_state_router import router as board_post_manage_router
+from app.systems.boards.post_pin_router import router as board_post_pin_router
 from app.systems.boards.post_revision_router import router as board_post_revisions_router
 from app.systems.boards.post_router import router as board_posts_router
 from app.systems.boards.record_link_router import router as board_record_links_router
@@ -270,6 +271,7 @@ def create_app() -> FastAPI:
     app.include_router(board_card_activity_router, prefix="/api")
     app.include_router(board_post_authors_router, prefix="/api")
     app.include_router(board_post_manage_router, prefix="/api")
+    app.include_router(board_post_pin_router, prefix="/api")
     app.include_router(board_post_revisions_router, prefix="/api")
     app.include_router(board_posts_router, prefix="/api")
     app.include_router(board_attachments_router, prefix="/api")

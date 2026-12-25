@@ -12,6 +12,7 @@ from uuid6 import uuid7
 from app.systems.access.users.models import User
 from app.systems.boards.models import Board
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
+from app.systems.boards.post_pin_router import router as pin_router
 from app.systems.boards.post_router import router
 from app.systems.platform.scheduling.models import (
     InAppNotification,
@@ -49,7 +50,7 @@ def _subject(db: Session) -> tuple[TestClient, Board, User]:
     db.flush()
     board_group(db, board, [actor], "write")
     db.commit()
-    return board_client(db, actor, router), board, actor
+    return board_client(db, actor, router, pin_router), board, actor
 
 
 def _create(client: TestClient, board: Board) -> tuple[str, str]:
@@ -318,3 +319,98 @@ def test_schedule_locks_board_then_post_then_prior_work(
     item_lock = next(i for i, sql in enumerate(statements) if "FROM board_posts " in sql)
     work_lock = next(i for i, sql in enumerate(statements) if "FROM scheduled_work " in sql)
     assert board_lock < item_lock < work_lock
+
+
+def test_post_pin_keeps_scheduled_post_and_publishes_successfully(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    client, board, actor = _subject(db)
+    board_group(db, board, [actor], "manage")
+    db.commit()
+    root, item_id = _create(client, board)
+    due = datetime.now(UTC) + timedelta(days=2)
+    _schedule(client, root, item_id, 2, 1, due)
+
+    pinned = client.post(
+        f"{root}/{item_id}/pin",
+        json={"board_revision": 3, "post_revision": 2, "pinned": True},
+    )
+    assert pinned.status_code == 200, pinned.text
+    db.expire_all()
+    stored = db.get(BoardPost, item_id)
+    assert stored is not None
+    assert stored.status == "scheduled"
+    assert stored.pinned is True
+    assert stored.publish_at == due
+    [work] = _work(db, item_id)
+    assert work.state == WorkState.PENDING
+    assert work.source_revision == stored.revision == 3
+
+    claim = claim_due_post_work(db, now=due)[0]
+    revision_id = finalize_post_claim(db, claim, now=due)
+    assert revision_id is not None
+    db.flush()
+    assert db.get(ScheduledWork, work.id).state == WorkState.SUCCEEDED
+    assert db.get(BoardPost, item_id).status == "published"
+
+
+def test_post_pin_replace_unpins_scheduled_replacement_and_locks_by_id(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    client, board, actor = _subject(db)
+    board_group(db, board, [actor], "manage")
+    db.commit()
+    root, first_id = _create(client, board)
+    pub = client.post(
+        f"{root}/{first_id}/publish",
+        json={"board_revision": 2, "post_revision": 1, "publication_key": str(uuid7())},
+    )
+    assert pub.status_code == 200
+    due = datetime.now(UTC) + timedelta(days=2)
+    _schedule(client, root, first_id, 3, 2, due)
+    pin_first = client.post(
+        f"{root}/{first_id}/pin",
+        json={"board_revision": 4, "post_revision": 3, "pinned": True},
+    )
+    assert pin_first.status_code == 200
+    created_second = client.post(
+        root,
+        json={"board_revision": 5, "title": "Second", "body": "Second body"},
+    )
+    assert created_second.status_code == 201
+    second_id = created_second.json()["id"]
+    statements: list[str] = []
+    connection: Connection = db.connection()
+
+    def collect_sql(_connection, _cursor, statement, _parameters, _context, _executemany) -> None:
+        if "FOR UPDATE" in statement:
+            statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", collect_sql)
+    try:
+        replaced = client.post(
+            f"{root}/{second_id}/pin",
+            json={
+                "board_revision": 6,
+                "post_revision": 1,
+                "pinned": True,
+                "replace_pinned": True,
+            },
+        )
+        assert replaced.status_code == 200, replaced.text
+    finally:
+        event.remove(connection, "before_cursor_execute", collect_sql)
+    board_lock = next(i for i, sql in enumerate(statements) if "FROM boards " in sql)
+    item_lock = next(i for i, sql in enumerate(statements) if "FROM board_posts " in sql)
+    work_lock = next(i for i, sql in enumerate(statements) if "FROM scheduled_work " in sql)
+    assert board_lock < item_lock < work_lock
+    assert "ORDER BY board_posts.id" in statements[item_lock]
+    db.expire_all()
+    first_stored = db.get(BoardPost, first_id)
+    assert first_stored is not None and first_stored.pinned is False
+    assert first_stored.status == "scheduled"
+    rows = _work(db, first_id)
+    assert [row.state for row in rows] == [WorkState.SUCCEEDED, WorkState.PENDING]
+    assert rows[-1].source_revision == first_stored.revision

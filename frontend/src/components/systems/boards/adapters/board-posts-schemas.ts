@@ -231,6 +231,15 @@ export const publishInput = z
     publicationKey: uuid,
   })
   .strict();
+export const pinInput = z
+  .object({
+    boardRevision: revision,
+    postRevision: revision,
+    pinned: z.boolean(),
+    replacePinned: z.boolean().default(false),
+  })
+  .strict()
+  .refine((input) => !input.replacePinned || input.pinned);
 
 export const deleteWire = z
   .object({
@@ -320,3 +329,4 @@ export type BoardPostCreateInput = z.input<typeof createInput>;
 export type BoardPostPatchInput = z.input<typeof patchInput>;
 export type BoardPostScheduleInput = z.input<typeof scheduleInput>;
 export type BoardPostPublishInput = z.input<typeof publishInput>;
+export type BoardPostPinInput = z.input<typeof pinInput>;

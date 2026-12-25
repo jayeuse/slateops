@@ -22,6 +22,7 @@ import {
   createInput,
   patchInput,
   scheduleInput,
+  pinInput,
   publishInput,
 } from "./board-posts-schemas";
 import type {
@@ -34,6 +35,7 @@ import type {
   BoardPostCreateInput,
   BoardPostPatchInput,
   BoardPostScheduleInput,
+  BoardPostPinInput,
   BoardPostPublishInput,
   BoardPostDeletion,
   BoardPostRevision,
@@ -54,6 +56,7 @@ export type {
   BoardPostCreateInput,
   BoardPostPatchInput,
   BoardPostScheduleInput,
+  BoardPostPinInput,
   BoardPostPublishInput,
 };
 
@@ -323,6 +326,30 @@ export async function publishBoardPost(
     result.publicationKey !== input.publicationKey
   )
     throw apiContractError(result);
+  return result;
+}
+
+export async function pinBoardPost(
+  rawBoardId: string,
+  rawPostId: string,
+  raw: BoardPostPinInput,
+): Promise<BoardPostMutation> {
+  const boardId = uuid.parse(rawBoardId);
+  const postId = uuid.parse(rawPostId);
+  const input = pinInput.parse(raw);
+  const result = await postJson(
+    `${itemPath(boardId, postId)}/pin`,
+    mutationWire,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        ...revisionBody(input.boardRevision, input.postRevision),
+        pinned: input.pinned,
+        replace_pinned: input.replacePinned,
+      }),
+    },
+  );
+  if (result.id !== postId) throw apiContractError(result);
   return result;
 }
 

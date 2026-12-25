@@ -502,7 +502,7 @@ What you can do on a board depends on your access level on that board.
 3. Read the lead notice at the top and the three recent posts beside it (below it on phones).
 4. Scroll to older headlines grouped by date and select a headline to open it in place. You can keep more than one headline open at once.
 
-Long messages in the lead and recent posts show **Read all** to expand the rest. A pinned post stays at the top and shows **Pinned**. Important posts show **Important**. Small icons mark posts with a file or a picture.
+Long messages in the lead and recent posts show **Read all** to expand the rest. A pinned post stays at the top and shows **Pinned**. Important posts show **Important**. Small icons mark posts with a file or a picture. Every post has one **More post actions** (`...`) button in the same spot, whether open or closed.
 
 To find a post, type in **Search posts**. Results match the title, the message, and the author's name, with matched words highlighted and a result count. Select **Load more posts** when more posts are available.
 
@@ -529,7 +529,13 @@ To publish later:
 2. Set the date and time in **Publish at**.
 3. Select **Schedule**.
 
-To change a post, open it and select **Edit**. A changed post shows **Edited**. Readers can open its earlier revisions.
+To change a post, select **More post actions** (`...`) on the post, then **Edit**. A changed post shows **Edited**. Readers can open its earlier revisions.
+
+To pin or unpin a post without unpublishing it (board managers only):
+
+1. Select **More post actions** (`...`) on the post.
+2. Select **Pin to top** or **Unpin**.
+3. If another post is already pinned, choose **Replace pinned post** or **Keep both**. If you keep both, the newer post is first.
 
 ### 4.4 Use the calendar
 

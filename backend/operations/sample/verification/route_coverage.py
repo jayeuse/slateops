@@ -280,6 +280,7 @@ SEEDER_ROUTES: frozenset[Route] = frozenset(
         ("POST", "/api/boards/{board_id}/files/{file_id}/purge"),
         ("POST", "/api/boards/{board_id}/posts/{post_id}/archive"),
         ("POST", "/api/boards/{board_id}/posts/{post_id}/attachments"),
+        ("POST", "/api/boards/{board_id}/posts/{post_id}/pin"),
         ("POST", "/api/boards/{board_id}/posts/{post_id}/publish"),
         ("POST", "/api/boards/{board_id}/posts/{post_id}/record-links"),
         ("POST", "/api/boards/{board_id}/posts/{post_id}/restore"),

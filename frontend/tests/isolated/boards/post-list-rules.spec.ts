@@ -195,11 +195,44 @@ test("the post menu offers only the actions the viewer may take", () => {
   ]);
   expect(postMenuActions(published, otherWriter, true)).toEqual(["copy-link"]);
   expect(postMenuActions(published, author, true)).toEqual([
+    "edit",
     "copy-link",
     "unpublish",
     "archive",
   ]);
-  expect(postMenuActions(draft, author, false)).toEqual(["archive", "delete"]);
+  expect(postMenuActions(published, manager, true)).toEqual([
+    "edit",
+    "pin",
+    "copy-link",
+    "unpublish",
+    "archive",
+  ]);
+  expect(postMenuActions({ ...edited, pinned: true }, manager, true)).toEqual([
+    "edit",
+    "unpin",
+    "copy-link",
+    "history",
+    "unpublish",
+    "archive",
+  ]);
+  expect(
+    postMenuActions(
+      { ...published, pinned: true, expiresAt: "2026-10-01T00:00:00Z" },
+      manager,
+      true,
+    ),
+  ).toEqual(["edit", "unpin", "copy-link", "unpublish", "archive"]);
+  expect(postMenuActions(draft, author, false)).toEqual([
+    "edit",
+    "archive",
+    "delete",
+  ]);
+  expect(postMenuActions(draft, manager, false)).toEqual([
+    "edit",
+    "pin",
+    "archive",
+    "delete",
+  ]);
   expect(postMenuActions(archived, manager, false)).toEqual([
     "restore",
     "delete",
@@ -226,10 +259,10 @@ test("Delete draft shows only for a post that was never published", () => {
   const manager: PostViewer = { ...author, actorId: otherId, canManage: true };
   const archived: BoardPost = { ...draft, status: "archived" };
   // A draft of a post that was published before, and its archived copy.
-  expect(postMenuActions(draft, author, true)).toEqual(["archive"]);
+  expect(postMenuActions(draft, author, true)).toEqual(["edit", "archive"]);
   expect(postMenuActions(archived, manager, true)).toEqual(["restore"]);
   // Until the manage state is read, Delete draft waits.
-  expect(postMenuActions(draft, author, null)).toEqual(["archive"]);
+  expect(postMenuActions(draft, author, null)).toEqual(["edit", "archive"]);
 });
 
 test("only a menu that can offer Delete draft reads the manage state", () => {

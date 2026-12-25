@@ -25,6 +25,7 @@ import {
   deleteBoardPost,
   listBoardPostRevisions,
   listBoardPosts,
+  pinBoardPost,
   publishBoardPost,
   readBoardPost,
   readBoardPostRevision,
@@ -365,6 +366,19 @@ describeContracts("Boards: events, posts, files and record links", [
         post_id: postId,
         publication_key: publicationKey,
       },
+    },
+  },
+  {
+    name: "pinBoardPost",
+    run: () =>
+      pinBoardPost(boardId, postId, {
+        boardRevision: 2,
+        postRevision: 3,
+        pinned: true,
+        replacePinned: true,
+      }),
+    responses: {
+      "POST /api/boards/{board_id}/posts/{post_id}/pin": { id: postId },
     },
   },
   {

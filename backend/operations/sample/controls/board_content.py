@@ -29,6 +29,7 @@ BOARD_CONTENT_ROUTES = frozenset(
         ("POST", "/api/boards/{board_id}/posts"),
         ("GET", "/api/boards/{board_id}/posts/{post_id}"),
         ("PATCH", "/api/boards/{board_id}/posts/{post_id}"),
+        ("POST", "/api/boards/{board_id}/posts/{post_id}/pin"),
         ("POST", "/api/boards/{board_id}/posts/{post_id}/publish"),
         ("POST", "/api/boards/{board_id}/posts/{post_id}/unpublish"),
         ("POST", "/api/boards/{board_id}/posts/{post_id}/restore"),
