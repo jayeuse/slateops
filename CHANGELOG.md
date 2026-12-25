@@ -37,6 +37,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- The lists in Manage (Audit, Jobs, Backup history and the request log) show their filters on one row, one click away. (#226)
 - People, Groups, Security sessions and Security events have the same filter row as the record lists. (#222)
 - OpenComms shows each person's photo in messages, threads, the member list and message search. (#221)
 - The Whiteboard and Stockroom looks now use the same sizes, lines and weights as Slate, with their own colors and fonts. (#220)
