@@ -1,7 +1,8 @@
 /*
- * Whiteboard: the back-office planning board. Marker ink on white board,
- * an aluminium frame around the canvas, bold marker lines. Dark is the
- * slate chalkboard after hours. Look only: layout and words never change.
+ * Whiteboard: a planning board in marker ink. Its colors, Atkinson
+ * Hyperlegible Next and 6px corners stay; one thin marker line sits under
+ * each page title without taking space. Size, edges, weight and lift come
+ * from Slate. Look only: layout and words never change.
  * Every token the light block sets, the dark block sets too, so no light
  * value leaks into dark mode.
  */
@@ -11,13 +12,14 @@
   --surface: #f8f9fa;
   --surface-raised: #f9fafb;
   --surface-overlay: #f9fafb;
-  --surface-sunken: #eef1f3;
+  --surface-sunken: #e2e7ea;
   --surface-hover: #dce1e5;
   --ink: #1b1f23;
   --ink-muted: #434b53;
   --rule: #cbd2d8;
   --rule-strong: #9aa4ad;
   --control-edge: #6f7a83;
+  --button-edge: var(--rule);
   /* The darker ground needs a stronger selected step. */
   --tint-selected: 19%;
   --action: #1d5fb8;
@@ -40,23 +42,6 @@
   --danger-rule: #f0b8b3;
   --danger-ink: #ffffff;
   --focus: #1d5fb8;
-  --edge-highlight: rgb(255 255 255 / 0.25);
-  --lift:
-    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(27 31 35 / 0.3),
-    0 2px 6px rgb(27 31 35 / 0.06);
-  --lift-raised:
-    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(27 31 35 / 0.3),
-    0 6px 14px rgb(27 31 35 / 0.1);
-  --lift-overlay:
-    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(27 31 35 / 0.3),
-    0 14px 32px rgb(27 31 35 / 0.18);
-  /* A recessed well (field, tab rail, lane, track): an inner contact shadow, an
-     inner ambient shadow, and a catch-light on the lower lip. */
-  --inset-well:
-    inset 0 1px 2px rgb(27 31 35 / 0.14), inset 0 2px 6px rgb(27 31 35 / 0.06),
-    inset 0 -1px 0 rgb(255 255 255 / 0.3);
-  --lift-filter: drop-shadow(0 1px 0 rgb(27 31 35 / 0.3))
-    drop-shadow(0 6px 10px rgb(27 31 35 / 0.12));
   --sidebar: #f3f5f6;
   --canvas-background: #f7f8f9;
   --canvas-grid: #e3e7ea;
@@ -68,10 +53,7 @@
   --font-ui: var(--font-atkinson), system-ui, sans-serif;
   --font-code: var(--font-geist-mono);
   --font-display: var(--font-ui);
-  --card-edge: transparent;
-  --card-lift: var(--lift-raised);
-  /* Materials, private to this theme's skin rules. */
-  --wb-tape: #2a2f34;
+  /* Materials, private to the canvas frame (removed in the Sandbox pass). */
   --wb-frame: #aeb7bf;
   --wb-frame-hi: #eef1f3;
   /* Canvas skin. */
@@ -102,11 +84,6 @@
   --dept-2-card: #dcf1ee;
   --dept-3-card: #f9e6d4;
   --dept-4-card: #f8e3e8;
-  /* Full-strength materials. Modules are cards in their department's
-     tint on the white board. */
-  --data-ink: var(--ink);
-  --button-edge: #7f8a93;
-  --button-ink: var(--ink);
   --canvas-field-ink: var(--canvas-module-ink);
   --canvas-module-frame: transparent;
   --dept-1-sheet: var(--canvas-dept-fill);
@@ -121,14 +98,12 @@
   --dept-2-stripe: var(--dept-2-card);
   --dept-3-stripe: var(--dept-3-card);
   --dept-4-stripe: var(--dept-4-card);
-  --wb-board: #eef1f3;
-  --wb-grid: #e1e5e8;
   /* Loading placeholders: bar and sheen on a card or popover; the well pair
      is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
   --skeleton-base: #d9dadc;
   --skeleton-highlight: #e6e7e9;
-  --skeleton-well-base: #d9dcde;
-  --skeleton-well-highlight: #e2e5e7;
+  --skeleton-well-base: #cacfd2;
+  --skeleton-well-highlight: #d6dbde;
 }
 
 .dark[data-theme="whiteboard"],
@@ -144,6 +119,7 @@
   --rule: #34403f;
   --rule-strong: #4d5b5a;
   --control-edge: #7a8887;
+  --button-edge: var(--rule);
   --tint-hover: 9%;
   --tint-selected: 14%;
   --action: #86b5f2;
@@ -166,21 +142,6 @@
   --danger-rule: #6e2a25;
   --danger-ink: #2a0906;
   --focus: #86b5f2;
-  --edge-highlight: rgb(255 255 255 / 0.05);
-  --lift:
-    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(0 0 0 / 0.45),
-    0 2px 6px rgb(0 0 0 / 0.25);
-  --lift-raised:
-    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(0 0 0 / 0.45),
-    0 6px 14px rgb(0 0 0 / 0.35);
-  --lift-overlay:
-    inset 0 1px 0 var(--edge-highlight), 0 1px 0 rgb(0 0 0 / 0.5),
-    0 14px 32px rgb(0 0 0 / 0.5);
-  --inset-well:
-    inset 0 1px 2px rgb(0 0 0 / 0.5), inset 0 2px 6px rgb(0 0 0 / 0.25),
-    inset 0 -1px 0 rgb(255 255 255 / 0.04);
-  --lift-filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.45))
-    drop-shadow(0 6px 10px rgb(0 0 0 / 0.4));
   --sidebar: #192022;
   --canvas-background: #1f2729;
   --canvas-grid: color-mix(in srgb, #3a4745 55%, transparent);
@@ -192,9 +153,7 @@
   --font-ui: var(--font-atkinson), system-ui, sans-serif;
   --font-code: var(--font-geist-mono);
   --font-display: var(--font-ui);
-  --card-edge: var(--rule);
-  --card-lift: var(--lift-raised);
-  --wb-tape: #d7dcd8;
+  /* Materials, private to the canvas frame (removed in the Sandbox pass). */
   --wb-frame: #4a5553;
   --wb-frame-hi: #2c3639;
   /* Canvas skin. */
@@ -223,9 +182,6 @@
   --dept-2-card: #233634;
   --dept-3-card: #3d3024;
   --dept-4-card: #3b2a30;
-  --data-ink: var(--ink);
-  --button-edge: #7a8887;
-  --button-ink: var(--ink);
   --canvas-field-ink: var(--canvas-module-ink);
   --canvas-module-frame: transparent;
   --dept-1-sheet: var(--canvas-dept-fill);
@@ -240,8 +196,6 @@
   --dept-2-stripe: var(--dept-2-card);
   --dept-3-stripe: var(--dept-3-card);
   --dept-4-stripe: var(--dept-4-card);
-  --wb-board: #1f2729;
-  --wb-grid: #263033;
   /* Loading placeholders: bar and sheen on a card or popover; the well pair
      is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
   --skeleton-base: #3d4446;
@@ -259,49 +213,18 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Skin places. Whiteboard is the back-office planning board: a gridded
-   white board in an aluminium frame, lifted cards on it, tape on
-   department heads, and thick marker strokes. */
-
-/* The page is the board: a faint marker grid inside an aluminium frame. */
-[data-theme="whiteboard"] [data-skin="page"] {
-  background-color: var(--wb-board);
-  background-image:
-    linear-gradient(var(--wb-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--wb-grid) 1px, transparent 1px);
-  background-size: 24px 24px;
-  box-shadow:
-    inset 0 0 0 4px var(--wb-frame),
-    inset 0 0 0 5px var(--wb-frame-hi);
-}
-
-/* The Profile band spans the content area (PD27); it stops inside the
-   5px frame so the board keeps its frame at the top, as other pages do. */
-[data-theme="whiteboard"] [data-skin="page"] [data-slot="profile-band"] {
-  margin: 5px 5px 0; /* spacing: exempt - 5px board frame inset */
-}
-
-[data-theme="whiteboard"] [data-skin="topbar"] {
-  border-bottom: 1px solid var(--wb-frame);
-}
-
-/* Page titles get a hand-drawn marker underline. */
-/* A title can wrap its own switcher button (Boards), which would reset
-   case and weight, so the button takes the title's type too. */
-[data-theme="whiteboard"]
-  :is([data-slot="page-title"], [data-slot="page-title"] > button) {
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
+/* The one quiet detail: a short marker line under each page title. It sits
+   in the title's padding below the text, so it takes no layout space. */
 [data-theme="whiteboard"] [data-slot="page-title"]::after {
   content: "";
-  display: block;
-  width: 4rem;
-  height: 4px;
-  margin-top: 0.35rem; /* spacing: exempt - title rule ornament offset */
-  border-radius: 999px;
+  position: absolute;
+  left: 0;
+  bottom: -3px; /* spacing: exempt - title rule ornament offset */
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
   background: var(--action);
+  opacity: 0.75;
   transform-origin: left center;
 }
 
@@ -321,96 +244,8 @@
   }
 }
 
-/* Card, section, and empty-state titles share one treatment, so a heading
-   reads the same whether or not it sits in a card. */
-[data-theme="whiteboard"]
-  :is(
-    [data-slot="card-title"],
-    [data-slot="section-title"],
-    [data-slot="empty-title"]
-  ) {
-  font-weight: 700;
-}
-
-/* Marker weights: buttons, fields, and chips use thicker strokes. */
-[data-theme="whiteboard"] [data-slot="button"] {
-  font-weight: 700;
-}
-
-[data-theme="whiteboard"] [data-slot="button"][data-variant="outline"] {
-  border-width: 2px;
-}
-
-[data-theme="whiteboard"]
-  :is([data-slot="input"], [data-slot="select"], [data-slot="textarea"]) {
-  border-width: 2px;
-}
-
-[data-theme="whiteboard"] [data-slot="badge"] {
-  font-weight: 700;
-  border-radius: 4px;
-}
-
-[data-theme="whiteboard"] [data-slot="field-label"] {
-  font-weight: 700;
-}
-
-[data-theme="whiteboard"] :is([data-slot="tabs-list"], [data-pill-rail]) {
-  --pill-chosen-weight: 700;
-  background: transparent;
-  padding: 0;
-  gap: 0.25rem;
-}
-
-[data-theme="whiteboard"] :is([data-slot="tabs-trigger"], [data-pill-option]) {
-  border-radius: 6px 6px 0 0;
-}
-
-[data-theme="whiteboard"]
-  :is(
-    [data-slot="tabs-trigger"][data-active],
-    [data-pill-option]:is(
-      [data-pressed],
-      [data-checked],
-      [aria-current="true"],
-      [data-current="true"]
-    )
-  ) {
-  font-weight: var(--pill-chosen-weight);
-}
-
-/* The open tab is a marker stroke that glides to the next tab. */
-[data-theme="whiteboard"] :is([data-slot="tabs-indicator"], [data-pill]) {
-  background: transparent;
-  border-radius: 2px;
-  box-shadow: inset 0 -4px 0 var(--action);
-}
-
-[data-theme="whiteboard"] [data-slot="table-head"] {
-  font-weight: 700;
-  border-bottom: 2px solid var(--wb-tape);
-}
-
-[data-theme="whiteboard"] [data-slot="alert"] {
-  border-width: 2px;
-  border-radius: 6px;
-}
-
-[data-theme="whiteboard"]
-  :is(
-    [data-slot="dialog-content"],
-    [data-slot="alert-dialog-content"],
-    [data-slot="sheet-content"]
-  ) {
-  border: 3px solid var(--wb-frame);
-  box-shadow:
-    inset 0 0 0 1px var(--wb-frame-hi),
-    var(--lift-overlay);
-}
-
 /* The canvas is the board inside its frame. */
-[data-theme="whiteboard"]
-  :is([data-skin="canvas-frame"], [data-skin="board-surface"])::after {
+[data-theme="whiteboard"] [data-skin="canvas-frame"]::after {
   content: "";
   position: absolute;
   inset: 0;

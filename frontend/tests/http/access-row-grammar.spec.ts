@@ -490,33 +490,43 @@ test("keyboard focus never hides under the sticky table head", async ({
   expect(hidden).toEqual([]);
 });
 
-test("a look's table head band wins over the Access sticky head", async ({
+test("the shared sticky table head keeps the card fill in every look", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockAccessApi(page);
   await page.goto("/access?view=people");
   await expect(peopleRow(page, "Ben Cruz")).toBeVisible();
-  await page.evaluate(() => {
-    document.documentElement.dataset.theme = "stockroom";
-  });
-  const colors = await page.evaluate(() => {
+  const looks = await page.evaluate(() => {
     const head = document.querySelector(
       'table[aria-label="People"] [data-slot="table-head"]',
     )!;
     const probe = document.createElement("div");
-    probe.style.backgroundColor = "var(--sr-steel-lite)";
     document.body.append(probe);
-    const band = getComputedStyle(probe).backgroundColor;
+    const result: Record<
+      string,
+      { head: string; card: string; sticky: string }
+    > = {};
+    for (const look of ["slate", "whiteboard", "stockroom"]) {
+      if (look === "slate") delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = look;
+      probe.style.backgroundColor = "var(--card)";
+      result[look] = {
+        head: getComputedStyle(head).backgroundColor,
+        card: getComputedStyle(probe).backgroundColor,
+        sticky: getComputedStyle(head).position,
+      };
+    }
     probe.remove();
-    return {
-      head: getComputedStyle(head).backgroundColor,
-      band,
-      sticky: getComputedStyle(head).position,
-    };
+    return result;
   });
-  expect(colors.head).toBe(colors.band);
-  expect(colors.sticky).toBe("sticky");
+  for (const look of ["slate", "whiteboard", "stockroom"] as const) {
+    expect(looks[look], look).toEqual({
+      head: looks[look]!.card,
+      card: looks[look]!.card,
+      sticky: "sticky",
+    });
+  }
 });
 
 test("the People table frame does not move when its rows arrive", async ({

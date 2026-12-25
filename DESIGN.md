@@ -291,8 +291,8 @@ Density is calm and practical: 14px body text, 36px buttons, hairline rules, and
 | Look            | Selector and file                 | Type (`--font-ui` / `--font-code`)      | Radius (`--radius`) | Material                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------- | --------------------------------- | --------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Slate (default) | `:root`, `.dark` in `globals.css` | Geist / Geist Mono, Schibsted Grotesk titles | 8px            | The same look as the website and the film: calm neutral surfaces (neutral grays in dark, not blue-leaning ones), precise hairlines, flat cards with a rule edge, titles in Schibsted Grotesk. On the canvas: a 3px department-color top edge, mono field types, dashed action-blue relationships and solid handoffs with arrowheads. No page pattern and no canvas frame.                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Whiteboard      | `themes/whiteboard.css`           | Atkinson Hyperlegible Next / Geist Mono | 6px                 | The planning board. The page is a soft grey board with a faint 24px marker grid inside an aluminium frame; the same frame surrounds the canvas and each dialog. Marker weights everywhere: bold type, 2px field and outline-button edges, a rounded marker underline under the page title, open tabs with a 4px marker underline. Edgeless raised cards. On the canvas: taped department frames, frameless modules in their department's pastel tint, bold round-capped marker lines. Dark is a slate chalkboard.  |
-| Stockroom       | `themes/stockroom.css`            | Archivo (width axis) / Martian Mono     | 2px                 | Steel shelving and kraft boxes. A flat wall-colored page, a painted steel sidebar, a top bar on a steel rail, stencilled uppercase page titles, a heavy shelf rule under card headers, label-maker tape chips, steel table-head bands, steel-topped dialogs. On the canvas: steel uprights on the frame and on each department bay, kraft module boxes with a white paper end label and a steel shelf lip.                                                                                                     |
+| Whiteboard      | `themes/whiteboard.css`           | Atkinson Hyperlegible Next / Geist Mono | 6px                 | The planning board. The plain grey ground, Atkinson Hyperlegible Next, 6px corners, and one 28 by 2px marker line under each page title that takes no space. Sizes, edges, weights and lift are Slate's. On the canvas: taped department frames, frameless modules in their department's pastel tint, bold round-capped marker lines. Dark is a slate chalkboard. |
+| Stockroom       | `themes/stockroom.css`            | Archivo (width axis) / Geist Mono       | 2px                 | Steel shelving and warm kraft boxes. A warm grey page and sidebar, Archivo with its width axis, 2px corners, and a faint brown tint on neutral labels. Sizes, edges, weights and lift are Slate's; the light palette and warm dark follow N22. On the canvas: steel uprights on the frame and on each department bay, kraft module boxes with a white paper end label and a steel shelf lip. |
 
 The workspace stores the organization look; each account stores its color mode, motion, and keyboard shortcut preferences. Text size and page density stay device-local. Browser storage caches the look under `slateops-org-theme`, color mode under `slateops-theme`, and reduced motion under `slateops-motion`; `public/theme-init.js` applies them before paint, then the server preferences reconcile them through `lib/appearance-preferences.ts`.
 
@@ -300,7 +300,7 @@ The workspace stores the organization look; each account stores its color mode, 
 
 **The Look-Only Rule.** A look changes color, type, materials, shapes, and motion. It never adds, removes, or reorders DOM, and it never changes a word. `frontend/tests/http/theme-parity.spec.ts` compares the element count and `textContent` across the three looks.
 
-Correct: `[data-theme="stockroom"] [data-slot="badge"] { border-radius: 1px; }`
+Correct: `[data-theme="stockroom"] [data-slot="badge"]:is([data-variant="secondary"], [data-variant="outline"]) { background-color: var(--sr-label-fill); }`
 
 Wrong: `{theme === "stockroom" && <span>Labelled</span>}` (theme-only markup, and a new word).
 
@@ -326,7 +326,7 @@ Wrong: a look sets `--canvas-module-fill` in light only, and dark mode shows a w
 
 **The Add-Only Skin Rule.** The look stylesheets are unlayered CSS, so a skin rule beats every Tailwind utility, including a call site's own class. A property that an instance may override (card edge and lift, outline-button edge and ink, radius, text ink, fill) therefore comes from a token that the base class reads: `--card-edge`, `--card-lift`, `--button-edge`, `--button-ink`, `--data-ink`, `--radius`. An unlayered skin rule only adds what no instance sets: pseudo-elements, page and canvas patterns, border widths and styles, and type (width, weight, tracking, face).
 
-Correct: the Stockroom block sets `--button-edge: var(--ink-muted); --button-ink: var(--ink);`, and the outline variant reads them. A call site's `border-danger-rule` still wins.
+Correct: the Whiteboard block sets `--button-edge: var(--rule)`, and the outline variant reads it. A call site's `border-danger-rule` still wins.
 
 Wrong: `[data-theme="stockroom"] [data-slot="button"][data-variant="outline"] { border-color: var(--action); color: var(--action); }` (every outline button turns blue, and no call site can change it back).
 
@@ -414,13 +414,13 @@ The palette is a set of semantic roles, not a hue list. Each look supplies its o
 - **Ground** (`--ground`): the page behind everything; also the stripe on alternate field rows.
 - **Surface family** (`--surface`, `--surface-raised`, `--surface-overlay`, `--surface-sunken`, `--surface-hover`): cards and inputs, popovers and menus, tab rails and secondary fills, and menu highlights.
 - **Dark elevation ladder** (every look): `--surface-sunken` < `--surface` < `--surface-raised` <= `--surface-overlay`, each step lighter. A sunken well (a field, a tab rail) is the darkest step, darker than the card and distinct from the ground, so it reads as a recess. `--surface-raised` fills popovers and menus; `--surface-overlay` is the top step for a surface that must stand above menus. Dialogs, sheets, and toasts take the card fill (`bg-card`), so a panel matches the page's cards rather than glowing above them. In light mode every one of these fills stays at or under `#f9fafb`, and depth comes from shadow. In Slate dark the secondary button fills with `--surface-hover`, a step up from the card, because the sunken fill is now darker than the ground. The contrast guard checks the ladder in every dark look (`tooling/check-theme-contrast.mjs`).
-- **No white in light mode** (Human Owner, 2026-11-13): no light fill is brighter than `#f9fafb`, in every look. Cards are off-white on a darker ground, popovers a step lighter than cards. A page fill (the ground, the Whiteboard board, the Stockroom wall) and the signal tints are never lighter than the card. The contrast guard (`tooling/check-theme-contrast.mjs`) enforces it.
-- **Hover and selected tints** (`--tint-hover`, `--tint-selected`): rows, list items, and quiet controls (ghost and outline buttons, toggles, icon buttons) hover with `--ink` at `--tint-hover` over whatever fill is under them (`bg-tint-hover`), and take `--tint-selected` when selected or open (`bg-tint-selected`). The shares are 10% and 18% in light (Whiteboard 10% and 19%) and 9% and 14% in dark. A control with its own fill (an outline or secondary button, the sunken Search button, a highlighted day) takes `over-tint-hover`, which lays the tint over that fill, so it darkens a step and keeps its fill. A selected or open state uses a state variant (`aria-current`, `aria-pressed`, `aria-expanded`, `data-[state=selected]`), so it holds under the pointer. Menus highlight with `--accent`, and the sidebar with `--sidebar-accent`. In every mode each hover is at least 1.2:1 against the fill under it and each selected fill at least 1.4:1; `--ink-muted` keeps AA on them. In light mode a hover always darkens: no lighter "pearl" hover. Never hover with the sunken fill: it is a resting fill, and on the ground it is almost the same color.
+- **No white in light mode** (Human Owner, 2026-11-13): no light fill is brighter than `#f9fafb`, in every look. Cards are off-white on a darker ground, popovers a step lighter than cards. The ground and the signal tints are never lighter than the card. The contrast guard (`tooling/check-theme-contrast.mjs`) enforces it.
+- **Hover and selected tints** (`--tint-hover`, `--tint-selected`): rows, list items, and quiet controls (ghost and outline buttons, toggles, icon buttons) hover with `--ink` at `--tint-hover` over whatever fill is under them (`bg-tint-hover`), and take `--tint-selected` when selected or open (`bg-tint-selected`). The shares are 10% and 18% in light (Whiteboard 10% and 19%) and 9% and 14% in dark, and all looks share them. A control with its own fill (an outline or secondary button, the sunken Search button, a highlighted day) takes `over-tint-hover`, which lays the tint over that fill, so it darkens a step and keeps its fill. A selected or open state uses a state variant (`aria-current`, `aria-pressed`, `aria-expanded`, `data-[state=selected]`), so it holds under the pointer. Menus highlight with `--accent`, and the sidebar with `--sidebar-accent`. In every mode each hover is at least 1.2:1 against the fill under it and each selected fill at least 1.4:1; `--ink-muted` keeps AA on them. In light mode a hover always darkens: no lighter "pearl" hover. Never hover with the sunken fill: it is a resting fill, and on the ground it is almost the same color.
   Correct: `<li className="hover:bg-tint-hover">` (a clear step on the card, the ground, or a well).
   Wrong: `<li className="hover:bg-muted">` (the sunken fill: about 1.09:1 on the Slate light ground, so the hover is not seen).
 - **Ink** (`--ink`, `--ink-muted`): body text and secondary text. `--ink-muted` passes AA on ground, surface, and the sunken fill in every look.
 - **Data ink** (`--data-ink`): the text that people type into an input. It is `--ink` in every look. Input and Textarea read it. Table cells stay `--ink` on purpose, so stored data never looks like a link.
-- **Outline button material** (`--button-edge`, `--button-ink`): the outline button's border and text. Slate uses `--rule-strong` for the edge, as on the website, and the foreground for the ink; Whiteboard uses a marker grey edge; Stockroom uses a `--ink-muted` edge with `--ink` text.
+- **Outline button material** (`--button-edge`, `--button-ink`): the outline button's border and text. Inside `slim-ui`, every look shares the quiet button: no visible edge, the sunken fill (the hover fill in dark). Outside it, Slate and Stockroom use `--rule-strong` for the edge and the foreground for the ink; Whiteboard uses `--rule` for a quieter hairline edge and ink text.
 - **Rules** (`--rule`, `--rule-strong`): hairline borders and dividers. The Sandbox raises its borders to `--rule-strong` (`.sandbox-ui`).
 - **Control edge** (`--control-edge`): input and control borders, 3:1 against surface and ground.
 
@@ -463,7 +463,7 @@ Wrong: a category row with only a colored left edge, or a second, larger mark dr
 
 ### Look-private tokens
 
-A look may define private material tokens for its own skin rules: `--wb-*` (Whiteboard frame, tape, board, grid) and `--sr-*` (Stockroom steel, tape, and wall). They follow The Full Dark Rule. Components never read them; a component reads only contract tokens.
+A look may define private material tokens for its own skin rules: `--wb-frame` and `--wb-frame-hi` (Whiteboard canvas frame), and `--sr-steel`, `--sr-kraft`, `--sr-label-fill`, and `--sr-label-ink` (Stockroom canvas frame and label detail). They follow The Full Dark Rule. Components never read them; a component reads only contract tokens.
 
 ### Aliases
 
@@ -508,9 +508,8 @@ Wrong: a new chip tint that is checked only in Slate light.
 ## Typography
 
 **UI Font:** `--font-ui`, which each look sets. Slate uses Geist; Whiteboard uses Atkinson Hyperlegible Next; Stockroom uses Archivo with its width axis.
-**Code Font:** `--font-code`. Geist Mono in Slate and Whiteboard; Martian Mono in Stockroom.
+**Code Font:** `--font-code`. Geist Mono in Slate, Whiteboard and Stockroom.
 **Display Font:** `--font-display`, which each look sets. Slate uses Schibsted Grotesk (700 and 800) for page titles, other `h1` headings, and canvas department names, the same face the website and the film use for headings. The other looks set it to their UI font.
-**Stencil Font:** `--font-stencil`, Big Shoulders Stencil. Only Stockroom page titles use it.
 
 **Character:** Slate reads as a precise, familiar product sans with a firm grotesk for titles. Each other look changes the face and the width, not the hierarchy. Faces load without preload, so a browser fetches a face only when rendered text uses it, and Slate pages load none of the look faces. Canvas lettering follows `--font-ui`; department names follow `--font-display` and field types follow `--font-code`.
 
@@ -526,20 +525,19 @@ Wrong: a new chip tint that is checked only in Slate light.
 
 ### Skin places for type
 
-- Whiteboard: page titles at weight 700 with -0.01em tracking; card, section, and empty-state titles, buttons, chips, field labels, table heads, and the open tab at weight 700.
-- Stockroom: page titles in the stencil face, uppercase, weight 800, 0.03em tracking; card, section, and empty-state titles at 85% width, weight 800; field labels and table heads at 75% width, weight 800, 0.05em tracking; buttons at 88% width, weight 700; chips in the code face at 75% width, weight 600, 0.04em tracking.
+- Whiteboard and Stockroom keep Slate's weights, widths, and tracking for every heading, label, button, chip, and table head; only the font face they set through `--font-ui` differs. Stockroom page titles keep normal case.
 
 ### Named Rules
 
 **The Case Stays Rule.** A case transform is allowed only on page titles. Field labels, chips, table heads, and card titles can show names that people typed, so they keep their case. A look uses width, weight, and tracking to carry its label style instead.
 
-Correct: `[data-theme="stockroom"] [data-slot="page-title"] { text-transform: uppercase; }`
+Correct: a look that wants capitals sets `text-transform: uppercase` on `[data-slot="page-title"]` only; Slate, Whiteboard and Stockroom set none.
 
 Wrong: `[data-theme="stockroom"] [data-slot="table-head"] { text-transform: uppercase; }` (a column named "iPhone SKU" becomes "IPHONE SKU").
 
 **The Words Stay Rule.** A look never changes the words in the DOM. `textContent` ignores `text-transform`, so the parity test compares words, not how a look displays them.
 
-Correct: Stockroom shows "SANDBOX" in its page title with `text-transform`, and the DOM still holds "Sandbox".
+Correct: the DOM holds "Sandbox"; a look may render it in capitals with `text-transform` and the DOM still holds "Sandbox".
 
 Wrong: Stockroom renders the string "SANDBOX" or "Shelf: Sandbox".
 
@@ -563,29 +561,27 @@ Targets stay reachable: below 1280px, sidebar and drawer rows are at least 44px 
 
 ## Elevation & Depth
 
-The system is a hybrid: tonal layering first, and a lift that each look sets. Every lift is three layers: an inset top catch-light (`inset 0 1px 0 var(--edge-highlight)`), a tight contact shadow, and a soft ambient shadow. Five tokens carry depth: `--lift` (resting), `--lift-raised` (popovers and raised cards), `--lift-overlay` (dialogs, sheets, toasts), `--lift-filter` (the SVG `drop-shadow` form of the raised lift, for canvas nodes), and `--card-lift` (a card's own material). `--edge-highlight` is each look's catch-light: transparent in light for Slate (matte), a faint white elsewhere, and 4% to 6% white in dark. Dark modes deepen the same shadows with black instead of tinted ink. Tailwind maps `shadow-xs` and `shadow-sm` to `--lift`, `shadow-md` to `--lift-raised`, and `shadow-lg` up to `--lift-overlay`.
+The system is a hybrid: tonal layering first, and one lift that every look shares from `globals.css`. Every lift is three layers: an inset top catch-light (`inset 0 1px 0 var(--edge-highlight)`), a tight contact shadow, and a soft ambient shadow. Five tokens carry depth: `--lift` (resting), `--lift-raised` (popovers and raised cards), `--lift-overlay` (dialogs, sheets, toasts), `--lift-filter` (the SVG `drop-shadow` form of the raised lift, for canvas nodes), and `--card-lift` (a card's own material). `--edge-highlight` is transparent in light (matte) and 8% white in dark. Dark modes deepen the same shadows with black instead of tinted ink. Looks do not set lift tokens. Tailwind maps `shadow-xs` and `shadow-sm` to `--lift`, `shadow-md` to `--lift-raised`, and `shadow-lg` up to `--lift-overlay`.
 
 The veil behind a dialog or sheet is `--scrim` (`bg-scrim`): 20% black in every look and mode, so opening one always darkens the page and never brightens it.
 
 ### Shadow Vocabulary
 
-- **Slate:** a soft ambient lift. Cards are flat in light (`--card-lift` is none) and take the top catch-light in dark, with a `--rule` edge. Popovers take `--lift-raised`; dialogs and sheets take `--lift-overlay`. Every Tailwind shadow step maps to a lift token in `globals.css`, so no component draws a shadow that its look did not set.
-- **Whiteboard:** a 1px zero-blur ledge under a soft 6px shadow, like a board sitting on its tray. Cards have no edge (`--card-edge: transparent`) and use the raised lift. Dialogs and sheets take a 3px aluminium frame, a 1px inner highlight, and the raised lift. Canvas modules rest on the board with `--lift-filter`.
-- **Stockroom:** a 2px zero-blur shelf edge under a soft shadow. Cards take a `--rule-strong` edge and the resting lift. Dialogs and sheets take a 5px inset steel band on top and the raised lift. Canvas modules sit on a 2px solid steel shelf lip (`drop-shadow(0 2px 0 var(--sr-steel))`).
+- **Every look:** a soft ambient lift from `globals.css`. Cards are flat in light and take the top catch-light in dark, with a `--rule` edge. Popovers take `--lift-raised`; dialogs and sheets take `--lift-overlay`; canvas nodes use `--lift-filter`. Every Tailwind shadow step maps to a lift token, so no component draws a shadow that its look did not set.
 
-Rules drawn with `box-shadow` are rules, not lifts: Whiteboard's inset frame on the page and canvas; Stockroom's steel rail under the top bar, steel edge on the sidebar, and 3px top band on notices. Exact shadow values live in each look's stylesheet and in `.impeccable/design.json`.
+Rules drawn with `box-shadow` are rules, not lifts: Whiteboard's canvas frame and Stockroom's canvas frame and module shelf lip. Exact shadow values live in `globals.css` and each look's canvas rules.
 
 ### Named Rules
 
-**The Card Material Rule.** A look sets a card's material through `--card-edge` and `--card-lift`, never by overriding Card. A card's own border or ring class then still wins.
+**The Card Material Rule.** A look may change a card's material only through the color tokens `--card-edge` and `--card-lift`, never by overriding Card. A card's own border or ring class then still wins. Every look leaves both unset and takes Slate's `--border` edge and resting lift.
 
-Correct: `--card-edge: transparent; --card-lift: var(--lift-raised);` in the Whiteboard block.
+Correct: `Card` reads `border-card-edge` and `shadow-card`; no look rule targets `[data-slot="card"]`.
 
 Wrong: `[data-theme="whiteboard"] [data-slot="card"] { border: 0; box-shadow: ...; }`
 
 **The Ledge Not Block Rule.** A zero-blur lift layer is a vertical ledge of at most 2px. In a look's `--lift` tokens it is at low opacity under a soft shadow; a material edge (Stockroom's steel shelf lip under a kraft box) may be solid. It never offsets sideways and never becomes a block shadow.
 
-Correct: `--lift: 0 2px 0 rgb(28 30 33 / 0.14);` (Stockroom).
+Correct: `--lift-filter: drop-shadow(0 2px 3px rgb(16 24 40 / 0.06)) drop-shadow(0 8px 18px rgb(16 24 40 / 0.12));` (Slate, shared by every look).
 
 Wrong: `--lift: 4px 4px 0 var(--ink);`
 
@@ -599,12 +595,9 @@ Wrong: hover scales the table up or slides the connected tables toward it.
 
 Corners come from `--radius` and two steps above it, set per look: `--radius` (controls), `--radius-container` (cards, menus, popovers), `--radius-overlay` (dialogs, sheets, toasts), and `--radius-min` (the floor for a tight child). Slate is 8, 12, 16 and 4px; Whiteboard 6, 8, 12 and 4px; Stockroom 2, 2, 2 and 1px. The utilities are `rounded-container`, `rounded-overlay`, and `rounded-concentric`.
 
-**Concentric corners.** A child inside a padded parent takes the parent's radius minus the gap between them, never under `--radius-min`: `border-radius: max(var(--radius-min), calc(var(--r-parent) - var(--r-inset)))`. Set `--r-parent` and `--r-inset` on the child or an ancestor (`rounded-concentric [--r-parent:var(--radius-container)] [--r-inset:4px]`). Menu items inside a menu, tab pills inside the rail, the Sandbox element bar's buttons, and nested cards use it. Inputs and buttons inside a card stay at `--radius`; they are never squared off. Because the radius classes share one merge group, a call site's own `rounded-*` replaces the base class. Tailwind derives the steps: large is `--radius`, medium is 2px less, small is 4px less (and resolves to square in the 2px looks); extra large is 1.5x and 2xl is 2x `--radius`. Buttons, inputs, cards, tab rails, and notices use large; chips use medium; the active tab uses small. Skin rules set a few corners directly: Whiteboard gives tabs a 6px top-only corner; Stockroom sets 1px on chips and 2px on the tab rail and notices.
+**Concentric corners.** A child inside a padded parent takes the parent's radius minus the gap between them, never under `--radius-min`: `border-radius: max(var(--radius-min), calc(var(--r-parent) - var(--r-inset)))`. Set `--r-parent` and `--r-inset` on the child or an ancestor (`rounded-concentric [--r-parent:var(--radius-container)] [--r-inset:4px]`). Menu items inside a menu, tab pills inside the rail, the Sandbox element bar's buttons, and nested cards use it. Inputs and buttons inside a card stay at `--radius`; they are never squared off. Because the radius classes share one merge group, a call site's own `rounded-*` replaces the base class. Tailwind derives the steps: large is `--radius`, medium is 2px less, small is 4px less (and resolves to square in the 2px looks); extra large is 1.5x and 2xl is 2x `--radius`. Buttons, inputs, cards, tab rails, and notices use large; chips use medium; the active tab uses small. All corners derive from the radius tokens; no look sets a corner rule.
 
-Borders start as hairlines (1px). A look may thicken or restyle a border for its material:
-
-- **Whiteboard (marker):** 2px on inputs, selects, text areas, outline buttons, and notices; a 2px tape rule under table heads; a 3px aluminium frame on dialogs and sheets; a 1px frame rule under the top bar.
-- **Stockroom (steel):** a 3px `--sr-steel` shelf beam under card headers; a 2px steel rule under the steel table-head band; 1px row rules.
+Borders in the interface are 1px hairlines in every look; a look changes only their color through `--rule`, `--rule-strong`, and `--control-edge`. No look sets a border width on buttons, fields, notices, dialogs, tables, cards, or the top bar.
 
 Canvas corners derive from `--radius` in CSS (`rx` on the `data-sandbox-*` hooks): departments 1.75x (14px in Slate), modules 1.25x (10px), line labels 0.75x (6px). Stockroom sets 2px. The Sandbox uses the stronger rule. On the canvas, a look may thicken strokes for its material:
 
@@ -618,7 +611,7 @@ State strokes (selected, moving, drop target, pressed) stay heavier than idle st
 
 The canvas frame (`data-skin="canvas-frame"`) draws its look on a pointer-transparent layer above the canvas: a 4px aluminium frame with a 1px highlight (Whiteboard) or 6px steel uprights on both sides (Stockroom). Slate has no frame.
 
-The page ground (`data-skin="page"`) carries a look's surface: a soft grey board (never brighter than the cards) with a 24px marker grid of 1px lines inside the same aluminium frame (Whiteboard) or a flat wall color (Stockroom). Slate keeps the plain ground.
+The page ground (`data-skin="page"`) carries no look surface or pattern: every look paints it with its `--ground`. The Kanban board surface (`data-skin="board-surface"`) has no frame in any look.
 
 ### Named Rules
 
@@ -630,9 +623,9 @@ Wrong: a look draws handoffs dashed and relationships dotted (both kinds are das
 
 Wrong: `[data-theme="whiteboard"] .sandbox-ui [data-sandbox-line] { stroke-dasharray: none; }` (every relationship turns solid, and the Key no longer matches the canvas).
 
-**The Hairline Pattern Rule.** A look may draw a flat hairline pattern with CSS gradients on the page ground and the canvas, when the pattern comes from the look's own material (a whiteboard's marker grid). Lines are 1px, in a quiet tint of the ground, on a regular step. Photo textures, handwriting fonts, glossy gradients, and glass stay out of every look.
+**The Hairline Pattern Rule.** A look may draw a flat hairline pattern with CSS gradients on the canvas, when the pattern comes from the look's own material (the marker grid dots). Lines are 1px, in a quiet tint of the ground, on a regular step. The page itself carries no pattern. Photo textures, handwriting fonts, glossy gradients, and glass stay out of every look.
 
-Correct: `[data-theme="whiteboard"] [data-skin="page"] { background-image: linear-gradient(to right, var(--wb-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--wb-grid) 1px, transparent 1px); background-size: 24px 24px; }`
+Correct: `[data-skin="canvas-frame"]` keeps the dot grid from the canvas color tokens at 24px steps.
 
 Wrong: `[data-theme="whiteboard"] [data-skin="page"] { background: url(board-photo.jpg), linear-gradient(135deg, #fff, #dfe6ec); }` (a photo texture and a glossy sheen), or `backdrop-filter: blur(12px)` on a dialog.
 
@@ -648,7 +641,7 @@ Motion answers what a person did; it never decorates and never makes them wait. 
 | ---------- | ------------------ | ----------------------------------------------------- |
 | Slate      | 140 / 220 / 360ms  | none                                                  |
 | Whiteboard | 110 / 180 / 320ms  | the page-title marker underline draws from the left   |
-| Stockroom  | 160 / 260 / 420ms  | the stencilled page title is sprayed on from the left |
+| Stockroom  | 160 / 260 / 420ms  | none                                                  |
 
 ### Navigation
 
@@ -660,7 +653,7 @@ Motion answers what a person did; it never decorates and never makes them wait. 
 - **Motion library.** Use Motion (`motion`) only where CSS cannot do the job: shared layout, crossfades between states, and drag physics. Render `m` components inside `MotionScope` (`components/motion-scope.tsx`), which carries Motion's features and follows Reduce motion: the Appearance switch forces it, otherwise the device decides. Load a Motion component lazily from a shared primitive, so a page that does not show one loads no Motion. The cold Comms budget (`comms-js-budget.spec.ts`) checks this.
   Correct: `const MotionSegmentedPill = React.lazy(() => import("./segmented-pill"))` with the same pill, still, as the Suspense fallback.
   Wrong: `import * as m from "motion/react-m"` at the top of `toggle-group.tsx`, so the Comms thread filter (no pill) loads Motion too.
-- **Signatures.** Each look's title signature plays once when Publish succeeds (`data-signature="play"` on the Sandbox page title), never on load or navigation.
+- **Signatures.** Whiteboard's title signature (the marker underline drawing from the left) plays once when Publish succeeds (`data-signature="play"` on the Sandbox page title), never on load or navigation. Stockroom's stencil spray went with the stencil title.
 
 ### Loading
 
@@ -704,7 +697,7 @@ Quiet and direct. A button is text first, with a 16px icon when it helps.
 - **Height:** 44px below 1280px and 32px from 1280px, on every page and at every page density. Buttons, icon buttons, inputs, and selects share it: `--control-height` in `globals.css` owns the two values and the `ui/` parts read it, so a screen sets no height, and the lint rule `slateops/control-height` refuses one. A button that is a list row is sized by its content (`h-auto`). A button inside a line, a grid row, or a card can be smaller, with the reason beside its `eslint-disable` comment.
 - **Hover / Focus:** the primary and destructive fills drop to 90% opacity; secondary, outline and ghost take the hover tint (`--tint-hover`) over their own fill. Focus is a 2px `--focus` outline with a 2px offset in every look. In the Sandbox, a press adds a 10% action wash and a 1px inner outline, and color changes take 120ms.
 - **Secondary / Outline / Ghost / Destructive:** secondary on the sunken fill (the hover surface in dark, where sunken is darker than the ground); outline on the card surface with a `--button-edge` border and `--button-ink` text; ghost with no fill; destructive on `--danger`. Disabled is 50% opacity with no pointer events.
-- **Looks:** Whiteboard sets every button at weight 700 and the outline edge at 2px. Stockroom condenses buttons to 88% width at weight 700, with a `--ink-muted` outline edge.
+- **Looks:** All looks keep Slate's 600 button weight and normal width. Inside `slim-ui`, every look shares the quiet outline button (no visible edge, sunken fill); outside it, the look's `--button-edge` and `--button-ink` colors apply.
 
 **The Primary Button Rules** (Human Owner, 2026-11-14). Every primary and destructive button:
 
@@ -734,16 +727,15 @@ Wrong: title "Are you sure?", body "This cannot be undone.", buttons "DELETE", "
 ### Chips (Badge)
 
 - **Style:** 12px weight 500, 2px by 8px, medium radius. Variants: default (hover fill), secondary, success (flow), warning (warn), destructive (danger), and outline (rule border, muted ink).
-- **Whiteboard:** bold marker lettering (700) with a 4px corner.
-- **Stockroom:** label-maker tape. The code face at 75% width, weight 600, 0.04em tracking, a 1px corner, no border, and a 1px inner shade on the bottom edge. Default, secondary, and outline chips are dark tape (`--sr-tape` with `--sr-tape-ink`); the signal variants keep their tint, so the signal still reads.
+- **Whiteboard:** Slate's chip size, weight, and tracking with its own face and 6px radius.
+- **Stockroom:** Slate's chip size, weight, and tracking. Neutral chips (secondary and outline) take a faint brown tint (`--sr-label-fill`, `--sr-label-ink`); action and signal chips keep their own tints.
 
 ### Cards / Containers
 
 - **Corner Style:** large radius.
 - **Background:** `--surface` with `--ink`.
 - **Shadow Strategy:** `--card-lift`, per The Card Material Rule.
-- **Border:** `--card-edge` (unset in Slate, which falls back to `--border` where Card reads it, none in Whiteboard, strong rule in Stockroom). Card header (`data-slot="card-header"`) and footer divide with `--border`.
-- **Card header by look:** Stockroom sets it on a 3px `--sr-steel` shelf beam (steel, not ink, so it never outshines the titles in dark). Slate and Whiteboard keep the hairline.
+- **Border:** `--card-edge` (unset in every look, so it falls back to `--border`). Card header (`data-slot="card-header"`) and footer divide with `--border` in every look.
 - **Internal Padding:** 20px.
 
 ### Inputs / Fields
@@ -751,7 +743,7 @@ Wrong: title "Are you sure?", body "This cannot be undone.", buttons "DELETE", "
 - **Style:** `--surface` fill, `--control-edge` border, large radius, the same height as a button (Buttons, Height), 12px sides, 14px text. Typed text is `--data-ink` (ink in every look). The caret is `--action`; placeholders are muted ink at 80%.
 - **Focus:** the border turns `--action` and a 2px `--focus` outline sits 1px outside, for keyboard focus only. After a pointer press a field shows no focus mark; Tab shows it again (`lib/focus-source.ts`; owner, 2026-11-13). Forced colors keep the system outline.
 - **Labels:** FieldLabel is 14px weight 500 (`data-slot="field-label"`); each look restyles it per the type skin places.
-- **Looks:** Whiteboard draws inputs, selects, and text areas with a 2px marker edge.
+- **Looks:** All looks keep the same 1px control edge; only its color changes. Inside `slim-ui`, Slate draws the sunken well with a bottom rule; Whiteboard and Stockroom fields use the 1px control-edge border on the card fill with their own radius.
 - **Access and Sandbox:** inside `slim-ui`, fields follow the slim controls below.
 
 ### Slim controls
@@ -759,8 +751,9 @@ Wrong: title "Are you sure?", body "This cannot be undone.", buttons "DELETE", "
 Access tested a slimmer, quieter control set before any other page (owner, 2026-10-23); the Sandbox adopted it next (S1, `docs/specs/sandbox-relayout.md`), then Manage (MD1, `docs/specs/manage-relayout.md`). On 2026-10-25 the owner made the slim grammar the product identity (`docs/specs/profile-sidebar-relayout.md`): slim 32px controls from 1280px, 40px one-line rows, label-left rows, still pages, quiet actions with one primary action, framed dialogs, and 44px targets on phones. The shell, Profile, and Account settings carry it now. A page without its relayout keeps its old layout inside the slim shell, and its pass adopts the grammar. The height of a button and a field holds on every page (Buttons, Height); the rest of the slim controls apply only inside the `slim-ui` class: on the Access page root, the Sandbox control areas, the Manage page, the Profile details, and the Account settings panel, and on the content of every sheet, dialog, popover, and menu of those pages, because they render in portals. The shell rows carry their own slim sizes instead of the class (Navigation). The canvas toolbar takes the slim sizes (S16); the canvas drawing itself (nodes, lines, labels, Key content, and minimap) never carries the class. `access-ui` keeps only the Access page layout.
 
 - **Sizes, every look, from 1280px:** fields, selects, search, and input groups are 32px tall with 10px sides; buttons are 32px with 12px sides, icon buttons 32×32; tabs, segmented items, and every other pill option 28px; checkboxes 14px; switches 28×16; field labels 12px weight 500. Text stays 14px. The primary button differs by its fill, not its height. Below 1280px nothing changes and the 44px floor holds.
-- **Slate skin (no `data-theme`):** a field is a sunken well (`--surface-sunken`) with clear sides and top and a 1px bottom rule, small top corners and a square bottom. The rule is the field's 3:1 edge: `--control-edge` in dark, `--ink-muted` in light (where `--control-edge` reaches only 2.98:1 against the well). Hover shows the full edge and keeps the rule. Keyboard focus draws a 2px `--action` rule (the rule plus an inset line) and the standard focus outline; after a pointer press the field keeps its resting look. An error draws the rule in `--danger`, with the message under the field. Disabled fields drop the fill and dash the rule. Read-only values are plain text, never a disabled field. Outline buttons become quiet buttons: no border, the sunken fill, the hover fill on hover.
-- **Other looks:** Whiteboard and Stockroom keep their own field and button skins at the slim sizes.
+- **Slate skin (no `data-theme`):** a field is a sunken well (`--surface-sunken`) with clear sides and top and a 1px bottom rule, small top corners and a square bottom. The rule is the field's 3:1 edge: `--control-edge` in dark, `--ink-muted` in light (where `--control-edge` reaches only 2.98:1 against the well). Hover shows the full edge and keeps the rule. Keyboard focus draws a 2px `--action` rule (the rule plus an inset line) and the standard focus outline; after a pointer press the field keeps its resting look. An error draws the rule in `--danger`, with the message under the field. Disabled fields drop the fill and dash the rule. Read-only values are plain text, never a disabled field.
+- **Quiet outline buttons in every look:** inside `slim-ui`, outline buttons have no visible border, the sunken fill, and the hover fill on hover.
+- **Other looks:** Whiteboard and Stockroom fields use the shared 1px control-edge border on the card fill with their own radius; they set no field or button rules.
 - **On a sunken panel:** a field inside an inline panel on the sunken fill (for example Add to group) takes the surface as its well (`--slim-well: var(--surface)`, set by a data attribute on the panel), so the well still steps away from its ground. The bottom rule stays the 3:1 edge.
 - **Advanced in a sheet:** the closed Advanced header names what is inside instead of a set count when the block holds actions, not settings: "Advanced · Disable, Delete", "Advanced · Delete group".
 - **Layout:** in a sheet, Details uses label-left rows: a 128px muted label column and the field on the right, about 40px per row, so the tab reads as facts until someone edits it. Dialogs and toolbars keep the label above, except the dialogs whose sections say label-left (the Access policy dialog from 768px; Review & Publish and Add from a template from 640px). Phones stack the label above the field. Every label is a real `<label for>`.
@@ -785,13 +778,11 @@ Wrong: a bare label in a link tab, so the rail grows 2px when that tab is chosen
 
 The open-tab mark is one element, `data-slot="tabs-indicator"` (Base UI's tab indicator in Tabs; `MovingPill` from `components/ui/moving-pill.tsx` in link tabs), that glides between tabs over `--motion-base`; the open tab itself only changes its ink and weight. Segmented filters, Color mode, and the phone Kanban stage switcher glide the same way through `MovingPill` (each rail owns its own `layoutId`, lazy-loaded via `segmented-pill.tsx`, still until loaded, and jumping under Reduce motion; see Motion). Each look styles the indicator and every pill:
 
-- **Slate:** a sunken rail (`--surface-sunken`, 4px pad, inset `--rule` hairline); the indicator is the lifted `--surface-raised` pill with an inset `--rule` hairline, and the open tab takes `--action-text`.
-- **Whiteboard:** no rail (transparent, no pad, 4px gaps). Tabs have a 6px top-only corner; the indicator is a 4px inset `--action` marker stroke, and the open tab is weight 700.
-- **Stockroom:** a steel rail (`--sr-steel-lite`, 2px corner, 2px `--sr-steel` inset at the bottom). The indicator is a surface tab with a 3px `--action` edge on a 1px steel lip, and the open tab is weight 700.
+- **Every look:** the shared Slate rail and pill with the look's colors and radius: a sunken rail (`--surface-sunken`, 4px pad, inset `--rule` hairline), the indicator is the lifted `--surface-raised` pill with an inset `--rule` hairline, and the open tab takes `--action-text` at weight 600. Whiteboard and Stockroom add no pill rules.
 
 ### Notices (Alert)
 
-A tinted band per signal: warning, destructive, and success use the signal's `-tint` fill and `-rule` border with `--ink` text; default uses the card surface. 16px padding, 14px text, `role="status"` for ordinary notices and `role="alert"` for failures. Whiteboard draws a 2px border with a 6px corner. Stockroom keeps a 1px border with a 2px corner and adds a 3px inset band in the text color along the top.
+A tinted band per signal: warning, destructive, and success use the signal's `-tint` fill and `-rule` border with `--ink` text; default uses the card surface. 16px padding, 14px text, `role="status"` for ordinary notices and `role="alert"` for failures. Every look uses the same 1px border and the look's radius; no look thickens it or adds a band.
 
 **A failed read** has one owner, `ReadError` (`components/ui/read-error.tsx`): the destructive notice, a message that names what did not load, one "Try again" button, and the error code under the message. Its `reference` is required: pass `apiErrorReference(error)`, which gives none for a refusal (403) or a conflict (409, 412). The button that reads again always says "Try again", also where the space is too small for the notice; there its accessible name adds the object ("Try again: Inventory"). A button that repeats an action keeps its verb and object ("Retry message", "Retry cleanup").
 
@@ -825,9 +816,9 @@ Show safe, actionable error text based on known status and error codes. Network 
 
 ### Tables
 
-Hairline rows with 14px cells. Cells stay `--ink` in every look, so stored data never reads as a link. Whiteboard puts a 2px `--wb-tape` rule under bold heads. Stockroom sets the heads on a steel band (`--sr-steel-lite`) with a 2px `--sr-steel` rule.
+Hairline rows with 14px cells. Cells stay `--ink` in every look, so stored data never reads as a link. Every look shares one sticky table head: the card fill and a hairline `--rule` rule.
 
-**Access rows.** People, Groups, and Sessions share one row grammar. From 1280px a row is 40px and one line: a 24px person circle colored by account ID with an optional status dot, the name at weight 500 and the email in muted ink on the same line (truncated, full text available), then words, dots, chips, and marks instead of sentences: Role as a word (Administrator as the action-tint chip), Status as a dot and a word ("Ends in 5 days" for an expiring guest), groups as chips with "+n", departments as marks with a count, two-step as "On" with a shield in flow ink, "Off", or "Unknown", and last activity as relative time in tabular figures. The whole row is one open target (`RowOpenButton`, named "Manage <name>"); the name is not a hover card. Hover takes the 6% ink tint and the open row the 14% tint. The head is sticky inside the scrolling table; a look's head band still applies. From 768 to 1279px a row keeps Person, Role, Status, and Last active, and the sheet holds the rest; phones show two-line rows of at least 56px. Row chips render through `Badge`, so each look's chip skin (Stockroom tape) applies, and the row and the sheet read the same.
+**Access rows.** People, Groups, and Sessions share one row grammar. From 1280px a row is 40px and one line: a 24px person circle colored by account ID with an optional status dot, the name at weight 500 and the email in muted ink on the same line (truncated, full text available), then words, dots, chips, and marks instead of sentences: Role as a word (Administrator as the action-tint chip), Status as a dot and a word ("Ends in 5 days" for an expiring guest), groups as chips with "+n", departments as marks with a count, two-step as "On" with a shield in flow ink, "Off", or "Unknown", and last activity as relative time in tabular figures. The whole row is one open target (`RowOpenButton`, named "Manage <name>"); the name is not a hover card. Hover takes the 6% ink tint and the open row the 14% tint. The head is sticky inside the scrolling table and keeps the card fill and hairline in every look. From 768 to 1279px a row keeps Person, Role, Status, and Last active, and the sheet holds the rest; phones show two-line rows of at least 56px. Row chips render through `Badge`, so Stockroom's brown label tint applies in the row as it does in the sheet.
 
 **Shared table parts.** `components/ui/data-table.tsx` owns the parts that the list tables of Access and Manage have in common: the card frame (`DataTableCard`), the header cell, and the desktop table of People, Groups, and Sessions (`DataTable`, 40px rows). `TablePagination` owns the footer of all of them. Each screen keeps its phone rows, its empty state, the place of its read error, and the width where its list becomes a table. From 1280px the header row stays in view while the list scrolls.
 
@@ -849,7 +840,7 @@ Wrong: a 145px row with two avatars, the username under the name, and an underli
 
 ### Dialogs, sheets, and menus
 
-Card surface for dialogs, sheets, and toasts (the popover surface, `--surface-raised`, for menus), a `--border` edge, and the overlay lift (`--lift-overlay`) for dialogs, sheets, and toasts (`--lift-raised` for menus). Dialogs, sheets, and toasts take `--radius-overlay`; a sheet rounds only its inner edge. Menus take `--radius-container`, and their items are concentric with it. The veil behind is `--scrim`. Whiteboard frames dialogs and sheets in 3px aluminium (`--wb-frame`) with a 1px highlight and the raised lift. Stockroom gives dialogs and sheets a 5px inset steel band on top and the raised lift.
+Card surface for dialogs, sheets, and toasts (the popover surface, `--surface-raised`, for menus), a `--border` edge, and the overlay lift (`--lift-overlay`) for dialogs, sheets, and toasts (`--lift-raised` for menus). Dialogs, sheets, and toasts take `--radius-overlay`; a sheet rounds only its inner edge. Menus take `--radius-container`, and their items are concentric with it. The veil behind is `--scrim`. Every look uses the same 1px border and lift; no look adds a frame or band.
 
 **Menu rows.** A row in a dropdown or context menu is 44px tall below 1280px and 32px from 1280px; a row with two lines grows. `components/ui/menu-item.ts` owns the height, and the menu parts apply it, so a screen sets no height on a row (a lint rule refuses it).
 
@@ -925,7 +916,7 @@ Correct: at 1440px the Access row is 32px and one line, and its tooltip reads "W
 
 Wrong: a two-line 44px row at 1440px with the description cut under the name, or a 32px drawer row on a phone.
 
-The top bar (`data-skin="topbar"`) and sidebar carry the look's frame. Whiteboard puts a 1px frame rule under the top bar. Stockroom paints the sidebar steel through the `--sidebar` token (so the pinned OpenComms block matches) with a 1px `--sr-steel` edge on `sidebar-container`, and sets the top bar on a 3px `--sr-steel` rail.
+The top bar (`data-skin="topbar"`) and sidebar use the shared 1px `--border` edge and the look's `--sidebar` and `--sidebar-accent` colors. No look sets frame rails or edges on them.
 
 ### Counts
 
@@ -1100,7 +1091,7 @@ The Security page and its policy dialog keep the policy quiet until someone chan
 - **Dialog:** label-left rows from 768px. The common settings come first (roles that must use two-step, days to set up two-step, session timeout); allowed addresses, password rules, session limits, history, and sign-in attempts go in Advanced. The footer is fixed: the save-state chip ("Unsaved changes", "Saved", or "Changes discarded" with Undo), any save error as `role="alert"` above the buttons, then Cancel, Discard changes, and Save settings. A viewer who cannot change the policy sees the values as text on the sunken fill and a footer with one Close.
 - **Quiet danger:** "End all remote sessions" is an outline button in danger ink with no fill. Its confirmation names the count ("Signs out 4 sessions on 1 person"), and the result is a toast that says how many are still active.
 - **Session rows:** the device line drops unknown parts and says "Unknown device" once; on phones only the current row shows a status word, and the sign-in address stays visible.
-- **Stockroom:** the "Saved" chip carries `data-save-state` and takes the light tape, like the Sandbox save chip.
+- **Stockroom:** the "Saved" chip is an outline chip, so it takes the brown label tint like every neutral label.
 
 Correct: a non-owner administrator opens View policy and reads "Session timeout 60 minutes" on the sunken fill, with one Close in the footer.
 

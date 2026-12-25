@@ -41,9 +41,9 @@ const SchibstedGrotesk = localFont({
 
 // Organization themes (src/app/themes). Without preload, a browser fetches a
 // face only when rendered text uses it, so Slate pages load none of these.
-// Atkinson and the stencil face skip the generated metric fallback (as
-// next/font/google had none for them); their explicit fallback lists match
-// the stacks the Whiteboard and Stockroom looks already put after these faces.
+// Atkinson skips the generated metric fallback (as next/font/google had none
+// for it); its explicit fallback list matches the stack the Whiteboard look
+// already puts after the face.
 const AtkinsonHyperlegibleNext = localFont({
   src: "./fonts/AtkinsonHyperlegibleNext-Variable.woff2",
   weight: "200 800",
@@ -59,22 +59,6 @@ const Archivo = localFont({
   // Archivo keeps its width axis (62% to 125%).
   declarations: [{ prop: "font-stretch", value: "62% 125%" }],
   variable: "--font-archivo",
-  preload: false,
-});
-
-const BigShouldersStencil = localFont({
-  src: "./fonts/BigShouldersStencil-Variable.woff2",
-  weight: "100 900",
-  variable: "--font-stencil",
-  preload: false,
-  adjustFontFallback: false,
-  fallback: ["sans-serif"],
-});
-
-const MartianMono = localFont({
-  src: "./fonts/MartianMono-Variable.woff2",
-  weight: "100 800",
-  variable: "--font-martian-mono",
   preload: false,
 });
 
@@ -97,7 +81,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       // differs from this render. Suppress the warning and keep React
       // from patching those attributes back.
       suppressHydrationWarning
-      className={`${Geist.variable} ${GeistMono.variable} ${SchibstedGrotesk.variable} ${AtkinsonHyperlegibleNext.variable} ${Archivo.variable} ${MartianMono.variable} ${BigShouldersStencil.variable} h-full antialiased`}
+      className={`${Geist.variable} ${GeistMono.variable} ${SchibstedGrotesk.variable} ${AtkinsonHyperlegibleNext.variable} ${Archivo.variable} h-full antialiased`}
     >
       <head>
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}

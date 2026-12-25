@@ -1,22 +1,23 @@
 /*
- * Stockroom: steel shelving and kraft boxes. Condensed uppercase titles,
- * steel-grey rails, kraft-edged cards, and a shelf beam on each department.
- * Dark is the stockroom after hours. Look only: layout and words never
- * change. The dark block sets every token the light block sets.
+ * Stockroom: steel shelving and warm kraft boxes. Its Archivo type, 2px
+ * corners and warm palette stay; neutral labels and module heads take a
+ * faint brown tint. Size, edges, weight and lift come from Slate.
+ * Look only: layout and words never change.
+ * The dark block sets every token the light block sets.
  */
 :root[data-theme="stockroom"],
 [data-theme-preview="stockroom"] {
-  --ground: #f2f2ee;
+  --ground: #e9e8e3;
   --surface: #f8f8f5;
   --surface-raised: #f9f9f7;
   --surface-overlay: #f9f9f7;
-  --surface-sunken: #eeeeea;
-  --surface-hover: #e2e2dc;
+  --surface-sunken: #e2e1db;
+  --surface-hover: #dedfda;
   --ink: #1c1e21;
   --ink-muted: #474c53;
-  --rule: #cdd0d2;
-  --rule-strong: #8d959d;
-  --control-edge: #737b82;
+  --rule: #d9d9d4;
+  --rule-strong: #c3c4bf;
+  --control-edge: #777e84;
   --action: #1d5ac4;
   --action-ink: #ffffff;
   --action-text: #1d5ac4;
@@ -37,39 +38,23 @@
   --danger-rule: #efb4ac;
   --danger-ink: #ffffff;
   --focus: #1d5ac4;
-  --edge-highlight: rgb(255 255 255 / 0.25);
-  --lift:
-    inset 0 1px 0 var(--edge-highlight), 0 2px 0 rgb(28 30 33 / 0.14),
-    0 3px 8px rgb(28 30 33 / 0.05);
-  --lift-raised:
-    inset 0 1px 0 var(--edge-highlight), 0 2px 0 rgb(28 30 33 / 0.14),
-    0 8px 18px rgb(28 30 33 / 0.1);
-  --lift-overlay:
-    inset 0 1px 0 var(--edge-highlight), 0 2px 0 rgb(28 30 33 / 0.16),
-    0 14px 30px rgb(28 30 33 / 0.16);
-  /* A recessed well (field, tab rail, lane, track): an inner contact shadow, an
-     inner ambient shadow, and a catch-light on the lower lip. */
-  --inset-well:
-    inset 0 2px 0 rgb(28 30 33 / 0.1), inset 0 3px 8px rgb(28 30 33 / 0.06),
-    inset 0 -1px 0 rgb(255 255 255 / 0.3);
-  --lift-filter: drop-shadow(0 2px 0 rgb(28 30 33 / 0.16))
-    drop-shadow(0 8px 12px rgb(28 30 33 / 0.12));
-  --sidebar: #dee2e5;
-  --sidebar-accent: #c8cdd2;
+  --sidebar: #e4e4df;
+  --sidebar-accent: #cac9c3;
   --canvas-background: #e6e5e0;
-  --canvas-grid: #dad9d3;
-  --canvas-grid-major: #cbcac3;
+  --canvas-grid: #d3d2cb;
+  --canvas-grid-major: #c2c0b8;
   --radius: 0.125rem;
   --radius-container: 0.125rem;
   --radius-overlay: 0.125rem;
   --radius-min: 0.0625rem;
   --font-ui: var(--font-archivo), system-ui, sans-serif;
-  --font-code: var(--font-martian-mono), ui-monospace, monospace;
+  --font-code: var(--font-geist-mono);
   --font-display: var(--font-ui);
   /* Materials, private to this theme's skin rules. */
-  --sr-steel: #8d959d;
-  --card-edge: var(--rule-strong);
-  --card-lift: var(--lift);
+  --sr-steel: #8d8376;
+  --sr-kraft: #b98d52;
+  --sr-label-fill: color-mix(in srgb, var(--sr-kraft) 22%, var(--surface));
+  --sr-label-ink: #45341b;
   /* Canvas skin. */
   --canvas-dept-fill: #deddd6;
   --canvas-dept-frame: #8d959d;
@@ -95,9 +80,6 @@
   --dept-2-band: #c8cdd2;
   --dept-3-band: #c8cdd2;
   --dept-4-band: #c8cdd2;
-  /* Full-strength materials. */
-  --button-edge: var(--ink-muted);
-  --button-ink: var(--ink);
   --canvas-field-ink: var(--canvas-module-ink);
   --dept-1-card: #f8f8f5;
   --dept-2-card: #f8f8f5;
@@ -115,32 +97,27 @@
   --dept-2-stripe: var(--canvas-row-stripe);
   --dept-3-stripe: var(--canvas-row-stripe);
   --dept-4-stripe: var(--canvas-row-stripe);
-  --data-ink: var(--ink);
-  --sr-steel-lite: #dee2e5;
-  --sr-tape: #1c1e21;
-  --sr-tape-ink: #ffffff;
-  --sr-wall: #e6e5e0;
   /* Loading placeholders: bar and sheen on a card or popover; the well pair
      is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
-  --skeleton-base: #e0e0de;
-  --skeleton-highlight: #eaeae8;
-  --skeleton-well-base: #d9d9d6;
-  --skeleton-well-highlight: #e2e2de;
+  --skeleton-base: #d9d8d2;
+  --skeleton-highlight: #e9e8e3;
+  --skeleton-well-base: #c9c7c0;
+  --skeleton-well-highlight: #d9d7d1;
 }
 
 .dark[data-theme="stockroom"],
 .dark [data-theme-preview="stockroom"] {
-  --ground: #16181b;
-  --surface: #1e2124;
-  --surface-raised: #24282c;
-  --surface-overlay: #2b3035;
-  --surface-sunken: #101214;
-  --surface-hover: #33383d;
-  --ink: #ecedea;
-  --ink-muted: #a9aeb3;
-  --rule: #30353a;
-  --rule-strong: #4a5157;
-  --control-edge: #737b82;
+  --ground: #191713;
+  --surface: #23201b;
+  --surface-raised: #2a2721;
+  --surface-overlay: #312d27;
+  --surface-sunken: #12100d;
+  --surface-hover: #39342c;
+  --ink: #efece6;
+  --ink-muted: #b3ada2;
+  --rule: #342f28;
+  --rule-strong: #4b453b;
+  --control-edge: #7b7466;
   --action: #7aa7f0;
   --action-ink: #0b1426;
   --action-text: #97baf4;
@@ -161,36 +138,23 @@
   --danger-rule: #6c2923;
   --danger-ink: #2a0805;
   --focus: #7aa7f0;
-  --edge-highlight: rgb(255 255 255 / 0.05);
-  --lift:
-    inset 0 1px 0 var(--edge-highlight), 0 2px 0 rgb(0 0 0 / 0.45),
-    0 3px 8px rgb(0 0 0 / 0.25);
-  --lift-raised:
-    inset 0 1px 0 var(--edge-highlight), 0 2px 0 rgb(0 0 0 / 0.45),
-    0 8px 18px rgb(0 0 0 / 0.35);
-  --lift-overlay:
-    inset 0 1px 0 var(--edge-highlight), 0 2px 0 rgb(0 0 0 / 0.5),
-    0 14px 30px rgb(0 0 0 / 0.5);
-  --inset-well:
-    inset 0 2px 0 rgb(0 0 0 / 0.45), inset 0 3px 8px rgb(0 0 0 / 0.25),
-    inset 0 -1px 0 rgb(255 255 255 / 0.04);
-  --lift-filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.5))
-    drop-shadow(0 8px 12px rgb(0 0 0 / 0.4));
-  --sidebar: #2a2f34;
-  --sidebar-accent: #363c42;
-  --canvas-background: #1b1e21;
-  --canvas-grid: color-mix(in srgb, #353a40 55%, transparent);
-  --canvas-grid-major: color-mix(in srgb, #4a5157 60%, transparent);
+  --sidebar: #1e1b17;
+  --sidebar-accent: #39342c;
+  --canvas-background: #1d1a16;
+  --canvas-grid: #312c25;
+  --canvas-grid-major: #3b342b;
   --radius: 0.125rem;
   --radius-container: 0.125rem;
   --radius-overlay: 0.125rem;
   --radius-min: 0.0625rem;
   --font-ui: var(--font-archivo), system-ui, sans-serif;
-  --font-code: var(--font-martian-mono), ui-monospace, monospace;
+  --font-code: var(--font-geist-mono);
   --font-display: var(--font-ui);
-  --sr-steel: #5d656c;
-  --card-edge: var(--rule-strong);
-  --card-lift: var(--lift);
+  /* Materials, private to this theme's skin rules. */
+  --sr-steel: #6e6455;
+  --sr-kraft: #c9a675;
+  --sr-label-fill: color-mix(in srgb, var(--sr-kraft) 17%, var(--surface));
+  --sr-label-ink: #e6d9c4;
   /* Canvas skin. */
   --canvas-dept-fill: #1b1e21;
   --canvas-dept-frame: #5d656c;
@@ -214,8 +178,6 @@
   --dept-2-band: #3a4046;
   --dept-3-band: #3a4046;
   --dept-4-band: #3a4046;
-  --button-edge: var(--ink-muted);
-  --button-ink: var(--ink);
   --canvas-field-ink: var(--canvas-module-ink);
   --dept-1-card: #2a2d31;
   --dept-2-card: #2a2d31;
@@ -233,17 +195,12 @@
   --dept-2-stripe: var(--canvas-row-stripe);
   --dept-3-stripe: var(--canvas-row-stripe);
   --dept-4-stripe: var(--canvas-row-stripe);
-  --data-ink: var(--ink);
-  --sr-steel-lite: #2a2f34;
-  --sr-tape: #ecedea;
-  --sr-tape-ink: #16181b;
-  --sr-wall: #16181b;
   /* Loading placeholders: bar and sheen on a card or popover; the well pair
      is for a recessed track (react-loading-skeleton, DESIGN.md Loading). */
-  --skeleton-base: #393c3e;
-  --skeleton-highlight: #474a4c;
-  --skeleton-well-base: #262829;
-  --skeleton-well-highlight: #2d3033;
+  --skeleton-base: #3a3732;
+  --skeleton-highlight: #48443e;
+  --skeleton-well-base: #282521;
+  --skeleton-well-highlight: #302c27;
 }
 
 /* Motion: heavy steel, like a drawer on runners, with a long slow-down. */
@@ -254,178 +211,16 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Skin places. Stockroom is steel shelving and kraft boxes: steel rails
-   and uprights, stencilled page titles, label-maker tags, and paper end
-   labels on each box. Page titles change case; labels, table heads, chips,
-   and card titles keep theirs because they can show names people typed. */
-
-[data-theme="stockroom"] [data-skin="page"] {
-  background-color: var(--sr-wall);
-}
-
-/* The sidebar is a painted steel upright; the top bar sits on a rail. */
-[data-theme="stockroom"] [data-slot="sidebar-container"] {
-  border-color: var(--sr-steel);
-}
-
-[data-theme="stockroom"] [data-skin="topbar"] {
-  box-shadow:
-    inset 0 -3px 0 var(--sr-steel),
-    0 1px 0 var(--sr-steel);
-}
-
-/* Page titles are stencilled. */
-/* Signature: a successful Publish sprays the stencilled title on from left
-   to right, once. It never plays on load or on navigation. */
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-theme="stockroom"]:not([data-motion="reduced"])
-    [data-slot="page-title"][data-signature="play"] {
-    animation: sr-stencil-spray var(--motion-base) var(--ease-out)
-      var(--motion-fast) both;
-  }
-}
-
-@keyframes sr-stencil-spray {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-}
-
-/* A title can wrap its own switcher button (Boards), which would reset
-   case and weight, so the button takes the title's type too. */
+/* The one quiet detail: a faint brown tint on neutral labels. Action chips
+   keep their action tint. */
 [data-theme="stockroom"]
-  :is([data-slot="page-title"], [data-slot="page-title"] > button) {
-  font-family: var(--font-stencil), var(--font-ui), sans-serif;
-  text-transform: uppercase;
-  font-weight: 800;
-  letter-spacing: 0.03em;
+  [data-slot="badge"]:is([data-variant="outline"], [data-variant="secondary"]) {
+  background-color: var(--sr-label-fill);
+  color: var(--sr-label-ink);
 }
 
-/* Card, section, and empty-state titles share one treatment, so a heading
-   reads the same whether or not it sits in a card. */
-[data-theme="stockroom"]
-  :is(
-    [data-slot="card-title"],
-    [data-slot="section-title"],
-    [data-slot="empty-title"]
-  ) {
-  font-stretch: 85%;
-  font-weight: 800;
-}
-
-/* Cards sit on a shelf: a steel beam along the top edge. */
-[data-theme="stockroom"] [data-slot="card-header"] {
-  border-bottom: 3px solid var(--sr-steel);
-}
-
-[data-theme="stockroom"]
-  :is([data-slot="field-label"], [data-slot="table-head"]) {
-  font-stretch: 75%;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-}
-
-/* Status chips are label-maker tape: dark tape, raised letters. The
-   variant keeps its tape color so the signal still reads. */
-[data-theme="stockroom"] [data-slot="badge"] {
-  border-radius: 1px;
-  border: 0;
-  font-family: var(--font-code);
-  font-stretch: 75%;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.2);
-}
-
-[data-theme="stockroom"]
-  [data-slot="badge"]:is(
-    [data-variant="outline"],
-    [data-variant="secondary"],
-    [data-variant="default"]
-  ) {
-  background-color: var(--sr-tape);
-  color: var(--sr-tape-ink);
-}
-
-/* The Sandbox save chip is status beside the page title, not a label:
-   light tape, so it never outweighs the stencil title. */
-[data-theme="stockroom"]
-  [data-slot="badge"][data-sandbox-save-state][data-variant="outline"] {
-  background-color: var(--sr-steel-lite);
-  color: var(--ink);
-}
-
-/* A shared save-state chip (the Access policy footer) takes the same light
-   tape: it is status, not a label. */
-[data-theme="stockroom"]
-  [data-slot="badge"][data-save-state][data-variant="outline"] {
-  background-color: var(--sr-steel-lite);
-  color: var(--ink);
-}
-
-[data-theme="stockroom"] [data-slot="button"] {
-  font-stretch: 88%;
-  font-weight: 700;
-}
-
-[data-theme="stockroom"] :is([data-slot="tabs-list"], [data-pill-rail]) {
-  --pill-chosen-weight: 700;
-  background: var(--sr-steel-lite);
-  border-radius: 2px;
-  box-shadow: inset 0 -2px 0 var(--sr-steel);
-}
-
-[data-theme="stockroom"]
-  :is(
-    [data-slot="tabs-trigger"][data-active],
-    [data-pill-option]:is(
-      [data-pressed],
-      [data-checked],
-      [aria-current="true"],
-      [data-current="true"]
-    )
-  ) {
-  font-weight: var(--pill-chosen-weight);
-}
-
-/* The open tab is a steel tab with an action edge that slides on its rail. */
-[data-theme="stockroom"] :is([data-slot="tabs-indicator"], [data-pill]) {
-  border-radius: 1px;
-  box-shadow:
-    inset 0 -3px 0 var(--action),
-    0 1px 0 var(--sr-steel);
-}
-
-/* Tables are stock sheets: a steel header band and firm rules. */
-[data-theme="stockroom"] [data-slot="table-head"] {
-  background-color: var(--sr-steel-lite);
-  border-bottom: 2px solid var(--sr-steel);
-}
-
-[data-theme="stockroom"] [data-slot="table-row"] {
-  border-bottom-width: 1px;
-}
-
-[data-theme="stockroom"] [data-slot="alert"] {
-  border-width: 1px 1px 1px 1px;
-  box-shadow: inset 0 3px 0 currentColor;
-  border-radius: 2px;
-}
-
-[data-theme="stockroom"]
-  :is(
-    [data-slot="dialog-content"],
-    [data-slot="alert-dialog-content"],
-    [data-slot="sheet-content"]
-  ) {
-  box-shadow:
-    inset 0 5px 0 var(--sr-steel),
-    var(--lift-overlay);
-}
-
-/* The canvas frame carries steel uprights on both sides. */
-[data-theme="stockroom"]
-  :is([data-skin="canvas-frame"], [data-skin="board-surface"])::after {
+/* Department frames in the Sandbox stay for the canvas pass. */
+[data-theme="stockroom"] [data-skin="canvas-frame"]::after {
   content: "";
   position: absolute;
   inset: 0;
