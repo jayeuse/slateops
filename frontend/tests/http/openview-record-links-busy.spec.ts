@@ -717,7 +717,7 @@ test("a missing busy link offers an explicit retry and keeps the search", async 
   const { search, link } = await chooseFollowUp(page);
 
   await link.click();
-  const retry = page.getByRole("button", { name: /Try again/ });
+  const retry = page.getByRole("button", { name: /^Try again to link/ });
   await expect(retry).toBeEnabled();
   await expect(search).toHaveValue("Loading Bay");
   await expect(
@@ -727,7 +727,7 @@ test("a missing busy link offers an explicit retry and keeps the search", async 
   await captureReviewState(
     page,
     "missing",
-    page.getByRole("button", { name: /Try again/ }),
+    page.getByRole("button", { name: /^Try again to link/ }),
   );
 
   await retry.click();
@@ -894,7 +894,7 @@ test("a busy removal still present can be retried explicitly", async ({
   await openLinksPanel(page);
   await expect(page.getByText("Loading Bay follow-up visit")).toBeVisible();
   await page.getByRole("button", { name: "Remove link" }).click();
-  const retry = page.getByRole("button", { name: "Try again" });
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
   await expect(retry).toBeEnabled();
   expect(api.state.deleteCount).toBe(1);
 
