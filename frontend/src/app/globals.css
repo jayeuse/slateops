@@ -226,6 +226,32 @@
   --skeleton-highlight: #e8eaec;
   --skeleton-well-base: #cdd0d4;
   --skeleton-well-highlight: #d6d9dd;
+  /* Person icon palette (N23): eight hues skipping action blue, shared by
+     all looks. Fills, letters (>= 4.5:1) and rings/outlines (>= 3:1). */
+  --person-1: #d3d3fb;
+  --person-1-ink: #3e3b6b;
+  --person-1-line: #6b67af;
+  --person-2: #ebccec;
+  --person-2-ink: #57325a;
+  --person-2-line: #915a95;
+  --person-3: #f9c9d2;
+  --person-3-ink: #652e3d;
+  --person-3-line: #a65469;
+  --person-4: #f8cdba;
+  --person-4-ink: #65331b;
+  --person-4-line: #a55a37;
+  --person-5: #e8d5af;
+  --person-5-ink: #563e00;
+  --person-5-line: #8f6b09;
+  --person-6: #cfdeb7;
+  --person-6-ink: #394914;
+  --person-6-line: #637c2d;
+  --person-7: #b7e4cf;
+  --person-7-ink: #004f38;
+  --person-7-line: #158561;
+  --person-8: #ade3e9;
+  --person-8-ink: #004e56;
+  --person-8-line: #008390;
 }
 
 .dark,
@@ -306,6 +332,30 @@
   --skeleton-highlight: #454545;
   --skeleton-well-base: #232323;
   --skeleton-well-highlight: #2a2a2a;
+  --person-1: #44426c;
+  --person-1-ink: #dadaff;
+  --person-1-line: #918ed9;
+  --person-2: #5b3a5c;
+  --person-2-ink: #f0d3f1;
+  --person-2-line: #bb80be;
+  --person-3: #673743;
+  --person-3-ink: #fcd1d9;
+  --person-3-line: #d17a8f;
+  --person-4: #673b26;
+  --person-4-ink: #fcd4c3;
+  --person-4-line: #d0815d;
+  --person-5: #594414;
+  --person-5-ink: #eddcb9;
+  --person-5-line: #b7933f;
+  --person-6: #3f4e22;
+  --person-6-ink: #d6e4c1;
+  --person-6-line: #89a455;
+  --person-7: #1a533e;
+  --person-7-ink: #c0e9d6;
+  --person-7-line: #4bae87;
+  --person-8: #00525a;
+  --person-8-ink: #b8e8ee;
+  --person-8-line: #21abb8;
 }
 
 @theme inline {

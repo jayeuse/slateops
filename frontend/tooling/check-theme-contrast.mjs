@@ -73,6 +73,13 @@ const PAIRS = [
     ["canvas-field-ink", `dept-${n}-stripe`, 4.5],
     ["canvas-type-ink", `dept-${n}-stripe`, 4.5],
   ]),
+  // Person icon colors (N23): letters on fill (>= 4.5), rings/outlines on
+  // the page and cards (>= 3).
+  ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [
+    [`person-${n}-ink`, `person-${n}`, 4.5],
+    [`person-${n}-line`, "background", 3],
+    [`person-${n}-line`, "card", 3],
+  ]),
 ];
 
 // Each block ends its selector list with the preview selector, for example

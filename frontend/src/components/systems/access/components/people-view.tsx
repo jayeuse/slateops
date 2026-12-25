@@ -165,9 +165,10 @@ function OpenPerson({
       inline={inline}
       leading={
         <PersonAvatar
+          id={row.user.id}
           name={row.name}
           avatarUrl={row.user.avatar_url}
-          size={inline ? "sm" : "default"}
+          size={inline ? 24 : 32}
         />
       }
       onOpen={() => onOpen(row.user.id)}

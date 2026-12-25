@@ -1,3 +1,4 @@
+import { personColorIndex } from "../../src/lib/person-color";
 import {
   expect,
   heldResponse,
@@ -408,6 +409,17 @@ test("Person card accepts current text and drops bytes when the avatar disappear
     hold.release();
     await expect(card(page)).toContainText("current@example.test");
     await expect(card(page).getByRole("img")).toHaveCount(0);
+    await expect(card(page).locator('[data-slot="avatar"]')).toHaveAttribute(
+      "data-person-color",
+      String(personColorIndex(cardTarget)),
+    );
+    await expect(
+      card(page).locator('[data-slot="avatar-fallback"]'),
+    ).toHaveText("AS");
+    await expect(card(page).locator('[data-slot="avatar"] svg')).toHaveCount(0);
+    const box = await card(page).locator('[data-slot="avatar"]').boundingBox();
+    expect(Math.round(box!.width)).toBe(64);
+    expect(Math.round(box!.height)).toBe(64);
     await expect(card(page).getByText("ana@example.test")).toHaveCount(0);
     await expect(card(page).getByRole("alert")).toHaveCount(0);
   } finally {

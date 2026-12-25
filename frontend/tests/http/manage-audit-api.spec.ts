@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 
+import { personColorIndex } from "../../src/lib/person-color";
 import {
   expect,
   expectNoHorizontalScroll,
@@ -464,6 +465,24 @@ test("Audit uses server filters, sort and page requests, with server-named actor
   await expect(
     table.getByText("Mara Santos", { exact: true }).first(),
   ).toBeVisible();
+  const maraRow = table.locator("tbody tr", { hasText: "Mara Santos" }).first();
+  await expect(maraRow.locator('[data-slot="avatar"]')).toHaveAttribute(
+    "data-person-color",
+    String(personColorIndex(ACTOR_ID)),
+  );
+  await expect(maraRow.locator('[data-slot="avatar-fallback"]')).toHaveText(
+    "MS",
+  );
+  const unknownRow = table
+    .locator("tbody tr", { hasText: "Unknown person" })
+    .first();
+  await expect(unknownRow.locator('[data-slot="avatar"]')).toHaveAttribute(
+    "data-person-color",
+    "neutral",
+  );
+  await expect(unknownRow.locator('[data-slot="avatar-fallback"]')).toHaveText(
+    "?",
+  );
   const filters = await openFilters(page);
   await filters.getByRole("combobox", { name: "Person", exact: true }).click();
   await expect(

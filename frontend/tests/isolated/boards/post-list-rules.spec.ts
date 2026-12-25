@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { BoardPost } from "../../../src/components/systems/boards/adapters/board-posts-api";
 import {
-  authorInitials,
   canEditPost,
   groupPostsByDate,
   highlightMatches,
@@ -377,11 +376,4 @@ test("highlightMatches marks case-insensitive matches as plain text segments", (
   expect(highlightMatches("Safety update", "   ")).toEqual([
     { text: "Safety update", matched: false },
   ]);
-});
-
-test("authorInitials extracts up to two uppercase initials", () => {
-  expect(authorInitials("Nico Bautista")).toBe("NB");
-  expect(authorInitials("Avery")).toBe("A");
-  expect(authorInitials("Marina De La Cruz")).toBe("MD");
-  expect(authorInitials("   ")).toBe("?");
 });

@@ -2355,3 +2355,6 @@ The D13 fresh root removes the former 20-revision upgrade lineage, not current s
 | frontend/tests/http/openview-reports.spec.ts | 2 | frontend/tests/http/openview-reports.spec.ts | D2: pill buttons carry no numbers; the same steps use the plain names (N14) |
 | frontend/tests/http/openview-views-api.spec.ts | 10 | frontend/tests/http/openview-views-api.spec.ts | D2: pill buttons carry no numbers; the same steps use the plain names (N14) |
 | frontend/tests/isolated/openview/module-page-switch.spec.ts | 5 | frontend/tests/isolated/openview/module-page-switch.spec.ts | D2: tabs carry no numbers, so the count checks became a check that no number shows (N14) |
+| frontend/tests/isolated/boards/post-list-rules.spec.ts | 4 | frontend/tests/isolated/shell/person-color.spec.ts | D2: one initials rule for all pages (first and last word), so the wall's own rule and its MD row went (N23 D4) |
+| frontend/tests/isolated/openview/sheet-presence.spec.ts | 3 | frontend/tests/isolated/shell/person-color.spec.ts | D2: people in a sheet take their account color; the second color rule went (N23 D11) |
+| frontend/tests/http/boards-kanban.spec.ts | 1 | frontend/tests/http/boards-kanban.spec.ts | D2: 24px person icons use 11px letters, checked on their own; all other card text stays 12px or more (N23 D6) |

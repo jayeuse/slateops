@@ -208,7 +208,12 @@ export function AssigneeRow({
       <SheetRow label="Assignee">
         {person ? (
           <>
-            <PersonAvatar name={person.name} avatarUrl={person.avatarUrl} />
+            <PersonAvatar
+              id={current}
+              name={person.name}
+              avatarUrl={person.avatarUrl}
+              size={24}
+            />
             <span>{person.name}</span>
           </>
         ) : (
