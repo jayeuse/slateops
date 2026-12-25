@@ -205,6 +205,21 @@ test("Comms scrolling loads older and newer history and retains the visible mess
     await expect
       .poll(() => feed.evaluate((node) => node.scrollTop))
       .toBeGreaterThan(start + minimum);
+    // Arrow keys glide, and the browser ignores a wheel turn during a glide.
+    await feed.evaluate(
+      (node) =>
+        new Promise<void>((resolve) => {
+          let last = node.scrollTop;
+          let still = 0;
+          const check = () => {
+            still = node.scrollTop === last ? still + 1 : 0;
+            last = node.scrollTop;
+            if (still >= 10) resolve();
+            else requestAnimationFrame(check);
+          };
+          requestAnimationFrame(check);
+        }),
+    );
     await expect(item).toBeFocused();
   };
   // Reaching the top loads the older page and keeps the visible anchor.
