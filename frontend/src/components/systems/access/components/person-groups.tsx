@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { skeletonWidth } from "@/components/ui/skeleton-parts";
 import { SearchSelect } from "@/components/ui/search-select";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
+import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
 
 import { afterAccessGroupChange } from "../adapters/access-queries";
 import { changeGroupMembership } from "../adapters/group-membership";
@@ -63,7 +64,11 @@ export function PersonGroups({
   const addButton = useRef<HTMLButtonElement>(null);
   const focusAdd = useRef(false);
   const mounted = useRef(false);
-  const search = useAccessCatalog({ kind: "groups", enabled: adding });
+  const suspended = useWorkspaceInteractionSuspended();
+  const search = useAccessCatalog({
+    kind: "groups",
+    enabled: adding && !suspended,
+  });
   const name = personName(person);
 
   useEffect(() => {

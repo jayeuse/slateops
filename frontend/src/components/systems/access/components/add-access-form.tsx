@@ -11,6 +11,7 @@ import { LoadingRegion } from "@/components/ui/loading-region";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SearchSelect } from "@/components/ui/search-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
@@ -171,14 +172,17 @@ export function AddAccessForm({
   });
   // A guest is capped at Read on the server; only Read is offered.
   const level = levels.includes(chosen) ? chosen : "read";
+  const suspended = useWorkspaceInteractionSuspended();
   const departments = useAccessCatalog({
     kind: "departments",
     selectedIds: department ? [department.id] : [],
+    enabled: !suspended,
   });
   const groups = useQuery({
     queryKey: everyGroupKey,
     queryFn: ({ signal }) =>
       readEveryGroup((offset) => listEveryGroupPage(offset, signal)),
+    enabled: !suspended,
   });
   const has = department ? alreadyHas(access, department.id, level) : null;
   const plan =

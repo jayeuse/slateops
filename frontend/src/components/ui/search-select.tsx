@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   Combobox,
@@ -17,6 +17,7 @@ import {
 import { ErrorReference } from "@/components/ui/error-reference";
 import { Field, FieldLabel, FieldError } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
+import { useLoadNearEnd } from "@/components/ui/use-load-near-end";
 import { cn } from "@/lib/utils";
 
 export interface SearchSelectOption {
@@ -92,6 +93,27 @@ export function SearchSelect({
   const controlId = id ?? generatedId;
   const validationId = `${controlId}-error`;
   const searchLabelId = `${controlId}-search-label`;
+  const [popupElement, setPopupElement] = useState<HTMLElement | null>(null);
+  const pendingFocusCountRef = useRef<number | null>(null);
+  const canAutoLoad = Boolean(
+    popupElement && hasMore && onLoadMore && !loading && !loadingMore && !error,
+  );
+  const { sentinelRef, loadMoreButtonRef } = useLoadNearEnd({
+    root: popupElement,
+    enabled: canAutoLoad,
+    onLoad: () => onLoadMore?.(),
+    rootMargin: "240px 0px",
+    contentKey: options.length,
+  });
+  useEffect(() => {
+    if (loadingMore || pendingFocusCountRef.current === null) return;
+    const prevCount = pendingFocusCountRef.current;
+    pendingFocusCountRef.current = null;
+    if (error || !popupElement) return;
+    const items = popupElement.querySelectorAll<HTMLElement>('[role="option"]');
+    if (items.length <= prevCount) return;
+    items[prevCount]?.focus({ preventScroll: false });
+  }, [error, loadingMore, options.length, popupElement]);
   const optionByValue = new Map(
     options.map((option) => [option.value, option]),
   );
@@ -115,7 +137,9 @@ export function SearchSelect({
         key={option.value}
         value={option.value}
         disabled={option.disabled}
-        className="min-h-11"
+        tabIndex={-1}
+        onFocus={(event) => event.stopPropagation()}
+        className="focus-visible:bg-accent focus-visible:text-accent-foreground min-h-11 outline-none"
       >
         <span className="flex min-w-0 flex-col gap-1">
           <span className="break-words">{option.label}</span>
@@ -173,7 +197,10 @@ export function SearchSelect({
         >
           <span className="truncate">{selected?.label ?? placeholder}</span>
         </ComboboxTrigger>
-        <ComboboxContent positionerClassName={cn("z-[60]", popupClassName)}>
+        <ComboboxContent
+          ref={setPopupElement}
+          positionerClassName={cn("z-[60]", popupClassName)}
+        >
           {/* The field label would otherwise name the search box too, so the
               trigger and the search box would read the same. */}
           <span id={searchLabelId} className="sr-only">
@@ -210,15 +237,32 @@ export function SearchSelect({
               {emptyMessage}
             </ComboboxEmpty>
           )}
-          {hasMore && onLoadMore ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={loading || loadingMore}
-              onClick={onLoadMore}
-            >
-              {loadingMore ? "Loading more…" : "Load more"}
-            </Button>
+          {hasMore && onLoadMore && !error ? (
+            <div className="flex flex-col gap-1">
+              {!loading && !loadingMore ? (
+                <div
+                  ref={sentinelRef}
+                  aria-hidden="true"
+                  className="h-px w-full shrink-0"
+                />
+              ) : null}
+              <Button
+                ref={loadMoreButtonRef}
+                type="button"
+                variant="outline"
+                aria-disabled={loading || loadingMore || undefined}
+                onClick={() => {
+                  if (loading || loadingMore) return;
+                  if (document.activeElement === loadMoreButtonRef.current)
+                    pendingFocusCountRef.current =
+                      popupElement?.querySelectorAll('[role="option"]')
+                        .length ?? options.length;
+                  onLoadMore();
+                }}
+              >
+                {loadingMore ? "Loading more…" : "Load more"}
+              </Button>
+            </div>
           ) : null}
         </ComboboxContent>
       </Combobox>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SearchSelect } from "@/components/ui/search-select";
+import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
 import { cn } from "@/lib/utils";
 import { usePeopleSearch } from "../hooks/use-people-search";
 import { personName, personState, sponsorOptions } from "../helpers/people";
@@ -36,7 +37,11 @@ export function SponsorSearchSelect({
   onChange: (value: string) => void;
 }) {
   const [now] = useState(() => Date.now());
-  const people = usePeopleSearch({ selectedIds: value ? [value] : [] });
+  const suspended = useWorkspaceInteractionSuspended();
+  const people = usePeopleSearch({
+    selectedIds: value ? [value] : [],
+    enabled: !suspended,
+  });
   const users = people.items.filter(
     (person): person is AccessDirectoryUser => "is_deleted" in person,
   );
