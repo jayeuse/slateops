@@ -198,10 +198,11 @@ function matchesView(item: BoardPost, selected: BoardPostView): boolean {
 
 export async function listBoardPosts(
   rawBoardId: string,
-  raw: BoardPostListOptions = {},
+  raw: BoardPostListOptions & { signal?: AbortSignal } = {},
 ): Promise<BoardPostPage> {
   const boardId = uuid.parse(rawBoardId);
-  const options = listOptions.parse(raw);
+  const { signal, ...optionInput } = raw;
+  const options = listOptions.parse(optionInput);
   const query = new URLSearchParams({
     view: options.view,
     limit: String(options.limit),
@@ -214,6 +215,7 @@ export async function listBoardPosts(
   const result = await postJson(
     `/boards/${boardId}/posts?${query}`,
     postListWire,
+    { signal },
   );
   if (
     result.items.some(

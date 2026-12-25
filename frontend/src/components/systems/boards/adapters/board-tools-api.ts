@@ -125,10 +125,10 @@ export type BoardPreviewUser = z.output<typeof previewUserSchema>;
 export type BoardActivity = z.output<typeof activitySchema>;
 export type BoardPreviewUserListOptions = z.input<
   typeof previewUserListOptionsSchema
->;
+> & { signal?: AbortSignal };
 export type BoardActivityListOptions = z.input<
   typeof activityListOptionsSchema
->;
+> & { signal?: AbortSignal };
 
 export async function getMyBoardAccess(
   boardId: string,
@@ -172,8 +172,9 @@ export async function listBoardPreviewUsers(
   options: BoardPreviewUserListOptions = {},
 ): Promise<BoardToolsPage<BoardPreviewUser>> {
   const validBoardId = uuidSchema.parse(boardId);
+  const { signal, ...optionInput } = options;
   const { limit, offset, sortBy, sortOrder, search } =
-    previewUserListOptionsSchema.parse(options);
+    previewUserListOptionsSchema.parse(optionInput);
   const parameters: Record<string, string | number> = {
     limit,
     offset,
@@ -184,7 +185,7 @@ export async function listBoardPreviewUsers(
   return apiFetch(
     `/boards/${validBoardId}/preview-users?${queryString(parameters)}`,
     previewUserListSchema,
-    { cache: "no-store" },
+    { cache: "no-store", signal },
   );
 }
 
@@ -193,8 +194,9 @@ export async function listBoardActivity(
   options: BoardActivityListOptions = {},
 ): Promise<BoardToolsPage<BoardActivity>> {
   const validBoardId = uuidSchema.parse(boardId);
+  const { signal, ...optionInput } = options;
   const { limit, offset, sortBy, sortOrder } =
-    activityListOptionsSchema.parse(options);
+    activityListOptionsSchema.parse(optionInput);
   return apiFetch(
     `/boards/${validBoardId}/activity?${queryString({
       limit,
@@ -203,6 +205,6 @@ export async function listBoardActivity(
       sort_order: sortOrder,
     })}`,
     activityListSchema,
-    { cache: "no-store" },
+    { cache: "no-store", signal },
   );
 }
