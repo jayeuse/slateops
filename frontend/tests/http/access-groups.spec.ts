@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   expect,
   expectNoHorizontalScroll,
   expectNoPageScroll,
@@ -10,11 +11,11 @@ import {
   serverBanner,
   modalStatus,
 } from "./helpers/test";
-import { tableCardGaps } from "./helpers/layout";
 
 import {
   addPeople,
   expectNoWrites,
+  fixtureId,
   group,
   ids,
   listPage,
@@ -24,6 +25,11 @@ import {
   type AccessEntry,
 } from "./helpers/access-api";
 import { openedSheet } from "./helpers/settled";
+import {
+  expectOpenEventStream,
+  installOpenViewEventSource,
+  sendOpenViewEvent,
+} from "./helpers/openview-event-source";
 
 // The Groups tab against the mocked Access API (see helpers/access-api.ts):
 // Inventory clerks (Ana, Ben; Inventory write) and Finance readers (Ben;
@@ -73,7 +79,9 @@ test("the list shows members and the departments each group reaches", async ({
   await page.goto("/access?view=groups");
 
   const table = page.getByRole("table", { name: "Groups" });
-  await expect(page.getByText("3 groups")).toBeVisible();
+  await expect(
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("3 groups");
   const clerks = table.getByRole("row", { name: /Inventory clerks/ });
   await expect(clerks).toContainText("2");
   await expect(clerks).toContainText("Inventory · Write");
@@ -389,9 +397,9 @@ test("a group with members cannot be deleted; an empty one can", async ({
   deletion.release();
   await expect(confirm).toBeHidden();
   await expect(sheet).toBeHidden();
-  // The deleted group's row is gone, so focus returns to the search.
+  // After deleting the last group row, focus moves to the neighboring group row.
   await expect(
-    page.getByRole("searchbox", { name: "Search groups", exact: true }),
+    page.getByRole("button", { name: "Manage Inventory clerks", exact: true }),
   ).toBeFocused();
   expect(api.sent("DELETE", `/api/access/groups/${empty}`)).toHaveLength(1);
   expect(api.sent("DELETE", `/api/access/groups/${ids.clerks}`)).toHaveLength(
@@ -546,7 +554,9 @@ test("the list offers a retry after a failed load and explains a refusal", async
   );
   fail = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect(page.getByText("2 groups")).toBeVisible();
+  await expect(
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("2 groups");
 
   api.on("GET", "/api/access/groups", (route) =>
     route.fulfill({ status: 403, json: { detail: "Forbidden" } }),
@@ -562,7 +572,9 @@ for (const width of [1440, 390])
     await page.setViewportSize({ width, height: width > 400 ? 900 : 844 });
     const api = await mockAccessApi(page);
     await page.goto("/access?view=groups");
-    await expect(page.getByText("2 groups")).toBeVisible();
+    await expect(
+      page.locator('[data-slot="infinite-list-footer"]'),
+    ).toContainText("2 groups");
     await expectNoHorizontalScroll(page);
 
     await page
@@ -646,7 +658,7 @@ test("group members retain the complete later-page catalog and refresh paged mem
   ).toMatchObject({ member_ids: [ids.ben, late] });
 });
 
-test("a short Groups list fills the page with its pager at the bottom, as People does", async ({
+test("a short Groups list fills the page with its footer at the bottom, as People does", async ({
   page,
 }) => {
   await mockAccessApi(page);
@@ -654,11 +666,20 @@ test("a short Groups list fills the page with its pager at the bottom, as People
   await page.goto("/access?view=groups");
   const table = page.getByRole("table", { name: "Groups", exact: true });
   await expect(table.getByRole("row")).toHaveCount(3);
-  const gaps = await tableCardGaps(
-    page.getByRole("navigation", { name: "Group pages", exact: true }),
-  );
+  const gaps = await page
+    .locator('[data-slot="infinite-list-footer"]')
+    .evaluate((footer) => {
+      const card = footer.parentElement;
+      const frame = document.getElementById("main-content");
+      if (!card || !frame) throw new Error("No footer card or frame");
+      const box = card.getBoundingClientRect();
+      return {
+        frame: Math.round(frame.getBoundingClientRect().bottom - box.bottom),
+        footer: Math.round(box.bottom - footer.getBoundingClientRect().bottom),
+      };
+    });
   expect(gaps.frame).toBeLessThanOrEqual(24);
-  expect(gaps.pager).toBeLessThanOrEqual(1);
+  expect(gaps.footer).toBeLessThanOrEqual(1);
   await expectNoPageScroll(page);
 });
 
@@ -766,3 +787,152 @@ for (const width of [1440, 390] as const)
       .click();
     await expect(search).toBeFocused();
   });
+
+test("Groups freezes loaded rows on live update, clears rows and sheet on 403 across revisits, and virtualizes above 100", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page, { autoResync: true });
+  const api = await mockAccessApi(page);
+  api.on("GET", "/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    }),
+  );
+  api.groups.clear();
+  for (let index = 0; index < 120; index += 1) {
+    api.groups.set(
+      fixtureId(9000 + index),
+      group(
+        fixtureId(9000 + index),
+        `Team ${String(index).padStart(3, "0")}`,
+        [],
+        [],
+      ),
+    );
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/access?view=groups");
+  await expectOpenEventStream(page);
+  const table = page.getByRole("table", { name: "Groups", exact: true });
+  await expect(table.locator("tbody tr[data-index]")).toHaveCount(50);
+
+  // Warm a second filter before the refusal starts.
+  const search = page.getByRole("searchbox", {
+    name: "Search groups",
+    exact: true,
+  });
+  await search.fill("Team 000");
+  await expect(table.locator("tbody tr[data-index]")).toHaveCount(1);
+  await search.fill("");
+  await expect(table.locator("tbody tr[data-index]")).toHaveCount(50);
+
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr[data-index]")).toHaveCount(95);
+
+  // Live group update while scrolled down runs one page-1 fetch and freezes rows.
+  let page1Reads = 0;
+  api.on("GET", "/api/access/groups", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("offset") === "0" && query.get("limit") === "50")
+      page1Reads += 1;
+    return "next";
+  });
+  api.groups.set(
+    fixtureId(9000),
+    group(fixtureId(9000), "Aaa Renamed Team 000", [], []),
+  );
+  await sendOpenViewEvent(page, "invalidate", { entity: "groups" });
+  await expect(page.getByText("New updates available")).toBeVisible();
+  await expect.poll(() => page1Reads).toBe(1);
+  await expect(table.locator("tbody tr[data-index]")).toHaveCount(95);
+
+  // Keyboard Load more loads past 100 rows and virtualizes DOM rows below 40.
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => table.locator("tbody tr[data-index]").count())
+    .toBeLessThan(40);
+
+  // Open a group sheet, then return 403 on a live update check: rows and sheet clear.
+  await table
+    .getByRole("button", { name: /^Manage Team / })
+    .first()
+    .click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  api.on("GET", "/api/access/groups", (route) =>
+    route.fulfill({ status: 403, json: { detail: "Forbidden" } }),
+  );
+  await sendOpenViewEvent(page, "invalidate", { entity: "groups" });
+  await expect(page.getByText("You cannot see groups")).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+
+  // Revisiting through the sidebar keeps Groups denied without restoring cache.
+  await page.getByRole("link", { name: "People", exact: true }).click();
+  await page.getByRole("link", { name: "Groups", exact: true }).click();
+  await expect(page.getByText("You cannot see groups")).toBeVisible();
+});
+
+test("Groups refusal clears warmed groups while the revisit read is held", async ({
+  page,
+}) => {
+  const api = await mockAccessApi(page);
+  api.groups.clear();
+  for (let index = 0; index < 3; index += 1) {
+    api.groups.set(
+      fixtureId(9200 + index),
+      group(
+        fixtureId(9200 + index),
+        `Team ${String(index).padStart(3, "0")}`,
+        [],
+        [],
+      ),
+    );
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/access?view=groups");
+  const table = page.getByRole("table", { name: "Groups", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  const search = page.getByRole("searchbox", {
+    name: "Search groups",
+    exact: true,
+  });
+  const held = heldResponse();
+  let heldRevisit = false;
+  api.on("GET", "/api/access/groups", async (route) => {
+    const query = new URL(route.request().url()).searchParams.get("search");
+    if (query === "Team 001") {
+      return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+    }
+    if (!query) {
+      heldRevisit = true;
+      await held.released;
+      return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+    }
+    return "next";
+  });
+  await search.fill("Team 001");
+  await expect(page.getByText("You cannot see groups")).toBeVisible();
+  await expect(table).toHaveCount(0);
+  // Returning through the sidebar requests the warmed unfiltered list; while
+  // its read is held, the old cached rows stay cleared.
+  await page.getByRole("link", { name: "People", exact: true }).click();
+  await page.getByRole("link", { name: "Groups", exact: true }).click();
+  await expect.poll(() => heldRevisit).toBe(true);
+  await expect(table).toHaveCount(0);
+  held.release();
+  await expect(page.getByText("You cannot see groups")).toBeVisible();
+  await expect(table).toHaveCount(0);
+});
