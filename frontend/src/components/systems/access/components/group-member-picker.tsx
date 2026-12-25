@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
 import { ReadError } from "@/components/ui/read-error";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { skeletonWidth } from "@/components/ui/skeleton-parts";
+import { useLoadNearEnd } from "@/components/ui/use-load-near-end";
 
 import {
   GROUP_MEMBER_LIMIT,
@@ -19,6 +20,7 @@ import {
 import { personName, roleLabels } from "../helpers/people";
 
 import { usePeopleSearch } from "../hooks/use-people-search";
+import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
 import type { AccessPeopleSource } from "../adapters/people-picker-queries";
 import type { AccessDirectoryUser, AccessMemberCandidate } from "../state/api";
 
@@ -63,13 +65,36 @@ export function GroupMemberPicker({
   onChange: (memberIds: string[]) => void;
 }) {
   const id = useId();
+  const suspended = useWorkspaceInteractionSuspended();
   const [now] = useState(() => Date.now());
   const localSearch = usePeopleSearch({
     source,
     selectedIds: selected,
-    enabled: peopleSearch === undefined,
+    enabled: peopleSearch === undefined && !suspended,
   });
   const remote = peopleSearch ?? localSearch;
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  const setContainerRef = useCallback((node: HTMLElement | null) => {
+    setScrollElement(
+      node?.closest<HTMLElement>(
+        '[role="tabpanel"], [data-slot="dialog-content"]',
+      ) ?? null,
+    );
+  }, []);
+  const canAutoLoad =
+    !suspended &&
+    Boolean(scrollElement) &&
+    remote.hasMore &&
+    !remote.loading &&
+    !remote.loadingMore &&
+    !remote.error;
+  const { sentinelRef, loadMoreButtonRef } = useLoadNearEnd({
+    root: scrollElement,
+    enabled: canAutoLoad,
+    onLoad: () => void remote.loadMore(),
+    rootMargin: "240px 0px",
+    contentKey: remote.items.length,
+  });
   const known = [
     ...new Map(
       [...remote.items, ...remote.selectedItems].map((item) => [item.id, item]),
@@ -164,7 +189,7 @@ export function GroupMemberPicker({
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={setContainerRef} className="flex flex-col gap-5">
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -307,8 +332,12 @@ export function GroupMemberPicker({
             onRetry={remote.retry}
           />
         ) : null}
-        {remote.hasMore ? (
+        {canAutoLoad ? (
+          <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
+        ) : null}
+        {remote.hasMore && !remote.error ? (
           <Button
+            ref={loadMoreButtonRef}
             type="button"
             variant="outline"
             disabled={remote.loadingMore || remote.loading}
