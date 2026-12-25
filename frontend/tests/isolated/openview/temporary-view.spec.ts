@@ -179,3 +179,79 @@ test("an old address with the gallery layout opens Grid and keeps its filters an
     },
   });
 });
+
+test("legacy eq, gte and empty filters decode unchanged alongside relative_date, between and me", () => {
+  const dueField = "00000000-0000-4000-8000-0000000000c3";
+  const ownerField = "00000000-0000-4000-8000-0000000000c4";
+  const extendedFields = [
+    ...fields,
+    field(dueField, "Due date", "date", 2),
+    field(ownerField, "Owner", "user", 3),
+  ];
+  const extendedBase: SavedDraft = {
+    name: "All items",
+    definition: emptyDefinition(extendedFields),
+    presentation: emptyPresentation(extendedFields),
+  };
+  const legacyFilters = [
+    {
+      fieldId: nameField,
+      expectedType: "text" as const,
+      operator: "eq" as const,
+      value: "Pump",
+    },
+    {
+      fieldId: stockField,
+      expectedType: "int" as const,
+      operator: "gte" as const,
+      value: 3,
+    },
+    {
+      fieldId: nameField,
+      expectedType: "text" as const,
+      operator: "empty" as const,
+      value: null,
+    },
+  ];
+  const legacyEncoded = Buffer.from(
+    JSON.stringify({ d: { filters: legacyFilters } }),
+    "utf8",
+  ).toString("base64url");
+  expect(
+    decodeTemporaryView(legacyEncoded, extendedBase, extendedFields)?.definition
+      .filters,
+  ).toEqual(legacyFilters);
+
+  const nextDraft: SavedDraft = {
+    ...extendedBase,
+    definition: {
+      ...extendedBase.definition,
+      filters: [
+        {
+          fieldId: dueField,
+          expectedType: "date",
+          operator: "relative_date",
+          value: "this_week",
+        },
+        {
+          fieldId: stockField,
+          expectedType: "int",
+          operator: "between",
+          value: { min: 10, max: 50 },
+        },
+        {
+          fieldId: ownerField,
+          expectedType: "user",
+          operator: "eq",
+          value: "me",
+        },
+      ],
+    },
+  };
+  const encoded = encodeTemporaryView(extendedBase, nextDraft);
+  expect(encoded).not.toBeNull();
+  expect(
+    decodeTemporaryView(encoded ?? "", extendedBase, extendedFields)?.definition
+      .filters,
+  ).toEqual(nextDraft.definition.filters);
+});

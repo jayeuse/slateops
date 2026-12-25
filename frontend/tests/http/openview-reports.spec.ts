@@ -1337,3 +1337,125 @@ test("on Desk a module page shows Reports as available in Office and offers no r
   ).toHaveCount(0);
   expect(reads).toEqual([]);
 });
+
+test("N15-AC10: making a report from a view with This week and Amount 10 to 50 shows plain words and saves both unchanged", async ({
+  page,
+}) => {
+  const dueFieldId = "00000000-0000-4000-8000-000000000121";
+  const amountFieldId = "00000000-0000-4000-8000-000000000122";
+  const savedFilters = [
+    {
+      field_id: dueFieldId,
+      expected_type: "date",
+      operator: "relative_date",
+      value: "this_week",
+    },
+    {
+      field_id: amountFieldId,
+      expected_type: "number",
+      operator: "between",
+      value: { min: 10, max: 50 },
+    },
+  ];
+  const savedView = wireView({
+    id: ids.view,
+    module_id: ids.module,
+    name: "Weekly spend",
+    is_default: true,
+    definition: {
+      version: 1,
+      logic: "and",
+      columns: [
+        { field_id: ids.assetField, expected_type: "text" },
+        { field_id: dueFieldId, expected_type: "date" },
+        { field_id: amountFieldId, expected_type: "number" },
+      ],
+      filters: savedFilters,
+      sort: [],
+      deleted: "exclude",
+      search: null,
+      search_fields: [],
+    },
+    presentation: {
+      version: 1,
+      layout: "table",
+      column_field_ids: [ids.assetField, dueFieldId, amountFieldId],
+      pinned_field_ids: [ids.assetField],
+      density: "comfortable",
+      wrap: false,
+      card_size: "comfortable",
+      primary_field_id: ids.assetField,
+      secondary_field_id: dueFieldId,
+      group_by_field_id: null,
+    },
+    created_at: reportTimestamp,
+    updated_at: reportTimestamp,
+  });
+  const api = await installModuleReportsApi(page, {
+    views: [savedView],
+    reports: [],
+  });
+  await page.route(
+    `**/api/views/data-sources/${ids.module}/fields**`,
+    (route) =>
+      route.fulfill({
+        status: 200,
+        json: {
+          items: [
+            {
+              id: ids.assetField,
+              module_id: ids.module,
+              name: "Asset",
+              type: "text",
+              required: true,
+              position: 0,
+              config: {},
+            },
+            {
+              id: dueFieldId,
+              module_id: ids.module,
+              name: "Due date",
+              type: "date",
+              required: false,
+              position: 1,
+              config: {},
+            },
+            {
+              id: amountFieldId,
+              module_id: ids.module,
+              name: "Amount",
+              type: "number",
+              required: false,
+              position: 2,
+              config: {},
+            },
+          ],
+          pagination: {
+            limit: 100,
+            offset: 0,
+            count: 3,
+            total: 3,
+            total_is_capped: false,
+            has_more: false,
+          },
+        },
+      }),
+  );
+
+  await page.goto(modulePage());
+  await page.getByRole("button", { name: "More view actions" }).click();
+  await page
+    .getByRole("menuitem", { name: "Make a report from this view…" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "New report" });
+  await expect(dialog.getByText("Due date: This week")).toBeVisible();
+  await expect(dialog.getByText("Amount: 10 to 50")).toBeVisible();
+  await dialog.getByLabel("Name").fill("Renamed weekly spend");
+  await dialog.getByRole("button", { name: "Create report" }).click();
+  await expect(dialog).toBeHidden();
+  expect(api.state.creates).toHaveLength(1);
+  expect(api.state.creates[0]!.name).toBe("Renamed weekly spend");
+  expect(
+    (api.state.creates[0]!.recipe as { filters: unknown }).filters,
+  ).toEqual(savedFilters);
+});

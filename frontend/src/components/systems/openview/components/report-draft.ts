@@ -3,6 +3,10 @@ import type {
   OpenViewReport,
   OpenViewReportRecipe,
 } from "../adapters/reports-api";
+import {
+  formatFilterValueText,
+  isFilterReady,
+} from "../domain/server-view-draft";
 
 export class ReportDraftError extends Error {}
 
@@ -70,11 +74,14 @@ function draftFromRecipe(
     subtitle,
     fields: recipe.fields.map((field) => ({ ...field })),
     filters: recipe.filters.map((filter, index) => {
-      const value = Array.isArray(filter.value)
-        ? filter.value.join(", ")
-        : filter.value === null || filter.value === undefined
-          ? ""
-          : String(filter.value);
+      const value =
+        filter.operator === "relative_date" || filter.operator === "between"
+          ? formatFilterValueText(filter)
+          : Array.isArray(filter.value)
+            ? filter.value.join(", ")
+            : filter.value === null || filter.value === undefined
+              ? ""
+              : String(filter.value);
       return {
         key: `${filter.fieldId}-${index}`,
         fieldId: filter.fieldId,
@@ -114,16 +121,33 @@ export type ReportViewSource = {
 export function reportDraftFromView(
   moduleId: string,
   view: ReportViewSource,
+  identityId: string | null = null,
 ): ReportDraft {
-  const filters = view.filters.flatMap((filter) =>
-    VALUELESS_OPERATORS.has(filter.operator) ||
-    (filter.value !== undefined &&
-      filter.value !== null &&
-      filter.value !== "" &&
-      !(Array.isArray(filter.value) && filter.value.length === 0))
-      ? [{ ...filter, value: filter.value ?? null }]
-      : [],
-  );
+  const filters = view.filters.flatMap((filter) => {
+    if (!isFilterReady({ ...filter, value: filter.value ?? null })) return [];
+    let value = filter.value ?? null;
+    if (filter.expectedType === "user") {
+      if (value === "me") {
+        if (identityId === null) return [];
+        value = identityId;
+      } else if (Array.isArray(value) && value.includes("me")) {
+        const mapped = Array.from(
+          new Set(
+            value.flatMap((item) =>
+              item === "me"
+                ? identityId === null
+                  ? []
+                  : [identityId]
+                : [item],
+            ),
+          ),
+        );
+        if (mapped.length === 0) return [];
+        value = mapped;
+      }
+    }
+    return [{ ...filter, value }];
+  });
   return draftFromRecipe(moduleId, view.name, "", {
     version: 1,
     fields: view.columns.slice(0, 100),

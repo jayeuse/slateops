@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { OpenViewDataSourceField } from "../../../src/components/systems/openview/adapters/views-api";
 import {
+  chartEditorDraftFrom,
   compileChartEditorDraft,
   isNumericField,
   newChartEditorDraft,
@@ -179,5 +180,63 @@ test("UF-C9.3: a chart filter offers one no-value pair and a saved empty reads (
     "Is empty (exact)",
     "Is not empty (exact)",
     "Is empty",
+  ]);
+});
+
+test("chartEditorDraftFrom formats relative_date and between as plain words and compiles them back unchanged", () => {
+  const draft = chartEditorDraftFrom({
+    widgetType: "chart",
+    config: {
+      version: 1,
+      chartType: "bar",
+      query: {
+        mode: "groups",
+        moduleId,
+        definition: {
+          version: 1,
+          logic: "and",
+          columns: [],
+          sort: [],
+          deleted: "exclude",
+          search: null,
+          searchFields: [],
+          filters: [
+            {
+              fieldId: dateFieldId,
+              expectedType: "date",
+              operator: "relative_date",
+              value: "this_week",
+            },
+            {
+              fieldId: scoreFieldId,
+              expectedType: "number",
+              operator: "between",
+              value: { min: 10, max: 50 },
+            },
+          ],
+        },
+        aggregation: "count",
+        dimension: category,
+      },
+    },
+  });
+  expect(draft.filters.map((filter) => filter.value)).toEqual([
+    "This week",
+    "10 to 50",
+  ]);
+  const compiled = compileChartEditorDraft(draft, fields);
+  expect(compiled?.config.query.definition.filters).toEqual([
+    {
+      fieldId: dateFieldId,
+      expectedType: "date",
+      operator: "relative_date",
+      value: "this_week",
+    },
+    {
+      fieldId: scoreFieldId,
+      expectedType: "number",
+      operator: "between",
+      value: { min: 10, max: 50 },
+    },
   ]);
 });

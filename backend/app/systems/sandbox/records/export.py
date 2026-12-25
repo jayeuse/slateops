@@ -49,10 +49,35 @@ from app.systems.sandbox.records.query import (
     projected_value,
     validate_definition,
 )
-from app.systems.sandbox.records.query_schemas import ExportRequest
+from app.systems.sandbox.records.query_schemas import (
+    DATE_FIELD_TYPES,
+    ExportRequest,
+    QueryFilter,
+    RangeValue,
+)
 
 MAX_ROWS = 10_000
 MAX_BYTES = 8 * 1024 * 1024
+_RELATIVE_DATE_LABELS = {
+    "today": "Today",
+    "this_week": "This week",
+    "this_month": "This month",
+}
+
+
+def _filter_summary_item(field: Field, predicate: QueryFilter) -> str:
+    if predicate.operator == "relative_date" and isinstance(predicate.value, str):
+        label = _RELATIVE_DATE_LABELS.get(predicate.value, predicate.value)
+        return f"{field.name} is {label}"
+    if predicate.operator == "between" and isinstance(predicate.value, RangeValue):
+        is_date = effective_type(field) in DATE_FIELD_TYPES
+        if predicate.value.min is not None and predicate.value.max is not None:
+            return f"{field.name} is {predicate.value.min} to {predicate.value.max}"
+        if predicate.value.min is not None:
+            return f"{field.name} is {'from' if is_date else 'at least'} {predicate.value.min}"
+        return f"{field.name} is {'through' if is_date else 'at most'} {predicate.value.max}"
+    suffix = f" {predicate.value}" if predicate.value is not None else ""
+    return f"{field.name} {predicate.operator}{suffix}"
 
 
 @dataclass(frozen=True)
@@ -252,8 +277,7 @@ def export_context(
         view_name = view.name
     summary = (
         "; ".join(
-            f"{fields[predicate.field_id].name} {predicate.operator}"
-            + (f" {predicate.value}" if predicate.value is not None else "")
+            _filter_summary_item(fields[predicate.field_id], predicate)
             for predicate in payload.definition.filters
         )
         or "None"
@@ -300,7 +324,9 @@ def export_snapshot(
                 )
             context = export_context(snapshot, payload, reader, profile, fields)
             statement = projected_record_query(
-                compile_query(payload.module_id, payload.definition, fields),
+                compile_query(
+                    payload.module_id, payload.definition, fields, db=snapshot, reader=reader
+                ),
                 payload.definition,
             ).limit(
                 MAX_ROWS + 1,

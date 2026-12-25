@@ -76,6 +76,7 @@ import {
   SelectShellSkeleton,
 } from "./openview-sheet-skeletons";
 import { useErrorText } from "@/lib/use-error-text";
+import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import { readsExact } from "../domain/server-view-draft";
 import { openViewEffectiveFieldType } from "../domain/record-display";
 
@@ -181,12 +182,17 @@ export type ReportDialogTarget =
   | { kind: "view"; snapshot: string }
   | { kind: "edit"; report: OpenViewReport };
 
-function draftFor(moduleId: string, target: ReportDialogTarget): ReportDraft {
+function draftFor(
+  moduleId: string,
+  target: ReportDialogTarget,
+  identityId: string,
+): ReportDraft {
   if (target.kind === "edit") return reportDraftFrom(target.report);
   if (target.kind === "view")
     return reportDraftFromView(
       moduleId,
       JSON.parse(target.snapshot) as ReportViewSource,
+      identityId,
     );
   return target.draft;
 }
@@ -222,6 +228,7 @@ export function ReportRecipeEditor({
 }: ReportRecipeEditorProps) {
   const queryClient = useQueryClient();
   const accessDenied = useOpenViewAccessDenied();
+  const identityId = useVerifiedWorkspaceUserId();
   const [baselineReport, setBaselineReport] = useState<OpenViewReport | null>(
     target.kind === "edit" ? target.report : null,
   );
@@ -231,7 +238,7 @@ export function ReportRecipeEditor({
       : emptyReportDraft(moduleId),
   );
   const [draft, setDraft] = useState<ReportDraft>(() =>
-    draftFor(moduleId, target),
+    draftFor(moduleId, target, identityId),
   );
   const [pending, setPending] = useState(false);
   const [errorFailure, setError] = useErrorText();
@@ -780,6 +787,36 @@ export function ReportRecipeEditor({
                       const eligiblePersonSelected = eligiblePeople.some(
                         (person) => person.id === filter.value,
                       );
+                      if (
+                        filter.operator === "relative_date" ||
+                        filter.operator === "between"
+                      ) {
+                        return (
+                          <div
+                            key={filter.key}
+                            className="bg-popover rounded-container border-border flex flex-wrap items-center justify-between gap-3 border p-3 shadow-xs"
+                          >
+                            <p className="text-sm">
+                              {field?.name ?? "Selected field"}: {filter.value}
+                            </p>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              disabled={!canEdit}
+                              onClick={() =>
+                                setDraft((current) => ({
+                                  ...current,
+                                  filters: current.filters.filter(
+                                    (item) => item.key !== filter.key,
+                                  ),
+                                }))
+                              }
+                            >
+                              <Trash2 data-icon="inline-start" /> Remove filter
+                            </Button>
+                          </div>
+                        );
+                      }
                       return (
                         <div
                           key={filter.key}

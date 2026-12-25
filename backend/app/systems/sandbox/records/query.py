@@ -33,6 +33,7 @@ from sqlalchemy.sql import Select
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.listing.schemas import PaginationMetadata, StandardListResponse
+from app.core.base_model import utc_now
 from app.systems.access.policy.checks import module_hidden, module_level
 from app.systems.access.users.models import User
 from app.systems.sandbox.calculated.models import CalculatedValue
@@ -44,6 +45,13 @@ from app.systems.sandbox.guards.service import record_warnings_for_query_rows
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.display import FieldDisplayResolver, displayed_record
 from app.systems.sandbox.records.models import Record
+from app.systems.sandbox.records.query_filters import (
+    between_predicate,
+    parse_between_bounds,
+    relative_date_predicate,
+    resolve_user_tokens,
+    text_match_predicate,
+)
 from app.systems.sandbox.records.query_schemas import (
     SEARCHABLE_FIELD_TYPES,
     TEXT_LIKE_FIELD_TYPES,
@@ -88,7 +96,7 @@ def validate_definition(
 
     if module_level(db, reader, module_id) is None:
         raise module_hidden()
-    return validate_fields(db, module_id, definition, extra_references)
+    return validate_fields(db, module_id, definition, extra_references, reader=reader)
 
 
 def validate_fields(
@@ -96,6 +104,8 @@ def validate_fields(
     module_id: UUID,
     definition: QueryDefinition,
     extra_references: Sequence[FieldReference] = (),
+    *,
+    reader: User | None = None,
 ) -> dict[UUID, Field]:
     """Validate the field references of a record query, without an access check.
 
@@ -127,14 +137,18 @@ def validate_fields(
         if field.is_deleted or effective_type(field) not in SEARCHABLE_FIELD_TYPES:
             raise invalid_view("Search fields must be active text or select fields")
     for predicate in definition.filters:
-        comparison_value(fields[predicate.field_id], predicate)
+        comparison_value(fields[predicate.field_id], predicate, reader=reader)
     return fields
 
 
-def comparison_value(field: Field, predicate: QueryFilter) -> Any:
+def comparison_value(field: Field, predicate: QueryFilter, *, reader: User | None = None) -> Any:
     kind = effective_type(field)
     if predicate.operator in {"empty", "not_empty", "blank", "not_blank"}:
         return None
+    if predicate.operator == "relative_date":
+        return predicate.value
+    if predicate.operator == "between":
+        return parse_between_bounds(field, kind, predicate.value)
     if predicate.operator in {"contains", "prefix", "suffix"} and kind in (*TEXT_LIKE_FIELD_TYPES,):
         if not isinstance(predicate.value, str):
             raise HTTPException(422, detail="Filter value does not match the field type")
@@ -148,6 +162,8 @@ def comparison_value(field: Field, predicate: QueryFilter) -> Any:
         config=field.config if field.type == FieldType.SELECT else {},
     )
     values = predicate.value if isinstance(predicate.value, list) else [predicate.value]
+    if kind == FieldType.USER and predicate.operator in {"eq", "neq", "in"}:
+        values = resolve_user_tokens(values, reader)
     try:
         normalized = [validate_field_value(validator, value) for value in values]
     except ValueError as error:
@@ -203,7 +219,13 @@ def literal_pattern(value: str) -> str:
 
 
 def compile_query(
-    module_id: UUID, definition: QueryDefinition, fields: dict[UUID, Field]
+    module_id: UUID,
+    definition: QueryDefinition,
+    fields: dict[UUID, Field],
+    *,
+    db: Session | None = None,
+    reader: User | None = None,
+    now: datetime | None = None,
 ) -> Select[Record]:
     statement = select(Record).where(Record.module_id == module_id)
     if definition.deleted != "include":
@@ -225,10 +247,11 @@ def compile_query(
                 search_conditions.append(expression.ilike(pattern, escape="\\"))
         statement = statement.where(or_(*search_conditions))
     filter_conditions = []
+    reference_now = now
     for predicate in definition.filters:
         field = fields[predicate.field_id]
         expression = field_expression(field)
-        value = comparison_value(field, predicate)
+        value = comparison_value(field, predicate, reader=reader)
         condition: ColumnElement[bool]
         match predicate.operator:
             case "empty":
@@ -248,27 +271,13 @@ def compile_query(
                     else expression.is_not(None)
                 )
             case "contains" | "prefix" | "suffix":
-                if field.type == FieldType.SELECT:
-                    selected_label = next(
-                        option["label"]
-                        for option in field.config["options"]
-                        if option["id"] == value
-                    )
-                    matching_ids = [
-                        option["id"]
-                        for option in field.config["options"]
-                        if selected_label.casefold() in option["label"].casefold()
-                    ]
-                    condition = expression.in_(matching_ids)
-                else:
-                    pattern = literal_pattern(value)
-                    if predicate.operator == "contains":
-                        pattern = f"%{pattern}%"
-                    elif predicate.operator == "prefix":
-                        pattern = f"{pattern}%"
-                    else:
-                        pattern = f"%{pattern}"
-                    condition = expression.ilike(pattern, escape="\\")
+                condition = text_match_predicate(field, expression, predicate.operator, value)
+            case "relative_date":
+                if reference_now is None:
+                    reference_now = utc_now()
+                condition = relative_date_predicate(db, field, expression, value, reference_now)
+            case "between":
+                condition = between_predicate(db, field, expression, value)
             case "in":
                 condition = expression.in_(value)
             case "eq":
@@ -412,11 +421,11 @@ def projected_record_response(
 
 
 def _filtered_page(
-    db: Session, payload: RecordQuery, fields: dict[UUID, Field]
+    db: Session, payload: RecordQuery, fields: dict[UUID, Field], *, reader: User
 ) -> tuple[int, list[Row[*tuple[Any, ...]]]]:
     # Reuse all matching IDs, not JSON values, for the exact total and page.
     matching = (
-        compile_query(payload.module_id, payload.definition, fields)
+        compile_query(payload.module_id, payload.definition, fields, db=db, reader=reader)
         .with_only_columns(Record.id)
         .order_by(None)
         .cte("matching_record_ids")
@@ -424,9 +433,9 @@ def _filtered_page(
     )
     total = select(func.count().label("total")).select_from(matching).subquery("matching_total")
     paging_definition = payload.definition.model_copy(update={"filters": [], "search": None})
-    statement = compile_query(payload.module_id, paging_definition, fields).join(
-        matching, Record.id == matching.c.id
-    )
+    statement = compile_query(
+        payload.module_id, paging_definition, fields, db=db, reader=reader
+    ).join(matching, Record.id == matching.c.id)
     page = (
         projected_record_query(statement, payload.definition)
         .add_columns(
@@ -452,9 +461,11 @@ def query_records(
 ) -> StandardListResponse[RecordResponse]:
     fields = validate_definition(db, payload.module_id, payload.definition, reader=reader)
     if payload.definition.filters or payload.definition.search:
-        total, rows = _filtered_page(db, payload, fields)
+        total, rows = _filtered_page(db, payload, fields, reader=reader)
     else:
-        statement = compile_query(payload.module_id, payload.definition, fields)
+        statement = compile_query(
+            payload.module_id, payload.definition, fields, db=db, reader=reader
+        )
         total = (
             db.scalar(select(func.count()).select_from(statement.order_by(None).subquery())) or 0
         )

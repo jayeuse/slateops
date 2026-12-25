@@ -19634,7 +19634,9 @@
               "empty",
               "not_empty",
               "blank",
-              "not_blank"
+              "not_blank",
+              "relative_date",
+              "between"
             ],
             "title": "Operator",
             "type": "string"
@@ -19677,6 +19679,9 @@
                 "type": "array"
               },
               {
+                "$ref": "#/components/schemas/RangeValue"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -19712,6 +19717,55 @@
           "expected_type"
         ],
         "title": "QuerySort",
+        "type": "object"
+      },
+      "RangeValue": {
+        "additionalProperties": false,
+        "properties": {
+          "max": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          }
+        },
+        "title": "RangeValue",
         "type": "object"
       },
       "Reaction": {

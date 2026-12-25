@@ -2,16 +2,13 @@
 
 from typing import Any
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import HTTPException
 from sqlalchemy import Date, and_, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.listing.schemas import PaginationMetadata
 from app.systems.access.users.models import User
-from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.records.display import FieldDisplayResolver
@@ -22,23 +19,11 @@ from app.systems.sandbox.records.query import (
     projected_record_response,
     validate_definition,
 )
+from app.systems.sandbox.records.query_filters import workspace_timezone
 from app.systems.sandbox.records.query_schemas import (
     WindowRecordQuery,
     WindowRecordResponse,
 )
-
-
-def _workspace_timezone(db: Session, org_id: UUID) -> str:
-    timezone_name = db.scalars(
-        select(WorkspaceProfile.timezone).where(WorkspaceProfile.id == org_id)
-    ).one_or_none()
-    if not timezone_name:
-        raise HTTPException(503, detail="Workspace configuration is unavailable")
-    try:
-        ZoneInfo(timezone_name)
-    except (ZoneInfoNotFoundError, ValueError) as error:
-        raise HTTPException(503, detail="Workspace timezone is unavailable") from error
-    return timezone_name
 
 
 def _day_expression(field: Field, timezone_name: str | None) -> ColumnElement[Any]:
@@ -91,16 +76,16 @@ def query_window_records(
         extra_references=references,
     )
     timezone_name = (
-        _workspace_timezone(db, next(iter(fields.values())).org_id)
+        workspace_timezone(db, next(iter(fields.values())).org_id)[0]
         if any(
             effective_type(fields[reference.field_id]) == FieldType.DATETIME
             for reference in (*references, *payload.definition.columns)
         )
         else None
     )
-    statement = compile_query(payload.module_id, payload.definition, fields).where(
-        _window_condition(payload, fields, timezone_name)
-    )
+    statement = compile_query(
+        payload.module_id, payload.definition, fields, db=db, reader=reader
+    ).where(_window_condition(payload, fields, timezone_name))
     total = db.scalar(select(func.count()).select_from(statement.order_by(None).subquery())) or 0
     projected_statement = projected_record_query(statement, payload.definition)
     rows = db.execute(projected_statement.limit(payload.limit).offset(payload.offset)).all()

@@ -164,3 +164,153 @@ test("a report made from a view keeps its columns, ready filters, first three so
     reportDraftSignature(emptyReportDraft(moduleId)),
   );
 });
+
+test("reportDraftFromView formats relative_date and between in plain words and swaps me to identityId", () => {
+  const dueFieldId = "00000000-0000-4000-8000-000000000006";
+  const ownerFieldId = "00000000-0000-4000-8000-000000000007";
+  const meId = "00000000-0000-4000-8000-000000000008";
+  const otherId = "00000000-0000-4000-8000-000000000009";
+  const draft = reportDraftFromView(
+    moduleId,
+    {
+      name: "This week's work",
+      columns: [
+        { fieldId: dueFieldId, expectedType: "date" },
+        { fieldId: amountFieldId, expectedType: "number" },
+        { fieldId: ownerFieldId, expectedType: "user" },
+      ],
+      filters: [
+        {
+          fieldId: dueFieldId,
+          expectedType: "date",
+          operator: "relative_date",
+          value: "this_week",
+        },
+        {
+          fieldId: amountFieldId,
+          expectedType: "number",
+          operator: "between",
+          value: { min: 10, max: 50 },
+        },
+        {
+          fieldId: ownerFieldId,
+          expectedType: "user",
+          operator: "eq",
+          value: "me",
+        },
+        {
+          fieldId: ownerFieldId,
+          expectedType: "user",
+          operator: "in",
+          value: ["me", otherId],
+        },
+      ],
+      logic: "and",
+      sort: [],
+      groupBy: null,
+    },
+    meId,
+  );
+  expect(draft.filters.map((filter) => filter.value)).toEqual([
+    "This week",
+    "10 to 50",
+    meId,
+    `${meId}, ${otherId}`,
+  ]);
+  draft.name = "Renamed";
+  expect(reportRecipeFromDraft(draft).filters).toEqual([
+    {
+      fieldId: dueFieldId,
+      expectedType: "date",
+      operator: "relative_date",
+      value: "this_week",
+    },
+    {
+      fieldId: amountFieldId,
+      expectedType: "number",
+      operator: "between",
+      value: { min: 10, max: 50 },
+    },
+    {
+      fieldId: ownerFieldId,
+      expectedType: "user",
+      operator: "eq",
+      value: meId,
+    },
+    {
+      fieldId: ownerFieldId,
+      expectedType: "user",
+      operator: "in",
+      value: [meId, otherId],
+    },
+  ]);
+
+  // Without a signed-in ID, "me" is dropped rather than sent to a report.
+  const withoutUser = reportDraftFromView(
+    moduleId,
+    {
+      name: "No user",
+      columns: [{ fieldId: ownerFieldId, expectedType: "user" }],
+      filters: [
+        {
+          fieldId: ownerFieldId,
+          expectedType: "user",
+          operator: "eq",
+          value: "me",
+        },
+        {
+          fieldId: ownerFieldId,
+          expectedType: "user",
+          operator: "in",
+          value: ["me", otherId],
+        },
+      ],
+      logic: "and",
+      sort: [],
+      groupBy: null,
+    },
+    null,
+  );
+  expect(reportRecipeFromDraft(withoutUser).filters).toEqual([
+    {
+      fieldId: ownerFieldId,
+      expectedType: "user",
+      operator: "in",
+      value: [otherId],
+    },
+  ]);
+});
+
+test("reportDraftFromView leaves out ranges and relative dates that are not finished", () => {
+  const dueFieldId = "00000000-0000-4000-8000-000000000006";
+  const draft = reportDraftFromView(moduleId, {
+    name: "Unfinished",
+    columns: [{ fieldId: amountFieldId, expectedType: "number" }],
+    filters: [
+      {
+        fieldId: amountFieldId,
+        expectedType: "number",
+        operator: "between",
+        value: { min: null, max: null },
+      },
+      {
+        fieldId: dueFieldId,
+        expectedType: "date",
+        operator: "relative_date",
+        value: "next_year",
+      },
+      {
+        fieldId: amountFieldId,
+        expectedType: "number",
+        operator: "between",
+        value: { min: 5, max: null },
+      },
+    ],
+    logic: "and",
+    sort: [],
+    groupBy: null,
+  });
+  expect(draft.filters.map((filter) => filter.originalValue)).toEqual([
+    { min: 5, max: null },
+  ]);
+});

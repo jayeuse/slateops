@@ -16,7 +16,11 @@ import type {
   OpenViewQueryFieldReference,
   OpenViewQueryFieldType,
 } from "./views-api";
-import { serializeOpenViewQueryDefinition } from "./views-api";
+import {
+  filterOperatorSchema,
+  filterValueSchema,
+  serializeOpenViewQueryDefinition,
+} from "./views-api";
 
 export const uuidSchema = z.string().uuid();
 export const timestampSchema = z.iso.datetime({ offset: true });
@@ -58,34 +62,12 @@ const wireQueryFieldReferenceSchema = z
     expectedType: expected_type,
   }));
 
-const scalarSchema = z.union([
-  z.string().max(4000),
-  z.boolean(),
-  z.number().finite(),
-]);
 const wireQueryFilterSchema = z
   .object({
     field_id: uuidSchema,
     expected_type: queryFieldTypeSchema,
-    operator: z.enum([
-      "eq",
-      "neq",
-      "lt",
-      "lte",
-      "gt",
-      "gte",
-      "contains",
-      "prefix",
-      "suffix",
-      "in",
-      "empty",
-      "not_empty",
-      "blank",
-      "not_blank",
-    ]),
-    value: z
-      .union([scalarSchema, z.array(scalarSchema).min(1).max(100)])
-      .nullish(),
+    operator: filterOperatorSchema,
+    value: filterValueSchema,
   })
   .strict()
   .transform(({ field_id, expected_type, ...filter }) => ({

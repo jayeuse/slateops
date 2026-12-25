@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common.listing.schemas import PaginationMetadata
+from app.core.base_model import utc_now
 from app.core.config import get_settings
 from app.core.config.development import is_relaxed_development
 from app.systems.access.users.models import User
@@ -99,7 +100,10 @@ def query_grouped_records(
         extra_references=(payload.group_by,),
     )
     expression = field_expression(fields[payload.group_by.field_id])
-    base_query = compile_query(payload.module_id, payload.definition, fields).order_by(None)
+    now = utc_now()  # one moment for the groups and their members
+    base_query = compile_query(
+        payload.module_id, payload.definition, fields, db=db, reader=reader, now=now
+    ).order_by(None)
     groups_query = (
         base_query.with_only_columns(
             expression.label("value"),
@@ -138,9 +142,9 @@ def query_grouped_records(
             member_filter = expression == _typed_group_value(
                 fields[payload.group_by.field_id], selected_group.value
             )
-        members_query = compile_query(payload.module_id, payload.definition, fields).where(
-            member_filter
-        )
+        members_query = compile_query(
+            payload.module_id, payload.definition, fields, db=db, reader=reader, now=now
+        ).where(member_filter)
         member_total = (
             db.scalar(select(func.count()).select_from(members_query.order_by(None).subquery()))
             or 0

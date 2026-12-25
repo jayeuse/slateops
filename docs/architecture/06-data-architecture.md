@@ -127,6 +127,15 @@ omitting absent keys; an empty column selection returns an empty object. Filter
 and sort fields need not be returned. See PostgreSQL's
 [JSON functions](https://www.postgresql.org/docs/17/functions-json.html).
 
+Filter definitions keep `version: 1` and add `relative_date` (`today`, `this_week`,
+`this_month`), `between` (`{"min", "max"}` with at least one bound and `min <= max`),
+and the `"me"` sentinel on `user` fields (`eq`, `neq`, `in`). `relative_date` and
+datetime `between` bounds evaluate at query time as inclusive whole days in the
+organization's `timezone` and `week_start` (returning `503` if missing or invalid).
+`between` occupies one of the 10 filter slots and compiles to one atomic `AND` inside
+an `or` query. `"me"` resolves to the requesting user's `id` on every user-scoped
+query path and is rejected with `422` in `ReportRecipe` or when there is no reader.
+
 Filtered or searched interactive pages evaluate matching Record IDs once in a
 materialized CTE, then reuse them for the exact total and ordered page in one
 statement. Empty pages retain the total, including offsets beyond the last match.
