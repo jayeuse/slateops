@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { ApiContractError, ApiError } from "../../../src/lib/api";
 import {
   createWorksheet,
+  createWorksheetRow,
   getWorksheet,
   listModuleWorksheets,
   listMyWorksheets,
@@ -383,6 +384,36 @@ test("an empty search and no sort are not sent", async () => {
       limit: 200,
       offset: 0,
     });
+  } finally {
+    mock.restore();
+  }
+});
+
+test("a new row goes at the end by default, after a named row, or at the top for null", async () => {
+  const row = {
+    id: sheetId(101),
+    revision: 1,
+    etag: `"${sheetId(101)}:1"`,
+    position: 1024,
+    cells: {},
+  };
+  const after = "00000000-0000-4000-8000-0000000005b2";
+  const mock = installFetch(() => json(row, 201));
+  try {
+    await createWorksheetRow(sheetId(9));
+    await createWorksheetRow(sheetId(9), { afterRowId: null });
+    await createWorksheetRow(sheetId(9), { afterRowId: after });
+    expect(
+      mock.requests.map(({ input, init }) => [
+        init?.method,
+        String(input),
+        JSON.parse(String(init?.body)),
+      ]),
+    ).toEqual([
+      ["POST", `/api/worksheets/${sheetId(9)}/rows`, {}],
+      ["POST", `/api/worksheets/${sheetId(9)}/rows`, { after_row_id: null }],
+      ["POST", `/api/worksheets/${sheetId(9)}/rows`, { after_row_id: after }],
+    ]);
   } finally {
     mock.restore();
   }

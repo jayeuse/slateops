@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   lazy,
   Suspense,
   useEffect,
@@ -8,17 +9,21 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import {
   AlertTriangle,
   AlignLeft,
+  ArrowDownToLine,
+  ArrowUpToLine,
   Calendar,
   CheckSquare,
+  Copy,
   Eye,
   Hash,
   Link2,
@@ -37,11 +42,12 @@ import {
 
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -52,6 +58,8 @@ import {
   useWorkspaceNavigationRequest,
 } from "@/components/workspace-navigation-guard";
 import { personCardOptions } from "@/components/profile/adapters/profile-queries";
+import { shouldUseNativeContextMenu } from "@/lib/context-menu-guard";
+import { reportDone, reportError } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
 
 import { authMeOptions } from "../adapters/openview-queries";
@@ -79,6 +87,12 @@ import {
   type SheetColumnType,
 } from "../domain/sheet-grid";
 import type { PresenceMark } from "../domain/sheet-presence";
+import {
+  insertRowPlace,
+  rowCopyText,
+  sheetRowMenu,
+  type SheetRowMenuId,
+} from "../domain/sheet-row-menu";
 import { SheetColumnPopover } from "./sheet-column-popover";
 import type { SheetPreviewRow } from "./sheet-computed-field";
 // The pickers load on first use, apart from the grid.
@@ -100,7 +114,8 @@ const LIT_ROW =
   "bg-[image:linear-gradient(color-mix(in_oklab,var(--ink)_var(--tint-selected),transparent),color-mix(in_oklab,var(--ink)_var(--tint-selected),transparent))]";
 
 const ROW_NUMBER_WIDTH = 56;
-const PHONE_ROW_NUMBER_WIDTH = 40;
+// On a phone the row's 44px ... button sits beside its number (N17).
+const PHONE_ROW_NUMBER_WIDTH = 80;
 const ADD_COLUMN_WIDTH = 48;
 
 const TYPE_ICONS: Record<SheetColumnType, LucideIcon> = {
@@ -120,6 +135,13 @@ const TYPE_ICONS: Record<SheetColumnType, LucideIcon> = {
   lookup: Eye,
   computed: Sigma,
   sheet_lookup: SheetIcon,
+};
+
+const ROW_MENU_ICONS: Record<SheetRowMenuId, LucideIcon> = {
+  "insert-above": ArrowUpToLine,
+  "insert-below": ArrowDownToLine,
+  "copy-row": Copy,
+  "delete-row": Trash2,
 };
 
 export type SaveOutcome = "saved" | "conflict" | "refused" | "gone";
@@ -144,17 +166,23 @@ export function recordHref(moduleId: string, recordId: string): Route {
   return `/openview?section=views&module=${encodeURIComponent(moduleId)}&record=${encodeURIComponent(recordId)}` as Route;
 }
 
-/** A person's name from their card, as bylines read it. */
-export function usePersonName(id: string): string {
+const UNNAMED_PERSON = "Person";
+
+function usePersonViewer() {
   const identity = useQuery(authMeOptions());
-  const viewer = identity.data
+  return identity.data
     ? { id: identity.data.id, role: identity.data.role ?? "guest" }
     : null;
+}
+
+/** A person's name from their card, as bylines read it. */
+export function usePersonName(id: string): string {
+  const viewer = usePersonViewer();
   const card = useQuery({
     ...personCardOptions(viewer ?? { id: "", role: "member" }, id),
     enabled: Boolean(viewer),
   });
-  return card.data?.data.display_name ?? "Person";
+  return card.data?.data.display_name ?? UNNAMED_PERSON;
 }
 
 function PersonName({ id }: { id: string }) {
@@ -259,6 +287,8 @@ export type SheetGridViewProps = {
   store: RowStore;
   totals: Record<string, WorksheetTotal>;
   searching: boolean;
+  /** No sort and no search: the rows are in the sheet's own order. */
+  inSheetOrder: boolean;
   format: GridFormat;
   phone: boolean;
   /** Owners and Edit recipients of a sheet that is not open. */
@@ -276,6 +306,7 @@ export type SheetGridViewProps = {
   ) => Promise<SaveOutcome>;
   onDismissConflict: () => void;
   onAddRow: () => void;
+  onInsertRow: (place: { afterRowId: string | null }) => void;
   onDeleteRow: (row: WorksheetRow, index: number) => void;
   onOpenRow: (index: number) => void;
   onPaste: (index: number, column: number, grid: string[][]) => void;
@@ -293,6 +324,7 @@ export function SheetGridView({
   store,
   totals,
   searching,
+  inSheetOrder,
   format,
   phone,
   canEdit,
@@ -302,6 +334,7 @@ export function SheetGridView({
   onSave,
   onDismissConflict,
   onAddRow,
+  onInsertRow,
   onDeleteRow,
   onOpenRow,
   onPaste,
@@ -316,6 +349,33 @@ export function SheetGridView({
   const bands = useMemo(() => gridBands(columns.slice(1)), [columns]);
   const [active, setActive] = useState({ row: 0, col: 0 });
   const [editing, setEditing] = useState<Editing | null>(null);
+  const queryClient = useQueryClient();
+  const viewer = usePersonViewer();
+  // One container menu holds the row it opened on, so it survives scrolling
+  // the virtual rows out of view (N17 decision 6).
+  const [rowMenu, setRowMenu] = useState<{
+    row: WorksheetRow;
+    index: number;
+  } | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const menuCandidate = useRef<{ row: WorksheetRow; index: number } | null>(
+    null,
+  );
+  const menuOpener = useRef<HTMLElement | null>(null);
+  const menuLeavesFocus = useRef(false);
+  // Rows can move while the menu is open, so its place is read again.
+  const movedTo = rowMenu ? rowIndex(store, rowMenu.row.id) : -1;
+  const menuIndex = movedTo >= 0 ? movedTo : (rowMenu?.index ?? 0);
+  const menuContext = rowMenu
+    ? {
+        row: rowMenu.row,
+        index: menuIndex,
+        canEdit,
+        inSheetOrder,
+        priorRow: menuIndex > 0 ? rowAt(store, menuIndex - 1) : undefined,
+      }
+    : null;
+  const menuItems = menuContext ? sheetRowMenu(menuContext) : [];
   // A row that a loaded list no longer holds (deleted meanwhile) ends its
   // edit, so the grid's keys work again.
   if (editing && store.total !== null && rowIndex(store, editing.row.id) < 0)
@@ -446,7 +506,7 @@ export function SheetGridView({
     const lastCol =
       columns.length - 1 + (nextRow < 0 && canChangeColumns ? 1 : 0);
     // Left of the first cell, an editor reaches the row's actions.
-    const firstCol = nextRow >= 0 && canEdit && !phone ? -1 : 0;
+    const firstCol = nextRow >= 0 && rowAt(store, nextRow) ? -1 : 0;
     setActive({
       row: nextRow,
       col: Math.max(firstCol, Math.min(col, lastCol)),
@@ -514,6 +574,80 @@ export function SheetGridView({
     leaveEditor(cell);
   };
 
+  const openRowMenu = (
+    target: { row: WorksheetRow; index: number },
+    opener: HTMLElement | null,
+    anchor: HTMLElement | null,
+  ) => {
+    menuLeavesFocus.current = false;
+    menuOpener.current = opener;
+    setMenuAnchor(anchor);
+    setRowMenu(target);
+  };
+
+  const onContextMenuCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    // Android sends this event for a long press, which opens no menu here.
+    const touch =
+      "pointerType" in event.nativeEvent &&
+      event.nativeEvent.pointerType === "touch";
+    if (touch || shouldUseNativeContextMenu(event)) {
+      event.stopPropagation();
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    const rowElement =
+      target?.closest<HTMLElement>("tr[data-row-index]") ?? null;
+    const index = rowElement ? Number(rowElement.dataset.rowIndex) : NaN;
+    const row = Number.isInteger(index) ? rowAt(store, index) : undefined;
+    if (!row || !rowElement) {
+      menuCandidate.current = null;
+      // Headers, totals and skeleton rows have no item menu.
+      event.stopPropagation();
+      return;
+    }
+    menuCandidate.current = { row, index };
+    menuOpener.current =
+      rowElement.querySelector<HTMLElement>("[data-row-actions]") ??
+      rowElement.querySelector<HTMLElement>("[data-cell]");
+    menuLeavesFocus.current = false;
+  };
+
+  const copyRow = async (row: WorksheetRow) => {
+    // The names are the ones the grid already read for its person cells.
+    const nameOf = (id: string) =>
+      (viewer &&
+        queryClient.getQueryData(personCardOptions(viewer, id).queryKey)?.data
+          .display_name) ||
+      UNNAMED_PERSON;
+    try {
+      await navigator.clipboard.writeText(
+        rowCopyText(row, columns, format, nameOf),
+      );
+      reportDone("Row copied");
+    } catch {
+      reportError("Could not copy the row");
+    }
+  };
+
+  const chooseRowMenuItem = (id: SheetRowMenuId) => {
+    if (!menuContext) return;
+    if (id === "copy-row") {
+      void copyRow(menuContext.row);
+      return;
+    }
+    if (id === "delete-row") {
+      menuLeavesFocus.current = true;
+      onDeleteRow(menuContext.row, menuContext.index);
+      return;
+    }
+    const place = insertRowPlace(
+      menuContext,
+      id === "insert-above" ? "above" : "below",
+    );
+    if ("reason" in place) return;
+    onInsertRow(place);
+  };
+
   const onGridKey = (event: KeyboardEvent<HTMLTableElement>) => {
     // Keys from popovers and dialogs reach here through their portals.
     if (
@@ -523,6 +657,22 @@ export function SheetGridView({
       !event.currentTarget.contains(event.target)
     )
       return;
+    if (
+      event.key === "ContextMenu" ||
+      (event.shiftKey && event.key === "F10")
+    ) {
+      const target = event.target instanceof Element ? event.target : null;
+      const rowElement =
+        target?.closest<HTMLElement>("tr[data-row-index]") ?? null;
+      const index = rowElement ? Number(rowElement.dataset.rowIndex) : NaN;
+      const row = Number.isInteger(index) ? rowAt(store, index) : undefined;
+      if (!row) return;
+      event.preventDefault();
+      const opener =
+        event.target instanceof HTMLElement ? event.target : rowElement;
+      openRowMenu({ row, index }, opener, opener);
+      return;
+    }
     const moves: Record<string, [number, number]> = {
       ArrowUp: [-1, 0],
       ArrowDown: [1, 0],
@@ -578,6 +728,7 @@ export function SheetGridView({
         key={row?.id ?? `pending-${item.index}`}
         role="row"
         aria-rowindex={headerRows + item.index + 1}
+        data-row-index={row ? item.index : undefined}
         data-highlighted={shine || undefined}
         style={{ height: rowHeight }}
         className={cn(
@@ -596,36 +747,36 @@ export function SheetGridView({
           )}
         >
           <span className="inline-flex items-center gap-1">
-            {canEdit && row && !phone ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      data-row-actions={item.index}
-                      tabIndex={
-                        active.row === item.index && active.col === -1 ? 0 : -1
-                      }
-                      onFocus={() => setActive({ row: item.index, col: -1 })}
-                      aria-label={`Row ${item.index + 1} actions`}
-                      // eslint-disable-next-line slateops/control-height -- It sits inside a grid row.
-                      className="size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
-                    />
-                  }
-                >
-                  <MoreHorizontal aria-hidden="true" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => onDeleteRow(row, item.index)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                    Delete row
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            {row ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                data-row-actions={item.index}
+                tabIndex={
+                  active.row === item.index && active.col === -1 ? 0 : -1
+                }
+                onFocus={() => setActive({ row: item.index, col: -1 })}
+                aria-label={`Row ${item.index + 1} actions`}
+                aria-haspopup="menu"
+                aria-expanded={rowMenu?.row.id === row.id}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openRowMenu(
+                    { row, index: item.index },
+                    event.currentTarget,
+                    event.currentTarget,
+                  );
+                }}
+                className={cn(
+                  !phone &&
+                    // eslint-disable-next-line slateops/control-height -- It sits inside a grid row.
+                    "size-6 opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100",
+                  phone && "opacity-100",
+                  rowMenu?.row.id === row.id && "opacity-100",
+                )}
+              >
+                <MoreHorizontal aria-hidden="true" />
+              </Button>
             ) : null}
             {item.index + 1}
           </span>
@@ -862,299 +1013,366 @@ export function SheetGridView({
     : undefined;
   const pickingRow = picking?.row;
   return (
-    <div
-      ref={pane}
-      role="region"
-      aria-label={`${sheet.title} rows`}
-      className="border-card-edge bg-card shadow-card rounded-container relative min-h-0 flex-1 overflow-auto border"
-      style={{
-        scrollPaddingTop: headerHeight,
-        scrollPaddingBottom: totalKeys.length > 0 ? 48 : 0,
-        scrollPaddingLeft: numberWidth + firstWidth,
+    <ContextMenu
+      open={rowMenu !== null}
+      onOpenChange={(open) => {
+        if (!open) {
+          menuCandidate.current = null;
+          setRowMenu(null);
+          setMenuAnchor(null);
+          return;
+        }
+        const candidate = menuCandidate.current;
+        menuCandidate.current = null;
+        if (!candidate) return;
+        menuLeavesFocus.current = false;
+        setMenuAnchor(null);
+        setRowMenu(candidate);
       }}
     >
-      <table
-        role="grid"
-        aria-label={sheet.title}
-        aria-rowcount={
-          headerRows +
-          count +
-          (canEdit ? 1 : 0) +
-          (totalKeys.length > 0 ? 1 : 0)
-        }
-        aria-readonly={!canEdit || undefined}
-        onKeyDown={onGridKey}
-        onPaste={(event) => {
-          // A paste starts at a cell: never at a row's actions or a header.
-          if (!canEdit || editing || active.row < 0 || active.col < 0) return;
-          const text = event.clipboardData.getData("text/plain");
-          if (!text) return;
-          event.preventDefault();
-          onPaste(active.row, active.col, parsePastedGrid(text));
+      <ContextMenuTrigger
+        ref={pane}
+        render={<div role="region" aria-label={`${sheet.title} rows`} />}
+        className="border-card-edge bg-card shadow-card rounded-container relative min-h-0 flex-1 overflow-auto border select-text"
+        style={{
+          scrollPaddingTop: headerHeight,
+          scrollPaddingBottom: totalKeys.length > 0 ? 48 : 0,
+          scrollPaddingLeft: numberWidth + firstWidth,
         }}
-        className="table-fixed border-separate border-spacing-0 text-sm"
-        style={{ width: tableWidth }}
+        onContextMenuCapture={onContextMenuCapture}
+        // No long press on touch (N17 decision 4); phones use the ... button.
+        onTouchStartCapture={(event) => event.stopPropagation()}
       >
-        <colgroup>
-          <col style={{ width: numberWidth }} />
-          {columns.map((column, index) => (
-            <col key={column.key} style={{ width: widthOf(column, index) }} />
-          ))}
-          {canChangeColumns ? (
-            <col style={{ width: ADD_COLUMN_WIDTH }} />
-          ) : null}
-        </colgroup>
-        <thead className="bg-card sticky top-0 z-20">
-          {grouped ? (
+        <table
+          role="grid"
+          aria-label={sheet.title}
+          aria-rowcount={
+            headerRows +
+            count +
+            (canEdit ? 1 : 0) +
+            (totalKeys.length > 0 ? 1 : 0)
+          }
+          aria-readonly={!canEdit || undefined}
+          onKeyDown={onGridKey}
+          onPaste={(event) => {
+            // A paste starts at a cell: never at a row's actions or a header.
+            if (!canEdit || editing || active.row < 0 || active.col < 0) return;
+            const text = event.clipboardData.getData("text/plain");
+            if (!text) return;
+            event.preventDefault();
+            onPaste(active.row, active.col, parsePastedGrid(text));
+          }}
+          className="table-fixed border-separate border-spacing-0 text-sm"
+          style={{ width: tableWidth }}
+        >
+          <colgroup>
+            <col style={{ width: numberWidth }} />
+            {columns.map((column, index) => (
+              <col key={column.key} style={{ width: widthOf(column, index) }} />
+            ))}
+            {canChangeColumns ? (
+              <col style={{ width: ADD_COLUMN_WIDTH }} />
+            ) : null}
+          </colgroup>
+          <thead className="bg-card sticky top-0 z-20">
+            {grouped ? (
+              <tr role="row">
+                <th
+                  colSpan={2}
+                  role={columns[0]?.group ? "columnheader" : "presentation"}
+                  scope={columns[0]?.group ? "colgroup" : undefined}
+                  className={cn(
+                    pinned,
+                    "text-muted-foreground left-0 h-8 border-b px-3 text-left text-xs font-semibold",
+                  )}
+                  style={{ width: numberWidth + firstWidth }}
+                >
+                  {columns[0]?.group ?? null}
+                </th>
+                {bands.map((band, index) => (
+                  <th
+                    key={`${band.label ?? "none"}-${index}`}
+                    colSpan={band.span}
+                    role="columnheader"
+                    scope="colgroup"
+                    className="text-muted-foreground h-8 border-b border-l px-3 text-left text-xs font-semibold"
+                  >
+                    {/* The name keeps clear of the pinned column while its
+                      band scrolls under it. */}
+                    <span
+                      className="sticky inline-block"
+                      style={{ left: numberWidth + firstWidth + 12 }}
+                    >
+                      {band.label}
+                    </span>
+                  </th>
+                ))}
+                {canChangeColumns ? (
+                  <th role="presentation" className="border-b" />
+                ) : null}
+              </tr>
+            ) : null}
             <tr role="row">
               <th
-                colSpan={2}
-                role={columns[0]?.group ? "columnheader" : "presentation"}
-                scope={columns[0]?.group ? "colgroup" : undefined}
-                className={cn(
-                  pinned,
-                  "text-muted-foreground left-0 h-8 border-b px-3 text-left text-xs font-semibold",
-                )}
-                style={{ width: numberWidth + firstWidth }}
+                role="columnheader"
+                scope="col"
+                className={cn(pinned, "left-0 h-9 border-b px-2 text-right")}
               >
-                {columns[0]?.group ?? null}
+                <span className="sr-only">Row</span>
               </th>
-              {bands.map((band, index) => (
-                <th
-                  key={`${band.label ?? "none"}-${index}`}
-                  colSpan={band.span}
-                  role="columnheader"
-                  scope="colgroup"
-                  className="text-muted-foreground h-8 border-b border-l px-3 text-left text-xs font-semibold"
-                >
-                  {/* The name keeps clear of the pinned column while its
-                      band scrolls under it. */}
-                  <span
-                    className="sticky inline-block"
-                    style={{ left: numberWidth + firstWidth + 12 }}
-                  >
-                    {band.label}
-                  </span>
-                </th>
-              ))}
-              {canChangeColumns ? (
-                <th role="presentation" className="border-b" />
-              ) : null}
-            </tr>
-          ) : null}
-          <tr role="row">
-            <th
-              role="columnheader"
-              scope="col"
-              className={cn(pinned, "left-0 h-9 border-b px-2 text-right")}
-            >
-              <span className="sr-only">Row</span>
-            </th>
-            {columns.map((column, index) => {
-              const Icon = TYPE_ICONS[column.type];
-              const label = (
-                <span
-                  className={cn(
-                    "flex min-w-0 items-center gap-2",
-                    column.numeric && "justify-end",
-                  )}
-                >
-                  <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span className="truncate">{column.name}</span>
-                  {column.readOnly ? (
-                    <span className="sr-only">, read-only</span>
-                  ) : null}
-                </span>
-              );
-              const stored = sheet.structure.columns.find(
-                (item) => item.key === column.key,
-              );
-              return (
-                <th
-                  key={column.key}
-                  role="columnheader"
-                  scope="col"
-                  className={cn(
-                    "text-muted-foreground h-9 border-b border-l px-3 text-left text-xs font-medium",
-                    index === 0 && pinned,
-                    column.numeric && "text-right",
-                  )}
-                  style={index === 0 ? { left: numberWidth } : undefined}
-                >
-                  {canChangeColumns && stored ? (
-                    <SheetColumnPopover
-                      sheet={sheet}
-                      column={editableColumn(stored)}
-                      locale={format.locale}
-                      preview={previewRow}
-                      onDeleted={() => afterColumnDeleted(index)}
-                      trigger={
-                        <button
-                          type="button"
-                          data-header={index}
-                          tabIndex={-1}
-                          onFocus={() => setActive({ row: -1, col: index })}
-                          aria-label={`${column.name}, column settings`}
-                          className="hover:text-foreground focus-visible:outline-ring w-full rounded-sm text-inherit outline-offset-2 focus-visible:outline-2"
-                        />
-                      }
-                    >
-                      {label}
-                    </SheetColumnPopover>
-                  ) : (
-                    label
-                  )}
-                </th>
-              );
-            })}
-            {canChangeColumns ? (
-              <th role="presentation" className="h-9 border-b border-l px-1">
-                <SheetColumnPopover
-                  sheet={sheet}
-                  column={null}
-                  locale={format.locale}
-                  preview={previewRow}
-                  onDeleted={() => undefined}
-                  trigger={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      data-header={columns.length}
-                      tabIndex={-1}
-                      onFocus={() =>
-                        setActive({ row: -1, col: columns.length })
-                      }
-                      aria-label="Add column"
-                    />
-                  }
-                >
-                  <Plus aria-hidden="true" />
-                </SheetColumnPopover>
-              </th>
-            ) : null}
-          </tr>
-        </thead>
-        <tbody>
-          {rows}
-          {canEdit ? (
-            <tr role="row">
-              <td
-                role="gridcell"
-                colSpan={columns.length + 1 + (canChangeColumns ? 1 : 0)}
-                className="border-b px-1 py-1"
-              >
-                <Button
-                  variant="ghost"
-                  className="sticky left-1"
-                  onClick={onAddRow}
-                >
-                  <Plus aria-hidden="true" />
-                  Add row
-                </Button>
-              </td>
-            </tr>
-          ) : null}
-        </tbody>
-        {totalKeys.length > 0 ? (
-          <tfoot className="bg-card sticky bottom-0 z-20">
-            <tr role="row">
-              <td role="gridcell" className={cn(pinned, "left-0 border-t")} />
               {columns.map((column, index) => {
-                const total = totals[column.key];
-                const view = total
-                  ? totalView(
-                      column,
-                      total,
-                      {
-                        first: column.key === totalKeys[0],
-                        searching,
-                        allRows: sheet.liveRowCount,
-                      },
-                      format,
-                    )
-                  : null;
-                return (
-                  <td
-                    key={column.key}
-                    role="gridcell"
+                const Icon = TYPE_ICONS[column.type];
+                const label = (
+                  <span
                     className={cn(
-                      "h-12 border-t border-l px-3 align-middle",
+                      "flex min-w-0 items-center gap-2",
+                      column.numeric && "justify-end",
+                    )}
+                  >
+                    <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+                    <span className="truncate">{column.name}</span>
+                    {column.readOnly ? (
+                      <span className="sr-only">, read-only</span>
+                    ) : null}
+                  </span>
+                );
+                const stored = sheet.structure.columns.find(
+                  (item) => item.key === column.key,
+                );
+                return (
+                  <th
+                    key={column.key}
+                    role="columnheader"
+                    scope="col"
+                    className={cn(
+                      "text-muted-foreground h-9 border-b border-l px-3 text-left text-xs font-medium",
                       index === 0 && pinned,
                       column.numeric && "text-right",
                     )}
                     style={index === 0 ? { left: numberWidth } : undefined}
                   >
-                    {view ? (
-                      <span className="flex flex-col leading-tight">
-                        <span className="text-muted-foreground text-xs">
-                          {view.label}
-                        </span>
-                        <span className="font-semibold tabular-nums">
-                          {view.text}
-                        </span>
-                      </span>
-                    ) : null}
-                  </td>
+                    {canChangeColumns && stored ? (
+                      <SheetColumnPopover
+                        sheet={sheet}
+                        column={editableColumn(stored)}
+                        locale={format.locale}
+                        preview={previewRow}
+                        onDeleted={() => afterColumnDeleted(index)}
+                        trigger={
+                          <button
+                            type="button"
+                            data-header={index}
+                            tabIndex={-1}
+                            onFocus={() => setActive({ row: -1, col: index })}
+                            aria-label={`${column.name}, column settings`}
+                            className="hover:text-foreground focus-visible:outline-ring w-full rounded-sm text-inherit outline-offset-2 focus-visible:outline-2"
+                          />
+                        }
+                      >
+                        {label}
+                      </SheetColumnPopover>
+                    ) : (
+                      label
+                    )}
+                  </th>
                 );
               })}
               {canChangeColumns ? (
-                <td role="presentation" className="border-t" />
+                <th role="presentation" className="h-9 border-b border-l px-1">
+                  <SheetColumnPopover
+                    sheet={sheet}
+                    column={null}
+                    locale={format.locale}
+                    preview={previewRow}
+                    onDeleted={() => undefined}
+                    trigger={
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        data-header={columns.length}
+                        tabIndex={-1}
+                        onFocus={() =>
+                          setActive({ row: -1, col: columns.length })
+                        }
+                        aria-label="Add column"
+                      />
+                    }
+                  >
+                    <Plus aria-hidden="true" />
+                  </SheetColumnPopover>
+                </th>
               ) : null}
             </tr>
-          </tfoot>
-        ) : null}
-      </table>
-      {picking && pickingColumn && pickingRow ? (
-        <Suspense fallback={null}>
-          {(() => {
-            const col = columns.findIndex((c) => c.key === pickingColumn.key);
-            const index = Math.max(rowIndex(store, picking.row.id), 0);
-            const cell = pickingRow.cells[pickingColumn.key];
-            const close = () => {
-              setPicking(null);
-              focusCell(index, col);
-            };
-            const save = (value: unknown) => {
-              setPicking(null);
-              void onSave(
-                pickingRow,
-                pickingColumn,
-                value,
-                cell ?? { value: null },
-                "",
-              ).then(() => focusCell(index, col));
-            };
-            if (picking.kind === "person")
-              return (
-                <SheetPersonPicker
-                  sheetId={sheet.id}
+          </thead>
+          <tbody>
+            {rows}
+            {canEdit ? (
+              <tr role="row">
+                <td
+                  role="gridcell"
+                  colSpan={columns.length + 1 + (canChangeColumns ? 1 : 0)}
+                  className="border-b px-1 py-1"
+                >
+                  <Button
+                    variant="ghost"
+                    className="sticky left-1"
+                    onClick={onAddRow}
+                  >
+                    <Plus aria-hidden="true" />
+                    Add row
+                  </Button>
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+          {totalKeys.length > 0 ? (
+            <tfoot className="bg-card sticky bottom-0 z-20">
+              <tr role="row">
+                <td role="gridcell" className={cn(pinned, "left-0 border-t")} />
+                {columns.map((column, index) => {
+                  const total = totals[column.key];
+                  const view = total
+                    ? totalView(
+                        column,
+                        total,
+                        {
+                          first: column.key === totalKeys[0],
+                          searching,
+                          allRows: sheet.liveRowCount,
+                        },
+                        format,
+                      )
+                    : null;
+                  return (
+                    <td
+                      key={column.key}
+                      role="gridcell"
+                      className={cn(
+                        "h-12 border-t border-l px-3 align-middle",
+                        index === 0 && pinned,
+                        column.numeric && "text-right",
+                      )}
+                      style={index === 0 ? { left: numberWidth } : undefined}
+                    >
+                      {view ? (
+                        <span className="flex flex-col leading-tight">
+                          <span className="text-muted-foreground text-xs">
+                            {view.label}
+                          </span>
+                          <span className="font-semibold tabular-nums">
+                            {view.text}
+                          </span>
+                        </span>
+                      ) : null}
+                    </td>
+                  );
+                })}
+                {canChangeColumns ? (
+                  <td role="presentation" className="border-t" />
+                ) : null}
+              </tr>
+            </tfoot>
+          ) : null}
+        </table>
+        {picking && pickingColumn && pickingRow ? (
+          <Suspense fallback={null}>
+            {(() => {
+              const col = columns.findIndex((c) => c.key === pickingColumn.key);
+              const index = Math.max(rowIndex(store, picking.row.id), 0);
+              const cell = pickingRow.cells[pickingColumn.key];
+              const close = () => {
+                setPicking(null);
+                focusCell(index, col);
+              };
+              const save = (value: unknown) => {
+                setPicking(null);
+                void onSave(
+                  pickingRow,
+                  pickingColumn,
+                  value,
+                  cell ?? { value: null },
+                  "",
+                ).then(() => focusCell(index, col));
+              };
+              if (picking.kind === "person")
+                return (
+                  <SheetPersonPicker
+                    sheetId={sheet.id}
+                    columnName={pickingColumn.name}
+                    hasPerson={Boolean(cell && "value" in cell && cell.value)}
+                    onClose={close}
+                    onPick={(personId) => save(personId)}
+                  />
+                );
+              return pickingColumn.linkModuleId ? (
+                <SheetLinkPicker
                   columnName={pickingColumn.name}
-                  hasPerson={Boolean(cell && "value" in cell && cell.value)}
+                  moduleId={pickingColumn.linkModuleId}
+                  current={
+                    cell && "link" in cell
+                      ? {
+                          recordId: cell.link.record_id,
+                          label: cell.link.label,
+                        }
+                      : null
+                  }
                   onClose={close}
-                  onPick={(personId) => save(personId)}
+                  onPick={(recordId) =>
+                    save(recordId ? { record_id: recordId } : null)
+                  }
                 />
-              );
-            return pickingColumn.linkModuleId ? (
-              <SheetLinkPicker
-                columnName={pickingColumn.name}
-                moduleId={pickingColumn.linkModuleId}
-                current={
-                  cell && "link" in cell
-                    ? {
-                        recordId: cell.link.record_id,
-                        label: cell.link.label,
-                      }
-                    : null
-                }
-                onClose={close}
-                onPick={(recordId) =>
-                  save(recordId ? { record_id: recordId } : null)
-                }
-              />
-            ) : null;
-          })()}
-        </Suspense>
+              ) : null;
+            })()}
+          </Suspense>
+        ) : null}
+      </ContextMenuTrigger>
+      {rowMenu ? (
+        <ContextMenuContent
+          anchor={menuAnchor ?? undefined}
+          aria-label={`Row ${rowMenu.index + 1} actions`}
+          className="min-w-52"
+          finalFocus={() => {
+            if (menuLeavesFocus.current) return false;
+            const opener = menuOpener.current;
+            return opener?.isConnected ? opener : false;
+          }}
+        >
+          {menuItems.map((item) => {
+            const Icon = ROW_MENU_ICONS[item.id];
+            return (
+              <Fragment key={item.id}>
+                {item.separated ? <ContextMenuSeparator /> : null}
+                <ContextMenuItem
+                  variant={item.id === "delete-row" ? "destructive" : "default"}
+                  disabled={item.reason !== null}
+                  className={
+                    item.reason ? "data-disabled:opacity-100" : undefined
+                  }
+                  onClick={() => chooseRowMenuItem(item.id)}
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className={item.reason ? "opacity-50" : undefined}
+                  />
+                  <span
+                    className={cn(
+                      "flex min-w-0 flex-col",
+                      item.reason && "opacity-50",
+                    )}
+                  >
+                    <span>{item.label}</span>
+                    {item.reason ? (
+                      <span className="text-muted-foreground text-xs font-normal">
+                        {item.reason}
+                      </span>
+                    ) : null}
+                  </span>
+                </ContextMenuItem>
+              </Fragment>
+            );
+          })}
+        </ContextMenuContent>
       ) : null}
-    </div>
+    </ContextMenu>
   );
 }

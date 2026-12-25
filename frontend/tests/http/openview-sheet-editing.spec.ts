@@ -1,4 +1,10 @@
-import { expect, signedInAs, test, type Page } from "./helpers/test";
+import {
+  expect,
+  signedInAs,
+  test,
+  type Locator,
+  type Page,
+} from "./helpers/test";
 import { memberCard } from "./helpers/person-card-api";
 import {
   installOpenViewEventSource,
@@ -147,6 +153,126 @@ function cell(page: Page, row: number, column: string) {
   return page
     .getByRole("grid", { name: "Class roster" })
     .locator(`[data-cell="${row}:${column}"]`);
+}
+
+/** The clipboard keeps the last copied text on the page for the test. */
+async function recordClipboard(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          document.documentElement.dataset.copiedText = text;
+        },
+      },
+    });
+  });
+  return () =>
+    page.evaluate(() => document.documentElement.dataset.copiedText ?? null);
+}
+
+const longRowCount = 450;
+const scrolledRow = 220;
+
+function longSheet() {
+  const summary = wireSheetSummary(sheetId, "Class roster", {
+    recordId,
+    recordTitle: "Ana Cruz",
+    moduleName: "Contacts",
+    owner: "viewer",
+    level: "owner",
+    rows: longRowCount,
+  });
+  return {
+    detail: {
+      ...wireSheetDetail(summary),
+      structure: {
+        structureVersion: 1,
+        nextColumnSeq: 6,
+        columns: [
+          {
+            key: "c1",
+            name: "Student",
+            type: "link",
+            link: { moduleId: students },
+          },
+          {
+            key: "c2",
+            name: "Student number",
+            type: "lookup",
+            lookup: { linkKey: "c1", fieldId: numberField },
+          },
+          { key: "c3", name: "Quiz 1", type: "int" },
+          {
+            key: "c4",
+            name: "Remarks",
+            type: "select",
+            select: {
+              options: [
+                { id: "o1", label: "Passed" },
+                { id: "o2", label: "Failed" },
+              ],
+            },
+          },
+          { key: "c5", name: "Notes", type: "text" },
+        ],
+        groups: [],
+        totals: { c3: "average" },
+      },
+    },
+    rows: Array.from({ length: longRowCount }, (_, index) => {
+      const target = index === scrolledRow;
+      return wireSheetRow(index, {
+        c1: {
+          link: { record_id: studentId(index), label: `Student ${index + 1}` },
+        },
+        c2: target ? { state: "no_access" } : { value: `S-${index + 1}` },
+        c3: { value: target ? 12 : index % 20 },
+        c4: { value: target ? "o2" : "o1" },
+        c5: { value: target ? "Hello" : null },
+      });
+    }),
+    totals: { c3: { fn: "average", value: "9.5", hidden_count: 0 } },
+    modules: [{ id: students, name: "Students", titleFieldId: titleField }],
+  };
+}
+
+async function openLongSheet(page: Page) {
+  await signedInAs(page, reader);
+  const api = await installSheetPageApi(page, longSheet());
+  const writes = await installSheetEditApi(page, api, {
+    moduleFields: {
+      [students]: [
+        { id: titleField, name: "Name", type: "text" },
+        { id: numberField, name: "Student number", type: "text" },
+      ],
+    },
+  });
+  await page.goto(`/openview?sheet=${sheetId}`);
+  const grid = page.getByRole("grid", { name: "Class roster" });
+  await expect(
+    grid.getByRole("link", { name: "Student 1", exact: true }),
+  ).toBeVisible();
+  return { api, writes, grid };
+}
+
+async function scrollToScrolledRow(page: Page, grid: Locator) {
+  const pane = page.locator(
+    'div[role="region"][aria-label="Class roster rows"]',
+  );
+  await pane.evaluate(
+    (element, top) => {
+      element.scrollTop = top;
+    },
+    scrolledRow * 40 - 100,
+  );
+  await expect(
+    grid.getByRole("link", {
+      name: `Student ${scrolledRow + 1}`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  return pane;
 }
 
 test("a keyboard editor moves between cells, edits one, and saves only a change", async ({
@@ -594,4 +720,357 @@ test("a row someone else deleted says so, ends the edit and reloads the rows; th
   ).toBeVisible();
   await expect(grid.locator("tbody tr").first()).toContainText("Carlo Reyes");
   await expect(heading).toBeVisible();
+});
+
+test("Insert row above and below put the new row at the chosen place", async ({
+  page,
+}) => {
+  const { writes, grid } = await openSheet(page);
+  const row2 = wireSheetRow(1, {});
+  const row3 = wireSheetRow(2, {});
+
+  await grid.getByRole("button", { name: "Row 3 actions" }).click();
+  await page.getByRole("menuitem", { name: "Insert row above" }).click();
+  await expect.poll(() => writes.creates).toEqual([{ after_row_id: row2.id }]);
+
+  await grid.getByRole("button", { name: "Row 3 actions" }).click();
+  await page.getByRole("menuitem", { name: "Insert row below" }).click();
+  await expect
+    .poll(() => writes.creates)
+    .toEqual([{ after_row_id: row2.id }, { after_row_id: row3.id }]);
+
+  await grid.getByRole("button", { name: "Row 1 actions" }).click();
+  await page.getByRole("menuitem", { name: "Insert row above" }).click();
+  await expect
+    .poll(() => writes.creates)
+    .toEqual([
+      { after_row_id: row2.id },
+      { after_row_id: row3.id },
+      { after_row_id: null },
+    ]);
+});
+
+test("a sorted or searched sheet turns both inserts off and says why", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { grid } = await openSheet(page);
+  await page.getByRole("button", { name: "Sort" }).click();
+  await page.getByRole("menuitem", { name: "Quiz 1, high to low" }).click();
+  await grid.getByRole("button", { name: "Row 1 actions" }).click();
+  let menu = page.getByRole("menu", { name: "Row 1 actions" });
+  for (const name of [/Insert row above/, /Insert row below/]) {
+    const item = menu.getByRole("menuitem", { name });
+    await expect(item).toHaveAttribute("aria-disabled", "true");
+    await expect(item).toContainText("Switch to Sheet order to insert rows.");
+  }
+  await expect(
+    menu.getByRole("menuitem", { name: "Copy row" }),
+  ).not.toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Quiz 1, high to low" }).click();
+  await page.getByRole("menuitem", { name: "Sheet order" }).click();
+  await page.getByRole("searchbox", { name: "Search this sheet" }).fill("Ana");
+  await page.clock.runFor(500);
+  await expect(page.getByText("1 of 5 rows")).toBeVisible();
+  await grid.getByRole("button", { name: "Row 1 actions" }).click();
+  menu = page.getByRole("menu", { name: "Row 1 actions" });
+  for (const name of [/Insert row above/, /Insert row below/]) {
+    const item = menu.getByRole("menuitem", { name });
+    await expect(item).toHaveAttribute("aria-disabled", "true");
+    await expect(item).toContainText("Switch to Sheet order to insert rows.");
+  }
+});
+
+test("Shift+F10 and the Menu key open the row menu at the focused cell and Escape puts focus back", async ({
+  page,
+}) => {
+  const { grid } = await openSheet(page);
+  const quiz = cell(page, 1, "c3");
+  await quiz.focus();
+  await page.keyboard.press("Shift+F10");
+  const menu = page.getByRole("menu", { name: "Row 2 actions" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Insert row above",
+    "Insert row below",
+    "Copy row",
+    "Delete row",
+  ]);
+  await expect
+    .poll(() =>
+      menu.evaluate((popup) => popup.contains(document.activeElement)),
+    )
+    .toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(quiz).toBeFocused();
+
+  await page.keyboard.press("ContextMenu");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(quiz).toBeFocused();
+  // The row's own ... button opens the same menu and gets focus back.
+  const actions = grid.getByRole("button", { name: "Row 2 actions" });
+  await actions.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeFocused();
+});
+
+test("right-click opens the row menu and leaves links, fields and selected text to the browser", async ({
+  page,
+}) => {
+  const { grid } = await openSheet(page);
+  await page.evaluate(() => {
+    const seen = window as Window & { contextChecked?: Event[] };
+    seen.contextChecked = [];
+    window.addEventListener(
+      "contextmenu",
+      (event) => seen.contextChecked?.push(event),
+      true,
+    );
+  });
+  const defaultPrevented = () =>
+    page.evaluate(
+      () =>
+        (window as Window & { contextChecked?: Event[] }).contextChecked?.map(
+          (event) => event.defaultPrevented,
+        ) ?? [],
+    );
+  const menu = page.getByRole("menu", { name: "Row 1 actions" });
+
+  await cell(page, 0, "c3").click({ button: "right" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(
+    grid.getByRole("button", { name: "Row 1 actions" }),
+  ).toBeFocused();
+
+  // A link keeps the browser's menu.
+  await cell(page, 0, "c1").click({ button: "right" });
+  await expect(menu).toHaveCount(0);
+
+  // Selected text keeps the browser's menu.
+  await cell(page, 0, "c3").evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  });
+  await cell(page, 0, "c3").click({ button: "right" });
+  await expect(menu).toHaveCount(0);
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+
+  // A field being edited keeps the browser's menu.
+  await cell(page, 0, "c5").dblclick();
+  await grid
+    .getByRole("textbox", { name: "Notes, row 1" })
+    .click({ button: "right" });
+  await expect(menu).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  expect(await defaultPrevented()).toEqual([true, false, false, false]);
+});
+
+test("Copy row copies a scrolled row's visible cells, blank for no access", async ({
+  page,
+}) => {
+  const { grid } = await openLongSheet(page);
+  const copied = await recordClipboard(page);
+  const pane = await scrollToScrolledRow(page, grid);
+  await cell(page, scrolledRow, "c3").click({ button: "right" });
+  const menu = page.getByRole("menu", {
+    name: `Row ${scrolledRow + 1} actions`,
+  });
+  await expect(menu).toBeVisible();
+  // The menu keeps its captured row while the row scrolls out of view.
+  await pane.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await expect(
+    pane.locator(`[data-cell="${scrolledRow}:c3"]`),
+  ).not.toBeInViewport();
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Copy row" }).click();
+  await expect.poll(copied).toBe("Student 221\t\t12\tFailed\tHello");
+});
+
+test("Copy row names the person, says it worked, and says so when the browser refuses", async ({
+  page,
+}) => {
+  const { grid } = await openSheet(page);
+  await expect(cell(page, 0, "c6")).toHaveText("Rosa Lim");
+  const copied = await recordClipboard(page);
+  const notices = page.getByRole("region", { name: "Status messages" });
+  const copyRow = async () => {
+    await grid.getByRole("button", { name: "Row 1 actions" }).click();
+    await page.getByRole("menuitem", { name: "Copy row" }).click();
+  };
+  await copyRow();
+  await expect.poll(copied).toContain("Rosa Lim");
+  await expect(notices.getByText("Row copied", { exact: true })).toBeVisible();
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error("refused")) },
+    }),
+  );
+  await copyRow();
+  await expect(
+    notices.getByText("Could not copy the row", { exact: true }),
+  ).toBeVisible();
+});
+
+test("Delete row from a scrolled row asks first, sends its captured version, and offers no Undo", async ({
+  page,
+}) => {
+  const { api, writes, grid } = await openLongSheet(page);
+  await scrollToScrolledRow(page, grid);
+  await cell(page, scrolledRow, "c3").click({ button: "right" });
+  const menu = page.getByRole("menu", {
+    name: `Row ${scrolledRow + 1} actions`,
+  });
+  await menu.getByRole("menuitem", { name: "Delete row" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Delete row?" });
+  await expect(confirm).toContainText(
+    "Row 221 leaves this sheet for everyone who can see it. You cannot undo this.",
+  );
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  const target = api.rows[scrolledRow];
+  await confirm.getByRole("button", { name: "Delete row" }).click();
+  await expect
+    .poll(() => writes.deletes)
+    .toEqual([{ rowId: target.id, ifMatch: target.etag }]);
+  await expect(
+    grid.getByRole("link", { name: "Student 221", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+});
+
+test("a skeleton row whose rows are not loaded yet ignores right-click", async ({
+  page,
+}) => {
+  const { grid } = await openLongSheet(page);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = false;
+  await page.route(
+    (url) => url.pathname === `/api/worksheets/${sheetId}/rows/query`,
+    async (route) => {
+      const body = route.request().postDataJSON() as { offset: number };
+      if (body.offset === 200 && !held) {
+        held = true;
+        await gate;
+      }
+      await route.fallback();
+    },
+  );
+  const pane = page.locator(
+    'div[role="region"][aria-label="Class roster rows"]',
+  );
+  await pane.evaluate(
+    (element, top) => {
+      element.scrollTop = top;
+    },
+    scrolledRow * 40 - 100,
+  );
+  const skeleton = pane.locator(`[data-cell="${scrolledRow}:c3"]`);
+  await expect(skeleton).toBeVisible();
+  await page.evaluate(() => {
+    window.addEventListener(
+      "contextmenu",
+      (event) => {
+        (window as Window & { menuEvent?: Event }).menuEvent = event;
+      },
+      { capture: true, once: true },
+    );
+  });
+  await skeleton.click({ button: "right" });
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as Window & { menuEvent?: Event }).menuEvent?.defaultPrevented,
+    ),
+  ).toBe(false);
+  release();
+  await expect(
+    grid.getByRole("link", { name: "Student 221", exact: true }),
+  ).toBeVisible();
+});
+
+test("with Reduce motion the row menu opens and acts at once", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { writes, grid } = await openSheet(page);
+  await grid.getByRole("button", { name: "Row 1 actions" }).click();
+  const menu = page.getByRole("menu", { name: "Row 1 actions" });
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS("transition-duration", "0s");
+  await menu.getByRole("menuitem", { name: "Insert row below" }).click();
+  await expect
+    .poll(() => writes.creates)
+    .toEqual([{ after_row_id: wireSheetRow(0, {}).id }]);
+});
+
+test("a viewer's row actions open only Copy row", async ({ page }) => {
+  const { grid } = await openSheet(page, "view");
+  const copied = await recordClipboard(page);
+  await grid.locator("tbody tr").first().hover();
+  await grid.getByRole("button", { name: "Row 1 actions" }).click();
+  const menu = page.getByRole("menu", { name: "Row 1 actions" });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Copy row"]);
+  await menu.getByRole("menuitem", { name: "Copy row" }).click();
+  await expect
+    .poll(async () => (await copied())?.split("\t").slice(0, 5))
+    .toEqual(["Ana Cruz", "S-1", "10", "Passed", ""]);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a row's ... button stays visible at 44px and opens the same menu", async ({
+    page,
+  }) => {
+    const { writes, grid } = await openSheet(page);
+    const actions = grid.getByRole("button", { name: "Row 1 actions" });
+    await expect(actions).toHaveCSS("opacity", "1");
+    const box = await actions.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await actions.click();
+    const menu = page.getByRole("menu", { name: "Row 1 actions" });
+    await expect(menu.getByRole("menuitem")).toHaveText([
+      "Insert row above",
+      "Insert row below",
+      "Copy row",
+      "Delete row",
+    ]);
+    await menu.getByRole("menuitem", { name: "Insert row below" }).click();
+    await expect
+      .poll(() => writes.creates)
+      .toEqual([{ after_row_id: wireSheetRow(0, {}).id }]);
+  });
+
+  test("a phone viewer's row ... opens only Copy row", async ({ page }) => {
+    const { grid } = await openSheet(page, "view");
+    const actions = grid.getByRole("button", { name: "Row 1 actions" });
+    await expect(actions).toHaveCSS("opacity", "1");
+    const box = await actions.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await actions.click();
+    await expect(
+      page.getByRole("menu", { name: "Row 1 actions" }).getByRole("menuitem"),
+    ).toHaveText(["Copy row"]);
+  });
 });

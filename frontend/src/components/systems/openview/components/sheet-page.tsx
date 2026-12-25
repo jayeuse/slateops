@@ -491,6 +491,15 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
     }
   };
 
+  const insertRow = async (place: { afterRowId: string | null }) => {
+    try {
+      await createWorksheetRow(sheet.id, place);
+      setGeneration((value) => value + 1);
+    } catch (error) {
+      setSaveError("The row could not be added. Try again.", error);
+    }
+  };
+
   const deleteRow = async () => {
     if (!deleting) return;
     const { row } = deleting;
@@ -915,6 +924,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
         store={store}
         totals={store.totals}
         searching={searching}
+        inSheetOrder={!searching && sort === null}
         format={format}
         phone={phone}
         canEdit={canEdit}
@@ -924,6 +934,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
         onSave={saveCell}
         onDismissConflict={() => setConflict(null)}
         onAddRow={() => void addRow()}
+        onInsertRow={(place) => void insertRow(place)}
         onDeleteRow={(row, index) => setDeleting({ row, index })}
         onOpenRow={(index) => setFormRowId(rowAt(store, index)?.id ?? null)}
         onPaste={(index, column, grid) => void paste(index, column, grid)}
