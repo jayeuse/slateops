@@ -337,33 +337,54 @@ export function searchOpenViewLinkTargets(input: {
   });
 }
 
+export type OpenViewRecordHistoryPage = {
+  items: OpenViewRecordHistoryEntry[];
+  hasMore: boolean;
+  nextCursor: string | null;
+};
+
 /**
- * The record's change history, newest first, up to 50 entries (API contract
- * S4). An administrator or a manager of the record's department reads it
- * through the department and sees full snapshots. Anyone else who can open
- * the record reads it by the record alone, with no `department_id`: the
- * server applies the record page's read check, answers an empty page for a
- * record they cannot open, and leaves out fields they cannot read.
+ * One page of the record's change history, newest first (API contract S4).
+ * An administrator or a manager of the record's department reads it through
+ * the department and sees full snapshots. Anyone else who can open the
+ * record reads it by the record alone, with no `department_id`: the server
+ * applies the record page's read check, answers an empty page for a record
+ * they cannot open, and leaves out fields they cannot read. Later pages send
+ * the `next_cursor` of the page before.
  */
 export async function listOpenViewRecordHistory(input: {
   recordId: string;
   departmentId: string;
   manages: boolean;
-}): Promise<OpenViewRecordHistoryEntry[]> {
+  limit?: number;
+  cursor?: string | null;
+  signal?: AbortSignal;
+}): Promise<OpenViewRecordHistoryPage> {
   const recordId = uuidSchema.parse(input.recordId);
+  const limit = String(input.limit ?? 50);
   const query = new URLSearchParams(
     input.manages
       ? {
           entity_id: recordId,
           department_id: uuidSchema.parse(input.departmentId),
-          limit: "50",
+          limit,
+          ...(input.cursor ? { cursor: input.cursor } : {}),
         }
-      : { entity_type: "records", entity_id: recordId, limit: "50" },
+      : {
+          entity_type: "records",
+          entity_id: recordId,
+          limit,
+          ...(input.cursor ? { cursor: input.cursor } : {}),
+        },
   );
   const page = await apiFetch(
     `/audit-logs?${query.toString()}`,
     keysetListSchema(auditEntrySchema),
-    { cache: "no-store" },
+    { cache: "no-store", signal: input.signal },
   );
-  return page.items;
+  return {
+    items: page.items,
+    hasMore: page.pagination.hasMore,
+    nextCursor: page.pagination.nextCursor,
+  };
 }

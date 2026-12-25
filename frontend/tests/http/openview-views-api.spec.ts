@@ -4584,8 +4584,199 @@ test.describe("OpenView workspace regional dates", () => {
     await expect(history.locator(":scope > li")).toHaveCount(1);
     // The reader path: no department, the record's own read check.
     expect(historyReads.map((params) => params.toString())).toEqual([
-      `entity_type=records&entity_id=${recordOneId}&limit=50`,
+      `entity_type=records&entity_id=${recordOneId}&limit=20`,
     ]);
+  });
+
+  test("a long record history loads older entries with the server cursor and ends the list", async ({
+    page,
+  }) => {
+    await installViewsApi(page, { disableInitialSearch: true });
+    const entries = Array.from({ length: 25 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(400 + index).padStart(12, "0")}`,
+      created_at: `2026-09-${String(25 - index).padStart(2, "0")}T00:00:00Z`,
+      performed_by: userId,
+      action: "update",
+      before: { data: { [nameFieldId]: `Before ${index + 1}` } },
+      after: { data: { [nameFieldId]: `After ${index + 1}` } },
+      actor_label: null,
+      actor_name: "Ana Cruz",
+    }));
+    const reads: URLSearchParams[] = [];
+    await page.route("**/api/audit-logs?**", (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      reads.push(params);
+      const cursor = params.get("cursor");
+      const limit = Number(params.get("limit") ?? 20);
+      const start = cursor
+        ? Number(cursor.replace("after-", ""))
+        : Number(params.get("offset") ?? 0);
+      return route.fulfill({
+        json: keysetPageOf(entries.slice(start, start + limit), {
+          limit,
+          offset: start,
+          total: entries.length,
+          cursorPage: Boolean(cursor),
+        }),
+      });
+    });
+    await page.goto(
+      `/openview?section=views&module=${moduleId}&view=${viewId}&record=${recordOneId}`,
+    );
+    const inspector = page.getByRole("dialog", { name: "Record details" });
+    await inspector.getByRole("tab", { name: "History", exact: true }).click();
+    const history = inspector.getByRole("list", {
+      name: "Record history",
+      exact: true,
+    });
+    const historyItems = history.locator(":scope > li");
+    await expect(historyItems).toHaveCount(20);
+    await inspector
+      .getByRole("button", { name: "Load more", exact: true })
+      .scrollIntoViewIfNeeded();
+    await expect(historyItems).toHaveCount(25);
+    await expect(
+      inspector.getByText("End of list", { exact: true }),
+    ).toBeVisible();
+    expect(
+      reads.map((params) => [params.get("cursor"), params.get("offset")]),
+    ).toEqual([
+      [null, null],
+      ["after-20", null],
+    ]);
+  });
+
+  test("a refused later record history page clears entries and Try again recovers", async ({
+    page,
+  }) => {
+    await installViewsApi(page, { disableInitialSearch: true });
+    const entries = Array.from({ length: 25 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(450 + index).padStart(12, "0")}`,
+      created_at: `2026-09-${String(25 - index).padStart(2, "0")}T00:00:00Z`,
+      performed_by: userId,
+      action: "update",
+      before: { data: { [nameFieldId]: `Before ${index + 1}` } },
+      after: { data: { [nameFieldId]: `After ${index + 1}` } },
+      actor_label: null,
+      actor_name: "Ana Cruz",
+    }));
+    let refuseCursor = true;
+    let refuseAll = false;
+    await page.route("**/api/audit-logs?**", (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const cursor = params.get("cursor");
+      if (refuseCursor && (cursor || refuseAll)) {
+        refuseAll = true;
+        return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      }
+      const limit = Number(params.get("limit") ?? 20);
+      const start = cursor
+        ? Number(cursor.replace("after-", ""))
+        : Number(params.get("offset") ?? 0);
+      return route.fulfill({
+        json: keysetPageOf(entries.slice(start, start + limit), {
+          limit,
+          offset: start,
+          total: entries.length,
+          cursorPage: Boolean(cursor),
+        }),
+      });
+    });
+    await page.goto(
+      `/openview?section=views&module=${moduleId}&view=${viewId}&record=${recordOneId}`,
+    );
+    const inspector = page.getByRole("dialog", { name: "Record details" });
+    await inspector.getByRole("tab", { name: "History", exact: true }).click();
+    const history = inspector.getByRole("list", {
+      name: "Record history",
+      exact: true,
+    });
+    const historyItems = history.locator(":scope > li");
+    await expect(historyItems).toHaveCount(20);
+    await inspector
+      .getByRole("button", { name: "Load more", exact: true })
+      .scrollIntoViewIfNeeded();
+    await expect(
+      inspector.getByText("History could not be loaded."),
+    ).toBeVisible();
+    await expect(historyItems).toHaveCount(0);
+    // Revisiting History while still refused must stay denied (no cached page 1).
+    await inspector.getByRole("tab", { name: "Details", exact: true }).click();
+    await inspector.getByRole("tab", { name: "History", exact: true }).click();
+    await expect(
+      inspector.getByText("History could not be loaded."),
+    ).toBeVisible();
+    await expect(historyItems).toHaveCount(0);
+    refuseCursor = false;
+    refuseAll = false;
+    await inspector.getByRole("button", { name: "Try again" }).click();
+    await expect(historyItems).toHaveCount(20);
+  });
+
+  test("a 403 on one record's history denies the history family until Retry", async ({
+    page,
+  }) => {
+    await installViewsApi(page, { disableInitialSearch: true });
+    const entries = Array.from({ length: 25 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(475 + index).padStart(12, "0")}`,
+      created_at: `2026-09-${String(25 - index).padStart(2, "0")}T00:00:00Z`,
+      performed_by: userId,
+      action: "update",
+      before: { data: { [nameFieldId]: `Before ${index + 1}` } },
+      after: { data: { [nameFieldId]: `After ${index + 1}` } },
+      actor_label: null,
+      actor_name: "Ana Cruz",
+    }));
+    let refuseAll = false;
+    await page.route("**/api/audit-logs?**", (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const cursor = params.get("cursor");
+      if (cursor || refuseAll) {
+        refuseAll = true;
+        return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      }
+      const limit = Number(params.get("limit") ?? 20);
+      return route.fulfill({
+        json: keysetPageOf(entries.slice(0, limit), {
+          limit,
+          offset: 0,
+          total: entries.length,
+          cursorPage: false,
+        }),
+      });
+    });
+    await page.goto(
+      `/openview?section=views&module=${moduleId}&view=${viewId}&record=${recordTwoId}`,
+    );
+    const inspector = page.getByRole("dialog", { name: "Record details" });
+    await inspector.getByRole("tab", { name: "History", exact: true }).click();
+    const history = inspector.getByRole("list", {
+      name: "Record history",
+      exact: true,
+    });
+    await expect(history.locator(":scope > li")).toHaveCount(20);
+    await inspector.getByRole("button", { name: "Close", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Centrifugal pump 04", exact: true })
+      .click();
+    await inspector.getByRole("tab", { name: "History", exact: true }).click();
+    await expect(history.locator(":scope > li")).toHaveCount(20);
+    await inspector
+      .getByRole("button", { name: "Load more", exact: true })
+      .scrollIntoViewIfNeeded();
+    await expect(
+      inspector.getByText("History could not be loaded."),
+    ).toBeVisible();
+    await inspector.getByRole("button", { name: "Close", exact: true }).click();
+    // Returning to the other record whose page 1 was cached must stay denied.
+    await page
+      .getByRole("button", { name: "Cooling panel 02", exact: true })
+      .click();
+    await inspector.getByRole("tab", { name: "History", exact: true }).click();
+    await expect(
+      inspector.getByText("History could not be loaded."),
+    ).toBeVisible();
+    await expect(history.locator(":scope > li")).toHaveCount(0);
   });
 
   test("failed regional reads keep record content usable and recover dates separately", async ({
