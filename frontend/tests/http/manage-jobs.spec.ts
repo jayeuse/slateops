@@ -557,25 +557,19 @@ for (const viewport of [
     if (!scroller) {
       // A middle row shows as the wheel scrolls further down the page.
       await expect
-        .poll(
-          async () => {
-            await page.mouse.wheel(0, 300);
-            return rows.filter({ hasText: "Owned job 120" }).isVisible();
-          },
-          { timeout: 8_000 },
-        )
+        .poll(async () => {
+          await page.mouse.wheel(0, 300);
+          return rows.filter({ hasText: "Owned job 120" }).isVisible();
+        })
         .toBe(true);
     }
 
     await expect
-      .poll(
-        async () => {
-          if (scroller) await scrollToEnd();
-          else await page.mouse.wheel(0, 2400);
-          return page.getByText("End of list", { exact: true }).isVisible();
-        },
-        { timeout: 10_000 },
-      )
+      .poll(async () => {
+        if (scroller) await scrollToEnd();
+        else await page.mouse.wheel(0, 2400);
+        return page.getByText("End of list", { exact: true }).isVisible();
+      })
       .toBe(true);
     await expect(page.getByText("150 jobs", { exact: true })).toBeVisible();
     expect(await rows.count()).toBeLessThan(60);
@@ -846,15 +840,12 @@ test("Jobs table keeps a focused job's problem row attached when scrolling away"
   await firstJob.focus();
   await expect(firstJob).toBeFocused();
   await expect
-    .poll(
-      async () => {
-        await scroller.evaluate((el) => {
-          el.scrollTop = el.scrollHeight;
-        });
-        return rows.filter({ hasText: "Problem job 150" }).isVisible();
-      },
-      { timeout: 10_000 },
-    )
+    .poll(async () => {
+      await scroller.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      return rows.filter({ hasText: "Problem job 150" }).isVisible();
+    })
     .toBe(true);
   await expect(firstJob).toBeAttached();
   await expect(table.locator(`[id="${describedBy}"]`)).toHaveText(

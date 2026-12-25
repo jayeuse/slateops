@@ -719,25 +719,19 @@ for (const viewport of [
     if (!scroller) {
       // A middle row shows as the wheel scrolls further down the page.
       await expect
-        .poll(
-          async () => {
-            await page.mouse.wheel(0, 300);
-            return rows.filter({ hasText: "Audit row 120" }).isVisible();
-          },
-          { timeout: 8_000 },
-        )
+        .poll(async () => {
+          await page.mouse.wheel(0, 300);
+          return rows.filter({ hasText: "Audit row 120" }).isVisible();
+        })
         .toBe(true);
     }
 
     await expect
-      .poll(
-        async () => {
-          if (scroller) await scrollToEnd();
-          else await page.mouse.wheel(0, 2400);
-          return page.getByText("End of list", { exact: true }).isVisible();
-        },
-        { timeout: 10_000 },
-      )
+      .poll(async () => {
+        if (scroller) await scrollToEnd();
+        else await page.mouse.wheel(0, 2400);
+        return page.getByText("End of list", { exact: true }).isVisible();
+      })
       .toBe(true);
     expect(await rows.count()).toBeLessThan(60);
     const last = rows.filter({ hasText: "Audit row 150" });
@@ -884,15 +878,12 @@ test("Audit table keeps aria-rowindex within aria-rowcount when system rows are 
   const scroller = page.locator(".manage-scroll").filter({ visible: true });
   await expect(table.locator("tbody tr[data-audit-id]")).toHaveCount(40);
   await expect
-    .poll(
-      async () => {
-        await scroller.evaluate((el) => {
-          el.scrollTop = el.scrollHeight;
-        });
-        return page.getByText("End of list", { exact: true }).isVisible();
-      },
-      { timeout: 10_000 },
-    )
+    .poll(async () => {
+      await scroller.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      return page.getByText("End of list", { exact: true }).isVisible();
+    })
     .toBe(true);
   await scroller.evaluate((el) => {
     el.scrollTop = 0;
@@ -902,18 +893,15 @@ test("Audit table keeps aria-rowindex within aria-rowcount when system rows are 
     page.getByRole("button", { name: "Hide system events" }),
   ).toBeVisible();
   await expect
-    .poll(
-      async () => {
-        await scroller.evaluate((el) => {
-          el.scrollTop = el.scrollHeight;
-        });
-        return table
-          .locator("tbody tr[data-audit-id]")
-          .filter({ hasText: "Audit row 150" })
-          .isVisible();
-      },
-      { timeout: 10_000 },
-    )
+    .poll(async () => {
+      await scroller.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      return table
+        .locator("tbody tr[data-audit-id]")
+        .filter({ hasText: "Audit row 150" })
+        .isVisible();
+    })
     .toBe(true);
   const { rowCount, maxRowIndex } = await table.evaluate((el) => {
     const count = Number(el.getAttribute("aria-rowcount"));
@@ -1050,13 +1038,10 @@ test("Audit's virtual list keeps the folded system row and expands it across 150
     });
   await expect(rows).toHaveCount(40);
   await expect
-    .poll(
-      async () => {
-        await scrollToEnd();
-        return page.getByText("End of list", { exact: true }).isVisible();
-      },
-      { timeout: 10_000 },
-    )
+    .poll(async () => {
+      await scrollToEnd();
+      return page.getByText("End of list", { exact: true }).isVisible();
+    })
     .toBe(true);
   expect(await rows.count()).toBeLessThan(60);
   await scroller.evaluate((el) => {
@@ -1073,13 +1058,10 @@ test("Audit's virtual list keeps the folded system row and expands it across 150
   ).toBeVisible();
   expect(await rows.count()).toBeLessThan(60);
   await expect
-    .poll(
-      async () => {
-        await scrollToEnd();
-        return rows.filter({ hasText: "Audit row 150" }).isVisible();
-      },
-      { timeout: 10_000 },
-    )
+    .poll(async () => {
+      await scrollToEnd();
+      return rows.filter({ hasText: "Audit row 150" }).isVisible();
+    })
     .toBe(true);
   expect(await rows.count()).toBeLessThan(60);
   await page.emulateMedia({ media: "print" });

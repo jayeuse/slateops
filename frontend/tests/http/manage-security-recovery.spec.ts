@@ -423,25 +423,19 @@ for (const viewport of [
     if (!scroller) {
       // A middle row shows as the wheel scrolls further down the page.
       await expect
-        .poll(
-          async () => {
-            await page.mouse.wheel(0, 300);
-            return rows.filter({ hasText: "Backup 120" }).isVisible();
-          },
-          { timeout: 8_000 },
-        )
+        .poll(async () => {
+          await page.mouse.wheel(0, 300);
+          return rows.filter({ hasText: "Backup 120" }).isVisible();
+        })
         .toBe(true);
     }
 
     await expect
-      .poll(
-        async () => {
-          if (scroller) await scrollToEnd();
-          else await page.mouse.wheel(0, 2400);
-          return page.getByText("End of list", { exact: true }).isVisible();
-        },
-        { timeout: 10_000 },
-      )
+      .poll(async () => {
+        if (scroller) await scrollToEnd();
+        else await page.mouse.wheel(0, 2400);
+        return page.getByText("End of list", { exact: true }).isVisible();
+      })
       .toBe(true);
     await expect(page.getByText("150 backups", { exact: true })).toBeVisible();
     expect(await rows.count()).toBeLessThan(60);
