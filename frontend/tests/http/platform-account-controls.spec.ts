@@ -1180,7 +1180,7 @@ test("accepted Account remote-session end refreshes the cached People count", as
   const directoryReads = () =>
     api.listReads.filter(
       (query) =>
-        query.get("limit") === "10" &&
+        query.get("limit") === "50" &&
         query.get("offset") === "0" &&
         query.get("sort_by") === "name" &&
         query.get("deleted") === "exclude",
