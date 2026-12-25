@@ -24,14 +24,7 @@ import {
 } from "@/components/ui/table";
 import type { Route } from "next";
 import Link from "next/link";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Columns3,
-  MoreHorizontal,
-  Plus,
-  Search,
-} from "lucide-react";
+import { Columns3, MoreHorizontal, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -39,7 +32,6 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { TABLE_PAGE_SIZE_OPTIONS } from "@/components/ui/table-pagination";
 import type { OpenViewDataSourceField } from "../adapters/views-api";
 import { GROUP_BUTTON_BASE, GROUP_GRID } from "./live-grouped-results";
 import { recordCardGridClass, recordCardShellClass } from "./live-record-cards";
@@ -194,73 +186,7 @@ export function ViewsWorkspaceSkeleton({ seed = 3 }: { seed?: number }) {
             </li>
           ))}
         </ul>
-        <ResultsPager />
       </Card>
-    </div>
-  );
-}
-
-/**
- * The results pager while the read pends: the real pager frame — a bar
- * where the range will read, the static "Rows per page" label with the real
- * disabled page-size select (a known setting, not fetched data), and inert
- * prev/next buttons. The page number arrives with the data.
- */
-export function ResultsPager({
-  pageSize = 25,
-  onPageSize = true,
-}: {
-  pageSize?: number;
-  /** The groups read offers no page size; record reads do. */
-  onPageSize?: boolean;
-}) {
-  const noop = () => {};
-  return (
-    <div className="bg-card flex flex-col gap-3 border-t p-4 lg:flex-row lg:items-center lg:justify-between">
-      <SkeletonText size="label" width={144} />
-      <div className="flex min-w-0 flex-wrap items-center gap-3 lg:justify-end">
-        {onPageSize ? (
-          <span className="flex items-center gap-2">
-            <span aria-hidden="true" className="text-muted-foreground text-sm">
-              Rows per page
-            </span>
-            <NativeSelect
-              aria-label="Rows per page"
-              className="w-20"
-              value={String(pageSize)}
-              disabled
-              onChange={noop}
-              data-skeleton-field
-            >
-              {TABLE_PAGE_SIZE_OPTIONS.map((size) => (
-                <NativeSelectOption key={size} value={String(size)}>
-                  {size}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </span>
-        ) : null}
-        <span className="flex items-center gap-2 max-sm:basis-full">
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            aria-label="Go to previous page"
-            disabled
-          >
-            <ChevronLeft aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            aria-label="Go to next page"
-            disabled
-          >
-            <ChevronRight aria-hidden="true" />
-          </Button>
-        </span>
-      </div>
     </div>
   );
 }
@@ -285,7 +211,6 @@ export function RecordTableSkeleton({
   wrap = false,
   showChip = false,
   rows = 8,
-  pageSize = 25,
   seed = 7,
   className,
 }: {
@@ -299,7 +224,6 @@ export function RecordTableSkeleton({
   /** The phone row's quick-filter chip. */
   showChip?: boolean;
   rows?: number;
-  pageSize?: number;
   seed?: number;
   className?: string;
 }) {
@@ -325,7 +249,7 @@ export function RecordTableSkeleton({
               {showSelection ? (
                 <TableHead scope="col" className={cn(HEAD_CELL, "w-10 px-3")}>
                   <Checkbox
-                    aria-label="Select all on this page"
+                    aria-label="Select all loaded records"
                     disabled
                     className="z-10 after:-inset-3.5 xl:after:-inset-2"
                   />
@@ -411,7 +335,6 @@ export function RecordTableSkeleton({
           </li>
         ))}
       </ul>
-      <ResultsPager pageSize={pageSize} />
     </Card>
   );
 }
@@ -513,7 +436,6 @@ export function RecordCardsSkeleton({
   cardSize,
   count = 6,
   pairs = 3,
-  pageSize = 25,
   seed = 11,
   className,
 }: {
@@ -521,7 +443,6 @@ export function RecordCardsSkeleton({
   count?: number;
   /** Key field pairs per card, from the view's visible fields. */
   pairs?: number;
-  pageSize?: number;
   seed?: number;
   className?: string;
 }) {
@@ -581,7 +502,6 @@ export function RecordCardsSkeleton({
           ))}
         </ul>
       </div>
-      <ResultsPager pageSize={pageSize} />
     </Card>
   );
 }
@@ -619,7 +539,6 @@ export function GroupButtonsSkeleton({
           </li>
         ))}
       </ul>
-      <ResultsPager onPageSize={false} />
     </>
   );
 }
