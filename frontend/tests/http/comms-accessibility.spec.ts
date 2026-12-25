@@ -75,7 +75,11 @@ test("feed articles have a single roving target and Page keys traverse loaded se
   const viewport = page.getByRole("region", { name: "Messages", exact: true });
   await viewport.hover();
   await page.mouse.wheel(0, -100000);
-  await expect.poll(() => viewport.evaluate((node) => node.scrollTop)).toBe(0);
+  // Reaching the top loads the older page, which moves the view off the top
+  // again to keep the message that was there in place.
+  const anchor = page.locator(`[id="${timelineId(31)}"]`);
+  await expect(anchor).toHaveAttribute("aria-setsize", "80");
+  await expect(anchor).toBeInViewport();
   await expect(feed.locator('article[tabindex="0"]')).toHaveCount(1);
   await page
     .getByRole("button", { name: "Jump to latest", exact: true })
