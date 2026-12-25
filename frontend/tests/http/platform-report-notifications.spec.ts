@@ -613,9 +613,23 @@ test("a live notification update holds loaded rows, reads page 1 once, and clear
     state.listReads.filter((read) => read.limit === 50 && read.offset === 0)
       .length;
   const readsBefore = firstPageReads();
+  // While the titles are checked again, no row changes its height: a list that
+  // shrinks above the view moves the page.
+  const row = connected.locator('li[data-index="3"]');
+  const rowHeight = (await row.boundingBox())!.height;
+  const titles = heldResponse();
+  await page.route(`**/api/reports/${reportId}`, async (route) => {
+    titles.enter();
+    await titles.released;
+    await route.fallback();
+  });
   await sendOpenViewEvent(page, "invalidate", {
     entity: "in_app_notifications",
   });
+  await titles.entered;
+  await expect(row.getByText("Checking title…", { exact: true })).toBeVisible();
+  expect((await row.boundingBox())!.height).toBe(rowHeight);
+  titles.release();
   await expect.poll(firstPageReads).toBe(readsBefore + 1);
   expect(
     state.listReads

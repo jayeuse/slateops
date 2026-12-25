@@ -68,6 +68,12 @@ function subscribeDesktop(notify: () => void) {
   return () => query.removeEventListener("change", notify);
 }
 
+function focusHit(id: string) {
+  document
+    .querySelector<HTMLElement>(`[data-hit-id="${CSS.escape(id)}"] button`)
+    ?.focus();
+}
+
 export default function CommsSearch({
   open,
   onOpenChange,
@@ -258,6 +264,7 @@ export default function CommsSearch({
     scrollElement: desktop ? scrollElement : null,
     rootMargin: desktop ? "240px 0px" : "-999999px 0px",
     enabled: open && !!activeRequest && !suspended,
+    onFocusItem: focusHit,
   });
   const initialFetch = useRef(false);
   useEffect(() => {

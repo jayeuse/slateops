@@ -928,13 +928,15 @@ test("card Activity scrolls 35 entries, retries a failed page, freezes on live u
   const reads: string[] = [];
   let failMore = true;
   let statusOverride: number | null = null;
+  let holdMore: Promise<void> | null = null;
   await page.route(
     `**/api/boards/${boardId}/cards/${renewal.id}/activity?*`,
-    (route) => {
+    async (route) => {
       const url = new URL(route.request().url());
       const limit = Number(url.searchParams.get("limit"));
       const offset = Number(url.searchParams.get("offset"));
       reads.push(`${offset}:${limit}`);
+      if (offset > 0) await holdMore;
       if (statusOverride !== null) {
         return route.fulfill({
           status: statusOverride,
@@ -1006,11 +1008,18 @@ test("card Activity scrolls 35 entries, retries a failed page, freezes on live u
     sheet.getByText("New updates available", { exact: true }),
   ).toBeVisible();
   expect(reads.slice(beforeLive)).toEqual(["0:20"]);
+  // The short first page puts the end in view, so page 2 loads by itself: hold
+  // its answer until access is gone.
+  let releaseMore = () => {};
+  holdMore = new Promise((resolve) => {
+    releaseMore = resolve;
+  });
   await sheet.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(list.getByRole("listitem")).toHaveCount(20);
 
   // Refusal on page 2 clears all loaded entries and keeps them cleared on revisit.
   statusOverride = 403;
+  releaseMore();
   await panel.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
