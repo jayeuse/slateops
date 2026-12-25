@@ -37,7 +37,13 @@ import { useMfaFlow } from "@/components/mfa-flow";
 import {
   registerWorkspaceSessionClear,
   useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
 } from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  authMeOptions,
+  readStamp,
+  recordListDenial,
+} from "@/components/systems/openview/adapters/openview-queries";
 import { manageKeys } from "../../manage/adapters/manage-queries";
 import { useAccessDraftRegistration } from "../state/draft-navigation";
 import {
@@ -79,14 +85,16 @@ import {
   AccessMfaDialog,
   type ConfirmState,
 } from "./security-dialogs";
-import { SecurityPanel } from "./security-panel";
+import {
+  SecurityPanel,
+  type SecuritySessionListActions,
+} from "./security-panel";
 import {
   rowClassName,
   rowLabelClassName,
   SecurityPolicyForm,
 } from "./security-policy-form";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
-import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
 import { useErrorText } from "@/lib/use-error-text";
 import { apiErrorReference } from "@/lib/api-errors";
 
@@ -113,7 +121,9 @@ export function SecurityView({
 }: SecurityViewProps) {
   const queryClient = useQueryClient();
   const userId = useVerifiedWorkspaceUserId();
+  const suspended = useWorkspaceInteractionSuspended();
   const ownsMfa = useRef(false);
+  const sessionListActionsRef = useRef<SecuritySessionListActions | null>(null);
   const previousActive = useRef(active);
   const [securityDraft, setSecurityDraft] = useState<SecuritySettingsFormDraft>(
     {},
@@ -181,7 +191,7 @@ export function SecurityView({
   });
   const sessionsQuery = useQuery({
     ...accessAdminSessionsOptions(queryClient, sessionRequest),
-    enabled: active && admitted && !sessionsDenied,
+    enabled: active && admitted && !sessionsDenied && !suspended,
   });
   // End all remote sessions states how many sessions and people it signs
   // out; the count is read fresh each time its confirmation opens.
@@ -726,6 +736,7 @@ export function SecurityView({
   async function runSessionEnd(
     action: (signal: AbortSignal) => Promise<null>,
     all: boolean,
+    sessionId?: string,
   ) {
     if (sessionsDenied || sessionsQuery.isError) return false;
     const next = begin(true);
@@ -735,13 +746,21 @@ export function SecurityView({
     try {
       await action(next.controller.signal);
       if (!owns(next)) return false;
+      if (!all && sessionId) {
+        sessionListActionsRef.current?.removeSession(sessionId);
+      } else if (all) {
+        void sessionListActionsRef.current?.refreshSessions();
+      }
       await afterAccessAdminSessionsChange(queryClient);
       if (!owns(next)) return false;
-      setSessionRequest((request) => ({ ...request, offset: 0 }));
       if (!all) {
+        confirmOpener.current =
+          sessionListActionsRef.current?.getPendingFocusElement() ?? null;
         reportDone("Session ended");
         return true;
       }
+      confirmOpener.current =
+        sessionListActionsRef.current?.getHeadingElement() ?? null;
       // The list reloads: say if any remote session is still active (one
       // started meanwhile, or one the server kept).
       let remaining: number | null = null;
@@ -813,7 +832,11 @@ export function SecurityView({
         confirmLabel: "End session",
         pendingLabel: "Ending…",
         action: () =>
-          runSessionEnd((signal) => endAccessSession(session, signal), false),
+          runSessionEnd(
+            (signal) => endAccessSession(session, signal),
+            false,
+            session.id,
+          ),
       },
       event,
     );
@@ -1019,6 +1042,44 @@ export function SecurityView({
                     }
                   : { status: "ready", page: sessionsQuery.data }
           }
+          firstPageError={sessionsDenied ? null : sessionsQuery.error}
+          readAt={sessionsDenied ? 0 : readStamp(sessionsQuery)}
+          enabled={active && admitted && !sessionsDenied && !suspended}
+          onRefresh={async () => {
+            const result = await sessionsQuery.refetch();
+            if (result.isError) throw result.error;
+          }}
+          onAccessLost={(caught) => {
+            setConfirm(null);
+            if (caught.status === 401) {
+              setAccessSecurityDenied(queryClient, "policy", true);
+              setAccessSecurityDenied(queryClient, "sessions", true);
+              setAccessSecurityDenied(queryClient, "events", true);
+              recordListDenial(
+                queryClient,
+                [
+                  accessKeys.security(),
+                  accessKeys.adminSessions(),
+                  accessKeys.securityEvents(),
+                ],
+                caught,
+              );
+            } else if (caught.status === 403) {
+              setAccessSecurityDenied(queryClient, "sessions", true);
+              recordListDenial(
+                queryClient,
+                [accessKeys.adminSessions()],
+                caught,
+              );
+            } else {
+              recordListDenial(
+                queryClient,
+                [accessKeys.adminSessions()],
+                caught,
+              );
+            }
+          }}
+          listActionsRef={sessionListActionsRef}
           request={sessionRequest}
           onRequestChange={(request) => {
             if (!operation.current) setSessionRequest(request);

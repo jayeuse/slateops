@@ -408,20 +408,14 @@ test("Security and recovery keeps policy drafts and protects the current session
     page.getByRole("link", { name: "Backup", exact: true }),
   ).toHaveAttribute("href", "/manage?view=backup");
   const sessions = page.getByRole("table", { name: "Sessions", exact: true });
-  await expect(sessions.locator("tbody tr")).toHaveCount(10);
-  const pages = page.getByRole("navigation", { name: "Session pages" });
-  await pages.getByRole("button", { name: "Go to next page" }).click();
-  await expect(pages.locator('[aria-current="page"]')).toHaveAttribute(
-    "aria-label",
-    "Page 2 of 2",
+  await expect(sessions.locator("tbody tr")).toHaveCount(12);
+  await expect(page.getByLabel("Rows per page", { exact: true })).toHaveCount(
+    0,
   );
   await page
     .getByRole("searchbox", { name: "Search sessions", exact: true })
     .fill("Eli");
-  await expect(pages.locator('[aria-current="page"]')).toHaveAttribute(
-    "aria-label",
-    "Page 1 of 1",
-  );
+  await expect(sessions.locator("tbody tr")).toHaveCount(1);
   const endEli = page.getByRole("button", {
     name: "End session for Eli, Mobile Chrome",
     exact: true,
@@ -624,7 +618,6 @@ test("Session search, filters and sorting use the full server collection", async
     .getByLabel("Sort sessions", { exact: true })
     .selectOption("person-desc");
   await expect(table.locator("tbody tr").first()).toContainText("Tomas");
-  await page.getByLabel("Rows per page", { exact: true }).selectOption("25");
   await expect(table.locator("tbody tr")).toHaveCount(6);
   expect(
     state.sessionReads.some((query) => query.get("search") === "Rhea"),
@@ -635,7 +628,7 @@ test("Session search, filters and sorting use the full server collection", async
   expect(state.sessionReads.at(-1)?.get("status")).toBe("remote");
   expect(state.sessionReads.at(-1)?.get("sort_by")).toBe("person_name");
   expect(state.sessionReads.at(-1)?.get("sort_order")).toBe("desc");
-  expect(state.sessionReads.at(-1)?.get("limit")).toBe("25");
+  expect(state.sessionReads.at(-1)?.get("limit")).toBe("50");
 });
 
 test("rows scroll under the head of the Sessions table", async ({ page }) => {
@@ -2655,4 +2648,171 @@ test("Security sessions focus returns to its chip, search, and + Filter at 1440 
     .getByRole("button", { name: "Clear all", exact: true })
     .click();
   await expect(addFilter).toBeFocused();
+});
+
+test("N19-AC7: revoking a session steps nextOffset back with zero skips across 60 sessions", async ({
+  page,
+}) => {
+  const state = await mockManageSecurity(page);
+  state.sessions = Array.from({ length: 60 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(1000 + index).padStart(12, "0")}`,
+    user_id: `00000000-0000-4000-8000-${String(2000 + index).padStart(12, "0")}`,
+    person_name: `Session Person ${String(index).padStart(2, "0")}`,
+    user_agent: "Chrome test agent",
+    ip_address: null,
+    device: "Desktop",
+    browser: "Chrome",
+    created_at: "2026-10-01T01:00:00Z",
+    refreshed_at: new Date(
+      Date.UTC(2026, 9, 24, 23, 0) - index * 60_000,
+    ).toISOString(),
+    expires_at: "2026-10-30T07:00:00Z",
+    current: index === 0,
+  }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/access?view=security");
+  const table = page.getByRole("table", { name: "Sessions", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await expect(page.getByText("60 sessions", { exact: true })).toBeVisible();
+
+  // Revoke session #1 so 59 remain and nextOffset steps back from 50 to 49.
+  await table
+    .getByRole("button", {
+      name: "End session for Session Person 01, Desktop Chrome",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "End session?", exact: true })
+    .getByRole("button", { name: "End session", exact: true })
+    .click();
+  await expect(table.locator("tbody tr")).toHaveCount(49);
+  await expect(page.getByText("59 sessions", { exact: true })).toBeVisible();
+  // Focus moves to the next session row (Session Person 02), never body or page heading.
+  await expect(
+    table.getByRole("button", {
+      name: "End session for Session Person 02, Desktop Chrome",
+      exact: true,
+    }),
+  ).toBeFocused();
+
+  // Scroll to load the remaining rows: offset steps back by overlap 5 (49 - 5 = 44).
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(59);
+  const continuation = state.sessionReads.find(
+    (query) => Number(query.get("offset")) > 0,
+  );
+  expect(continuation?.get("limit")).toBe("50");
+  expect(continuation?.get("offset")).toBe("44");
+  const names = await table.locator("tbody tr").allInnerTexts();
+  expect(names.some((text) => text.includes("Session Person 01"))).toBe(false);
+  expect(names.some((text) => text.includes("Session Person 50"))).toBe(true);
+  expect(names.some((text) => text.includes("Session Person 59"))).toBe(true);
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+});
+
+test("Sessions refusal on continuation clears loaded rows, closes confirmation, and persists across filter changes", async ({
+  page,
+}) => {
+  const state = await mockManageSecurity(page);
+  state.sessions = Array.from({ length: 60 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(3000 + index).padStart(12, "0")}`,
+    user_id: `00000000-0000-4000-8000-${String(4000 + index).padStart(12, "0")}`,
+    person_name: `Device User ${String(index).padStart(2, "0")}`,
+    user_agent: "Chrome test agent",
+    ip_address: null,
+    device: "Desktop",
+    browser: "Chrome",
+    created_at: "2026-10-01T01:00:00Z",
+    refreshed_at: new Date(
+      Date.UTC(2026, 9, 24, 23, 0) - index * 60_000,
+    ).toISOString(),
+    expires_at: "2026-10-30T07:00:00Z",
+    current: index === 0,
+  }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/access?view=security");
+  const table = page.getByRole("table", { name: "Sessions", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+
+  // Warm a second filter so cache holds its rows before the refusal.
+  const search = page.getByRole("searchbox", {
+    name: "Search sessions",
+    exact: true,
+  });
+  await search.fill("Device User 00");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await search.fill("");
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+
+  let denyMore = true;
+  await page.route("**/api/auth/admin-sessions**", async (route) => {
+    if (denyMore)
+      return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+    await route.fallback();
+  });
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(
+    page.getByText("Only administrators can review sessions.", { exact: true }),
+  ).toBeVisible();
+  await expect(table).toHaveCount(0);
+
+  // Revisiting the warmed filter still stays refused until explicit Try again.
+  await search.fill("Device User 00");
+  await expect(table).toHaveCount(0);
+  await expect(
+    page.getByText("Only administrators can review sessions.", { exact: true }),
+  ).toBeVisible();
+  denyMore = false;
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+});
+
+test("Sessions virtualizes above 100 rows at 1440px and supports keyboard Load more", async ({
+  page,
+}) => {
+  const state = await mockManageSecurity(page);
+  state.sessions = Array.from({ length: 120 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(5000 + index).padStart(12, "0")}`,
+    user_id: `00000000-0000-4000-8000-${String(6000 + index).padStart(12, "0")}`,
+    person_name: `Fleet User ${String(index).padStart(3, "0")}`,
+    user_agent: "Chrome test agent",
+    ip_address: null,
+    device: "Desktop",
+    browser: "Chrome",
+    created_at: "2026-10-01T01:00:00Z",
+    refreshed_at: new Date(
+      Date.UTC(2026, 9, 24, 23, 0) - index * 60_000,
+    ).toISOString(),
+    expires_at: "2026-10-30T07:00:00Z",
+    current: index === 0,
+  }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/access?view=security");
+  const table = page.getByRole("table", { name: "Sessions", exact: true });
+  await expect(table.locator("tbody tr[data-index]")).toHaveCount(50);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr[data-index]")).toHaveCount(95);
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => table.locator("tbody tr[data-index]").count())
+    .toBeLessThan(40);
+  await expect(page.getByText("120 sessions", { exact: true })).toBeVisible();
 });

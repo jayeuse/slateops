@@ -508,6 +508,9 @@ test("End all remote sessions is danger ink and its confirmation counts the sess
     ending.release();
   }
   await expect(confirmation).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Sessions", exact: true }),
+  ).toBeFocused();
   // The result is a notice, not a lasting page alert, and names what the
   // reloaded list still holds.
   await expect(
@@ -560,7 +563,7 @@ test("End session names the person and device, and its result is a notice outsid
   await expect(policyDialog(page).getByText(/Session ended/)).toHaveCount(0);
 });
 
-test("Security opens 10 sessions a page with a compact policy line and a description of what it shows", async ({
+test("Security opens 50 sessions on scroll with a compact policy line and a description of what it shows", async ({
   page,
 }) => {
   const state = await mockManageSecurity(page);
@@ -581,11 +584,12 @@ test("Security opens 10 sessions a page with a compact policy line and a descrip
     page
       .getByRole("table", { name: "Sessions", exact: true })
       .locator("tbody tr"),
-  ).toHaveCount(10);
-  await expect(page.getByLabel("Rows per page", { exact: true })).toHaveValue(
-    "10",
+  ).toHaveCount(12);
+  await expect(page.getByLabel("Rows per page", { exact: true })).toHaveCount(
+    0,
   );
-  expect(state.sessionReads[0]?.get("limit")).toBe("10");
+  expect(state.sessionReads[0]?.get("limit")).toBe("50");
+  await expect(page.getByText("12 sessions", { exact: true })).toBeVisible();
   const workspace = page.getByRole("region", {
     name: "Security workspace",
     exact: true,
