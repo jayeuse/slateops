@@ -1007,6 +1007,7 @@ async function installViewsApi(
     additionalViews?: SavedView[];
     deepViewBeyondBound?: boolean;
     weekStart?: "monday" | "sunday";
+    recordTotal?: number;
   } = {},
 ) {
   await installOpenViewEventSource(page);
@@ -1572,7 +1573,11 @@ async function installViewsApi(
     return route.fulfill({
       contentType: "application/json",
       body: JSON.stringify(
-        pageOf(rows, { limit, offset, total: allRows.length }),
+        pageOf(rows, {
+          limit,
+          offset,
+          total: options.recordTotal ?? allRows.length,
+        }),
       ),
     });
   });
@@ -6243,9 +6248,9 @@ for (const viewport of [
         size.boxHeight,
       );
       expect(await belowTitle()).toBe(before);
-      // The count stays in the Records tab; the grouped view has none.
+      // Counts sit in the meta line, never in the module tabs.
       if (scene.name !== "grouped view")
-        await expect(page.getByLabel("Equipment page")).toContainText("30");
+        await expect(page.getByLabel("Equipment page")).not.toContainText("30");
       const openRecord = page.getByRole("button", {
         name: "Open record",
         exact: true,
@@ -7624,20 +7629,20 @@ test.describe("export journeys", () => {
   });
 });
 
-// N5: the Records / Reports / Sheets / Automations tabs stay at the left edge
-// under the title across every tab, while loading, and after the Automations
-// count loads (at 1440, 1024, and 390).
+// N5 & N14: the Records / Reports / Sheets / Automations tabs stay at the left
+// edge under the title across every tab and while loading, carry no counts,
+// and read only the open tab's count (at 1440, 1024, and 390).
 for (const viewport of [
   { width: 1440, height: 900 },
   { width: 1024, height: 800 },
   { width: 390, height: 844 },
 ] as const) {
-  test(`module page tabs stay in one spot across tabs, skeleton, and Automations count load at ${viewport.width}px`, async ({
+  test(`module page tabs stay in one spot across tabs and skeleton with no counts at ${viewport.width}px`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     const fieldsGate = gate();
-    const rulesGate = gate();
+    const otherTabReads: string[] = [];
     await installViewsApi(page, { disableInitialSearch: true });
     // Hold the module fields read once on load so the loading skeleton shows.
     let heldFieldsOnce = false;
@@ -7652,38 +7657,38 @@ for (const viewport of [
         return route.fallback();
       },
     );
-    await page.route(`**/api/modules/${moduleId}/guards*`, (route) =>
-      route.fulfill({ json: pageOf([], { limit: 100 }) }),
-    );
-    await page.route("**/api/fields/relationships*", (route) =>
-      route.fulfill({ json: pageOf([], { limit: 100 }) }),
-    );
-    await page.route(
-      `**/api/modules/${moduleId}/automations*`,
-      async (route) => {
-        rulesGate.signalStarted();
-        await rulesGate.wait;
-        return route.fulfill({
-          json: pageOf(
-            Array.from({ length: 12 }, (_, index) =>
-              makeSeededRule({
-                id: `00000000-0000-4000-8000-000000000e${String(index + 1).padStart(2, "0")}`,
-                module_id: moduleId,
-                module_name: "Equipment",
-                name: `Rule ${index + 1}`,
-                position: index,
-              }),
-            ),
-            { limit: 100 },
+    await page.route(`**/api/modules/${moduleId}/guards*`, (route) => {
+      otherTabReads.push("guards");
+      return route.fulfill({ json: pageOf([], { limit: 100 }) });
+    });
+    await page.route("**/api/fields/relationships*", (route) => {
+      otherTabReads.push("relationships");
+      return route.fulfill({ json: pageOf([], { limit: 100 }) });
+    });
+    await page.route(`**/api/modules/${moduleId}/automations*`, (route) => {
+      otherTabReads.push("automations");
+      return route.fulfill({
+        json: pageOf(
+          Array.from({ length: 12 }, (_, index) =>
+            makeSeededRule({
+              id: `00000000-0000-4000-8000-000000000e${String(index + 1).padStart(2, "0")}`,
+              module_id: moduleId,
+              module_name: "Equipment",
+              name: `Rule ${index + 1}`,
+              position: index,
+            }),
           ),
-        });
-      },
-    );
-    await page.route(`**/api/reports*`, (route) =>
-      route.fulfill({ json: pageOf([], { limit: 25 }) }),
-    );
-    await page.route(`**/api/modules/${moduleId}/worksheets*`, (route) =>
-      route.fulfill({
+          { limit: 100 },
+        ),
+      });
+    });
+    await page.route(`**/api/reports*`, (route) => {
+      otherTabReads.push("reports");
+      return route.fulfill({ json: pageOf([], { limit: 25 }) });
+    });
+    await page.route(`**/api/modules/${moduleId}/worksheets*`, (route) => {
+      otherTabReads.push("worksheets");
+      return route.fulfill({
         json: pageOf(
           [
             wireSheetSummary(
@@ -7694,8 +7699,8 @@ for (const viewport of [
           ],
           { limit: 50 },
         ),
-      }),
-    );
+      });
+    });
 
     const navigation = page.goto(
       `/openview?section=views&module=${moduleId}&view=${viewId}`,
@@ -7713,52 +7718,33 @@ for (const viewport of [
     await expect(
       page.getByRole("heading", { level: 1, name: "Equipment" }),
     ).toBeVisible();
-    await rulesGate.started;
 
-    const tabNames = [
-      /^Records\b/,
-      /^Reports\b/,
-      /^Sheets\b/,
-      /^Automations\b/,
-    ];
+    const tabLabels = ["Records", "Reports", "Sheets", "Automations"];
     const measureTabs = async () =>
       Promise.all(
-        tabNames.map(async (pattern) => {
+        tabLabels.map(async (label) => {
           const rect = await nav
-            .getByRole("link", { name: pattern })
+            .getByRole("link", { name: label, exact: true })
             .boundingBox();
-          if (!rect) throw new Error(`Missing tab ${pattern}`);
+          if (!rect) throw new Error(`Missing tab ${label}`);
           return rect;
         }),
       );
 
-    // Wait for Records, Reports, and Sheets counts before measuring the
-    // Automations count transition so only Automations changes.
-    await expect(nav.getByRole("link", { name: "Records 30" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Reports 0" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Sheets 1" })).toBeVisible();
+    await expect(nav.getByRole("link")).toHaveText(tabLabels);
+    await expect(metaLine(page)).toContainText("30 records");
+    // Only the open tab (Records) reads its count on initial load.
+    expect(otherTabReads).toEqual([]);
+
     const loadedRail = await nav.boundingBox();
     if (!loadedRail) throw new Error("Loaded tab rail has no box");
     expect(Math.abs(skeletonBox.x - loadedRail.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(skeletonBox.y - loadedRail.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(skeletonBox.width - loadedRail.width)).toBeLessThanOrEqual(
+      8,
+    );
 
-    const beforeCount = await measureTabs();
-    rulesGate.release();
-    await expect(
-      nav.getByRole("link", { name: "Automations 12" }),
-    ).toBeVisible();
-    const afterCount = await measureTabs();
-    for (let i = 0; i < tabNames.length; i += 1) {
-      expect(
-        Math.abs(afterCount[i].width - beforeCount[i].width),
-        `tab ${i} width after Automations count loads`,
-      ).toBeLessThanOrEqual(0.5);
-      expect(
-        Math.abs(afterCount[i].x - beforeCount[i].x),
-        `tab ${i} x after Automations count loads`,
-      ).toBeLessThanOrEqual(0.5);
-    }
-
+    const beforeTabs = await measureTabs();
     if (viewport.width >= 640) {
       const titleBox = await page
         .getByRole("heading", { level: 1, name: "Equipment" })
@@ -7768,26 +7754,62 @@ for (const viewport of [
     }
 
     // Visit every tab and verify every tab keeps its exact position.
-    for (const pattern of tabNames.slice(1)) {
-      await nav.getByRole("link", { name: pattern }).click();
-      await expect(nav.getByRole("link", { name: pattern })).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
+    for (const label of tabLabels.slice(1)) {
+      await nav.getByRole("link", { name: label, exact: true }).click();
+      await expect(
+        nav.getByRole("link", { name: label, exact: true }),
+      ).toHaveAttribute("aria-current", "page");
       const current = await measureTabs();
-      for (let i = 0; i < tabNames.length; i += 1) {
+      for (let i = 0; i < tabLabels.length; i += 1) {
         expect(
-          Math.abs(current[i].x - afterCount[i].x),
-          `tab ${i} x on ${pattern}`,
+          Math.abs(current[i].x - beforeTabs[i].x),
+          `tab ${i} x on ${label}`,
         ).toBeLessThanOrEqual(1);
         expect(
-          Math.abs(current[i].y - afterCount[i].y),
-          `tab ${i} y on ${pattern}`,
+          Math.abs(current[i].y - beforeTabs[i].y),
+          `tab ${i} y on ${label}`,
         ).toBeLessThanOrEqual(1);
       }
     }
   });
 }
+
+test("a module with 300 records shows no count in the Records tab and reads only the open tab", async ({
+  page,
+}) => {
+  const otherTabReads: string[] = [];
+  await installViewsApi(page, {
+    disableInitialSearch: true,
+    recordTotal: 300,
+  });
+  await page.route(`**/api/reports*`, (route) => {
+    otherTabReads.push("reports");
+    return route.fulfill({ json: pageOf([], { limit: 25 }) });
+  });
+  await page.route(`**/api/modules/${moduleId}/worksheets*`, (route) => {
+    otherTabReads.push("worksheets");
+    return route.fulfill({ json: pageOf([], { limit: 50 }) });
+  });
+  await page.route(`**/api/modules/${moduleId}/guards*`, (route) => {
+    otherTabReads.push("guards");
+    return route.fulfill({ json: pageOf([], { limit: 100 }) });
+  });
+  await page.route(`**/api/modules/${moduleId}/automations*`, (route) => {
+    otherTabReads.push("automations");
+    return route.fulfill({ json: pageOf([], { limit: 100 }) });
+  });
+  await page.route("**/api/fields/relationships*", (route) => {
+    otherTabReads.push("relationships");
+    return route.fulfill({ json: pageOf([], { limit: 100 }) });
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  const nav = page.getByRole("navigation", { name: "Equipment page" });
+  await expect(
+    nav.getByRole("link", { name: "Records", exact: true }),
+  ).toHaveText("Records");
+  await expect(metaLine(page)).toContainText("300 records");
+  expect(otherTabReads).toEqual([]);
+});
 
 test("filter row keeps Status visible under or, toggles and/or in one click, shows counts only under and, and drops empty new filters on close", async ({
   page,

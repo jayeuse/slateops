@@ -1317,11 +1317,9 @@ function ManageContent() {
     }
   }
 
-  const renderPageHeader = (actions?: ReactNode) => (
-    <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-      {/* A 16rem basis lets the actions wrap under the title on a phone
-          instead of squeezing the meta line into a column. */}
-      <div className="min-w-0 flex-1 basis-64">
+  const renderPageHeader = (actions?: ReactNode, subpages?: ReactNode) => (
+    <header className="grid min-w-0 shrink-0 gap-x-4 gap-y-3 sm:grid-cols-[minmax(min-content,1fr)_auto] sm:items-start">
+      <div className="min-w-0 sm:col-start-1 sm:row-start-1">
         <h1
           ref={headingRef}
           data-slot="page-title"
@@ -1336,12 +1334,22 @@ function ManageContent() {
           </p>
         )}
       </div>
-      {/* Row 2 on a phone (MD19): the section's actions in one row that
-          never scrolls sideways; beside the title from 640px. */}
+      {/* DOM order matches phone order (title, subpages, actions), so hiding
+          actions never moves the subpage pills. */}
+      {subpages && !unavailable ? (
+        <div
+          data-slot="page-subpages"
+          className="flex min-w-0 items-center overflow-x-auto overflow-y-hidden sm:col-span-2 sm:row-start-2"
+        >
+          {subpages}
+        </div>
+      ) : null}
+      {/* Row 2 on a phone without subpages, row 3 under them (MD19); beside
+          the title from 640px. */}
       {actions && !unavailable ? (
         <div
           data-slot="page-actions"
-          className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:shrink-0"
+          className="flex w-full min-w-0 items-center gap-2 sm:col-start-2 sm:row-start-1 sm:w-auto sm:shrink-0 sm:justify-end"
         >
           {actions}
         </div>
@@ -1361,23 +1369,13 @@ function ManageContent() {
       <fieldset
         disabled={maintenance.pending}
         aria-busy={maintenance.pending}
-        className="manage-fill min-w-0 space-y-6"
+        className={`manage-fill min-w-0 ${
+          tab === "System health" || tab === "Audit" ? "space-y-3" : "space-y-6"
+        }`}
       >
         {tab !== "Audit" || !sectionShown
           ? renderPageHeader(
-              tab === "System health" && sectionShown && installationOwner ? (
-                <SystemHealthViewSwitch
-                  view={healthView}
-                  onChange={(next) => {
-                    const params = new URLSearchParams(searchParams.toString());
-                    if (next === "status") params.delete("show");
-                    else params.set("show", next);
-                    router.replace(("/manage?" + params.toString()) as Route, {
-                      scroll: false,
-                    });
-                  }}
-                />
-              ) : tab === "Backup" && canEditOrganization ? (
+              tab === "Backup" && canEditOrganization ? (
                 // Quiet, with an icon so it reads as an action; on a phone
                 // it sits near the title edge with room for its focus ring.
                 <Button
@@ -1390,6 +1388,19 @@ function ManageContent() {
                     Access security
                   </GuardedWorkspaceLink>
                 </Button>
+              ) : null,
+              tab === "System health" && sectionShown && installationOwner ? (
+                <SystemHealthViewSwitch
+                  view={healthView}
+                  onChange={(next) => {
+                    const params = new URLSearchParams(searchParams.toString());
+                    if (next === "status") params.delete("show");
+                    else params.set("show", next);
+                    router.replace(("/manage?" + params.toString()) as Route, {
+                      scroll: false,
+                    });
+                  }}
+                />
               ) : null,
             )
           : null}

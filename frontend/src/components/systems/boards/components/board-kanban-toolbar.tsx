@@ -35,7 +35,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { pillClass, pillRailClass } from "@/components/ui/pill";
+import { MovingPill } from "@/components/ui/moving-pill";
+import { pillRailClass } from "@/components/ui/pill";
 import { PillLabel } from "@/components/ui/pill-label";
 import { kanbanErrorMessage } from "../adapters/board-kanban-api";
 import {
@@ -713,6 +714,7 @@ export function StageSwitcher({
   addStage?: ReactNode;
 }) {
   const row = useRef<HTMLElement>(null);
+  const pillId = useId();
   // The current stage's chip stays in view as the stage changes (a swipe).
   useEffect(() => {
     row.current
@@ -742,13 +744,7 @@ export function StageSwitcher({
           )}
           onClick={() => onSelect(stage.id)}
         >
-          {stage.id === current ? (
-            <span
-              aria-hidden="true"
-              data-pill=""
-              className={cn("absolute inset-0 -z-10", pillClass)}
-            />
-          ) : null}
+          {stage.id === current ? <MovingPill id={pillId} /> : null}
           <span
             aria-hidden="true"
             className="size-2 rounded-full"

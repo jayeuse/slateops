@@ -406,7 +406,7 @@ export function ProcessRowsSkeleton({ rows = 3 }: { rows?: number }) {
             <Skeleton height={16} width={skeletonWidth(171, row, 30, 55)} />
             <Skeleton height={16} width={64} className="shrink-0" />
           </div>
-          <div className="bg-muted shadow-well mt-2 h-2 min-w-0 overflow-hidden rounded-full">
+          <div className="bg-muted shadow-well mt-1 h-2 min-w-0 overflow-hidden rounded-full">
             <Skeleton
               className="h-full rounded-full"
               style={{

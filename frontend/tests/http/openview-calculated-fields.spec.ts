@@ -316,6 +316,47 @@ test("AC-B5 the plain Calculation builder fits 390px with 44px controls", async 
   expect(dialogFits).toBe(true);
 });
 
+test("delete-dependents from Records opens Edit Net pay without visiting Automations", async ({
+  page,
+}) => {
+  await installCalculatedFieldsApi(page, {
+    calculated: [
+      takeHome,
+      {
+        id: calculatedFieldIds.netPay,
+        name: "Net pay",
+        position: 4,
+        expression: `{f:${calculatedFieldIds.takeHome}} - 100`,
+      },
+    ],
+    dependentForDelete: { id: calculatedFieldIds.netPay, name: "Net pay" },
+  });
+  await page.goto(listUrl);
+  await expect(recordRow(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "Take-home pay options" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  const deleteDialog = page.getByRole("alertdialog", {
+    name: "Delete calculation?",
+  });
+  await expect(deleteDialog).toBeVisible();
+  await deleteDialog
+    .getByRole("button", { name: "Delete calculation" })
+    .click();
+  await deleteDialog.getByRole("button", { name: "Edit Net pay" }).click();
+
+  const editor = page.getByRole("dialog", {
+    name: "Edit Net pay for everyone on Paylist",
+  });
+  await expect(editor).toBeVisible();
+  await switchToWrite(editor);
+  await expect(
+    editor.getByRole("group", { name: "Insert a field" }).getByRole("button", {
+      name: "{Salary}",
+    }),
+  ).toBeVisible();
+});
+
 test("AC-N3 the linked-records card fills the plain builder and saves its words as the name", async ({
   page,
 }) => {

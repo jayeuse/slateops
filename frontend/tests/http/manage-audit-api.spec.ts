@@ -1085,6 +1085,7 @@ test("a department manager reads Audit for the departments they manage, with no 
   await expect(page.getByRole("tab", { name: "Security events" })).toHaveCount(
     0,
   );
+  await expect(page.locator('[data-slot="page-subpages"]')).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Export audit preview" }),
   ).toHaveCount(0);
@@ -2214,6 +2215,74 @@ test("Audit option search finds actors outside the capped first result and prese
   ).toBe(true);
   expect(api.requests.at(-1)?.searchParams.get("performed_by")).toBe(ACTOR_ID);
 });
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+] as const) {
+  test(`Audit subpage pills sit under the header at the left with Export placed cleanly and stay still at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const api = createAuditRoute(makeAuditLogs(3));
+    await page.route("**/api/audit-logs**", (route) => api.handle(route));
+    await page.route("**/api/security-events**", (route) =>
+      route.fulfill({
+        json: keysetPageOf([], { limit: 25, total: 0 }),
+      }),
+    );
+    await page.goto("/manage?view=audit");
+    const subpages = page.locator('[data-slot="page-subpages"]');
+    const tabs = subpages.getByRole("tablist", { name: "Audit view" });
+    await expect(tabs.getByRole("tab")).toHaveText([
+      "Activity",
+      "Security events",
+    ]);
+    const title = page.getByRole("heading", {
+      level: 1,
+      name: "Audit",
+      exact: true,
+    });
+    const description = page
+      .locator('header:has([data-slot="page-title"]) p')
+      .first();
+    const exportButton = page
+      .locator('[data-slot="page-actions"]')
+      .getByRole("button", { name: "Export audit preview", exact: true });
+    await expect(exportButton).toBeVisible();
+    const [titleBox, descBox, tabsBox, exportBox] = await Promise.all([
+      title.boundingBox(),
+      description.boundingBox(),
+      tabs.boundingBox(),
+      exportButton.boundingBox(),
+    ]);
+    expect(tabsBox!.y).toBeGreaterThanOrEqual(descBox!.y + descBox!.height);
+    expect(Math.abs(tabsBox!.x - titleBox!.x)).toBeLessThanOrEqual(0.5);
+    if (viewport.width >= 640) {
+      expect(exportBox!.x).toBeGreaterThan(titleBox!.x);
+      expect(exportBox!.y).toBeLessThan(tabsBox!.y);
+    } else {
+      // On phones the pills sit before Export, so hiding Export moves them 0px.
+      expect(exportBox!.y).toBeGreaterThanOrEqual(tabsBox!.y + tabsBox!.height);
+    }
+
+    // Switching to Security events hides Export; the pills stay put.
+    await tabs
+      .getByRole("tab", { name: "Security events", exact: true })
+      .click();
+    await expect(exportButton).toHaveCount(0);
+    const securityTabsBox = await tabs.boundingBox();
+    expect(Math.abs(securityTabsBox!.x - tabsBox!.x)).toBe(0);
+    expect(Math.abs(securityTabsBox!.y - tabsBox!.y)).toBe(0);
+
+    // Switching back to Activity restores Export; the pills stay put.
+    await tabs.getByRole("tab", { name: "Activity", exact: true }).click();
+    await expect(exportButton).toBeVisible();
+    const activityAgainBox = await tabs.boundingBox();
+    expect(Math.abs(activityAgainBox!.x - tabsBox!.x)).toBe(0);
+    expect(Math.abs(activityAgainBox!.y - tabsBox!.y)).toBe(0);
+  });
+}
 
 async function chooseAuditFilter(page: Page, label: string, option: string) {
   await page.getByRole("combobox", { name: label, exact: true }).click();

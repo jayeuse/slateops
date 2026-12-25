@@ -2682,7 +2682,7 @@ export default function ServerBackedViewsWorkspace({
   const reportsReady = useFeatureReady("reports");
   const reportCountQuery = useQuery({
     ...moduleReportListOptions(moduleId ?? "", "exclude"),
-    enabled: reportsReady && Boolean(moduleId),
+    enabled: reportsReady && Boolean(moduleId && reportsTab),
   });
   const reportCount =
     reportCountQuery.data && !exportAccessDenied
@@ -2694,32 +2694,93 @@ export default function ServerBackedViewsWorkspace({
   // shows no number.
   const sheetCountQuery = useQuery({
     ...moduleWorksheetsOptions(moduleId ?? ""),
-    enabled: Boolean(moduleId),
+    enabled: Boolean(moduleId && sheetsTab && requestedModule === moduleId),
   });
   const sheetCount =
     sheetCountQuery.data && !exportAccessDenied
       ? sheetCountQuery.data.total
       : null;
+  const [calculatedEditor, setCalculatedEditor] = useState<{
+    moduleId: string;
+    moduleName: string;
+    mode: "create" | "edit";
+    existingField?: CalculatedFieldEditorField;
+    initialCreateDraft?: { name: string; draft: BuilderDraft };
+  } | null>(null);
+  const [pendingCalculatedDraft, setPendingCalculatedDraft] = useState<{
+    sourceModuleId: string;
+    moduleId: string;
+    name: string;
+    draft: BuilderDraft;
+  } | null>(null);
+  const [linkEditor, setLinkEditor] = useState<{
+    moduleId: string;
+    moduleName: string;
+    departmentId: string;
+  } | null>(null);
+  const [guardEditor, setGuardEditor] = useState<{
+    moduleId: string;
+    moduleName: string;
+    mode: "create" | "edit";
+    existingGuard?: ModuleGuard;
+  } | null>(null);
+  const [calculatedDelete, setCalculatedDelete] = useState<{
+    kind: "calculated" | "link";
+    moduleId: string;
+    moduleName: string;
+    field: CalculatedFieldDeleteTarget;
+  } | null>(null);
+  const [guardDelete, setGuardDelete] = useState<{
+    moduleId: string;
+    moduleName: string;
+    guard: ModuleGuard;
+  } | null>(null);
+  const [ruleEditor, setRuleEditor] = useState<{
+    moduleId: string;
+    moduleName: string;
+    mode: "create" | "edit";
+    existingRule?: ModuleAutomation;
+  } | null>(null);
   const allFieldsQuery = useQuery({
     ...allFieldsOptions(moduleId ?? ""),
-    enabled: Boolean(moduleId && canManageCalculated && !reportsTab),
+    enabled: Boolean(
+      moduleId &&
+      canManageCalculated &&
+      (automationsTab ||
+        calculatedEditor !== null ||
+        linkEditor !== null ||
+        calculatedDelete !== null ||
+        guardEditor !== null ||
+        ruleEditor !== null),
+    ),
   });
   const linksQuery = useQuery({
     ...relationshipFieldsAllOptions(),
-    enabled: Boolean(moduleId && canManageCalculated && !reportsTab),
+    enabled: Boolean(
+      moduleId &&
+      canManageCalculated &&
+      (automationsTab ||
+        calculatedEditor !== null ||
+        linkEditor !== null ||
+        calculatedDelete !== null ||
+        ruleEditor !== null),
+    ),
   });
   const hasAutomations = useHasFeature("automations");
   const automationsReady = useFeatureReady("automations");
   const guardsQuery = useQuery({
     ...moduleGuardsOptions(moduleId ?? ""),
     enabled: Boolean(
-      moduleId && canManageCalculated && !reportsTab && automationsReady,
+      moduleId &&
+      canManageCalculated &&
+      (automationsTab || guardEditor !== null) &&
+      automationsReady,
     ),
   });
   const rulesQuery = useQuery({
     ...moduleRulesOptions(moduleId ?? ""),
     enabled: Boolean(
-      moduleId && canManageCalculated && !reportsTab && automationsReady,
+      moduleId && canManageCalculated && automationsTab && automationsReady,
     ),
   });
   const allModuleFields = useMemo(
@@ -2770,47 +2831,6 @@ export default function ServerBackedViewsWorkspace({
         visibleGuardsCount +
         visibleRulesCount
       : null;
-  const [calculatedEditor, setCalculatedEditor] = useState<{
-    moduleId: string;
-    moduleName: string;
-    mode: "create" | "edit";
-    existingField?: CalculatedFieldEditorField;
-    initialCreateDraft?: { name: string; draft: BuilderDraft };
-  } | null>(null);
-  const [pendingCalculatedDraft, setPendingCalculatedDraft] = useState<{
-    sourceModuleId: string;
-    moduleId: string;
-    name: string;
-    draft: BuilderDraft;
-  } | null>(null);
-  const [linkEditor, setLinkEditor] = useState<{
-    moduleId: string;
-    moduleName: string;
-    departmentId: string;
-  } | null>(null);
-  const [guardEditor, setGuardEditor] = useState<{
-    moduleId: string;
-    moduleName: string;
-    mode: "create" | "edit";
-    existingGuard?: ModuleGuard;
-  } | null>(null);
-  const [calculatedDelete, setCalculatedDelete] = useState<{
-    kind: "calculated" | "link";
-    moduleId: string;
-    moduleName: string;
-    field: CalculatedFieldDeleteTarget;
-  } | null>(null);
-  const [guardDelete, setGuardDelete] = useState<{
-    moduleId: string;
-    moduleName: string;
-    guard: ModuleGuard;
-  } | null>(null);
-  const [ruleEditor, setRuleEditor] = useState<{
-    moduleId: string;
-    moduleName: string;
-    mode: "create" | "edit";
-    existingRule?: ModuleAutomation;
-  } | null>(null);
   const [ruleDelete, setRuleDelete] = useState<{
     moduleId: string;
     moduleName: string;
@@ -2946,7 +2966,10 @@ export default function ServerBackedViewsWorkspace({
     if (
       !moduleId ||
       !canManageCalculated ||
-      (!automationsActive && !calculatedEditor)
+      (!automationsActive &&
+        !calculatedEditor &&
+        !calculatedDelete &&
+        !ruleEditor)
     ) {
       return [];
     }
@@ -2974,6 +2997,8 @@ export default function ServerBackedViewsWorkspace({
     canManageCalculated,
     automationsActive,
     calculatedEditor,
+    calculatedDelete,
+    ruleEditor,
     allLinks,
     catalog,
     departmentId,
@@ -3767,10 +3792,6 @@ export default function ServerBackedViewsWorkspace({
         automationsHref={
           canManageCalculated ? pageHref("automations") : undefined
         }
-        recordCount={recordTotal}
-        reportCount={reportCount}
-        sheetCount={sheetCount}
-        automationsCount={canManageCalculated ? automationsCount : undefined}
       />
     ) : null;
   // The module header's tabs, meta line and actions wait on the catalog
@@ -5108,11 +5129,7 @@ export default function ServerBackedViewsWorkspace({
                           linkedRecord && moduleId && moduleName
                             ? {
                                 value: "sheets",
-                                label: (
-                                  <RecordSheetsTabLabel
-                                    recordId={linkedRecord.id}
-                                  />
-                                ),
+                                label: <RecordSheetsTabLabel />,
                                 content: (
                                   <div className="flex min-w-0 flex-col gap-4">
                                     <RecordSheetsPanel
