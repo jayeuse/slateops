@@ -544,7 +544,7 @@ function NotificationBody({
                 The title couldn’t be loaded.
               </Alert>
             ) : (
-              <p className="text-muted-foreground text-sm">Checking title…</p>
+              <p className="text-muted-foreground text-sm/6">Checking title…</p>
             )}
             {title !== label && (
               <p className="text-muted-foreground text-sm">{label}</p>
