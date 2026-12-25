@@ -616,8 +616,8 @@ test("Organization verified role loss removes the preview and disallows a theme 
   await expect(
     page
       .getByRole("region", { name: "Organization settings", exact: true })
-      .locator('dt:text-is("Name") + dd'),
-  ).toHaveText("Organization theme journey");
+      .getByRole("heading", { level: 2, name: "Organization theme journey" }),
+  ).toBeVisible();
   await expect(page.getByText("Unsaved draft name")).toHaveCount(0);
   await expect(
     readerLook(page).getByText("Slate", { exact: true }),

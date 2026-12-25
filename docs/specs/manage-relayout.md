@@ -25,7 +25,7 @@ Manage (`/manage`: Organization, Backup, Audit, Jobs, Updates & licensing, their
 | MD1 | Manage carries `slim-ui`, and from 1280px its pages are still. |
 | MD2 | The header is the title and one meta line. |
 | MD3 | The navigation shows each section only to an account that can open it; a hidden section's link shows a notice. Related links show only places the account can open. |
-| MD4 | Organization uses two panes, label-left groups, a closed optional Profile block, and a pinned footer. |
+| MD4 | Organization uses two panes, an open Organization profile block first (logo, choose/remove logo, mark, name, legal name, description, and contact details with their Help hint) above label-left Region, Look, and New departments groups, and a pinned footer. |
 | MD5 | A reader sees Organization as plain text. |
 | MD6 | Audit has quick filters, a Filters popover and chips, 40px sentence rows, system events folded, and an event sheet listing changes only. |
 | MD7 | Audit Export is disabled with a reason above 10,000 rows. |
@@ -36,7 +36,7 @@ Manage (`/manage`: Organization, Backup, Audit, Jobs, Updates & licensing, their
 | MD12 | A department manager sees Audit for the departments they manage (`department_id`, a department picker for two or more); Security events and Export stay for administrators. |
 | MD13 | Audit targets read as the record's name ("Quote Q-1042"); without one, the kind alone ("Test run"). The area word names the department or page. |
 | MD14 | Phase 1: Backup and Updates show for `operator` with an administrator role; only `operator_required` leads to the owner notice; the breadcrumb names every section. |
-| MD15 | Phase 2: Organization panes and groups as in MD4; Save says "No changes to save." at rest; readers see saved values with "Not set". |
+| MD15 | Phase 2: Organization panes and groups as in MD4; Save says "No changes to save." at rest; the Preview shows legal name, description, address, and the Help contact section while editing, lighting up the focused profile field; readers see saved values in one header card with no empty lines and no contact details, heading, or hint for guests. |
 | MD16 | Phase 3: Activity rows read "Changed Status, Sent on +3 · Quote Q-1042"; field names come from `GET /fields/{id}`; system events fold per page; quick filters show no counts; the sheet reads the list row; managers read with `department_id`; Security events take the same toolbar and a side sheet. |
 | MD17 | Phase 4: the Backup Status panel (Schedule, Last good backup, Service, Queue) with Edit schedule and Back up now; history quick filters on the API states; actions disabled with a reason after an owner refusal. |
 | MD18 | Phase 5: Jobs rows for the seven API states, the kind in the server's words, Retry only where `can_retry`, `TablePagination`; Updates is one "Installation" panel (Version, Release check, Latest release, License, Limits). Backup, Jobs and Audit share `StatusWord`. |

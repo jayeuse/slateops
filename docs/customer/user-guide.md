@@ -74,7 +74,7 @@ The sidebar has three parts.
 
 - **Boards** opens **My calendar**, **Company**, each project board, and **All boards**.
 - **Files** shows department documents.
-- **Organization** shows the name, region, and look of your organization. Only administrators change them.
+- **Organization** shows your organization’s profile, region, and look. Administrators edit all of them in the open **Organization profile** block at the top. The contact email and phone also show under **Contact your administrator** in **Help**. Members see one profile card with no empty lines. Guests see no contact details.
 - **System health** tells you if Slate Operations works now.
 
 Administrators also see **Sandbox**, **Access**, and **Manage** in Tools.

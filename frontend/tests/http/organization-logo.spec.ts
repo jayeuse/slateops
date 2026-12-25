@@ -5,7 +5,6 @@ import {
   test,
   type Page,
 } from "./helpers/test";
-import { openProfile } from "./helpers/manage-organization";
 import { installSeededComms } from "./helpers/comms-seeded-world";
 import {
   installLogoApi,
@@ -219,7 +218,6 @@ for (const [name, buffer, mimeType] of [
   }) => {
     const api = await installLogoApi(page);
     await page.goto("/manage?view=organization");
-    await openProfile(page);
     await page
       .getByLabel("Description", { exact: true })
       .fill("Retained draft");
@@ -253,6 +251,10 @@ test("Logo partial cleanup shows committed settings and retries only the capture
     hasText: "Logo saved. The old logo will be removed shortly.",
   });
   await expect(cleanupNotice).toBeVisible();
+  const retry = cleanupNotice.getByRole("button", { name: "Retry cleanup" });
+  expect(
+    await retry.evaluate((button) => button.scrollHeight - button.clientHeight),
+  ).toBeLessThanOrEqual(0);
   await expect(
     page.getByLabel("Organization logo", { exact: true }),
   ).not.toHaveAttribute("aria-invalid", "true");
@@ -287,7 +289,6 @@ for (const committed of [true, false]) {
     api.failure = committed ? "lost" : "before";
     await page.goto("/manage?view=organization");
     await pick(page);
-    await openProfile(page);
     await page
       .getByLabel("Description", { exact: true })
       .fill("Readback description");
@@ -379,7 +380,6 @@ test("Logo stale revision preserves the ready candidate and settings draft for e
   api.failure = "stale";
   await page.goto("/manage?view=organization");
   await pick(page);
-  await openProfile(page);
   await page
     .getByLabel("Description", { exact: true })
     .fill("Preserved on conflict");
@@ -508,21 +508,28 @@ for (const role of ["member", "guest"] as const) {
           exact: true,
         }),
     ).toBeVisible();
-    // Profile values read as text, and a guest reply carries no contacts.
+    // Profile values read as one header card, and a guest reply carries no contacts.
     const settings = page.getByRole("region", {
       name: "Organization settings",
       exact: true,
     });
     const value = (label: string) =>
       settings.locator(`dt:text-is("${label}") + dd`);
-    await expect(value("Legal name")).toHaveText("Harbor Services Ltd");
+    await expect(
+      settings.getByText("Harbor Services Ltd", { exact: true }),
+    ).toBeVisible();
     await expect(settings.getByRole("textbox")).toHaveCount(0);
     if (role === "guest") {
-      await expect(value("Contact email")).toHaveCount(0);
-      await expect(value("Contact phone")).toHaveCount(0);
-      await expect(value("Postal address")).toHaveCount(0);
+      await expect(
+        settings.getByRole("heading", { name: "Contact", exact: true }),
+      ).toHaveCount(0);
+      await expect(settings.getByText("Email", { exact: true })).toHaveCount(0);
+      await expect(settings.getByText("Phone", { exact: true })).toHaveCount(0);
+      await expect(settings.getByText("Address", { exact: true })).toHaveCount(
+        0,
+      );
     } else {
-      await expect(value("Contact email")).toHaveText("contact@example.test");
+      await expect(value("Email")).toHaveText("contact@example.test");
     }
     // The saved look shows as one tile, with no other look to choose.
     await expect(
@@ -731,7 +738,6 @@ test("Logo delayed admitted B receipt cannot replace newer C brand, theme or rev
     await expect(save(page)).toBeDisabled();
     expect(patches(api)).toHaveLength(1);
     api.onPatch = null;
-    await openProfile(page);
     await page
       .getByLabel("Description", { exact: true })
       .fill("Explicit next change");
@@ -759,7 +765,6 @@ for (const status of [503, 403]) {
     };
     await page.goto("/manage?view=organization");
     await pick(page);
-    await openProfile(page);
     await page
       .getByLabel("Description", { exact: true })
       .fill("Committed description");

@@ -7,7 +7,10 @@ import {
   answeredHeaders,
   expectAnsweredReference,
 } from "./helpers/test";
-import { installOpenViewEventSource } from "./helpers/openview-event-source";
+import {
+  expectOpenEventStream,
+  installOpenViewEventSource,
+} from "./helpers/openview-event-source";
 import { wirePagination } from "../helpers/pagination";
 import {
   calendarBoardId,
@@ -1725,6 +1728,7 @@ test("a board event change refreshes Cards · Due on the open Calendar", async (
     api.cardReads.filter((query) => query.includes("exclude_in_calendar=true"))
       .length;
   await expect.poll(dueReads).toBeGreaterThan(0);
+  await expectOpenEventStream(page);
   const before = dueReads();
   await page.evaluate(
     (boardId) =>

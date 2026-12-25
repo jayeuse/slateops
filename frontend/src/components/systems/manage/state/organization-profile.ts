@@ -23,22 +23,6 @@ function shownFields(contactsVisible: boolean) {
 
 const holdsText = (value: string | undefined) => Boolean(value?.trim());
 
-/**
- * What the closed Profile block holds (MD4, the Advanced Last Rule): its
- * fields by name, each with a value marked "(set)", so nothing changes out of
- * sight.
- */
-export function profileSummary(
-  profile: WorkspaceProfileFormFields,
-  contactsVisible: boolean,
-): string {
-  return shownFields(contactsVisible)
-    .map(({ key, label }) =>
-      holdsText(profile[key]) ? `${label} (set)` : label,
-    )
-    .join(", ");
-}
-
 /** Whether a reader has any profile value to see (MD5). */
 export function profileHasValues(
   profile: WorkspaceProfileFormFields,

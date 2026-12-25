@@ -878,13 +878,13 @@ const settingsPanel = (page: Page) =>
 const settingsActions = (page: Page) =>
   page.getByRole("group", { name: "Organization actions", exact: true });
 
-test("Organization settings read as label-left rows in Identity, Region and Look at 1440", async ({
+test("Organization settings read as label-left rows in Organization profile, Region and Look at 1920", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/manage?view=organization");
   const settings = settingsPanel(page);
-  for (const group of ["Identity", "Region", "Look"])
+  for (const group of ["Organization profile", "Region", "Look"])
     await expect(
       settings.getByRole("heading", { level: 2, name: group, exact: true }),
     ).toBeVisible();
@@ -928,6 +928,7 @@ test("Organization settings read as label-left rows in Identity, Region and Look
     ).toHaveAccessibleName(new RegExp(text, "i"));
   }
   // The look rows sit two by two in the right column at 1440, names whole.
+  await page.setViewportSize({ width: 1440, height: 900 });
   const tiles = settings
     .getByRole("radiogroup", { name: "Organization look" })
     .locator("label");
@@ -977,9 +978,12 @@ test("Organization keeps the page still at 1280 by 720 while its settings panel 
           parts.filter((part) => part.scrollWidth > part.clientWidth).length,
       ),
   ).toBe(0);
-  const profile = settingsPanel(page).getByRole("button", { name: /^Profile/ });
-  await profile.scrollIntoViewIfNeeded();
-  await expect(profile).toBeInViewport();
+  const last = settingsPanel(page).getByRole("group", {
+    name: "New departments",
+    exact: true,
+  });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
   await expect(save).toBeInViewport();
   expect(
     await page.evaluate(() => ({
@@ -1042,11 +1046,20 @@ test("a member reads Organization as plain text with one look tile and no footer
   const settings = settingsPanel(page);
   const value = (label: string) =>
     settings.locator(`dt:text-is("${label}") + dd`);
-  await expect(value("Name")).toHaveText("Riverside Services");
-  await expect(value("Mark")).toHaveText("Not set");
+  await expect(
+    settings.getByRole("heading", {
+      level: 2,
+      name: "Riverside Services",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    settings.getByText("Riverside Services Ltd", { exact: true }),
+  ).toBeVisible();
   await expect(value("Currency")).toHaveText("PHP · Philippine Peso");
-  await expect(value("Legal name")).toHaveText("Riverside Services Ltd");
-  await expect(value("Contact phone")).toHaveText("Not set");
+  // An empty detail has no line at all.
+  await expect(settings.getByText("Not set", { exact: true })).toHaveCount(0);
+  await expect(settings.getByText("Phone", { exact: true })).toHaveCount(0);
   await expect(settings.getByRole("textbox")).toHaveCount(0);
   await expect(settings.getByRole("combobox")).toHaveCount(0);
   const look = settings.getByRole("group", { name: "Look", exact: true });
@@ -1081,10 +1094,10 @@ test("Organization on a phone stacks labels above fields and keeps the footer at
   });
   await expect(save).toBeInViewport();
   expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  // The shared Advanced header (here "Profile") is a 44px target below 1280.
-  const profile = settings.getByRole("button", { name: /^Profile/ });
-  await profile.scrollIntoViewIfNeeded();
-  expect((await profile.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // The last profile field is a 44px target and scrolls above the footer.
+  const phone = settings.getByRole("textbox", { name: "Contact phone" });
+  await phone.scrollIntoViewIfNeeded();
+  expect((await phone.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(save).toBeInViewport();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),

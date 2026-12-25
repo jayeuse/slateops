@@ -652,6 +652,12 @@ test("a refused save shows its error and recovery in the fixed footer above the 
   await page.goto("/access?view=security");
   await page.getByRole("button", { name: "Edit policy", exact: true }).click();
   const policy = policyDialog(page);
+  // The shared Advanced header is a 44px target below 1280.
+  expect(
+    (await policy
+      .getByRole("button", { name: "Advanced", exact: true })
+      .boundingBox())!.height,
+  ).toBeGreaterThanOrEqual(44);
   await policy
     .getByRole("checkbox", {
       name: "Require two-step verification for members",

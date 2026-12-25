@@ -1,17 +1,11 @@
 import {
-  eventStreamUrl,
-  appearanceUrl,
-  authMeBody,
   expect,
   heldResponse,
   test,
   type Page,
   type Route,
 } from "./helpers/test";
-import {
-  openProfile,
-  organizationProfile,
-} from "./helpers/manage-organization";
+import { eventStreamUrl, appearanceUrl, authMeBody } from "./helpers/test";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -165,12 +159,71 @@ const saved = (page: Page) =>
     .getByRole("group", { name: "Organization actions", exact: true })
     .getByText("Saved", { exact: true });
 
+test("Organization profile is first, always open, and Name is the topmost field", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installProfile(page);
+  await page.goto("/manage?view=organization");
+  const settings = page.getByRole("region", {
+    name: "Organization settings",
+    exact: true,
+  });
+  await expect(settings.getByRole("heading", { level: 2 }).first()).toHaveText(
+    "Organization profile",
+  );
+  await expect(
+    settings.getByRole("heading", { name: "Identity", exact: true }),
+  ).toHaveCount(0);
+  await expect(settings.getByRole("button", { name: /^Profile/ })).toHaveCount(
+    0,
+  );
+  for (const label of [
+    "Organization name",
+    "Organization mark",
+    "Legal name",
+    "Description",
+    "Contact email",
+    "Contact phone",
+    "Postal address",
+  ]) {
+    await expect(field(page, label)).toBeVisible();
+  }
+  await expect(
+    settings.getByText("People see the email and phone in Help.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  const nameBox = (await field(page, "Organization name").boundingBox())!;
+  const legalBox = (await field(page, "Legal name").boundingBox())!;
+  const markBox = (await field(page, "Organization mark").boundingBox())!;
+  const contactBox = (await settings
+    .getByRole("heading", { level: 3, name: "Contact", exact: true })
+    .boundingBox())!;
+  expect(nameBox.y).toBeLessThan(legalBox.y);
+  expect(nameBox.y).toBeLessThan(markBox.y);
+  expect(markBox.x).toBeLessThan(nameBox.x);
+  expect(contactBox.x).toBeGreaterThan(nameBox.x);
+  // A long name shows in full, and the logo button keeps its words on one line.
+  await field(page, "Organization name").fill("Harbor Operations Group");
+  expect(
+    await field(page, "Organization name").evaluate(
+      (input) => input.scrollWidth - input.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+  const choose = settings.getByRole("button", { name: "Choose logo" });
+  expect(
+    await choose.evaluate(
+      (button) => button.scrollHeight - button.clientHeight,
+    ),
+  ).toBeLessThanOrEqual(0);
+});
+
 test("Organization profile fields load, save and clear without changing omitted values", async ({
   page,
 }) => {
   const api = await installProfile(page);
   await page.goto("/manage?view=organization");
-  await openProfile(page);
   await expect(
     page.getByRole("group", { name: "Organization profile", exact: true }),
   ).toBeVisible();
@@ -205,7 +258,6 @@ test("Organization profile fields load, save and clear without changing omitted 
   await expect(field(page, "Postal address")).toHaveValue(
     "New street\nNew city",
   );
-  await openProfile(page);
   await field(page, "Contact phone").fill("   ");
   await save(page).click();
   await expect(field(page, "Contact phone")).toHaveValue("");
@@ -222,12 +274,29 @@ test("Organization profile fields load, save and clear without changing omitted 
   await expect(save(page)).toBeDisabled();
 });
 
+test("Organization profile saves only changed description and phone in one request", async ({
+  page,
+}) => {
+  const api = await installProfile(page);
+  await page.goto("/manage?view=organization");
+  await field(page, "Description").fill("Short updated description");
+  await field(page, "Contact phone").fill("+63 555 0999");
+  await save(page).click();
+  await expect(saved(page)).toBeVisible();
+  expect(api.writes).toEqual([
+    {
+      revision: 4,
+      description: "Short updated description",
+      contact_phone: "+63 555 0999",
+    },
+  ]);
+});
+
 test("Organization profile Discard keeps saved values and sends no command", async ({
   page,
 }) => {
   const api = await installProfile(page);
   await page.goto("/manage?view=organization");
-  await openProfile(page);
   await field(page, "Description").fill("Unsaved profile description");
   await field(page, "Contact email").fill("unsaved@example.com");
   await page
@@ -265,20 +334,9 @@ test("Organization invalid email keeps the draft with a safe linked field error"
       },
     });
   await page.goto("/manage?view=organization");
-  // The optional profile starts closed and names what it holds.
-  const block = organizationProfile(page);
-  await expect(block).toHaveAttribute("aria-expanded", "false");
-  await expect(block).toContainText(
-    "Legal name (set), Description (set), Contact email (set), Contact phone (set), Postal address (set)",
-  );
-  await openProfile(page);
   const email = field(page, "Contact email");
   await email.fill("invalid address");
-  await block.click();
-  await expect(email).toBeHidden();
   await save(page).click();
-  // The refused field opens the block, so the person sees what failed.
-  await expect(block).toHaveAttribute("aria-expanded", "true");
   await expect(email).toHaveValue("invalid address");
   await expect(email).toHaveAttribute("aria-invalid", "true");
   await expect(
@@ -305,7 +363,6 @@ test("Organization full null profile remains an editable full response", async (
     postal_address: null,
   });
   await page.goto("/manage?view=organization");
-  await openProfile(page);
   await expect(field(page, "Contact email")).toHaveValue("");
   await expect(field(page, "Contact email")).toBeEnabled();
   await field(page, "Legal name").fill("New nullable profile");
@@ -331,10 +388,36 @@ test("the Organization preview puts no block inside a paragraph or a heading whi
   const preview = page.getByRole("region", { name: "Preview", exact: true });
   await expect(preview).toBeVisible();
   await expect(preview.locator("p div, h3 div")).toHaveCount(0);
+  // The profile keeps its places while it loads, so Region does not move.
+  const region = page.getByRole("group", { name: "Region", exact: true });
+  await expect(page.getByText("Postal address", { exact: true })).toBeVisible();
+  const loadingTop = (await region.boundingBox())!.y;
   hold.release();
   await expect(
     preview.getByRole("heading", { name: "Profile organization" }),
   ).toBeVisible();
+  await expect(field(page, "Postal address")).toBeEnabled();
+  expect((await region.boundingBox())!.y).toBeCloseTo(loadingTop, 0);
+});
+
+test("a failed settings read shows no moving placeholder in the Organization profile", async ({
+  page,
+}) => {
+  const api = await installProfile(page);
+  api.onGet = (route) =>
+    route.fulfill({ status: 503, json: { detail: "Unavailable" } });
+  await page.goto("/manage?view=organization");
+  await expect(
+    page.getByText(/^The organization settings could not be loaded\./),
+  ).toBeVisible();
+  const card = page.getByRole("group", {
+    name: "Organization profile",
+    exact: true,
+  });
+  await expect(
+    card.getByText("Logo unavailable", { exact: true }),
+  ).toBeVisible();
+  await expect(card.locator('[data-slot="skeleton"]')).toHaveCount(0);
 });
 
 // The partial and wrong-typed contact replies are rows of
@@ -379,7 +462,6 @@ test("Organization malformed full PATCH keeps its draft until explicit readback"
   const api = await installProfile(page);
   api.onPatch = (route) => route.fulfill({ json: guestBody(api.workspace) });
   await page.goto("/manage?view=organization");
-  await openProfile(page);
   await field(page, "Description").fill("Uncertain description");
   await save(page).click();
   await expect(
@@ -403,7 +485,6 @@ test("Organization stale and failed profile saves preserve the draft and current
 }) => {
   const api = await installProfile(page);
   await page.goto("/manage?view=organization");
-  await openProfile(page);
   await field(page, "Legal name").fill("Retained legal draft");
   api.workspace = {
     ...api.workspace,
@@ -441,7 +522,6 @@ test("Organization pending profile save blocks duplicate commands and navigation
   };
   try {
     await page.goto("/manage?view=organization");
-    await openProfile(page);
     await field(page, "Legal name").fill("Pending legal name");
     await save(page).click();
     // While it saves, Save reads "Saving…" and cannot be pressed again.
@@ -490,7 +570,6 @@ for (const delayed of ["GET", "PATCH"] as const) {
     try {
       await page.goto("/manage?view=organization");
       if (delayed === "PATCH") {
-        await openProfile(page);
         await field(page, "Description").fill("Late accepted change");
         await save(page).click();
       }
@@ -499,16 +578,32 @@ for (const delayed of ["GET", "PATCH"] as const) {
       api.role = "guest";
       api.workspace = { ...api.workspace, legal_name: "Guest legal name" };
       await page.evaluate(() => window.dispatchEvent(new FocusEvent("focus")));
-      // A guest reads the profile as text, without the contact rows.
-      const value = (label: string) =>
-        page
-          .getByRole("region", { name: "Organization settings", exact: true })
-          .locator(`dt:text-is("${label}") + dd`);
-      await expect(value("Legal name")).toHaveText("Guest legal name");
+      // A guest reads the profile as one header card with no contact rows or heading.
+      const settings = page.getByRole("region", {
+        name: "Organization settings",
+        exact: true,
+      });
+      await expect(
+        settings.getByText("Guest legal name", { exact: true }),
+      ).toBeVisible();
       pending.release();
-      await expect(value("Contact email")).toHaveCount(0);
-      await expect(value("Contact phone")).toHaveCount(0);
-      await expect(value("Postal address")).toHaveCount(0);
+      await expect(
+        settings.getByRole("heading", { name: "Contact", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        settings.getByText("People see the email and phone in Help.", {
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("region", { name: "Help preview", exact: true }),
+      ).toHaveCount(0);
+      await expect(settings.getByText("Email", { exact: true })).toHaveCount(0);
+      await expect(settings.getByText("Phone", { exact: true })).toHaveCount(0);
+      await expect(settings.getByText("Address", { exact: true })).toHaveCount(
+        0,
+      );
+      await expect(settings.getByText("contact@example.com")).toHaveCount(0);
       await expect(saved(page)).toHaveCount(0);
       const values = await page
         .locator("input,textarea")
@@ -522,6 +617,117 @@ for (const delayed of ["GET", "PATCH"] as const) {
   });
 }
 
+test("Organization preview shows profile and Help contacts, lighting up the focused field", async ({
+  page,
+}) => {
+  const api = await installProfile(page);
+  await page.goto("/manage?view=organization");
+  const preview = page.getByRole("region", { name: "Preview", exact: true });
+  await expect(
+    preview.getByText("Harbor Services Ltd", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    preview.getByText("Plain organization description", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    preview.getByText("Profile Street\nTest City", { exact: true }),
+  ).toBeVisible();
+  const help = preview.getByRole("region", {
+    name: "Help preview",
+    exact: true,
+  });
+  await expect(
+    help.getByRole("heading", {
+      name: "Contact your administrator",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const emailRow = help.locator("[data-preview-field='contactEmail']");
+  await expect(emailRow).toContainText("contact@example.com");
+  const baseBg = await emailRow.evaluate(
+    (node) => getComputedStyle(node).backgroundColor,
+  );
+  await field(page, "Contact email").focus();
+  await expect(emailRow).toHaveAttribute("data-highlighted", "true");
+  await expect
+    .poll(() =>
+      emailRow.evaluate((node) => getComputedStyle(node).backgroundColor),
+    )
+    .not.toBe(baseBg);
+  await field(page, "Contact email").blur();
+  await expect(emailRow).not.toHaveAttribute("data-highlighted", "true");
+  await expect
+    .poll(() =>
+      emailRow.evaluate((node) => getComputedStyle(node).backgroundColor),
+    )
+    .toBe(baseBg);
+
+  // Enter saves and turns the fields off with no blur: the light goes too.
+  await field(page, "Contact email").fill("office@example.com");
+  await expect(emailRow).toHaveAttribute("data-highlighted", "true");
+  await page.keyboard.press("Enter");
+  await expect(saved(page)).toBeVisible();
+  await expect(emailRow).toContainText("office@example.com");
+  await expect(emailRow).not.toHaveAttribute("data-highlighted", "true");
+
+  // When both contacts are empty, Help preview states it directly.
+  api.workspace.contact_email = null;
+  api.workspace.contact_phone = null;
+  await page.reload();
+  await expect(
+    preview.getByText("Administrator contacts have not been configured.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("Organization profile stacks Contact below names at 728 px and labels above fields at 390 px", async ({
+  page,
+}) => {
+  await installProfile(page);
+  await page.setViewportSize({ width: 728, height: 900 });
+  await page.goto("/manage?view=organization");
+  const settings = page.getByRole("region", {
+    name: "Organization settings",
+    exact: true,
+  });
+  await expect(field(page, "Description")).toBeEnabled();
+  const descriptionBox = (await field(page, "Description").boundingBox())!;
+  const contactHeadingBox = (await settings
+    .getByRole("heading", { level: 3, name: "Contact", exact: true })
+    .boundingBox())!;
+  expect(contactHeadingBox.y).toBeGreaterThanOrEqual(
+    descriptionBox.y + descriptionBox.height,
+  );
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(728);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [labelText, ariaName] of [
+    ["Mark", "Organization mark"],
+    ["Name", "Organization name"],
+    ["Legal name", "Legal name"],
+    ["Description", "Description"],
+    ["Contact email", "Contact email"],
+    ["Contact phone", "Contact phone"],
+    ["Postal address", "Postal address"],
+  ] as const) {
+    const labelBox = (await settings
+      .locator("label")
+      .getByText(labelText, { exact: true })
+      .first()
+      .boundingBox())!;
+    const controlBox = (await field(page, ariaName).boundingBox())!;
+    expect(labelBox.y + labelBox.height, labelText).toBeLessThanOrEqual(
+      controlBox.y,
+    );
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});
+
 test("Organization profile long text reflows on phone and labelled controls remain reachable", async ({
   page,
 }) => {
@@ -532,8 +738,8 @@ test("Organization profile long text reflows on phone and labelled controls rema
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/manage?view=organization");
-  await openProfile(page);
   const address = field(page, "Postal address");
+  await expect(address).toBeEnabled();
   await address.scrollIntoViewIfNeeded();
   await expect(address).toBeInViewport();
   await address.focus();
@@ -585,7 +791,6 @@ test("New departments boxes save with the other changed settings in one request"
   );
   await expect(chip(page, "1 unsaved change")).toBeVisible();
   await setupBox(page, "Channel").click();
-  await openProfile(page);
   await field(page, "Legal name").fill("Harbor Services Group");
   await expect(chip(page, "3 unsaved changes")).toBeVisible();
 
@@ -650,20 +855,92 @@ test("a stale or failed save keeps the New departments boxes for the next save",
 
 // Plan 11.2 "Reader": only administrators open the Sandbox (MD3), so the
 // read-only view leaves the group out.
-test("a member's read-only Organization view has no New departments group", async ({
+test("a member reads one header card with no empty lines and no New departments group", async ({
   page,
 }) => {
   const api = await installProfile(page);
   api.role = "member";
+  api.workspace.contact_phone = null;
+  api.workspace.postal_address = null;
   await page.goto("/manage?view=organization");
   await expect(
     page.getByText("Only an administrator can change these settings."),
   ).toBeVisible();
+  const settings = page.getByRole("region", {
+    name: "Organization settings",
+    exact: true,
+  });
+  const card = settings.getByRole("group", {
+    name: "Organization profile",
+    exact: true,
+  });
   await expect(
-    page
-      .getByRole("region", { name: "Organization settings", exact: true })
-      .getByText("Legal name"),
+    card.getByRole("heading", { level: 2, name: "Profile organization" }),
   ).toBeVisible();
+  await expect(
+    card.getByText("Harbor Services Ltd", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    card.getByText("Plain organization description", { exact: true }),
+  ).toBeVisible();
+  await expect(card.locator('dt:text-is("Email") + dd')).toHaveText(
+    "contact@example.com",
+  );
+  await expect(card.getByText("Phone", { exact: true })).toHaveCount(0);
+  await expect(card.getByText("Address", { exact: true })).toHaveCount(0);
+  await expect(card.getByText("Not set", { exact: true })).toHaveCount(0);
+  const preview = page.getByRole("region", { name: "Preview", exact: true });
+  await expect(
+    preview.getByText("Harbor Services Ltd", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    preview.getByRole("region", { name: "Help preview", exact: true }),
+  ).toHaveCount(0);
   await expect(newDepartments(page)).toHaveCount(0);
   await expect(page.getByText("Created at publish")).toHaveCount(0);
+});
+
+test("a guest sees no contact detail, heading, or hint on Organization", async ({
+  page,
+}) => {
+  const api = await installProfile(page);
+  api.role = "guest";
+  await page.goto("/manage?view=organization");
+  const settings = page.getByRole("region", {
+    name: "Organization settings",
+    exact: true,
+  });
+  await expect(
+    settings.getByRole("heading", { level: 2, name: "Profile organization" }),
+  ).toBeVisible();
+  const legalName = settings.getByText("Harbor Services Ltd", { exact: true });
+  await expect(legalName).toBeVisible();
+  // No empty column stands where contacts would be.
+  const card = settings.getByRole("group", {
+    name: "Organization profile",
+    exact: true,
+  });
+  const cardBox = (await card.boundingBox())!;
+  const nameBox = (await legalName.boundingBox())!;
+  expect(
+    cardBox.x + cardBox.width - (nameBox.x + nameBox.width),
+  ).toBeLessThanOrEqual(1);
+  await expect(
+    settings.getByRole("heading", { name: "Contact", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    settings.getByText("People see the email and phone in Help.", {
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(settings.getByText("Email", { exact: true })).toHaveCount(0);
+  await expect(settings.getByText("Phone", { exact: true })).toHaveCount(0);
+  await expect(settings.getByText("Address", { exact: true })).toHaveCount(0);
+  await expect(settings.getByText("Not set", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Help preview", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Contact your administrator", { exact: true }),
+  ).toHaveCount(0);
 });
