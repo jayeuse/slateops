@@ -106,11 +106,15 @@ export function PersonDetails({
   person,
   people,
   listFresh,
+  onOwnActionStart,
+  onChanged,
 }: {
   person: AccessUser;
   people: readonly AccessUser[];
   /** The directory holds a read that finished after any earlier save. */
   listFresh: boolean;
+  onOwnActionStart?: () => () => void;
+  onChanged?: (user: AccessUser) => void;
 }) {
   const id = useId();
   const region = useWorkspaceDisplayRegion();
@@ -276,9 +280,12 @@ export function PersonDetails({
     const journaled = beginPersonSubmission(signedInId, record);
     const run = discarded.current;
     const journal = accessDraftJournalGeneration();
+    const endOwnAction = onOwnActionStart?.();
+    let updated: AccessUser;
     try {
-      await updateAccessUser(person.id, patch);
+      updated = await updateAccessUser(person.id, patch);
     } catch (caught) {
+      endOwnAction?.();
       if (isUnansweredRequest(caught)) {
         // The journal keeps the unanswered save for review on return.
         if (discarded.current !== run || !mounted.current) return;
@@ -323,7 +330,10 @@ export function PersonDetails({
       return;
     }
     finishPersonSubmission(signedInId, person.id, true);
-    if (discarded.current !== run) return;
+    if (discarded.current !== run) {
+      endOwnAction?.();
+      return;
+    }
     // The save ends in the commit that removes the bar, so the field it
     // focuses is enabled then; a later commit would leave focus on the body
     // in between, and the dialog would take it.
@@ -332,6 +342,8 @@ export function PersonDetails({
     if (mounted.current && !focusRoleAfterSave.current)
       focusNext.current = "field";
     toast.add({ title: "Changes saved", type: "success" });
+    onChanged?.(updated);
+    endOwnAction?.();
     void afterAccessUserChange(client);
   }
 

@@ -2153,11 +2153,12 @@ test("a label saving keeps its rows still and shows the saving reason once", asy
     .getByRole("button", { name: "Card actions for Label jump card" })
     .click();
   await page.getByRole("menuitem", { name: "Labels", exact: true }).click();
+  const submenu = page.locator('[data-slot="context-menu-sub-content"]');
+  await openedSheet(submenu);
   const pricing = page.getByRole("menuitemcheckbox", { name: "Pricing" });
   const before = await pricing.boundingBox();
   await page.getByRole("menuitemcheckbox", { name: "Expo" }).click();
   await started;
-  const submenu = page.locator('[data-slot="context-menu-sub-content"]');
   await expect(
     submenu.getByText("Wait for the card to finish saving."),
   ).toHaveCount(1);

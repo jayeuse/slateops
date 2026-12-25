@@ -76,7 +76,15 @@ const copies = {
 } as const;
 
 /** Live observations and explicitly confirmed commands belong to this actor/person. */
-export function PersonSecurity({ person }: { person: AccessUser }) {
+export function PersonSecurity({
+  person,
+  onOwnActionStart,
+  onSecurityChanged,
+}: {
+  person: AccessUser;
+  onOwnActionStart?: () => () => void;
+  onSecurityChanged?: (userId: string) => void;
+}) {
   const actorId = useVerifiedWorkspaceUserId();
   const suspended = useWorkspaceInteractionSuspended();
   const completeSignOut = useWorkspaceSignOut();
@@ -172,6 +180,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
     setRan(selected);
     setError("");
     setNotice("");
+    const endOwnAction = onOwnActionStart?.();
     try {
       if (selected === "reset")
         await resetPersonMfa(person.id, controller.signal);
@@ -191,6 +200,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
       }
       try {
         await afterPersonSecurityChange(client, person.id);
+        onSecurityChanged?.(person.id);
       } catch {
         if (current(controller, generation)) {
           setReadAccepted(false);
@@ -248,6 +258,7 @@ export function PersonSecurity({ person }: { person: AccessUser }) {
         }
       }
     } finally {
+      endOwnAction?.();
       if (current(controller, generation)) {
         operation.current = null;
         setPending(false);

@@ -92,11 +92,8 @@ export const userSummaryOptions = (inactiveDays = INACTIVE_DAYS_DEFAULT) =>
       getAccessUserSummary({ signal, inactive_days: inactiveDays }),
   });
 
-/** Observation writes do not emit a User ORM invalidation. Never refresh the
- * person-security query here: its accepted read calls this follow-up. The
- * person's recorded status also shows in any cached list read that holds
- * their row (the open sheet reads them by id), so those are read again. */
-export function afterAccessMfaObservation(client: QueryClient, userId: string) {
+/** Invalidate cached list queries that currently contain `userId`. */
+export function invalidateUserRows(client: QueryClient, userId: string) {
   const lists = ["access", "users", "list"] as const;
   const holding = new Set(
     client
@@ -109,16 +106,24 @@ export function afterAccessMfaObservation(client: QueryClient, userId: string) {
         return page?.items.some((item) => item.id === userId) ?? false;
       }),
   );
+  return client.invalidateQueries({
+    queryKey: lists,
+    predicate: (query) => holding.has(query),
+  });
+}
+
+/** Observation writes do not emit a User ORM invalidation. Never refresh the
+ * person-security query here: its accepted read calls this follow-up. The
+ * person's recorded status also shows in any cached list read that holds
+ * their row (the open sheet reads them by id), so those are read again. */
+export function afterAccessMfaObservation(client: QueryClient, userId: string) {
   return Promise.all([
     invalidateAll(client, [
       accessKeys.directory(),
       accessKeys.userSummary(),
       accessKeys.ownMfa(),
     ]),
-    client.invalidateQueries({
-      queryKey: lists,
-      predicate: (query) => holding.has(query),
-    }),
+    invalidateUserRows(client, userId),
   ]).then(() => undefined);
 }
 

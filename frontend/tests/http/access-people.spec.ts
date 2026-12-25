@@ -1,5 +1,6 @@
 import { personColorIndex } from "../../src/lib/person-color";
 import {
+  defaultOrganization,
   expect,
   expectNoHorizontalScroll,
   heldResponse,
@@ -22,6 +23,11 @@ import {
   openAdvanced,
   person,
 } from "./helpers/access-api";
+import {
+  expectOpenEventStream,
+  installOpenViewEventSource,
+  sendOpenViewEvent,
+} from "./helpers/openview-event-source";
 import { openedSheet } from "./helpers/settled";
 
 // The People tab against the mocked Access API (see helpers/access-api.ts).
@@ -798,6 +804,1385 @@ for (const width of [1440, 390])
     await expectNoHorizontalScroll(page);
   });
 
+test("a live users update with two pages loaded runs one page-1 fetch, keeps rows still, and clears all rows on 403", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page, { autoResync: true });
+  const api = await mockAccessApi(page);
+  api.on("GET", "/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    }),
+  );
+  api.users.clear();
+  addPeople(api, 120, 700);
+  const firstId = fixtureId(700);
+
+  await page.goto("/access?view=people");
+  await expectOpenEventStream(page);
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+
+  const focusedRow = table.getByRole("button", {
+    name: "Manage Later 050",
+    exact: true,
+  });
+  await focusedRow.focus();
+  const scrollBefore = await scroller.evaluate((el) => el.scrollTop);
+  const readsBefore = api.listReads.length;
+
+  api.users.set(firstId, {
+    ...api.users.get(firstId)!,
+    display_name: "Aaa Updated First Person",
+  });
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  await expect.poll(() => api.listReads.length).toBe(readsBefore + 1);
+  expect(api.listReads.at(-1)?.get("offset")).toBe("0");
+  expect(api.listReads.at(-1)?.get("limit")).toBe("50");
+
+  const notice = page
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(notice).toBeVisible();
+  await expect(
+    notice.getByRole("button", { name: "Refresh", exact: true }),
+  ).toBeVisible();
+  // Rows, scroll position and focus stay completely still until Refresh.
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+  await expect(table).not.toContainText("Aaa Updated First Person");
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrollBefore);
+  await expect(focusedRow).toBeFocused();
+
+  // Open a sheet draft and verify another live update preserves it.
+  await focusedRow.click();
+  const sheet = await openedSheet(panel(page, "Later 050"));
+  const jobTitle = sheet.getByLabel("Job title", { exact: true });
+  await jobTitle.fill("Unsaved draft title");
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  await expect(jobTitle).toHaveValue("Unsaved draft title");
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await page
+    .getByRole("alertdialog", { name: "Discard unsaved changes?" })
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
+  await expect(sheet).toBeHidden();
+
+  await notice.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await expect(table).toContainText("Aaa Updated First Person");
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(
+    page.getByRole("searchbox", { name: "Search people", exact: true }),
+  ).toBeFocused();
+
+  // Load 2 pages again, then answer 403 to the live page-1 check: all rows go.
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+  api.on("GET", "/api/users", (route) =>
+    route.fulfill({ status: 403, json: { detail: "Forbidden" } }),
+  );
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  await expect(table).toHaveCount(0);
+  await expect(
+    page.getByText("Only administrators can see people", { exact: true }),
+  ).toBeVisible();
+});
+
+test("a live users update at the top of page 1 refreshes silently without showing the notice", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page, { autoResync: true });
+  const api = await mockAccessApi(page);
+  api.on("GET", "/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    }),
+  );
+  api.users.clear();
+  addPeople(api, 60, 700);
+  const firstId = fixtureId(700);
+
+  await page.goto("/access?view=people");
+  await expectOpenEventStream(page);
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const readsBefore = api.listReads.length;
+
+  api.users.set(firstId, {
+    ...api.users.get(firstId)!,
+    display_name: "Aaa Silent Updated Person",
+  });
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  await expect.poll(() => api.listReads.length).toBe(readsBefore + 1);
+  await expect(table).toContainText("Aaa Silent Updated Person");
+  await expect(
+    page.getByRole("status").filter({ hasText: "New updates available" }),
+  ).toHaveCount(0);
+});
+
+for (const order of ["before", "after"] as const) {
+  test(`own edit, disable, two-step reset, and delete on page 3 keep pages loaded and keep the updates notice when the event arrives ${order} the answer`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installOpenViewEventSource(page, { autoResync: true });
+    const api = await mockAccessApi(page);
+    api.on("GET", "/api/auth/session", (route) =>
+      route.fulfill({
+        json: {
+          authenticated: true,
+          user_id: ids.rosa,
+          organization_id: defaultOrganization.org_id,
+          default_organization_blocked: null,
+          setup_required: false,
+        },
+      }),
+    );
+    let mfaResetDone = false;
+    api.on("GET", "/api/auth/mfa", (route) =>
+      route.fulfill({
+        json: {
+          user_id: ids.rosa,
+          assurance_level: "aal2",
+          required: false,
+          policy_required: false,
+          required_since: null,
+          enrollment_deadline: null,
+          factors: [],
+        },
+      }),
+    );
+    api.users.clear();
+    addPeople(api, 150, 700);
+    const targetId = fixtureId(700 + 119);
+    const nextId = fixtureId(700 + 120);
+    const targetSessions = [
+      {
+        id: fixtureId(1600),
+        created_at: created,
+        refreshed_at: created,
+        expires_at: "2026-11-01T00:00:00Z",
+        user_agent: "Work laptop",
+        ip_address: "198.51.100.42",
+        current: false,
+      },
+      {
+        id: fixtureId(1601),
+        created_at: created,
+        refreshed_at: created,
+        expires_at: "2026-11-01T00:00:00Z",
+        user_agent: "Phone browser",
+        ip_address: "198.51.100.43",
+        current: false,
+      },
+    ];
+    api.monitoring.set(targetId, {
+      active_session_count: 2,
+      mfa_verified_totp: true,
+      mfa_observed_at: created,
+      last_sign_in_at: created,
+      last_active_at: created,
+    });
+    api.on("GET", `/api/users/${targetId}/sessions`, (route) =>
+      route.fulfill({
+        json: {
+          items: targetSessions,
+          pagination: {
+            limit: 10,
+            offset: 0,
+            count: targetSessions.length,
+            total: targetSessions.length,
+            has_more: false,
+            total_is_capped: false,
+          },
+        },
+      }),
+    );
+    api.on(
+      "DELETE",
+      `/api/users/${targetId}/sessions/${fixtureId(1600)}`,
+      async (route) => {
+        targetSessions.splice(0, 1);
+        const current = api.monitoring.get(targetId)!;
+        api.monitoring.set(targetId, {
+          ...current,
+          active_session_count: targetSessions.length,
+        });
+        if (order === "before") {
+          await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+        }
+        await route.fulfill({ status: 204, body: "" });
+        if (order === "after") {
+          await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+        }
+      },
+    );
+    api.on("GET", `/api/users/${targetId}/security`, (route) =>
+      route.fulfill({
+        json: {
+          user_id: targetId,
+          target_eligible: true,
+          smtp_configured: true,
+          verified_factor_count: mfaResetDone ? 0 : 1,
+        },
+      }),
+    );
+    api.on("POST", `/api/users/${targetId}/mfa/reset`, async (route) => {
+      mfaResetDone = true;
+      api.monitoring.set(targetId, {
+        active_session_count: 0,
+        mfa_verified_totp: false,
+        mfa_observed_at: "2026-10-02T00:00:00Z",
+        last_sign_in_at: created,
+        last_active_at: created,
+      });
+      if (order === "before") {
+        await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+      }
+      await route.fulfill({
+        json: {
+          operation_id: fixtureId(1900),
+          user_id: targetId,
+          factors_cleared: true,
+          local_revocation: "committed",
+          revoked_sessions: 1,
+        },
+      });
+      if (order === "after") {
+        await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+      }
+    });
+    api.on("PATCH", `/api/users/${targetId}`, async (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      const updated = { ...api.users.get(targetId)!, ...body };
+      api.users.set(targetId, updated);
+      if (order === "before") {
+        await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+      }
+      await route.fulfill({ json: updated });
+      if (order === "after") {
+        await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+      }
+    });
+    api.on("DELETE", `/api/users/${targetId}`, async (route) => {
+      const current = api.users.get(targetId)!;
+      api.users.set(targetId, {
+        ...current,
+        status: "disabled",
+        is_deleted: true,
+        deleted_at: created,
+      });
+      if (order === "before") {
+        await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+      }
+      await route.fulfill({ status: 204, body: "" });
+      if (order === "after") {
+        await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+      }
+    });
+
+    await page.goto("/access?view=people");
+    await expectOpenEventStream(page);
+    const table = page.getByRole("table", { name: "People", exact: true });
+    await expect(table.locator("tbody tr")).toHaveCount(50);
+    const scroller = page
+      .locator('[data-slot="table-container"]')
+      .filter({ visible: true });
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(
+      page.getByRole("button", { name: "Manage Later 094", exact: true }),
+    ).toBeAttached();
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(table).toHaveAttribute("aria-rowcount", "151");
+    await scroller.evaluate((el) => {
+      el.scrollTop = Math.round(el.scrollHeight * 0.8);
+    });
+    const targetButton = table.getByRole("button", {
+      name: "Manage Later 119",
+      exact: true,
+    });
+    await expect(targetButton).toBeVisible();
+
+    // 1. Edit on page 3 (with a prior foreign hold to confirm release).
+    await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+    const notice = page
+      .getByRole("status")
+      .filter({ hasText: "New updates available" });
+    await expect(notice).toBeVisible();
+    const sheetDialog = page.getByRole("dialog", {
+      name: "Later 119",
+      exact: true,
+    });
+    await targetButton.click();
+    const sheet = await openedSheet(sheetDialog);
+    await sheet.getByLabel("Job title", { exact: true }).fill("Page 3 Lead");
+    await sheet
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click();
+    await expect(
+      sheet.getByRole("button", { name: "Save changes" }),
+    ).toHaveCount(0);
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(targetButton).toBeFocused();
+    await expect(notice).toBeVisible();
+    await expect(table).toHaveAttribute("aria-rowcount", "151");
+
+    // 2. Ending a session on page 3 keeps pages 2-3 loaded and updates Recorded activity.
+    await targetButton.click();
+    await openedSheet(sheetDialog);
+    await sheet.getByRole("tab", { name: "Sessions", exact: true }).click();
+    await sheet.getByRole("button", { name: /^Sign out Work laptop/ }).click();
+    await page
+      .getByRole("alertdialog", { name: "Sign out session?" })
+      .getByRole("button", { name: "Sign out session", exact: true })
+      .click();
+    await expect(
+      sheet.getByRole("button", { name: /^Sign out Work laptop/ }),
+    ).toHaveCount(0);
+    await sheet.getByRole("tab", { name: "Details", exact: true }).click();
+    await expectRecordedFact(page, "Later 119", "Active sessions", "1");
+    await expect(notice).toBeVisible();
+    const tableDom = page.locator('table[aria-label="People"]');
+    await expect(tableDom).toHaveAttribute("aria-rowcount", "151");
+
+    // 3. Opening Security tab and resetting two-step keeps pages 2-3 loaded.
+    await sheet.getByRole("tab", { name: "Security", exact: true }).click();
+    await openAdvanced(sheet);
+    await expect(
+      sheet.getByRole("button", {
+        name: "Reset two-step verification",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await sheet
+      .getByRole("button", {
+        name: "Reset two-step verification",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("alertdialog", { name: "Reset two-step verification?" })
+      .getByRole("button", {
+        name: "Reset two-step verification",
+        exact: true,
+      })
+      .click();
+    await expect(
+      sheet.getByRole("status").filter({ hasText: /reset/i }),
+    ).toBeVisible();
+    await sheet.getByRole("tab", { name: "Details", exact: true }).click();
+    await expectRecordedFact(page, "Later 119", "Active sessions", "0");
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(notice).toBeVisible();
+    await expect(table).toHaveAttribute("aria-rowcount", "151");
+
+    // 4. Disable on page 3.
+    await targetButton.click();
+    await openedSheet(sheetDialog);
+    await openAdvanced(sheet);
+    await sheet.getByRole("button", { name: "Disable", exact: true }).click();
+    await page
+      .getByRole("alertdialog", { name: "Disable account?" })
+      .getByRole("button", { name: "Disable account", exact: true })
+      .click();
+    await expect(sheet.getByRole("button", { name: "Enable" })).toBeVisible();
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(
+      table.getByRole("row").filter({ hasText: "Later 119" }),
+    ).toContainText("Disabled");
+    await expect(notice).toBeVisible();
+
+    // 5. Delete on page 3 removes the row and moves focus to the next row.
+    await targetButton.click();
+    await openedSheet(sheetDialog);
+    await openAdvanced(sheet);
+    await sheet.getByRole("button", { name: "Delete", exact: true }).click();
+    await page
+      .getByRole("alertdialog", { name: "Delete account?" })
+      .getByRole("button", { name: "Delete account", exact: true })
+      .click();
+    await expect(sheet).toBeHidden();
+    await expect(
+      table.getByRole("button", { name: "Manage Later 120", exact: true }),
+    ).toBeFocused();
+    await expect(table).toHaveAttribute("aria-rowcount", "150");
+    await expect(notice).toBeVisible();
+    expect(nextId).toBe(fixtureId(700 + 120));
+  });
+}
+
+for (const order of ["before", "after"] as const) {
+  test(`an own edit far down the list shows no updates notice when its event arrives ${order} the answer`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installOpenViewEventSource(page, { autoResync: true });
+    const api = await mockAccessApi(page);
+    api.on("GET", "/api/auth/session", (route) =>
+      route.fulfill({
+        json: {
+          authenticated: true,
+          user_id: ids.rosa,
+          organization_id: defaultOrganization.org_id,
+          default_organization_blocked: null,
+          setup_required: false,
+        },
+      }),
+    );
+    api.users.clear();
+    addPeople(api, 90, 700);
+    const targetId = fixtureId(700 + 80);
+    let firstPageReads = 0;
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (
+        url.pathname === "/api/users" &&
+        url.searchParams.get("offset") === "0"
+      )
+        firstPageReads += 1;
+    });
+    api.on("PATCH", `/api/users/${targetId}`, async (route) => {
+      const updated = {
+        ...api.users.get(targetId)!,
+        ...(route.request().postDataJSON() as Record<string, unknown>),
+      };
+      api.users.set(targetId, updated);
+      if (order === "before")
+        await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+      await route.fulfill({ json: updated });
+      if (order === "after")
+        await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+    });
+
+    await page.goto("/access?view=people");
+    await expectOpenEventStream(page);
+    const table = page.getByRole("table", { name: "People", exact: true });
+    await expect(table.locator("tbody tr")).toHaveCount(50);
+    await page
+      .locator('[data-slot="table-container"]')
+      .filter({ visible: true })
+      .evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+    await expect(table.locator("tbody tr")).toHaveCount(90);
+    const target = table.getByRole("button", {
+      name: "Manage Later 080",
+      exact: true,
+    });
+    await target.click();
+    const sheet = await openedSheet(
+      page.getByRole("dialog", { name: "Later 080", exact: true }),
+    );
+    await sheet.getByLabel("Job title", { exact: true }).fill("Lead");
+    await sheet
+      .getByRole("button", { name: "Save changes", exact: true })
+      .click();
+    await expect(
+      sheet.getByRole("button", { name: "Save changes" }),
+    ).toHaveCount(0);
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(target).toBeFocused();
+    const notice = page
+      .getByRole("status")
+      .filter({ hasText: "New updates available" });
+    await expect(notice).toHaveCount(0);
+    await expect(table.locator("tbody tr")).toHaveCount(90);
+
+    // The next event belongs to somebody else and must be announced.
+    const before = firstPageReads;
+    await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+    await expect(notice).toBeVisible();
+    expect(firstPageReads).toBeGreaterThan(before);
+  });
+}
+
+for (const order of ["before", "after"] as const) {
+  test(`invite from page 3 refreshes from top without notice when the event arrives ${order} the answer`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installOpenViewEventSource(page, { autoResync: true });
+    const api = await mockAccessApi(page);
+    api.on("GET", "/api/auth/session", (route) =>
+      route.fulfill({
+        json: {
+          authenticated: true,
+          user_id: ids.rosa,
+          organization_id: defaultOrganization.org_id,
+          default_organization_blocked: null,
+          setup_required: false,
+        },
+      }),
+    );
+    api.users.clear();
+    addPeople(api, 120, 700);
+    api.on("POST", "/api/auth/invitations", async (route) => {
+      const input = route.request().postDataJSON() as {
+        email: string;
+        username: string;
+        display_name?: string;
+        role?: "admin" | "member" | "guest";
+      };
+      const invited = person({
+        id: "00000000-0000-4000-8000-000000000199",
+        username: input.username,
+        display_name: input.display_name ?? null,
+        email: input.email,
+        role: input.role ?? "member",
+        status: "pending",
+      });
+      api.users.set(invited.id, invited);
+      if (order === "before") {
+        await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+      }
+      await route.fulfill({
+        status: 201,
+        json: { user: invited, delivery: "email" },
+      });
+      if (order === "after") {
+        await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+      }
+    });
+    await page.goto("/access?view=people");
+    await expectOpenEventStream(page);
+    await expect(
+      page
+        .getByRole("table", { name: "People", exact: true })
+        .locator("tbody tr"),
+    ).toHaveCount(50);
+    const scroller = page
+      .locator('[data-slot="table-container"]')
+      .filter({ visible: true });
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(
+      page.getByRole("button", { name: "Manage Later 094", exact: true }),
+    ).toBeAttached();
+    await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+    const notice = page
+      .getByRole("status")
+      .filter({ hasText: "New updates available" });
+    await expect(notice).toBeVisible();
+
+    await page
+      .getByRole("button", { name: "Invite person", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Invite a person" });
+    await dialog.getByLabel("Email").fill("aaa.new@example.com");
+    await dialog.getByLabel("Name", { exact: true }).fill("Aaa New Person");
+    await dialog.getByRole("button", { name: "Send invitation" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(notice).toHaveCount(0);
+    await expect(
+      page.getByRole("table", { name: "People", exact: true }),
+    ).toContainText("Aaa New Person");
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  });
+}
+
+test("a change made before the live stream connects is seen once connected", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page, { autoResync: true });
+  let releaseStream!: () => void;
+  const streamReady = new Promise<void>((resolve) => {
+    releaseStream = resolve;
+  });
+  let streamRequested!: () => void;
+  const streamStarted = new Promise<void>((resolve) => {
+    streamRequested = resolve;
+  });
+  await page.exposeFunction("__releaseStreamHook", () => {
+    streamRequested();
+    return streamReady;
+  });
+  await page.addInitScript(() => {
+    Reflect.set(window, "__onWorkspaceStreamRequest", () =>
+      Reflect.get(window, "__releaseStreamHook")(),
+    );
+  });
+  const api = await mockAccessApi(page);
+  api.on("GET", "/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    }),
+  );
+  api.users.clear();
+  addPeople(api, 60, 700);
+  const firstId = fixtureId(700);
+
+  await page.goto("/access?view=people");
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await streamStarted;
+
+  // Update the server before the stream connects.
+  api.users.set(firstId, {
+    ...api.users.get(firstId)!,
+    display_name: "Aaa Before Connect Person",
+  });
+  releaseStream();
+  await expectOpenEventStream(page);
+  await expect(table).toContainText("Aaa Before Connect Person");
+});
+
+test("live update during an in-flight check runs one trailing read, handles memberships, and shows notice on failed check or refresh", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page, { autoResync: true });
+  const api = await mockAccessApi(page);
+  api.on("GET", "/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    }),
+  );
+  api.users.clear();
+  addPeople(api, 120, 700);
+  const holdCheck = heldResponse();
+  let holdOnce = false;
+  let failCheck = false;
+  api.on("GET", "/api/users", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("offset") === "0" && holdOnce) {
+      holdOnce = false;
+      holdCheck.enter();
+      await holdCheck.released;
+    }
+    if (failCheck && query.get("offset") === "0") {
+      return route.fulfill({
+        status: 503,
+        headers: answeredHeaders,
+        json: { detail: "Unavailable" },
+      });
+    }
+    return "next" as const;
+  });
+
+  await page.goto("/access?view=people");
+  await expectOpenEventStream(page);
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+
+  // Failed live check shows the notice even before any prior notice exists.
+  const readsBeforeFailedCheck = api.listReads.length;
+  failCheck = true;
+  await sendOpenViewEvent(page, "invalidate", { entity: "memberships" });
+  await expect
+    .poll(() => api.listReads.length)
+    .toBe(readsBeforeFailedCheck + 1);
+  const notice = page
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(notice).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+
+  // Failed Refresh keeps old rows and keeps the notice visible.
+  const readsBeforeFailedRefresh = api.listReads.length;
+  await notice.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect
+    .poll(() => api.listReads.length)
+    .toBe(readsBeforeFailedRefresh + 1);
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+  await expect(notice).toBeVisible();
+
+  // Event during an in-flight check runs one trailing read.
+  failCheck = false;
+  const readsBeforeTrailing = api.listReads.length;
+  holdOnce = true;
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  await holdCheck.entered;
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  holdCheck.release();
+  await expect.poll(() => api.listReads.length).toBe(readsBeforeTrailing + 2);
+  await expect(notice).toBeVisible();
+});
+
+test("late continuation response arriving after live 403 access loss restores nothing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page, { autoResync: true });
+  const api = await mockAccessApi(page);
+  api.on("GET", "/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    }),
+  );
+  api.users.clear();
+  addPeople(api, 120, 700);
+  const holdPage2 = heldResponse();
+  let page2Done!: () => void;
+  const lateDone = new Promise<void>((resolve) => {
+    page2Done = resolve;
+  });
+  let deny = false;
+  api.on("GET", "/api/users", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("offset") === "45") {
+      holdPage2.enter();
+      await holdPage2.released;
+      await route
+        .fulfill({
+          json: {
+            items: [
+              {
+                ...person({
+                  id: fixtureId(9992),
+                  username: "late_secret",
+                  display_name: "Late Secret Person",
+                }),
+                avatar_url: null,
+                active_session_count: 0,
+                mfa_verified_totp: null,
+                mfa_observed_at: null,
+                last_sign_in_at: null,
+                last_active_at: null,
+              },
+            ],
+            pagination: {
+              limit: 50,
+              offset: 45,
+              count: 1,
+              total: 120,
+              has_more: false,
+              total_is_capped: false,
+            },
+          },
+        })
+        .catch(() => {});
+      page2Done();
+      return;
+    }
+    if (deny) return route.fulfill({ status: 403, json: { detail: "Denied" } });
+    return "next" as const;
+  });
+
+  await page.goto("/access?view=people");
+  await expectOpenEventStream(page);
+  await expect(
+    page
+      .getByRole("table", { name: "People", exact: true })
+      .locator("tbody tr"),
+  ).toHaveCount(50);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await holdPage2.entered;
+  deny = true;
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  await expect(
+    page.getByText("Only administrators can see people", { exact: true }),
+  ).toBeVisible();
+  holdPage2.release();
+  await lateDone;
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => resolve(null))),
+  );
+  await expect(
+    page.getByRole("table", { name: "People", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText("Late Secret Person")).toHaveCount(0);
+});
+
+test("a refusal on a fact re-read clears loaded pages and recovers when a new page 1 succeeds", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await mockAccessApi(page);
+  api.users.clear();
+  addPeople(api, 120, 700);
+  const targetId = fixtureId(700 + 1);
+  const sessionId = fixtureId(1650);
+  api.monitoring.set(targetId, {
+    active_session_count: 1,
+    mfa_verified_totp: false,
+    mfa_observed_at: null,
+    last_sign_in_at: created,
+    last_active_at: created,
+  });
+  api.on("GET", `/api/users/${targetId}/sessions`, (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: sessionId,
+            created_at: created,
+            refreshed_at: created,
+            expires_at: "2026-11-01T00:00:00Z",
+            user_agent: "Work laptop",
+            ip_address: "198.51.100.42",
+            current: false,
+          },
+        ],
+        pagination: {
+          limit: 10,
+          offset: 0,
+          count: 1,
+          total: 1,
+          has_more: false,
+          total_is_capped: false,
+        },
+      },
+    }),
+  );
+  api.on("DELETE", `/api/users/${targetId}/sessions/${sessionId}`, (route) =>
+    route.fulfill({ status: 204, body: "" }),
+  );
+  let denyReads = false;
+  let holdReturn = false;
+  const returnHold = heldResponse();
+  api.on("GET", "/api/users", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (denyReads) {
+      return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+    }
+    if (holdReturn && query.get("offset") === "0") {
+      holdReturn = false;
+      returnHold.enter();
+      await returnHold.released;
+    }
+    return "next" as const;
+  });
+
+  await page.goto("/access?view=people");
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+
+  await table.getByRole("button", { name: "Manage Later 001" }).click();
+  const sheet = await openedSheet(panel(page, "Later 001"));
+  await sheet.getByRole("tab", { name: "Sessions", exact: true }).click();
+  denyReads = true;
+  await sheet.getByRole("button", { name: /^Sign out Work laptop/ }).click();
+  await page
+    .getByRole("alertdialog", { name: "Sign out session?" })
+    .getByRole("button", { name: "Sign out session", exact: true })
+    .click();
+
+  await expect(
+    page.getByText("Only administrators can see people", { exact: true }),
+  ).toBeVisible();
+  await expect(table).toHaveCount(0);
+
+  // Access returns without a reload: old page 2 must not reappear while loading.
+  denyReads = false;
+  holdReturn = true;
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "Groups", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Groups" }),
+  ).toBeVisible();
+  await nav.getByRole("link", { name: "People", exact: true }).click();
+  await returnHold.entered;
+  await expect(table.locator("tbody tr")).toHaveCount(0);
+  await expect(page.getByText("Later 094")).toHaveCount(0);
+  returnHold.release();
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+});
+
+test("a failed own edit does not swallow a foreign users event that arrived during the save", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page, { autoResync: true });
+  const api = await mockAccessApi(page);
+  api.on("GET", "/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    }),
+  );
+  api.users.clear();
+  addPeople(api, 120, 700);
+  const targetId = fixtureId(700 + 1);
+  const patchHold = heldResponse();
+  api.on("PATCH", `/api/users/${targetId}`, async (route) => {
+    patchHold.enter();
+    await patchHold.released;
+    return route.fulfill({
+      status: 500,
+      headers: answeredHeaders,
+      json: { detail: "Server error" },
+    });
+  });
+
+  await page.goto("/access?view=people");
+  await expectOpenEventStream(page);
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+
+  await table.getByRole("button", { name: "Manage Later 001" }).click();
+  const sheet = await openedSheet(panel(page, "Later 001"));
+  await sheet.getByLabel("Job title", { exact: true }).fill("Attempted Title");
+  const page1Reads = () =>
+    api.listReads.filter(
+      (query) =>
+        query.get("offset") === "0" &&
+        query.get("limit") === "50" &&
+        !query.get("ids"),
+    ).length;
+  const page1ReadsBefore = page1Reads();
+  await sheet
+    .getByRole("button", { name: "Save changes", exact: true })
+    .click();
+  await patchHold.entered;
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  patchHold.release();
+
+  await expect(
+    page.getByRole("status").filter({ hasText: "New updates available" }),
+  ).toBeVisible();
+  expect(page1Reads()).toBeGreaterThan(page1ReadsBefore);
+});
+
+test("ending a session does not suppress a foreign users event right afterward", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page, { autoResync: true });
+  const api = await mockAccessApi(page);
+  api.on("GET", "/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    }),
+  );
+  api.users.clear();
+  addPeople(api, 120, 700);
+  const targetId = fixtureId(700 + 1);
+  const sessionId = fixtureId(1660);
+  const sessions = [
+    {
+      id: sessionId,
+      created_at: created,
+      refreshed_at: created,
+      expires_at: "2026-11-01T00:00:00Z",
+      user_agent: "Work laptop",
+      ip_address: "198.51.100.42",
+      current: false,
+    },
+  ];
+  api.monitoring.set(targetId, {
+    active_session_count: 1,
+    mfa_verified_totp: false,
+    mfa_observed_at: null,
+    last_sign_in_at: created,
+    last_active_at: created,
+  });
+  api.on("GET", `/api/users/${targetId}/sessions`, (route) =>
+    route.fulfill({
+      json: {
+        items: sessions,
+        pagination: {
+          limit: 10,
+          offset: 0,
+          count: sessions.length,
+          total: sessions.length,
+          has_more: false,
+          total_is_capped: false,
+        },
+      },
+    }),
+  );
+  api.on("DELETE", `/api/users/${targetId}/sessions/${sessionId}`, (route) => {
+    sessions.length = 0;
+    api.monitoring.set(targetId, {
+      ...api.monitoring.get(targetId)!,
+      active_session_count: 0,
+    });
+    return route.fulfill({ status: 204, body: "" });
+  });
+
+  await page.goto("/access?view=people");
+  await expectOpenEventStream(page);
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+
+  await table.getByRole("button", { name: "Manage Later 001" }).click();
+  const sheet = await openedSheet(panel(page, "Later 001"));
+  await sheet.getByRole("tab", { name: "Sessions", exact: true }).click();
+  await sheet.getByRole("button", { name: /^Sign out Work laptop/ }).click();
+  await page
+    .getByRole("alertdialog", { name: "Sign out session?" })
+    .getByRole("button", { name: "Sign out session", exact: true })
+    .click();
+  await expect(
+    sheet.getByRole("button", { name: /^Sign out Work laptop/ }),
+  ).toHaveCount(0);
+  await sheet.getByRole("tab", { name: "Details", exact: true }).click();
+  await expectRecordedFact(page, "Later 001", "Active sessions", "0");
+
+  // Immediately after the fact read (well under 2s), a foreign event must run.
+  const readsBefore = api.listReads.length;
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  await expect.poll(() => api.listReads.length).toBe(readsBefore + 1);
+  await expect(
+    page.getByRole("status").filter({ hasText: "New updates available" }),
+  ).toBeVisible();
+});
+
+test("two users events during an own edit run one trailing check", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page, { autoResync: true });
+  const api = await mockAccessApi(page);
+  api.on("GET", "/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    }),
+  );
+  api.users.clear();
+  addPeople(api, 120, 700);
+  const targetId = fixtureId(700 + 1);
+  const patchHold = heldResponse();
+  api.on("PATCH", `/api/users/${targetId}`, async (route) => {
+    patchHold.enter();
+    await patchHold.released;
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    const updated = { ...api.users.get(targetId)!, ...body };
+    api.users.set(targetId, updated);
+    return route.fulfill({ json: updated });
+  });
+
+  await page.goto("/access?view=people");
+  await expectOpenEventStream(page);
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+
+  await table.getByRole("button", { name: "Manage Later 001" }).click();
+  const sheet = await openedSheet(panel(page, "Later 001"));
+  await sheet.getByLabel("Job title", { exact: true }).fill("Updated Lead");
+  const page1Reads = () =>
+    api.listReads.filter(
+      (query) =>
+        query.get("offset") === "0" &&
+        query.get("limit") === "50" &&
+        !query.get("ids"),
+    ).length;
+  const page1ReadsBefore = page1Reads();
+  await sheet
+    .getByRole("button", { name: "Save changes", exact: true })
+    .click();
+  await patchHold.entered;
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  patchHold.release();
+
+  await expect(sheet.getByRole("button", { name: "Save changes" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole("status").filter({ hasText: "New updates available" }),
+  ).toBeVisible();
+  // One trailing live check runs (plus the post-save directory invalidation at most once).
+  expect(page1Reads() - page1ReadsBefore).toBeGreaterThanOrEqual(1);
+  expect(page1Reads() - page1ReadsBefore).toBeLessThanOrEqual(2);
+});
+
+test("page 2 finishing during a silent check shows New updates available, and finishing after merges into fresh page 1", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page, { autoResync: true });
+  const api = await mockAccessApi(page);
+  api.on("GET", "/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    }),
+  );
+  api.users.clear();
+  addPeople(api, 120, 700);
+  const holdSilent = heldResponse();
+  let holdSilentArmed = false;
+  const holdPage2 = heldResponse();
+  let holdPage2Armed = false;
+  api.on("GET", "/api/users", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("offset") === "0" && holdSilentArmed) {
+      holdSilentArmed = false;
+      holdSilent.enter();
+      await holdSilent.released;
+    }
+    if (query.get("offset") === "45" && holdPage2Armed) {
+      holdPage2Armed = false;
+      holdPage2.enter();
+      await holdPage2.released;
+    }
+    return "next" as const;
+  });
+
+  // Scenario A: page 2 finishes while a silent top-of-page-1 check is in flight.
+  await page.goto("/access?view=people");
+  await expectOpenEventStream(page);
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+
+  holdSilentArmed = true;
+  holdPage2Armed = true;
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  await holdSilent.entered;
+  const scrollerA = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scrollerA.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await holdPage2.entered;
+  holdPage2.release();
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+  holdSilent.release();
+  await expect(
+    page.getByRole("status").filter({ hasText: "New updates available" }),
+  ).toBeVisible();
+
+  // Scenario B: silent check finishes while page 2 is in flight -> page 2 merges into fresh page 1.
+  const holdPage2B = heldResponse();
+  let holdPage2BArmed = true;
+  api.on("GET", "/api/users", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("offset") === "45" && holdPage2BArmed) {
+      holdPage2BArmed = false;
+      holdPage2B.enter();
+      await holdPage2B.released;
+    }
+    return "next" as const;
+  });
+  await page.goto("/access?view=people");
+  await expectOpenEventStream(page);
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scrollerB = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scrollerB.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await holdPage2B.entered;
+  // Scroll back to the top so the live check is a silent page-1 refresh.
+  await scrollerB.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  api.users.set(fixtureId(700), {
+    ...api.users.get(fixtureId(700))!,
+    display_name: "Aaa Silent Newer",
+  });
+  await sendOpenViewEvent(page, "invalidate", { entity: "users" });
+  await expect(table).toContainText("Aaa Silent Newer");
+  holdPage2B.release();
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+  await expect(table).toContainText("Aaa Silent Newer");
+});
+
+test("a fact re-read that finishes after changing filters does not patch the new filter list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await mockAccessApi(page);
+  api.users.clear();
+  addPeople(api, 60, 700);
+  const targetId = fixtureId(700 + 1);
+  const sessionId = fixtureId(1670);
+  api.monitoring.set(targetId, {
+    active_session_count: 1,
+    mfa_verified_totp: false,
+    mfa_observed_at: null,
+    last_sign_in_at: created,
+    last_active_at: created,
+  });
+  api.on("GET", `/api/users/${targetId}/sessions`, (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: sessionId,
+            created_at: created,
+            refreshed_at: created,
+            expires_at: "2026-11-01T00:00:00Z",
+            user_agent: "Work laptop",
+            ip_address: "198.51.100.42",
+            current: false,
+          },
+        ],
+        pagination: {
+          limit: 10,
+          offset: 0,
+          count: 1,
+          total: 1,
+          has_more: false,
+          total_is_capped: false,
+        },
+      },
+    }),
+  );
+  api.on("DELETE", `/api/users/${targetId}/sessions/${sessionId}`, (route) =>
+    route.fulfill({ status: 204, body: "" }),
+  );
+  const holdFact = heldResponse();
+  let holdFactArmed = false;
+  api.on("GET", "/api/users", async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("ids") === targetId && holdFactArmed) {
+      holdFactArmed = false;
+      holdFact.enter();
+      await holdFact.released;
+      return route.fulfill({
+        json: listPage(
+          [
+            {
+              ...api.users.get(targetId)!,
+              display_name: "Stale Fact Row",
+            },
+          ],
+          new URL(route.request().url()),
+        ),
+      });
+    }
+    return "next" as const;
+  });
+
+  await page.goto("/access?view=people");
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await table.getByRole("button", { name: "Manage Later 001" }).click();
+  const sheet = await openedSheet(panel(page, "Later 001"));
+  await sheet.getByRole("tab", { name: "Sessions", exact: true }).click();
+  holdFactArmed = true;
+  await sheet.getByRole("button", { name: /^Sign out Work laptop/ }).click();
+  await page
+    .getByRole("alertdialog", { name: "Sign out session?" })
+    .getByRole("button", { name: "Sign out session", exact: true })
+    .click();
+  await holdFact.entered;
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await page
+    .getByRole("searchbox", { name: "Search people", exact: true })
+    .fill("Later 005");
+  await expect(page.getByText("1 person", { exact: true })).toBeVisible();
+  holdFact.release();
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(table).toContainText("Later 005");
+  await expect(table).not.toContainText("Stale Fact Row");
+});
+
 // These HTTP journeys exercise the adopted list boundary and rendered controls.
 // Eligibility, provider completeness, and persisted observations are backend proofs.
 test("the closed directory requests server pages and searches before paging", async ({
@@ -817,39 +2202,36 @@ test("the closed directory requests server pages and searches before paging", as
   );
   await page.goto("/access?view=people");
   const table = page.getByRole("table", { name: "People", exact: true });
-  await expect(table.getByRole("row")).toHaveCount(11);
-  await expect(
-    page.getByText("Showing 1–10 of 111", { exact: true }),
-  ).toBeVisible();
+  await expect(table.getByRole("row")).toHaveCount(51);
+  await expect(page.getByText("111 people", { exact: true })).toBeVisible();
   expect(
     api.listReads.every(
-      (query) => query.get("limit") === "10" && query.get("offset") === "0",
+      (query) => query.get("limit") === "50" && query.get("offset") === "0",
     ),
   ).toBe(true);
   expect(
     api.listReads.some((query) => query.get("deleted") === "include"),
   ).toBe(false);
   await page
-    .getByRole("navigation", { name: "People pages", exact: true })
-    .getByRole("button", { name: "Go to next page", exact: true })
-    .click();
-  await expect(
-    page.getByText("Showing 11–20 of 111", { exact: true }),
-  ).toBeVisible();
-  await expect.poll(() => api.listReads.at(-1)?.get("offset")).toBe("10");
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true })
+    .evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+  await expect(table.getByRole("row")).toHaveCount(96);
+  await expect.poll(() => api.listReads.at(-1)?.get("offset")).toBe("45");
   await page
     .getByRole("searchbox", { name: "Search people", exact: true })
     .fill("Unique clerk");
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(table.getByRole("row", { name: /Zzz Ben/ })).toBeVisible();
-  await expect(
-    page.getByText("Showing 1–1 of 1", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("1 person", { exact: true })).toBeVisible();
   await expect
     .poll(() => Object.fromEntries(api.listReads.at(-1) ?? []))
-    .toMatchObject({ search: "Unique clerk", offset: "0", limit: "10" });
-  await page.getByLabel("Rows per page", { exact: true }).selectOption("5");
-  await expect.poll(() => api.listReads.at(-1)?.get("limit")).toBe("5");
+    .toMatchObject({ search: "Unique clerk", offset: "0", limit: "50" });
+  await expect(page.getByLabel("Rows per page", { exact: true })).toHaveCount(
+    0,
+  );
 });
 
 test("choosing the status that is already chosen keeps the page", async ({
@@ -858,12 +2240,15 @@ test("choosing the status that is already chosen keeps the page", async ({
   const api = await mockAccessApi(page);
   addPeople(api, 110, 700);
   await page.goto("/access?view=people");
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
   await page
-    .getByRole("navigation", { name: "People pages", exact: true })
-    .getByRole("button", { name: "Go to next page", exact: true })
-    .click();
-  const secondPage = page.getByText(/^Showing 11–20 of/);
-  await expect(secondPage).toBeVisible();
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true })
+    .evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+  await expect(table.locator("tbody tr")).toHaveCount(95);
   await page.getByRole("button", { name: /^Status:/ }).click();
   const all = page
     .getByRole("dialog", { name: "Status filter", exact: true })
@@ -871,8 +2256,8 @@ test("choosing the status that is already chosen keeps the page", async ({
   await expect(all).toBeChecked();
   await all.click();
   await page.keyboard.press("Escape");
-  await expect(secondPage).toBeVisible();
-  expect(api.listReads.at(-1)?.get("offset")).toBe("10");
+  await expect(table.locator("tbody tr")).toHaveCount(95);
+  expect(api.listReads.at(-1)?.get("offset")).toBe("45");
 });
 
 test("combined directory filters and sort aliases reach the server with the matching total", async ({
@@ -902,7 +2287,7 @@ test("combined directory filters and sort aliases reach the server with the matc
         department_id: ids.finance,
         sort_by: field,
         sort_order: order,
-        limit: "10",
+        limit: "50",
         offset: "0",
       });
   }
@@ -1331,38 +2716,36 @@ test("person sessions show sign-in addresses and accepted revocation refreshes t
   );
 });
 
-test("an accepted person edit returns an out-of-range last page to current rows", async ({
+test("an accepted person edit refreshes loaded rows and keeps the open draft", async ({
   page,
 }) => {
   const api = await mockAccessApi(page);
   api.users.clear();
-  addPeople(api, 11, 700);
-  let holdLastPage = false;
+  addPeople(api, 51, 700);
+  let holdSecondPage = false;
   const gate = heldResponse();
   api.on("GET", "/api/users", async (route) => {
     const query = new URL(route.request().url()).searchParams;
     if (
-      holdLastPage &&
+      holdSecondPage &&
       query.get("role") === "member" &&
-      query.get("offset") === "10"
+      query.get("offset") === "45"
     )
       await gate.released;
     return "next" as const;
   });
   await page.goto("/access?view=people&role=member");
-  await expect(
-    page.getByText("Showing 1–10 of 11", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("51 people", { exact: true })).toBeVisible();
   await page
-    .getByRole("navigation", { name: "People pages", exact: true })
-    .getByRole("button", { name: "Go to next page", exact: true })
-    .click();
-  await expect(
-    page.getByText("Showing 11–11 of 11", { exact: true }),
-  ).toBeVisible();
-  await openPerson(page, "Later 010");
-  const sheet = panel(page, "Later 010");
-  holdLastPage = true;
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true })
+    .evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+  await openPerson(page, "Later 050");
+  const sheet = panel(page, "Later 050");
+  holdSecondPage = true;
   await sheet.getByLabel("Role", { exact: true }).selectOption("admin");
   await sheet
     .getByRole("button", { name: "Save changes", exact: true })
@@ -1382,7 +2765,7 @@ test("an accepted person edit returns an out-of-range last page to current rows"
         ?.get("offset"),
     )
     .toBe("0");
-  await expect(page).toHaveURL(/user=00000000-0000-4000-8000-000000000710/);
+  await expect(page).toHaveURL(/user=00000000-0000-4000-8000-000000000750/);
   await expect(sheet.getByLabel("Job title", { exact: true })).toHaveValue(
     "Kept while paging adjusts",
   );
@@ -1391,12 +2774,10 @@ test("an accepted person edit returns an out-of-range last page to current rows"
     .getByRole("alertdialog")
     .getByRole("button", { name: "Discard changes", exact: true })
     .click();
-  await expect(
-    page.getByText("Showing 1–10 of 10", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("50 people", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("table", { name: "People", exact: true }).getByRole("row"),
-  ).toHaveCount(11);
+  ).toHaveCount(51);
 });
 
 for (const failure of [0, 503]) {

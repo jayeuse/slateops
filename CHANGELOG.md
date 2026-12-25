@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Access › People loads more people as you scroll, instead of showing pages of 10. (#229)
 - Files, My sheets and All boards use the same filter row as the other lists, and My sheets shows how many sheets each choice has. (#227)
 - The lists in Manage (Audit, Jobs, Backup history and the request log) show their filters on one row, one click away. (#226)
 - The Sandbox in Whiteboard and Stockroom now looks as calm as in Slate. (#224)
