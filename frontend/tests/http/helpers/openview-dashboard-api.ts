@@ -297,6 +297,8 @@ export async function installDashboardApi(
     /** Modules the viewer cannot read: absent from the catalog, 404 on read. */
     hidden?: string[];
     charts?: ChartWire[];
+    /** How many records the module holds (9 by default). */
+    recordCount?: number;
   } = {},
 ) {
   await installOpenViewEventSource(page);
@@ -522,7 +524,7 @@ export async function installDashboardApi(
     state.recordReads.push(request);
     if (hidden.has(request.module_id))
       return problem(route, 404, "Module not found");
-    const all = Array.from({ length: 9 }, (_, index) =>
+    const all = Array.from({ length: options.recordCount ?? 9 }, (_, index) =>
       wireRecord({
         id: `00000000-0000-4000-8000-${String(index + 801).padStart(12, "0")}`,
         module_id: request.module_id,

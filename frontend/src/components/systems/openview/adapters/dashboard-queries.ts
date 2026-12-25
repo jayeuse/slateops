@@ -10,9 +10,15 @@ import {
   queryOpenViewAggregateSnapshot,
   queryOpenViewAggregateSnapshots,
 } from "./analytics-api";
-import { queryOpenViewRecords } from "./views-api";
+import {
+  queryOpenViewRecords,
+  type OpenViewPage,
+  type OpenViewQueryDefinition,
+  type OpenViewRecord,
+} from "./views-api";
 import { listReadableRelationshipFields } from "./records-api";
 import { ApiContractError, apiContractError } from "@/lib/api";
+import { PANEL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import {
   getOpenViewChart,
   chartMatchesWidget,
@@ -37,6 +43,10 @@ export const dashboardKeys = {
   snapshots: ["openview", "dashboards", "snapshot"] as const,
   dashboardSnapshots: (id: string) =>
     ["openview", "dashboards", "snapshot", id] as const,
+  /** Records widgets: each one's list owns its live refresh. */
+  widgetRecords: ["openview", "dashboards", "widget-records"] as const,
+  dashboardWidgetRecords: (id: string) =>
+    ["openview", "dashboards", "widget-records", id] as const,
 };
 
 /**
@@ -101,6 +111,53 @@ export const dashboardRecordSnapshotOptions = (
       return queryDashboardWidgetData(widget, page, pageSize, signal);
     },
   });
+
+/**
+ * The first page of a records widget, loaded 20 rows at a time. It sits
+ * under the dashboards area (so leaving the page marks it stale) but outside
+ * the snapshot family, because the widget's own list owns its live refresh.
+ */
+export const dashboardWidgetRecordsKey = (
+  dashboardId: string,
+  widget: DraftWidget | undefined,
+  pageSize = PANEL_PAGE_SIZE,
+) =>
+  [
+    ...dashboardKeys.dashboardWidgetRecords(dashboardId),
+    widget?.key ?? "",
+    dashboardSnapshotSignature(widget, 0, pageSize),
+  ] as const;
+
+export const dashboardWidgetRecordsOptions = (
+  dashboardId: string,
+  widget: DraftWidget | undefined,
+  pageSize = PANEL_PAGE_SIZE,
+) =>
+  queryOptions<DashboardWidgetData>({
+    queryKey: [...dashboardWidgetRecordsKey(dashboardId, widget, pageSize)],
+    // Snapshots change through the stream, the saved cadence, or Refresh now.
+    staleTime: Infinity,
+    enabled: Boolean(dashboardId && widget),
+    queryFn: ({ signal }) => {
+      if (!widget) throw new Error("Choose a saved Dashboard widget.");
+      return queryDashboardWidgetData(widget, 0, pageSize, signal);
+    },
+  });
+
+/** One later page of a records widget, 20 rows from `offset`. */
+export function queryDashboardWidgetRecordsPage(input: {
+  moduleId: string;
+  definition: OpenViewQueryDefinition;
+  limit: number;
+  offset: number;
+}): Promise<OpenViewPage<OpenViewRecord>> {
+  return queryOpenViewRecords({
+    moduleId: input.moduleId,
+    definition: input.definition,
+    limit: input.limit,
+    offset: input.offset,
+  });
+}
 
 export const dashboardAggregateSnapshotOptions = (
   dashboardId: string,

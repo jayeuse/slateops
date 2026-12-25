@@ -64,9 +64,15 @@ export function useDepartmentDashboards(
         client.invalidateQueries({ queryKey: key, predicate: matches }),
       );
     };
+    // A records widget's own list answers the same event.
+    const refreshAll = () =>
+      refresh(
+        dashboardKeys.all,
+        (query) => query.queryKey[2] !== dashboardKeys.widgetRecords[2],
+      );
     const flush = () => {
       timer = undefined;
-      if (all) refresh(dashboardKeys.all);
+      if (all) refreshAll();
       else {
         if (metadata) {
           refresh(dashboardKeys.lists);
@@ -90,25 +96,22 @@ export function useDepartmentDashboards(
       all = metadata = everyModule = false;
       modules.clear();
     };
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (event.type === "resync") all = true;
-        else if (event.entity === "dashboards") metadata = true;
-        else if (invalidatesRecords(event.entity)) {
-          if (event.moduleId) modules.add(event.moduleId);
-          else everyModule = true;
-          if (
-            event.entity !== "records" &&
-            event.entity !== "relationships" &&
-            event.entity !== "charts"
-          )
-            metadata = true;
-        } else return;
-        if (timer !== undefined) clearTimeout(timer);
-        timer = setTimeout(flush, 300);
-      },
-      () => refresh(dashboardKeys.all),
-    );
+    const unsubscribe = subscribeWorkspaceInvalidations((event) => {
+      if (event.type === "resync") all = true;
+      else if (event.entity === "dashboards") metadata = true;
+      else if (invalidatesRecords(event.entity)) {
+        if (event.moduleId) modules.add(event.moduleId);
+        else everyModule = true;
+        if (
+          event.entity !== "records" &&
+          event.entity !== "relationships" &&
+          event.entity !== "charts"
+        )
+          metadata = true;
+      } else return;
+      if (timer !== undefined) clearTimeout(timer);
+      timer = setTimeout(flush, 300);
+    }, refreshAll);
     return () => {
       unsubscribe();
       if (timer !== undefined) clearTimeout(timer);

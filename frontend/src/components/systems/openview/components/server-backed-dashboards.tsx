@@ -145,8 +145,11 @@ function useRefreshedAt(dashboardId: string) {
     () =>
       Math.max(
         0,
-        ...cache
-          .findAll({ queryKey: dashboardKeys.dashboardSnapshots(dashboardId) })
+        ...[
+          dashboardKeys.dashboardSnapshots(dashboardId),
+          dashboardKeys.dashboardWidgetRecords(dashboardId),
+        ]
+          .flatMap((queryKey) => cache.findAll({ queryKey }))
           .map((query) => query.state.dataUpdatedAt),
       ),
     () => 0,

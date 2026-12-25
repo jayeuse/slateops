@@ -7,6 +7,7 @@ import {
   definition,
   equipmentBar,
   equipmentNumber,
+  equipmentRecords,
   homeUrl,
   ids,
   installDashboardApi,
@@ -1418,7 +1419,7 @@ test("SI-C6.5: when no exact link can be made, the figure stays plain and the me
   );
 });
 
-test("SI-C6.6: from 768 px group and record rows are 32 px, a record row's name starts with its cell text, and the table pager stays in its card", async ({
+test("SI-C6.6: from 768 px group and record rows are 32 px, a record row's name starts with its cell text, and widget footers stay in their cards", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -1462,12 +1463,315 @@ test("SI-C6.6: from 768 px group and record rows are 32 px, a record row's name 
   await expect(record).toBeVisible();
   expect((await record.boundingBox())?.height).toBe(32);
   const table = await card(page, "Quality checks by Result").boundingBox();
-  const pager = await card(page, "Quality checks by Result")
-    .getByRole("navigation", { name: "Table pages" })
+  await expect(
+    card(page, "Quality checks by Result").getByRole("navigation"),
+  ).toHaveCount(0);
+  await expect(
+    card(page, "Quality checks by Result").getByText("1–2 of 2", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  const footer = await card(page, "Quality checks by Result")
+    .getByText("1–2 of 2", { exact: true })
     .boundingBox();
-  expect((pager?.y ?? 0) + (pager?.height ?? 0)).toBeLessThanOrEqual(
+  expect((footer?.y ?? 0) + (footer?.height ?? 0)).toBeLessThanOrEqual(
     (table?.y ?? 0) + (table?.height ?? 0),
   );
+});
+
+test("N19-AC14: a records widget loads 20 rows, appends on scroll, and pins its total and Open link", async ({
+  page,
+}) => {
+  const api = await installDashboardApi(page, {
+    identity: manager,
+    recordCount: 35,
+    dashboards: [
+      dashboardWire({ widgets: [equipmentRecords(at(0, 3, 4, 2))] }),
+    ],
+  });
+  await page.goto(homeUrl);
+  const widget = card(page, "Equipment");
+  const rows = widget.getByRole("table").locator("tbody tr");
+  await expect(rows).toHaveCount(20);
+  await expect(widget.getByText("35 records", { exact: true })).toBeVisible();
+  const open = widget.getByRole("link", {
+    name: "Open Equipment",
+    exact: true,
+  });
+  await expect(open).toBeVisible();
+  await expect(
+    widget.getByRole("button", { name: /Previous rows|Next rows/ }),
+  ).toHaveCount(0);
+  await expect(
+    widget.getByRole("navigation", { name: "Record pages" }),
+  ).toHaveCount(0);
+  expect(api.recordReads[0]).toMatchObject({ limit: 20, offset: 0 });
+
+  const scroller = widget.locator('[data-slot="widget-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(rows).toHaveCount(35);
+  await expect(widget.getByText("End of list", { exact: true })).toBeVisible();
+  expect(api.recordReads.at(-1)).toMatchObject({ limit: 20, offset: 15 });
+  await expect(open).toBeVisible();
+  const cardBox = await widget.boundingBox();
+  const linkBox = await open.boundingBox();
+  expect((linkBox?.y ?? 0) + (linkBox?.height ?? 0)).toBeLessThanOrEqual(
+    (cardBox?.y ?? 0) + (cardBox?.height ?? 0) + 1,
+  );
+});
+
+test("a records widget with no records shows its empty state and keeps its Open link", async ({
+  page,
+}) => {
+  await installDashboardApi(page, {
+    identity: manager,
+    recordCount: 0,
+    dashboards: [
+      dashboardWire({ widgets: [equipmentRecords(at(0, 3, 4, 2))] }),
+    ],
+  });
+  await page.goto(homeUrl);
+  const widget = card(page, "Equipment");
+  await expect(
+    widget.getByText("No records match this view.", { exact: true }),
+  ).toBeVisible();
+  await expect(widget.getByText("0 records", { exact: true })).toBeVisible();
+  await expect(
+    widget.getByRole("link", { name: "Open Equipment", exact: true }),
+  ).toBeVisible();
+});
+
+test("a failed widget page keeps its rows and Try again loads the rest", async ({
+  page,
+}) => {
+  await installDashboardApi(page, {
+    identity: manager,
+    recordCount: 35,
+    dashboards: [
+      dashboardWire({ widgets: [equipmentRecords(at(0, 3, 4, 2))] }),
+    ],
+  });
+  let failNext = true;
+  await page.route("**/api/records/query", (route) => {
+    const body = route.request().postDataJSON() as { offset?: number };
+    if (failNext && body.offset === 15) {
+      failNext = false;
+      return route.fulfill({
+        status: 503,
+        json: { detail: "Unavailable" },
+      });
+    }
+    return route.fallback();
+  });
+  await page.goto(homeUrl);
+  const widget = card(page, "Equipment");
+  const rows = widget.getByRole("table").locator("tbody tr");
+  await expect(rows).toHaveCount(20);
+  await widget.locator('[data-slot="widget-scroll"]').evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(widget.getByRole("alert")).toBeVisible();
+  await expect(rows).toHaveCount(20);
+  await widget.getByRole("button", { name: "Try again" }).click();
+  await expect(rows).toHaveCount(35);
+});
+
+test("a live update on a scrolled records widget holds rows and Refresh reloads page 1", async ({
+  page,
+}) => {
+  await installDashboardApi(page, {
+    identity: manager,
+    recordCount: 35,
+    dashboards: [
+      dashboardWire({ widgets: [equipmentRecords(at(0, 3, 4, 2))] }),
+    ],
+  });
+  await page.goto(homeUrl);
+  const widget = card(page, "Equipment");
+  const rows = widget.getByRole("table").locator("tbody tr");
+  await expect(rows).toHaveCount(20);
+  const scroller = widget.locator('[data-slot="widget-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = 80;
+  });
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "records",
+    module_id: ids.equipment,
+  });
+  await expect(widget.getByText("New updates available")).toBeVisible();
+  await expect(rows).toHaveCount(20);
+  await widget.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(widget.getByText("New updates available")).toHaveCount(0);
+  await expect(rows).toHaveCount(20);
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+for (const status of [403, 404] as const) {
+  test(`losing access (${status}) on a later records widget page clears its rows without hiding other widgets`, async ({
+    page,
+  }) => {
+    await installDashboardApi(page, {
+      identity: manager,
+      recordCount: 35,
+      dashboards: [
+        dashboardWire({
+          widgets: [
+            equipmentRecords(at(0, 3, 4, 2)),
+            invoicesNumber(at(3, 0, 1, 1)),
+          ],
+        }),
+      ],
+    });
+    await page.route("**/api/records/query", (route) => {
+      const body = route.request().postDataJSON() as { offset?: number };
+      if (body.offset === 15)
+        return route.fulfill({ status, json: { detail: "Access ended" } });
+      return route.fallback();
+    });
+    await page.goto(homeUrl);
+    const widget = card(page, "Equipment");
+    await expect(widget.getByRole("table").locator("tbody tr")).toHaveCount(20);
+    await widget.locator('[data-slot="widget-scroll"]').evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    if (status === 404) {
+      const locked = card(page, "Records");
+      await expect(
+        locked.getByText("No access to these records"),
+      ).toBeVisible();
+      await expect(locked.getByRole("table")).toHaveCount(0);
+      await expect(card(page, "Invoices")).toContainText("12");
+    } else {
+      await expect(
+        page.getByText(
+          "OpenView data is unavailable. Sign in or ask for access, then retry.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("article")).toHaveCount(0);
+    }
+  });
+}
+
+test("Refresh reads a locked records widget again, and only once", async ({
+  page,
+}) => {
+  await installDashboardApi(page, {
+    identity: manager,
+    dashboards: [
+      dashboardWire({ widgets: [equipmentRecords(at(0, 3, 4, 2))] }),
+    ],
+  });
+  let refused = true;
+  let reads = 0;
+  await page.route("**/api/records/query", (route) => {
+    reads += 1;
+    return refused
+      ? route.fulfill({ status: 404, json: { detail: "Not found" } })
+      : route.fallback();
+  });
+  await page.goto(homeUrl);
+  const locked = card(page, "Records");
+  await expect(locked.getByText("No access to these records")).toBeVisible();
+  const settled = reads;
+  // A live event does not read a refused widget.
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "records",
+    module_id: ids.equipment,
+  });
+  refused = false;
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(
+    card(page, "Equipment").getByRole("table").locator("tbody tr"),
+  ).toHaveCount(9);
+  expect(reads).toBe(settled + 1);
+});
+
+test("a resync reads a records widget once", async ({ page }) => {
+  const api = await installDashboardApi(page, {
+    identity: manager,
+    dashboards: [
+      dashboardWire({ widgets: [equipmentRecords(at(0, 3, 4, 2))] }),
+    ],
+  });
+  await page.goto(homeUrl);
+  await expect(
+    card(page, "Equipment").getByRole("table").locator("tbody tr"),
+  ).toHaveCount(9);
+  await expect(page.getByText("Refreshed just now")).toBeVisible();
+  const before = api.recordReads.length;
+  await sendOpenViewEvent(page, "resync");
+  await expect.poll(() => api.recordReads.length).toBe(before + 1);
+  // The page's own refresh starts 300 ms after the event.
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(api.recordReads).toHaveLength(before + 1);
+});
+
+test("Load more with the keyboard moves the focus to the widget's first new row", async ({
+  page,
+}) => {
+  await installDashboardApi(page, {
+    identity: manager,
+    recordCount: 35,
+    dashboards: [
+      dashboardWire({ widgets: [equipmentRecords(at(0, 3, 4, 2))] }),
+    ],
+  });
+  await page.goto(homeUrl);
+  const widget = card(page, "Equipment");
+  const rows = widget.getByRole("table").locator("tbody tr");
+  await expect(rows).toHaveCount(20);
+  await widget
+    .getByRole("button", { name: "Load more", exact: true })
+    .evaluate((element) => element.focus({ preventScroll: true }));
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(35);
+  await expect(rows.nth(20).getByRole("link")).toBeFocused();
+});
+
+test("a 401 on a later records widget page signs the viewer out", async ({
+  page,
+}) => {
+  await installDashboardApi(page, {
+    identity: manager,
+    recordCount: 35,
+    dashboards: [
+      dashboardWire({ widgets: [equipmentRecords(at(0, 3, 4, 2))] }),
+    ],
+  });
+  let sessionEnded = false;
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({
+      json: sessionEnded
+        ? { authenticated: false }
+        : {
+            authenticated: true,
+            user_id: ids.user,
+            organization_id: "00000000-0000-4000-8000-000000000010",
+            default_organization_blocked: null,
+            setup_required: false,
+          },
+    }),
+  );
+  await page.route("**/api/auth/refresh", (route) =>
+    route.fulfill({ status: 401, json: { detail: "Unauthenticated" } }),
+  );
+  await page.route("**/api/records/query", (route) => {
+    const body = route.request().postDataJSON() as { offset?: number };
+    if (body.offset === 15) {
+      sessionEnded = true;
+      return route.fulfill({ status: 401, json: { detail: "Access ended" } });
+    }
+    return route.fallback();
+  });
+  await page.goto(homeUrl);
+  const widget = card(page, "Equipment");
+  await expect(widget.getByRole("table").locator("tbody tr")).toHaveCount(20);
+  await widget.locator('[data-slot="widget-scroll"]').evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("reopening the archive dialog clears an error from an earlier attempt", async ({
