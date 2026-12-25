@@ -382,6 +382,19 @@ test("presence snapshots and events update avatars members and the authorized pe
     await expect(
       members.getByRole("region", { name: "Away members", exact: true }),
     ).toContainText(person.display_name);
+    const awayDot = members
+      .getByRole("region", { name: "Away members", exact: true })
+      .getByRole("img", { name: "Away", exact: true });
+    await expect(awayDot).toBeVisible();
+    const awayColor = await awayDot.evaluate((element) => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--warn)";
+      document.body.appendChild(probe);
+      const expected = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { actual: getComputedStyle(element).backgroundColor, expected };
+    });
+    expect(awayColor.actual).toBe(awayColor.expected);
     server.setPresence(
       person.user_id,
       "online",

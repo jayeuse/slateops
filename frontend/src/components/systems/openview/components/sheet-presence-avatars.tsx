@@ -1,13 +1,15 @@
 "use client";
 
 import { PersonAvatar } from "@/components/person-avatar";
+import { AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { personLineColor } from "@/lib/person-color";
 
-import { presenceColor, type PresencePeer } from "../domain/sheet-presence";
+import type { PresencePeer } from "../domain/sheet-presence";
 
 // The sheet header's "who is here" (docs/specs/sheets.md PR1): an avatar for
 // each other person with the sheet open now, ringed in their colour, the
@@ -18,31 +20,37 @@ const SHOWN = 4;
 
 export type PresencePerson = { name: string; avatarUrl: string | null };
 
-// A 44px target on a phone (Software Architect, F9-N5).
-const trigger =
-  "focus-visible:outline-ring rounded-full outline-offset-2 focus-visible:outline-2 max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center";
+// A 44px target below 1280px (D9, F9-N5).
+const opener =
+  "focus-visible:outline-ring relative inline-flex shrink-0 items-center justify-center rounded-full outline-offset-2 hover:z-10 focus-visible:z-10 focus-visible:outline-2 max-xl:min-h-11 max-xl:min-w-11 xl:size-6";
 
-/** One avatar, ringed in the person's colour over the page's own colour. */
+/** One avatar, ringed in the person's line color with a surface separation ring. */
 function Ringed({
   peer,
-  name,
   person,
 }: {
   peer: PresencePeer;
-  name: string;
   person: PresencePerson | undefined;
 }) {
   return (
     <span
-      className="inline-flex rounded-full"
+      className="relative inline-flex rounded-full"
       style={{
-        boxShadow: `0 0 0 2px var(--background), 0 0 0 4px ${presenceColor(peer.userId)}`,
+        boxShadow: "0 0 0 2px var(--background)",
       }}
     >
       <PersonAvatar
-        name={name}
+        id={peer.userId}
+        name={person?.name ?? ""}
         avatarUrl={person?.avatarUrl ?? null}
-        size="sm"
+        size={24}
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-full"
+        style={{
+          boxShadow: `inset 0 0 0 2px ${personLineColor(peer.userId)}`,
+        }}
       />
     </span>
   );
@@ -62,10 +70,12 @@ export function SheetPresenceAvatars({
   );
   const rest = names.slice(SHOWN);
   return (
-    <div
+    <AvatarGroup
+      size={24}
+      interactive
       role="group"
       aria-label="On this sheet now"
-      className="flex items-center gap-2"
+      className="[--avatar-ring:var(--background)]"
     >
       {peers.slice(0, SHOWN).map((peer, index) => (
         <Tooltip key={peer.userId}>
@@ -74,15 +84,11 @@ export function SheetPresenceAvatars({
               <button
                 type="button"
                 aria-label={names[index]}
-                className={trigger}
+                className={opener}
               />
             }
           >
-            <Ringed
-              peer={peer}
-              name={names[index]}
-              person={people.get(peer.userId)}
-            />
+            <Ringed peer={peer} person={people.get(peer.userId)} />
           </TooltipTrigger>
           <TooltipContent>{names[index]}</TooltipContent>
         </Tooltip>
@@ -94,20 +100,15 @@ export function SheetPresenceAvatars({
               <button
                 type="button"
                 aria-label={`${rest.length} more: ${rest.join(", ")}`}
-                className={trigger}
+                className={opener}
               />
             }
           >
-            <span
-              aria-hidden="true"
-              className="bg-accent text-accent-foreground ring-background relative flex size-6 items-center justify-center rounded-full text-xs font-medium tabular-nums ring-2"
-            >
-              +{rest.length}
-            </span>
+            <AvatarGroupCount size={24}>+{rest.length}</AvatarGroupCount>
           </TooltipTrigger>
           <TooltipContent>{rest.join(", ")}</TooltipContent>
         </Tooltip>
       ) : null}
-    </div>
+    </AvatarGroup>
   );
 }

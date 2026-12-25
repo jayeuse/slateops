@@ -259,6 +259,17 @@ test("Recent sign-ins show sign-in results newest first and link to all security
     /Ben Cruz.*198\.51\.100\.7.*Signed in$/,
     /Ana Santos.*Address not recorded.*Locked$/,
   ]);
+  const unknown = feed
+    .getByRole("listitem")
+    .filter({ hasText: "Unknown account" });
+  await expect(unknown.locator('[data-slot="avatar"]')).toHaveAttribute(
+    "data-person-color",
+    "neutral",
+  );
+  await expect(unknown.locator('[data-slot="avatar-fallback"]')).toHaveText(
+    "?",
+  );
+  await expect(unknown.locator('[data-slot="avatar"] svg')).toHaveCount(0);
   await expect(
     feed.getByRole("link", { name: "All security events", exact: true }),
   ).toHaveAttribute("href", "/manage?view=audit&audit=security-events");

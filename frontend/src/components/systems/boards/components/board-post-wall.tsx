@@ -18,6 +18,7 @@ import {
   Pin,
   Search,
 } from "lucide-react";
+import { PersonAvatar } from "@/components/person-avatar";
 import { PersonCardPopover } from "@/components/person-card";
 import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { Badge } from "@/components/ui/badge";
@@ -42,7 +43,6 @@ import { cn } from "@/lib/utils";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
 import type { BoardPost, BoardPostPage } from "../adapters/board-posts-api";
 import {
-  authorInitials,
   groupPostsByDate,
   highlightMatches,
   POST_STATE_LABELS,
@@ -398,10 +398,6 @@ function LeadNotice({
     tone !== null
       ? `color-mix(in oklab, var(--dept-${tone}) 20%, var(--surface))`
       : "color-mix(in oklab, var(--ink) 6%, var(--surface))";
-  const avatarBg =
-    tone !== null
-      ? `color-mix(in oklab, var(--dept-${tone}) 40%, var(--surface))`
-      : "color-mix(in oklab, var(--ink) 14%, var(--surface))";
   const when = postDisplayDate(post);
   const menu = postMenuActions(
     post,
@@ -445,13 +441,12 @@ function LeadNotice({
         <PostLinksAndFiles post={post} />
       </div>
       <div className="flex min-w-0 items-center gap-3">
-        <span
-          aria-hidden="true"
-          style={{ backgroundColor: avatarBg }}
-          className="grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold"
-        >
-          {authorInitials(authorLabel)}
-        </span>
+        <PersonAvatar
+          id={post.authorId}
+          name={authorLabel}
+          avatarUrl={null}
+          size={40}
+        />
         <div className="min-w-0 flex-1">
           <div className="text-base leading-[22px] font-semibold">
             <PersonCardPopover

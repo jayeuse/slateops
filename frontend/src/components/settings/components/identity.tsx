@@ -2,11 +2,10 @@
 
 import { useRef, type ReactNode } from "react";
 import { ReadError } from "@/components/ui/read-error";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { personInitials } from "@/components/person-avatar";
+import { PersonAvatar } from "@/components/person-avatar";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import type { IdentityField } from "@/components/profile/adapters/profile-api";
 import {
@@ -55,20 +54,15 @@ export function IdentitySection({
         <>
           <SettingsRow label="Photo" htmlFor="profile-photo">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <Avatar className="mr-1 size-10">
-                {editor.photo ? (
-                  <AvatarImage
-                    src={editor.photo.url}
-                    alt="Your profile photo"
-                  />
-                ) : null}
-                <AvatarFallback
-                  aria-hidden="true"
-                  className="text-muted-foreground text-sm font-semibold"
-                >
-                  {self ? personInitials(self.display_name ?? "") : ""}
-                </AvatarFallback>
-              </Avatar>
+              <PersonAvatar
+                id={self?.id ?? null}
+                name={self?.display_name ?? ""}
+                avatarUrl={null}
+                imageSrc={editor.photo?.url ?? null}
+                imageAlt="Your profile photo"
+                size={40}
+                className="mr-1"
+              />
               <Button
                 type="button"
                 variant="outline"

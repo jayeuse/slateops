@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Lock, Users, X } from "lucide-react";
 
+import { PersonAvatar } from "@/components/person-avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
@@ -57,15 +59,6 @@ function shareName(share: WorksheetShare) {
     : share.group.name || "Unnamed group";
 }
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
 /** A refused share change in the owner's words; never the server's. */
 function refusal(error: unknown, name: string): ApiErrorText {
   if (error instanceof ApiError) {
@@ -102,14 +95,13 @@ function refusal(error: unknown, name: string): ApiErrorText {
   };
 }
 
-function Avatar({ group, name }: { group: boolean; name: string }) {
+function GroupMark() {
   return (
-    <span
-      aria-hidden="true"
-      className="bg-accent text-accent-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-    >
-      {group ? <Users className="size-4" /> : initials(name)}
-    </span>
+    <Avatar shape="square" size={32} aria-hidden="true">
+      <AvatarFallback>
+        <Users className="size-4" />
+      </AvatarFallback>
+    </Avatar>
   );
 }
 
@@ -329,7 +321,12 @@ export default function SheetShareDialog({
           className="bg-popover divide-border rounded-container flex flex-col divide-y border shadow-xs"
         >
           <li className="flex min-h-14 items-center gap-3 px-3 py-2">
-            <Avatar group={false} name={sheet.owner.displayName} />
+            <PersonAvatar
+              id={sheet.owner.id}
+              name={sheet.owner.displayName}
+              avatarUrl={null}
+              size={32}
+            />
             <span className="min-w-0 flex-1 truncate text-sm font-medium">
               {sheet.owner.displayName} (you)
             </span>
@@ -349,7 +346,16 @@ export default function SheetShareDialog({
                 key={item.id}
                 className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2"
               >
-                <Avatar group={item.subject === "group"} name={name} />
+                {item.subject === "group" ? (
+                  <GroupMark />
+                ) : (
+                  <PersonAvatar
+                    id={item.person?.id ?? null}
+                    name={item.person?.displayName ?? ""}
+                    avatarUrl={null}
+                    size={32}
+                  />
+                )}
                 {/* Below sm the level and Remove take a line of their own,
                     under the name. */}
                 <span className="flex min-w-0 flex-1 flex-col">

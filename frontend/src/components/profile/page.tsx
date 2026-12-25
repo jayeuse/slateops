@@ -12,7 +12,6 @@ import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MessageSquare, Pencil } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
@@ -25,7 +24,7 @@ import {
   SkeletonText,
 } from "@/components/ui/skeleton-parts";
 import { dashboardHref } from "@/components/department-navigation-model";
-import { avatarThumbnailUrl, personInitials } from "@/components/person-avatar";
+import { PersonAvatar } from "@/components/person-avatar";
 import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { useAdmittedWorkspaceScope } from "@/components/systems/shared/runtime/workspace-identity";
 import {
@@ -360,7 +359,6 @@ function ProfileDetails({
     hasDetailsPane,
     hasOrgPane,
   } = profileFacts(profile, own, extra);
-  const photo = avatarThumbnailUrl(profile.avatarUrl, 256);
   const canMessage = !own && profile.canMessage && scope !== null;
   const messaging = useDirectMessage(scope, profile.personId);
 
@@ -370,15 +368,13 @@ function ProfileDetails({
         aria-labelledby="profile-name"
         className="bg-card shadow-card border-border rounded-container grid shrink-0 grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 border p-4 md:grid-cols-[5.5rem_minmax(0,1fr)] md:gap-x-5 md:p-5 lg:grid-cols-[5.5rem_minmax(0,1fr)_auto]"
       >
-        <Avatar
-          aria-hidden="true"
-          className="size-16 shrink-0 md:size-[5.5rem]"
-        >
-          {photo ? <AvatarImage src={photo} alt="" /> : null}
-          <AvatarFallback className="bg-accent text-accent-foreground text-xl font-semibold md:text-[1.75rem]">
-            {personInitials(profile.displayName)}
-          </AvatarFallback>
-        </Avatar>
+        <PersonAvatar
+          id={profile.personId}
+          name={profile.displayName}
+          avatarUrl={profile.avatarUrl}
+          size={64}
+          className="size-16 md:size-[5.5rem] md:[&_[data-slot=avatar-fallback]]:text-[1.75rem]"
+        />
         <div className="min-w-0">
           <h1
             id="profile-name"

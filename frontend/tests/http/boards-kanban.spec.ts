@@ -1,3 +1,4 @@
+import { personColorIndex } from "../../src/lib/person-color";
 import { expect, settleReact, test, type Page } from "./helpers/test";
 import { userId } from "./helpers/boards-api";
 import {
@@ -198,8 +199,8 @@ test("a writer adds a card and moves it by drag with Undo; nothing else changes"
   await expect(crew).toContainText("Expo");
   await expect(crew).toContainText("Overdue · Sep 20");
   await expect(crew).toContainText("1/3");
-  // Every word on a card is on the type scale, 12px at the least (Label),
-  // the assignee's initials included.
+  // Every word on a card is on the type scale, 12px at the least (Label);
+  // avatar initials at size 24 are 11px for legibility (N23 D6).
   expect(
     await crew.evaluate((card) =>
       [...card.querySelectorAll("*")]
@@ -208,10 +209,20 @@ test("a writer adds a card and moves it by drag with Undo; nothing else changes"
             (child) => child.nodeType === 3 && child.textContent?.trim(),
           ),
         )
+        .filter((element) => !element.matches('[data-slot="avatar-fallback"]'))
         .map((element) => parseFloat(getComputedStyle(element).fontSize))
         .filter((size) => size < 12),
     ),
   ).toEqual([]);
+  await expect(crew.locator('[data-slot="avatar"]')).toHaveAttribute(
+    "data-person-color",
+    String(personColorIndex(peopleIds.ana)),
+  );
+  await expect(crew.locator('[data-slot="avatar-fallback"]')).toHaveText("AS");
+  await expect(crew.locator('[data-slot="avatar-fallback"]')).toHaveCSS(
+    "font-size",
+    "11px",
+  );
 
   await stage(page, "To do")
     .getByRole("button", { name: "Add a card" })
@@ -1184,4 +1195,99 @@ test("a non-author writer's event card menu disables Calendar sync and hides Arc
   await expect(
     page.getByRole("menuitem", { name: "Archive event" }),
   ).toHaveCount(0);
+});
+
+test("seven people in the Kanban filter stack at 1440px and stay 44px without overlap at 1024px", async ({
+  page,
+}) => {
+  const extraPeople = [
+    ["00000000-0000-4000-8000-00000000e204", "Dana Flores"],
+    ["00000000-0000-4000-8000-00000000e205", "Eli Navarro"],
+    ["00000000-0000-4000-8000-00000000e206", "Fay Lim"],
+    ["00000000-0000-4000-8000-00000000e207", "Gil Ramos"],
+  ] as const;
+  const allPeople: Record<string, string> = {
+    [peopleIds.ana]: "Ana Santos",
+    [peopleIds.ben]: "Ben Reyes",
+    [peopleIds.carla]: "Carla Diaz",
+    ...Object.fromEntries(extraPeople),
+  };
+  const cards = Object.keys(allPeople).map((assigneeId, index) =>
+    wireCard(`Task for ${allPeople[assigneeId]}`, stageIds.todo, index + 1, {
+      id: `00000000-0000-4000-8000-00000000f10${index + 1}`,
+      assignee_id: assigneeId,
+    }),
+  );
+  await installKanbanApi(page, { level: "write", cards });
+  await page.route("**/api/users/*/card", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[3];
+    return allPeople[id]
+      ? route.fulfill({
+          json: {
+            display_name: allPeople[id],
+            job_title: null,
+            avatar_url: null,
+            email: null,
+            phone: null,
+            bio: null,
+          },
+        })
+      : route.fulfill({ status: 404, json: { detail: "Not found" } });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(kanbanHref());
+  const filter = page.getByRole("group", {
+    name: "Filter by person",
+    exact: true,
+  });
+  const buttons = filter.getByRole("button");
+  await expect(buttons).toHaveCount(5);
+  await expect(buttons.nth(4)).toHaveText("+3");
+  await expect(buttons.nth(4)).toHaveAccessibleName("3 more people");
+
+  const desktopBoxes = await Promise.all(
+    [0, 1, 2, 3, 4].map((index) => buttons.nth(index).boundingBox()),
+  );
+  for (let index = 0; index < 4; index += 1) {
+    expect(Math.round(desktopBoxes[index]!.width)).toBe(32);
+    expect(
+      Math.abs(desktopBoxes[index + 1]!.x - desktopBoxes[index]!.x - 27),
+    ).toBeLessThanOrEqual(0.5);
+  }
+  const anaButton = filter.getByRole("button", {
+    name: "Ana Santos",
+    exact: true,
+  });
+  await expect(anaButton.locator('[data-slot="avatar"]')).toHaveAttribute(
+    "data-person-color",
+    String(personColorIndex(peopleIds.ana)),
+  );
+  for (const name of ["Ana Santos", "Ben Reyes", "Carla Diaz", "Dana Flores"]) {
+    const button = filter.getByRole("button", { name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+  }
+  await buttons.nth(4).click();
+  await page.getByRole("menuitemradio", { name: "Eli Navarro" }).click();
+  await expect(
+    stage(page, "To do").getByRole("button", {
+      name: /^Task for Eli Navarro/,
+    }),
+  ).toBeVisible();
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const tabletBoxes = await Promise.all(
+    [0, 1, 2, 3, 4].map((index) => buttons.nth(index).boundingBox()),
+  );
+  for (let index = 0; index < tabletBoxes.length; index += 1) {
+    expect(tabletBoxes[index]!.width).toBeGreaterThanOrEqual(44);
+    expect(tabletBoxes[index]!.height).toBeGreaterThanOrEqual(44);
+    if (index > 0)
+      expect(tabletBoxes[index]!.x).toBeGreaterThanOrEqual(
+        tabletBoxes[index - 1]!.x + tabletBoxes[index - 1]!.width - 0.5,
+      );
+  }
 });

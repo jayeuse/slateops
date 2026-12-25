@@ -9,17 +9,19 @@ import {
   useState,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Image from "next/image";
 import type { Route } from "next";
-import { ChevronRight, X, UserRound } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { Skeleton } from "@/components/ui/skeleton";
-import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
+import {
+  SkeletonAvatar,
+  SkeletonText,
+  skeletonWidth,
+} from "@/components/ui/skeleton-parts";
 import {
   Popover,
   PopoverContent,
@@ -29,7 +31,6 @@ import {
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
 import { PersonAvatar } from "@/components/person-avatar";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
-import { AvatarBadge } from "@/components/ui/avatar";
 import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
@@ -58,6 +59,8 @@ type PersonCardPopoverProps = {
   onOpenChange?: (open: boolean) => void;
   /** OpenComms opts into slim label-left cards without empty facts or Reload at rest. */
   variant?: "default" | "comms";
+  /** Opener avatar size (32 in the message timeline, 24 elsewhere). */
+  avatarSize?: 24 | 32;
 };
 
 /** One read-only identity disclosure. The account QueryClient deduplicates known visible targets. */
@@ -92,6 +95,7 @@ function BoundPersonCard({
   open: controlledOpen,
   onOpenChange,
   variant = "default",
+  avatarSize = 24,
   viewerId,
 }: PersonCardPopoverProps & { viewerId: string }) {
   const comms = variant === "comms";
@@ -245,24 +249,13 @@ function BoundPersonCard({
           className,
         )}
       >
-        <span className="relative shrink-0">
-          <PersonAvatar name={name} avatarUrl={current?.data.avatar_url} />
-          {presence && admitted && !read.error && (
-            <AvatarBadge
-              role="img"
-              aria-label={presence}
-              title={presence}
-              className={cn(
-                "size-2",
-                presence === "Offline"
-                  ? "bg-muted-foreground"
-                  : presence === "Away"
-                    ? "bg-warn"
-                    : "bg-flow",
-              )}
-            />
-          )}
-        </span>
+        <PersonAvatar
+          id={personId}
+          name={name}
+          avatarUrl={current?.data.avatar_url}
+          size={avatarSize}
+          presence={presence && admitted && !read.error ? presence : undefined}
+        />
         <span
           className={cn(
             "min-w-0",
@@ -378,8 +371,7 @@ function BoundPersonCard({
 /**
  * The person card body while the card reads: the real header and footer
  * stay, the avatar row and contact rows hold skeleton slots at the real
- * heights (labels real, values bars). No SkeletonAvatar 56 exists, so the
- * 56px photo slot is a local circle.
+ * heights (labels real, values bars).
  */
 function PersonCardSkeleton({
   seed = 3,
@@ -394,10 +386,7 @@ function PersonCardSkeleton({
       className={cn("min-w-0", comms ? "space-y-3" : "space-y-4")}
     >
       <div className="flex min-w-0 items-start gap-3">
-        <Skeleton
-          circle
-          className={cn("shrink-0", comms ? "size-12" : "size-14")}
-        />
+        <SkeletonAvatar size={64} />
         <div className="min-w-0 flex-1">
           <SkeletonText
             size="body"
@@ -523,29 +512,14 @@ function PersonCardDetails({
   return (
     <div className={cn("min-w-0", comms ? "space-y-3" : "space-y-4")}>
       <div className="flex min-w-0 items-start gap-3">
-        {photo && active ? (
-          <Image
-            unoptimized
-            src={photo}
-            alt={`${card.data.display_name} photo`}
-            width={comms ? 48 : 56}
-            height={comms ? 48 : 56}
-            className={cn(
-              "shrink-0 rounded-full object-cover",
-              comms ? "size-12" : "size-14",
-            )}
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            className={cn(
-              "bg-accent text-accent-foreground flex shrink-0 items-center justify-center rounded-full",
-              comms ? "size-12" : "size-14",
-            )}
-          >
-            <UserRound className={comms ? "size-6" : "size-7"} />
-          </span>
-        )}
+        <PersonAvatar
+          id={card.targetId}
+          name={card.data.display_name}
+          avatarUrl={null}
+          imageSrc={photo && active ? photo : null}
+          imageAlt={`${card.data.display_name} photo`}
+          size={64}
+        />
         <div className="min-w-0">
           <p className="font-semibold wrap-anywhere">
             {card.data.display_name}

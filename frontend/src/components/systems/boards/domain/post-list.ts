@@ -242,16 +242,6 @@ export function postMenuActions(
   return actions;
 }
 
-/** Up to two uppercase initials for the lead post's author avatar. */
-export function authorInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  return words
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
 /** The timestamp the wall shows and groups a post by. */
 export function postDisplayDate(post: BoardPost): string {
   if (post.status === "published" && post.publishedAt) return post.publishedAt;

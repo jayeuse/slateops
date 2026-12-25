@@ -1,3 +1,4 @@
+import { personColorIndex } from "../../src/lib/person-color";
 import {
   expect,
   test,
@@ -415,6 +416,17 @@ test("member presence has three named groups and verified person cards stay scop
     await expect(
       members.getByRole("region", { name: "Online members", exact: true }),
     ).toContainText("Noah Tan");
+    const noahOpener = members.getByRole("button", {
+      name: "Person card: Noah Tan",
+      exact: true,
+    });
+    await expect(noahOpener.locator('[data-slot="avatar"]')).toHaveAttribute(
+      "data-person-color",
+      String(personColorIndex(noah.user_id)),
+    );
+    await expect(
+      noahOpener.locator('[data-slot="avatar-fallback"]'),
+    ).toHaveText("NT");
     await expect(
       members.getByRole("region", { name: "Away members", exact: true }),
     ).toContainText("Sofia Garcia");

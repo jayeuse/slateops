@@ -341,7 +341,11 @@ export function ThreadPanel({
                 <div className="grid shrink-0 grid-cols-[32px_minmax(0,1fr)] items-start gap-x-3 border-b px-3 py-3 text-sm">
                   {identity.preferences?.avatars !== false && (
                     <div className="flex justify-center pt-1">
-                      <Avatar name={rootAuthor} />
+                      <Avatar
+                        id={message.authorId}
+                        name={rootAuthor}
+                        size={32}
+                      />
                     </div>
                   )}
                   <div

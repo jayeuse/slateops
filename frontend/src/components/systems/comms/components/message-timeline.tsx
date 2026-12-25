@@ -536,13 +536,16 @@ const TimelineRow = memo(function TimelineRow({
               (person ? (
                 <PersonLink
                   avatarOnly
+                  avatarSize={32}
                   person={person}
                   roleName={roleName}
                   presence={presenceLabel(presence, person.id)}
                   onMessage={onDirect}
                 />
               ) : (
-                !scope && <Avatar name={authorName} />
+                !scope && (
+                  <Avatar id={message.authorId} name={authorName} size={32} />
+                )
               ))
             ) : preferences.timestamps !== "none" ? (
               <time

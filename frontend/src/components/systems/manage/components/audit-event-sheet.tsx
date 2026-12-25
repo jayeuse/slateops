@@ -105,7 +105,12 @@ export function AuditEventSheet({
         {log && sentence && kind ? (
           <>
             <SheetHeader className="flex shrink-0 flex-row items-start gap-3 border-b p-5 pr-16">
-              <PersonAvatar name={person} avatarUrl={null} size="default" />
+              <PersonAvatar
+                id={log.performed_by}
+                name={log.actor_name?.trim() ?? ""}
+                avatarUrl={null}
+                size={32}
+              />
               <div className="min-w-0 space-y-1">
                 <SheetTitle className="text-lg break-words">
                   {`${sentence.verb} ${sentence.target}`}

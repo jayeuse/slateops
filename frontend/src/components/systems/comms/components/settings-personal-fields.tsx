@@ -20,7 +20,7 @@ import {
   AttachmentContent,
   AttachmentTitle,
 } from "@/components/ui/attachment";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { PersonAvatar } from "@/components/person-avatar";
 import { Slider } from "@/components/ui/slider";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { SettingsSwitchRow } from "./settings-fields";
@@ -155,9 +155,12 @@ export function PersonalFields({
             >
               {preferences.avatars && (
                 <MessageAvatar className="self-start">
-                  <Avatar aria-hidden="true" className="size-8">
-                    <AvatarFallback>MS</AvatarFallback>
-                  </Avatar>
+                  <PersonAvatar
+                    id="sample-mara"
+                    name="Mara Santos"
+                    avatarUrl={null}
+                    size={32}
+                  />
                 </MessageAvatar>
               )}
               <MessageContent

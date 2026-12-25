@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 import { joinSheetPresence } from "../../../src/components/systems/openview/adapters/sheet-presence";
 import {
   acceptedPeers,
-  presenceColor,
   presenceOutlines,
   presencePayload,
   rememberRefused,
   type PresencePeer,
 } from "../../../src/components/systems/openview/domain/sheet-presence";
+import { personLineColor } from "../../../src/lib/person-color";
 import { installFetch } from "../helpers/fake-fetch";
 import {
   fakeRealtimeSockets,
@@ -83,17 +83,10 @@ test("only current viewers are shown, and a cell is read from row_id and column_
   ]);
 });
 
-test("a person's colour is one of four chart colours, never the focus blue, the same each time", () => {
-  const colours = new Set([
-    // Under 3:1 on light cards alone, so its line takes some ink (Boards).
-    "color-mix(in oklab, var(--chart-2) 80%, var(--ink))",
-    "var(--chart-3)",
-    "var(--chart-4)",
-    "var(--chart-5)",
-  ]);
+test("a person's outline uses their account line color token, the same each time", () => {
   for (const person of [ana, ben, cy, dee, eli, fay, gus, hal]) {
-    expect(colours).toContain(presenceColor(person));
-    expect(presenceColor(person)).toBe(presenceColor(person));
+    expect(personLineColor(person)).toMatch(/^var\(--person-[1-8]-line\)$/);
+    expect(personLineColor(person)).toBe(personLineColor(person));
   }
 });
 
@@ -130,15 +123,15 @@ test("a ring goes on a loaded row's cell of this sheet, with the person's colour
     [
       "7:c3",
       [
-        { color: presenceColor(ana), initials: "AR", name: "Ana Reyes" },
-        { color: presenceColor(eli), initials: "ET", name: "Eli Tan" },
+        { color: personLineColor(ana), initials: "AR", name: "Ana Reyes" },
+        { color: personLineColor(eli), initials: "ET", name: "Eli Tan" },
       ],
     ],
     [
       "0:c1",
       [
         {
-          color: presenceColor(fay),
+          color: personLineColor(fay),
           initials: "?",
           name: "Someone on this sheet",
         },

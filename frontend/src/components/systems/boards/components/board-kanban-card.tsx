@@ -134,9 +134,10 @@ function CardFace({
           {person ? (
             <span className="ml-auto" title={person.name}>
               <PersonAvatar
+                id={card.assigneeId}
                 name={person.name}
                 avatarUrl={person.avatarUrl}
-                className="size-6 text-xs"
+                size={24}
               />
             </span>
           ) : null}

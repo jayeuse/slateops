@@ -982,14 +982,20 @@ function AppAccountRow({ surface, collapsed }: ShellRowProps) {
             <SkeletonAvatar size={drawer ? 32 : 24} />
           ) : self ? (
             <PersonAvatar
+              id={self.id}
               name={name ?? ""}
               avatarUrl={
                 self.avatarFileId ? `/api/users/${self.id}/avatar` : null
               }
-              size={drawer ? "default" : "sm"}
+              size={drawer ? 32 : 24}
             />
           ) : (
-            <UserCircle aria-hidden="true" className="size-6! shrink-0" />
+            <PersonAvatar
+              id={null}
+              name=""
+              avatarUrl={null}
+              size={drawer ? 32 : 24}
+            />
           )}
           <span className="grid min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
             <span className="truncate text-sm leading-4.5">
@@ -1121,14 +1127,15 @@ function AppHeaderActions({
             <SkeletonAvatar size={24} />
           ) : self ? (
             <PersonAvatar
+              id={self.id}
               name={self.displayName ?? self.username}
               avatarUrl={
                 self.avatarFileId ? `/api/users/${self.id}/avatar` : null
               }
-              size="sm"
+              size={24}
             />
           ) : (
-            <UserCircle className="size-5" aria-hidden="true" />
+            <PersonAvatar id={null} name="" avatarUrl={null} size={24} />
           )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" aria-label="Account">

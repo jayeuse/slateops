@@ -1,4 +1,5 @@
 import { personInitials } from "@/components/person-avatar";
+import { personLineColor } from "@/lib/person-color";
 
 // Sheet presence (docs/specs/sheets.md PR1-PR6, D13, D14): who has a sheet
 // open now, and which cell each person is on. A person's state on the
@@ -77,24 +78,6 @@ export function acceptedPeers(
   return peers;
 }
 
-// Four chart colours: not `--chart-1`, whose blue reads as the focus outline
-// (Product Designer, F9-B1). `--chart-2` alone is under 3:1 on light cards,
-// so its line takes some ink, as the Boards gantt bars do.
-const COLOURS = [
-  "color-mix(in oklab, var(--chart-2) 80%, var(--ink))",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-] as const;
-
-/** A person's colour: their avatar ring and their cell outline. */
-export function presenceColor(userId: string): string {
-  let hash = 0;
-  for (const character of userId)
-    hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
-  return COLOURS[hash % COLOURS.length];
-}
-
 /** One person's ring on a cell: their colour, and who it is. */
 export type PresenceMark = { color: string; initials: string; name: string };
 
@@ -121,7 +104,7 @@ export function presenceOutlines(
     outlines.set(key, [
       ...(outlines.get(key) ?? []),
       {
-        color: presenceColor(peer.userId),
+        color: personLineColor(peer.userId),
         initials: name ? personInitials(name) : "?",
         name: name ?? "Someone on this sheet",
       },
