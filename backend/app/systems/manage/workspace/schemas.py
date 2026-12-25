@@ -23,7 +23,7 @@ _LOCALE_TAG_PATTERN = re.compile(
     r"^[A-Za-z]{2,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?"
     r"(?:-(?:[0-9][A-Za-z0-9]{3}|[A-Za-z0-9]{5,8}))*$"
 )
-type WorkspaceTheme = Literal["slate", "whiteboard", "triplicate", "stockroom"]
+type WorkspaceTheme = Literal["slate", "whiteboard", "stockroom"]
 
 
 class _WorkspaceRequest(BaseModel):

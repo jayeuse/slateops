@@ -19,7 +19,7 @@ type WorkspaceProfile = {
   currency: string;
   week_start: "monday" | "sunday";
   business_hours: string;
-  theme: "slate" | "whiteboard" | "triplicate" | "stockroom";
+  theme: "slate" | "whiteboard" | "stockroom";
   department_setup_defaults: {
     groups: boolean;
     dashboard: boolean;

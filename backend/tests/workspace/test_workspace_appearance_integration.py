@@ -91,7 +91,7 @@ def appearance_workspace(fake_provider_account):
             db.commit()
 
 
-@pytest.mark.parametrize("theme", ["slate", "whiteboard", "triplicate", "stockroom"])
+@pytest.mark.parametrize("theme", ["slate", "whiteboard", "stockroom"])
 def test_admin_theme_save_is_audited_revision_guarded_and_public(appearance_workspace, theme):
     client, actor_id, owner = appearance_workspace
     before = client.get("/api/workspace").json()
@@ -113,7 +113,11 @@ def test_admin_theme_save_is_audited_revision_guarded_and_public(appearance_work
     finally:
         anonymous.close()
     stale = client.patch(
-        "/api/workspace", json={"revision": before["revision"], "theme": "triplicate"}
+        "/api/workspace",
+        json={
+            "revision": before["revision"],
+            "theme": "whiteboard" if theme != "whiteboard" else "stockroom",
+        },
     )
     assert stale.status_code == 409
     assert client.get("/api/workspace").json() == after
@@ -134,6 +138,21 @@ def test_admin_theme_save_is_audited_revision_guarded_and_public(appearance_work
     )
     assert renamed.status_code == 200
     assert renamed.json()["theme"] == theme
+
+
+def test_admin_cannot_save_removed_triplicate_theme(appearance_workspace):
+    client, actor_id, owner = appearance_workspace
+    before = client.get("/api/workspace").json()
+    rejected = client.patch(
+        "/api/workspace", json={"revision": before["revision"], "theme": "triplicate"}
+    )
+    assert rejected.status_code == 422
+    assert client.get("/api/workspace").json() == before
+    with Session(owner) as db:
+        profile = workspace_of(db, actor_id)
+        assert profile is not None
+        assert profile.theme == before["theme"]
+        assert profile.revision == before["revision"]
 
 
 @pytest.mark.parametrize("role", ["member", "guest"])

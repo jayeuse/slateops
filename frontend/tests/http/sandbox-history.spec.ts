@@ -425,7 +425,7 @@ test("on a phone, the list opens one version's detail with a back link", async (
   ).toBeFocused();
   // In every look, the last column's words and chips stay clear of the
   // table's rounded edge (S25).
-  for (const look of ["slate", "whiteboard", "triplicate", "stockroom"]) {
+  for (const look of ["slate", "whiteboard", "stockroom"]) {
     const clearance = await comparison
       .getByRole("table")
       .evaluate(async (table, id) => {

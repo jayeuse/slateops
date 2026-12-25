@@ -999,7 +999,7 @@ test("SP-C13: the frame holds in every look, light and dark", async ({
     ownerIdentity,
     allWorking(d28Organization, oneWorkerNotSeen),
   );
-  for (const look of ["whiteboard", "triplicate", "stockroom"]) {
+  for (const look of ["whiteboard", "stockroom"]) {
     theme = look;
     for (const [colorScheme, dark] of [
       ["light", false],

@@ -14,7 +14,7 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 const userA = "00000000-0000-4000-8000-000000000001";
 const userB = "00000000-0000-4000-8000-000000000002";
 const cacheKey = "slateops-org-theme";
-const themes = ["slate", "whiteboard", "triplicate", "stockroom"] as const;
+const themes = ["slate", "whiteboard", "stockroom"] as const;
 type Theme = (typeof themes)[number];
 const initialWorkspace = {
   id: "44444444-4444-4444-8444-444444444444",
@@ -381,6 +381,63 @@ test("Organization cached look paints the first frame and public read reconciles
   }
 });
 
+test("Organization cached triplicate look paints Slate on the first frame without errors", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  const api = await installApi(page);
+  const gate = heldResponse();
+  api.onAppearance = async (route) => {
+    await gate.released;
+    await route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: { theme: "slate" },
+    });
+  };
+  await page.addInitScript(
+    ({ key }) => {
+      localStorage.setItem(key, "triplicate");
+      requestAnimationFrame(() => {
+        document.documentElement.dataset.firstFrameOrganizationTheme =
+          document.documentElement.dataset.theme ?? "slate";
+      });
+    },
+    { key: cacheKey },
+  );
+  try {
+    await page.goto("/manage?view=organization");
+    await expect(radio(page, "Slate")).toBeChecked();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-first-frame-organization-theme",
+      "slate",
+    );
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+    gate.release();
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+    expect(errors).toEqual([]);
+  } finally {
+    gate.release();
+  }
+});
+
+test("Organization look picker shows only Slate, Whiteboard and Stockroom", async ({
+  page,
+}) => {
+  await installApi(page);
+  await seedCache(page, "slate");
+  await page.goto("/manage?view=organization");
+  await expect(look(page).getByRole("radio")).toHaveCount(3);
+  for (const name of ["Slate", "Whiteboard", "Stockroom"]) {
+    await expect(radio(page, name)).toBeEnabled();
+  }
+  await expect(radio(page, "Triplicate")).toHaveCount(0);
+  await expect(look(page).getByText(/triplicate/i)).toHaveCount(0);
+});
+
 for (const fault of ["unavailable", "unauthorized", "malformed"] as const) {
   test(`Organization public ${fault} keeps the valid cached look without auth refresh`, async ({
     page,
@@ -476,13 +533,13 @@ for (const result of ["success", "failure"] as const) {
       await page.evaluate(() => window.dispatchEvent(new FocusEvent("focus")));
       await nextAccount;
       await expect(radio(page, "Slate")).toBeChecked();
-      await choose(page, "Triplicate");
+      await choose(page, "Whiteboard");
       gate.release();
       await answered.released;
-      await expect(radio(page, "Triplicate")).toBeChecked();
+      await expect(radio(page, "Whiteboard")).toBeChecked();
       await expect(page.locator("html")).toHaveAttribute(
         "data-theme",
-        "triplicate",
+        "whiteboard",
       );
       expect(await cached(page)).toBe("slate");
       await expect(savedNotice(page)).toBeHidden();

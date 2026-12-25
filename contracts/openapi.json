@@ -31828,7 +31828,6 @@
         "enum": [
           "slate",
           "whiteboard",
-          "triplicate",
           "stockroom"
         ],
         "type": "string"

@@ -91,7 +91,7 @@ test("the form for a profile without contacts has no contact fields", () => {
 const patches: {
   name: string;
   draft: Parameters<typeof workspaceSettingsPatch>[1];
-  committedTheme?: "slate" | "whiteboard" | "triplicate" | "stockroom";
+  committedTheme?: "slate" | "whiteboard" | "stockroom";
   patch: ReturnType<typeof workspaceSettingsPatch>;
 }[] = [
   { name: "an empty draft", draft: {}, patch: null },
