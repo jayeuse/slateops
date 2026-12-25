@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from app.common.listing.schemas import SortOrder, StandardListRequest
+from app.systems.sandbox.fields.models import FieldType
 from app.systems.sandbox.records.query_schemas import (
     FieldReference,
     QueryFilter,
@@ -33,6 +34,11 @@ class ReportRecipe(BaseModel):
         for references in (self.fields, self.sorts):
             if len({reference.field_id for reference in references}) != len(references):
                 raise ValueError("Duplicate report field references are not permitted")
+        for item in self.filters:
+            if item.expected_type == FieldType.USER and (
+                item.value == "me" or (isinstance(item.value, list) and "me" in item.value)
+            ):
+                raise ValueError("Report filters cannot use 'me'")
         return self
 
 

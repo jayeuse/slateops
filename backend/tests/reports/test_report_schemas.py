@@ -195,3 +195,51 @@ def test_report_run_eligible_user_mapping_is_immutable_and_restrictive() -> None
         tuple(column.name for column in index.columns) == ("user_id", "run_id")
         for index in table.indexes
     )
+
+
+def test_report_recipe_accepts_relative_date_and_between_filters() -> None:
+    due = field_reference(kind="date")
+    amount = field_reference(kind="number")
+    recipe = ReportRecipe(
+        fields=[due, amount],
+        filters=[
+            {**due, "operator": "relative_date", "value": "this_week"},
+            {**amount, "operator": "between", "value": {"min": 10, "max": 50}},
+        ],
+    )
+    dumped = recipe.model_dump(mode="json")
+    assert dumped["filters"] == [
+        {
+            "field_id": str(due["field_id"]),
+            "expected_type": "date",
+            "operator": "relative_date",
+            "value": "this_week",
+        },
+        {
+            "field_id": str(amount["field_id"]),
+            "expected_type": "number",
+            "operator": "between",
+            "value": {"min": 10, "max": 50},
+        },
+    ]
+
+
+@pytest.mark.parametrize(
+    ("operator", "value"),
+    [
+        ("eq", "me"),
+        ("neq", "me"),
+        ("in", ["me"]),
+        ("in", [str(uuid7()), "me"]),
+    ],
+)
+def test_report_recipe_rejects_me_on_user_filters(operator: str, value: object) -> None:
+    owner = field_reference(kind="user")
+    with pytest.raises(ValidationError):
+        ReportRecipe(fields=[owner], filters=[{**owner, "operator": operator, "value": value}])
+
+
+def test_report_recipe_keeps_literal_me_on_text_filters() -> None:
+    note = field_reference(kind="text")
+    recipe = ReportRecipe(fields=[note], filters=[{**note, "operator": "eq", "value": "me"}])
+    assert recipe.filters[0].value == "me"

@@ -48,9 +48,9 @@ export function createStartingValues(
       field.type === "user" &&
       typeof value === "string" &&
       identityId !== null &&
-      value === identityId
+      (value === identityId || value === "me")
     )
-      values[field.id] = value;
+      values[field.id] = identityId;
   }
   return values;
 }

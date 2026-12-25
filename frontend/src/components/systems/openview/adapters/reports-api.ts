@@ -26,6 +26,8 @@ import {
 } from "./openview-access";
 import type { OpenViewPage } from "./views-api";
 import {
+  filterOperatorSchema,
+  filterValueSchema,
   serializeOpenViewQueryDefinition,
   type OpenViewQueryDefinition,
   type OpenViewQueryFieldReference,
@@ -66,34 +68,11 @@ const wireFieldReferenceSchema = z
     expectedType: expected_type,
   }));
 
-const scalarSchema = z.union([
-  z.string().max(4000),
-  z.boolean(),
-  z.number().finite(),
-]);
-const filterOperatorSchema = z.enum([
-  "eq",
-  "neq",
-  "lt",
-  "lte",
-  "gt",
-  "gte",
-  "contains",
-  "prefix",
-  "suffix",
-  "in",
-  "empty",
-  "not_empty",
-  "blank",
-  "not_blank",
-]);
 const filterSchema = z
   .object({
     ...fieldReferenceSchema.shape,
     operator: filterOperatorSchema,
-    value: z
-      .union([scalarSchema, z.array(scalarSchema).min(1).max(100)])
-      .nullish(),
+    value: filterValueSchema,
   })
   .strict();
 const wireFilterSchema = z
@@ -101,9 +80,7 @@ const wireFilterSchema = z
     field_id: uuidSchema,
     expected_type: fieldTypeSchema,
     operator: filterOperatorSchema,
-    value: z
-      .union([scalarSchema, z.array(scalarSchema).min(1).max(100)])
-      .nullish(),
+    value: filterValueSchema,
   })
   .strict()
   .transform(({ field_id, expected_type, ...filter }) => ({
@@ -149,6 +126,20 @@ const recipeInputSchema = z
       search: null,
       searchFields: [],
     };
+    if (
+      recipe.filters.some(
+        (filter) =>
+          filter.expectedType === "user" &&
+          (filter.value === "me" ||
+            (Array.isArray(filter.value) && filter.value.includes("me"))),
+      )
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "Report filters cannot use 'me'",
+      });
+      return;
+    }
     try {
       serializeOpenViewQueryDefinition(definition);
     } catch {
@@ -181,6 +172,20 @@ const wireRecipeSchema = z
       search: null,
       searchFields: [],
     };
+    if (
+      recipe.filters.some(
+        (filter) =>
+          filter.expectedType === "user" &&
+          (filter.value === "me" ||
+            (Array.isArray(filter.value) && filter.value.includes("me"))),
+      )
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "Report filters cannot use 'me'",
+      });
+      return;
+    }
     try {
       serializeOpenViewQueryDefinition(definition);
     } catch {

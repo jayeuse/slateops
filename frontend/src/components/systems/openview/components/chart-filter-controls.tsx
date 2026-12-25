@@ -166,6 +166,33 @@ export function ChartFilterControls({
         const selectedChoice = selectChoices.some(
           (choice) => choice.id === filter.value,
         );
+        if (
+          filter.operator === "relative_date" ||
+          filter.operator === "between"
+        ) {
+          return (
+            <div
+              key={filter.id}
+              className="bg-muted shadow-well rounded-concentric flex flex-wrap items-center justify-between gap-3 border p-3 [--r-inset:16px] [--r-parent:var(--radius-container)]"
+            >
+              <p className="text-sm">
+                {field?.name ?? "Selected field"}: {filter.value}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={queryLoading}
+                onClick={() =>
+                  setFilters((current) =>
+                    current.filter((item) => item.id !== filter.id),
+                  )
+                }
+              >
+                Remove filter {index + 1}
+              </Button>
+            </div>
+          );
+        }
         return (
           <div
             key={filter.id}

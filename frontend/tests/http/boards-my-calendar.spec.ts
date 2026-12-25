@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "./helpers/test";
-import { installOpenViewEventSource } from "./helpers/openview-event-source";
+import {
+  expectOpenEventStream,
+  installOpenViewEventSource,
+} from "./helpers/openview-event-source";
 import {
   fleetBoard,
   fleetBoardId,
@@ -918,6 +921,7 @@ test("a board event change refreshes My cards · Due", async ({ page }) => {
   const api = await installMyCalendarApi(page);
   await page.goto(myCalendarHref());
   await expect.poll(() => api.dueReads.length).toBeGreaterThan(0);
+  await expectOpenEventStream(page);
   const before = api.dueReads.length;
   await page.evaluate(
     (boardId) =>

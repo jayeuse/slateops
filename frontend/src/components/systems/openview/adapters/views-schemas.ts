@@ -115,29 +115,123 @@ const scalarSchema = z.union([
   z.boolean(),
   z.number().finite(),
 ]);
+export const relativeDateTokenSchema = z.enum([
+  "today",
+  "this_week",
+  "this_month",
+]);
+export const rangeValueSchema = z
+  .object({
+    min: scalarSchema.nullable(),
+    max: scalarSchema.nullable(),
+  })
+  .strict()
+  .superRefine((range, context) => {
+    if (range.min === null && range.max === null) {
+      context.addIssue({
+        code: "custom",
+        message: "Range requires at least one bound",
+      });
+    }
+  });
+export const filterOperatorSchema = z.enum([
+  "eq",
+  "neq",
+  "lt",
+  "lte",
+  "gt",
+  "gte",
+  "contains",
+  "prefix",
+  "suffix",
+  "in",
+  "empty",
+  "not_empty",
+  "blank",
+  "not_blank",
+  "relative_date",
+  "between",
+]);
+export const filterValueSchema = z
+  .union([
+    scalarSchema,
+    z.array(scalarSchema).min(1).max(100),
+    rangeValueSchema,
+  ])
+  .nullish();
+
+const DECIMAL_PATTERN = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?$/;
+const DATE_TYPES = new Set(["date", "datetime"]);
+const BETWEEN_TYPES = new Set(["number", "decimal", "int", "date", "datetime"]);
+
+function isRangeObject(value: unknown): value is {
+  min: string | number | boolean | null;
+  max: string | number | boolean | null;
+} {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function compareDecimalStrings(left: string, right: string): number {
+  const parse = (raw: string) => {
+    const match = DECIMAL_PATTERN.exec(raw);
+    if (!match) return null;
+    const [, sign, integer, frac = ""] = match;
+    const trimmedFrac = frac.replace(/0+$/, "");
+    const zero = integer === "0" && !trimmedFrac;
+    return { negative: !zero && sign === "-", integer, frac: trimmedFrac };
+  };
+  const a = parse(left);
+  const b = parse(right);
+  if (!a || !b) return Number.NaN;
+  if (a.negative !== b.negative) return a.negative ? -1 : 1;
+  const order = a.negative ? -1 : 1;
+  if (a.integer.length !== b.integer.length)
+    return (a.integer.length < b.integer.length ? -1 : 1) * order;
+  if (a.integer !== b.integer) return (a.integer < b.integer ? -1 : 1) * order;
+  const len = Math.max(a.frac.length, b.frac.length);
+  const af = a.frac.padEnd(len, "0");
+  const bf = b.frac.padEnd(len, "0");
+  return af === bf ? 0 : (af < bf ? -1 : 1) * order;
+}
+
+function validBound(type: string, bound: string | number | boolean): boolean {
+  if (DATE_TYPES.has(type))
+    return typeof bound === "string" && z.iso.date().safeParse(bound).success;
+  if (type === "int")
+    return typeof bound === "number" && Number.isInteger(bound);
+  if (type === "number")
+    return typeof bound === "number" && Number.isFinite(bound);
+  if (type === "decimal") {
+    if (typeof bound !== "string" || bound.length > 58) return false;
+    const match = DECIMAL_PATTERN.exec(bound);
+    return (
+      match !== null && match[2]!.length <= 38 && (match[3]?.length ?? 0) <= 18
+    );
+  }
+  return false;
+}
+
+function compareBounds(
+  type: string,
+  min: string | number | boolean,
+  max: string | number | boolean,
+): number {
+  if (DATE_TYPES.has(type)) {
+    const a = String(min);
+    const b = String(max);
+    return a === b ? 0 : a < b ? -1 : 1;
+  }
+  if (type === "decimal")
+    return compareDecimalStrings(String(min), String(max));
+  return Number(min) - Number(max);
+}
+
 const queryFilterSchema = z
   .object({
     fieldId: uuidSchema,
     expectedType: queryFieldTypeSchema,
-    operator: z.enum([
-      "eq",
-      "neq",
-      "lt",
-      "lte",
-      "gt",
-      "gte",
-      "contains",
-      "prefix",
-      "suffix",
-      "in",
-      "empty",
-      "not_empty",
-      "blank",
-      "not_blank",
-    ]),
-    value: z
-      .union([scalarSchema, z.array(scalarSchema).min(1).max(100)])
-      .nullish(),
+    operator: filterOperatorSchema,
+    value: filterValueSchema,
   })
   .strict()
   .superRefine((filter, context) => {
@@ -154,10 +248,61 @@ const queryFilterSchema = z
           message: "Empty checks do not accept a value",
         });
       }
+    } else if (filter.operator === "relative_date") {
+      if (!DATE_TYPES.has(filter.expectedType)) {
+        context.addIssue({
+          code: "custom",
+          message: "Operator is unsupported for this field type",
+        });
+      } else if (!relativeDateTokenSchema.safeParse(filter.value).success) {
+        context.addIssue({
+          code: "custom",
+          message: "Relative date must be today, this_week, or this_month",
+        });
+      }
+      return;
+    } else if (filter.operator === "between") {
+      if (!BETWEEN_TYPES.has(filter.expectedType)) {
+        context.addIssue({
+          code: "custom",
+          message: "Operator is unsupported for this field type",
+        });
+      } else if (!isRangeObject(filter.value)) {
+        context.addIssue({
+          code: "custom",
+          message: "Between requires a range object",
+        });
+      } else {
+        const { min, max } = filter.value;
+        if (
+          (min !== null && !validBound(filter.expectedType, min)) ||
+          (max !== null && !validBound(filter.expectedType, max))
+        ) {
+          context.addIssue({
+            code: "custom",
+            message: "Range bound does not match the field type",
+          });
+        } else if (
+          min !== null &&
+          max !== null &&
+          compareBounds(filter.expectedType, min, max) > 0
+        ) {
+          context.addIssue({
+            code: "custom",
+            message: "Range start must not exceed its end",
+          });
+        }
+      }
+      return;
     } else if (filter.value === undefined || filter.value === null) {
       context.addIssue({
         code: "custom",
         message: "Comparison requires a value",
+      });
+    } else if (isRangeObject(filter.value)) {
+      context.addIssue({
+        code: "custom",
+        message: "Only between accepts a range object",
       });
     } else if ((filter.operator === "in") !== Array.isArray(filter.value)) {
       context.addIssue({
@@ -183,11 +328,7 @@ const queryFilterSchema = z
       ["contains", "in"].forEach((operator) => supported.add(operator));
     } else if (filter.expectedType === "user") {
       supported.add("in");
-    } else if (
-      ["number", "decimal", "int", "date", "datetime"].includes(
-        filter.expectedType,
-      )
-    ) {
+    } else if (BETWEEN_TYPES.has(filter.expectedType)) {
       ["lt", "lte", "gt", "gte"].forEach((operator) => supported.add(operator));
     }
     if (!supported.has(filter.operator)) {
@@ -229,25 +370,8 @@ const wireQueryFilterSchema = z
   .object({
     field_id: uuidSchema,
     expected_type: queryFieldTypeSchema,
-    operator: z.enum([
-      "eq",
-      "neq",
-      "lt",
-      "lte",
-      "gt",
-      "gte",
-      "contains",
-      "prefix",
-      "suffix",
-      "in",
-      "empty",
-      "not_empty",
-      "blank",
-      "not_blank",
-    ]),
-    value: z
-      .union([scalarSchema, z.array(scalarSchema).min(1).max(100)])
-      .nullish(),
+    operator: filterOperatorSchema,
+    value: filterValueSchema,
   })
   .strict()
   .transform(({ field_id, expected_type, ...filter }) => ({

@@ -15,7 +15,7 @@ import {
   validAggregateBucketWindow,
   type AggregateBucket,
 } from "./aggregate-buckets";
-import { readsExact } from "./server-view-draft";
+import { formatFilterValueText, readsExact } from "./server-view-draft";
 import { openViewEffectiveFieldType } from "./record-display";
 
 export type ChartType = "bar" | "line" | "pie";
@@ -134,6 +134,8 @@ export function operatorLabel(
     not_empty: "Is not empty",
     blank: "Is empty",
     not_blank: "Is not empty",
+    relative_date: "Is",
+    between: "Is between",
   };
   return type && readsExact(operator, type)
     ? `${labels[operator]} (exact)`
@@ -263,6 +265,8 @@ export function editorField(
 }
 
 function filterInput(filter: OpenViewQueryFilter): string {
+  if (filter.operator === "relative_date" || filter.operator === "between")
+    return formatFilterValueText(filter);
   return Array.isArray(filter.value)
     ? JSON.stringify(filter.value)
     : filter.value == null

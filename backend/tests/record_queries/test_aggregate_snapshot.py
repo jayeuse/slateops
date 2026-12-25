@@ -442,14 +442,18 @@ def test_snapshot_uses_one_repeatable_read_snapshot_during_concurrent_record_cha
     original = aggregation._grouped_aggregate_snapshot
 
     def update_after_validation(
-        snapshot: Session, payload: GroupedAggregateSnapshotQuery, fields: dict[UUID, Field]
+        snapshot: Session,
+        payload: GroupedAggregateSnapshotQuery,
+        fields: dict[UUID, Field],
+        *,
+        reader: User,
     ) -> AggregateSnapshotResponse:
         with Session(snapshot_fixture.engine) as writer:
             record = writer.get(Record, snapshot_fixture.record_ids[0])
             assert record is not None
             record.data[str(snapshot_fixture.dimension_id)] = snapshot_fixture.select_ids["Changed"]
             writer.commit()
-        return original(snapshot, payload, fields)
+        return original(snapshot, payload, fields, reader=reader)
 
     monkeypatch.setattr(aggregation, "_grouped_aggregate_snapshot", update_after_validation)
     response = aggregation.aggregate_snapshot(

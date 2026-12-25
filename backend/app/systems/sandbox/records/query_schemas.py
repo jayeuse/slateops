@@ -16,11 +16,15 @@ from pydantic import (
 )
 
 from app.common.listing.schemas import DeletedFilter, PaginationMetadata, SortOrder
+from app.systems.sandbox.fields.models import Field as FieldModel
 from app.systems.sandbox.fields.models import FieldType
+from app.systems.sandbox.fields.validation import validate_field_value
 from app.systems.sandbox.records.aggregate_buckets import AggregateBucket, validate_bucket_window
 from app.systems.sandbox.records.schemas import RecordResponse
 
 Scalar = Annotated[str, Field(max_length=4000)] | StrictBool | StrictInt | StrictFloat
+RelativeDateToken = Literal["today", "this_week", "this_month"]
+RELATIVE_DATE_TOKENS = frozenset({"today", "this_week", "this_month"})
 TEXT_LIKE_FIELD_TYPES = {
     FieldType.TEXT,
     FieldType.LONG_TEXT,
@@ -28,6 +32,37 @@ TEXT_LIKE_FIELD_TYPES = {
     FieldType.URL,
 }
 SEARCHABLE_FIELD_TYPES = TEXT_LIKE_FIELD_TYPES | {FieldType.SELECT}
+DATE_FIELD_TYPES = {FieldType.DATE, FieldType.DATETIME}
+BETWEEN_FIELD_TYPES = {
+    FieldType.NUMBER,
+    FieldType.DECIMAL,
+    FieldType.INTEGER,
+    *DATE_FIELD_TYPES,
+}
+
+
+class RangeValue(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    min: Scalar | None = None
+    max: Scalar | None = None
+
+    @model_validator(mode="after")
+    def require_bound(self) -> Self:
+        if self.min is None and self.max is None:
+            raise ValueError("Range requires at least one bound")
+        return self
+
+
+def _parse_bound(field_id: UUID, field_type: FieldType, bound: Scalar) -> Decimal | date:
+    effective = FieldType.DATE if field_type in DATE_FIELD_TYPES else field_type
+    normalized = validate_field_value(
+        FieldModel(id=field_id, type=effective, required=False, config={}), bound
+    )
+    return (
+        date.fromisoformat(normalized)
+        if effective == FieldType.DATE
+        else Decimal(str(normalized))
+    )
 
 
 class FieldReference(BaseModel):
@@ -58,16 +93,46 @@ class QueryFilter(FieldReference):
         "not_empty",
         "blank",
         "not_blank",
+        "relative_date",
+        "between",
     ]
-    value: Scalar | Annotated[list[Scalar], Field(min_length=1, max_length=100)] | None = None
+    value: (
+        Scalar | Annotated[list[Scalar], Field(min_length=1, max_length=100)] | RangeValue | None
+    ) = None
 
     @model_validator(mode="after")
     def operator_value(self) -> Self:
         if self.operator in {"empty", "not_empty", "blank", "not_blank"}:
             if self.value is not None:
                 raise ValueError("Empty checks do not accept a value")
+        elif self.operator == "relative_date":
+            if self.expected_type not in DATE_FIELD_TYPES:
+                raise ValueError("Operator is unsupported for this field type")
+            if not isinstance(self.value, str) or self.value not in RELATIVE_DATE_TOKENS:
+                raise ValueError("Relative date must be today, this_week, or this_month")
+            return self
+        elif self.operator == "between":
+            if self.expected_type not in BETWEEN_FIELD_TYPES:
+                raise ValueError("Operator is unsupported for this field type")
+            if not isinstance(self.value, RangeValue):
+                raise ValueError("Between requires a range object")
+            lower = (
+                _parse_bound(self.field_id, self.expected_type, self.value.min)
+                if self.value.min is not None
+                else None
+            )
+            upper = (
+                _parse_bound(self.field_id, self.expected_type, self.value.max)
+                if self.value.max is not None
+                else None
+            )
+            if lower is not None and upper is not None and lower > upper:  # type: ignore[operator]
+                raise ValueError("Range start must not exceed its end")
+            return self
         elif self.value is None:
             raise ValueError("Comparison requires a value")
+        elif isinstance(self.value, RangeValue):
+            raise ValueError("Only between accepts a range object")
         elif (self.operator == "in") != isinstance(self.value, list):
             raise ValueError("Only membership accepts a list")
         allowed = {"eq", "neq", "empty", "not_empty", "blank", "not_blank"}
@@ -77,13 +142,7 @@ class QueryFilter(FieldReference):
             allowed |= {"contains", "in"}
         elif self.expected_type == FieldType.USER:
             allowed.add("in")
-        elif self.expected_type in {
-            FieldType.NUMBER,
-            FieldType.DECIMAL,
-            FieldType.INTEGER,
-            FieldType.DATE,
-            FieldType.DATETIME,
-        }:
+        elif self.expected_type in BETWEEN_FIELD_TYPES:
             allowed |= {"lt", "lte", "gt", "gte"}
         if self.operator not in allowed:
             raise ValueError("Operator is unsupported for this field type")

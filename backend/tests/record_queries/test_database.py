@@ -7,10 +7,26 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
+from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.openview.reports.models import Report
+from app.systems.openview.reports.run_service import capture_report_snapshot
 from app.systems.sandbox.fields.models import Field
+from app.systems.sandbox.records.aggregation import aggregate_records, aggregate_snapshot_records
+from app.systems.sandbox.records.export import export_snapshot
+from app.systems.sandbox.records.grouping import query_grouped_records
 from app.systems.sandbox.records.models import Record
-from app.systems.sandbox.records.query import query_records
-from tests.record_queries.support import READER, request_for, setup_rows
+from app.systems.sandbox.records.query import compile_query, query_records, validate_fields
+from app.systems.sandbox.records.query_schemas import (
+    ExportRequest,
+    GroupedAggregateQuery,
+    GroupedAggregateSnapshotQuery,
+    GroupedRecordQuery,
+    WindowRecordQuery,
+)
+from app.systems.sandbox.records.windowing import query_window_records
+from tests.conftest import create_member
+from tests.rbac.support import organization
+from tests.record_queries.support import READER, reference, request_for, setup_rows
 from tests.record_queries.support import option_id as _option_id
 
 pytestmark = pytest.mark.integration
@@ -475,3 +491,493 @@ def test_allowed_predicates_execute_in_postgres(query_db, kind, values, operator
     assert [item.id for item in query_records(query_db, payload, reader=READER).items] == [
         rows[i].id for i in expected
     ]
+
+
+def _set_org_calendar(db: Session, *, timezone_name: str | None, week_start: str | None) -> None:
+    profile = db.get(WorkspaceProfile, organization(db).id)
+    assert profile is not None
+    if timezone_name is not None:
+        profile.timezone = timezone_name
+    if week_start is not None:
+        profile.week_start = week_start
+    db.flush()
+
+
+def test_relative_date_this_week_uses_org_timezone_and_week_start(
+    query_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # N15-AC1: Sunday 2026-12-27 00:30+08:00 is Saturday 2026-12-26 16:30Z.
+    _set_org_calendar(query_db, timezone_name="Asia/Manila", week_start="sunday")
+    monkeypatch.setattr(
+        "app.systems.sandbox.records.query.utc_now",
+        lambda: datetime.fromisoformat("2026-12-27T00:30:00+08:00"),
+    )
+    module, field, rows = setup_rows(
+        query_db,
+        "datetime",
+        [
+            "2026-12-26T23:59:59+08:00",
+            "2026-12-27T00:00:00+08:00",
+            "2027-01-02T23:59:59+08:00",
+            "2027-01-03T00:00:00+08:00",
+        ],
+    )
+    payload = request_for(
+        module,
+        field,
+        filters=[{**reference(field), "operator": "relative_date", "value": "this_week"}],
+    )
+    result = query_records(query_db, payload, reader=READER)
+    assert {item.id for item in result.items} == {rows[1].id, rows[2].id}
+
+    # Missing/invalid workspace calendar returns 503.
+    _set_org_calendar(query_db, timezone_name="Not/AZone", week_start="sunday")
+    with pytest.raises(HTTPException) as error:
+        query_records(query_db, payload, reader=READER)
+    assert error.value.status_code == 503
+
+    from uuid6 import uuid7
+
+    from app.systems.sandbox.records.query_filters import workspace_week_start
+
+    with pytest.raises(HTTPException) as missing_week_start:
+        workspace_week_start(query_db, uuid7())
+    assert missing_week_start.value.status_code == 503
+
+
+def test_between_is_atomic_inside_or_and_uses_one_filter_slot(query_db: Session) -> None:
+    # N15-AC2: logic="or" with between [10, 50] and eq "open" must exclude 80 + "closed".
+    module, amount_field, rows = setup_rows(query_db, "int", [5, 10, 50, 80, 80])
+    status_field = Field(
+        org_id=module.org_id,
+        module_id=module.id,
+        name="Status",
+        type="select",
+        position=1,
+        required=False,
+        config={
+            "options": [
+                {"id": _option_id("open"), "label": "open"},
+                {"id": _option_id("closed"), "label": "closed"},
+            ]
+        },
+    )
+    query_db.add(status_field)
+    query_db.flush()
+    for row, label in zip(rows, ["closed", "closed", "closed", "open", "closed"], strict=True):
+        row.data = {**row.data, str(status_field.id): _option_id(label)}
+    query_db.flush()
+
+    payload = request_for(
+        module,
+        amount_field,
+        logic="or",
+        filters=[
+            {**reference(amount_field), "operator": "between", "value": {"min": 10, "max": 50}},
+            {**reference(status_field), "operator": "eq", "value": _option_id("open")},
+        ],
+    )
+    assert len(payload.definition.filters) == 2
+    result = query_records(query_db, payload, reader=READER)
+    assert {item.id for item in result.items} == {rows[1].id, rows[2].id, rows[3].id}
+
+
+def test_me_and_new_operators_agree_across_every_query_path(
+    query_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # N15-AC4 + parity across list, groups, window, totals, aggregate snapshot,
+    # export (CSV & XLSX), and report runs.
+    import csv
+    import io
+
+    from sqlalchemy import select
+    from uuid6 import uuid7
+
+    from app.core.database.session import AuditSession
+    from app.systems.access.users.models import Membership, User
+    from app.systems.sandbox.departments.models import Department
+    from app.systems.sandbox.modules.models import Module
+    from app.systems.sandbox.records.aggregation import aggregate_snapshots
+    from app.systems.sandbox.records.query_schemas import AggregateSnapshotsRequest
+
+    engine = query_db.get_bind().engine
+    for reader_module in ("query", "grouping"):
+        monkeypatch.setattr(
+            f"app.systems.sandbox.records.{reader_module}.utc_now",
+            lambda: datetime.fromisoformat("2026-12-27T09:00:00+08:00"),
+        )
+    with AuditSession(engine) as setup:
+        org = organization(setup)
+        org.timezone = "Asia/Manila"
+        org.week_start = "sunday"
+        user_a, membership_a = create_member(
+            setup,
+            org,
+            "admin",
+            email=f"me-a-{uuid7().hex}@example.test",
+            username=f"me_a_{uuid7().hex[:8]}",
+        )
+        user_b, membership_b = create_member(
+            setup,
+            org,
+            "admin",
+            email=f"me-b-{uuid7().hex}@example.test",
+            username=f"me_b_{uuid7().hex[:8]}",
+        )
+        dept = Department(org_id=org.id, department_name=f"me-dept-{uuid7()}")
+        setup.add(dept)
+        setup.flush()
+        module = Module(org_id=org.id, department_id=dept.id, module_name="Tasks")
+        setup.add(module)
+        setup.flush()
+        owner_field = Field(
+            org_id=org.id,
+            module_id=module.id,
+            name="Owner",
+            type="user",
+            position=0,
+            required=False,
+            config={},
+        )
+        due_field = Field(
+            org_id=org.id,
+            module_id=module.id,
+            name="Due",
+            type="date",
+            position=1,
+            required=False,
+            config={},
+        )
+        amount_field = Field(
+            org_id=org.id,
+            module_id=module.id,
+            name="Amount",
+            type="int",
+            position=2,
+            required=False,
+            config={},
+        )
+        status_field = Field(
+            org_id=org.id,
+            module_id=module.id,
+            name="Status",
+            type="select",
+            position=3,
+            required=False,
+            config={"options": [{"id": _option_id("open"), "label": "Open"}]},
+        )
+        setup.add_all([owner_field, due_field, amount_field, status_field])
+        setup.flush()
+        rec_a = Record(
+            org_id=org.id,
+            module_id=module.id,
+            data={
+                str(owner_field.id): str(user_a.id),
+                str(due_field.id): "2026-12-28",
+                str(amount_field.id): 25,
+                str(status_field.id): _option_id("open"),
+            },
+        )
+        rec_b = Record(
+            org_id=org.id,
+            module_id=module.id,
+            data={
+                str(owner_field.id): str(user_b.id),
+                str(due_field.id): "2026-12-28",
+                str(amount_field.id): 25,
+                str(status_field.id): _option_id("open"),
+            },
+        )
+        rec_out = Record(
+            org_id=org.id,
+            module_id=module.id,
+            data={
+                str(owner_field.id): str(user_a.id),
+                str(due_field.id): "2027-01-15",
+                str(amount_field.id): 90,
+                str(status_field.id): _option_id("open"),
+            },
+        )
+        setup.add_all([rec_a, rec_b, rec_out])
+        setup.flush()
+        def json_ref(field: Field) -> dict[str, object]:
+            return {"field_id": str(field.id), "expected_type": field.type}
+
+        report = Report(
+            org_id=org.id,
+            module_id=module.id,
+            name="Weekly Tasks",
+            recipe={
+                "version": 1,
+                "fields": [json_ref(owner_field), json_ref(due_field), json_ref(amount_field)],
+                "filters": [
+                    {**json_ref(due_field), "operator": "relative_date", "value": "this_week"},
+                    {
+                        **json_ref(amount_field),
+                        "operator": "between",
+                        "value": {"min": 10, "max": 50},
+                    },
+                ],
+                "logic": "and",
+                "sorts": [],
+                "group_by": None,
+                "include_row_count": False,
+            },
+        )
+        setup.add(report)
+        setup.commit()
+        ids = {
+            "org": org.id,
+            "dept": dept.id,
+            "module": module.id,
+            "owner": owner_field.id,
+            "due": due_field.id,
+            "amount": amount_field.id,
+            "status": status_field.id,
+            "rec_a": rec_a.id,
+            "rec_b": rec_b.id,
+            "rec_out": rec_out.id,
+            "report": report.id,
+            "user_a": user_a.id,
+            "user_b": user_b.id,
+            "mem_a": membership_a.id,
+            "mem_b": membership_b.id,
+        }
+        setup.expunge(user_a)
+        setup.expunge(user_b)
+
+    try:
+        from datetime import date
+
+        owner_ref = {"field_id": ids["owner"], "expected_type": "user"}
+        due_ref = {"field_id": ids["due"], "expected_type": "date"}
+        amount_ref = {"field_id": ids["amount"], "expected_type": "int"}
+        status_ref = {"field_id": ids["status"], "expected_type": "select"}
+
+        def me_def():
+            return {
+                "columns": [owner_ref, due_ref, amount_ref],
+                "filters": [{**owner_ref, "operator": "eq", "value": "me"}],
+            }
+
+        def op_def():
+            return {
+                "columns": [owner_ref, due_ref, amount_ref],
+                "filters": [
+                    {**due_ref, "operator": "relative_date", "value": "this_week"},
+                    {**amount_ref, "operator": "between", "value": {"min": 10, "max": 50}},
+                ],
+            }
+
+        with Session(engine) as read_db:
+            from app.core.database.organization_scope import apply_connection_scope
+
+            apply_connection_scope(read_db.connection(), ids["org"])
+            reader_a = read_db.get(User, ids["user_a"])
+            reader_b = read_db.get(User, ids["user_b"])
+            assert reader_a is not None and reader_b is not None
+
+            # "me" on list, groups, window, totals, aggregate snapshot, and export.
+            for reader, expected_ids in (
+                (reader_a, {ids["rec_a"], ids["rec_out"]}),
+                (reader_b, {ids["rec_b"]}),
+            ):
+                listed = query_records(
+                    read_db,
+                    request_for(
+                        Module(id=ids["module"]), Field(id=ids["owner"], type="user"), **me_def()
+                    ),
+                    reader=reader,
+                )
+                assert {item.id for item in listed.items} == expected_ids
+                grouped = query_grouped_records(
+                    read_db,
+                    GroupedRecordQuery(
+                        module_id=ids["module"], definition=me_def(), group_by=status_ref
+                    ),
+                    reader=reader,
+                )
+                assert grouped.groups[0].count == len(expected_ids)
+                windowed = query_window_records(
+                    read_db,
+                    WindowRecordQuery(
+                        module_id=ids["module"],
+                        definition=me_def(),
+                        mode="calendar",
+                        scope="window",
+                        date_field=due_ref,
+                        from_date=date(2026, 12, 1),
+                        to_date=date(2027, 1, 31),
+                    ),
+                    reader=reader,
+                )
+                assert {item.id for item in windowed.items} == expected_ids
+                totals = aggregate_records(
+                    read_db,
+                    GroupedAggregateQuery(
+                        module_id=ids["module"], definition=me_def(), dimension=status_ref
+                    ),
+                    reader=reader,
+                )
+                assert totals.items[0].record_count == len(expected_ids)
+                chart = aggregate_snapshot_records(
+                    read_db,
+                    GroupedAggregateSnapshotQuery(
+                        module_id=ids["module"], definition=me_def(), dimension=status_ref
+                    ),
+                    reader=reader,
+                )
+                assert chart.items[0].record_count == len(expected_ids)
+                csv_bytes, count, _ = export_snapshot(
+                    engine,
+                    ExportRequest(
+                        module_id=ids["module"], definition=me_def(), include_record_id=True
+                    ),
+                    reader_id=reader.id,
+                    org_id=ids["org"],
+                )
+                parsed = list(csv.reader(io.StringIO(csv_bytes.decode())))
+                assert count == len(expected_ids)
+                assert {row[0] for row in parsed[1:]} == {str(item) for item in expected_ids}
+
+            # relative_date + between agree across list, groups, window, totals, snapshot, export.
+            expected_op = {ids["rec_a"], ids["rec_b"]}
+            assert {
+                item.id
+                for item in query_records(
+                    read_db,
+                    request_for(
+                        Module(id=ids["module"]), Field(id=ids["due"], type="date"), **op_def()
+                    ),
+                    reader=reader_a,
+                ).items
+            } == expected_op
+            assert (
+                query_grouped_records(
+                    read_db,
+                    GroupedRecordQuery(
+                        module_id=ids["module"], definition=op_def(), group_by=status_ref
+                    ),
+                    reader=reader_a,
+                ).groups[0].count
+                == 2
+            )
+            assert {
+                item.id
+                for item in query_window_records(
+                    read_db,
+                    WindowRecordQuery(
+                        module_id=ids["module"],
+                        definition=op_def(),
+                        mode="calendar",
+                        scope="window",
+                        date_field=due_ref,
+                        from_date=date(2026, 12, 1),
+                        to_date=date(2027, 1, 31),
+                    ),
+                    reader=reader_a,
+                ).items
+            } == expected_op
+            assert (
+                aggregate_records(
+                    read_db,
+                    GroupedAggregateQuery(
+                        module_id=ids["module"], definition=op_def(), dimension=status_ref
+                    ),
+                    reader=reader_a,
+                ).items[0].record_count
+                == 2
+            )
+            assert (
+                aggregate_snapshot_records(
+                    read_db,
+                    GroupedAggregateSnapshotQuery(
+                        module_id=ids["module"], definition=op_def(), dimension=status_ref
+                    ),
+                    reader=reader_a,
+                ).items[0].record_count
+                == 2
+            )
+            xlsx_bytes, xlsx_count, _ = export_snapshot(
+                engine,
+                ExportRequest(
+                    module_id=ids["module"],
+                    definition=op_def(),
+                    format="xlsx",
+                    include_record_id=True,
+                ),
+                reader_id=reader_a.id,
+                org_id=ids["org"],
+            )
+            assert xlsx_count == 2 and xlsx_bytes[:2] == b"PK"
+
+            # Dashboards batch (aggregate_snapshots) matches single-query results for all operators.
+            import json
+
+            batch_bytes, batch_buckets = aggregate_snapshots(
+                engine,
+                AggregateSnapshotsRequest(
+                    queries=[
+                        GroupedAggregateSnapshotQuery(
+                            module_id=ids["module"], definition=me_def(), dimension=status_ref
+                        ),
+                        GroupedAggregateSnapshotQuery(
+                            module_id=ids["module"], definition=op_def(), dimension=status_ref
+                        ),
+                    ]
+                ),
+                reader_id=reader_b.id,
+                org_id=ids["org"],
+            )
+            batch_items = json.loads(batch_bytes)["items"]
+            assert batch_buckets == 2
+            assert batch_items[0]["items"][0]["record_count"] == 1
+            assert batch_items[1]["items"][0]["record_count"] == 2
+
+            # Path with no person (reader=None) refuses "me" with 422, never "all records".
+            from app.systems.sandbox.records.query_schemas import QueryDefinition
+
+            me_query = QueryDefinition.model_validate(me_def())
+            with pytest.raises(HTTPException) as missing_reader:
+                validate_fields(read_db, ids["module"], me_query)
+            assert missing_reader.value.status_code == 422
+            fields_map = {
+                f.id: f
+                for f in read_db.scalars(select(Field).where(Field.module_id == ids["module"]))
+            }
+            with pytest.raises(HTTPException) as compile_missing_reader:
+                compile_query(ids["module"], me_query, fields_map, db=read_db, reader=None)
+            assert compile_missing_reader.value.status_code == 422
+
+        # Both manual and scheduled report runs support relative_date and between.
+        manual = capture_report_snapshot(engine, ids["report"], ids["user_a"], org_id=ids["org"])
+        scheduled = capture_report_snapshot(engine, ids["report"], None, org_id=ids["org"])
+        assert {row[0] for row in manual.rows} == expected_op
+        assert {row[0] for row in scheduled.rows} == expected_op
+    finally:
+        with AuditSession(engine) as cleanup:
+            for model, model_ids in (
+                (Report, [ids["report"]]),
+                (Record, [ids["rec_a"], ids["rec_b"], ids["rec_out"]]),
+                (Field, [ids["owner"], ids["due"], ids["amount"], ids["status"]]),
+                (Module, [ids["module"]]),
+                (Department, [ids["dept"]]),
+                (Membership, [ids["mem_a"], ids["mem_b"]]),
+                (User, [ids["user_a"], ids["user_b"]]),
+            ):
+                for identifier in model_ids:
+                    row = cleanup.get(model, identifier)
+                    if row is not None:
+                        cleanup.delete(row)
+                cleanup.flush()
+            cleanup.commit()
+        with engine.begin() as cleanup:
+            from sqlalchemy import text
+
+            cleanup.execute(
+                text("DELETE FROM public.audit_logs WHERE org_id = :id"), {"id": ids["org"]}
+            )
+            # This test committed its own organization; later tests count them.
+            cleanup.execute(
+                text("DELETE FROM public.organizations WHERE id = :id"), {"id": ids["org"]}
+            )

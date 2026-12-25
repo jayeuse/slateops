@@ -1,10 +1,9 @@
 """Server-side categorical aggregates and complete calendar date series."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException
 from sqlalchemy import Date, Engine, func, select
@@ -14,7 +13,6 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.core.database.organization_scope import apply_connection_scope
 from app.systems.access.policy.checks import module_hidden
 from app.systems.access.users.models import User
-from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.records.aggregate_buckets import calendar_buckets, sql_bucket_start
@@ -24,6 +22,11 @@ from app.systems.sandbox.records.query import (
     compile_query,
     field_expression,
     validate_definition,
+)
+from app.systems.sandbox.records.query_filters import (
+    date_window_predicates,
+    workspace_timezone,
+    workspace_week_start,
 )
 from app.systems.sandbox.records.query_schemas import (
     MAX_AGGREGATE_SNAPSHOT_BUCKETS,
@@ -41,27 +44,6 @@ from app.systems.sandbox.records.query_schemas import (
     GroupedAggregateQuery,
     GroupedAggregateSnapshotQuery,
 )
-
-
-def _workspace_timezone(db: Session, org_id: UUID) -> tuple[str, ZoneInfo]:
-    timezone_name = db.scalars(
-        select(WorkspaceProfile.timezone).where(WorkspaceProfile.id == org_id)
-    ).one_or_none()
-    if not timezone_name:
-        raise HTTPException(503, detail="Workspace configuration is unavailable")
-    try:
-        return timezone_name, ZoneInfo(timezone_name)
-    except (ZoneInfoNotFoundError, ValueError) as error:
-        raise HTTPException(503, detail="Workspace timezone is unavailable") from error
-
-
-def _workspace_week_start(db: Session, org_id: UUID) -> str:
-    value = db.scalars(
-        select(WorkspaceProfile.week_start).where(WorkspaceProfile.id == org_id)
-    ).one_or_none()
-    if value not in {"monday", "sunday"}:
-        raise HTTPException(503, detail="Workspace configuration is unavailable")
-    return str(value)
 
 
 def _aggregate_expression(
@@ -91,30 +73,16 @@ def _key(value: Any) -> str | None:
     return str(value)
 
 
-def _date_window_predicates(
-    db: Session, field: Field, from_date: date, to_date: date
-) -> tuple[ColumnElement[bool], ...]:
-    date_expression = field_expression(field)
-    if effective_type(field) == FieldType.DATE:
-        return (date_expression >= from_date, date_expression <= to_date)
-
-    timezone_name, workspace_timezone = _workspace_timezone(db, field.org_id)
-    bucket_expression = func.timezone(timezone_name, date_expression).cast(Date())
-    lower = datetime.combine(from_date, time.min, tzinfo=workspace_timezone)
-    if to_date == date.max:
-        return (date_expression >= lower, bucket_expression <= to_date)
-    upper = datetime.combine(to_date + timedelta(days=1), time.min, tzinfo=workspace_timezone)
-    return (date_expression >= lower, date_expression < upper)
-
-
 def _grouped_aggregate(
-    db: Session, payload: GroupedAggregateQuery, fields: dict[UUID, Field]
+    db: Session, payload: GroupedAggregateQuery, fields: dict[UUID, Field], *, reader: User
 ) -> AggregateResponse:
     dimension = fields[payload.dimension.field_id]
     dimension_expression = field_expression(dimension)
     aggregate_expression = _aggregate_expression(payload.aggregation, payload.measure, fields)
     count_expression = func.count(Record.id)
-    base_query = compile_query(payload.module_id, payload.definition, fields).order_by(None)
+    base_query = compile_query(
+        payload.module_id, payload.definition, fields, db=db, reader=reader
+    ).order_by(None)
     grouped_query = (
         base_query.with_only_columns(
             dimension_expression.label("dimension"),
@@ -163,16 +131,16 @@ def _grouped_aggregate(
 
 
 def _date_series_aggregate(
-    db: Session, payload: DateSeriesAggregateQuery, fields: dict[UUID, Field]
+    db: Session, payload: DateSeriesAggregateQuery, fields: dict[UUID, Field], *, reader: User
 ) -> AggregateResponse:
     field = fields[payload.date_field.field_id]
     date_expression = field_expression(field)
     local_date = (
         date_expression
         if effective_type(field) == FieldType.DATE
-        else func.timezone(_workspace_timezone(db, field.org_id)[0], date_expression).cast(Date())
+        else func.timezone(workspace_timezone(db, field.org_id)[0], date_expression).cast(Date())
     )
-    week_start = _workspace_week_start(db, field.org_id) if payload.bucket == "week" else "monday"
+    week_start = workspace_week_start(db, field.org_id) if payload.bucket == "week" else "monday"
     try:
         starts = calendar_buckets(payload.from_date, payload.to_date, payload.bucket, week_start)
     except ValueError as error:
@@ -180,11 +148,13 @@ def _date_series_aggregate(
             422, detail={"code": "aggregate_date_range_invalid", "message": str(error)}
         ) from error
     bucket_expression = sql_bucket_start(local_date, payload.bucket, week_start)
-    date_filter = _date_window_predicates(db, field, payload.from_date, payload.to_date)
+    date_filter = date_window_predicates(
+        db, field, date_expression, payload.from_date, payload.to_date
+    )
 
     aggregate_expression = _aggregate_expression(payload.aggregation, payload.measure, fields)
     base_query = (
-        compile_query(payload.module_id, payload.definition, fields)
+        compile_query(payload.module_id, payload.definition, fields, db=db, reader=reader)
         .order_by(None)
         .where(*date_filter)
     )
@@ -246,24 +216,32 @@ def aggregate_records(
         extra_references=tuple(reference for reference in references if reference is not None),
     )
     if isinstance(payload, GroupedAggregateQuery):
-        return _grouped_aggregate(db, payload, fields)
-    return _date_series_aggregate(db, payload, fields)
+        return _grouped_aggregate(db, payload, fields, reader=reader)
+    return _date_series_aggregate(db, payload, fields, reader=reader)
 
 
 def _grouped_aggregate_snapshot(
-    db: Session, payload: GroupedAggregateSnapshotQuery, fields: dict[UUID, Field]
+    db: Session,
+    payload: GroupedAggregateSnapshotQuery,
+    fields: dict[UUID, Field],
+    *,
+    reader: User,
 ) -> AggregateSnapshotResponse:
     dimension = fields[payload.dimension.field_id]
     dimension_expression = field_expression(dimension)
     aggregate_expression = _aggregate_expression(payload.aggregation, payload.measure, fields)
     count_expression = func.count(Record.id)
-    base_query = compile_query(payload.module_id, payload.definition, fields).order_by(None)
+    base_query = compile_query(
+        payload.module_id, payload.definition, fields, db=db, reader=reader
+    ).order_by(None)
     if payload.date_field is not None:
         assert payload.from_date is not None and payload.to_date is not None
+        window_field = fields[payload.date_field.field_id]
         base_query = base_query.where(
-            *_date_window_predicates(
+            *date_window_predicates(
                 db,
-                fields[payload.date_field.field_id],
+                window_field,
+                field_expression(window_field),
                 payload.from_date,
                 payload.to_date,
             )
@@ -333,8 +311,8 @@ def aggregate_snapshot_records(
         extra_references=tuple(reference for reference in references if reference is not None),
     )
     if isinstance(payload, GroupedAggregateSnapshotQuery):
-        return _grouped_aggregate_snapshot(db, payload, fields)
-    result = _date_series_aggregate(db, payload, fields)
+        return _grouped_aggregate_snapshot(db, payload, fields, reader=reader)
+    result = _date_series_aggregate(db, payload, fields, reader=reader)
     return AggregateSnapshotResponse(
         items=result.items,
         pagination=AggregateSnapshotPaginationMetadata(

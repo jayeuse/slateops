@@ -193,7 +193,9 @@ def capture_report_snapshot(
             if profile is None:
                 raise HTTPException(503, detail="Workspace configuration is unavailable")
 
-            statement = compile_query(report.module_id, definition, fields_by_id)
+            statement = compile_query(
+                report.module_id, definition, fields_by_id, db=db, reader=actor
+            )
             if group_field is not None:
                 group_expression = field_expression(group_field)
                 ordering = [group_expression.asc().nulls_last()]

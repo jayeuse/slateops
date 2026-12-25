@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import type { OpenViewQueryDefinition } from "../../../src/components/systems/openview/adapters/views-api";
 import { serializeOpenViewQueryDefinition } from "../../../src/components/systems/openview/adapters/views-serialization";
+import { createStartingValues } from "../../../src/components/systems/openview/domain/create-starting-values";
 import {
   appliedDefinition,
+  filterInputValue,
   filterValueForType,
   hasUnsafeIntegerFilter,
   isFilterReady,
@@ -183,4 +185,118 @@ test("UF-C9.3: a stored empty reads (exact) on text, long text, email and web li
 
 test("user fields offer the membership (in) operator", () => {
   expect(operatorChoices("user")).toContain("in");
+});
+
+test("relative_date and between validate, format, check readiness, and serialize cleanly", () => {
+  const relative: Filter = {
+    fieldId,
+    expectedType: "date",
+    operator: "relative_date",
+    value: "this_week",
+  };
+  expect(isFilterReady(relative)).toBe(true);
+  expect(filterInputValue(relative)).toBe("This week");
+  expect(
+    serializeOpenViewQueryDefinition(definitionWith(relative)).filters,
+  ).toEqual([
+    {
+      field_id: fieldId,
+      expected_type: "date",
+      operator: "relative_date",
+      value: "this_week",
+    },
+  ]);
+
+  const range: Filter = {
+    fieldId,
+    expectedType: "number",
+    operator: "between",
+    value: { min: 10, max: 50 },
+  };
+  expect(isFilterReady(range)).toBe(true);
+  expect(filterInputValue(range)).toBe("10 to 50");
+  expect(
+    serializeOpenViewQueryDefinition(definitionWith(range)).filters,
+  ).toEqual([
+    {
+      field_id: fieldId,
+      expected_type: "number",
+      operator: "between",
+      value: { min: 10, max: 50 },
+    },
+  ]);
+
+  const halfOpen: Filter = {
+    fieldId,
+    expectedType: "date",
+    operator: "between",
+    value: { min: "2026-12-01", max: null },
+  };
+  expect(isFilterReady(halfOpen)).toBe(true);
+  expect(filterInputValue(halfOpen)).toBe("from 2026-12-01");
+  expect(
+    serializeOpenViewQueryDefinition(
+      definitionWith({
+        fieldId,
+        expectedType: "int",
+        operator: "between",
+        value: { min: 9007199254740992, max: null },
+      }),
+    ).filters,
+  ).toEqual([
+    {
+      field_id: fieldId,
+      expected_type: "int",
+      operator: "between",
+      value: { min: 9007199254740992, max: null },
+    },
+  ]);
+  expect(
+    hasUnsafeIntegerFilter({
+      fieldId,
+      expectedType: "int",
+      operator: "between",
+      value: { min: "9007199254740993", max: null },
+    }),
+  ).toBe(true);
+  expect(() =>
+    serializeOpenViewQueryDefinition(
+      definitionWith({
+        fieldId,
+        expectedType: "int",
+        operator: "between",
+        value: { min: 50, max: 10 },
+      }),
+    ),
+  ).toThrow();
+  expect(() =>
+    serializeOpenViewQueryDefinition(
+      definitionWith({
+        fieldId,
+        expectedType: "date",
+        operator: "relative_date",
+        value: "last_week",
+      }),
+    ),
+  ).toThrow();
+});
+
+test("createStartingValues resolves user filter me to the signed-in person ID", () => {
+  const meId = "00000000-0000-4000-8000-000000000399";
+  const ownerField = {
+    id: fieldId,
+    moduleId: "00000000-0000-4000-8000-000000000300",
+    name: "Owner",
+    type: "user" as const,
+    required: false,
+    position: 0,
+    config: {},
+  };
+  const def = emptyQuery({
+    filters: [{ fieldId, expectedType: "user", operator: "eq", value: "me" }],
+  });
+  expect(createStartingValues([ownerField], def, meId)).toEqual({
+    [fieldId]: meId,
+  });
+  expect(createStartingValues([ownerField], def, null)).toEqual({});
 });

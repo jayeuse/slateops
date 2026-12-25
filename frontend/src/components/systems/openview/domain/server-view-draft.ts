@@ -19,6 +19,14 @@ export const EMPTY_OPERATORS = new Set([
   "blank",
   "not_blank",
 ]);
+export const RELATIVE_DATE_LABELS: Record<
+  "today" | "this_week" | "this_month",
+  string
+> = {
+  today: "Today",
+  this_week: "This week",
+  this_month: "This month",
+};
 export const OPERATOR_LABELS: Record<OpenViewFilterOperator, string> = {
   eq: "is",
   neq: "is not",
@@ -36,7 +44,51 @@ export const OPERATOR_LABELS: Record<OpenViewFilterOperator, string> = {
   not_empty: "is not empty",
   blank: "is empty",
   not_blank: "is not empty",
+  relative_date: "is",
+  between: "is between",
 };
+
+export function isRangeValue(value: unknown): value is {
+  min: string | number | boolean | null;
+  max: string | number | boolean | null;
+} {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    "min" in value &&
+    "max" in value
+  );
+}
+
+export function formatFilterValueText(filter: {
+  operator: OpenViewFilterOperator;
+  expectedType: OpenViewQueryFieldType;
+  value?: OpenViewQueryDefinition["filters"][number]["value"];
+}): string {
+  if (filter.operator === "relative_date" && typeof filter.value === "string") {
+    return (
+      RELATIVE_DATE_LABELS[filter.value as keyof typeof RELATIVE_DATE_LABELS] ??
+      filter.value
+    );
+  }
+  if (filter.operator === "between" && isRangeValue(filter.value)) {
+    const isDate =
+      filter.expectedType === "date" || filter.expectedType === "datetime";
+    const { min, max } = filter.value;
+    if (min !== null && min !== "" && max !== null && max !== "")
+      return `${String(min)} to ${String(max)}`;
+    if (min !== null && min !== "")
+      return `${isDate ? "from" : "at least"} ${String(min)}`;
+    if (max !== null && max !== "")
+      return `${isDate ? "through" : "at most"} ${String(max)}`;
+    return "";
+  }
+  if (Array.isArray(filter.value)) return filter.value.join(", ");
+  return filter.value === null || filter.value === undefined
+    ? ""
+    : String(filter.value);
+}
 
 export type SavedDraft = {
   name: string;
@@ -266,6 +318,8 @@ export function filterInputValue(
 ): string {
   if (filter.operator === "in" && Array.isArray(filter.value))
     return membershipFilterValues(filter.value).join(", ");
+  if (filter.operator === "relative_date" || filter.operator === "between")
+    return formatFilterValueText(filter);
   return String(filter.value ?? "");
 }
 
@@ -274,6 +328,14 @@ export function hasUnsafeIntegerFilter(
 ): boolean {
   if (filter.expectedType !== "int") return false;
   const value = filter.value;
+  if (isRangeValue(value)) {
+    return [value.min, value.max].some(
+      (bound) =>
+        bound !== null &&
+        bound !== "" &&
+        (typeof bound !== "number" || !Number.isSafeInteger(bound)),
+    );
+  }
   if (value === null || value === undefined || value === "") return false;
   return typeof value !== "number" || !Number.isSafeInteger(value);
 }
@@ -282,9 +344,21 @@ export function isFilterReady(
   filter: OpenViewQueryDefinition["filters"][number],
 ): boolean {
   if (EMPTY_OPERATORS.has(filter.operator)) return true;
+  if (filter.operator === "relative_date") {
+    return (
+      filter.value === "today" ||
+      filter.value === "this_week" ||
+      filter.value === "this_month"
+    );
+  }
+  if (filter.operator === "between") {
+    if (!isRangeValue(filter.value)) return false;
+    const { min, max } = filter.value;
+    return (min !== null && min !== "") || (max !== null && max !== "");
+  }
   if (filter.operator === "in")
     return membershipFilterValues(filter.value).length > 0;
-  if (Array.isArray(filter.value)) return false;
+  if (Array.isArray(filter.value) || isRangeValue(filter.value)) return false;
   return (
     filter.value !== null && filter.value !== undefined && filter.value !== ""
   );
