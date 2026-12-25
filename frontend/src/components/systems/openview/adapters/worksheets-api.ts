@@ -514,12 +514,28 @@ export function updateWorksheetCells(
   );
 }
 
-/** A blank row at the end of the sheet (route 10). */
-export function createWorksheetRow(sheetId: string): Promise<WorksheetRow> {
+/**
+ * A blank row at the end of the sheet (route 10). With `place`, it goes after
+ * that row, or at the top when `afterRowId` is null (N17 decision 8).
+ */
+export function createWorksheetRow(
+  sheetId: string,
+  place?: { afterRowId: string | null },
+): Promise<WorksheetRow> {
   return apiFetch(
     `/worksheets/${encodeURIComponent(sheetId)}/rows`,
     worksheetRowSchema,
-    { method: "POST", body: JSON.stringify({}) },
+    {
+      method: "POST",
+      body: JSON.stringify(
+        place
+          ? {
+              after_row_id:
+                place.afterRowId === null ? null : uuid.parse(place.afterRowId),
+            }
+          : {},
+      ),
+    },
   );
 }
 

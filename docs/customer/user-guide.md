@@ -428,7 +428,17 @@ The column types are:
 | **From another sheet** | A column of another sheet, from the row that links the same record. You cannot type in it. |
 | **Computed** | A value that Slate Operations calculates from numbers in the same row. You cannot type in it. |
 
-To delete a row, select **Delete row** on that row. To change or delete a column, open its settings. Then select **Save column** or **Delete column**.
+To open a row's menu, right-click the row or select its **...** button. On a phone, use the **...** button.
+
+| Action | What it does |
+|---|---|
+| **Insert row above**, **Insert row below** | Adds a blank row at that place. These are off while the sheet is sorted or searched. |
+| **Copy row** | Copies the row, ready to paste into a spreadsheet. |
+| **Delete row** | Deletes the row after you confirm. You cannot undo this. |
+
+A person with view-only access sees **Copy row** only.
+
+To change or delete a column, open its settings. Then select **Save column** or **Delete column**.
 
 To find a value, type in **Search this sheet**.
 
