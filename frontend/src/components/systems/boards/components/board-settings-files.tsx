@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef, type RefObject } from "react";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
@@ -19,16 +19,22 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { LifecyclePurgeReview } from "@/components/systems/shared/lifecycle-purge-review";
 import type { BoardPurgePreview } from "../adapters/board-management-api";
-import type {
-  BoardUnlinkedFile,
-  BoardUnlinkedFilePage,
-} from "../adapters/board-files-api";
+import type { BoardUnlinkedFile } from "../adapters/board-files-api";
 import { ErrorReference } from "@/components/ui/error-reference";
-import { listNumberText, listTotalText } from "@/lib/list-pagination";
 
 export type BoardFileStatus = "exclude" | "only";
+
+export type BoardFilesList = ReturnType<
+  typeof useInfiniteList<BoardUnlinkedFile>
+>;
 
 /**
  * Unattached files of a board, in Details › Advanced (BR27): archive an
@@ -42,16 +48,15 @@ export function BoardUnattachedFiles({
   error,
   errorReference,
   onRetry,
-  page,
+  list,
   stale,
   pending,
   locked,
   purgeEnabled,
-  offset,
   onArchive,
   onPurge,
-  onPrevious,
-  onNext,
+  onScrollElement,
+  headingRef,
 }: {
   archived: boolean;
   status: BoardFileStatus;
@@ -61,27 +66,40 @@ export function BoardUnattachedFiles({
   /** The failed request's ID, shown under the error (D1.4). */
   errorReference?: string;
   onRetry: () => void;
-  page: BoardUnlinkedFilePage | null;
-  /** The shown page is from an older read; its actions wait. */
+  list: BoardFilesList;
+  /** The shown rows are from an older read; their actions wait. */
   stale: boolean;
   /** An action runs. */
   pending: boolean;
   /** An action runs, or the details have a draft or a conflict. */
   locked: boolean;
   purgeEnabled: boolean;
-  offset: number;
   onArchive: (file: BoardUnlinkedFile) => void;
   onPurge: (file: BoardUnlinkedFile) => void;
-  onPrevious: () => void;
-  onNext: () => void;
+  onScrollElement: (element: HTMLElement | null) => void;
+  headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
   const id = useId();
+  const rootRef = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    onScrollElement(
+      rootRef.current?.closest<HTMLElement>('[role="tabpanel"]') ?? null,
+    );
+    return () => onScrollElement(null);
+  }, [onScrollElement]);
+  const rows = list.items;
   return (
     <section
+      ref={rootRef}
       aria-label="Unattached board files"
       className="flex flex-col gap-3"
     >
-      <h3 data-slot="section-title" className="text-sm font-medium">
+      <h3
+        ref={headingRef}
+        tabIndex={-1}
+        data-slot="section-title"
+        className="text-sm font-medium outline-none"
+      >
         Unattached files
       </h3>
       {archived ? (
@@ -126,84 +144,89 @@ export function BoardUnattachedFiles({
               onRetry={onRetry}
             />
           ) : null}
-          {page ? (
+          {list.hasUpdates ? (
+            <InfiniteListUpdates onRefresh={() => void list.refresh()} />
+          ) : null}
+          {rows.length === 0 && !loading && !error ? (
+            <p className="text-muted-foreground text-sm">
+              No unattached files.
+            </p>
+          ) : null}
+          {rows.length > 0 ? (
             <>
-              {page.items.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  No unattached files on this page.
-                </p>
-              ) : (
-                <ul className="divide-border flex flex-col divide-y rounded-lg border">
-                  {page.items.map((file) => (
-                    <li
-                      key={file.id}
-                      className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-1"
-                    >
-                      <span className="min-w-0 text-sm break-words">
-                        {file.filename}
+              <ul className="divide-border flex flex-col divide-y rounded-lg border">
+                {rows.map((file) => (
+                  <li
+                    key={file.id}
+                    data-unattached-file={file.id}
+                    tabIndex={-1}
+                    className="focus-visible:ring-ring flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                  >
+                    <span className="min-w-0 text-sm break-words">
+                      {file.filename}
+                    </span>
+                    {file.state === "purged" ? (
+                      <span className="text-muted-foreground text-sm">
+                        Deleted forever
                       </span>
-                      {file.state === "purged" ? (
-                        <span className="text-muted-foreground text-sm">
-                          Deleted forever
-                        </span>
-                      ) : file.state === "deleting" ||
-                        file.state === "uploading" ? (
-                        <span className="text-muted-foreground text-sm">
-                          This file is still changing. Try again later.
-                        </span>
-                      ) : !file.isDeleted ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          aria-label={`Archive ${file.filename}`}
-                          disabled={locked || loading || stale}
-                          onClick={() => onArchive(file)}
-                        >
-                          Archive file
-                        </Button>
-                      ) : purgeEnabled ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="text-danger-text"
-                          aria-label={`Delete ${file.filename} forever`}
-                          disabled={locked || loading || stale}
-                          onClick={() => onPurge(file)}
-                        >
-                          Delete forever
-                        </Button>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {offset > 0 || page.pagination.hasMore ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={pending || loading || offset === 0}
-                    onClick={onPrevious}
-                  >
-                    Previous files
-                  </Button>
-                  <span className="text-muted-foreground text-sm tabular-nums">
-                    {page.items.length
-                      ? `${listNumberText(page.pagination.offset + 1)}–${listNumberText(page.pagination.offset + page.items.length)} of ${listTotalText(page.pagination.total, page.pagination.totalIsCapped)}`
-                      : `0 of ${listTotalText(page.pagination.total, page.pagination.totalIsCapped)}`}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={
-                      pending || loading || stale || !page.pagination.hasMore
-                    }
-                    onClick={onNext}
-                  >
-                    Next files
-                  </Button>
-                </div>
-              ) : null}
+                    ) : file.state === "deleting" ||
+                      file.state === "uploading" ? (
+                      <span className="text-muted-foreground text-sm">
+                        This file is still changing. Try again later.
+                      </span>
+                    ) : !file.isDeleted ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-label={`Archive ${file.filename}`}
+                        disabled={locked || loading || stale}
+                        onClick={() => onArchive(file)}
+                      >
+                        Archive file
+                      </Button>
+                    ) : purgeEnabled ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="text-danger-text"
+                        aria-label={`Delete ${file.filename} forever`}
+                        disabled={locked || loading || stale}
+                        onClick={() => onPurge(file)}
+                      >
+                        Delete forever
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              <InfiniteListEnd
+                hasMore={list.hasMore}
+                loadingMore={list.loadingMore}
+                error={list.error}
+                loadedPages={list.loadedPages}
+                itemCount={rows.length}
+                stalled={list.stalled}
+                hasUpdates={list.hasUpdates}
+                sentinelRef={list.sentinelRef}
+                loadMoreButtonRef={list.loadMoreButtonRef}
+                containerRef={list.endContainerRef}
+                statusRef={list.statusRef}
+                endRef={list.endRef}
+                retryTargetRef={list.retryTargetRef}
+                onLoadMore={() => void list.loadMore()}
+                onRetry={() => void list.retry()}
+                onRefresh={() => void list.refresh()}
+                className="px-0"
+              />
+              <InfiniteListFooter
+                total={list.total}
+                totalIsCapped={list.totalIsCapped}
+                one="file"
+                many="files"
+                showBackToTop={list.showBackToTop}
+                onBackToTop={list.backToTop}
+                className="sticky bottom-0 z-10 px-0"
+              />
             </>
           ) : null}
         </>
