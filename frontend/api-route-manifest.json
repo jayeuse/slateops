@@ -799,6 +799,12 @@
   },
   {
     "adapter": "frontend/src/components/systems/boards/adapters/board-posts-api.ts",
+    "function": "pinBoardPost",
+    "method": "POST",
+    "path": "/api/boards/{param}/posts/{param}/pin"
+  },
+  {
+    "adapter": "frontend/src/components/systems/boards/adapters/board-posts-api.ts",
     "function": "publishBoardPost",
     "method": "POST",
     "path": "/api/boards/{param}/posts/{param}/publish"

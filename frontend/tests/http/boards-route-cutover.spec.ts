@@ -1414,7 +1414,8 @@ test("an author links a Record using its off-page title field without crawling t
     exact: true,
   });
   await draftArticle.getByRole("button", { name: /^Request handoff/ }).click();
-  await draftArticle.getByRole("button", { name: "Edit", exact: true }).click();
+  await draftArticle.getByRole("button", { name: "More post actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Edit post", exact: true });
   const links = editor.getByRole("region", { name: "Record links" });
   await expect(links).toContainText("Record links could not be loaded.");

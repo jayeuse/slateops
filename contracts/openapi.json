@@ -18475,6 +18475,37 @@
         "title": "PostPatch",
         "type": "object"
       },
+      "PostPin": {
+        "additionalProperties": false,
+        "properties": {
+          "board_revision": {
+            "minimum": 1.0,
+            "title": "Board Revision",
+            "type": "integer"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "post_revision": {
+            "minimum": 1.0,
+            "title": "Post Revision",
+            "type": "integer"
+          },
+          "replace_pinned": {
+            "default": false,
+            "title": "Replace Pinned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "board_revision",
+          "post_revision",
+          "pinned"
+        ],
+        "title": "PostPin",
+        "type": "object"
+      },
       "PostPublicationResponse": {
         "properties": {
           "id": {
@@ -44052,6 +44083,92 @@
           }
         ],
         "summary": "Read Post Manage State",
+        "tags": [
+          "boards"
+        ]
+      }
+    },
+    "/api/boards/{board_id}/posts/{post_id}/pin": {
+      "post": {
+        "operationId": "pin_post_api_boards__board_id__posts__post_id__pin_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "board_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Board Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostPin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostMutationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pin Post",
         "tags": [
           "boards"
         ]

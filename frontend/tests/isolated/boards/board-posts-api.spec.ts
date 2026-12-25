@@ -6,6 +6,7 @@ import {
   deleteBoardPost,
   listBoardPostRevisions,
   listBoardPosts,
+  pinBoardPost,
   publishBoardPost,
   readBoardPost,
   readBoardPostRevision,
@@ -647,5 +648,73 @@ test("post revision history lists published versions and reads one", async () =>
     ).rejects.toBeInstanceOf(ApiContractError);
   } finally {
     foreign.restore();
+  }
+});
+
+test("pinBoardPost sends pinned and replace_pinned and rejects invalid input before fetch", async () => {
+  const responses = [jsonResponse(mutation), jsonResponse(mutation)];
+  const mock = installFetch(() => responses.shift()!);
+  try {
+    await expect(
+      pinBoardPost(boardId, postId, {
+        boardRevision: 4,
+        postRevision: 2,
+        pinned: true,
+      }),
+    ).resolves.toEqual({ id: postId, postRevision: 2, boardRevision: 4 });
+    await expect(
+      pinBoardPost(boardId, postId, {
+        boardRevision: 4,
+        postRevision: 2,
+        pinned: true,
+        replacePinned: true,
+      }),
+    ).resolves.toEqual({ id: postId, postRevision: 2, boardRevision: 4 });
+    await expect(
+      pinBoardPost(boardId, postId, {
+        boardRevision: 4,
+        postRevision: 2,
+        pinned: false,
+        replacePinned: true,
+      }),
+    ).rejects.toThrow();
+    expect(mock.requests).toHaveLength(2);
+    expect(
+      mock.requests.map(({ input, init }) => [String(input), init?.method]),
+    ).toEqual([
+      [`/api/boards/${boardId}/posts/${postId}/pin`, "POST"],
+      [`/api/boards/${boardId}/posts/${postId}/pin`, "POST"],
+    ]);
+    expect(JSON.parse(String(mock.requests[0]?.init?.body))).toEqual({
+      board_revision: 4,
+      post_revision: 2,
+      pinned: true,
+      replace_pinned: false,
+    });
+    expect(JSON.parse(String(mock.requests[1]?.init?.body))).toEqual({
+      board_revision: 4,
+      post_revision: 2,
+      pinned: true,
+      replace_pinned: true,
+    });
+    expect(mock.requests.every(({ init }) => init?.cache === "no-store")).toBe(
+      true,
+    );
+  } finally {
+    mock.restore();
+  }
+  const wrongId = installFetch(() =>
+    jsonResponse({ ...mutation, id: authorId }),
+  );
+  try {
+    await expect(
+      pinBoardPost(boardId, postId, {
+        boardRevision: 4,
+        postRevision: 2,
+        pinned: true,
+      }),
+    ).rejects.toBeInstanceOf(ApiContractError);
+  } finally {
+    wrongId.restore();
   }
 });

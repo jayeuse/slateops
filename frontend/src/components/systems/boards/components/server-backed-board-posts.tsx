@@ -344,6 +344,18 @@ function ScopedServerBackedBoardPosts({
   }
 
   function runMenu(post: BoardPost, action: PostMenuAction) {
+    if (action === "edit") {
+      void editor.edit(post.id).then((opened) => {
+        if (!opened) return;
+        setEditorMode("edit");
+        setEditorOpen(true);
+      });
+      return;
+    }
+    if (action === "pin" || action === "unpin") {
+      actions.beginPin(post, action === "pin");
+      return;
+    }
     if (action === "history") {
       setHistoryPost(post);
       return;
@@ -481,13 +493,6 @@ function ScopedServerBackedBoardPosts({
             manageState?.postId === postId ? manageState.publishedBefore : null,
           editorBusy: editor.view.pending,
           busyPostId: actions.pendingPostId,
-          onEdit: (post) => {
-            void editor.edit(post.id).then((opened) => {
-              if (!opened) return;
-              setEditorMode("edit");
-              setEditorOpen(true);
-            });
-          },
           onAction: runMenu,
           onMenuOpen: readManageState,
         }}
@@ -543,6 +548,20 @@ function ScopedServerBackedBoardPosts({
         }
         onCancel={actions.cancel}
         onConfirm={actions.confirm}
+      />
+      <ConfirmDialog
+        open={actions.pinPrompt !== null}
+        title="Replace the pinned post, or keep both?"
+        description="If you keep both, the newer post is first."
+        tone="neutral"
+        confirmLabel="Replace pinned post"
+        locked={actions.pendingPostId !== null}
+        onCancel={actions.cancelPin}
+        onConfirm={() => actions.confirmPin(true)}
+        otherAnswer={{
+          label: "Keep both",
+          onSelect: () => actions.confirmPin(false),
+        }}
       />
     </div>
   );

@@ -1443,6 +1443,29 @@ async function installS05PostApi(page: Page, manage = true, timezone = "UTC") {
           published_at: "2035-06-01T00:00:00Z",
         });
       }
+      if (path.endsWith("/pin")) {
+        const pinned = Boolean(body.pinned);
+        const replacePinned = Boolean(body.replace_pinned);
+        published = published.map((item) => {
+          if (item.id === postId)
+            return { ...item, pinned, board_revision: boardRevision };
+          if (pinned && replacePinned && item.pinned)
+            return { ...item, pinned: false, board_revision: boardRevision };
+          return { ...item, board_revision: boardRevision };
+        });
+        if (working && working.id === postId)
+          working = {
+            ...working,
+            pinned,
+            post_revision: Number(working.post_revision ?? 9) + 1,
+            board_revision: boardRevision,
+          };
+        return reply({
+          id: postId,
+          post_revision: Number(working?.post_revision ?? 10),
+          board_revision: boardRevision,
+        });
+      }
       if (path.endsWith("/archive") || path.endsWith("/restore")) {
         const archiving = path.endsWith("/archive");
         manageStatus = archiving ? "archived" : "published";
@@ -1593,10 +1616,10 @@ test("matching post burst refreshes the bounded list without wrong-scope reads o
 /** Opens a draft from the Drafts headline list in the post editor. */
 async function editDraft(page: Page, title: string) {
   await page.goto(`/boards?board=${boardId}&section=posts&show=drafts`);
-  await headlineButton(page, title).click();
   await postPane(page, title)
-    .getByRole("button", { name: "Edit", exact: true })
+    .getByRole("button", { name: "More post actions" })
     .click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   return page.getByRole("dialog", { name: "Edit post", exact: true });
 }
 
@@ -2614,6 +2637,8 @@ test("archiving asks once with its consequence; restore acts at once with Undo",
     .getByRole("button", { name: "More post actions" })
     .click();
   await expect(page.getByRole("menuitem")).toHaveText([
+    "Edit",
+    "Unpin",
     "Copy link",
     "Unpublish",
     "Archive",
@@ -2809,12 +2834,18 @@ test("Delete draft shows only for a draft that was never published, and asks onc
   await headlineButton(page, s05Draft.title).click();
   const more = pane.getByRole("button", { name: "More post actions" });
   await more.click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Archive"]);
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Edit",
+    "Unpin",
+    "Archive",
+  ]);
   await page.keyboard.press("Escape");
 
   api.setPublishedBefore(false);
   await more.click();
   await expect(page.getByRole("menuitem")).toHaveText([
+    "Edit",
+    "Unpin",
     "Archive",
     "Delete draft",
   ]);
@@ -2967,6 +2998,9 @@ test("a short recent post shows Edit and its linked records without Read all, an
   const recent = postPane(page, "Short recent post");
   await expect(
     recent.getByRole("button", { name: "Edit", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    recent.getByRole("button", { name: "More post actions" }),
   ).toBeVisible();
   await expect(recent.getByRole("button", { name: "Read all" })).toHaveCount(0);
   await records;
@@ -3019,4 +3053,217 @@ test("writer toggles Important in the post editor without manage access", async 
     body: "Read this today.",
     important: true,
   });
+});
+
+test("closed recent post and collapsed headline share one More post actions button with no Edit button", async ({
+  page,
+}) => {
+  const api = await installPostBrowserApi(page);
+  api.setViewerId(authorId);
+  const make = (id: number, title: string, date: string, extra = {}) => ({
+    ...browserPost,
+    id: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+    title,
+    pinned: false,
+    published_at: date,
+    updated_at: date,
+    ...extra,
+  });
+  const items = [
+    make(1, "Lead notice", "2026-11-18T10:00:00Z"),
+    make(2, "Closed recent post", "2026-11-17T10:00:00Z", {
+      body: "Long recent update text. ".repeat(30),
+    }),
+    make(3, "Recent two", "2026-11-16T10:00:00Z"),
+    make(4, "Recent three", "2026-11-15T10:00:00Z"),
+    make(5, "Collapsed headline", "2026-11-14T10:00:00Z", { edited: true }),
+  ];
+  api.setPublishedItems(items);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+
+  await expect(
+    postList(page).getByRole("button", { name: "Edit", exact: true }),
+  ).toHaveCount(0);
+  const recent = postPane(page, "Closed recent post");
+  await expect(recent.getByRole("button", { name: "Read all" })).toBeVisible();
+  await recent.getByRole("button", { name: "More post actions" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Edit",
+    "Copy link",
+    "Unpublish",
+    "Archive",
+  ]);
+  await page.keyboard.press("Escape");
+
+  const headline = postPane(page, "Collapsed headline");
+  const toggle = headlineButton(page, "Collapsed headline");
+  const more = headline.getByRole("button", { name: "More post actions" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(more).toBeVisible();
+  await expect(toggle.getByRole("button")).toHaveCount(0);
+  await more.click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Edit",
+    "Copy link",
+    "Edit history",
+    "Unpublish",
+    "Archive",
+  ]);
+  await expect(page.getByRole("menu").getByRole("separator")).toHaveCount(1);
+});
+
+test("pinning another post asks whether to replace or keep both and sends replace_pinned", async ({
+  page,
+}) => {
+  const api = await installS05PostApi(page, true);
+  const otherPinnedId = "00000000-0000-4000-8000-000000000055";
+  const otherPinned = {
+    ...browserPost,
+    id: otherPinnedId,
+    title: "Currently pinned",
+    pinned: true,
+    published_at: "2026-11-18T10:00:00Z",
+    updated_at: "2026-11-18T10:00:00Z",
+  };
+  const unpinnedTarget = {
+    ...browserPost,
+    id: postId,
+    title: "Target post",
+    pinned: false,
+    published_at: "2026-11-17T10:00:00Z",
+    updated_at: "2026-11-17T10:00:00Z",
+  };
+  await page.route(`**/api/boards/${boardId}/posts**`, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (
+      request.method() === "GET" &&
+      url.pathname === `/api/boards/${boardId}/posts` &&
+      url.searchParams.get("view") === "published"
+    ) {
+      const limit = Number(url.searchParams.get("limit") ?? 25);
+      const items = [otherPinned, unpinnedTarget].slice(0, limit);
+      return route.fulfill({
+        json: {
+          ...wirePage(items),
+          pagination: {
+            limit,
+            offset: 0,
+            count: items.length,
+            total: 2,
+            has_more: items.length < 2,
+            total_is_capped: false,
+          },
+        },
+      });
+    }
+    return route.fallback();
+  });
+  api.setManageStatus("published");
+  // A slow answer: the menu is closed before the question opens.
+  await page.route(`**/posts/${postId}/manage-state`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return route.fallback();
+  });
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const target = postPane(page, "Target post");
+  await target.getByRole("button", { name: "More post actions" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Edit",
+    "Pin to top",
+    "Copy link",
+    "Unpublish",
+    "Archive",
+  ]);
+  await page.getByRole("menuitem", { name: "Pin to top", exact: true }).click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Replace the pinned post, or keep both?",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText(
+    "If you keep both, the newer post is first.",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Cancel", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    target.getByRole("button", { name: "More post actions" }),
+  ).toBeFocused();
+  expect(api.writes).toHaveLength(0);
+
+  await target.getByRole("button", { name: "More post actions" }).click();
+  await page.getByRole("menuitem", { name: "Pin to top", exact: true }).click();
+  await dialog.getByRole("button", { name: "Keep both", exact: true }).click();
+  await expect(page.getByText("Post pinned", { exact: true })).toBeVisible();
+  expect(api.writes.at(-1)).toMatchObject({
+    method: "POST",
+    path: `/api/boards/${boardId}/posts/${postId}/pin`,
+    body: {
+      board_revision: 4,
+      post_revision: 9,
+      pinned: true,
+      replace_pinned: false,
+    },
+  });
+
+  await target.getByRole("button", { name: "More post actions" }).click();
+  await page.getByRole("menuitem", { name: "Pin to top", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Replace pinned post", exact: true })
+    .dblclick();
+  await expect
+    .poll(() => api.writes.at(-1)?.body)
+    .toEqual({
+      board_revision: 5,
+      post_revision: 9,
+      pinned: true,
+      replace_pinned: true,
+    });
+  await expect(dialog).toHaveCount(0);
+  // Keep both, then one Replace: the second click of the pair sends nothing.
+  expect(api.writes).toHaveLength(2);
+});
+
+test("a manager who lost the role gets a refused pin and then no Pin action", async ({
+  page,
+}) => {
+  const api = await installS05PostApi(page, true);
+  api.setPublished({ ...browserPost, pinned: false });
+  api.setManageStatus("published");
+  let level = "manage";
+  await page.route(`**/api/boards/${boardId}/my-access`, (route) =>
+    route.fulfill({
+      json: { level, read: true, write: true, manage: level === "manage" },
+    }),
+  );
+  await page.route(/\/api\/boards(\/[^/]+)?(\?.*)?$/, async (route) => {
+    const board = { ...browserBoard, revision: 4, level };
+    await route.fulfill({
+      json: new URL(route.request().url()).pathname.endsWith("/boards")
+        ? pageOf([board], { limit: 25 })
+        : board,
+    });
+  });
+  await page.route(`**/posts/${postId}/pin`, (route) => {
+    level = "write";
+    return route.fulfill({
+      status: 403,
+      json: { detail: "Manage access required" },
+    });
+  });
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const more = page.getByRole("button", { name: "More post actions" }).first();
+  await more.click();
+  await page.getByRole("menuitem", { name: "Pin to top", exact: true }).click();
+  await expect(
+    page.getByText("This post is not available.", { exact: true }).first(),
+  ).toBeVisible();
+  await more.click();
+  await expect(page.getByRole("menuitem", { name: "Copy link" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Pin to top" })).toHaveCount(
+    0,
+  );
 });

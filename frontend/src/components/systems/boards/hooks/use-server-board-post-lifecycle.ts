@@ -7,6 +7,8 @@ import { toast } from "@/components/ui/toast";
 import {
   archiveBoardPost,
   deleteBoardPost,
+  listBoardPosts,
+  pinBoardPost,
   restoreBoardPost,
   unpublishBoardPost,
   type BoardPost,
@@ -22,6 +24,13 @@ export type PostLifecycleAction = {
   boardId: string;
   postId: string;
   title: string;
+  boardRevision: number;
+  postRevision: number;
+};
+
+export type PostPinPrompt = {
+  boardId: string;
+  postId: string;
   boardRevision: number;
   postRevision: number;
 };
@@ -174,6 +183,7 @@ export function useBoardPostActions({
   const [confirmation, setConfirmation] = useState<PostLifecycleAction | null>(
     null,
   );
+  const [pinPrompt, setPinPrompt] = useState<PostPinPrompt | null>(null);
   const sequence = useRef(0);
   const scope = useRef(boardId);
   const latest = useRef({ onChanged, onAccessDenied, canManage });
@@ -185,6 +195,7 @@ export function useBoardPostActions({
     sequence.current += 1;
     setPendingPostId(null);
     setConfirmation(null);
+    setPinPrompt(null);
     return () => {
       sequence.current += 1;
     };
@@ -198,6 +209,7 @@ export function useBoardPostActions({
     if (!current(operation)) return;
     setPendingPostId(null);
     setConfirmation(null);
+    setPinPrompt(null);
     const failure = postActionFailure(error);
     toast.add({
       title: failure.message,
@@ -206,9 +218,12 @@ export function useBoardPostActions({
     });
     // A conflict refreshes the list and the pane, so the next try is current.
     if (failure.conflict) latest.current.onChanged(null);
+    // The board can still show after a role change, so its level is read again.
     if (failure.denied)
       void notifyIfBoardViewLost(boardId, (id) => {
         if (current(operation)) latest.current.onAccessDenied?.(id);
+      }).then((lost) => {
+        if (!lost && current(operation)) latest.current.onChanged(null);
       });
   }
 
@@ -330,5 +345,102 @@ export function useBoardPostActions({
     setConfirmation(null);
   }
 
-  return { pendingPostId, confirmation, begin, confirm, cancel };
+  async function executePin(
+    target: PostPinPrompt & { pinned: boolean; replacePinned: boolean },
+    operation: number,
+  ) {
+    try {
+      await pinBoardPost(target.boardId, target.postId, {
+        boardRevision: target.boardRevision,
+        postRevision: target.postRevision,
+        pinned: target.pinned,
+        replacePinned: target.replacePinned,
+      });
+      if (!current(operation)) return;
+      setPendingPostId(null);
+      setPinPrompt(null);
+      latest.current.onChanged(null);
+      toast.add({
+        title: target.pinned ? "Post pinned" : "Post unpinned",
+        type: "success",
+      });
+    } catch (error) {
+      fail(operation, error);
+    }
+  }
+
+  function beginPin(item: BoardPost, pinned: boolean) {
+    if (pendingPostId !== null || item.boardId !== boardId) return;
+    const operation = ++sequence.current;
+    setPendingPostId(item.id);
+    void (async () => {
+      try {
+        const [state, top] = await Promise.all([
+          getBoardPostManageState(boardId, item.id),
+          pinned
+            ? listBoardPosts(boardId, { view: "published", limit: 1 })
+            : Promise.resolve(null),
+        ]);
+        if (!current(operation)) return;
+        if (
+          state.id !== item.id ||
+          state.status === "archived" ||
+          item.status === "archived"
+        )
+          throw new ApiError(409, "Post changed");
+        if (
+          pinned &&
+          top?.items[0]?.pinned === true &&
+          top.items[0].id !== item.id
+        ) {
+          setPendingPostId(null);
+          setPinPrompt({
+            boardId: item.boardId,
+            postId: item.id,
+            boardRevision: state.boardRevision,
+            postRevision: state.postRevision,
+          });
+          return;
+        }
+        await executePin(
+          {
+            boardId: item.boardId,
+            postId: item.id,
+            boardRevision: state.boardRevision,
+            postRevision: state.postRevision,
+            pinned,
+            replacePinned: false,
+          },
+          operation,
+        );
+      } catch (error) {
+        fail(operation, error);
+      }
+    })();
+  }
+
+  function confirmPin(replacePinned: boolean) {
+    const target = pinPrompt;
+    if (!target || pendingPostId !== null || target.boardId !== boardId) return;
+    const operation = ++sequence.current;
+    setPendingPostId(target.postId);
+    void executePin({ ...target, pinned: true, replacePinned }, operation);
+  }
+
+  function cancelPin() {
+    if (pendingPostId !== null) return;
+    setPinPrompt(null);
+  }
+
+  return {
+    pendingPostId,
+    confirmation,
+    pinPrompt,
+    begin,
+    confirm,
+    cancel,
+    beginPin,
+    confirmPin,
+    cancelPin,
+  };
 }
