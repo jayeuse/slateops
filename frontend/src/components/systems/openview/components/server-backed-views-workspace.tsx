@@ -99,6 +99,10 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorReference } from "@/components/ui/error-reference";
 import type { RecordInPlaceStatus } from "../domain/record-inplace-change";
+import {
+  DELETE_UNDO_WORDS,
+  deleteUndoFailure,
+} from "../domain/record-inplace-change";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Button } from "@/components/ui/button";
 import { LayoutMenu } from "./layout-menu";
@@ -175,10 +179,15 @@ import {
 import { batchUpdateOpenViewRecords } from "../adapters/record-batch-api";
 import type { RecordBatchItem } from "../adapters/record-batch-api";
 import {
+  deleteOpenViewRecord,
+  restoreOpenViewRecord,
+} from "../adapters/records-api";
+import {
   changeItems,
   changeOptions,
   changesFromList,
   emptySelection,
+  filterByCondition,
   replacedByShowOnly,
   runListChange,
   selectedOnPage,
@@ -192,6 +201,7 @@ import {
   type SentRecord,
 } from "../domain/record-batch-change";
 import { selectOptions } from "../domain/record-form";
+import { RECORD_MENU_BUSY_REASON } from "../domain/record-menu";
 import {
   openViewEffectiveFieldType,
   openViewRecordFieldValue,
@@ -255,7 +265,7 @@ import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
 } from "../../shared/runtime/workspace-identity";
-import { reportDone } from "@/lib/feedback";
+import { reportDone, reportError, reportUndoable } from "@/lib/feedback";
 import { SavedViewColumnControls } from "./saved-view-column-controls";
 import { SavedViewAdvancedControls } from "./saved-view-advanced-controls";
 import {
@@ -479,6 +489,12 @@ export default function ServerBackedViewsWorkspace({
     rows: ReadonlyMap<string, OpenViewRecord>;
   } | null>(null);
   const listChangeRun = useRef(0);
+  // A menu change that takes its row out of the filtered list puts focus
+  // on the next row's ... button, or the search box (N17).
+  const pendingRemovedFocus = useRef<{
+    recordId: string;
+    nextId: string | null;
+  } | null>(null);
   // SI-1.2: browser Back takes a "Show only" condition away again. Each
   // entry names the history entry it left by a mark in its state.
   const showOnlyHistory = useRef<
@@ -1120,6 +1136,31 @@ export default function ServerBackedViewsWorkspace({
           loading: false,
           error: "",
         });
+        const follow = pendingRemovedFocus.current;
+        pendingRemovedFocus.current = null;
+        if (
+          follow &&
+          !result.items.some((record) => record.id === follow.recordId)
+        ) {
+          const nextId =
+            follow.nextId &&
+            result.items.some((record) => record.id === follow.nextId)
+              ? follow.nextId
+              : null;
+          window.requestAnimationFrame(() => {
+            const active = document.activeElement;
+            const inMenu =
+              active instanceof Element &&
+              active.closest('[role="menu"]') !== null;
+            if (active && active !== document.body && !inMenu) return;
+            const nextButton = nextId
+              ? document.querySelector<HTMLElement>(
+                  `[data-record-id="${nextId}"] [data-record-actions]`,
+                )
+              : null;
+            (nextButton ?? document.getElementById(SEARCH_ID))?.focus();
+          });
+        }
       })
       .catch((error: unknown) => {
         if (request !== recordRequest.current) return;
@@ -1992,9 +2033,13 @@ export default function ServerBackedViewsWorkspace({
   const quickField = fields.find(
     (field) => openViewEffectiveFieldType(field) === "select",
   );
-  // DR-SI-1.4: "<Field> is <value>" replaces the field's applied conditions;
-  // on the quick-filter field it is that strip's choice. Back removes it.
-  const applyShowOnly = (field: OpenViewDataSourceField, value: string) => {
+  // DR-SI-1.4, N17: "<Field> is <value>" replaces the field's applied
+  // conditions; on the quick-filter field it is that strip's choice. Back
+  // removes it. A cell's "Filter by" uses the same setters for its type.
+  const applyFilterCondition = (
+    fieldId: string,
+    condition: OpenViewQueryDefinition["filters"][number],
+  ) => {
     // Mark the entry this leaves, then add the entry the condition lives
     // in; the router keeps a mark in the state it copies.
     const mark = ++showOnlyMarks.current;
@@ -2011,11 +2056,10 @@ export default function ServerBackedViewsWorkspace({
     updateDefinition((current) => {
       const keys = new Map<object, string>();
       const filters = current.filters.filter((item, itemIndex) => {
-        if (replacedByShowOnly(item, field.id)) return false;
+        if (replacedByShowOnly(item, fieldId)) return false;
         keys.set(item, filterRowKeyFor(item, itemIndex));
         return true;
       });
-      const condition = showOnlyCondition(field.id, value);
       keys.set(
         condition,
         `${draftKey}:show-only:${nextFilterRowKey.current++}`,
@@ -2023,6 +2067,15 @@ export default function ServerBackedViewsWorkspace({
       setFilterRowKeyState({ draftKey, keys });
       return { ...current, filters: [...filters, condition] };
     });
+  };
+  const applyShowOnly = (field: OpenViewDataSourceField, value: string) =>
+    applyFilterCondition(field.id, showOnlyCondition(field.id, value));
+  const applyFilterByValue = (
+    field: OpenViewDataSourceField,
+    value: unknown,
+  ) => {
+    const condition = filterByCondition(field, value);
+    if (condition) applyFilterCondition(field.id, condition);
   };
 
   // One list change at a time: one `batch-update`, then the page status
@@ -2034,6 +2087,8 @@ export default function ServerBackedViewsWorkspace({
     scope,
     undo,
     busyRecordId,
+    keepSelection = false,
+    followRemoved = null,
   }: {
     field: Parameters<typeof runListChange>[0]["field"];
     sent: SentRecord[];
@@ -2041,11 +2096,16 @@ export default function ServerBackedViewsWorkspace({
     scope: "cell" | "selection";
     undo: boolean;
     busyRecordId: string | null;
+    /** A context-menu action on one row leaves another row's selection. */
+    keepSelection?: boolean;
+    /** A one-record menu change: follow this row if the list drops it. */
+    followRemoved?: { recordId: string; nextId: string | null } | null;
   }) => {
     if (!moduleId || listBusy || items.length === 0) return;
     const key = listActionsKey;
     const run = ++listChangeRun.current;
     const offered = listNotice?.undo ?? null;
+    pendingRemovedFocus.current = null;
     setListChange({
       key,
       busy: {
@@ -2079,7 +2139,12 @@ export default function ServerBackedViewsWorkspace({
           for (const record of outcome.updated) rows.set(record.id, record);
           return { key, rows };
         });
-      if (scope === "selection" && !undo) {
+      if (
+        scope === "selection" &&
+        !undo &&
+        !keepSelection &&
+        outcome.updated.length > 0
+      ) {
         setRowSelection(null);
         focusToolbarAfterBar(false);
       }
@@ -2087,6 +2152,11 @@ export default function ServerBackedViewsWorkspace({
       // each record still matches.
       if (outcome.updated.length > 0 || outcome.readAgain)
         setRecordChanges((value) => value + 1);
+      if (
+        followRemoved &&
+        outcome.updated.some((record) => record.id === followRemoved.recordId)
+      )
+        pendingRemovedFocus.current = followRemoved;
     });
   };
   const changeRows = (
@@ -2094,14 +2164,33 @@ export default function ServerBackedViewsWorkspace({
     field: OpenViewDataSourceField,
     value: unknown,
     scope: "cell" | "selection",
+    keepSelection = false,
   ) => {
     const items = changeItems(rows, field.id, value);
     const changing = new Set(items.map((item) => item.recordId));
+    const singleRow = rows[0];
+    let followRemoved: { recordId: string; nextId: string | null } | null =
+      null;
+    if (
+      scope === "selection" &&
+      keepSelection &&
+      rows.length === 1 &&
+      singleRow
+    ) {
+      const order = listRows.map((row) => row.id);
+      const at = order.indexOf(singleRow.id);
+      followRemoved = {
+        recordId: singleRow.id,
+        nextId: at >= 0 ? (order[at + 1] ?? null) : null,
+      };
+    }
     startListChange({
       field,
       items,
       scope,
       undo: false,
+      keepSelection,
+      followRemoved,
       busyRecordId: scope === "cell" ? (rows[0]?.id ?? null) : null,
       sent: rows
         .filter((row) => changing.has(row.id))
@@ -2136,6 +2225,49 @@ export default function ServerBackedViewsWorkspace({
   // G8: the offer to undo ends with the person's next action.
   const endListChange = () => {
     if (!listBusy) setListChange(null);
+  };
+  // N17 decision 9: a single record's Delete from its list menu deletes at
+  // once with a 12s toast Undo; a refusal of that restore explains itself.
+  const restoreDeletedRecord = async (
+    record: OpenViewRecord,
+    recordFields: readonly OpenViewDataSourceField[],
+  ) => {
+    try {
+      await restoreOpenViewRecord(record.id);
+      reportDone(DELETE_UNDO_WORDS.restored);
+      setRecordChanges((value) => value + 1);
+    } catch (error) {
+      const failure = deleteUndoFailure(error, recordFields);
+      if (failure.kind === "already-restored") {
+        reportError(DELETE_UNDO_WORDS.alreadyRestored);
+        setRecordChanges((value) => value + 1);
+      } else if (failure.kind === "deleted-forever") {
+        reportError(DELETE_UNDO_WORDS.deletedForever);
+        setRecordChanges((value) => value + 1);
+      } else if (failure.kind === "refused") reportError(failure.message);
+      else reportError(failure.message, failure.reference);
+    }
+  };
+  const deleteRecordFromList = async (
+    record: OpenViewRecord,
+  ): Promise<boolean> => {
+    if (!moduleId || listBusy || pendingAction) return false;
+    endListChange();
+    try {
+      await deleteOpenViewRecord(record.id);
+    } catch (error) {
+      reportError(
+        apiErrorMessage(error, "The record could not be deleted."),
+        apiErrorReference(error),
+      );
+      return false;
+    }
+    const recordFields = fields;
+    reportUndoable("Record deleted.", () => {
+      void restoreDeletedRecord(record, recordFields);
+    });
+    setRecordChanges((value) => value + 1);
+    return true;
   };
   const choiceCell: ChoiceCellRenderer = (row, field, variant) => {
     const stored = row.data[field.id];
@@ -4813,6 +4945,45 @@ export default function ServerBackedViewsWorkspace({
                             : null
                         }
                         busyRecordId={listBusy?.recordId ?? null}
+                        recordMenu={
+                          moduleId
+                            ? {
+                                moduleId,
+                                canWrite: canWriteRecords,
+                                linkForRecord: (record) =>
+                                  serializeOpenViewUrl({
+                                    section: "views",
+                                    module: moduleId,
+                                    view: selectedViewId || undefined,
+                                    record: record.id,
+                                    changes: temporaryChanges ?? undefined,
+                                  }),
+                                onChangeRecords: (
+                                  rows,
+                                  field,
+                                  value,
+                                  keepSelection,
+                                ) =>
+                                  changeRows(
+                                    rows,
+                                    field,
+                                    value,
+                                    "selection",
+                                    keepSelection,
+                                  ),
+                                onFilterByValue: applyFilterByValue,
+                                onDeleteRecord: deleteRecordFromList,
+                                definition: draft.definition,
+                                filterLimit: MAX_VIEW_FILTERS,
+                                busyReason:
+                                  listBusy || pendingAction
+                                    ? RECORD_MENU_BUSY_REASON
+                                    : null,
+                              }
+                            : null
+                        }
+                        moduleFields={queriedFields}
+                        searchId={SEARCH_ID}
                         onOpenRecord={openRecordFromResults}
                         onAddCalculated={
                           canManageCalculated ? openAddCalculated : null
