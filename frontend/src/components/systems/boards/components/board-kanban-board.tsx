@@ -1,6 +1,15 @@
 "use client";
 
-import { Fragment, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  Fragment,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 import {
   DndContext,
   DragOverlay,
@@ -16,20 +25,36 @@ import {
   type DragMoveEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import type { WorkspaceRegion } from "@/lib/date-time";
+import { shouldUseNativeContextMenu } from "@/lib/context-menu-guard";
+import { reportDone, reportError } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
+import { boardPeopleOptions } from "../adapters/board-kanban-queries";
 import type {
   KanbanCard,
   KanbanLabel,
   KanbanStage,
 } from "../adapters/board-kanban-schemas";
-import { KANBAN_PAGE, cardName, stagePage } from "../domain/kanban";
+import type { CardTab } from "../domain/kanban";
+import { KANBAN_PAGE, cardName, cardTabs, stagePage } from "../domain/kanban";
+import { cardLink } from "../domain/card-sheet";
+import { cardMenu, emptyStageMenu, shortMenuTitle } from "../domain/card-menu";
 import {
+  CardMenuItems,
   DropSlot,
   KanbanCardNote,
   KanbanCardOverlay,
+  KanbanCardSyncContext,
   stageColorStyle,
+  type CardMenuHandlers,
   type KanbanPerson,
 } from "./board-kanban-card";
 import { StageHeader } from "./board-kanban-stage";
@@ -62,6 +87,8 @@ const pickCollision: CollisionDetection = (args) => {
 };
 
 export type KanbanBoardProps = {
+  boardId: string;
+  viewerId: string;
   /** The stages drawn: all of them, or the one a phone shows. */
   stages: readonly KanbanStage[];
   /** Every stage, for a card's Move to stage. */
@@ -90,9 +117,15 @@ export type KanbanBoardProps = {
   onOpen: (card: KanbanCard) => void;
   onKey: (card: KanbanCard, event: KeyboardEvent<HTMLElement>) => void;
   onLiftLost: (card: KanbanCard) => void;
-  onMoveTo: (card: KanbanCard, stageId: string) => void;
+  onMoveTo: (card: KanbanCard, stageId: string) => Promise<unknown> | void;
+  onAssign: (
+    card: KanbanCard,
+    assigneeId: string | null,
+  ) => Promise<unknown> | void;
+  onDue: (card: KanbanCard, dueOn: string | null) => Promise<unknown> | void;
+  onPickDate: (card: KanbanCard) => void;
   onToggleLabel: (card: KanbanCard, labelId: string) => void;
-  onArchive: (card: KanbanCard) => void;
+  onArchive: (card: KanbanCard) => Promise<boolean> | void;
   onDrop: (card: KanbanCard, target: KanbanTarget) => void;
   onDragging: (dragging: boolean) => void;
   onStageChange: (stage: KanbanStage, changes: StageChanges) => Promise<void>;
@@ -127,6 +160,385 @@ export function KanbanBoard(props: KanbanBoardProps) {
       if (found) return found;
     }
     return null;
+  };
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const onSync = useContext(KanbanCardSyncContext);
+  const [menu, setMenu] = useState<
+    | { kind: "card"; cardId: string; anchor: HTMLElement | null }
+    | { kind: "stage"; stageId: string; anchor: HTMLElement | null }
+    | null
+  >(null);
+  const [assignOpen, setAssignOpen] = useState(false);
+  const menuCandidate = useRef<
+    | { kind: "card"; cardId: string; opener: HTMLElement | null }
+    | { kind: "stage"; stageId: string; opener: HTMLElement | null }
+    | null
+  >(null);
+  const menuOpener = useRef<HTMLElement | null>(null);
+  const menuPreferButton = useRef(false);
+  const menuLeavesFocus = useRef(false);
+  const lastMenuCard = useRef<string | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<{
+    goneId: string;
+    nextId: string | null;
+    fallback: HTMLElement | null;
+    preferButton: boolean;
+  } | null>(null);
+
+  const menuCard = menu?.kind === "card" ? cardOf(menu.cardId) : null;
+  const menuStage =
+    menu?.kind === "stage"
+      ? (props.allStages.find((stage) => stage.id === menu.stageId) ?? null)
+      : null;
+  const assigneesRead = useQuery({
+    ...boardPeopleOptions(props.boardId, ""),
+    enabled:
+      assignOpen &&
+      menuCard !== null &&
+      props.canWrite &&
+      menuCard.record?.locked !== true,
+  });
+  const assignees =
+    assigneesRead.data?.items.map((person) => ({
+      id: person.id,
+      name: person.name,
+    })) ?? [];
+  const assigneesState =
+    assigneesRead.isError && !assigneesRead.isFetching
+      ? "error"
+      : !assigneesRead.data
+        ? "loading"
+        : "ready";
+  const assigneesHasMore = assigneesRead.data?.pagination.hasMore ?? false;
+  const cardMenuItems = menuCard
+    ? cardMenu({
+        card: menuCard,
+        canWrite: props.canWrite,
+        canManage: props.manage,
+        viewerId: props.viewerId,
+        stages: props.allStages,
+        labels: props.labels,
+        assignees,
+        today: props.today,
+        pending: props.pending.has(menuCard.id),
+        assigneesState,
+        assigneesHasMore,
+      })
+    : [];
+  const stageItem =
+    menuCard === null && menuStage !== null && props.canWrite
+      ? (emptyStageMenu(true)[0] ?? null)
+      : null;
+  const menuOpen =
+    menu !== null &&
+    (menuCard !== null ? cardMenuItems.length > 0 : stageItem !== null);
+
+  const focusForCard = (cardId: string, preferButton: boolean) => {
+    const scope = containerRef.current;
+    if (!scope) return null;
+    const id = CSS.escape(cardId);
+    const button = scope.querySelector<HTMLElement>(
+      `[data-card-menu-opener="${id}"]`,
+    );
+    const face = scope.querySelector<HTMLElement>(
+      `[data-kanban-focus="${id}"]`,
+    );
+    return preferButton ? (button ?? face) : (face ?? button);
+  };
+  const firstCardFocus = () =>
+    containerRef.current?.querySelector<HTMLElement>(
+      "[data-kanban-focus], [data-card-menu-opener]",
+    ) ?? null;
+  const neighborCardId = (cardId: string) => {
+    const cards = [
+      ...(containerRef.current?.querySelectorAll<HTMLElement>(
+        "[data-kanban-card]",
+      ) ?? []),
+    ];
+    const index = cards.findIndex(
+      (element) => element.dataset.kanbanCard === cardId,
+    );
+    if (index < 0) return null;
+    return (
+      cards[index + 1]?.dataset.kanbanCard ??
+      cards[index - 1]?.dataset.kanbanCard ??
+      null
+    );
+  };
+  const fallbackForCard = (cardId: string) => {
+    const cardElement = containerRef.current?.querySelector<HTMLElement>(
+      `[data-kanban-card="${CSS.escape(cardId)}"]`,
+    );
+    return (
+      cardElement
+        ?.closest("section")
+        ?.querySelector<HTMLElement>("[data-kanban-add-card]") ??
+      containerRef.current?.querySelector<HTMLElement>(
+        "[data-kanban-add-card]",
+      ) ??
+      null
+    );
+  };
+
+  // The menu follows the card by id: a live move keeps it on the same card
+  // and a card that leaves the board closes it.
+  useEffect(() => {
+    if (menu === null || menuOpen) return;
+    setMenu(null);
+    setAssignOpen(false);
+    menuCandidate.current = null;
+    if (menu.kind === "card") {
+      const opener = menuOpener.current;
+      if (opener?.isConnected) return;
+      const target =
+        focusForCard(menu.cardId, menuPreferButton.current) ?? firstCardFocus();
+      target?.focus();
+    }
+  });
+
+  useEffect(() => {
+    if (!pendingRemove) return;
+    if (
+      containerRef.current?.querySelector(
+        `[data-kanban-card="${CSS.escape(pendingRemove.goneId)}"]`,
+      )
+    )
+      return;
+    setPendingRemove(null);
+    const target =
+      (pendingRemove.nextId
+        ? focusForCard(pendingRemove.nextId, pendingRemove.preferButton)
+        : null) ??
+      (pendingRemove.fallback?.isConnected ? pendingRemove.fallback : null) ??
+      firstCardFocus();
+    target?.focus();
+  });
+
+  const openCardMenu = (
+    card: KanbanCard,
+    opener: HTMLElement | null,
+    anchor: HTMLElement | null,
+    preferButton: boolean,
+  ) => {
+    menuCandidate.current = null;
+    menuOpener.current = opener;
+    menuPreferButton.current = preferButton;
+    menuLeavesFocus.current = false;
+    lastMenuCard.current = card.id;
+    setAssignOpen(false);
+    setMenu({ kind: "card", cardId: card.id, anchor });
+  };
+
+  const onContextMenuCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const native = event.nativeEvent;
+    const touch = "pointerType" in native && native.pointerType === "touch";
+    if (touch || shouldUseNativeContextMenu(event)) {
+      event.stopPropagation();
+      menuCandidate.current = null;
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    const cardElement = target?.closest<HTMLElement>("[data-kanban-card]");
+    const cardId = cardElement?.dataset.kanbanCard ?? null;
+    const card = cardId ? cardOf(cardId) : null;
+    if (cardElement && card) {
+      const items = cardMenu({
+        card,
+        canWrite: props.canWrite,
+        canManage: props.manage,
+        viewerId: props.viewerId,
+        stages: props.allStages,
+        labels: props.labels,
+        assignees,
+        today: props.today,
+        pending: props.pending.has(card.id),
+        assigneesState,
+        assigneesHasMore,
+      });
+      if (items.length === 0) {
+        menuCandidate.current = null;
+        event.stopPropagation();
+        return;
+      }
+      const opener =
+        target?.closest<HTMLElement>("[data-card-menu-opener]") ??
+        cardElement.querySelector<HTMLElement>("[data-kanban-focus]") ??
+        cardElement.querySelector<HTMLElement>("[data-card-menu-opener]");
+      const preferButton =
+        opener?.hasAttribute("data-card-menu-opener") ?? false;
+      menuCandidate.current = {
+        kind: "card",
+        cardId: card.id,
+        opener,
+      };
+      menuOpener.current = opener;
+      menuPreferButton.current = preferButton;
+      menuLeavesFocus.current = false;
+      lastMenuCard.current = card.id;
+      return;
+    }
+    const dropElement = target?.closest<HTMLElement>("[data-kanban-drop]");
+    const stageId = dropElement?.dataset.kanbanStage ?? null;
+    const stage = stageId
+      ? (props.allStages.find((item) => item.id === stageId) ?? null)
+      : null;
+    if (dropElement && stage && props.canWrite) {
+      const opener =
+        dropElement
+          .closest("section")
+          ?.querySelector<HTMLElement>("[data-kanban-add-card]") ?? null;
+      menuCandidate.current = { kind: "stage", stageId: stage.id, opener };
+      menuOpener.current = opener;
+      menuPreferButton.current = false;
+      menuLeavesFocus.current = false;
+      lastMenuCard.current = null;
+      return;
+    }
+    menuCandidate.current = null;
+    event.stopPropagation();
+  };
+
+  const onKeyDownCapture = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))
+      return;
+    const target = event.target instanceof Element ? event.target : null;
+    const cardElement = target?.closest<HTMLElement>("[data-kanban-card]");
+    const cardId = cardElement?.dataset.kanbanCard ?? null;
+    const card = cardId ? cardOf(cardId) : null;
+    if (!cardElement || !card) return;
+    const items = cardMenu({
+      card,
+      canWrite: props.canWrite,
+      canManage: props.manage,
+      viewerId: props.viewerId,
+      stages: props.allStages,
+      labels: props.labels,
+      assignees,
+      today: props.today,
+      pending: props.pending.has(card.id),
+      assigneesState,
+      assigneesHasMore,
+    });
+    if (items.length === 0) return;
+    event.preventDefault();
+    const opener =
+      target?.closest<HTMLElement>("[data-card-menu-opener]") ??
+      (target instanceof HTMLElement ? target : null) ??
+      cardElement.querySelector<HTMLElement>("[data-kanban-focus]") ??
+      cardElement.querySelector<HTMLElement>("[data-card-menu-opener]");
+    openCardMenu(
+      card,
+      opener,
+      opener,
+      opener?.hasAttribute("data-card-menu-opener") ?? false,
+    );
+  };
+
+  const keepCardFocus = (card: KanbanCard, opener: HTMLElement | null) => {
+    const preferButton =
+      opener?.hasAttribute("data-card-menu-opener") ?? menuPreferButton.current;
+    window.requestAnimationFrame(() => {
+      const target = focusForCard(card.id, preferButton);
+      if (!target) return;
+      const active = document.activeElement;
+      const inMenu =
+        active instanceof Element && active.closest('[role="menu"]') !== null;
+      if (active !== document.body && !inMenu) return;
+      target.focus();
+    });
+  };
+
+  const menuHandlers: CardMenuHandlers = {
+    onOpen: () => {
+      if (!menuCard) return;
+      const card = menuCard;
+      menuLeavesFocus.current = false;
+      window.requestAnimationFrame(() => props.onOpen(card));
+    },
+    onMove: (stageId) => {
+      if (!menuCard || stageId === menuCard.stageId) return;
+      menuLeavesFocus.current = true;
+      const card = menuCard;
+      const opener = menuOpener.current;
+      const result = props.onMoveTo(card, stageId);
+      keepCardFocus(card, opener);
+      void Promise.resolve(result).then(() => keepCardFocus(card, opener));
+    },
+    onAssign: (assigneeId) => {
+      if (!menuCard || assigneeId === menuCard.assigneeId) return;
+      const card = menuCard;
+      const opener = menuOpener.current;
+      const result = props.onAssign(card, assigneeId);
+      void Promise.resolve(result).then(() => keepCardFocus(card, opener));
+    },
+    onDue: (option) => {
+      if (!menuCard) return;
+      const card = menuCard;
+      if (option.id === "pick") {
+        menuLeavesFocus.current = false;
+        window.requestAnimationFrame(() => props.onPickDate(card));
+        return;
+      }
+      const date = option.id === "clear" ? null : option.date;
+      if (option.id !== "clear" && date === null) return;
+      if (date === card.dueOn) return;
+      const opener = menuOpener.current;
+      const result = props.onDue(card, date);
+      void Promise.resolve(result).then(() => keepCardFocus(card, opener));
+    },
+    onToggleLabel: (labelId) => {
+      if (!menuCard) return;
+      props.onToggleLabel(menuCard, labelId);
+    },
+    onSync: (target: CardTab) => {
+      if (!menuCard || !onSync) return;
+      onSync(
+        menuCard,
+        target === "kanban"
+          ? { inKanban: true }
+          : target === "gantt"
+            ? { inGantt: true }
+            : { inCalendar: true },
+      );
+    },
+    onCopyLink: () => {
+      if (!menuCard) return;
+      const card = menuCard;
+      void navigator.clipboard
+        .writeText(
+          cardLink(
+            window.location.origin,
+            props.boardId,
+            card.id,
+            card.inKanban,
+            card.inGantt,
+          ),
+        )
+        .then(
+          () => reportDone("Link copied"),
+          () => reportError("Could not copy the link"),
+        );
+    },
+    onArchive: () => {
+      if (!menuCard) return;
+      const card = menuCard;
+      const multi = cardTabs(card).length > 1;
+      const nextId = multi ? null : neighborCardId(card.id);
+      const fallback = multi ? null : fallbackForCard(card.id);
+      const preferButton = menuPreferButton.current;
+      const result = props.onArchive(card);
+      if (!multi)
+        void Promise.resolve(result).then((done) => {
+          if (done === true)
+            setPendingRemove({
+              goneId: card.id,
+              nextId,
+              fallback,
+              preferButton,
+            });
+        });
+    },
   };
 
   function slotAt(dropId: string, movingId: string, pointerY: number): number {
@@ -304,12 +716,15 @@ export function KanbanBoard(props: KanbanBoardProps) {
                 : "idle"
           }
           describedBy={props.describedBy}
+          menuOpen={
+            menu !== null && menu.kind === "card" && menu.cardId === card.id
+          }
           onOpen={props.onOpen}
           onKey={props.onKey}
           onLiftLost={props.onLiftLost}
-          onMoveTo={props.onMoveTo}
-          onToggleLabel={props.onToggleLabel}
-          onArchive={props.onArchive}
+          onMenu={(target, opener) =>
+            openCardMenu(target, opener, opener, true)
+          }
         />,
       );
       if (!moving) place += 1;
@@ -391,6 +806,7 @@ export function KanbanBoard(props: KanbanBoardProps) {
     ) : (
       <button
         type="button"
+        data-kanban-add-card={stage.id}
         className="text-muted-foreground hover:text-foreground hover:bg-tint-hover flex h-11 w-full items-center gap-2 rounded-lg px-2 text-sm focus-visible:outline-2 focus-visible:outline-[var(--focus)] xl:h-8"
         onClick={() => props.onCompose(stage.id)}
       >
@@ -485,23 +901,99 @@ export function KanbanBoard(props: KanbanBoardProps) {
       onDragCancel={finish}
       accessibility={{ restoreFocus: false, announcements }}
     >
-      <div
-        data-skin="board-surface"
-        className={cn(
-          "border-card-edge shadow-card rounded-container relative min-w-0 overflow-hidden border",
-          phone ? "" : "h-[40rem] xl:h-auto xl:min-h-0 xl:flex-1",
-        )}
+      <ContextMenu
+        open={menuOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            menuCandidate.current = null;
+            setAssignOpen(false);
+            setMenu(null);
+            return;
+          }
+          const candidate = menuCandidate.current;
+          menuCandidate.current = null;
+          if (!candidate) return;
+          menuLeavesFocus.current = false;
+          setAssignOpen(false);
+          if (candidate.kind === "card")
+            setMenu({ kind: "card", cardId: candidate.cardId, anchor: null });
+          else
+            setMenu({
+              kind: "stage",
+              stageId: candidate.stageId,
+              anchor: null,
+            });
+        }}
       >
-        <section
-          aria-label="Kanban board"
+        <ContextMenuTrigger
+          ref={containerRef}
+          render={<div data-skin="board-surface" />}
           className={cn(
-            "relative h-full",
-            !phone && "overflow-auto overscroll-contain",
+            "border-card-edge shadow-card rounded-container relative min-w-0 overflow-hidden border select-text",
+            phone ? "" : "h-[40rem] xl:h-auto xl:min-h-0 xl:flex-1",
           )}
+          onPointerDownCapture={(event) => {
+            if (event.ctrlKey) event.stopPropagation();
+          }}
+          onContextMenuCapture={onContextMenuCapture}
+          onKeyDownCapture={onKeyDownCapture}
+          onTouchStartCapture={(event) => event.stopPropagation()}
         >
-          {body}
-        </section>
-      </div>
+          <section
+            aria-label="Kanban board"
+            className={cn(
+              "relative h-full",
+              !phone && "overflow-auto overscroll-contain",
+            )}
+          >
+            {body}
+          </section>
+        </ContextMenuTrigger>
+        {menuOpen ? (
+          <ContextMenuContent
+            anchor={menu?.anchor ?? undefined}
+            aria-label={
+              menuCard
+                ? `Card actions for ${shortMenuTitle(cardName(menuCard))}`
+                : menuStage
+                  ? `${menuStage.name} actions`
+                  : undefined
+            }
+            className="slim-ui min-w-52"
+            data-card-menu={menu?.kind === "card" ? menu.cardId : undefined}
+            finalFocus={() => {
+              if (menuLeavesFocus.current) return false;
+              const opener = menuOpener.current;
+              if (opener?.isConnected) return opener;
+              const cardId = lastMenuCard.current;
+              if (cardId) {
+                const target = focusForCard(cardId, menuPreferButton.current);
+                if (target) return target;
+              }
+              return false;
+            }}
+          >
+            {menuCard ? (
+              <CardMenuItems
+                items={cardMenuItems}
+                handlers={menuHandlers}
+                menuCardId={menu?.kind === "card" ? menu.cardId : undefined}
+                onAssignOpen={(open) => setAssignOpen(open)}
+              />
+            ) : stageItem ? (
+              <ContextMenuItem
+                onClick={() => {
+                  if (!menuStage) return;
+                  menuLeavesFocus.current = true;
+                  props.onCompose(menuStage.id);
+                }}
+              >
+                {stageItem.label}
+              </ContextMenuItem>
+            ) : null}
+          </ContextMenuContent>
+        ) : null}
+      </ContextMenu>
       <DragOverlay dropAnimation={null}>
         {active?.type === "card" ? (
           <KanbanCardOverlay
@@ -581,6 +1073,7 @@ function DropCell({
     <div
       ref={setNodeRef}
       data-kanban-drop={id}
+      data-kanban-stage={stageId}
       data-slim-well={scroll ? undefined : "surface"}
       className={cn(
         "relative flex min-w-0 flex-col gap-2 px-1 pt-2",

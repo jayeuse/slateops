@@ -59,6 +59,7 @@ const MESSAGES: Record<string, string> = {
   label_unavailable: "A label is no longer on this board.",
   assignee_unavailable: "That person cannot read this board.",
   card_dates_invalid: "The start must not be after the due date.",
+  event_invalid: "The due date must not be before the event starts.",
   stale_checklist_revision: "Someone changed this checklist first.",
   checklist_order_stale: "Someone changed this checklist first.",
   checklist_conflict: "Someone changed this checklist first.",
