@@ -867,12 +867,9 @@ for (const viewport of [
     ).toBeInViewport();
     const auditLines = await controlLines(auditBar);
     expect(auditLines.length, `Audit lines: ${auditLines}`).toBeGreaterThan(0);
-    if (viewport.width === 768) {
-      // Search, three chips and Sort fill the first line; "+ Filter" stands on the second.
-      expect(auditLines).toEqual([5, 1]);
-    } else {
-      for (const count of auditLines) expect(count).toBeGreaterThan(1);
-    }
+    // From 768px search, the three filters, "+ Filter" and Sort share one line.
+    if (viewport.width >= 768) expect(auditLines).toEqual([6]);
+    for (const count of auditLines) expect(count).toBeGreaterThan(1);
     await expectNoHorizontalScroll(page);
     await openSection(page, sections[1]);
     expect(await cutTexts(main(page))).toEqual([]);
