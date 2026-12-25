@@ -193,7 +193,7 @@ export function isStaleRecordSave(error: unknown): boolean {
 
 export function listOpenViewRelationshipFields(
   moduleId: string,
-  options: { limit?: number; offset?: number } = {},
+  options: { limit?: number; offset?: number; signal?: AbortSignal } = {},
 ): Promise<OpenViewPage<OpenViewRelationshipField>> {
   const query = new URLSearchParams({
     module_id: uuidSchema.parse(moduleId),
@@ -204,6 +204,7 @@ export function listOpenViewRelationshipFields(
   });
   return apiFetch(`/fields?${query}`, listSchema(relationshipFieldSchema), {
     cache: "no-store",
+    ...(options.signal ? { signal: options.signal } : {}),
   });
 }
 
@@ -232,7 +233,7 @@ export function listReadableRelationshipFields(
  */
 export function listOpenViewRecordLinks(
   recordId: string,
-  options: { limit?: number; cursor?: string } = {},
+  options: { limit?: number; cursor?: string; signal?: AbortSignal } = {},
 ): Promise<OpenViewKeysetPage<OpenViewRelationship>> {
   return listOpenViewLinks({ incidentRecordId: recordId, ...options });
 }
@@ -325,6 +326,7 @@ export function searchOpenViewLinkTargets(input: {
   definition: OpenViewQueryDefinition;
   limit?: number;
   offset?: number;
+  signal?: AbortSignal;
 }): Promise<OpenViewPage<OpenViewRecord>> {
   return openViewReadFetch("/records/query", recordListSchema, {
     method: "POST",
@@ -334,6 +336,7 @@ export function searchOpenViewLinkTargets(input: {
       limit: input.limit ?? 50,
       offset: input.offset ?? 0,
     }),
+    ...(input.signal ? { signal: input.signal } : {}),
   });
 }
 

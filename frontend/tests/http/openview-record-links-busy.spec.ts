@@ -531,7 +531,11 @@ async function installLinksApi(page: Page, options: HarnessOptions = {}) {
         source_record_id: string;
         target_record_id: string;
       };
-      const next = { ...relationship(), ...body };
+      const next = {
+        ...relationship(),
+        ...body,
+        id: `40000000-0000-4000-8000-${String(state.createCount).padStart(12, "0")}`,
+      };
       if (mode === "busy-committed") {
         state.links.push(next);
         return route.fulfill({
@@ -988,32 +992,196 @@ test("a link field into a data source the person cannot read offers no Add link"
 });
 
 test("incident links load later pages only on request", async ({ page }) => {
-  const api = await installLinksApi(page, { incomingCount: 101 });
+  const api = await installLinksApi(page, { incomingCount: 35 });
   await openLinksPanel(page);
   const incoming = page
     .getByRole("heading", { name: "Linked from", exact: true })
     .locator("..");
-  await expect(
-    incoming.getByRole("row").filter({ has: page.getByRole("cell") }),
-  ).toHaveCount(100);
+  const incomingRows = incoming
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell") });
+  await expect(incomingRows).toHaveCount(20);
   expect(
     api.state.relationshipRequests.filter((url) =>
       new URL(url).searchParams.has("cursor"),
     ),
   ).toHaveLength(0);
-  await page.getByRole("button", { name: "Load more linked records" }).click();
-  await expect(
-    incoming.getByRole("row").filter({ has: page.getByRole("cell") }),
-  ).toHaveCount(101);
+  await page
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(incomingRows).toHaveCount(35);
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
   // The next page sends the cursor of the page before, not an offset.
   expect(
     api.state.relationshipRequests
       .map((url) => new URL(url).searchParams)
       .filter((query) => query.has("cursor"))
       .map((query) => [query.get("cursor"), query.get("offset")]),
-  ).toEqual([["after-100", null]]);
+  ).toEqual([["after-20", null]]);
   await expect(
-    page.getByRole("button", { name: "Load more linked records" }),
+    page.getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("a refused later links page clears the loaded rows and Try again recovers", async ({
+  page,
+}) => {
+  const api = await installLinksApi(page, { incomingCount: 25 });
+  await openLinksPanel(page);
+  const dialog = page.getByRole("dialog", { name: "Record details" });
+  const incoming = page
+    .getByRole("heading", { name: "Linked from", exact: true })
+    .locator("..");
+  const incomingRows = incoming
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell") });
+  await expect(incomingRows).toHaveCount(20);
+  const failLinks = (url: URL) => url.pathname === "/api/relationships";
+  let refuse = true;
+  let refuseAll = false;
+  await page.route(failLinks, (route) => {
+    const isCursor = new URL(route.request().url()).searchParams.has("cursor");
+    if (refuse && (isCursor || refuseAll)) {
+      refuseAll = true;
+      return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+    }
+    return route.fallback();
+  });
+  await page
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(
+    page.getByText("Linked records could not be loaded."),
+  ).toBeVisible();
+  await expect(incomingRows).toHaveCount(0);
+  // Revisiting the tab while still refused must stay denied instead of showing cached page 1.
+  await dialog.getByRole("tab", { name: "Details", exact: true }).click();
+  await dialog
+    .getByRole("tab", { name: "Linked records", exact: true })
+    .click();
+  await expect(
+    page.getByText("Linked records could not be loaded."),
+  ).toBeVisible();
+  await expect(incomingRows).toHaveCount(0);
+  refuse = false;
+  refuseAll = false;
+  await dialog.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(incomingRows).toHaveCount(20);
+  expect(api.state.relationshipRequests.length).toBeGreaterThan(0);
+});
+
+test("a 404 on one record's links keeps the module's link fields available for another record", async ({
+  page,
+}) => {
+  const secondRecordId = "00000000-0000-4000-8000-000000000049";
+  const secondSourceRecord = record(
+    secondRecordId,
+    sourceModuleId,
+    "Dock gate inspection",
+  );
+  await installLinksApi(page, { incomingCount: 25 });
+  let fieldReads = 0;
+  await page.route(
+    (url) =>
+      url.pathname === "/api/fields" &&
+      url.searchParams.get("type") === "relationship",
+    (route) => {
+      fieldReads += 1;
+      return route.fallback();
+    },
+  );
+  await page.route("**/api/records/query", (route) => {
+    const body = route.request().postDataJSON() as { module_id?: string };
+    if (body.module_id === sourceModuleId) {
+      return route.fulfill({
+        json: pageOf([sourceRecord, secondSourceRecord], { limit: 100 }),
+      });
+    }
+    return route.fallback();
+  });
+  await page.route(
+    (url) => url.pathname === `/api/records/${secondRecordId}`,
+    (route) => route.fulfill({ json: secondSourceRecord }),
+  );
+  let refuseRecordOne = false;
+  await page.route(
+    (url) =>
+      url.pathname === "/api/relationships" &&
+      url.searchParams.get("incident_record_id") === recordId,
+    (route) => {
+      const isCursor = new URL(route.request().url()).searchParams.has(
+        "cursor",
+      );
+      if (isCursor || refuseRecordOne) {
+        refuseRecordOne = true;
+        return route.fulfill({ status: 404, json: { detail: "Not found" } });
+      }
+      return route.fallback();
+    },
+  );
+  await openLinksPanel(page);
+  await expect(linkField(page, "Follow-up visit")).toBeVisible();
+  const fieldReadsAfterFirst = fieldReads;
+  await page
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(
+    page.getByText("Linked records could not be loaded."),
+  ).toBeVisible();
+  // Switching to another record in the same module keeps cached relationship fields.
+  const dialog = page.getByRole("dialog", { name: "Record details" });
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Dock gate inspection", exact: true })
+    .click();
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole("tab", { name: "Linked records", exact: true })
+    .click();
+  await expect(linkField(page, "Follow-up visit")).toBeVisible();
+  expect(fieldReads).toBe(fieldReadsAfterFirst);
+});
+
+test("a refused later link search page clears results on reopen", async ({
+  page,
+}) => {
+  await installLinksApi(page, { targetCount: 35 });
+  await openLinksPanel(page);
+  const followUp = linkField(page, "Follow-up visit");
+  await followUp.getByRole("button", { name: "Add link" }).click();
+  await followUp.getByRole("button", { name: "Search records" }).click();
+  await expect(
+    followUp.getByRole("row").filter({ has: page.getByRole("cell") }),
+  ).toHaveCount(25);
+  let refuseAll = false;
+  await page.route("**/api/records/query", (route) => {
+    const body = route.request().postDataJSON() as {
+      module_id?: string;
+      offset?: number;
+    };
+    if (
+      body.module_id === targetModuleId &&
+      ((body.offset ?? 0) > 0 || refuseAll)
+    ) {
+      refuseAll = true;
+      return route.fulfill({ status: 404, json: { detail: "Not found" } });
+    }
+    return route.fallback();
+  });
+  await followUp
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(followUp.getByRole("alert")).toBeVisible();
+  await expect(
+    followUp.getByRole("row").filter({ has: page.getByRole("cell") }),
+  ).toHaveCount(0);
+  // Closing and reopening the picker while still refused shows no cached results.
+  await followUp.getByRole("button", { name: "Cancel" }).click();
+  await followUp.getByRole("button", { name: "Add link" }).click();
+  await followUp.getByRole("button", { name: "Search records" }).click();
+  await expect(followUp.getByRole("alert")).toBeVisible();
+  await expect(
+    followUp.getByRole("row").filter({ has: page.getByRole("cell") }),
   ).toHaveCount(0);
 });
 
@@ -1021,7 +1189,7 @@ test("a busy write beyond the visible incident page is checked by exact relation
   page,
 }) => {
   const api = await installLinksApi(page, {
-    incomingCount: 101,
+    incomingCount: 25,
     createModes: ["busy-committed"],
   });
   await openLinksPanel(page);
@@ -1034,8 +1202,8 @@ test("a busy write beyond the visible incident page is checked by exact relation
     }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Load more linked records", exact: true })
-    .click();
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
   await expect(
     linkField(page, "Follow-up visit")
       .getByRole("row")
@@ -1084,7 +1252,7 @@ test("a single-source picker checks current candidates without crawling field li
 test("link target search exposes an explicit continuation", async ({
   page,
 }) => {
-  const api = await installLinksApi(page, { targetCount: 51 });
+  const api = await installLinksApi(page, { targetCount: 35 });
   await openLinksPanel(page);
   const followUp = linkField(page, "Follow-up visit");
   await followUp.getByRole("button", { name: "Add link" }).click();
@@ -1093,15 +1261,15 @@ test("link target search exposes an explicit continuation", async ({
     .click();
   await expect(
     followUp.getByRole("row").filter({ has: page.getByRole("cell") }),
-  ).toHaveCount(50);
+  ).toHaveCount(25);
   expect(api.state.targetRequests).toEqual([0]);
   await followUp
-    .getByRole("button", { name: "Load more records to link" })
-    .click();
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
   await expect(
-    followUp.getByRole("button", { name: "Link Visit 51", exact: true }),
+    followUp.getByRole("button", { name: "Link Visit 35", exact: true }),
   ).toBeVisible();
-  expect(api.state.targetRequests).toEqual([0, 50]);
+  expect(api.state.targetRequests).toEqual([0, 20]);
 });
 
 test("a linked source and department beyond the first pages retain their labels", async ({
@@ -1463,7 +1631,9 @@ test("LK-1 LK-2 the picker is a table and several picked records link in order",
   const api = await installLinksApi(page, { targetCount: 5 });
   const followUp = await openPicker(page);
   await expect(
-    followUp.getByRole("checkbox", { name: "Select all records on this page" }),
+    followUp.getByRole("checkbox", {
+      name: "Select all loaded linked records",
+    }),
   ).toBeVisible();
   await expect(pickerRows(followUp)).toHaveCount(5);
   await followUp
@@ -1495,16 +1665,16 @@ test("LK-1 LK-2 the picker is a table and several picked records link in order",
 test("LK-3 selection survives loading more records and Clear empties it", async ({
   page,
 }) => {
-  await installLinksApi(page, { targetCount: 51 });
+  await installLinksApi(page, { targetCount: 35 });
   const followUp = await openPicker(page);
   await followUp
     .getByRole("checkbox", { name: "Select Visit 1", exact: true })
     .check();
   await followUp
-    .getByRole("button", { name: "Load more records to link" })
-    .click();
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
   await expect(
-    followUp.getByRole("checkbox", { name: "Select Visit 51", exact: true }),
+    followUp.getByRole("checkbox", { name: "Select Visit 35", exact: true }),
   ).toBeVisible();
   await expect(followUp.getByText("1 selected")).toBeVisible();
   await expect(
@@ -1523,7 +1693,7 @@ test("LK-4 a refused link stops the run and keeps the rest selected", async ({
   });
   const followUp = await openPicker(page);
   await followUp
-    .getByRole("checkbox", { name: "Select all records on this page" })
+    .getByRole("checkbox", { name: "Select all loaded linked records" })
     .check();
   await followUp.getByRole("button", { name: "Link 3 records" }).click();
   await expect(
@@ -1553,21 +1723,38 @@ test("LK-5 a field that holds one target keeps a single choice", async ({
   ).toBeVisible();
 });
 
-test("LK-8 selecting all picks only the page and stops at the cap", async ({
+test("LK-8 selecting all picks loaded rows only and stops at the cap", async ({
   page,
 }) => {
-  await installLinksApi(page, { targetCount: 51 });
+  await installLinksApi(page, { targetCount: 60 });
   const followUp = await openPicker(page);
+  const dataRows = followUp
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell") });
+  await expect(dataRows).toHaveCount(25);
+  const selectAll = followUp.getByRole("checkbox", {
+    name: "Select all loaded linked records",
+  });
+  await selectAll.check();
+  // Only the loaded page is selected: no unloaded record is picked.
+  await expect(followUp.getByText("25 selected")).toBeVisible();
+  await followUp.getByRole("button", { name: "Clear" }).click();
+  // Load all pages: 25, then 45, then 60 loaded rows.
+  const loadMore = followUp.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.scrollIntoViewIfNeeded();
+  await expect(dataRows).toHaveCount(45);
   await followUp
-    .getByRole("checkbox", { name: "Select all records on this page" })
-    .check();
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(dataRows).toHaveCount(60);
+  await selectAll.click();
   await expect(followUp.getByText("50 selected")).toBeVisible();
   await expect(
     followUp.getByText("You can link up to 50 records at a time."),
   ).toBeVisible();
-  await followUp
-    .getByRole("button", { name: "Load more records to link" })
-    .click();
   await expect(
     followUp.getByRole("checkbox", { name: "Select Visit 51", exact: true }),
   ).toBeDisabled();
