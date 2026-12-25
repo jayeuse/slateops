@@ -632,12 +632,14 @@ test("group members retain the complete later-page catalog and refresh paged mem
   await expect(page).toHaveURL(/\/access\?view=people(?:&|$)/);
   const people = page.getByRole("table", { name: "People", exact: true });
   await expect(people).toBeVisible();
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page
-    .getByRole("dialog", { name: "Filters", exact: true })
-    .getByRole("combobox", { name: "Group", exact: true })
+    .getByRole("region", { name: "Search people controls", exact: true })
+    .getByRole("button", { name: /^Group:/ })
     .click();
-  await page.getByRole("option", { name: /Finance readers/ }).click();
+  await page
+    .getByRole("dialog", { name: "Group filter", exact: true })
+    .getByRole("radio", { name: /Finance readers/ })
+    .click();
   await expect(people.getByRole("row", { name: /Zzz Member/ })).toBeVisible();
   expect(
     api.sent("PUT", `/api/access/groups/${ids.readers}/members`)[0]?.body,
@@ -659,3 +661,108 @@ test("a short Groups list fills the page with its pager at the bottom, as People
   expect(gaps.pager).toBeLessThanOrEqual(1);
   await expectNoPageScroll(page);
 });
+
+test("Groups shows one Show chip with no + Filter, turns it blue when active, and keeps the table still", async ({
+  page,
+}) => {
+  const api = await mockAccessApi(page);
+  api.groups.set(empty, group(empty, "New hires", [], []));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/access?view=groups&filter=no-access");
+  const controls = page.getByRole("region", {
+    name: "Search groups controls",
+    exact: true,
+  });
+  const showChip = controls.getByRole("button", {
+    name: "Show: Without access",
+    exact: true,
+  });
+  await expect(showChip).toBeVisible();
+  await expect(showChip).toHaveClass(/bg-action-tint/);
+  await expect(
+    controls.getByRole("button", { name: "Filter", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    controls.getByRole("button", { name: "Remove filter: Show", exact: true }),
+  ).toBeVisible();
+  const table = page.getByRole("table", { name: "Groups", exact: true });
+  await expect(table.getByRole("row").first()).toBeVisible();
+  const initial = (await table.boundingBox())?.y;
+  await showChip.click();
+  const dialog = page.getByRole("dialog", { name: "Show filter", exact: true });
+  await expect(dialog).toBeVisible();
+  expect((await table.boundingBox())?.y).toBe(initial);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(showChip).toBeVisible();
+  expect((await table.boundingBox())?.y).toBe(initial);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalScroll(page);
+  for (const control of [
+    controls.getByRole("searchbox", { name: "Search groups", exact: true }),
+    showChip,
+    controls.getByRole("combobox", { name: "Sort", exact: true }),
+  ])
+    expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+      44,
+    );
+  await expect(
+    controls.getByRole("button", { name: "Filter", exact: true }),
+  ).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+});
+
+for (const width of [1440, 390] as const)
+  test(`Groups keeps focus in its row after Escape, click outside, X, and Clear all at ${width}px`, async ({
+    page,
+  }) => {
+    await mockAccessApi(page);
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/access?view=groups&filter=no-access");
+    const controls = page.getByRole("region", {
+      name: "Search groups controls",
+      exact: true,
+    });
+    const search = controls.getByRole("searchbox", {
+      name: "Search groups",
+      exact: true,
+    });
+    const showChip = controls.getByRole("button", {
+      name: "Show: Without access",
+      exact: true,
+    });
+    // Escape returns focus to the chip.
+    await showChip.click();
+    const dialog = page.getByRole("dialog", {
+      name: "Show filter",
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(showChip).toBeFocused();
+    // A click outside returns focus to the chip.
+    await showChip.click();
+    await expect(dialog).toBeVisible();
+    await page.getByRole("heading", { name: "Groups", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(showChip).toBeFocused();
+    // The X of the only chip leaves no + Filter, so focus goes to search.
+    await controls
+      .getByRole("button", { name: "Remove filter: Show", exact: true })
+      .click();
+    await expect(search).toBeFocused();
+    // Clear all needs two things (Show plus search) and returns focus to search.
+    await controls
+      .getByRole("button", { name: "Show: any", exact: true })
+      .click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("radio", { name: /Without access/ }).click();
+    await page.keyboard.press("Escape");
+    await search.fill("Finance");
+    await controls
+      .getByRole("button", { name: "Clear all", exact: true })
+      .click();
+    await expect(search).toBeFocused();
+  });

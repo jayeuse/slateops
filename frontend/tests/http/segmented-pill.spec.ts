@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "./helpers/test";
-import { mockAccessApi } from "./helpers/access-api";
+import { calendarHref, installCalendarApi } from "./helpers/board-calendar-api";
 import {
   defaultStages,
   installKanbanApi,
@@ -122,29 +122,32 @@ async function expectGlidesAndJumps(
   expect(Math.round(deviceJump.frames.at(-1)!)).toBe(Math.round(deviceJump.to));
 }
 
-test("the status filter's pill glides to the chosen option, and jumps under Reduce motion", async ({
+test("a segmented control's pill glides to the chosen option, and jumps under Reduce motion", async ({
   page,
 }) => {
-  await mockAccessApi(page);
+  await installCalendarApi(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/access?view=people");
-  const status = page.getByRole("group", { name: "Status", exact: true });
-  const pill = status.locator('[data-slot="segmented-pill"]');
+  await page.goto(calendarHref());
+  const control = page.getByRole("group", {
+    name: "Calendar view",
+    exact: true,
+  });
+  const pill = control.locator('[data-slot="segmented-pill"]');
 
   // One pill, inside the pressed option.
   await expect(pill).toHaveCount(1);
   await expect(
-    status.locator('[aria-pressed="true"] [data-slot="segmented-pill"]'),
+    control.locator('[aria-pressed="true"] [data-slot="segmented-pill"]'),
   ).toHaveCount(1);
 
   // The Motion pill loads after the first paint (a still pill stands in);
   // once it is in, every choice moves the pill through the space between
   // the two options, never a jump.
-  await expect.poll(async () => glided(await choose(status))).toBe(true);
+  await expect.poll(async () => glided(await choose(control))).toBe(true);
   for (let choice = 0; choice < 4; choice += 1)
-    expect(glided(await choose(status))).toBe(true);
+    expect(glided(await choose(control))).toBe(true);
   await expect(
-    status.locator('[aria-pressed="true"] [data-slot="segmented-pill"]'),
+    control.locator('[aria-pressed="true"] [data-slot="segmented-pill"]'),
   ).toHaveCount(1);
 
   // On its way the pill passes under the other options' words, never over
@@ -152,11 +155,11 @@ test("the status filter's pill glides to the chosen option, and jumps under Redu
   await page.evaluate(() =>
     document.documentElement.style.setProperty("--motion-base", "2000ms"),
   );
-  const far = status.locator('[aria-pressed="false"]').last();
+  const far = control.locator('[aria-pressed="false"]').last();
   await far.click();
   await expect
     .poll(() =>
-      status.evaluate((root) => {
+      control.evaluate((root) => {
         const pill = root
           .querySelector('[data-slot="segmented-pill"]')!
           .getBoundingClientRect();
@@ -179,14 +182,14 @@ test("the status filter's pill glides to the chosen option, and jumps under Redu
     document.documentElement.style.removeProperty("--motion-base"),
   );
   await expect(
-    status.locator('[aria-pressed="true"] [data-slot="segmented-pill"]'),
+    control.locator('[aria-pressed="true"] [data-slot="segmented-pill"]'),
   ).toHaveCount(1);
 
   // Reduce motion (Appearance) makes the pill jump to the choice.
   await page.evaluate(() => {
     document.documentElement.dataset.motion = "reduced";
   });
-  const jump = await choose(status);
+  const jump = await choose(control);
   expect(glided(jump)).toBe(false);
   expect(Math.round(jump.frames.at(-1)!)).toBe(Math.round(jump.to));
 
@@ -208,7 +211,7 @@ test("the status filter's pill glides to the chosen option, and jumps under Redu
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   );
-  const deviceJump = await choose(status);
+  const deviceJump = await choose(control);
   expect(glided(deviceJump)).toBe(false);
   expect(Math.round(deviceJump.frames.at(-1)!)).toBe(Math.round(deviceJump.to));
 });

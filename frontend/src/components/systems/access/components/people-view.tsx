@@ -41,19 +41,32 @@ import {
   directoryParams,
   directoryRows,
   directoryRequest,
+  directoryStatusLabel,
   type DirectoryFilters,
   type DirectorySort,
 } from "../helpers/people";
 import type { AccessDirectoryUser } from "../state/api";
 import { AccessHeaderActions } from "./access-header-actions";
-import { ListToolbar } from "../../shared/components/list-toolbar";
+import {
+  FilterBar,
+  FilterChip,
+  useFilterBarWideScreen,
+  type FilterBarAddItem,
+} from "../../shared/components/filter-bar";
 import { PeopleTableSkeleton } from "./table-skeleton";
 import { hasKeptInvitation, InvitePersonDialog } from "./invite-person-dialog";
 import {
   hasKeptInvitationSettings,
   InvitationSettingsDialog,
 } from "./invitation-settings";
-import { PeopleFilterRows, StatusStrip } from "./people-filters";
+import {
+  ActivityFilterBody,
+  DepartmentFilterBody,
+  GroupFilterBody,
+  RoleFilterBody,
+  StatusFilterBody,
+  TwoStepFilterBody,
+} from "./people-filters";
 import { usePeopleSearch } from "../hooks/use-people-search";
 import { usePeopleMemberships } from "../hooks/use-people-memberships";
 import {
@@ -88,6 +101,8 @@ const sortOptions: readonly { value: DirectorySort; label: string }[] = [
   { value: "newest", label: "Newest first" },
   { value: "expiry", label: "Access ends soonest" },
 ];
+
+type FilterKey = "status" | "role" | "group" | "department" | "mfa" | "history";
 
 /** Replace the `user` parameter without a navigation or a history entry. */
 function replaceUserParam(userId: string | null) {
@@ -183,6 +198,8 @@ export function PeopleView() {
   const [filters, setFilters] = useState<DirectoryFilters>(() =>
     directoryFiltersFromParams(searchParams),
   );
+  const [openFilter, setOpenFilter] = useState<FilterKey | null>(null);
+  const filterWide = useFilterBarWideScreen();
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_TABLE_PAGE_SIZE);
   const signedInId = useVerifiedWorkspaceUserId();
@@ -316,16 +333,132 @@ export function PeopleView() {
     department: catalogDepartments(departmentFilter.combined).find(
       (department) => department.id === filters.departmentId,
     )?.department_name,
-  }).map((chip) => ({
-    key: chip.key,
-    label: chip.label,
-    value: chip.value,
-    onRemove: () => changeFilters(chip.clear),
-  }));
-  const narrowed =
-    chips.length > 0 ||
-    filters.status !== "current" ||
-    filters.query.trim() !== "";
+  });
+  const filterLabels: Record<FilterKey, string> = {
+    status: "Status",
+    role: "Role",
+    group: "Group",
+    department: "Department",
+    mfa: "Two-step",
+    history: "Activity",
+  };
+  const chipFor = (key: FilterKey) => chips.find((chip) => chip.key === key);
+  const filterSummary = (key: FilterKey) =>
+    chipFor(key)?.value ??
+    (key === "status" ? directoryStatusLabel(filters.status) : "Any");
+  const statusTotals = {
+    current: stripTotal(counts.current.data?.pagination),
+    active: stripTotal(counts.active.data?.pagination),
+    pending: stripTotal(counts.pending.data?.pagination),
+    ending: stripTotal(counts.ending.data?.pagination),
+    disabled: stripTotal(counts.disabled.data?.pagination),
+  };
+  const filterBody = (key: FilterKey) => {
+    switch (key) {
+      case "status":
+        return (
+          <StatusFilterBody
+            status={filters.status}
+            totals={statusTotals}
+            onChange={changeFilters}
+          />
+        );
+      case "role":
+        return <RoleFilterBody role={filters.role} onChange={changeFilters} />;
+      case "group":
+        return (
+          <GroupFilterBody
+            groupId={filters.groupId}
+            groups={groupFilter}
+            onChange={changeFilters}
+          />
+        );
+      case "department":
+        return (
+          <DepartmentFilterBody
+            departmentId={filters.departmentId}
+            departments={departmentFilter}
+            onChange={changeFilters}
+          />
+        );
+      case "mfa":
+        return (
+          <TwoStepFilterBody
+            mfa={filters.mfa ?? "all"}
+            onChange={changeFilters}
+          />
+        );
+      case "history":
+        return (
+          <ActivityFilterBody filters={filters} onChange={changeFilters} />
+        );
+    }
+  };
+  const removeFilter = (key: FilterKey) => {
+    const chip = chipFor(key);
+    if (!chip) return;
+    setOpenFilter(null);
+    if (key === "group") groupFilter.onSearchChange("");
+    if (key === "department") departmentFilter.onSearchChange("");
+    changeFilters(chip.clear);
+  };
+  const isActive = (key: FilterKey) => Boolean(chipFor(key));
+  const pinnedKeys: readonly FilterKey[] = ["status", "role", "group"];
+  const extraKeys: readonly FilterKey[] = ["department", "mfa", "history"];
+  const firstInactivePinned = pinnedKeys.find((key) => !isActive(key)) ?? null;
+  const visiblePinnedKeys = filterWide
+    ? pinnedKeys
+    : pinnedKeys.filter(
+        (key) =>
+          isActive(key) || key === firstInactivePinned || openFilter === key,
+      );
+  const overflowPinnedKeys = filterWide
+    ? []
+    : pinnedKeys.filter(
+        (key) =>
+          !isActive(key) && key !== firstInactivePinned && openFilter !== key,
+      );
+  const visibleExtraKeys = extraKeys.filter(
+    (key) => isActive(key) || openFilter === key,
+  );
+  const addItems: FilterBarAddItem[] = [
+    ...overflowPinnedKeys.map((key) => ({
+      key: `overflow-${key}`,
+      label: filterLabels[key],
+      onSelect: () => setOpenFilter(key),
+    })),
+    ...extraKeys
+      .filter((key) => !isActive(key))
+      .map((key) => ({
+        key,
+        label: filterLabels[key],
+        onSelect: () => setOpenFilter(key),
+      })),
+  ];
+  const clearableCount = chips.length + (filters.query.trim() ? 1 : 0);
+  const renderChip = (key: FilterKey) => {
+    const active = isActive(key);
+    return (
+      <FilterChip
+        key={key}
+        label={filterLabels[key]}
+        summary={filterSummary(key)}
+        active={active}
+        open={openFilter === key}
+        onOpenChange={(open) => {
+          setOpenFilter(open ? key : null);
+          if (!open) {
+            if (key === "group") groupFilter.onSearchChange("");
+            if (key === "department") departmentFilter.onSearchChange("");
+          }
+        }}
+        onRemove={active ? () => removeFilter(key) : undefined}
+      >
+        {filterBody(key)}
+      </FilterChip>
+    );
+  };
+  const narrowed = chips.length > 0 || filters.query.trim() !== "";
 
   const allColumns: Column[] = [
     {
@@ -425,42 +558,38 @@ export function PeopleView() {
           </>
         )}
       </AccessHeaderActions>
-      <ListToolbar
-        searchLabel="Search people"
-        searchId={searchId}
-        placeholder="Name, email, or job title"
-        query={filters.query}
-        onQueryChange={(query) => {
-          setFilters((current) => ({ ...current, query }));
-          setPageIndex(0);
+      <FilterBar
+        label="Search people controls"
+        search={{
+          id: searchId,
+          label: "Search people",
+          placeholder: "Name, email, or job title",
+          value: filters.query,
+          onChange: (query) => {
+            setFilters((current) => ({ ...current, query }));
+            setPageIndex(0);
+          },
         }}
-        sort={filters.sort}
-        sortOptions={sortOptions}
-        onSortChange={(sort) => changeFilters({ sort })}
-        chips={chips}
-        onClearFilters={() => applyFilters(clearedDirectoryFilters(filters))}
-        sortInFiltersBelowMd
-        quickFilters={
-          <StatusStrip
-            status={filters.status}
-            totals={{
-              current: stripTotal(counts.current.data?.pagination),
-              active: stripTotal(counts.active.data?.pagination),
-              pending: stripTotal(counts.pending.data?.pagination),
-              ending: stripTotal(counts.ending.data?.pagination),
-              disabled: stripTotal(counts.disabled.data?.pagination),
-            }}
-            onChange={changeFilters}
-          />
+        addFilter={addItems.length > 0 ? { items: addItems } : null}
+        onClearAll={
+          clearableCount > 1
+            ? () => {
+                setOpenFilter(null);
+                groupFilter.onSearchChange("");
+                departmentFilter.onSearchChange("");
+                applyFilters(clearedDirectoryFilters(filters));
+              }
+            : null
         }
+        sort={{
+          value: filters.sort,
+          options: sortOptions,
+          onChange: (sort) => changeFilters({ sort }),
+        }}
       >
-        <PeopleFilterRows
-          filters={filters}
-          groups={groupFilter}
-          departments={departmentFilter}
-          onChange={changeFilters}
-        />
-      </ListToolbar>
+        {visiblePinnedKeys.map(renderChip)}
+        {visibleExtraKeys.map(renderChip)}
+      </FilterBar>
 
       <LoadingRegion
         loading={loading}

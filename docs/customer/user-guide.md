@@ -268,6 +268,8 @@ Use the bar above the list.
 4. Select **More options** inside a filter to change its **Condition** (such as **before** or **after** for dates, **less than** or **greater than** for numbers, or **is empty**) or to change **Match** between **All filters (and)** and **Any filter (or)** for all filters in the list. When **Any filter (or)** is on, **or** appears between active filters. **More options** opens automatically for a saved filter that uses an advanced condition.
 5. To remove one filter, select its remove button. When there are two or more things to clear, **Clear all** clears the search and all filters.
 
+The pages in **Access** use the same bar. On **People**, **Status** shows how many people are active, invited, ending soon, or disabled. The sort order stays when you select **Clear all**.
+
 To change how the list looks, choose **Table** or **Grid** in the layout menu. To choose which fields show, select **Columns**.
 
 A saved view is a stored search, filter, and layout. To use one, choose it in **View**. **All records** shows the records with no saved view.

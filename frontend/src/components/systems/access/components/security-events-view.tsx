@@ -18,6 +18,7 @@ import { z } from "zod";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { DataTableCard } from "@/components/ui/data-table";
+import { clearsFiltersProps } from "../../shared/components/filter-bar";
 import {
   Empty,
   EmptyDescription,
@@ -111,7 +112,8 @@ export function SecurityEventsView({
   const [filters, setFilters] = useState(initialFilters);
   const [offset, setOffset] = useState(0);
   const [limit, setLimit] = useState(DEFAULT_TABLE_PAGE_SIZE);
-  const [directoryRequested, setDirectoryRequested] = useState(false);
+  const [filterResetKey, setFilterResetKey] = useState(0);
+  const [personListRequested, setPersonListRequested] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
   const detailController = useRef<AbortController | null>(null);
@@ -182,6 +184,7 @@ export function SecurityEventsView({
   const people = usePeopleSearch({
     selectedIds: labelIds,
     enabled: active && admitted && !denied,
+    listEnabled: personListRequested,
   });
   const names: PersonNames = useMemo(
     () =>
@@ -356,16 +359,6 @@ export function SecurityEventsView({
         <SecurityEventsToolbar
           filters={filters}
           onChange={changeFilters}
-          onClearFilters={() =>
-            changeFilters({
-              type: "",
-              exactType: "",
-              person: "",
-              from: "",
-              through: "",
-              reference: "",
-            })
-          }
           region={displayRegion}
           pending={pending}
           denied={denied}
@@ -374,9 +367,9 @@ export function SecurityEventsView({
           people={people}
           personOptions={personOptions}
           selectedPersonOption={selectedPersonOption}
-          onDirectoryRequested={() => setDirectoryRequested(true)}
-          directoryRequested={directoryRequested}
+          onPersonOpen={() => setPersonListRequested(true)}
           errors={{ type: typeError, day: dayError }}
+          resetKey={filterResetKey}
         />
       </fieldset>
       {denied || events.isError ? (
@@ -424,9 +417,12 @@ export function SecurityEventsView({
                   type="button"
                   variant="outline"
                   disabled={pending}
+                  {...clearsFiltersProps}
                   onClick={() => {
                     setFilters(initialFilters);
                     setOffset(0);
+                    setFilterResetKey((key) => key + 1);
+                    people.onSearchChange("");
                   }}
                   aria-label="Clear event filters"
                 >
