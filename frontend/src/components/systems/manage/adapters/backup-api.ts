@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_TABLE_PAGE_SIZE } from "@/components/ui/table-pagination";
+import { FULL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { ApiError, apiFetch } from "@/lib/api";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
@@ -194,7 +194,7 @@ export type ManageBackupsRequest = {
   run_id?: string;
 };
 export const defaultManageBackupsRequest: ManageBackupsRequest = {
-  limit: DEFAULT_TABLE_PAGE_SIZE,
+  limit: FULL_PAGE_SIZE,
   offset: 0,
   search: "",
   sort_by: "requested_at",

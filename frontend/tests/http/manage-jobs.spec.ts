@@ -1,7 +1,9 @@
 import {
+  answeredHeaders,
   authMeBody,
   controlledSession,
   expect,
+  expectAnsweredReference,
   heldResponse,
   expectNoHorizontalScroll,
   menuRowHeights,
@@ -463,7 +465,404 @@ test("unavailable identity never admits Jobs reads or intent prefetch", async ({
   await expect(page.getByText("Nightly backup", { exact: true })).toBeVisible();
 });
 
-test("Jobs paging and kind/state/size filters retain exact server page identities", async ({
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+] as const) {
+  test(`Jobs virtualizes 150 rows at ${viewport.width}px across scrolling, the row menu and printing`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const rowsData = Array.from({ length: 150 }, (_, number) =>
+      job("report-run", number + 20, `Owned job ${number + 1}`, {
+        failure_code: null,
+        failure_label: null,
+        attempts: 0,
+        can_retry: true,
+      }),
+    );
+    const api = await installJobs(page, { rows: rowsData });
+    const holdPage3 = heldResponse();
+    let holdOnce = true;
+    await page.route("**/api/jobs**", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("offset") === "90" && holdOnce) {
+        holdOnce = false;
+        holdPage3.enter();
+        await holdPage3.released;
+      }
+      await route.fallback();
+    });
+    await openJobs(page);
+    const desktop = viewport.width === 1440;
+    const table = page.getByRole("table", { name: "Jobs", exact: true });
+    const rows = desktop
+      ? table.locator("tbody tr[data-job-id]")
+      : page
+          .getByRole("list", { name: "Jobs", exact: true })
+          .locator("li[data-job-id]");
+    const scroller = desktop
+      ? page.locator(".manage-scroll").filter({ visible: true })
+      : null;
+    const scrollToEnd = async () => {
+      if (scroller)
+        await scroller.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+        });
+      else
+        await page.evaluate(() =>
+          window.scrollTo(0, document.documentElement.scrollHeight),
+        );
+    };
+    const scrollTop = async () =>
+      scroller
+        ? scroller.evaluate((el) => el.scrollTop)
+        : page.evaluate(() => window.scrollY);
+    await expect(rows).toHaveCount(50);
+    await expect(page.getByText("150 jobs", { exact: true })).toBeVisible();
+
+    // Page 2 reaches 95 rows with overlap 5: still plain DOM.
+    await scrollToEnd();
+    await expect
+      .poll(() => api.gets.at(-1)?.searchParams.get("offset"))
+      .toBe("45");
+    await expect(rows).toHaveCount(95);
+    const row90 = rows.filter({ hasText: "Owned job 90" });
+    const row90Menu = row90.getByRole("button", {
+      name: "Actions for Owned job 90",
+      exact: true,
+    });
+    await row90Menu.focus();
+    await expect(row90Menu).toBeFocused();
+    if (scroller) {
+      const box = (await scroller.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    } else {
+      await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    }
+    await page.mouse.wheel(0, 2400);
+    await holdPage3.entered;
+    const before = await scrollTop();
+    expect(before).toBeGreaterThan(0);
+    holdPage3.release();
+    await expect
+      .poll(() => api.gets.at(-1)?.searchParams.get("offset"))
+      .toBe("90");
+    await expect.poll(() => rows.count()).toBeLessThan(60);
+    expect(await scrollTop()).toBeGreaterThanOrEqual(before - 1);
+    await expect(row90Menu).toBeFocused();
+
+    // The last page reaches 150 rows; wheel to the end and read the last row.
+    if (!scroller) {
+      // A middle row shows as the wheel scrolls further down the page.
+      await expect
+        .poll(
+          async () => {
+            await page.mouse.wheel(0, 300);
+            return rows.filter({ hasText: "Owned job 120" }).isVisible();
+          },
+          { timeout: 8_000 },
+        )
+        .toBe(true);
+    }
+
+    await expect
+      .poll(
+        async () => {
+          if (scroller) await scrollToEnd();
+          else await page.mouse.wheel(0, 2400);
+          return page.getByText("End of list", { exact: true }).isVisible();
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+    await expect(page.getByText("150 jobs", { exact: true })).toBeVisible();
+    expect(await rows.count()).toBeLessThan(60);
+    const last = rows.filter({ hasText: "Owned job 150" });
+    await expect(last).toBeVisible();
+    const lastMenu = last.getByRole("button", {
+      name: "Actions for Owned job 150",
+      exact: true,
+    });
+    await lastMenu.click();
+    await expect(
+      page.getByRole("menu", {
+        name: "Actions for Owned job 150",
+        exact: true,
+      }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(lastMenu).toBeFocused();
+    if (!scroller) {
+      await expect(
+        page
+          .getByRole("list", { name: "Jobs", exact: true })
+          .locator('li[role="presentation"]'),
+      ).toHaveCount(0);
+    }
+    await page.emulateMedia({ media: "print" });
+    await expect(rows).toHaveCount(150);
+  });
+}
+
+test("a new Jobs row focused from Load more scrolls below the page header at 390px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rowsData = Array.from({ length: 150 }, (_, number) =>
+    job("report-run", number + 20, `Owned job ${number + 1}`, {
+      failure_code: null,
+      failure_label: null,
+      attempts: 0,
+      can_retry: true,
+    }),
+  );
+  const api = await installJobs(page, { rows: rowsData });
+  await openJobs(page);
+  const rows = page
+    .getByRole("list", { name: "Jobs", exact: true })
+    .locator("li[data-job-id]");
+  await expect(rows).toHaveCount(50);
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  await expect
+    .poll(() => api.gets.at(-1)?.searchParams.get("offset"))
+    .toBe("45");
+  await expect(rows).toHaveCount(95);
+  const loadMore = page.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => api.gets.at(-1)?.searchParams.get("offset"))
+    .toBe("90");
+  await expect.poll(() => rows.count()).toBeLessThan(60);
+  const newRow = rows.filter({ hasText: "Owned job 96" });
+  const newMenu = newRow.getByRole("button", {
+    name: "Actions for Owned job 96",
+    exact: true,
+  });
+  await expect(newMenu).toBeFocused();
+  const box = (await newMenu.boundingBox())!;
+  const headerBox = (await page
+    .locator('header[data-skin="topbar"]')
+    .boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
+});
+
+test("Jobs stays mounted while scrolling 300 mixed-height rows across page loads at 1440px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  const longProblem =
+    "The remote report server timed out while sending the export file. Check the connection and try again after the queue settles. ".repeat(
+      4,
+    );
+  const rowsData = Array.from({ length: 300 }, (_, index) => {
+    const withProblem = index % 2 === 1;
+    return job("report-run", index + 20, `Mixed job ${index + 1}`, {
+      failure_code: withProblem ? "attempts_exhausted" : null,
+      failure_label: withProblem ? longProblem : null,
+      attempts: withProblem ? 5 : 0,
+      can_retry: withProblem,
+    });
+  });
+  const api = await installJobs(page, { rows: rowsData });
+  await openJobs(page);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  const rows = page
+    .getByRole("table", { name: "Jobs", exact: true })
+    .locator("tbody tr[data-job-id]");
+  await expect(rows).toHaveCount(50);
+  // Load past the virtualization threshold (100 rows) and keep scrolling across mixed heights.
+  for (let pageNumber = 2; pageNumber <= 6; pageNumber++) {
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect
+      .poll(
+        () =>
+          api.gets.length >= pageNumber ||
+          errors.some((text) => /Maximum update depth|#185/.test(text)),
+      )
+      .toBe(true);
+    await expect(
+      page.getByText("Something went wrong.", { exact: true }),
+    ).toHaveCount(0);
+    expect(
+      errors.filter((text) => /Maximum update depth|#185/.test(text)),
+    ).toEqual([]);
+    if (pageNumber === 3)
+      await expect.poll(() => rows.count()).toBeLessThan(80);
+  }
+  const box = (await scroller.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (const offset of [600, 1250, 2100, 3300, 4800, 6200, 7900, 9500]) {
+    await scroller.evaluate((el, top) => {
+      el.scrollTop = Math.min(top, el.scrollHeight);
+    }, offset);
+    await page.mouse.wheel(0, 180);
+    await expect(
+      page.getByText("Something went wrong.", { exact: true }),
+    ).toHaveCount(0);
+  }
+  await expect(rows.first()).toBeVisible();
+  expect(
+    errors.filter((text) => /Maximum update depth|#185/.test(text)),
+  ).toEqual([]);
+});
+
+test("Jobs shows the empty message below 1280px when zero jobs match", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installJobs(page, { rows: [] });
+  await openJobs(page);
+  await expect(
+    page.getByText("No jobs match these filters.", { exact: true }),
+  ).toBeVisible();
+});
+
+test("Retrying a job on page 2 updates its state in place and keeps loaded pages and scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rowsData = Array.from({ length: 120 }, (_, index) =>
+    job("report-run", index + 20, `Owned job ${index + 1}`, {
+      scheduled_for: new Date(
+        Date.UTC(2026, 9, 1, 0, 120 - index),
+      ).toISOString(),
+      failure_code: index === 64 ? "attempts_exhausted" : null,
+      failure_label: index === 64 ? "All attempts have failed" : null,
+      attempts: index === 64 ? 2 : 0,
+      can_retry: true,
+    }),
+  );
+  const api = await installJobs(page, { rows: rowsData });
+  await openJobs(page);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  const rows = page
+    .getByRole("table", { name: "Jobs", exact: true })
+    .locator("tbody tr[data-job-id]");
+  await expect(rows).toHaveCount(50);
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(() => api.gets.at(-1)?.searchParams.get("offset"))
+    .toBe("45");
+  await expect(rows).toHaveCount(95);
+  const targetRow = rows.filter({ hasText: "Owned job 65" });
+  await targetRow.scrollIntoViewIfNeeded();
+  const scrollBefore = await scroller.evaluate((el) => el.scrollTop);
+  expect(scrollBefore).toBeGreaterThan(200);
+  await (await retry(page, "Owned job 65")).click();
+  await expect(retryToast(page)).toBeVisible();
+  await expect(targetRow).toContainText("Pending");
+  await expect(rows).toHaveCount(95);
+  expect(
+    Math.abs((await scroller.evaluate((el) => el.scrollTop)) - scrollBefore),
+  ).toBeLessThanOrEqual(5);
+});
+
+test("Jobs renders the desktop table on first frame without flashing the phone list at 1440px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    const record = { sawPhoneList: false };
+    (window as unknown as { __jobsFlash?: typeof record }).__jobsFlash = record;
+    new MutationObserver(() => {
+      if (document.querySelector('ul[aria-label="Jobs"]')) {
+        record.sawPhoneList = true;
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await installJobs(page, { rows: seedJobs() });
+  await openJobs(page);
+  await expect(
+    page.getByRole("table", { name: "Jobs", exact: true }),
+  ).toBeVisible();
+  const sawPhoneList = await page.evaluate(
+    () =>
+      (window as unknown as { __jobsFlash?: { sawPhoneList: boolean } })
+        .__jobsFlash?.sawPhoneList ?? false,
+  );
+  expect(sawPhoneList).toBe(false);
+});
+
+test("Jobs table keeps a focused job's problem row attached when scrolling away", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rowsData = Array.from({ length: 150 }, (_, index) =>
+    job("report-run", index + 20, `Problem job ${index + 1}`, {
+      scheduled_for: new Date(
+        Date.UTC(2026, 9, 1, 0, 150 - index),
+      ).toISOString(),
+      failure_code: "attempts_exhausted",
+      failure_label: `Detailed problem text for job ${index + 1}`,
+      attempts: 3,
+      can_retry: true,
+    }),
+  );
+  const api = await installJobs(page, { rows: rowsData });
+  await openJobs(page);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  const table = page.getByRole("table", { name: "Jobs", exact: true });
+  const rows = table.locator("tbody tr[data-job-id]");
+  await expect(rows).toHaveCount(50);
+  for (let pageNumber = 2; pageNumber <= 3; pageNumber++) {
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect.poll(() => api.gets.length).toBeGreaterThanOrEqual(pageNumber);
+  }
+  await expect.poll(() => rows.count()).toBeLessThan(60);
+  await scroller.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  const firstJob = rows.filter({
+    has: page.getByRole("button", {
+      name: "Actions for Problem job 1",
+      exact: true,
+    }),
+  });
+  await expect(firstJob).toBeVisible();
+  await expect(firstJob).toHaveAttribute("aria-describedby", /.+/);
+  const describedBy = await firstJob.evaluate(
+    (el) => el.getAttribute("aria-describedby") ?? "",
+  );
+  await firstJob.focus();
+  await expect(firstJob).toBeFocused();
+  await expect
+    .poll(
+      async () => {
+        await scroller.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+        });
+        return rows.filter({ hasText: "Problem job 150" }).isVisible();
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  await expect(firstJob).toBeAttached();
+  await expect(table.locator(`[id="${describedBy}"]`)).toHaveText(
+    "Detailed problem text for job 1",
+  );
+});
+
+test("Jobs filters retain exact server identities with 50-row reads", async ({
   page,
 }) => {
   const rows = Array.from({ length: 15 }, (_, number) =>
@@ -476,12 +875,15 @@ test("Jobs paging and kind/state/size filters retain exact server page identitie
   const api = await installJobs(page, { rows });
   await openJobs(page);
   await expect(page.getByText("Owned job 10", { exact: true })).toBeVisible();
-  await expect(page.getByText("Owned job 11", { exact: true })).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Go to next page", exact: true })
-    .click();
   await expect(page.getByText("Owned job 15", { exact: true })).toBeVisible();
-  expect(api.gets.at(-1)?.searchParams.get("offset")).toBe("10");
+  expect(api.gets[0]?.searchParams.get("limit")).toBe("50");
+  expect(api.gets[0]?.searchParams.get("offset")).toBe("0");
+  await expect(
+    page.getByRole("combobox", { name: "Rows per page" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Jobs pages" }),
+  ).toHaveCount(0);
   const bar = page.getByRole("region", {
     name: "Jobs controls",
     exact: true,
@@ -528,10 +930,8 @@ test("Jobs paging and kind/state/size filters retain exact server page identitie
     page.getByText("No jobs match these filters.", { exact: true }),
   ).toBeVisible();
   expect(api.gets.at(-1)?.searchParams.get("state")).toBe("succeeded");
-  await page.getByLabel("Rows per page", { exact: true }).selectOption("25");
-  await expect
-    .poll(() => api.gets.at(-1)?.searchParams.get("limit"))
-    .toBe("25");
+  expect(api.gets.at(-1)?.searchParams.get("limit")).toBe("50");
+  await expect(page.getByText("0 jobs", { exact: true })).toBeVisible();
   await expect(
     bar.getByRole("button", { name: "Clear all", exact: true }),
   ).toBeVisible();
@@ -986,7 +1386,7 @@ test("Jobs intent and SPA revisits share the exact same account query cache", as
   expect(api.gets).toHaveLength(1);
 });
 
-test("empty refreshed later page displays the authoritative zero range", async ({
+test("refreshing Jobs shows the authoritative empty state", async ({
   page,
 }) => {
   const api = await installJobs(page, {
@@ -995,18 +1395,370 @@ test("empty refreshed later page displays the authoritative zero range", async (
     ),
   });
   await openJobs(page);
-  await page
-    .getByRole("button", { name: "Go to next page", exact: true })
-    .click();
   await expect(page.getByText("Range job 15", { exact: true })).toBeVisible();
+  await expect(page.getByText("15 jobs", { exact: true })).toBeVisible();
   api.setRows([]);
   await page.getByRole("button", { name: "Refresh Jobs", exact: true }).click();
   await expect(
     page.getByText("No jobs match these filters.", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByText("0 jobs", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("Showing 0–0 of 0", { exact: true }),
-  ).toBeVisible();
+    page.getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText("End of list", { exact: true })).toHaveCount(0);
+});
+
+test("thirty jobs load in one 50-row page without page buttons", async ({
+  page,
+}) => {
+  const rows = Array.from({ length: 30 }, (_, number) =>
+    job("report-run", number + 20, `Plain job ${number + 1}`, {
+      state: "succeeded",
+      can_retry: false,
+      attempts: 0,
+      failure_code: null,
+      failure_label: null,
+    }),
+  );
+  const api = await installJobs(page, { rows });
+  await openJobs(page);
+  const table = page.getByRole("table", { name: "Jobs", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(30);
+  await expect(page.getByText("30 jobs", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Rows per page" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Jobs pages" }),
+  ).toHaveCount(0);
+  expect(api.gets[0]?.searchParams.get("limit")).toBe("50");
+  expect(api.gets[0]?.searchParams.get("offset")).toBe("0");
+});
+
+test("Jobs loads 60 rows with overlap 5, focuses the first new row, and ends at End of list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rows = Array.from({ length: 60 }, (_, number) =>
+    job("report-run", number + 20, `Owned job ${number + 1}`, {
+      failure_code: null,
+      failure_label: null,
+      attempts: 0,
+      can_retry: true,
+    }),
+  );
+  const api = await installJobs(page, { rows });
+  await openJobs(page);
+  const table = page.getByRole("table", { name: "Jobs", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await expect(page.getByText("60 jobs", { exact: true })).toBeVisible();
+  const loadMore = page.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => api.gets.at(-1)?.searchParams.get("offset"))
+    .toBe("45");
+  expect(api.gets.at(-1)?.searchParams.get("limit")).toBe("50");
+  await expect(table.locator("tbody tr")).toHaveCount(60);
+  await expect(
+    page.getByRole("button", { name: "Actions for Owned job 51", exact: true }),
+  ).toBeFocused();
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+  await expect(loadMore).toHaveCount(0);
+  await expect(page.getByText("60 jobs", { exact: true })).toBeVisible();
+
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = 900;
+  });
+  const backToTop = page.getByRole("button", {
+    name: "Back to top",
+    exact: true,
+  });
+  await expect(backToTop).toBeVisible();
+  await backToTop.click();
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(
+    page.getByRole("heading", { name: "Jobs list", exact: true }),
+  ).toBeFocused();
+});
+
+test("a failed Jobs continuation keeps the rows and Try again appends the next page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rows = Array.from({ length: 60 }, (_, number) =>
+    job("report-run", number + 20, `Owned job ${number + 1}`, {
+      failure_code: null,
+      failure_label: null,
+      attempts: 0,
+      can_retry: true,
+    }),
+  );
+  const api = await installJobs(page, { rows });
+  let fail = true;
+  await page.route("**/api/jobs**", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("offset") === "45" && fail) {
+      fail = false;
+      await route.fulfill({
+        status: 503,
+        headers: answeredHeaders,
+        json: { detail: "Unavailable" },
+      });
+      return;
+    }
+    await route.fallback();
+  });
+  await openJobs(page);
+  const table = page.getByRole("table", { name: "Jobs", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const alert = scroller.getByRole("alert").filter({
+    hasText: "More jobs could not be loaded.",
+  });
+  await expect(alert).toBeVisible();
+  await expectAnsweredReference(alert);
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const readsBefore = api.gets.length;
+  await scroller.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => resolve(null))),
+  );
+  expect(api.gets).toHaveLength(readsBefore);
+  const retry = alert.getByRole("button", { name: "Try again", exact: true });
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(alert).toHaveCount(0);
+  await expect(table.locator("tbody tr")).toHaveCount(60);
+  await expect(
+    page.getByRole("button", { name: "Actions for Owned job 51", exact: true }),
+  ).toBeFocused();
+});
+
+for (const status of [403, 404] as const)
+  test(`Jobs shows no rows after a ${status} continuation refusal, including on a prior filter`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const rows = Array.from({ length: 60 }, (_, number) =>
+      job(
+        number % 2 === 0 ? "backup" : "report-run",
+        number + 20,
+        `Owned job ${number + 1}`,
+        {
+          failure_code: null,
+          failure_label: null,
+          attempts: 0,
+          can_retry: true,
+        },
+      ),
+    );
+    await installJobs(page, { rows });
+    let deny = false;
+    await page.route("**/api/jobs**", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const url = new URL(route.request().url());
+      if (deny || url.searchParams.get("offset") === "45") {
+        deny = true;
+        await route.fulfill({ status, json: { detail: "Access ended" } });
+        return;
+      }
+      await route.fallback();
+    });
+    await openJobs(page);
+    const bar = page.getByRole("region", {
+      name: "Jobs controls",
+      exact: true,
+    });
+    const table = page.getByRole("table", { name: "Jobs", exact: true });
+    await expect(table.locator("tbody tr")).toHaveCount(50);
+    // Load a second filter first so its page 1 is in cache.
+    await bar.getByRole("button", { name: "Kind: any", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Kind filter", exact: true })
+      .getByRole("radio", { name: "Backup", exact: true })
+      .click();
+    await page.keyboard.press("Escape");
+    await expect(table.locator("tbody tr[data-job-id]")).toHaveCount(30);
+    await bar
+      .getByRole("button", { name: "Remove filter: Kind", exact: true })
+      .click();
+    await expect(table.locator("tbody tr")).toHaveCount(50);
+
+    const scroller = page.locator(".manage-scroll").filter({ visible: true });
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(table.locator("tbody tr[data-job-id]")).toHaveCount(0);
+    const failure = page
+      .getByRole("main")
+      .getByRole("alert")
+      .filter({
+        hasText:
+          status === 403
+            ? "Jobs could not be loaded. You do not have access."
+            : "Jobs could not be loaded. This item is no longer available.",
+      });
+    await expect(failure).toBeVisible();
+
+    // Switching back to the previously loaded filter shows 0 rows and the refusal.
+    await bar.getByRole("button", { name: "Kind: any", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Kind filter", exact: true })
+      .getByRole("radio", { name: "Backup", exact: true })
+      .click();
+    await page.keyboard.press("Escape");
+    await expect(table.locator("tbody tr[data-job-id]")).toHaveCount(0);
+    await expect(failure).toBeVisible();
+
+    deny = false;
+    await failure.getByRole("button", { name: "Try again" }).click();
+    await expect(
+      page.getByRole("table", { name: "Jobs", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("table", { name: "Jobs", exact: true })
+        .locator("tbody tr[data-job-id]"),
+    ).toHaveCount(30);
+  });
+
+test("a Jobs page with no new rows stops at New updates available and Refresh starts at the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rows = Array.from({ length: 60 }, (_, number) =>
+    job("report-run", number + 20, `Owned job ${number + 1}`, {
+      failure_code: null,
+      failure_label: null,
+      attempts: 0,
+      can_retry: true,
+    }),
+  );
+  await installJobs(page, { rows });
+  let stalled = true;
+  await page.route("**/api/jobs**", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("offset") === "45" && stalled) {
+      stalled = false;
+      await route.fulfill({
+        json: {
+          items: rows.slice(0, 15),
+          pagination: {
+            limit: 50,
+            offset: 45,
+            count: 15,
+            total: 10_000,
+            has_more: true,
+            total_is_capped: true,
+          },
+        },
+      });
+      return;
+    }
+    await route.fallback();
+  });
+  await openJobs(page);
+  const table = page.getByRole("table", { name: "Jobs", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const notice = scroller
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(notice).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await notice.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("changing a Jobs filter drops loaded pages and scrolls to the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rows = Array.from({ length: 60 }, (_, number) =>
+    job(
+      number % 2 ? "backup" : "report-run",
+      number + 20,
+      `Mix job ${number + 1}`,
+      {
+        failure_code: null,
+        failure_label: null,
+        attempts: 0,
+        can_retry: true,
+      },
+    ),
+  );
+  const api = await installJobs(page, { rows });
+  await openJobs(page);
+  const table = page.getByRole("table", { name: "Jobs", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(60);
+  const bar = page.getByRole("region", { name: "Jobs controls", exact: true });
+  await bar.getByRole("button", { name: "Kind: any", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Kind filter", exact: true })
+    .getByRole("radio", { name: "Backup", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect
+    .poll(() => api.gets.at(-1)?.searchParams.get("kind"))
+    .toBe("backup");
+  expect(api.gets.at(-1)?.searchParams.get("offset")).toBe("0");
+  expect(api.gets.at(-1)?.searchParams.get("limit")).toBe("50");
+  await expect(table.locator("tbody tr")).toHaveCount(30);
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(page.getByText("30 jobs", { exact: true })).toBeVisible();
+});
+
+test("Refresh Jobs reloads page 1, drops loaded pages, and returns to the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rows = Array.from({ length: 60 }, (_, number) =>
+    job("report-run", number + 20, `Owned job ${number + 1}`, {
+      failure_code: null,
+      failure_label: null,
+      attempts: 0,
+      can_retry: true,
+    }),
+  );
+  await installJobs(page, { rows });
+  await openJobs(page);
+  const table = page.getByRole("table", { name: "Jobs", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(60);
+  await page.getByRole("button", { name: "Refresh Jobs", exact: true }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(page.getByText("60 jobs", { exact: true })).toBeVisible();
 });
 
 for (const state of ["registry", "unconfirmed"] as const) {

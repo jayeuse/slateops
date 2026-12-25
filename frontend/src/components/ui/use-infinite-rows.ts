@@ -3,12 +3,21 @@
 import {
   useLayoutEffect,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type FocusEvent,
   type RefObject,
 } from "react";
-import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import {
+  defaultRangeExtractor,
+  observeWindowOffset,
+  observeWindowRect,
+  useVirtualizer,
+  windowScroll,
+  type Virtualizer,
+  type VirtualizerOptions,
+} from "@tanstack/react-virtual";
 
 import { VIRTUALIZE_THRESHOLD } from "@/lib/infinite-list-state";
 
@@ -43,7 +52,28 @@ export function usePrinting(): boolean {
   );
 }
 
-/** Measure the vertical offset from `scrollElement`'s top to `elementRef`. */
+/** Room for the sticky app header when a row is scrolled to on a whole page. */
+const PAGE_HEADER_PX = 64;
+
+type RowOptions = VirtualizerOptions<HTMLElement, Element>;
+
+/** The document scrolls on `window`; its root element never gets the event. */
+const windowOptions = {
+  getScrollElement: () =>
+    typeof window === "undefined" ? null : (window as unknown as HTMLElement),
+  observeElementRect:
+    observeWindowRect as unknown as RowOptions["observeElementRect"],
+  observeElementOffset:
+    observeWindowOffset as unknown as RowOptions["observeElementOffset"],
+  scrollToFn: windowScroll as unknown as RowOptions["scrollToFn"],
+  initialOffset: () => (typeof window === "undefined" ? 0 : window.scrollY),
+  scrollPaddingStart: PAGE_HEADER_PX,
+};
+
+/**
+ * Measure the vertical offset from the top of the scrolled content to
+ * `elementRef`. `scrollElement` null means that the page itself scrolls.
+ */
 export function useMeasuredMargin(
   elementRef: RefObject<HTMLElement | null>,
   scrollElement: HTMLElement | null,
@@ -52,24 +82,29 @@ export function useMeasuredMargin(
   const [margin, setMargin] = useState(0);
   useLayoutEffect(() => {
     const el = elementRef.current;
-    if (!el || !scrollElement || !scrollElement.contains(el)) {
+    if (!el || (scrollElement && !scrollElement.contains(el))) {
       setMargin(0);
       return;
     }
     const measure = () => {
       const elTop = el.getBoundingClientRect().top;
-      const rootTop = scrollElement.getBoundingClientRect().top;
       const next = Math.max(
         0,
-        Math.round(elTop - rootTop + scrollElement.scrollTop),
+        Math.round(
+          scrollElement
+            ? elTop -
+                scrollElement.getBoundingClientRect().top +
+                scrollElement.scrollTop
+            : elTop + window.scrollY,
+        ),
       );
       setMargin((current) => (current === next ? current : next));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
-    observer.observe(scrollElement);
-    if (scrollElement.firstElementChild) {
+    observer.observe(scrollElement ?? document.body);
+    if (scrollElement?.firstElementChild) {
       observer.observe(scrollElement.firstElementChild);
     }
     if (el.previousElementSibling) {
@@ -83,6 +118,7 @@ export function useMeasuredMargin(
 export type UseInfiniteRowsOptions<Item> = {
   items: readonly Item[];
   getId: (item: Item) => string;
+  /** The panel that scrolls, or null when the page itself scrolls. */
   scrollElement: HTMLElement | null;
   /** Container holding the rendered row elements (`tbody` or `ul`). */
   containerRef: RefObject<HTMLElement | null>;
@@ -125,10 +161,22 @@ export function useInfiniteRows<Item>({
     Boolean(id),
   );
 
+  // The list can move between the page and a panel (1280px). The virtualizer
+  // writes its last offset to the new scroller, so give it the offset that the
+  // new scroller has. This effect must stay before `useVirtualizer`.
+  const virtualRef = useRef<Virtualizer<HTMLElement, Element> | null>(null);
+  useLayoutEffect(() => {
+    const instance = virtualRef.current;
+    if (!instance?.scrollElement) return;
+    instance.scrollOffset = scrollElement?.scrollTop ?? window.scrollY;
+  }, [scrollElement]);
+
   // eslint-disable-next-line react-hooks/incompatible-library -- This hook opts out above; callers opt out with "use no memo" as well.
   const virtual = useVirtualizer({
+    ...(scrollElement
+      ? { getScrollElement: () => scrollElement }
+      : windowOptions),
     count: items.length,
-    getScrollElement: () => scrollElement,
     estimateSize: () => estimatedHeight,
     getItemKey: (index) => getId(items[index]!),
     scrollMargin: margin,
@@ -149,16 +197,26 @@ export function useInfiniteRows<Item>({
     },
   });
 
-  // Track the real rendered row height (e.g. 40px at 1440, 45px at 1024, 50px at 125%).
+  // Track the real row height (e.g. 40px at 1440, 45px at 1024). Take the mean
+  // of the drawn rows, once for each load or scroller: a new estimate can draw
+  // other rows, so an effect that follows the estimate can run without end.
   useLayoutEffect(() => {
-    const sample =
-      containerRef.current?.querySelector<HTMLElement>(rowSelector);
-    if (!sample) return;
-    const measured = Math.round(sample.getBoundingClientRect().height);
-    if (measured > 0 && Math.abs(measured - estimatedHeight) > 0.5) {
-      setEstimatedHeight(measured);
-    }
-  }, [containerRef, estimatedHeight, items.length, rowSelector]);
+    const rows = [
+      ...(containerRef.current?.querySelectorAll<HTMLElement>(rowSelector) ??
+        []),
+    ];
+    if (rows.length === 0) return;
+    const total = rows.reduce(
+      (sum, row) => sum + row.getBoundingClientRect().height,
+      0,
+    );
+    const measured = Math.round(total / rows.length);
+    if (measured > 0) setEstimatedHeight(measured);
+  }, [containerRef, items.length, rowSelector, scrollElement]);
+
+  useLayoutEffect(() => {
+    virtualRef.current = virtual;
+  }, [virtual]);
 
   useLayoutEffect(() => {
     if (!scrollToIndexRef) return;

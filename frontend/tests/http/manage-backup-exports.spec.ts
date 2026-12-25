@@ -469,9 +469,7 @@ test("export reloads the UUID for an off-page source and preserves it through un
   await page
     .getByRole("searchbox", { name: "Search backups" })
     .fill("Backup 2");
-  await expect(
-    page.getByText("Showing 1–1 of 1", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("1 backup", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(new RegExp("export=" + routedId));
   await expect(exportPanel(page)).toContainText(source.name);
   await page.reload();

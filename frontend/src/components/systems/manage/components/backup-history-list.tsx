@@ -1,11 +1,29 @@
 "use client";
 
-import { useId, useState, type Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { TablePagination } from "@/components/ui/table-pagination";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
+import { FULL_PAGE_SIZE, type InfinitePage } from "@/lib/infinite-list-state";
 import { cn } from "@/lib/utils";
 
 import {
@@ -17,6 +35,7 @@ import {
 } from "../../shared/components/filter-bar";
 import {
   backupStateLabels,
+  listManageBackups,
   type ManageBackupRun,
   type ManageBackupsRequest,
 } from "../adapters/backup-api";
@@ -26,11 +45,19 @@ import { StatusWord } from "@/components/ui/status-word";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { useBackupPause } from "./backup-pause-note";
 import { BackupHistorySkeleton } from "./manage-loading-skeletons";
+import { manageKeys } from "../adapters/manage-queries";
+import {
+  useAdmittedWorkspaceScope,
+  useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
+} from "../../shared/runtime/workspace-identity";
+import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { recordListDenial } from "../../openview/adapters/openview-queries";
 
-// The list pane of Backup history (MD8, N20), after Sandbox History: the total
-// in the head, the shared FilterBar (search, Status, Source and Installation
-// chips, Clear all from two items, and Sort), then 40px rows of a status dot
-// and word, the name and the requested time. Paging stays server-side.
+// The list pane of Backup history (MD8, N20): the shared FilterBar (search,
+// Status, Source and Installation chips, Clear all from two items, and Sort),
+// then 40px rows of a status dot and word, the name and the requested time.
+// Rows load as the reader scrolls; the footer holds the total and Back to top.
 
 const SORT_OPTIONS = [
   { value: "newest", label: "Newest first" },
@@ -70,8 +97,26 @@ const filterLabels: Record<BackupFilterKey, string> = {
 
 export type BackupListBody = "none" | "rows" | "empty" | "no-match" | "no-page";
 
+const getBackupId = (run: ManageBackupRun) => run.id;
+
+const DESKTOP_QUERY = "(min-width: 80rem)";
+
+function subscribeDesktop(onChange: () => void) {
+  const query = window.matchMedia(DESKTOP_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function useDesktop(): boolean {
+  return useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => true,
+  );
+}
+
 export function BackupHistoryList({
-  listRef,
+  onListElement,
   headingRef,
   hidden,
   phone,
@@ -79,7 +124,6 @@ export function BackupHistoryList({
   total,
   totalIsCapped,
   hasMore,
-  body,
   loading,
   failure,
   failureReference,
@@ -88,9 +132,14 @@ export function BackupHistoryList({
   request,
   onRequestChange,
   paged,
+  readAt,
+  firstPageError,
+  resetToken = 0,
+  onAccessLost,
+  onRefresh,
   onOpen,
 }: {
-  listRef: Ref<HTMLOListElement>;
+  onListElement?: (node: HTMLOListElement | null) => void;
   headingRef: Ref<HTMLHeadingElement>;
   /** On phones the list hides while a backup's detail shows. */
   hidden: boolean;
@@ -101,6 +150,7 @@ export function BackupHistoryList({
   totalIsCapped?: boolean;
   /** Whether the server has backups after this page (U6). */
   hasMore?: boolean;
+  /** Kept for the parent's body state; the list derives its own from rows. */
   body: BackupListBody;
   loading: boolean;
   failure: "denied" | "unavailable" | null;
@@ -112,13 +162,202 @@ export function BackupHistoryList({
   onRequestChange: (next: Partial<ManageBackupsRequest>) => void;
   /** The page footer shows once a page has been read. */
   paged: boolean;
-  onOpen: (id: string) => void;
+  /** The successful first-page read's stamp. */
+  readAt: number;
+  /** The first page's error, so an access refusal clears every loaded row. */
+  firstPageError: unknown;
+  /** Bumped when an own command adds a row that starts again at the top. */
+  resetToken?: number;
+  /** Called when any read fails with 401, 403, or 404. */
+  onAccessLost?: () => void;
+  /** Re-reads page 1 when the reader chooses Refresh. */
+  onRefresh?: () => Promise<void>;
+  onOpen: (run: ManageBackupRun) => void;
 }) {
+  "use no memo"; // TanStack's mutable virtualizer must be read on every range update.
   const pause = useBackupPause();
   const id = useId();
   const region = useWorkspaceRegion();
+  const client = useQueryClient();
+  const viewerId = useVerifiedWorkspaceUserId();
+  const organizationId = useAdmittedWorkspaceScope()?.org_id ?? null;
+  const suspended = useWorkspaceInteractionSuspended();
   const wide = useFilterBarWideScreen();
   const [openFilter, setOpenFilter] = useState<BackupFilterKey | null>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
+  const [scrollContainer, setScrollContainer] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const focusTopRef = useRef<HTMLElement | null>(null);
+  const olRef = useRef<HTMLOListElement | null>(null);
+  const scrollToIndexRef = useRef<((index: number) => void) | null>(null);
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  const setOlRef = useCallback(
+    (node: HTMLOListElement | null) => {
+      olRef.current = node;
+      onListElement?.(node);
+    },
+    [onListElement],
+  );
+  const desktop = useDesktop();
+  useLayoutEffect(() => {
+    focusTopRef.current =
+      rootRef.current?.querySelector<HTMLElement>('input[type="search"]') ??
+      rootRef.current?.querySelector<HTMLElement>("h2") ??
+      null;
+  });
+
+  const requestRef = useRef(request);
+  useLayoutEffect(() => {
+    requestRef.current = request;
+  });
+  const resetKey = useMemo(
+    () =>
+      JSON.stringify({
+        search: request.search,
+        state: request.state,
+        provenance: request.provenance,
+        installation: request.installation,
+        sort_by: request.sort_by,
+        sort_order: request.sort_order,
+        viewerId,
+        organizationId,
+        resetToken,
+        failure,
+      }),
+    [
+      failure,
+      organizationId,
+      request.installation,
+      request.provenance,
+      request.search,
+      request.sort_by,
+      request.sort_order,
+      request.state,
+      resetToken,
+      viewerId,
+    ],
+  );
+  const firstPage = useMemo<InfinitePage<ManageBackupRun> | null>(
+    () =>
+      paged && readAt > 0
+        ? {
+            items: runs,
+            hasMore: Boolean(hasMore),
+            nextOffset: runs.length,
+            total,
+            totalIsCapped: Boolean(totalIsCapped),
+          }
+        : null,
+    [hasMore, paged, readAt, runs, total, totalIsCapped],
+  );
+  const loadNextPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<ManageBackupRun>> => {
+      const next = await listManageBackups(
+        { ...requestRef.current, limit: FULL_PAGE_SIZE, offset },
+        signal,
+      );
+      const p = next.pagination;
+      return {
+        items: next.items,
+        hasMore: p.has_more,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.total_is_capped,
+      };
+    },
+    [],
+  );
+  const handleAccessLost = useCallback(
+    (error: Parameters<typeof recordListDenial>[2]) => {
+      recordListDenial(client, [manageKeys.backups()], error);
+      onAccessLost?.();
+    },
+    [client, onAccessLost],
+  );
+  const explicitRefreshRef = useRef(false);
+  const refreshPageOne = useCallback(async () => {
+    if (explicitRefreshRef.current && onRefresh) await onRefresh();
+  }, [onRefresh]);
+  const handleFocusItem = useCallback((id: string, index: number) => {
+    scrollToIndexRef.current?.(index);
+    setPendingFocusId(id);
+  }, []);
+  const list = useInfiniteList<ManageBackupRun>({
+    resetKey,
+    firstPage,
+    firstPageError,
+    readAt,
+    getId: getBackupId,
+    loadPage: loadNextPage,
+    loadErrorMessage: "More backups could not be loaded.",
+    onRefresh: refreshPageOne,
+    onAccessLost: handleAccessLost,
+    scrollElement: desktop ? scrollContainer : null,
+    enabled: !hidden && !suspended,
+    onFocusItem: handleFocusItem,
+    focusTopRef,
+  });
+  const refreshHistory = useCallback(() => {
+    explicitRefreshRef.current = true;
+    void list.refresh().finally(() => {
+      explicitRefreshRef.current = false;
+    });
+  }, [list]);
+
+  useEffect(() => {
+    if (!pendingFocusId) return;
+    const button = rootRef.current?.querySelector<HTMLElement>(
+      `[data-backup-id="${CSS.escape(pendingFocusId)}"] button`,
+    );
+    if (!button) return;
+    button.focus();
+    setPendingFocusId(null);
+  }, [list.items, pendingFocusId]);
+  const windowRows = useInfiniteRows({
+    items: list.items,
+    getId: getBackupId,
+    scrollElement: desktop ? scrollContainer : null,
+    containerRef: olRef,
+    rowSelector: "li[data-index]",
+    initialEstimate: phone ? 56 : 40,
+    retainedIds: [selectedId, pendingFocusId],
+    scrollToIndexRef,
+  });
+
+  // The controller's page-1 query refetches on backup_runs events; this list
+  // only announces the change and freezes the rows while scrolled down.
+  const notifyUpdateRef = useRef(list.notifyUpdate);
+  useLayoutEffect(() => {
+    notifyUpdateRef.current = list.notifyUpdate;
+  });
+  useEffect(() => {
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (
+          event.type === "resync" ||
+          (event.type === "invalidate" && event.entity === "backup_runs")
+        )
+          void notifyUpdateRef.current({ ownable: false });
+      },
+      () => {
+        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, []);
+
   const order: BackupOrder =
     request.sort_by === "name"
       ? "name"
@@ -183,8 +422,16 @@ export function BackupHistoryList({
     (request.state !== "all" ? 1 : 0) +
     (request.provenance !== "all" ? 1 : 0) +
     (request.installation !== "all" ? 1 : 0);
+  const filtered = clearableCount > 0;
+  const emptyKind = filtered
+    ? "No backups match these filters"
+    : list.total !== null && list.total > 0
+      ? "No backups on this page"
+      : "No backups yet";
+
   return (
     <section
+      ref={rootRef}
       aria-labelledby={`${id}-title`}
       className={cn(
         "bg-card border-card-edge shadow-card rounded-container flex min-w-0 flex-col overflow-clip border xl:min-h-0",
@@ -201,12 +448,6 @@ export function BackupHistoryList({
         >
           History
         </h2>
-        {paged ? (
-          <span className="text-muted-foreground text-sm tabular-nums">
-            {total}
-            <span className="sr-only"> backup{total === 1 ? "" : "s"}</span>
-          </span>
-        ) : null}
       </div>
       <div className="border-border min-w-0 border-b p-3">
         <FilterBar
@@ -326,7 +567,15 @@ export function BackupHistoryList({
         </FilterBar>
       </div>
 
-      <div className="relative min-h-0 min-w-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
+      {!failure && list.hasUpdates ? (
+        <InfiniteListUpdates onRefresh={refreshHistory} />
+      ) : null}
+
+      <div
+        ref={setScrollContainer}
+        data-history-scroll=""
+        className="relative min-h-0 min-w-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-auto"
+      >
         {loading ? (
           <>
             <span role="status" className="sr-only">
@@ -351,48 +600,86 @@ export function BackupHistoryList({
             className="m-3"
           />
         ) : null}
-        {body === "rows" ? (
-          <ol ref={listRef} aria-label="Backup history">
-            {runs.map((run) => (
-              <li key={run.id}>
-                <BackupRow
-                  run={run}
-                  time={formatBackupTime(run.requested_at, region)}
-                  selected={run.id === selectedId}
-                  phone={phone}
-                  onOpen={onOpen}
-                />
-              </li>
-            ))}
-          </ol>
-        ) : body === "none" ? null : (
-          <Empty className="border-0 py-10">
-            <EmptyHeader>
-              <EmptyTitle>
-                {body === "no-match"
-                  ? "No backups match these filters"
-                  : body === "no-page"
-                    ? "No backups on this page"
-                    : "No backups yet"}
-              </EmptyTitle>
-            </EmptyHeader>
-          </Empty>
-        )}
+        {!failure && paged && !loading ? (
+          list.items.length > 0 ? (
+            <ol
+              ref={setOlRef}
+              aria-label="Backup history"
+              className={cn("min-w-0", windowRows.virtualized && "relative")}
+              style={
+                windowRows.virtualized
+                  ? { height: windowRows.totalSize }
+                  : undefined
+              }
+              {...windowRows.focusProps}
+            >
+              {windowRows.virtualItems.map((item) => {
+                const run = list.items[item.index]!;
+                return (
+                  <li
+                    key={item.key}
+                    ref={windowRows.measureElement}
+                    data-index={item.index}
+                    data-backup-id={run.id}
+                    style={
+                      windowRows.virtualized
+                        ? {
+                            transform: `translateY(${item.start - windowRows.margin}px)`,
+                          }
+                        : undefined
+                    }
+                    className={cn(
+                      windowRows.virtualized && "absolute top-0 left-0 w-full",
+                    )}
+                  >
+                    <BackupRow
+                      run={run}
+                      time={formatBackupTime(run.requested_at, region)}
+                      selected={run.id === selectedId}
+                      phone={phone}
+                      onOpen={onOpen}
+                    />
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <Empty className="border-0 py-10">
+              <EmptyHeader>
+                <EmptyTitle>{emptyKind}</EmptyTitle>
+              </EmptyHeader>
+            </Empty>
+          )
+        ) : null}
+        {!failure && paged && !loading ? (
+          <InfiniteListEnd
+            hasMore={list.hasMore}
+            loadingMore={list.loadingMore}
+            error={list.error}
+            loadedPages={list.loadedPages}
+            itemCount={list.items.length}
+            stalled={list.stalled}
+            hasUpdates={list.hasUpdates}
+            sentinelRef={list.sentinelRef}
+            loadMoreButtonRef={list.loadMoreButtonRef}
+            containerRef={list.endContainerRef}
+            statusRef={list.statusRef}
+            endRef={list.endRef}
+            retryTargetRef={list.retryTargetRef}
+            onLoadMore={() => void list.loadMore()}
+            onRetry={() => void list.retry()}
+            onRefresh={refreshHistory}
+          />
+        ) : null}
       </div>
-      {paged ? (
-        <TablePagination
-          ariaLabel="Backup pages"
-          total={total}
-          totalIsCapped={totalIsCapped}
-          hasMore={hasMore}
-          offset={request.offset}
-          rowCount={runs.length}
-          pageSize={request.limit}
-          onPageIndexChange={(index) =>
-            onRequestChange({ offset: index * request.limit })
-          }
-          onPageSizeChange={(limit) => onRequestChange({ limit })}
-          className="shrink-0 px-3 py-2"
+      {paged && !failure ? (
+        <InfiniteListFooter
+          total={list.total}
+          totalIsCapped={list.totalIsCapped}
+          one="backup"
+          many="backups"
+          showBackToTop={list.showBackToTop}
+          onBackToTop={list.backToTop}
         />
       ) : null}
     </section>
@@ -410,7 +697,7 @@ function BackupRow({
   time: string;
   selected: boolean;
   phone: boolean;
-  onOpen: (id: string) => void;
+  onOpen: (run: ManageBackupRun) => void;
 }) {
   const metaId = useId();
   const { word } = backupRunStatus(run);
@@ -426,13 +713,13 @@ function BackupRow({
       className={cn(
         // One line per row, 40px from 1280px (DESIGN "Access rows"); two
         // lines on a phone. The open row is the tint only.
-        "border-border grid h-auto w-full min-w-0 items-center justify-normal gap-x-3 rounded-none border-b px-3 text-left font-normal whitespace-nowrap",
+        "border-border grid h-auto w-full min-w-0 scroll-mb-16 items-center justify-normal gap-x-3 rounded-none border-b px-3 text-left font-normal whitespace-nowrap xl:scroll-mb-0",
         tintRowClassName,
         phone
           ? "min-h-14 grid-cols-[minmax(0,1fr)_auto] py-2"
           : "min-h-11 grid-cols-[7rem_minmax(0,1fr)_auto] py-0 xl:h-10 xl:min-h-10",
       )}
-      onClick={() => onOpen(run.id)}
+      onClick={() => onOpen(run)}
     >
       {phone ? (
         <>

@@ -178,7 +178,7 @@ test("Backup schedule saves revisioned real policy and discards drafts without s
   await expect(retention).toHaveValue("90");
 });
 
-test("Backup server paging and filters clear selection without slicing the returned page", async ({
+test("Backup history loads 12 backups, keeps selection through filters, and shrinks on a live update", async ({
   page,
 }) => {
   await mockManageSecurity(page);
@@ -214,40 +214,35 @@ test("Backup server paging and filters clear selection without slicing the retur
     .getByRole("radio", { name: "Queued", exact: true })
     .click();
   await page.keyboard.press("Escape");
-  // A full page of ten scrolls inside the list; its paging stays in view.
-  await expect(rows).toHaveCount(10);
+  await expect(rows).toHaveCount(12);
+  await expect(page.getByText("12 backups", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Rows per page" }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("navigation", { name: "Backup pages" }),
-  ).toBeInViewport();
+  ).toHaveCount(0);
   await page
     .getByRole("button", { name: "Inspect Backup 1", exact: true })
     .click();
   await expect(inspector).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Backup pages" })
-    .getByRole("button", { name: "Go to next page" })
-    .click();
-  await expect(rows).toHaveCount(2);
-  await expect(
-    page.getByRole("button", { name: "Inspect Backup 12", exact: true }),
-  ).toBeVisible();
-  await expect(inspector).toHaveCount(0);
-  expect(backup.historyReads.at(-1)?.get("offset")).toBe("10");
+
+  // A live update that leaves two queued backups shrinks the list in place;
+  // the selected backup keeps its detail.
   backup.runs = backup.runs.map((run, index) =>
     index < 2 ? run : backupRun(index + 1),
   );
   await sendOpenViewEvent(page, "invalidate", { entity: "backup_runs" });
-  await expect(
-    page.getByText("Showing 1–2 of 2", { exact: true }),
-  ).toBeVisible();
   await expect(rows).toHaveCount(2);
+  await expect(page.getByText("2 backups", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Inspect Backup 1", exact: true }),
   ).toBeVisible();
-  await expect(inspector).toHaveCount(0);
+  await expect(inspector).toBeVisible();
   expect(backup.historyReads.at(-1)?.get("offset")).toBe("0");
-  expect(backup.historyReads.at(-1)?.get("limit")).toBe("10");
+  expect(backup.historyReads.at(-1)?.get("limit")).toBe("50");
   expect(backup.historyReads.at(-1)?.get("state")).toBe("queued");
+
   await bar
     .getByRole("button", { name: "Status: Queued", exact: true })
     .click();
@@ -256,13 +251,14 @@ test("Backup server paging and filters clear selection without slicing the retur
     .getByRole("radio", { name: "All", exact: true })
     .click();
   await page.keyboard.press("Escape");
+  await expect(rows).toHaveCount(12);
+  await expect(inspector).toHaveCount(0);
   await page
     .getByRole("searchbox", { name: "Search backups" })
     .fill("Backup 6");
   await expect(rows).toHaveCount(1);
   expect(backup.historyReads.at(-1)?.get("offset")).toBe("0");
   await page.getByRole("searchbox", { name: "Search backups" }).fill("");
-  await page.getByLabel("Rows per page", { exact: true }).selectOption("25");
   await expect(rows).toHaveCount(12);
   await page
     .getByRole("button", { name: "Inspect Backup 2", exact: true })
@@ -270,6 +266,8 @@ test("Backup server paging and filters clear selection without slicing the retur
   await expect(inspector).toContainText("Previous installation");
   await page.getByLabel("Sort backups").selectOption("name");
   await expect(inspector).toHaveCount(0);
+  await expect(rows).toHaveCount(12);
+  expect(backup.historyReads.at(-1)?.get("sort_by")).toBe("name");
   await bar
     .getByRole("button", { name: "Installation: any", exact: true })
     .click();
@@ -291,13 +289,7 @@ test("Backup history ignores selecting Status All when it is already chosen", as
   const backup = await mockManageBackups(page);
   backup.runs = Array.from({ length: 12 }, (_, index) => backupRun(index + 1));
   await page.goto("/manage?view=backup");
-  await page
-    .getByRole("navigation", { name: "Backup pages" })
-    .getByRole("button", { name: "Go to next page" })
-    .click();
-  await expect(
-    page.getByText("Showing 11–12 of 12", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("12 backups", { exact: true })).toBeVisible();
   const inspector = page.getByRole("region", {
     name: "Selected backup",
     exact: true,
@@ -321,10 +313,648 @@ test("Backup history ignores selecting Status All when it is already chosen", as
   await expect(
     inspector.getByRole("heading", { name: "Backup 12", exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByText("Showing 11–12 of 12", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("12 backups", { exact: true })).toBeVisible();
   expect(backup.historyReads.length).toBe(readsBefore);
+});
+
+test("fifteen backups load in one 50-row list without page buttons", async ({
+  page,
+}) => {
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = Array.from({ length: 15 }, (_, index) => backupRun(index + 1));
+  await page.goto("/manage?view=backup");
+  const rows = page
+    .getByRole("list", { name: "Backup history", exact: true })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(15);
+  await expect(page.getByText("15 backups", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Rows per page" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("navigation", { name: "Backup pages" }),
+  ).toHaveCount(0);
+  expect(backup.historyReads.at(-1)?.get("limit")).toBe("50");
+  expect(backup.historyReads.at(-1)?.get("offset")).toBe("0");
+});
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+] as const) {
+  test(`Backup history virtualizes 150 rows at ${viewport.width}px across scrolling, opening and printing`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await mockManageSecurity(page);
+    const backup = await mockManageBackups(page);
+    backup.runs = Array.from({ length: 150 }, (_, index) =>
+      backupRun(index + 1),
+    );
+    const holdPage3 = heldResponse();
+    let holdOnce = true;
+    await page.route(/\/api\/backups\?/, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("offset") === "100" && holdOnce) {
+        holdOnce = false;
+        holdPage3.enter();
+        await holdPage3.released;
+      }
+      await route.fallback();
+    });
+    await page.goto("/manage?view=backup");
+    const desktop = viewport.width === 1440;
+    const list = page.getByRole("list", {
+      name: "Backup history",
+      exact: true,
+    });
+    const rows = list.locator("li[data-backup-id]");
+    const scroller = desktop ? page.locator("[data-history-scroll]") : null;
+    const scrollToEnd = async () => {
+      if (scroller)
+        await scroller.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+        });
+      else
+        await page.evaluate(() =>
+          window.scrollTo(0, document.documentElement.scrollHeight),
+        );
+    };
+    const scrollTop = async () =>
+      scroller
+        ? scroller.evaluate((el) => el.scrollTop)
+        : page.evaluate(() => window.scrollY);
+    await expect(rows).toHaveCount(50);
+    await expect(page.getByText("150 backups", { exact: true })).toBeVisible();
+
+    // Page 2 reaches 100 rows: still plain DOM.
+    await scrollToEnd();
+    await expect
+      .poll(() => backup.historyReads.at(-1)?.get("offset"))
+      .toBe("50");
+    await expect(rows).toHaveCount(100);
+    const row90 = rows.filter({ hasText: "Backup 90" });
+    const row90Button = row90.getByRole("button", {
+      name: "Inspect Backup 90",
+      exact: true,
+    });
+    await row90Button.focus();
+    await expect(row90Button).toBeFocused();
+    if (scroller) {
+      const box = (await scroller.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    } else {
+      await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    }
+    await page.mouse.wheel(0, 2400);
+    await holdPage3.entered;
+    const before = await scrollTop();
+    expect(before).toBeGreaterThan(0);
+    holdPage3.release();
+    await expect
+      .poll(() => backup.historyReads.at(-1)?.get("offset"))
+      .toBe("100");
+    await expect.poll(() => rows.count()).toBeLessThan(60);
+    expect(await scrollTop()).toBeGreaterThanOrEqual(before - 1);
+    await expect(row90Button).toBeFocused();
+
+    if (!scroller) {
+      // A middle row shows as the wheel scrolls further down the page.
+      await expect
+        .poll(
+          async () => {
+            await page.mouse.wheel(0, 300);
+            return rows.filter({ hasText: "Backup 120" }).isVisible();
+          },
+          { timeout: 8_000 },
+        )
+        .toBe(true);
+    }
+
+    await expect
+      .poll(
+        async () => {
+          if (scroller) await scrollToEnd();
+          else await page.mouse.wheel(0, 2400);
+          return page.getByText("End of list", { exact: true }).isVisible();
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+    await expect(page.getByText("150 backups", { exact: true })).toBeVisible();
+    expect(await rows.count()).toBeLessThan(60);
+    const last = rows.filter({ hasText: "Backup 150" });
+    await expect(last).toBeVisible();
+    const lastButton = last.getByRole("button", {
+      name: "Inspect Backup 150",
+      exact: true,
+    });
+    await lastButton.click();
+    const detail = page.getByRole("region", {
+      name: "Selected backup",
+      exact: true,
+    });
+    await expect(
+      detail.getByRole("heading", { name: "Backup 150", exact: true }),
+    ).toBeVisible();
+    if (!desktop) {
+      await detail
+        .getByRole("button", { name: "Back to History", exact: true })
+        .click();
+      await expect(list).toBeVisible();
+      await expect(lastButton).toBeFocused();
+      await expect(list.locator('li[role="presentation"]')).toHaveCount(0);
+    }
+    await page.emulateMedia({ media: "print" });
+    await expect(rows).toHaveCount(150);
+  });
+}
+
+test("a new Backup row focused from Load more scrolls below the page header at 390px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = Array.from({ length: 150 }, (_, index) => backupRun(index + 1));
+  await page.goto("/manage?view=backup");
+  const rows = page
+    .getByRole("list", { name: "Backup history", exact: true })
+    .locator("li[data-backup-id]");
+  await expect(rows).toHaveCount(50);
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  await expect.poll(() => backup.historyReads.at(-1)?.get("offset")).toBe("50");
+  await expect(rows).toHaveCount(100);
+  const loadMore = page.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => backup.historyReads.at(-1)?.get("offset"))
+    .toBe("100");
+  await expect.poll(() => rows.count()).toBeLessThan(60);
+  const newRow = rows.filter({ hasText: "Backup 101" });
+  const newButton = newRow.getByRole("button", {
+    name: "Inspect Backup 101",
+    exact: true,
+  });
+  await expect(newButton).toBeFocused();
+  const box = (await newButton.boundingBox())!;
+  const headerBox = (await page
+    .locator('header[data-skin="topbar"]')
+    .boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
+});
+
+test("Backup history keeps scroll position and rows when resizing between 1440px and 1024px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = Array.from({ length: 150 }, (_, index) => backupRun(index + 1));
+  await page.goto("/manage?view=backup");
+  const list = page.getByRole("list", {
+    name: "Backup history",
+    exact: true,
+  });
+  const rows = list.locator("li[data-backup-id]");
+  const scroller = page.locator("[data-history-scroll]");
+  await expect(rows).toHaveCount(50);
+  for (let pageNumber = 2; pageNumber <= 3; pageNumber++) {
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect
+      .poll(() => backup.historyReads.length)
+      .toBeGreaterThanOrEqual(pageNumber);
+  }
+  await expect.poll(() => rows.count()).toBeLessThan(60);
+  await scroller.evaluate((el) => {
+    el.scrollTop = 1800;
+  });
+  const before = await scroller.evaluate((el) => el.scrollTop);
+  const hasVisibleRow = async () =>
+    scroller.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return [...el.querySelectorAll("li[data-backup-id]")].some((row) => {
+        const rect = row.getBoundingClientRect();
+        return rect.bottom > box.top + 8 && rect.top < box.bottom - 8;
+      });
+    });
+  await expect.poll(hasVisibleRow).toBe(true);
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(rows.first()).toBeVisible();
+  const visibleOnWindow = await page.evaluate(() =>
+    [...document.querySelectorAll("li[data-backup-id]")].some((row) => {
+      const rect = row.getBoundingClientRect();
+      return rect.bottom > 0 && rect.top < window.innerHeight;
+    }),
+  );
+  expect(visibleOnWindow).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(hasVisibleRow).toBe(true);
+  const after = await scroller.evaluate((el) => el.scrollTop);
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(100);
+});
+
+for (const status of [403, 404, 401] as const) {
+  test(`Backup detail clears on a ${status} refusal and shows no rows in another filter`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockManageSecurity(page);
+    const backup = await mockManageBackups(page);
+    backup.runs = Array.from({ length: 60 }, (_, index) =>
+      backupRun(index + 1, {
+        state: index === 0 ? "failed" : "succeeded",
+        failure_code: index === 0 ? "backup_failed" : null,
+      }),
+    );
+    let deny = false;
+    await page.route(/\/api\/backups\?/, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const url = new URL(route.request().url());
+      if (
+        deny &&
+        (url.searchParams.get("offset") === "50" ||
+          url.searchParams.get("state") === "failed")
+      ) {
+        await route.fulfill({
+          status,
+          json: { detail: `Denied ${status}` },
+        });
+        return;
+      }
+      await route.fallback();
+    });
+    await page.goto("/manage?view=backup");
+    const bar = page.getByRole("region", {
+      name: "Search backups controls",
+      exact: true,
+    });
+    const list = page.getByRole("list", {
+      name: "Backup history",
+      exact: true,
+    });
+    await expect(list.getByRole("listitem")).toHaveCount(50);
+    // Load a second filter first so its page 1 is in memory.
+    await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Status filter", exact: true })
+      .getByRole("radio", { name: "Failed", exact: true })
+      .click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("1 backup", { exact: true })).toBeVisible();
+    await bar
+      .getByRole("button", { name: "Status: Failed", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Status filter", exact: true })
+      .getByRole("radio", { name: "All", exact: true })
+      .click();
+    await page.keyboard.press("Escape");
+    await expect(list.getByRole("listitem")).toHaveCount(50);
+    await page
+      .getByRole("button", { name: "Inspect Backup 1", exact: true })
+      .click();
+    const detail = page.getByRole("region", {
+      name: "Selected backup",
+      exact: true,
+    });
+    await expect(
+      detail.getByRole("heading", { name: "Backup 1", exact: true }),
+    ).toBeVisible();
+    deny = true;
+    const scroller = page.locator("[data-history-scroll]");
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(detail).toHaveCount(0);
+    await expect(list).toHaveCount(0);
+    const expectedMessage =
+      status === 403
+        ? "Only the installation owner can review backups."
+        : "Backup history could not be loaded.";
+    if (status === 403) {
+      await expect(
+        page.getByText(expectedMessage, { exact: true }),
+      ).toBeVisible();
+    }
+    // Switching back to the prior filter shows 0 rows and the refusal.
+    if (status !== 401) {
+      await bar
+        .getByRole("button", { name: "Status: all", exact: true })
+        .click();
+      await page
+        .getByRole("dialog", { name: "Status filter", exact: true })
+        .getByRole("radio", { name: "Failed", exact: true })
+        .click();
+      await page.keyboard.press("Escape");
+      await expect(list).toHaveCount(0);
+      await expect(page.getByText("Backup 1", { exact: true })).toHaveCount(0);
+      await expect(
+        page.getByText(expectedMessage, { exact: true }),
+      ).toBeVisible();
+    } else {
+      await expect(page.getByText("Backup 1", { exact: true })).toHaveCount(0);
+    }
+  });
+}
+
+test("Backup detail stays visible on a 503 unavailable history error", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = Array.from({ length: 10 }, (_, index) => backupRun(index + 1));
+  await page.goto("/manage?view=backup");
+  await page
+    .getByRole("button", { name: "Inspect Backup 2", exact: true })
+    .click();
+  const detail = page.getByRole("region", {
+    name: "Selected backup",
+    exact: true,
+  });
+  await expect(
+    detail.getByRole("heading", { name: "Backup 2", exact: true }),
+  ).toBeVisible();
+  backup.historyReadStatus = 503;
+  await sendOpenViewEvent(page, "invalidate", { entity: "backup_runs" });
+  await expect(
+    page.getByText("Backup history could not be loaded.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    detail.getByRole("heading", { name: "Backup 2", exact: true }),
+  ).toBeVisible();
+});
+
+test("Backup history shows no rows in another filter after a continuation 403", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = Array.from({ length: 60 }, (_, index) =>
+    backupRun(index + 1, {
+      state: index === 0 ? "failed" : "succeeded",
+      failure_code: index === 0 ? "backup_failed" : null,
+    }),
+  );
+  let denyAll = false;
+  await page.route(/\/api\/backups\?/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const url = new URL(route.request().url());
+    if (
+      denyAll &&
+      (url.searchParams.get("offset") === "50" ||
+        url.searchParams.get("state") === "failed")
+    ) {
+      await route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.goto("/manage?view=backup");
+  const bar = page.getByRole("region", {
+    name: "Search backups controls",
+    exact: true,
+  });
+  await expect(page.getByText("60 backups", { exact: true })).toBeVisible();
+  // Load a second filter first so its page 1 is in memory.
+  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "Failed", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("1 backup", { exact: true })).toBeVisible();
+  await bar
+    .getByRole("button", { name: "Status: Failed", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "All", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("60 backups", { exact: true })).toBeVisible();
+  denyAll = true;
+  await page.locator("[data-history-scroll]").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(
+    page.getByText("Only the installation owner can review backups.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("list", { name: "Backup history" })).toHaveCount(
+    0,
+  );
+  // Switching back to the prior filter shows 0 rows and the refusal.
+  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "Failed", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Backup 1", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Backup history" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByText("Only the installation owner can review backups.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("Backup history loads older backups on scroll, focuses the first new row, and ends at End of list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = Array.from({ length: 60 }, (_, index) => backupRun(index + 1));
+  await page.goto("/manage?view=backup");
+  const rows = page
+    .getByRole("list", { name: "Backup history", exact: true })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(50);
+  await expect(page.getByText("60 backups", { exact: true })).toBeVisible();
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => backup.historyReads.at(-1)?.get("offset")).toBe("50");
+  expect(backup.historyReads.at(-1)?.get("limit")).toBe("50");
+  await expect(rows).toHaveCount(60);
+  await expect(
+    page.getByRole("button", { name: "Inspect Backup 51", exact: true }),
+  ).toBeFocused();
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+  await expect(loadMore).toHaveCount(0);
+  const scroller = page.locator("[data-history-scroll]");
+  await scroller.evaluate((el) => {
+    el.scrollTop = 900;
+  });
+  const backToTop = page.getByRole("button", {
+    name: "Back to top",
+    exact: true,
+  });
+  await expect(backToTop).toBeVisible();
+  await backToTop.click();
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(
+    page.getByRole("searchbox", { name: "Search backups" }),
+  ).toBeFocused();
+});
+
+test("a failed Backup history continuation keeps the rows and Try again appends the next page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = Array.from({ length: 60 }, (_, index) => backupRun(index + 1));
+  let fail = true;
+  await page.route(/\/api\/backups\?/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("offset") === "50" && fail) {
+      fail = false;
+      await route.fulfill({
+        status: 503,
+        headers: { "X-Request-ID": "019a4a3c-7d2e-7b10-8c4f-5e6d7f8a9b0c" },
+        json: { detail: "Unavailable" },
+      });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.goto("/manage?view=backup");
+  const rows = page
+    .getByRole("list", { name: "Backup history", exact: true })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(50);
+  const scroller = page.locator("[data-history-scroll]");
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const alert = scroller.getByRole("alert").filter({
+    hasText: "More backups could not be loaded.",
+  });
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText("7f8a9b0c");
+  await expect(rows).toHaveCount(50);
+  const retry = alert.getByRole("button", { name: "Try again", exact: true });
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(alert).toHaveCount(0);
+  await expect(rows).toHaveCount(60);
+  await expect(
+    page.getByRole("button", { name: "Inspect Backup 51", exact: true }),
+  ).toBeFocused();
+});
+
+test("losing access (403) on a Backup history continuation clears every row until Try again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = Array.from({ length: 60 }, (_, index) => backupRun(index + 1));
+  let denied = true;
+  await page.route(/\/api\/backups\?/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("offset") === "50" && denied) {
+      await route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.goto("/manage?view=backup");
+  const rows = page
+    .getByRole("list", { name: "Backup history", exact: true })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(50);
+  const scroller = page.locator("[data-history-scroll]");
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(
+    page.getByText("Only the installation owner can review backups.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(rows).toHaveCount(0);
+  denied = false;
+  await page
+    .getByRole("button", {
+      name: "Try again",
+      description: /backup history|review backups/i,
+      exact: true,
+    })
+    .click();
+  await expect(rows).toHaveCount(50);
+});
+
+test("a live backup update while scrolled holds the rows and Refresh reloads from the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = Array.from({ length: 60 }, (_, index) => backupRun(index + 1));
+  await page.goto("/manage?view=backup");
+  const rows = page
+    .getByRole("list", { name: "Backup history", exact: true })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(50);
+  const scroller = page.locator("[data-history-scroll]");
+  await scroller.evaluate((el) => {
+    el.scrollTop = 900;
+  });
+  const scrollBefore = await scroller.evaluate((el) => el.scrollTop);
+  backup.runs = [
+    backupRun(99, {
+      name: "Fresh backup",
+      requested_at: "2026-10-09T02:00:00Z",
+    }),
+    ...backup.runs.slice(0, 59),
+  ];
+  await sendOpenViewEvent(page, "invalidate", { entity: "backup_runs" });
+  const notice = page
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(notice).toBeVisible();
+  await expect(rows).toHaveCount(50);
+  await expect(
+    page
+      .getByRole("list", { name: "Backup history" })
+      .getByText("Fresh backup", { exact: true }),
+  ).toHaveCount(0);
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrollBefore);
+  const readsBeforeRefresh = backup.historyReads.length;
+  await notice.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect
+    .poll(() => backup.historyReads.length)
+    .toBeGreaterThan(readsBeforeRefresh);
+  await expect(notice).toHaveCount(0);
+  await expect(rows).toHaveCount(50);
+  await expect(
+    page
+      .getByRole("list", { name: "Backup history" })
+      .getByText("Fresh backup", { exact: true }),
+  ).toBeVisible();
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
 });
 
 test("Backup failure and denial never expose sample policy or cached history as accepted reads", async ({
@@ -1015,6 +1645,34 @@ test("after a refusal, Back up now and Edit schedule stay disabled and say why",
   await retry.click();
   await expect(backUp).toBeEnabled();
   await expect(edit).toBeEnabled();
+});
+
+test("an empty Backup history shows its empty words and zero backups, and a filter has no match", async ({
+  page,
+}) => {
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = [];
+  await page.goto("/manage?view=backup");
+  await expect(page.getByText("No backups yet", { exact: true })).toBeVisible();
+  await expect(page.getByText("0 backups", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
+  const bar = page.getByRole("region", {
+    name: "Search backups controls",
+    exact: true,
+  });
+  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "Failed", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByText("No backups match these filters", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("0 backups", { exact: true })).toBeVisible();
 });
 
 test("on a phone, Backup shows the list first, then one backup's detail with Back", async ({

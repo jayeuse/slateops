@@ -1,13 +1,15 @@
 "use client";
 
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Pause, Play, X } from "lucide-react";
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
-  type RefObject,
 } from "react";
 import {
   Area,
@@ -23,6 +25,7 @@ import {
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ReadError } from "@/components/ui/read-error";
 import {
   ChartContainer,
   ChartLegendContent,
@@ -31,7 +34,24 @@ import {
 } from "@/components/ui/chart";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { SkeletonChart, SkeletonText } from "@/components/ui/skeleton-parts";
-import { TablePagination } from "@/components/ui/table-pagination";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import {
+  isAccessLossStatus,
+  PANEL_PAGE_SIZE,
+  shouldSilentRefresh,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
+import { recordListDenial } from "../../openview/adapters/openview-queries";
+import {
+  useAdmittedWorkspaceScope,
+  useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
+} from "../../shared/runtime/workspace-identity";
 import { StatusWord, type StatusTone } from "@/components/ui/status-word";
 import {
   Table,
@@ -99,9 +119,11 @@ const CONNECTION_MESSAGE =
  * (`getSystemUsage`). A hidden tab is not focused, so the interval pauses
  * while hidden and resumes when the tab is visible again.
  */
+const SYSTEM_USAGE_KEY = ["manage", "system-usage"] as const;
+
 const systemUsageOptions = () =>
   queryOptions({
-    queryKey: ["manage", "system-usage"] as const,
+    queryKey: SYSTEM_USAGE_KEY,
     queryFn: ({ signal }) => getSystemUsage(signal),
     // One sample is 5 seconds old at most; a revisit never trusts a stale one.
     staleTime: 0,
@@ -589,26 +611,56 @@ export function SystemHealthViewSwitch({
 /** The owner's live views: a top band over Graphs or Logs & details (LU-C1). */
 export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
   const region = useWorkspaceRegion();
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
   const [paused, setPaused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [refusal, setRefusal] = useState<ApiError | null>(null);
   const usage = useQuery({
     ...systemUsageOptions(),
-    // Pause or a 404 owner refusal stops the poll; the last sample stays on screen (LU-C6).
+    enabled: !suspended && refusal === null,
+    // Pause, suspension, or a refusal stops the poll; other errors keep the last sample (LU-C6).
     refetchInterval: (query) =>
       paused ||
+      suspended ||
+      refusal !== null ||
       (query.state.error instanceof ApiError &&
-        query.state.error.status === 404)
+        isAccessLossStatus(query.state.error.status))
         ? false
         : POLL_MS,
   });
-  const data = usage.data ?? null;
-  const refused = usage.error instanceof ApiError && usage.error.status === 404;
-  const loading = usage.isPending;
+  const liveAccessLoss =
+    usage.error instanceof ApiError && isAccessLossStatus(usage.error.status)
+      ? usage.error
+      : null;
+  const activeRefusal = refusal ?? liveAccessLoss;
+  useEffect(() => {
+    if (!liveAccessLoss) return;
+    setRefusal(liveAccessLoss);
+    recordListDenial(client, [SYSTEM_USAGE_KEY], liveAccessLoss);
+  }, [client, liveAccessLoss]);
+  const data = activeRefusal ? null : (usage.data ?? null);
+  const loading = activeRefusal === null && usage.isPending;
   const failure =
-    usage.isError && !refused ? usageFailure(usage.error, data !== null) : null;
+    usage.isError && !activeRefusal
+      ? usageFailure(usage.error, data !== null)
+      : null;
   useEffect(() => {
     setDismissed(false);
   }, [usage.error]);
+  const retryUsage = useCallback(async () => {
+    if (suspended) return;
+    try {
+      await client.fetchQuery({ ...systemUsageOptions(), staleTime: 0 });
+      setRefusal(null);
+    } catch (error) {
+      if (error instanceof ApiError && isAccessLossStatus(error.status)) {
+        setRefusal(error);
+        recordListDenial(client, [SYSTEM_USAGE_KEY], error);
+      }
+      // Keep the refusal active and no sample shown until a fresh read succeeds.
+    }
+  }, [client, suspended]);
 
   const machine = data?.machine ?? null;
   const memoryPercent =
@@ -631,15 +683,30 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
   const requestTotal = data?.request_summary.total ?? 0;
   const requestFailed = data?.request_summary.failed ?? 0;
 
-  if (refused) {
+  if (activeRefusal) {
+    if (activeRefusal.status === 404) {
+      return (
+        <section
+          aria-label="Live usage"
+          className={cn(cardClassName, "max-w-xl p-6")}
+        >
+          <p className="text-sm font-medium">
+            This section is only for the person who owns the installation.
+          </p>
+        </section>
+      );
+    }
     return (
-      <section
-        aria-label="Live usage"
-        className={cn(cardClassName, "max-w-xl p-6")}
-      >
-        <p className="text-sm font-medium">
-          This section is only for the person who owns the installation.
-        </p>
+      <section aria-label="Live usage" className="min-w-0">
+        <ReadError
+          message={
+            activeRefusal.status === 401
+              ? "Verifying session access…"
+              : "Live usage could not be loaded. You do not have access."
+          }
+          reference={null}
+          onRetry={() => void retryUsage()}
+        />
       </section>
     );
   }
@@ -647,7 +714,12 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
   return (
     // Both views fill at least the window; on a short one the tab scrolls as
     // one page, and no card or pane scrolls on its own.
-    <div className={cn("flex min-w-0 flex-col gap-4", "xl:min-h-full")}>
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-4",
+        view === "logs" ? "xl:h-full xl:min-h-0" : "xl:min-h-full",
+      )}
+    >
       <section
         aria-label="Live usage summary"
         className={cn(cardClassName, "shrink-0 p-4")}
@@ -789,7 +861,7 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
         // From 1280px: what uses the machine, the background jobs, and the
         // paged request log side by side, with no scrolling pane. A window
         // too short for them scrolls the tab as one page.
-        <div className="grid min-w-0 gap-4 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2.4fr)]">
+        <div className="grid min-w-0 gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2.4fr)] xl:grid-rows-[minmax(0,1fr)]">
           <MachineProcessesCard
             data={data}
             loading={loading}
@@ -1310,7 +1382,10 @@ function RequestLogRow({
 }) {
   const status = requestStatus(request.status);
   return (
-    <TableRow className="h-(--log-row) text-xs">
+    <TableRow
+      data-log-reference={request.reference}
+      className="h-(--log-row) text-xs"
+    >
       <TableCell className="text-muted-foreground py-1 tabular-nums">
         {formatTime(request.at, region)}
       </TableCell>
@@ -1376,46 +1451,13 @@ const LOG_HEADS: readonly (readonly [string, "left" | "right"])[] = [
   ["Reference", "left"],
 ];
 
-/** One log row's height; the page holds as many as the card fits. */
-const LOG_ROW_PX = 40;
-/** Rows per page below 1280px, where the card takes its rows' height. */
-const LOG_PAGE_ROWS = 10;
-/** The fewest rows a page holds, however short the window. */
-const LOG_MIN_ROWS = 5;
-
-/**
- * How many log rows fit the body from 1280px, where the card fills its grid
- * cell and the body's height does not depend on its rows (`contain: size`).
- * Below 1280px the card follows its rows, so the page keeps 10.
- */
-function useRowsThatFit(body: RefObject<HTMLDivElement | null>): number {
-  const [rows, setRows] = useState(LOG_PAGE_ROWS);
-  useEffect(() => {
-    const element = body.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const wide = window.matchMedia("(min-width: 80rem)");
-    const measure = () => {
-      if (!wide.matches) {
-        setRows(LOG_PAGE_ROWS);
-        return;
-      }
-      // The header row takes one row's height.
-      const fits = Math.floor(element.clientHeight / LOG_ROW_PX) - 1;
-      setRows(Math.max(LOG_MIN_ROWS, fits));
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    wide.addEventListener("change", measure);
-    measure();
-    return () => {
-      observer.disconnect();
-      wide.removeEventListener("change", measure);
-    };
-  }, [body]);
-  return rows;
+/** The filterable live request log, loaded in 20-row pages (LU-C7, LU-C9). */
+function requestSignature(requests: readonly UsageRequest[]): string {
+  return requests.map((request) => request.reference).join(",");
 }
 
-/** The filterable live request log, one page at a time (LU-C7, LU-C9). */
+const usageRequestId = (request: UsageRequest) => request.reference;
+
 function LiveRequestLog({
   requests,
   region,
@@ -1423,25 +1465,45 @@ function LiveRequestLog({
   requests: readonly UsageRequest[];
   region: WorkspaceRegion | undefined;
 }) {
+  const viewerId = useVerifiedWorkspaceUserId();
+  const organizationId = useAdmittedWorkspaceScope()?.org_id ?? null;
+  const suspended = useWorkspaceInteractionSuspended();
   const [failedOnly, setFailedOnly] = useState(false);
   const [slowOnly, setSlowOnly] = useState(false);
   const [openFilter, setOpenFilter] = useState<"status" | "speed" | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [held, setHeld] = useState<readonly UsageRequest[] | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const wide = useFilterBarWideScreen();
-  const body = useRef<HTMLDivElement | null>(null);
-  const pageSize = useRowsThatFit(body);
-
-  // On any page after the first, new samples wait: the rows under the
-  // reader's eyes keep still until they go back to page 1 (LU-C7).
-  useEffect(() => {
-    if (pageIndex === 0) {
-      setHeld(null);
-      return;
-    }
-    setHeld((current) => current ?? requests);
-  }, [pageIndex, requests]);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const focusTopRef = useRef<HTMLElement | null>(null);
+  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
+  const incomingSignature = useMemo(
+    () => requestSignature(requests),
+    [requests],
+  );
+  const [sample, setSample] = useState<{
+    requests: readonly UsageRequest[];
+    signature: string;
+    version: number;
+  }>(() => ({
+    requests,
+    signature: incomingSignature,
+    version: 1,
+  }));
+  const latestRef = useRef({ requests, signature: incomingSignature });
+  useLayoutEffect(() => {
+    latestRef.current = { requests, signature: incomingSignature };
+  });
+  useLayoutEffect(() => {
+    const media = window.matchMedia("(min-width: 80rem)");
+    const update = () => setScrollEl(media.matches ? bodyRef.current : null);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  useLayoutEffect(() => {
+    focusTopRef.current = headingRef.current;
+  });
 
   useEffect(() => {
     if (!copied) return;
@@ -1449,10 +1511,13 @@ function LiveRequestLog({
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  const shown = held ?? requests;
-  const recent = [...shown]
-    .sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
-    .slice(0, LOG_ROW_LIMIT);
+  const recent = useMemo(
+    () =>
+      [...sample.requests]
+        .sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
+        .slice(0, LOG_ROW_LIMIT),
+    [sample.requests],
+  );
   const statusPool = slowOnly
     ? recent.filter((request) => request.duration_ms > SLOW_MS)
     : recent;
@@ -1465,14 +1530,111 @@ function LiveRequestLog({
   const slowCount = speedPool.filter(
     (request) => request.duration_ms > SLOW_MS,
   ).length;
-  const matching = recent.filter(
-    (request) =>
-      (!failedOnly || request.status >= 400) &&
-      (!slowOnly || request.duration_ms > SLOW_MS),
+  const matching = useMemo(
+    () =>
+      recent.filter(
+        (request) =>
+          (!failedOnly || request.status >= 400) &&
+          (!slowOnly || request.duration_ms > SLOW_MS),
+      ),
+    [failedOnly, recent, slowOnly],
   );
-  const lastPage = Math.max(0, Math.ceil(matching.length / pageSize) - 1);
-  const page = Math.min(pageIndex, lastPage);
-  const rows = matching.slice(page * pageSize, (page + 1) * pageSize);
+  const firstPage = useMemo<InfinitePage<UsageRequest>>(() => {
+    const items = matching.slice(0, PANEL_PAGE_SIZE);
+    return {
+      items,
+      hasMore: matching.length > items.length,
+      nextOffset: items.length,
+      total: matching.length,
+      totalIsCapped: false,
+    };
+  }, [matching]);
+  const matchingRef = useRef(matching);
+  useLayoutEffect(() => {
+    matchingRef.current = matching;
+  });
+  const loadNextPage = useCallback(
+    async ({
+      offset,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<UsageRequest>> => {
+      const all = matchingRef.current;
+      const items = all.slice(offset, offset + PANEL_PAGE_SIZE);
+      return {
+        items,
+        hasMore: offset + items.length < all.length,
+        nextOffset: offset + items.length,
+        total: all.length,
+        totalIsCapped: false,
+      };
+    },
+    [],
+  );
+  const adoptLatest = useCallback(() => {
+    const latest = latestRef.current;
+    setSample((current) =>
+      current.signature === latest.signature
+        ? current
+        : {
+            requests: latest.requests,
+            signature: latest.signature,
+            version: current.version + 1,
+          },
+    );
+  }, []);
+  const explicitRefreshRef = useRef(false);
+  const handleRefresh = useCallback(async () => {
+    if (explicitRefreshRef.current) adoptLatest();
+  }, [adoptLatest]);
+  const handleAccessLost = useCallback(() => {}, []);
+  const handleFocusItem = useCallback((id: string) => {
+    bodyRef.current
+      ?.querySelector<HTMLElement>(
+        `[data-log-reference="${CSS.escape(id)}"] button`,
+      )
+      ?.focus();
+  }, []);
+  const resetKey = JSON.stringify({
+    failedOnly,
+    slowOnly,
+    viewerId,
+    organizationId,
+  });
+  const list = useInfiniteList<UsageRequest>({
+    resetKey,
+    firstPage,
+    firstPageError: null,
+    readAt: sample.version,
+    getId: usageRequestId,
+    loadPage: loadNextPage,
+    loadErrorMessage: "More requests could not be loaded.",
+    onRefresh: handleRefresh,
+    onAccessLost: handleAccessLost,
+    scrollElement: scrollEl,
+    enabled: !suspended,
+    onFocusItem: handleFocusItem,
+    focusTopRef,
+  });
+  const refreshLog = useCallback(() => {
+    explicitRefreshRef.current = true;
+    void list.refresh().finally(() => {
+      explicitRefreshRef.current = false;
+    });
+  }, [list]);
+  const listRef = useRef(list);
+  useLayoutEffect(() => {
+    listRef.current = list;
+  });
+  useEffect(() => {
+    if (incomingSignature === sample.signature) return;
+    const scrollTop = scrollEl ? scrollEl.scrollTop : window.scrollY;
+    if (shouldSilentRefresh(scrollTop, listRef.current.loadedPages))
+      adoptLatest();
+    else void listRef.current.notifyUpdate();
+  }, [adoptLatest, incomingSignature, sample.signature, scrollEl]);
 
   const copyReference = (reference: string) => {
     const wrote = navigator.clipboard?.writeText(reference);
@@ -1481,7 +1643,7 @@ function LiveRequestLog({
   };
   const filter = (change: () => void) => {
     change();
-    setPageIndex(0);
+    adoptLatest();
   };
   const pinnedKeys = ["status", "speed"] as const;
   const isActive = (key: "status" | "speed") =>
@@ -1505,6 +1667,9 @@ function LiveRequestLog({
 
   return (
     <>
+      <h3 ref={headingRef} tabIndex={-1} className="sr-only">
+        Live requests
+      </h3>
       <div className="px-4 py-2">
         <FilterBar
           label="Filter requests"
@@ -1523,13 +1688,6 @@ function LiveRequestLog({
                   });
                 }
               : null
-          }
-          actions={
-            held ? (
-              <p role="status" className="text-muted-foreground text-xs">
-                New requests wait on page 1
-              </p>
-            ) : undefined
           }
         >
           {visibleKeys.map((key) => {
@@ -1602,9 +1760,16 @@ function LiveRequestLog({
           })}
         </FilterBar>
       </div>
+      {list.hasUpdates ? (
+        <InfiniteListUpdates
+          message="New requests waiting"
+          onRefresh={refreshLog}
+        />
+      ) : null}
       <div
-        ref={body}
-        className="min-h-0 [--log-row:2.5rem] xl:flex-1 xl:overflow-hidden xl:[contain:size]"
+        ref={bodyRef}
+        data-log-scroll=""
+        className="min-h-0 [--log-row:2.5rem] xl:flex-1 xl:overflow-y-auto xl:overscroll-auto"
       >
         <Table
           aria-label="Live requests"
@@ -1617,7 +1782,7 @@ function LiveRequestLog({
             <col className="w-[4.5rem]" />
             <col className="w-[7rem]" />
           </colgroup>
-          <TableHeader>
+          <TableHeader className="bg-card sticky top-0 z-10">
             <TableRow className="h-(--log-row) hover:bg-transparent">
               {LOG_HEADS.map(([head, align]) => (
                 <TableHead
@@ -1634,7 +1799,7 @@ function LiveRequestLog({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((row) => (
+            {list.items.map((row) => (
               <RequestLogRow
                 key={row.reference}
                 request={row}
@@ -1643,7 +1808,7 @@ function LiveRequestLog({
                 onCopy={() => copyReference(row.reference)}
               />
             ))}
-            {rows.length === 0 ? (
+            {list.items.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell
                   colSpan={5}
@@ -1657,15 +1822,33 @@ function LiveRequestLog({
             ) : null}
           </TableBody>
         </Table>
+        <InfiniteListEnd
+          hasMore={list.hasMore}
+          loadingMore={list.loadingMore}
+          error={list.error}
+          loadedPages={list.loadedPages}
+          itemCount={list.items.length}
+          stalled={list.stalled}
+          hasUpdates={list.hasUpdates}
+          sentinelRef={list.sentinelRef}
+          loadMoreButtonRef={list.loadMoreButtonRef}
+          containerRef={list.endContainerRef}
+          statusRef={list.statusRef}
+          endRef={list.endRef}
+          retryTargetRef={list.retryTargetRef}
+          onLoadMore={() => void list.loadMore()}
+          onRetry={() => void list.retry()}
+          onRefresh={refreshLog}
+        />
       </div>
-      <TablePagination
-        ariaLabel="Live requests pages"
-        total={matching.length}
-        offset={page * pageSize}
-        rowCount={rows.length}
-        pageSize={pageSize}
-        onPageIndexChange={setPageIndex}
-        className="mt-auto rounded-b-[var(--radius-container)] px-4 py-2"
+      <InfiniteListFooter
+        total={list.total}
+        totalIsCapped={list.totalIsCapped}
+        one="request"
+        many="requests"
+        showBackToTop={list.showBackToTop}
+        onBackToTop={list.backToTop}
+        className="mt-auto rounded-b-[var(--radius-container)]"
       />
     </>
   );

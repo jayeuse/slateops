@@ -5,8 +5,10 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
@@ -21,15 +23,34 @@ import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DataTableCard } from "@/components/ui/data-table";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+} from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TablePagination } from "@/components/ui/table-pagination";
 import { toast } from "@/components/ui/toast";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import {
+  DEFAULT_OVERLAP,
+  FULL_PAGE_SIZE,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
+import {
+  readStamp,
+  recordListDenial,
+} from "../../openview/adapters/openview-queries";
+import {
+  useAdmittedWorkspaceScope,
+  useVerifiedWorkspaceUserId,
+} from "../../shared/runtime/workspace-identity";
 import { JobsListSkeleton } from "./manage-loading-skeletons";
 import { workspaceCalendarQueryOptions } from "../adapters/workspace-api";
 import {
+  listManageJobs,
   manageJobIdentity,
   retryManageJob,
+  type ManageJob,
   type ManageJobIdentity,
 } from "../adapters/jobs-api";
 import {
@@ -52,14 +73,30 @@ import { JobsToolbar } from "./jobs-toolbar";
  * filters, the reads and the retry command with its recovery; the rules and
  * words are in `domain/job-rules.ts`.
  */
+const DESKTOP_QUERY = "(min-width: 80rem)";
+
+function subscribeDesktop(onChange: () => void) {
+  const query = window.matchMedia(DESKTOP_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function useDesktop(): boolean {
+  return useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => true,
+  );
+}
+
 export default function ManageJobs({ admitted }: { admitted: boolean }) {
   const client = useQueryClient();
   const [kind, setKind] = useState("");
   const [state, setState] = useState("");
-  const [limit, setLimit] = useState(10);
-  const [offset, setOffset] = useState(0);
+  const [listVersion, setListVersion] = useState(0);
   // Below 1280px Jobs shows list rows, where the subject reads in full.
-  const [narrow, setNarrow] = useState(false);
+  const desktop = useDesktop();
+  const narrow = !desktop;
   const [recovery, setRecovery] = useState<ManageJobsRecovery | null>(() =>
     getManageJobsRecovery(client),
   );
@@ -72,6 +109,19 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
   // docs/specs/system-health.md).
   const [readError, setReadError] = useState<ApiErrorText | null>(null);
   const [commandError, setCommandError] = useState<ApiErrorText | null>(null);
+  const viewerId = useVerifiedWorkspaceUserId();
+  const organizationId = useAdmittedWorkspaceScope()?.org_id ?? null;
+  const rootRef = useRef<HTMLElement | null>(null);
+  const [scrollContainer, setScrollContainer] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const focusTopRef = useRef<HTMLElement | null>(null);
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  const scrollToIndexRef = useRef<((index: number) => void) | null>(null);
+  useLayoutEffect(() => {
+    focusTopRef.current = headingRef.current;
+  });
   const live = useRef(false);
   const epoch = useRef(0);
   const admission = useRef(admitted);
@@ -81,9 +131,13 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
   const request = {
     kind: kind || undefined,
     state: state || undefined,
-    limit,
-    offset,
+    limit: FULL_PAGE_SIZE,
+    offset: 0,
   };
+  const requestRef = useRef(request);
+  useLayoutEffect(() => {
+    requestRef.current = request;
+  });
   const query = useQuery({
     ...manageJobsListOptions(request, client),
     enabled: admitted && !denied && !requiresRead,
@@ -128,13 +182,6 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
       setReadBusy(false);
     }
   }, [admitted, denied, client]);
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 1279px)");
-    const update = () => setNarrow(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
 
   const freshRead = useCallback(async (): Promise<boolean> => {
     if (!admission.current || !live.current || reading.current) return false;
@@ -146,7 +193,12 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
       await client.cancelQueries({ queryKey: manageKeys.jobs() });
       await client.fetchQuery({
         ...manageJobsListOptions(
-          { kind: kind || undefined, state: state || undefined, limit, offset },
+          {
+            kind: kind || undefined,
+            state: state || undefined,
+            limit: FULL_PAGE_SIZE,
+            offset: 0,
+          },
           client,
         ),
         staleTime: 0,
@@ -183,13 +235,108 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
         setReadBusy(false);
       }
     }
-  }, [client, kind, state, limit, offset, storeRecovery]);
+  }, [client, kind, state, storeRecovery]);
   useEffect(() => {
     if (admitted && requiresRead && !denied) void freshRead();
   }, [admitted, requiresRead, denied, freshRead]);
+  const refreshJobs = useCallback(async () => {
+    const ok = await freshRead();
+    if (ok) {
+      setListVersion((value) => value + 1);
+      setReadError(null);
+    }
+  }, [freshRead]);
 
-  const rows =
-    admitted && !denied && !requiresRead ? (query.data?.items ?? []) : [];
+  const allowed = admitted && !denied && !requiresRead;
+  const jobsFirstPage = useMemo<InfinitePage<ManageJob> | null>(() => {
+    if (!allowed || !query.data) return null;
+    const p = query.data.pagination;
+    return {
+      items: query.data.items,
+      hasMore: p.has_more,
+      nextOffset: p.offset + p.count,
+      total: p.total,
+      totalIsCapped: p.total_is_capped,
+    };
+  }, [allowed, query.data]);
+  const jobsReadAt = readStamp(query);
+  const loadNextJobsPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<ManageJob>> => {
+      const next = await listManageJobs({
+        ...requestRef.current,
+        offset,
+        signal,
+      });
+      const p = next.pagination;
+      return {
+        items: next.items,
+        hasMore: p.has_more,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.total_is_capped,
+      };
+    },
+    [],
+  );
+  const handleJobsAccessLost = useCallback(
+    (error: ApiError) => {
+      if (error.status === 403) setManageJobsDenied(client, true);
+      recordListDenial(client, [manageKeys.jobs()], error);
+    },
+    [client],
+  );
+  const refreshJobsPageOne = useCallback(async () => {
+    const result = await query.refetch();
+    if (result.isError) throw result.error;
+  }, [query]);
+  const handleJobsFocus = useCallback((id: string, index: number) => {
+    scrollToIndexRef.current?.(index);
+    setPendingFocusId(id);
+  }, []);
+  const resetKey = JSON.stringify({
+    kind,
+    state,
+    listVersion,
+    viewerId,
+    organizationId,
+  });
+  const list = useInfiniteList<ManageJob>({
+    resetKey,
+    firstPage: jobsFirstPage,
+    firstPageError: query.error,
+    readAt: jobsReadAt,
+    getId: manageJobIdentity,
+    loadPage: loadNextJobsPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More jobs could not be loaded.",
+    onRefresh: refreshJobsPageOne,
+    onAccessLost: handleJobsAccessLost,
+    scrollElement: desktop ? scrollContainer : null,
+    enabled: allowed,
+    onFocusItem: handleJobsFocus,
+    focusTopRef,
+  });
+  const rows = allowed ? list.items : [];
+  useEffect(() => {
+    if (!pendingFocusId) return;
+    const row = rootRef.current?.querySelector<HTMLElement>(
+      `[data-job-id="${CSS.escape(pendingFocusId)}"]`,
+    );
+    if (!row) return;
+    const target =
+      row.querySelector<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? row;
+    target.focus();
+    setPendingFocusId(null);
+  }, [pendingFocusId, rows]);
   const readingFailed = Boolean(readError || query.error);
   const readPending = readBusy || query.isFetching;
   const commandsBlocked =
@@ -244,15 +391,22 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
     setPending(manageJobIdentity(actual));
     setCommandError(null);
     try {
-      await retryManageJob(actual, { key, signal: controller.signal });
+      const updated = await retryManageJob(actual, {
+        key,
+        signal: controller.signal,
+      });
       if (!owns(started)) return;
       storeRecovery({ ...attempt, confirmed: true });
       toast.add({ title: "Retry requested.", type: "success" });
       if (actual.kind === "backup") {
         void client.invalidateQueries({ queryKey: manageKeys.backups() });
         void client.invalidateQueries({ queryKey: manageKeys.backupStatus() });
+        const ok = await freshRead();
+        if (ok && list.loadedPages > 1) await list.refresh({ own: true });
+      } else {
+        list.patchItem(manageJobIdentity(updated), () => updated);
+        await freshRead();
       }
-      await freshRead();
     } catch (error) {
       if (!owns(started)) return;
       const refusal =
@@ -279,7 +433,10 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
         ["mfa_required", "ip_not_allowed"].includes(error.code ?? "")
       )
         requestSessionRecheck();
-      if (!refusal) await freshRead();
+      if (!refusal) {
+        const ok = await freshRead();
+        if (ok && list.loadedPages > 1) await list.refresh({ own: true });
+      }
     } finally {
       if (owns(started)) {
         setPending(null);
@@ -294,7 +451,6 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
           timeStyle: "short",
         })
       : "Date unavailable";
-  const p = query.data?.pagination;
   const error: ApiErrorText | null =
     readError ??
     (query.error
@@ -318,7 +474,6 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
     if (controlsLocked) return;
     if (next.kind !== undefined) setKind(next.kind);
     if (next.state !== undefined) setState(next.state);
-    setOffset(0);
     setReadError(null);
   };
   // The page shows the notice for an account that is not an administrator;
@@ -333,9 +488,13 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
     );
   return (
     <section
+      ref={rootRef}
       aria-label="Jobs workspace"
       className="manage-fill flex min-w-0 flex-col gap-4"
     >
+      <h2 ref={headingRef} tabIndex={-1} className="sr-only">
+        Jobs list
+      </h2>
       {pending !== null ? (
         <p role="status" className="text-muted-foreground shrink-0 text-sm">
           {pendingRow ? `Retrying ${jobSubject(pendingRow)}…` : "Retrying…"}
@@ -380,7 +539,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
           onClearAll={() => changeFilters({ kind: "", state: "" })}
           locked={controlsLocked}
           refreshDisabled={pending !== null || readBusy}
-          onRefresh={() => void freshRead()}
+          onRefresh={() => void refreshJobs()}
         />
       </div>
       <DataTableCard className="manage-fill overflow-clip">
@@ -396,7 +555,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
         ) : null}
         {/* From 1280px this is the one part that scrolls; globals.css keeps
             the table header pinned to it. */}
-        <div className="manage-scroll min-w-0">
+        <div ref={setScrollContainer} className="manage-scroll min-w-0">
           <LoadingRegion
             loading={
               !denied && (readBusy || query.isPending) && rows.length === 0
@@ -415,33 +574,42 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
                   ? "Jobs are unavailable."
                   : "No jobs match these filters."
               }
+              scrollElement={desktop ? scrollContainer : null}
+              pendingFocusId={pendingFocusId}
+              scrollToIndexRef={scrollToIndexRef}
+              total={list.total}
+              totalIsCapped={list.totalIsCapped}
             />
+            {!denied && !requiresRead ? (
+              <InfiniteListEnd
+                hasMore={list.hasMore}
+                loadingMore={list.loadingMore}
+                error={list.error}
+                loadedPages={list.loadedPages}
+                itemCount={list.items.length}
+                stalled={list.stalled}
+                hasUpdates={list.hasUpdates}
+                sentinelRef={list.sentinelRef}
+                loadMoreButtonRef={list.loadMoreButtonRef}
+                containerRef={list.endContainerRef}
+                statusRef={list.statusRef}
+                endRef={list.endRef}
+                retryTargetRef={list.retryTargetRef}
+                onLoadMore={() => void list.loadMore()}
+                onRetry={() => void list.retry()}
+                onRefresh={() => void list.refresh()}
+              />
+            ) : null}
           </LoadingRegion>
         </div>
-        {p && !denied && !requiresRead ? (
-          <TablePagination
-            ariaLabel="Jobs pages"
-            total={p.total}
-            totalIsCapped={p.total_is_capped}
-            hasMore={p.has_more}
-            offset={p.offset}
-            rowCount={p.count}
-            pageSize={limit}
-            disabled={controlsLocked}
-            onPageIndexChange={(page) => {
-              if (!controlsLocked) {
-                setOffset(page * limit);
-                setReadError(null);
-              }
-            }}
-            onPageSizeChange={(size) => {
-              if (!controlsLocked) {
-                setLimit(size);
-                setOffset(0);
-                setReadError(null);
-              }
-            }}
-            className="shrink-0 px-3 py-2 lg:py-2"
+        {!denied && !requiresRead && list.total !== null ? (
+          <InfiniteListFooter
+            total={list.total}
+            totalIsCapped={list.totalIsCapped}
+            one="job"
+            many="jobs"
+            showBackToTop={list.showBackToTop}
+            onBackToTop={list.backToTop}
           />
         ) : null}
       </DataTableCard>

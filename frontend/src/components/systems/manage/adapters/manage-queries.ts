@@ -4,6 +4,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { accessKeys } from "../../access/adapters/access-keys";
 import { listAccessDepartments } from "../../access/state/api";
 import { getAuditField } from "./audit-fields-api";
+import { FULL_PAGE_SIZE } from "@/lib/infinite-list-state";
 
 import {
   getManageWorkspace,
@@ -41,7 +42,6 @@ import {
   type ManageBackupStatus,
 } from "./backup-api";
 import { getSystemStatus } from "./system-status-api";
-import type { AuditPageReader } from "../domain/audit-pages";
 
 // Keep an audit refusal through section remounts for this verified account.
 // Query clients are replaced at the account boundary and are never persisted.
@@ -81,8 +81,10 @@ export const manageKeys = {
   auditLists: () => ["manage", "audit-logs", "list"] as const,
   audit: () => ["manage", "audit-logs"] as const,
   /** One reader's page in one organization (code review check 22). */
-  auditList: (reader: AuditPageReader, request: ManageAuditListRequest) =>
-    ["manage", "audit-logs", "list", reader, request] as const,
+  auditList: (
+    reader: { userId: string; organizationId: string | null },
+    request: ManageAuditListRequest,
+  ) => ["manage", "audit-logs", "list", reader, request] as const,
   auditOptions: () => ["manage", "audit-logs", "options"] as const,
   auditExport: (request: ManageAuditFilters) =>
     ["manage", "audit-logs", "export", request] as const,
@@ -301,7 +303,7 @@ export function prefetchManageWorkspace(client: QueryClient): Promise<void> {
 }
 
 export const manageAuditListOptions = (
-  reader: AuditPageReader,
+  reader: { userId: string; organizationId: string | null },
   request: ManageAuditListRequest,
 ) =>
   queryOptions({
@@ -413,6 +415,6 @@ export const manageJobsListOptions = (
 export function prefetchManageJobs(client: QueryClient): Promise<void> {
   if (isManageJobsDenied(client)) return Promise.resolve();
   return client.prefetchQuery(
-    manageJobsListOptions({ limit: 10, offset: 0 }, client),
+    manageJobsListOptions({ limit: FULL_PAGE_SIZE, offset: 0 }, client),
   );
 }

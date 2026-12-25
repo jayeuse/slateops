@@ -114,21 +114,25 @@ async function mockJobs(page: Page) {
     failure_code: failure,
     failure_label: failure ? "The copy did not finish" : null,
   }));
-  await page.route("**/api/jobs**", (route) =>
-    route.fulfill({
+  await page.route("**/api/jobs**", (route) => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit") ?? 10);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const shown = items.slice(offset, offset + limit);
+    return route.fulfill({
       json: {
-        items,
+        items: shown,
         pagination: {
-          limit: 10,
-          offset: 0,
-          count: items.length,
+          limit,
+          offset,
+          count: shown.length,
           total: items.length,
-          has_more: false,
+          has_more: offset + shown.length < items.length,
           total_is_capped: false,
         },
       },
-    }),
-  );
+    });
+  });
 }
 
 test("no Manage state shows an internal glossary word", async ({ page }) => {

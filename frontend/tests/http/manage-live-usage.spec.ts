@@ -2,9 +2,11 @@ import type { Locator, Page } from "@playwright/test";
 
 import {
   answeredHeaders,
+  controlledSession,
   expect,
   expectAnsweredReference,
   expectNoHorizontalScroll,
+  recheckSession,
   signedInAs,
   test,
 } from "./helpers/test";
@@ -410,38 +412,25 @@ test("the graphs fit the window and read without hovering: no scrolling card, da
   await expectChartsInsideCards(page);
 });
 
-/** Every element under the main content that scrolls its own content. */
-async function scrollingElements(page: Page) {
-  return page.evaluate(() =>
-    [...document.querySelectorAll("#main-content *")]
-      .filter(
-        (element) =>
-          (element.scrollHeight > element.clientHeight + 1 &&
-            ["auto", "scroll"].includes(getComputedStyle(element).overflowY)) ||
-          (element.scrollWidth > element.clientWidth + 1 &&
-            ["auto", "scroll"].includes(getComputedStyle(element).overflowX)),
-      )
-      .map((element) => element.className.toString()),
-  );
+function usageRequests(newest = 0, count = 30) {
+  return Array.from({ length: count }, (_, index) => ({
+    at: new Date(
+      Date.parse("2026-11-02T10:45:00Z") - (index - newest) * 2_000,
+    ).toISOString(),
+    method: "GET",
+    route: `/api/route-${index - newest}`,
+    status: index % 7 === 0 ? 500 : 200,
+    duration_ms: 20 + index,
+    reference: `ref${String(1000 + index - newest).padStart(5, "0")}`,
+  }));
 }
 
-test("Logs & details fits the window and pages the request log, holding page 2 still (LU-C7, LU-C9)", async ({
+test("Logs & details fills the window and loads 30 requests over two 20-row reads", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signedInAs(page, { id: ownerId, role: "admin", operator: true });
   const state = await installUsage(page);
-  const requestsAt = (newest: number) =>
-    Array.from({ length: 30 }, (_, index) => ({
-      at: new Date(
-        Date.parse("2026-11-02T10:45:00Z") - (index - newest) * 2_000,
-      ).toISOString(),
-      method: "GET",
-      route: `/api/route-${index - newest}`,
-      status: index % 7 === 0 ? 500 : 200,
-      duration_ms: 20 + index,
-      reference: `ref${String(1000 + index - newest).padStart(5, "0")}`,
-    }));
   state.body = {
     ...usageBody(),
     database_connections: [
@@ -450,38 +439,254 @@ test("Logs & details fits the window and pages the request log, holding page 2 s
       { part: "files", label: "Files and pictures", open: 1, busy: null },
       { part: "other", label: "Other", open: 14, busy: null },
     ],
-    requests: requestsAt(0),
+    requests: usageRequests(0),
   };
   await page.clock.install();
   await page.goto("/manage?view=health&show=logs");
   await expect(logCard(page).getByText("ref01000")).toBeVisible();
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
 
-  // No card, pane, or table scrolls; the log pages instead.
-  expect(await scrollingElements(page)).toEqual([]);
-  const pager = logCard(page).getByRole("navigation", {
-    name: "Live requests pages",
-  });
-  await expect(pager).toBeVisible();
-  const firstPage = await logCard(page).getByRole("row").count();
-  expect(firstPage).toBeGreaterThan(5);
-  await expect(logCard(page).getByText(/^Showing 1–\d+ of 30$/)).toBeVisible();
+  // The log card body is the one scroller; the page does not scroll.
+  const logScroller = logCard(page).locator("[data-log-scroll]");
+  await expect(logScroller).toBeVisible();
+  expect(
+    await logScroller.evaluate((el) => el.scrollHeight > el.clientHeight),
+  ).toBe(true);
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollHeight -
+        document.documentElement.clientHeight,
+    ),
+  ).toBe(0);
+  await expect(
+    logCard(page).getByRole("navigation", { name: "Live requests pages" }),
+  ).toHaveCount(0);
+  await expect(
+    logCard(page).getByRole("combobox", { name: "Rows per page" }),
+  ).toHaveCount(0);
+  await expect(logCard(page).locator("tbody tr")).toHaveCount(20);
+  await expect(
+    logCard(page).getByText("30 requests", { exact: true }),
+  ).toBeVisible();
 
-  // Page 2 holds still while new requests arrive, and page 1 shows them.
-  await pager.getByRole("button", { name: /next/i }).click();
-  const secondRow = logCard(page).getByRole("row").nth(1);
-  const held = await secondRow.textContent();
-  state.body = { ...state.body, requests: requestsAt(3) };
+  await logScroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(logCard(page).locator("tbody tr")).toHaveCount(30);
+  await expect(
+    logCard(page).getByText("End of list", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    logCard(page).getByText("30 requests", { exact: true }),
+  ).toBeVisible();
+
+  await logScroller.evaluate((el) => {
+    el.scrollTop = 600;
+  });
+  const footer = logCard(page).locator('[data-slot="infinite-list-footer"]');
+  const backToTop = footer.getByRole("button", {
+    name: "Back to top",
+    exact: true,
+  });
+  await expect(backToTop).toBeVisible();
+  await backToTop.click();
+  await expect.poll(() => logScroller.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("a new request sample at scrollTop 200 holds the rows and shows New requests waiting", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+  const state = await installUsage(page);
+  state.body = { ...usageBody(), requests: usageRequests(0, 40) };
+  await page.clock.install();
+  await page.goto("/manage?view=health&show=logs");
+  await expect(logCard(page).getByText("ref01000")).toBeVisible();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  const logScroller = logCard(page).locator("[data-log-scroll]");
+  await expect(logCard(page).locator("tbody tr")).toHaveCount(20);
+  await expect(
+    logCard(page).getByText("40 requests", { exact: true }),
+  ).toBeVisible();
+  await logScroller.evaluate((el) => {
+    el.scrollTop = 200;
+  });
   const before = state.reads;
+  state.body = { ...state.body, requests: usageRequests(3, 40) };
   const answer = page.waitForResponse("**/api/system/usage");
   await page.clock.runFor(5_000);
   await expect.poll(() => state.reads).toBe(before + 1);
   await (await answer).finished();
-  await page.clock.runFor(1_000);
-  await expect(secondRow).toHaveText(held ?? "");
-  await pager.getByRole("button", { name: /previous/i }).click();
-  await runClockUntilVisible(page, logCard(page).getByText("ref00997"));
+  await page.clock.runFor(100);
+  await runClockUntilVisible(
+    page,
+    logCard(page)
+      .getByRole("status")
+      .filter({ hasText: "New requests waiting" }),
+  );
+  const notice = logCard(page)
+    .getByRole("status")
+    .filter({ hasText: "New requests waiting" });
+  await expect(notice).toBeVisible();
+  await expect(logCard(page).locator("tbody tr")).toHaveCount(20);
+  await expect(logCard(page).getByText("ref00997")).toHaveCount(0);
+  expect(await logScroller.evaluate((el) => el.scrollTop)).toBe(200);
+  await expect(
+    logCard(page).getByText("40 requests", { exact: true }),
+  ).toBeVisible();
+  await notice.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(logCard(page).locator("tbody tr")).toHaveCount(20);
   await expect(logCard(page).getByText("ref00997")).toBeVisible();
+  await expect.poll(() => logScroller.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("a 404 usage poll shows the owner refusal and keeps no log rows", async ({
+  page,
+}) => {
+  await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+  await page.route("**/api/system/usage", (route) =>
+    route.fulfill({ status: 404, json: { detail: "Not found" } }),
+  );
+  await page.goto("/manage?view=health&show=logs");
+  await expect(
+    page.getByText(
+      "This section is only for the person who owns the installation.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Live request log" }),
+  ).toHaveCount(0);
+});
+
+for (const status of [401, 403, 404] as const) {
+  test(`Live usage shows no rows or numbers and stops polling after a ${status} poll response`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+    let replyStatus = 200;
+    let reads = 0;
+    await page.route("**/api/system/usage", (route) => {
+      reads += 1;
+      if (replyStatus !== 200) {
+        return route.fulfill({
+          status: replyStatus,
+          headers: answeredHeaders,
+          json: { detail: `Status ${replyStatus}` },
+        });
+      }
+      return route.fulfill({
+        headers: { "Cache-Control": "no-store" },
+        json: usageBody(),
+      });
+    });
+    await page.goto("/manage?view=health&show=logs");
+    await expect(summary(page).getByText("42%", { exact: true })).toBeVisible();
+    await expect(logCard(page).getByRole("row")).not.toHaveCount(0);
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+
+    replyStatus = status;
+    const readsBeforeRefusal = reads;
+    await page.clock.runFor(5_000);
+    await expect.poll(() => reads).toBe(readsBeforeRefusal + 1);
+    const refusalText =
+      status === 404
+        ? "This section is only for the person who owns the installation."
+        : status === 401
+          ? "Verifying session access…"
+          : "Live usage could not be loaded. You do not have access.";
+    await runClockUntilVisible(
+      page,
+      page.getByText(refusalText, { exact: true }),
+    );
+    await expect(summary(page)).toHaveCount(0);
+    await expect(logCard(page)).toHaveCount(0);
+    await expect(page.getByText("42%", { exact: true })).toHaveCount(0);
+
+    // Polling stays stopped across later intervals.
+    const readsAfterRefusal = reads;
+    await page.clock.runFor(20_000);
+    expect(reads).toBe(readsAfterRefusal);
+
+    // A later 503 does not bring the prior sample or rows back.
+    replyStatus = 503;
+    if (status === 404) {
+      await page.getByRole("button", { name: "Status", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Logs & details", exact: true })
+        .click();
+      await expect.poll(() => reads).toBeGreaterThan(readsAfterRefusal);
+      await runClockUntilVisible(page, summary(page).getByRole("alert"));
+    } else {
+      await page
+        .getByRole("button", { name: "Try again", exact: true })
+        .click();
+      await expect.poll(() => reads).toBeGreaterThan(readsAfterRefusal);
+      await expect(page.getByText(refusalText, { exact: true })).toBeVisible();
+    }
+    await expect(page.getByText("42%", { exact: true })).toHaveCount(0);
+    await expect(logCard(page).getByRole("row")).toHaveCount(0);
+  });
+}
+
+test("Live usage sends no usage polls while the workspace is suspended", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await controlledSession(page, {
+    id: ownerId,
+    role: "admin",
+    operator: true,
+  });
+  const state = await installUsage(page);
+  await page.goto("/manage?view=health&show=graphs");
+  await expect(summary(page).getByText("42%", { exact: true })).toBeVisible();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({
+      status: 403,
+      json: {
+        detail: {
+          code: "ip_not_allowed",
+          message: "Blocked from this network.",
+        },
+      },
+    }),
+  );
+  await recheckSession(page);
+  await expect
+    .poll(() =>
+      page
+        .getByText(/network/i)
+        .first()
+        .isVisible(),
+    )
+    .toBe(true);
+  const readsWhenSuspended = state.reads;
+  await page.clock.runFor(20_000);
+  expect(state.reads).toBe(readsWhenSuspended);
+});
+
+test("an empty request log shows its message and zero total without Load more", async ({
+  page,
+}) => {
+  await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+  const state = await installUsage(page);
+  state.body = { ...usageBody(), requests: [] };
+  await page.goto("/manage?view=health&show=logs");
+  await expect(
+    logCard(page).getByText("No requests in the last 15 minutes."),
+  ).toBeVisible();
+  await expect(
+    logCard(page).getByText("0 requests", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    logCard(page).getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("a failed poll keeps the last figures and names the request reference", async ({

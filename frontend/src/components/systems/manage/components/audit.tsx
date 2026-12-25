@@ -7,9 +7,11 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,9 +30,10 @@ import {
 } from "@/components/ui/empty";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
-  DEFAULT_TABLE_PAGE_SIZE,
-  TablePagination,
-} from "@/components/ui/table-pagination";
+  InfiniteListEnd,
+  InfiniteListFooter,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SecurityEventsView } from "../../access/components/security-events-view";
 import { AuditActivitySkeleton } from "./manage-loading-skeletons";
@@ -57,6 +60,12 @@ import {
   isManageAuditDenied,
   setManageAuditDenied,
 } from "../adapters/manage-queries";
+import { listManageAuditLogs } from "../adapters/audit-api";
+import { FULL_PAGE_SIZE, type InfinitePage } from "@/lib/infinite-list-state";
+import {
+  readStamp,
+  recordListDenial,
+} from "../../openview/adapters/openview-queries";
 import {
   auditArea,
   auditExportBlockedReason,
@@ -66,6 +75,7 @@ import {
   readShowSystemEvents,
   writeShowSystemEvents,
   type AuditKnownNames,
+  type AuditListEntry,
 } from "../domain/audit-rules";
 import { initialActivityFilters } from "./audit-data";
 import { AuditEventSheet } from "./audit-event-sheet";
@@ -77,13 +87,6 @@ import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
 } from "../../shared/runtime/workspace-identity";
-import {
-  auditPageCursors,
-  emptyAuditPages,
-  turnAuditPage,
-  type AuditPageTurn,
-  type AuditPages,
-} from "../domain/audit-pages";
 import type { ActivityFilters } from "./audit-data";
 import { apiErrorReference } from "@/lib/api-errors";
 import { saveFile } from "@/lib/save-file";
@@ -99,6 +102,24 @@ type ManageAuditProps = {
    */
   managedDepartments: readonly string[] | null;
 };
+
+const auditLogId = (log: ManageAuditLog) => log.id;
+const SYSTEM_FOCUS_ID = "__system";
+const DESKTOP_QUERY = "(min-width: 80rem)";
+
+function subscribeDesktop(onChange: () => void) {
+  const query = window.matchMedia(DESKTOP_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function useDesktop(): boolean {
+  return useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => true,
+  );
+}
 
 function displayActor(log: Pick<ManageAuditLog, "actor_name">): string {
   return log.actor_name?.trim() || "Unknown person";
@@ -289,14 +310,12 @@ export default function ManageAudit({
         ? managedByName[0]
         : undefined
     : undefined;
-  const [pages, setPages] = useState<AuditPages>(emptyAuditPages);
   const [appliedSearch, setAppliedSearch] = useState("");
   const [actorSearch, setActorSearch] = useState("");
   const [appliedActorSearch, setAppliedActorSearch] = useState("");
   const [chosenActor, setChosenActor] = useState<AuditPersonOption | null>(
     null,
   );
-  const [pageSize, setPageSize] = useState<number>(DEFAULT_TABLE_PAGE_SIZE);
   const [selected, setSelected] = useState<ManageAuditLog | null>(null);
   const [showSystem, setShowSystem] = useState(() =>
     readShowSystemEvents(viewerId),
@@ -307,7 +326,24 @@ export default function ManageAudit({
   );
   const [notice, setNotice] = useState("");
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
+  const lastSelectedIdRef = useRef<string | null>(null);
   const exportTrigger = useRef<HTMLButtonElement | null>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
+  const [scrollContainer, setScrollContainer] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const focusTopRef = useRef<HTMLElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  const scrollToIndexRef = useRef<((index: number) => void) | null>(null);
+  const [renderedIds, setRenderedIds] = useState<string[]>([]);
+  const entriesRef = useRef<readonly AuditListEntry[]>([]);
+  const wide = useDesktop();
+  useLayoutEffect(() => {
+    focusTopRef.current =
+      rootRef.current?.querySelector<HTMLElement>('input[type="search"]') ??
+      headingRef.current;
+  });
   // A manager's reads wait for a department; an administrator's never do.
   const scopeReady = managedDepartments === null || departmentId !== undefined;
   const reading =
@@ -318,27 +354,23 @@ export default function ManageAudit({
   });
   const firstPageRequest = auditRequestFromFilters(
     { ...filters, query: appliedSearch },
-    pageSize,
+    FULL_PAGE_SIZE,
     0,
     workspaceQuery.data?.timezone,
     departmentId,
   );
-  // Pages after the first send the cursor of the page before (contract 2.3).
-  // The stack belongs to this reader, organization and request; for any
-  // other it is empty, so a change starts again at page 1.
-  const pageRequestKey = JSON.stringify(firstPageRequest);
-  const pageCursors = auditPageCursors(pages, pageReader, pageRequestKey);
-  const pageIndex = pageCursors.length;
-  const listRequest: ManageAuditListRequest =
-    pageIndex === 0
-      ? firstPageRequest
-      : { ...firstPageRequest, cursor: pageCursors[pageIndex - 1] };
-  const turnPage = (turn: AuditPageTurn) =>
-    setPages((current) =>
-      turnAuditPage(current, pageReader, pageRequestKey, turn),
-    );
+  const resetKey = JSON.stringify({
+    ...firstPageRequest,
+    limit: undefined,
+    offset: undefined,
+    reader: pageReader,
+  });
+  const requestRef = useRef<ManageAuditListRequest>(firstPageRequest);
+  useLayoutEffect(() => {
+    requestRef.current = firstPageRequest;
+  });
   const listQuery = useQuery({
-    ...manageAuditListOptions(pageReader, listRequest),
+    ...manageAuditListOptions(pageReader, firstPageRequest),
     enabled: reading,
   });
   // The unsearched options name the Area filter and the first people; a
@@ -380,7 +412,100 @@ export default function ManageAudit({
         !isAdmissionRefusal(error),
     );
   const auditConcealed = auditRefused || admissionRefused || workspaceSuspended;
-  const logs = auditConcealed ? [] : (listQuery.data?.items ?? []);
+  const auditFirstPage = useMemo<InfinitePage<ManageAuditLog> | null>(() => {
+    if (!listQuery.data) return null;
+    const p = listQuery.data.pagination;
+    return {
+      items: listQuery.data.items,
+      hasMore: p.has_more,
+      nextOffset: p.offset + p.count,
+      cursor: p.next_cursor,
+      total: p.total,
+      totalIsCapped: p.total_is_capped,
+    };
+  }, [listQuery.data]);
+  const auditReadAt = readStamp(listQuery);
+  const loadNextAuditPage = useCallback(
+    async ({
+      cursor,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<ManageAuditLog>> => {
+      const next = await listManageAuditLogs(
+        {
+          ...requestRef.current,
+          offset: 0,
+          ...(cursor ? { cursor } : {}),
+        },
+        signal,
+      );
+      const p = next.pagination;
+      return {
+        items: next.items,
+        hasMore: p.has_more,
+        nextOffset: p.offset + p.count,
+        cursor: p.next_cursor,
+        total: p.total,
+        totalIsCapped: p.total_is_capped,
+      };
+    },
+    [],
+  );
+  const refreshAuditList = useCallback(async () => {
+    const result = await listQuery.refetch();
+    if (result.isError) throw result.error;
+  }, [listQuery]);
+  const handleAuditAccessLost = useCallback(
+    (error: ApiError) => {
+      recordListDenial(queryClient, [manageKeys.auditLists()], error);
+    },
+    [queryClient],
+  );
+  const handleAuditFocus = useCallback((id: string, index: number) => {
+    const eventIndex = entriesRef.current.findIndex(
+      (entry) => entry.kind === "event" && entry.log.id === id,
+    );
+    if (eventIndex >= 0) {
+      scrollToIndexRef.current?.(eventIndex);
+      setPendingFocusId(id);
+      return;
+    }
+    const systemIndex = entriesRef.current.findIndex(
+      (entry) => entry.kind === "system",
+    );
+    if (systemIndex >= 0) {
+      scrollToIndexRef.current?.(systemIndex);
+      setPendingFocusId(SYSTEM_FOCUS_ID);
+      return;
+    }
+    scrollToIndexRef.current?.(index);
+    setPendingFocusId(id);
+  }, []);
+  const list = useInfiniteList<ManageAuditLog>({
+    resetKey,
+    firstPage: auditFirstPage,
+    firstPageError: listQuery.error,
+    readAt: auditReadAt,
+    getId: auditLogId,
+    loadPage: loadNextAuditPage,
+    loadErrorMessage: "More audit entries could not be loaded.",
+    onRefresh: refreshAuditList,
+    onAccessLost: handleAuditAccessLost,
+    scrollElement: wide ? scrollContainer : null,
+    enabled: reading,
+    onFocusItem: handleAuditFocus,
+    focusTopRef,
+  });
+  const total = auditConcealed ? 0 : (list.total ?? 0);
+  const logs = auditConcealed ? [] : list.items;
+  useEffect(() => {
+    if (!list.accessLost) return;
+    setSelected(null);
+    setExportOpen(false);
+  }, [list.accessLost]);
   const actors = auditConcealed ? [] : (peopleQuery.data?.actors ?? []);
   const actorOptions: AuditPersonOption[] = [
     ...new Map(
@@ -402,9 +527,10 @@ export default function ManageAudit({
   const departmentNames: ReadonlyMap<string, string> = auditConcealed
     ? new Map()
     : loadedDepartmentNames;
-  // One cached read per distinct record field on this page (MD16); a field
-  // the viewer cannot read keeps its short id.
-  const fieldIds = auditFieldIds(logs);
+  // One cached read per distinct record field on the rows in the view
+  // (MD16); a field the viewer cannot read keeps its short id.
+  const renderedSet = new Set(renderedIds);
+  const fieldIds = auditFieldIds(logs.filter((log) => renderedSet.has(log.id)));
   const fieldQueries = useQueries({
     queries: fieldIds.map((fieldId) => ({
       ...manageAuditFieldOptions(fieldId),
@@ -444,14 +570,6 @@ export default function ManageAudit({
       ),
     ),
   };
-  const total = auditConcealed ? 0 : (listQuery.data?.pagination.total ?? 0);
-  const totalIsCapped =
-    !auditConcealed && (listQuery.data?.pagination.total_is_capped ?? false);
-  const hasMore =
-    !auditConcealed && (listQuery.data?.pagination.has_more ?? false);
-  // A cursor page answers offset 0, so the range starts from the page number.
-  const pageOffset = pageIndex * pageSize;
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const exportLogs = auditConcealed ? [] : (exportQuery.data?.items ?? []);
   const exportCount = auditConcealed
     ? 0
@@ -491,23 +609,43 @@ export default function ManageAudit({
               ? null
               : "Wait for the preview to load.";
   const searching = appliedSearch.trim() !== "";
-  const entries = auditListEntries(logs, {
-    showSystem,
-    searching,
-    entity: filters.entity,
+  const entries = useMemo(
+    () =>
+      auditListEntries(logs, {
+        showSystem,
+        searching,
+        entity: filters.entity,
+      }),
+    [filters.entity, logs, searching, showSystem],
+  );
+  useLayoutEffect(() => {
+    entriesRef.current = entries;
   });
+  useEffect(() => {
+    if (!pendingFocusId) return;
+    const selector =
+      pendingFocusId === SYSTEM_FOCUS_ID
+        ? "[data-audit-system-row] button"
+        : `[data-audit-id="${CSS.escape(pendingFocusId)}"] button`;
+    const button = rootRef.current?.querySelector<HTMLElement>(selector);
+    if (!button) return;
+    button.focus();
+    setPendingFocusId(null);
+  }, [entries, pendingFocusId]);
   // Relative times count from the moment this page was read.
-  const readAt = new Date(listQuery.dataUpdatedAt);
+  const listReadTime = new Date(listQuery.dataUpdatedAt);
   const unformatted = workspaceQuery.isPending
     ? "Loading date format…"
     : "Date format unavailable";
   const textFor = (log: ManageAuditLog): AuditRowText => ({
     person: displayActor(log),
     time: displayRegion
-      ? auditRowTime(log.created_at, readAt, displayRegion)
+      ? auditRowTime(log.created_at, listReadTime, displayRegion)
       : unformatted,
     exactTime: displayRegion
-      ? auditRowTime(log.created_at, readAt, displayRegion, { seconds: true })
+      ? auditRowTime(log.created_at, listReadTime, displayRegion, {
+          seconds: true,
+        })
       : unformatted,
     area: auditArea(log, departmentNames),
   });
@@ -563,38 +701,15 @@ export default function ManageAudit({
     if (filters.query === appliedSearch) return;
     const timer = setTimeout(() => {
       setAppliedSearch(filters.query);
-      setPages(emptyAuditPages);
     }, 300);
     return () => clearTimeout(timer);
   }, [filters.query, appliedSearch]);
-
-  const pageAnswer = listQuery.data?.pagination;
-  useEffect(() => {
-    if (!pageAnswer || pageIndex === 0) return;
-    // An exact total that shrank below this page moves to its last page; a
-    // capped total is a lower bound and moves nothing. A cursor page with no
-    // rows while rows remain goes back one page.
-    if (!pageAnswer.total_is_capped && pageIndex > pageCount - 1)
-      setPages((current) =>
-        turnAuditPage(current, pageReader, pageRequestKey, {
-          to: "page",
-          index: pageCount - 1,
-        }),
-      );
-    else if (pageAnswer.count === 0 && pageAnswer.total > 0)
-      setPages((current) =>
-        turnAuditPage(current, pageReader, pageRequestKey, {
-          to: "previous",
-        }),
-      );
-  }, [pageAnswer, pageIndex, pageCount, pageReader, pageRequestKey]);
 
   function updateFilter<Key extends keyof ActivityFilters>(
     key: Key,
     value: ActivityFilters[Key],
   ) {
     setFilters((current) => ({ ...current, [key]: value }));
-    if (key !== "query") setPages(emptyAuditPages);
     setNotice("");
   }
 
@@ -608,7 +723,6 @@ export default function ManageAudit({
     setChosenActor(null);
     setActorSearch("");
     setAppliedActorSearch("");
-    setPages(emptyAuditPages);
     setNotice("");
   }
 
@@ -631,7 +745,7 @@ export default function ManageAudit({
     const request = auditFiltersFromRequest(
       auditRequestFromFilters(
         { ...filters, query: appliedSearch },
-        pageSize,
+        FULL_PAGE_SIZE,
         0,
         workspaceQuery.data?.timezone,
         departmentId,
@@ -668,7 +782,7 @@ export default function ManageAudit({
     await auditPurge.current;
     try {
       await queryClient.fetchQuery({
-        ...manageAuditListOptions(pageReader, listRequest),
+        ...manageAuditListOptions(pageReader, firstPageRequest),
         staleTime: 0,
       });
       setManageAuditDenied(queryClient, false);
@@ -749,10 +863,16 @@ export default function ManageAudit({
       onValueChange={(value) => onSecurityEventsSelected(value === "security")}
     >
       <section
+        ref={rootRef}
         aria-labelledby="audit-region-label"
         className="manage-fill flex min-w-0 flex-col gap-3"
       >
-        <h2 id="audit-region-label" className="sr-only">
+        <h2
+          ref={headingRef}
+          id="audit-region-label"
+          tabIndex={-1}
+          className="sr-only"
+        >
           {securityActive ? "Audit sections" : "Activity history"}
         </h2>
         {renderHeader(exportButton, viewSwitch)}
@@ -826,7 +946,6 @@ export default function ManageAudit({
                           user: "",
                           entity: "",
                         }));
-                        setPages(emptyAuditPages);
                       },
                     }
                   : null
@@ -897,8 +1016,16 @@ export default function ManageAudit({
                     </EmptyHeader>
                   </Empty>
                 ) : (
-                  <DataTableCard className="manage-fill">
+                  <DataTableCard className="manage-fill overflow-clip">
                     <AuditRows
+                      scrollRef={setScrollContainer}
+                      desktop={wide}
+                      scrollElement={wide ? scrollContainer : null}
+                      pendingFocusId={pendingFocusId}
+                      scrollToIndexRef={scrollToIndexRef}
+                      onRenderedIdsChange={setRenderedIds}
+                      total={total}
+                      totalIsCapped={list.totalIsCapped}
                       entries={entries}
                       textFor={textFor}
                       fieldNames={fieldNames}
@@ -906,30 +1033,38 @@ export default function ManageAudit({
                       selectedId={selected?.id ?? null}
                       onOpen={(log, opener) => {
                         detailTrigger.current = opener;
+                        lastSelectedIdRef.current = log.id;
                         setSelected(log);
                       }}
                       onToggleSystem={toggleSystem}
+                      end={
+                        <InfiniteListEnd
+                          hasMore={list.hasMore}
+                          loadingMore={list.loadingMore}
+                          error={list.error}
+                          loadedPages={list.loadedPages}
+                          itemCount={list.items.length}
+                          stalled={list.stalled}
+                          hasUpdates={list.hasUpdates}
+                          sentinelRef={list.sentinelRef}
+                          loadMoreButtonRef={list.loadMoreButtonRef}
+                          containerRef={list.endContainerRef}
+                          statusRef={list.statusRef}
+                          endRef={list.endRef}
+                          retryTargetRef={list.retryTargetRef}
+                          onLoadMore={() => void list.loadMore()}
+                          onRetry={() => void list.retry()}
+                          onRefresh={() => void list.refresh()}
+                        />
+                      }
                     />
-                    <TablePagination
-                      ariaLabel="Activity pages"
-                      className="shrink-0 px-3 py-2 lg:py-2"
-                      total={total}
-                      offset={pageOffset}
-                      rowCount={logs.length}
-                      pageSize={pageSize}
-                      hasMore={hasMore}
-                      totalIsCapped={totalIsCapped}
-                      onPageIndexChange={(next) => {
-                        const cursor = listQuery.data?.pagination.next_cursor;
-                        if (next === pageIndex + 1 && cursor)
-                          turnPage({ to: "next", cursor });
-                        else if (next < pageIndex)
-                          turnPage({ to: "page", index: next });
-                      }}
-                      onPageSizeChange={(size) => {
-                        setPageSize(size);
-                        setPages(emptyAuditPages);
-                      }}
+                    <InfiniteListFooter
+                      total={list.total}
+                      totalIsCapped={list.totalIsCapped}
+                      one="entry"
+                      many="entries"
+                      showBackToTop={list.showBackToTop}
+                      onBackToTop={list.backToTop}
                     />
                   </DataTableCard>
                 )}
@@ -945,11 +1080,25 @@ export default function ManageAudit({
               region={displayRegion}
               admin={exportAdmitted}
               onClose={() => setSelected(null)}
-              finalFocus={() =>
-                detailTrigger.current?.isConnected
-                  ? detailTrigger.current
-                  : null
-              }
+              finalFocus={() => {
+                if (detailTrigger.current?.isConnected)
+                  return detailTrigger.current;
+                const id = lastSelectedIdRef.current;
+                if (id) {
+                  const connected = rootRef.current?.querySelector<HTMLElement>(
+                    `[data-audit-id="${CSS.escape(id)}"] button`,
+                  );
+                  if (connected?.isConnected) return connected;
+                  const index = entriesRef.current.findIndex(
+                    (entry) => entry.kind === "event" && entry.log.id === id,
+                  );
+                  if (index >= 0) {
+                    scrollToIndexRef.current?.(index);
+                    setPendingFocusId(id);
+                  }
+                }
+                return focusTopRef.current ?? headingRef.current;
+              }}
             />
 
             <AuditExportDialog

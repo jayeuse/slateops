@@ -2,7 +2,9 @@ import { readFile } from "node:fs/promises";
 
 import { personColorIndex } from "../../src/lib/person-color";
 import {
+  answeredHeaders,
   expect,
+  expectAnsweredReference,
   expectNoHorizontalScroll,
   heldResponse,
   signedInAs,
@@ -464,7 +466,7 @@ test("Audit uses server filters, sort and page requests, with server-named actor
     exact: true,
   });
   await expect(table).toBeVisible();
-  await expect(table.locator("tbody tr")).toHaveCount(10);
+  await expect(table.locator("tbody tr")).toHaveCount(12);
   await expect(
     table.getByText("Mara Santos", { exact: true }).first(),
   ).toBeVisible();
@@ -506,7 +508,7 @@ test("Audit uses server filters, sort and page requests, with server-named actor
     }),
   ).toBeVisible();
 
-  expect(api.requests[0]?.searchParams.get("limit")).toBe("10");
+  expect(api.requests[0]?.searchParams.get("limit")).toBe("50");
   expect(api.requests[0]?.searchParams.get("offset")).toBe("0");
   expect(api.requests[0]?.searchParams.get("sort_by")).toBe("created_at");
   expect(api.requests[0]?.searchParams.get("sort_order")).toBe("desc");
@@ -617,7 +619,474 @@ test("Audit uses server filters, sort and page requests, with server-named actor
   ).toBeVisible();
 });
 
-test("Audit rows are 40px sentences, each whole row opens its event, and paging is server-backed", async ({
+function virtualAuditLogs(count = 150) {
+  const logs = makeAuditLogs(count);
+  logs.forEach((log, index) => {
+    log.created_at = new Date(
+      Date.UTC(2026, 0, 1, 0, count - index),
+    ).toISOString();
+    log.target_label = `Audit row ${index + 1}`;
+  });
+  return logs;
+}
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+] as const) {
+  test(`Audit virtualizes 150 rows at ${viewport.width}px across scrolling, opening and printing`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const logs = virtualAuditLogs(150);
+    const api = createAuditRoute(logs);
+    const holdPage3 = heldResponse();
+    let holdOnce = true;
+    await page.route("**/api/audit-logs**", async (route) => {
+      const url = new URL(route.request().url());
+      if (
+        url.pathname === "/api/audit-logs" &&
+        url.searchParams.get("cursor") === "after-100" &&
+        holdOnce
+      ) {
+        holdOnce = false;
+        holdPage3.enter();
+        await holdPage3.released;
+      }
+      await api.handle(route);
+    });
+    await page.goto("/manage?view=audit");
+    const desktop = viewport.width === 1440;
+    const table = page.getByRole("table", {
+      name: "Activity history table",
+      exact: true,
+    });
+    const rows = desktop
+      ? table.locator("tbody tr[data-audit-id]")
+      : page
+          .getByRole("list", { name: "Activity history", exact: true })
+          .locator("li[data-audit-id]");
+    const scroller = desktop
+      ? page.locator(".manage-scroll").filter({ visible: true })
+      : null;
+    const scrollToEnd = async () => {
+      if (scroller)
+        await scroller.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+        });
+      else
+        await page.evaluate(() =>
+          window.scrollTo(0, document.documentElement.scrollHeight),
+        );
+    };
+    const scrollTop = async () =>
+      scroller
+        ? scroller.evaluate((el) => el.scrollTop)
+        : page.evaluate(() => window.scrollY);
+    await expect(rows).toHaveCount(50);
+    await expect(page.getByText("150 entries", { exact: true })).toBeVisible();
+
+    // Page 2 reaches 100 rows: still plain DOM, so row 90 is attached.
+    await scrollToEnd();
+    await expect
+      .poll(() => api.requests.at(-1)?.searchParams.get("cursor"))
+      .toBe("after-50");
+    await expect(rows).toHaveCount(100);
+    const row90 = rows.filter({ hasText: "Audit row 90" });
+    const row90Button = row90.getByRole("button");
+    await row90Button.focus();
+    await expect(row90Button).toBeFocused();
+    if (scroller) {
+      const box = (await scroller.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    } else {
+      await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    }
+    await page.mouse.wheel(0, 2400);
+    await holdPage3.entered;
+    const before = await scrollTop();
+    expect(before).toBeGreaterThan(0);
+    holdPage3.release();
+    await expect
+      .poll(() => api.requests.at(-1)?.searchParams.get("cursor"))
+      .toBe("after-100");
+    await expect.poll(() => rows.count()).toBeLessThan(60);
+    expect(await scrollTop()).toBeGreaterThanOrEqual(before - 1);
+    await expect(row90Button).toBeFocused();
+
+    // Reach the end by wheel on a phone: the last row shows and the list
+    // stays virtualized.
+    if (!scroller) {
+      // A middle row shows as the wheel scrolls further down the page.
+      await expect
+        .poll(
+          async () => {
+            await page.mouse.wheel(0, 300);
+            return rows.filter({ hasText: "Audit row 120" }).isVisible();
+          },
+          { timeout: 8_000 },
+        )
+        .toBe(true);
+    }
+
+    await expect
+      .poll(
+        async () => {
+          if (scroller) await scrollToEnd();
+          else await page.mouse.wheel(0, 2400);
+          return page.getByText("End of list", { exact: true }).isVisible();
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+    expect(await rows.count()).toBeLessThan(60);
+    const last = rows.filter({ hasText: "Audit row 150" });
+    await expect(last).toBeVisible();
+    const lastButton = last.getByRole("button");
+    await lastButton.click();
+    const sheet = page.getByRole("dialog").filter({
+      has: page.getByRole("button", {
+        name: "Close event details",
+        exact: true,
+      }),
+    });
+    await expect(sheet).toBeVisible();
+    await sheet
+      .getByRole("button", { name: "Close event details", exact: true })
+      .click();
+    await expect(sheet).toBeHidden();
+    await expect(lastButton).toBeFocused();
+    if (!scroller) {
+      await expect(
+        page
+          .getByRole("list", { name: "Activity history", exact: true })
+          .locator('li[role="presentation"]'),
+      ).toHaveCount(0);
+    }
+
+    await page.emulateMedia({ media: "print" });
+    await expect(rows).toHaveCount(150);
+  });
+}
+
+test("a new Audit row focused from Load more scrolls below the page header at 390px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const logs = virtualAuditLogs(150);
+  const api = createAuditRoute(logs);
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  const rows = page
+    .getByRole("list", { name: "Activity history", exact: true })
+    .locator("li[data-audit-id]");
+  await expect(rows).toHaveCount(50);
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  await expect
+    .poll(() => api.requests.at(-1)?.searchParams.get("cursor"))
+    .toBe("after-50");
+  await expect(rows).toHaveCount(100);
+  const loadMore = page.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => api.requests.at(-1)?.searchParams.get("cursor"))
+    .toBe("after-100");
+  await expect.poll(() => rows.count()).toBeLessThan(60);
+  const row101 = rows.filter({ hasText: "Audit row 101" });
+  const row101Button = row101.getByRole("button");
+  await expect(row101Button).toBeFocused();
+  const box = (await row101Button.boundingBox())!;
+  const headerBox = (await page
+    .locator('header[data-skin="topbar"]')
+    .boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
+});
+
+test("Audit stays mounted while scrolling 400 mixed-height rows across 8 pages at 390px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  const logs = virtualAuditLogs(400);
+  logs.forEach((log, index) => {
+    log.target_label =
+      index % 2 === 1
+        ? `Audit row ${index + 1} with a long wrapped sentence that takes several lines on a narrow phone viewport so row heights vary sharply`
+        : `Row ${index + 1}`;
+  });
+  const api = createAuditRoute(logs);
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  const rows = page
+    .getByRole("list", { name: "Activity history", exact: true })
+    .locator("li[data-audit-id]");
+  await expect(rows).toHaveCount(50);
+  await page.mouse.move(195, 420);
+  for (let pageNumber = 2; pageNumber <= 8; pageNumber++) {
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    await expect
+      .poll(() => api.requests.length)
+      .toBeGreaterThanOrEqual(pageNumber);
+    await page.mouse.wheel(0, 240);
+    await expect(
+      page.getByText("Something went wrong.", { exact: true }),
+    ).toHaveCount(0);
+  }
+  await expect.poll(() => rows.count()).toBeLessThan(80);
+  for (const fraction of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
+    await page.evaluate((f) => {
+      window.scrollTo(0, Math.round(document.documentElement.scrollHeight * f));
+    }, fraction);
+    await page.mouse.wheel(0, 120);
+    await expect(
+      page.getByText("Something went wrong.", { exact: true }),
+    ).toHaveCount(0);
+  }
+  await expect(rows.first()).toBeVisible();
+  expect(
+    errors.filter((text) => /Maximum update depth|#185/.test(text)),
+  ).toEqual([]);
+});
+
+test("Audit table keeps aria-rowindex within aria-rowcount when system rows are expanded", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const logs = virtualAuditLogs(150);
+  for (let index = 0; index < 10; index++) {
+    const log = logs[index]!;
+    log.entity_type = "in_app_notifications";
+    log.action = "update";
+    log.target_label = `System event ${index + 1}`;
+    log.before = { read_at: null };
+    log.after = { read_at: "2026-09-12T12:30:00Z" };
+  }
+  const api = createAuditRoute(logs);
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  const table = page.getByRole("table", {
+    name: "Activity history table",
+    exact: true,
+  });
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await expect(table.locator("tbody tr[data-audit-id]")).toHaveCount(40);
+  await expect
+    .poll(
+      async () => {
+        await scroller.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+        });
+        return page.getByText("End of list", { exact: true }).isVisible();
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  await scroller.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.getByRole("button", { name: "Show system events" }).click();
+  await expect(
+    page.getByRole("button", { name: "Hide system events" }),
+  ).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        await scroller.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+        });
+        return table
+          .locator("tbody tr[data-audit-id]")
+          .filter({ hasText: "Audit row 150" })
+          .isVisible();
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  const { rowCount, maxRowIndex } = await table.evaluate((el) => {
+    const count = Number(el.getAttribute("aria-rowcount"));
+    const indices = [...el.querySelectorAll("tbody tr[aria-rowindex]")].map(
+      (row) => Number(row.getAttribute("aria-rowindex")),
+    );
+    return { rowCount: count, maxRowIndex: Math.max(...indices) };
+  });
+  expect(maxRowIndex).toBeLessThanOrEqual(rowCount);
+});
+
+test("Audit Load more focuses the folded system row button when the first new row is a system event", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const logs = virtualAuditLogs(80);
+  const systemLog = logs[50]!;
+  systemLog.entity_type = "in_app_notifications";
+  systemLog.action = "update";
+  systemLog.target_label = "First new system event";
+  systemLog.before = { read_at: null };
+  systemLog.after = { read_at: "2026-09-12T12:30:00Z" };
+  const api = createAuditRoute(logs);
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  const table = page.getByRole("table", {
+    name: "Activity history table",
+    exact: true,
+  });
+  await expect(table.locator("tbody tr[data-audit-id]")).toHaveCount(50);
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => api.requests.at(-1)?.searchParams.get("cursor"))
+    .toBe("after-50");
+  await expect(
+    page.getByRole("button", { name: "Show system events" }),
+  ).toBeFocused();
+});
+
+test("Closing an Audit sheet whose opener unmounted returns focus to that row, never the body", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const logs = virtualAuditLogs(150);
+  const api = createAuditRoute(logs);
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  const table = page.getByRole("table", {
+    name: "Activity history table",
+    exact: true,
+  });
+  await expect(table.locator("tbody tr[data-audit-id]")).toHaveCount(50);
+  const row1 = table
+    .locator("tbody tr[data-audit-id]")
+    .filter({ has: page.getByRole("button", { name: /Audit row 1,/ }) });
+  await row1.getByRole("button").click();
+  const sheet = page.getByRole("dialog").filter({
+    has: page.getByRole("button", {
+      name: "Close event details",
+      exact: true,
+    }),
+  });
+  await expect(sheet).toBeVisible();
+  // Switching below 1280px unmounts the table opener and mounts the phone list.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sheet
+    .getByRole("button", { name: "Close event details", exact: true })
+    .click();
+  await expect(sheet).toBeHidden();
+  await expect(
+    page
+      .getByRole("list", { name: "Activity history", exact: true })
+      .locator("li[data-audit-id]")
+      .filter({ has: page.getByRole("button", { name: /Audit row 1,/ }) })
+      .getByRole("button"),
+  ).toBeFocused();
+});
+
+test("Audit renders the desktop table on first frame without flashing the phone list at 1440px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    const record = { sawPhoneList: false };
+    (window as unknown as { __auditFlash?: typeof record }).__auditFlash =
+      record;
+    new MutationObserver(() => {
+      if (document.querySelector('ul[aria-label="Activity history"]')) {
+        record.sawPhoneList = true;
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const api = createAuditRoute(virtualAuditLogs(20));
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  await expect(
+    page.getByRole("table", { name: "Activity history table", exact: true }),
+  ).toBeVisible();
+  const sawPhoneList = await page.evaluate(
+    () =>
+      (window as unknown as { __auditFlash?: { sawPhoneList: boolean } })
+        .__auditFlash?.sawPhoneList ?? false,
+  );
+  expect(sawPhoneList).toBe(false);
+});
+
+test("Audit's virtual list keeps the folded system row and expands it across 150 entries", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const logs = virtualAuditLogs(150);
+  for (let index = 0; index < 10; index++) {
+    const log = logs[index]!;
+    log.entity_type = "in_app_notifications";
+    log.action = "update";
+    log.target_label = `System event ${index + 1}`;
+    log.before = { read_at: null };
+    log.after = { read_at: "2026-09-12T12:30:00Z" };
+  }
+  const api = createAuditRoute(logs);
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  const table = page.getByRole("table", {
+    name: "Activity history table",
+    exact: true,
+  });
+  const rows = table.locator("tbody tr[data-audit-id]");
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  const scrollToEnd = async () =>
+    scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+  await expect(rows).toHaveCount(40);
+  await expect
+    .poll(
+      async () => {
+        await scrollToEnd();
+        return page.getByText("End of list", { exact: true }).isVisible();
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  expect(await rows.count()).toBeLessThan(60);
+  await scroller.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  const show = page.getByRole("button", { name: "Show system events" });
+  await expect(show).toBeVisible();
+  await show.click();
+  await expect(
+    page.getByRole("button", { name: "Hide system events" }),
+  ).toBeVisible();
+  await expect(
+    rows.filter({ hasText: "System event 2" }).first(),
+  ).toBeVisible();
+  expect(await rows.count()).toBeLessThan(60);
+  await expect
+    .poll(
+      async () => {
+        await scrollToEnd();
+        return rows.filter({ hasText: "Audit row 150" }).isVisible();
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  expect(await rows.count()).toBeLessThan(60);
+  await page.emulateMedia({ media: "print" });
+  await expect(rows).toHaveCount(150);
+});
+
+test("Audit rows are 40px sentences, each whole row opens its event, and the list reads 50 rows at a time", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -662,23 +1131,16 @@ test("Audit rows are 40px sentences, each whole row opens its event, and paging 
   await expect(sheet).toBeHidden();
   await expect(open).toBeFocused();
 
+  await expect(page.getByText("12 entries", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("Showing 1–10 of 12", { exact: true }),
-  ).toBeVisible();
-  await page.getByRole("combobox", { name: "Rows per page" }).selectOption("5");
+    page.getByRole("combobox", { name: "Rows per page" }),
+  ).toHaveCount(0);
   await expect(
-    page.getByText("Showing 1–5 of 12", { exact: true }),
-  ).toBeVisible();
-  expect(api.requests.at(-1)?.searchParams.get("limit")).toBe("5");
+    page.getByRole("navigation", { name: "Activity pages" }),
+  ).toHaveCount(0);
+  expect(api.requests.at(-1)?.searchParams.get("limit")).toBe("50");
 
-  const pages = page.getByRole("navigation", { name: "Activity pages" });
-  await pages.getByRole("button", { name: "Go to next page" }).click();
-  await expect
-    .poll(() => api.requests.at(-1)?.searchParams.get("cursor"))
-    .toBe("after-5");
-  await expect(
-    page.getByText("Showing 6–10 of 12", { exact: true }),
-  ).toBeVisible();
+  // A row past the old row 10 opens its event.
   await table
     .getByRole("button", { name: /^Created\. Person Paged detail target, / })
     .click();
@@ -695,56 +1157,339 @@ test("Audit rows are 40px sentences, each whole row opens its event, and paging 
       offset: api.requests.at(-1)?.searchParams.get("offset"),
     }))
     .toEqual({ entity: "records", offset: "0" });
-  await expect(
-    page.getByText("Showing 1–5 of 6", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("6 entries", { exact: true })).toBeVisible();
 });
 
-test("Audit pages a capped list forward and back by cursor and counts each range from its page", async ({
+test("Audit loads the next 50 rows by the server cursor and reaches the end of the list", async ({
   page,
 }) => {
-  // Above 10,000 entries the total is capped: the footer says "10,000+", a
-  // later page sends the cursor of the page before, and a cursor page
-  // (offset 0 in the answer) still counts its range from the page number.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = createAuditRoute(makeAuditLogs(80));
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  const table = page.getByRole("table", {
+    name: "Activity history table",
+    exact: true,
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await expect(page.getByText("80 entries", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Load more", exact: true }),
+  ).toBeVisible();
+  expect(api.requests[0]?.searchParams.get("limit")).toBe("50");
+  expect(api.requests[0]?.searchParams.get("offset")).toBe("0");
+  expect(api.requests[0]?.searchParams.has("cursor")).toBe(false);
+
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(() => api.requests.at(-1)?.searchParams.get("cursor"))
+    .toBe("after-50");
+  expect(api.requests.at(-1)?.searchParams.has("offset")).toBe(false);
+  expect(api.requests.at(-1)?.searchParams.get("limit")).toBe("50");
+  await expect(table.locator("tbody tr")).toHaveCount(80);
+  await expect(page.getByText("80 entries", { exact: true })).toBeVisible();
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
+  await expect(table.locator("tbody button[aria-label]")).toHaveCount(80);
+  const footer = page.locator('[data-slot="infinite-list-footer"]');
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const backToTop = footer.getByRole("button", {
+    name: "Back to top",
+    exact: true,
+  });
+  await expect(backToTop).toBeVisible();
+  await backToTop.click();
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(
+    page.getByRole("searchbox", { name: "Search activity", exact: true }),
+  ).toBeFocused();
+});
+
+test("Audit counts a capped list and loads its next cursor page without page buttons", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const api = createAuditRoute(makeAuditLogs(10_001));
   await page.route("**/api/audit-logs**", (route) => api.handle(route));
   await page.goto("/manage?view=audit");
-  const pages = page.getByRole("navigation", { name: "Activity pages" });
-  const next = pages.getByRole("button", { name: "Go to next page" });
-  const previous = pages.getByRole("button", { name: "Go to previous page" });
+  const table = page.getByRole("table", {
+    name: "Activity history table",
+    exact: true,
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
   await expect(
-    page.getByText("Showing 1–10 of 10,000+", { exact: true }),
+    page.getByText("10,000+ entries", { exact: true }),
   ).toBeVisible();
-  await expect(pages.getByLabel("Page 1 of 1,000+")).toBeVisible();
-  await next.click();
   await expect(
-    page.getByText("Showing 11–20 of 10,000+", { exact: true }),
-  ).toBeVisible();
-  await next.click();
+    page.getByRole("navigation", { name: "Activity pages" }),
+  ).toHaveCount(0);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect
+    .poll(() => api.requests.at(-1)?.searchParams.get("cursor"))
+    .toBe("after-50");
+  expect(api.requests.at(-1)?.searchParams.has("offset")).toBe(false);
+  await expect(table.locator("tbody tr")).toHaveCount(100);
   await expect(
-    page.getByText("Showing 21–30 of 10,000+", { exact: true }),
+    page.getByText("10,000+ entries", { exact: true }),
   ).toBeVisible();
-  await expect(pages.getByLabel("Page 3 of 1,000+")).toBeVisible();
-  expect(
-    api.requests
-      .slice(-2)
-      .map((url) => [
-        url.searchParams.get("cursor"),
-        url.searchParams.get("offset"),
-      ]),
-  ).toEqual([
-    ["after-10", null],
-    ["after-20", null],
-  ]);
-  await previous.click();
-  await expect(
-    page.getByText("Showing 11–20 of 10,000+", { exact: true }),
-  ).toBeVisible();
-  await previous.click();
-  await expect(
-    page.getByText("Showing 1–10 of 10,000+", { exact: true }),
-  ).toBeVisible();
-  await expect(previous).toBeDisabled();
+});
+
+test("a failed Audit continuation keeps the loaded rows and Try again appends the cursor page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = createAuditRoute(makeAuditLogs(80));
+  let fail = true;
+  await page.route("**/api/audit-logs**", async (route) => {
+    const url = new URL(route.request().url());
+    if (
+      url.pathname === "/api/audit-logs" &&
+      url.searchParams.get("cursor") === "after-50" &&
+      fail
+    ) {
+      fail = false;
+      await route.fulfill({
+        status: 503,
+        headers: answeredHeaders,
+        json: { detail: "Unavailable" },
+      });
+      return;
+    }
+    await api.handle(route);
+  });
+  await page.goto("/manage?view=audit");
+  const table = page.getByRole("table", {
+    name: "Activity history table",
+    exact: true,
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const alert = scroller.getByRole("alert").filter({
+    hasText: "More audit entries could not be loaded.",
+  });
+  await expect(alert).toBeVisible();
+  await expectAnsweredReference(alert);
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+
+  // Auto-load pauses while the failed page waits for Try again.
+  const readsBefore = api.requests.length;
+  await scroller.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => resolve(null))),
+  );
+  expect(api.requests).toHaveLength(readsBefore);
+
+  const retry = alert.getByRole("button", { name: "Try again", exact: true });
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(alert).toHaveCount(0);
+  await expect(table.locator("tbody tr")).toHaveCount(80);
+  // Focus moves to the open control of the first new row.
+  await expect(table.locator("tbody button:focus")).toHaveCount(1);
+});
+
+test("an Audit continuation with no new rows stops at New updates available and Refresh starts at the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const logs = makeAuditLogs(80);
+  const api = createAuditRoute(logs);
+  let stalled = true;
+  await page.route("**/api/audit-logs**", async (route) => {
+    const url = new URL(route.request().url());
+    if (
+      url.pathname === "/api/audit-logs" &&
+      url.searchParams.get("cursor") === "after-50" &&
+      stalled
+    ) {
+      stalled = false;
+      await route.fulfill({
+        json: keysetPageOf([], {
+          limit: 50,
+          offset: 0,
+          total: 80,
+          hasMore: true,
+          cursorPage: true,
+        }),
+      });
+      return;
+    }
+    await api.handle(route);
+  });
+  await page.goto("/manage?view=audit");
+  const table = page.getByRole("table", {
+    name: "Activity history table",
+    exact: true,
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const notice = scroller
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(notice).toBeVisible();
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await notice.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(page.getByText("80 entries", { exact: true })).toBeVisible();
+});
+
+for (const status of [403, 404] as const)
+  test(`Audit shows no rows or open sheet after a ${status} continuation refusal, including on a prior filter`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const logs = makeAuditLogs(80);
+    logs[0]!.action = "create";
+    const api = createAuditRoute(logs);
+    let deny = false;
+    const holdPage2 = heldResponse();
+    let holdOnce = true;
+    await page.route("**/api/audit-logs**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/audit-logs") {
+        if (deny) {
+          await route.fulfill({ status, json: { detail: "Access ended" } });
+          return;
+        }
+        if (url.searchParams.get("cursor") === "after-50" && holdOnce) {
+          holdOnce = false;
+          holdPage2.enter();
+          await holdPage2.released;
+          await route.fulfill({ status, json: { detail: "Access ended" } });
+          return;
+        }
+      }
+      await api.handle(route);
+    });
+    await page.goto("/manage?view=audit");
+    const table = page.getByRole("table", {
+      name: "Activity history table",
+      exact: true,
+    });
+    await expect(table.locator("tbody tr")).toHaveCount(50);
+    // Load a second filter first so its page 1 is in cache.
+    const kindDialog = await openAuditChip(page, "Event type");
+    await kindDialog
+      .getByRole("radio", { name: "Created", exact: true })
+      .click();
+    await page.keyboard.press("Escape");
+    await expect(table.locator("tbody tr").first()).toBeVisible();
+    const backDialog = await openAuditChip(page, "Event type");
+    await backDialog.getByRole("radio", { name: "All", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(table.locator("tbody tr")).toHaveCount(50);
+
+    // Start page 2, open an entry sheet while page 2 is held, then refuse page 2.
+    const scroller = page.locator(".manage-scroll").filter({ visible: true });
+    await scroller.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await holdPage2.entered;
+    await table
+      .locator("tbody tr[data-audit-id]")
+      .first()
+      .getByRole("button")
+      .click();
+    const sheet = page.getByRole("dialog").filter({
+      has: page.getByRole("button", {
+        name: "Close event details",
+        exact: true,
+      }),
+    });
+    await expect(sheet).toBeVisible();
+    deny = true;
+    holdPage2.release();
+
+    await expect(sheet).toBeHidden();
+    await expect(table).toHaveCount(0);
+    const refusalText =
+      status === 403
+        ? "Only administrators can view audit history."
+        : "Audit history could not be loaded. Try again.";
+    const failure = page.getByRole("alert").filter({ hasText: refusalText });
+    await expect(failure).toBeVisible();
+
+    // Switching back to the previously loaded filter shows 0 rows and the refusal;
+    // on 403 the filter chip itself stays disabled while access is refused.
+    if (status === 404) {
+      const reopenDialog = await openAuditChip(page, "Event type");
+      await reopenDialog
+        .getByRole("radio", { name: "Created", exact: true })
+        .click();
+      await page.keyboard.press("Escape");
+      await expect(table).toHaveCount(0);
+      await expect(failure).toBeVisible();
+    } else {
+      await expect(
+        page
+          .getByRole("region", {
+            name: "Search activity controls",
+            exact: true,
+          })
+          .getByRole("button", { name: /^Event type:/ })
+          .first(),
+      ).toBeDisabled();
+      await expect(table).toHaveCount(0);
+    }
+
+    deny = false;
+    await failure.getByRole("button", { name: "Try again" }).click();
+    await expect(
+      page.getByRole("table", { name: "Activity history table", exact: true }),
+    ).toBeVisible();
+  });
+
+test("changing Audit sort clears loaded pages and scrolls to the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = createAuditRoute(makeAuditLogs(80));
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  const table = page.getByRole("table", {
+    name: "Activity history table",
+    exact: true,
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  const scroller = page.locator(".manage-scroll").filter({ visible: true });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(80);
+  await page
+    .getByRole("combobox", { name: "Sort activity" })
+    .selectOption("oldest");
+  await expect
+    .poll(() => api.requests.at(-1)?.searchParams.get("sort_order"))
+    .toBe("asc");
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  expect(api.requests.at(-1)?.searchParams.has("cursor")).toBe(false);
+  expect(api.requests.at(-1)?.searchParams.get("offset")).toBe("0");
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(page.getByText("80 entries", { exact: true })).toBeVisible();
 });
 
 test("the event sheet lists changed values only, as words, then the record and raw values", async ({
@@ -1160,8 +1905,10 @@ test("a department manager reads Audit for the departments they manage, with no 
   // A manager who loses the department is told so, not "Only administrators".
   await page.keyboard.press("Escape");
   revoked = true;
-  // A new page size is a fresh read, which the server now refuses.
-  await page.getByRole("combobox", { name: "Rows per page" }).selectOption("5");
+  // A fresh sort is a new read, which the server now refuses.
+  await page
+    .getByRole("combobox", { name: "Sort activity" })
+    .selectOption("oldest");
   await expect(
     page.getByRole("alert").filter({
       hasText: "You no longer have access to this audit history.",
@@ -1253,9 +2000,7 @@ test("Audit export downloads server CSV beyond one page and blocks a failed stal
     downloads += 1;
   });
   await page.goto("/manage?view=audit");
-  await expect(
-    page.getByText("Showing 1–10 of 123", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("123 entries", { exact: true })).toBeVisible();
 
   await enterAuditDay(page, "From", "2026-09-01");
   await enterAuditDay(page, "To", "2026-09-12");
@@ -1282,7 +2027,7 @@ test("Audit export downloads server CSV beyond one page and blocks a failed stal
     logs[122]!.entity_id!,
   );
   expect(
-    api.requests.every((url) => Number(url.searchParams.get("limit")) <= 10),
+    api.requests.every((url) => Number(url.searchParams.get("limit")) <= 50),
   ).toBe(true);
   expect(api.exports).toHaveLength(0);
 
@@ -1965,9 +2710,7 @@ for (const [personal, title] of [
     await expect
       .poll(() => api.requests.at(-1)?.searchParams.get("created_before"))
       .toBe("2026-03-09T03:59:59.999Z");
-    await expect(
-      page.getByText("Showing 1–3 of 3", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText("3 entries", { exact: true })).toBeVisible();
     await expect(table).toContainText("At local day start");
     await expect(table).toContainText("After clock change");
     await expect(table).toContainText("At local day end");
@@ -2081,9 +2824,7 @@ test("Audit export pins the opening horizon through preview retry and server CSV
     await api.handle(route);
   });
   await page.goto("/manage?view=audit");
-  await expect(
-    page.getByText("Showing 1–10 of 102", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("102 entries", { exact: true })).toBeVisible();
   await enterAuditDay(page, "To", "2026-10-02");
   await page.keyboard.press("Escape");
   await expect
@@ -2128,7 +2869,7 @@ test("Audit export pins the opening horizon through preview retry and server CSV
     ),
   ).toBe(true);
   expect(
-    api.requests.every((url) => Number(url.searchParams.get("limit")) <= 10),
+    api.requests.every((url) => Number(url.searchParams.get("limit")) <= 50),
   ).toBe(true);
 });
 
@@ -2139,7 +2880,7 @@ test("Audit Export is disabled with its reason above 10,000 events and exports t
   await page.route("**/api/audit-logs**", (route) => api.handle(route));
   await page.goto("/manage?view=audit");
   await expect(
-    page.getByText("Showing 1–10 of 10,000+", { exact: true }),
+    page.getByText("10,000+ entries", { exact: true }),
   ).toBeVisible();
   // MD7: the list total says why before anything opens.
   const exportButton = page.getByRole("button", {
@@ -2158,7 +2899,7 @@ test("Audit Export is disabled with its reason above 10,000 events and exports t
   });
   await expect(preview).toBeHidden();
   expect(
-    api.requests.every((url) => Number(url.searchParams.get("limit")) <= 10),
+    api.requests.every((url) => Number(url.searchParams.get("limit")) <= 50),
   ).toBe(true);
   expect(api.exports).toHaveLength(0);
   await page
