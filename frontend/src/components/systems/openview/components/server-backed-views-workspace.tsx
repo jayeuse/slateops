@@ -1077,8 +1077,8 @@ export default function ServerBackedViewsWorkspace({
   useEffect(() => {
     setGeneralSelectedGroup(null);
   }, [draftKey]);
-  const recordsHidden =
-    reportsTab || sheetsTab || (automationsTab && canManageCalculated);
+  // Automations still reads the first records: its editors show an example.
+  const recordsHidden = reportsTab || sheetsTab;
   const recordsEnabled = Boolean(
     moduleId &&
     currentWorkspace &&
@@ -1504,7 +1504,13 @@ export default function ServerBackedViewsWorkspace({
   ]);
   useEffect(() => {
     searchFocusRef.current = document.getElementById(SEARCH_ID);
-  }, [moduleId, currentWorkspace, catalogLoading, recordsHidden]);
+  }, [
+    moduleId,
+    currentWorkspace,
+    catalogLoading,
+    recordsHidden,
+    automationsTab,
+  ]);
   // A change that arrives while another tab of the page is open.
   const missedChange = useRef(false);
   useEffect(() => {
