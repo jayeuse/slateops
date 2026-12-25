@@ -106,6 +106,7 @@ function harbor(kind: string): Reply {
             seq: 4,
             author_id: defaultSignedInIdentity.id,
             author_name: "Ana Cruz",
+            avatar_url: null,
             created_at: "2026-11-10T09:00:00Z",
             excerpt: "the Harbor delivery moves to Friday",
             matches: [{ start: 4, end: 10 }],

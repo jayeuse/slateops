@@ -9,12 +9,14 @@ import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 export function PersonLink({
   avatarOnly,
   avatarSize = 24,
+  showAvatar,
   open,
   onOpenChange,
   ...props
 }: ComponentProps<typeof ProfilePopover> & {
   avatarOnly?: boolean;
   avatarSize?: 24 | 32;
+  showAvatar?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
@@ -25,6 +27,8 @@ export function PersonLink({
     <PersonCardPopover
       variant="comms"
       avatarSize={avatarSize}
+      showAvatar={showAvatar}
+      avatarUrl={props.person.avatarUrl}
       personId={props.person.id}
       label={props.person.name}
       decoration="none"

@@ -459,6 +459,8 @@ Wrong: a category row with only a colored left edge, or a second, larger mark dr
 
 **People are circles, objects are squares.** `PersonAvatar` is the only component that draws a person. It uses a circle at 24, 32, 40, or 64px (the Profile page keeps 88px on desktop), first-and-last-word initials at 40% weight 600 (11px at 24px), a deterministic color (`--person-1` to `--person-8`) derived from the account ID, or a neutral `?` circle when the ID or name is missing. No silhouettes show. Photos size 40 and up request the 256px thumbnail. Status dots are 8, 8, 10, and 16px with a 2px ring in the surface color (green Online, amber Away, gray Offline). Stacks show up to 4 faces plus `+N`, overlapping 3, 5, and 6px at 24, 32, and 40px; interactive stacks overlap only from 1280px and remain 44px targets below. Organizations and groups are rounded squares (`22%` radius).
 
+**Photos in OpenComms.** Messages, thread roots and replies, the member panel, and message search show a person's photo at 24 or 32px, with the same initials when there is no photo or the viewer may not open it. When **Show avatars** is off, none of them renders an avatar, so no photo is read.
+
 **Announcement post actions.** Every post on the wall (lead notice, closed or open recent post, and collapsed or expanded headline row) shows one `More post actions` (`...`) button, sibling to a headline's toggle. No separate `Edit` button renders. Actions appear in order when allowed: `Edit`, `Pin to top` or `Unpin`, `Copy link`, `Edit history`, a separator, then `Unpublish`, `Archive` or `Restore`, and `Delete draft`.
 
 ### Look-private tokens

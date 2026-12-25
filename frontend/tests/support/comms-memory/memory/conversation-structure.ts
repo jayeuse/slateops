@@ -88,6 +88,7 @@ export function projectMember(
   return {
     user_id: userId,
     display_name: person.display_name,
+    avatar_url: person.avatar_url ?? null,
     member_role:
       conversation.kind === "channel"
         ? level === "manage"

@@ -15,6 +15,12 @@ import { validateMemoryState } from "../support/comms-memory/memory/snapshot";
 import { serializeSampleSessionSnapshot } from "../../src/components/systems/shared/runtime/sample-state";
 import { workspaceSessionSnapshotStorageKey } from "../../src/components/systems/shared/runtime/workspace-identity";
 import { installCommsLiveApi } from "./helpers/comms-live-api";
+import { memberListRequestSchema } from "../../src/components/systems/comms/contract/schemas";
+
+const changedAvatarPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGM4IScHQQxwFgBBAAYZPEVBlgAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 async function seedDetails(
   page: Page,
@@ -130,6 +136,106 @@ function serveDetails(
       initial: data.initial,
     }),
   });
+}
+
+async function seedPhotoDetails(
+  page: Page,
+  options: {
+    photos?: "noah" | "noah-and-owner" | "none";
+    avatarsOff?: boolean;
+  } = {},
+) {
+  const owner = {
+    user_id: "00000000-0000-4000-8000-000000000101",
+    org_id: defaultOrganization.org_id,
+  };
+  await signedInAs(page, { id: owner.user_id, role: "admin" });
+  const state = createMemorySeed(owner, {
+    role: "admin",
+    display_name: "Details owner",
+  });
+  const person = (name: string) => {
+    const found = Object.values(state.people).find(
+      (row) => row.display_name === name,
+    );
+    if (!found) throw new Error(`Missing person ${name}`);
+    return found;
+  };
+  const noah = person("Noah Tan");
+  const sofia = person("Sofia Garcia");
+  if ((options.photos ?? "noah") !== "none")
+    noah.avatar_url = `/api/users/${noah.user_id}/avatar`;
+  if (options.photos === "noah-and-owner")
+    state.people[owner.user_id].avatar_url =
+      `/api/users/${owner.user_id}/avatar`;
+  if (options.avatarsOff) state.users[owner.user_id].personal.avatars = false;
+  validateMemoryState(state, owner.org_id);
+  const key = workspaceSessionSnapshotStorageKey(owner.user_id, owner.org_id);
+  const value = serializeSampleSessionSnapshot(
+    owner.user_id,
+    { "comms-memory-v1": { format: 1, owner, state } },
+    owner.org_id,
+  );
+  await page.addInitScript(
+    ({ key, value }) => {
+      if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value);
+    },
+    { key, value },
+  );
+  const thread = Object.values(state.threads)[0];
+  const root = state.messages[thread.root_message_id];
+  const reply = Object.values(state.messages).find(
+    (message) => message.parent_id === root.id,
+  )!;
+  const runtime = createMemoryCommsRuntime({ owner, initial: state });
+  const server = await installCommsLiveApi(page, {
+    userId: owner.user_id,
+    organizationId: owner.org_id,
+    runtime,
+  });
+  return {
+    owner,
+    state,
+    runtime,
+    server,
+    noah,
+    sofia,
+    thread: thread.id,
+    root: root.id,
+    reply: reply.id,
+    conversation: root.conversation_id,
+  };
+}
+
+function serveAvatar(
+  page: Page,
+  userId: string,
+  options: {
+    status?: number;
+    bytes?: () => Buffer;
+    reads?: string[];
+  } = {},
+) {
+  return page.route(
+    (url) => url.pathname === `/api/users/${userId}/avatar`,
+    (route) => {
+      options.reads?.push(route.request().url());
+      if (options.status && options.status !== 200)
+        return route.fulfill({
+          status: options.status,
+          json: { detail: "Forbidden" },
+        });
+      return route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        headers: {
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+        body: options.bytes?.() ?? avatarPng,
+      });
+    },
+  );
 }
 
 test("thread focus returns to its older virtualized parent after close", async ({
@@ -1109,4 +1215,383 @@ test("record pane uses a 48px header, label-left facts, slim Mentioned in rows, 
     Math.round((await dialog.locator("header").boundingBox())!.height),
   ).toBe(56);
   await expectNoHorizontalScroll(page);
+});
+
+test("member photos show in messages, threads, members and search, and live or sent messages keep them", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const data = await seedPhotoDetails(page, { photos: "noah-and-owner" });
+  const { server, noah, owner, conversation } = data;
+  try {
+    await serveAvatar(page, noah.user_id);
+    await serveAvatar(page, owner.user_id);
+    await page.goto("/comms");
+    const rootArticle = page
+      .getByRole("article")
+      .filter({ hasText: "Two vans are loaded" });
+    await expect(rootArticle).toBeVisible();
+    const rootPhoto = rootArticle.locator("img");
+    await expect(rootPhoto).toBeVisible();
+    await expect(rootPhoto).toHaveAttribute(
+      "src",
+      new RegExp(`^/api/users/${noah.user_id}/avatar\\?size=64`),
+    );
+
+    // The thread root shows its author's photo; a reply without one shows initials.
+    await page.getByRole("button", { name: "1 reply", exact: true }).click();
+    const thread = page.getByRole("region", {
+      name: "Thread conversation",
+      exact: true,
+    });
+    await expect(
+      thread.locator(`img[src^="/api/users/${noah.user_id}/avatar"]`),
+    ).toBeVisible();
+    const replyArticle = thread
+      .getByRole("article")
+      .filter({ hasText: "Thanks. I will confirm" });
+    await expect(
+      replyArticle.locator('[data-slot="avatar-fallback"]'),
+    ).toHaveText("SG");
+    await expect(replyArticle.locator("img")).toBeHidden();
+
+    // Members shows the photo and initials the same way.
+    await page.goto(`/comms?conversation=${conversation}&panel=members`);
+    const members = page.getByRole("region", {
+      name: "Members with access",
+      exact: true,
+    });
+    const noahRow = members.getByRole("button", {
+      name: "Person card: Noah Tan",
+      exact: true,
+    });
+    await expect(noahRow.locator("img")).toBeVisible();
+    await expect(noahRow.locator("img")).toHaveAttribute(
+      "src",
+      new RegExp(`^/api/users/${noah.user_id}/avatar\\?size=64`),
+    );
+    const sofiaRow = members.getByRole("button", {
+      name: "Person card: Sofia Garcia",
+      exact: true,
+    });
+    await expect(sofiaRow.locator('[data-slot="avatar-fallback"]')).toHaveText(
+      "SG",
+    );
+    await expect(sofiaRow.locator("img")).toBeHidden();
+
+    // Message search results carry the author's photo or initials.
+    await page.goto(`/comms?conversation=${conversation}`);
+    await page
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    const search = page.getByRole("dialog", {
+      name: "Search messages",
+      exact: true,
+    });
+    await expect(search).toBeVisible();
+    await search
+      .getByRole("textbox", { name: "What", exact: true })
+      .fill("vans");
+    await search
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    const noahHit = search.getByRole("button", {
+      name: "Open message from Noah Tan in operations",
+      exact: true,
+    });
+    await expect(noahHit.locator("img")).toBeVisible();
+    await expect(noahHit.locator("img")).toHaveAttribute(
+      "src",
+      new RegExp(`^/api/users/${noah.user_id}/avatar\\?size=64`),
+    );
+    await search
+      .getByRole("textbox", { name: "What", exact: true })
+      .fill("confirm");
+    await search
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    const sofiaHit = search.getByRole("button", {
+      name: "Open message from Sofia Garcia in operations",
+      exact: true,
+    });
+    await expect(sofiaHit.locator('[data-slot="avatar-fallback"]')).toHaveText(
+      "SG",
+    );
+    await expect(sofiaHit.locator("img")).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(search).toBeHidden();
+
+    // A live message from a member with a photo keeps that photo.
+    await server.runtime.controls
+      .clientFor(noah.user_id)
+      .sendMessage(conversation, {
+        client_key: crypto.randomUUID(),
+        body: "Live photo message",
+      });
+    const liveArticle = page
+      .getByRole("article")
+      .filter({ hasText: "Live photo message" });
+    await expect(liveArticle).toBeVisible();
+    await expect(liveArticle.locator("img")).toBeVisible();
+
+    // A message the viewer sends keeps their photo from the send receipt.
+    await page
+      .getByRole("textbox", { name: "Message", exact: true })
+      .fill("Sent photo message");
+    await page
+      .getByRole("button", { name: "Send message", exact: true })
+      .click();
+    const sentArticle = page
+      .getByRole("article")
+      .filter({ hasText: "Sent photo message" });
+    await expect(sentArticle).toBeVisible();
+    await expect(sentArticle.locator("img")).toBeVisible();
+    await expect(sentArticle.locator("img")).toHaveAttribute(
+      "src",
+      new RegExp(`^/api/users/${owner.user_id}/avatar\\?size=64`),
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+    server.close();
+  }
+});
+
+test("a member's changed or removed photo shows after a refresh", async ({
+  page,
+}) => {
+  let version = 1;
+  let removed = false;
+  const data = await seedPhotoDetails(page, { photos: "noah" });
+  const { server, noah, conversation } = data;
+  try {
+    await serveAvatar(page, noah.user_id, {
+      bytes: () => (version === 1 ? avatarPng : changedAvatarPng),
+    });
+    await page.route(
+      (url) =>
+        /^\/api\/comms\/conversations\/[^/]+\/members$/.test(url.pathname),
+      async (route) => {
+        if (!removed) return route.fallback();
+        const url = new URL(route.request().url());
+        const conversationId = url.pathname.split("/")[4];
+        const query = Object.fromEntries(url.searchParams);
+        const request = memberListRequestSchema.parse({
+          limit: query.limit ? Number(query.limit) : 25,
+          offset: query.offset ? Number(query.offset) : 0,
+          sort_by: "display_name",
+          sort_order: query.sort_order === "desc" ? "desc" : "asc",
+          ...(query.search ? { search: query.search } : {}),
+        });
+        const listed = await server.runtime.client.listMembers(
+          conversationId,
+          request,
+        );
+        await route.fulfill({
+          status: 200,
+          headers: { "Cache-Control": "private, no-store" },
+          json: {
+            ...listed,
+            items: listed.items.map((item) =>
+              item.user_id === noah.user_id
+                ? { ...item, avatar_url: null }
+                : item,
+            ),
+          },
+        });
+      },
+    );
+    await page.goto(`/comms?conversation=${conversation}`);
+    const rootArticle = page
+      .getByRole("article")
+      .filter({ hasText: "Two vans are loaded" });
+    const photo = rootArticle.locator("img");
+    await expect(photo).toBeVisible();
+    await expect
+      .poll(() => photo.evaluate((node: HTMLImageElement) => node.naturalWidth))
+      .toBe(1);
+
+    version = 2;
+    await page.reload();
+    const refreshed = page
+      .getByRole("article")
+      .filter({ hasText: "Two vans are loaded" });
+    await expect(refreshed.locator("img")).toBeVisible();
+    await expect
+      .poll(() =>
+        refreshed
+          .locator("img")
+          .evaluate((node: HTMLImageElement) => node.naturalWidth),
+      )
+      .toBe(3);
+
+    removed = true;
+    await page.reload();
+    const gone = page
+      .getByRole("article")
+      .filter({ hasText: "Two vans are loaded" });
+    await expect(gone.locator('[data-slot="avatar-fallback"]')).toHaveText(
+      "NT",
+    );
+    await expect(gone.locator("img")).toBeHidden();
+  } finally {
+    await page.close();
+    server.close();
+  }
+});
+
+test("a photo the viewer may not open shows initials without an error", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const reads: string[] = [];
+  const data = await seedPhotoDetails(page, { photos: "noah" });
+  const { server, noah, conversation } = data;
+  try {
+    await serveAvatar(page, noah.user_id, { status: 403, reads });
+    await page.goto(`/comms?conversation=${conversation}`);
+    const rootArticle = page
+      .getByRole("article")
+      .filter({ hasText: "Two vans are loaded" });
+    await expect(
+      rootArticle.locator('[data-slot="avatar-fallback"]'),
+    ).toHaveText("NT");
+    await expect(rootArticle.locator("img")).toBeHidden();
+    await expect(
+      page.locator('[data-slot="alert"][data-variant="destructive"]'),
+    ).toHaveCount(0);
+    // The failed photo is tried once more, then stays on the initials.
+    await expect.poll(() => reads.length).toBeGreaterThanOrEqual(2);
+
+    await page.getByRole("button", { name: "1 reply", exact: true }).click();
+    const thread = page.getByRole("region", {
+      name: "Thread conversation",
+      exact: true,
+    });
+    await expect(
+      thread
+        .locator('[data-slot="avatar-fallback"]')
+        .filter({ hasText: "NT" })
+        .first(),
+    ).toBeVisible();
+
+    await page.goto(`/comms?conversation=${conversation}&panel=members`);
+    const members = page.getByRole("region", {
+      name: "Members with access",
+      exact: true,
+    });
+    const row = members.getByRole("button", {
+      name: "Person card: Noah Tan",
+      exact: true,
+    });
+    await expect(row.locator('[data-slot="avatar-fallback"]')).toHaveText("NT");
+    await expect(row.locator("img")).toBeHidden();
+    await expect(
+      page.locator('[data-slot="alert"][data-variant="destructive"]'),
+    ).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+    server.close();
+  }
+});
+
+test("a person card that says the photo is gone clears it from the row that opened it", async ({
+  page,
+}) => {
+  const data = await seedPhotoDetails(page, { photos: "noah" });
+  const { server, noah, conversation } = data;
+  try {
+    await serveAvatar(page, noah.user_id);
+    await page.route(`**/api/users/${noah.user_id}/card`, (route) =>
+      route.fulfill({
+        json: {
+          display_name: "Noah Tan",
+          job_title: null,
+          avatar_url: null,
+          email: null,
+          phone: null,
+          bio: null,
+        },
+      }),
+    );
+    await page.goto(`/comms?conversation=${conversation}&panel=members`);
+    const row = page
+      .getByRole("region", { name: "Members with access", exact: true })
+      .getByRole("button", { name: "Person card: Noah Tan", exact: true });
+    await expect(row.locator("img")).toBeVisible();
+    await row.click();
+    await expect(
+      page.getByRole("dialog", { name: "Person card", exact: true }),
+    ).toBeVisible();
+    await expect(row.locator("img")).toHaveCount(0);
+    await expect(row.locator('[data-slot="avatar-fallback"]')).toHaveText("NT");
+  } finally {
+    await page.close();
+    server.close();
+  }
+});
+
+test("the Show avatars setting keeps avatars hidden with photos", async ({
+  page,
+}) => {
+  const data = await seedPhotoDetails(page, {
+    photos: "noah-and-owner",
+    avatarsOff: true,
+  });
+  const { server, noah, conversation } = data;
+  const reads: string[] = [];
+  try {
+    await serveAvatar(page, noah.user_id, { reads });
+    await page.goto(`/comms?conversation=${conversation}`);
+    const rootArticle = page
+      .getByRole("article")
+      .filter({ hasText: "Two vans are loaded" });
+    await expect(rootArticle).toBeVisible();
+    await expect(rootArticle.locator('[data-slot="avatar"]')).toHaveCount(0);
+    await expect(rootArticle.locator("img")).toHaveCount(0);
+    await page.getByRole("button", { name: "1 reply", exact: true }).click();
+    const thread = page.getByRole("region", {
+      name: "Thread conversation",
+      exact: true,
+    });
+    await expect(thread.locator('[data-slot="avatar"]')).toHaveCount(0);
+    await page.goto(`/comms?conversation=${conversation}&panel=members`);
+    const members = page.getByRole("region", {
+      name: "Members with access",
+      exact: true,
+    });
+    const noahRow = members.getByRole("button", {
+      name: "Person card: Noah Tan",
+      exact: true,
+    });
+    await expect(noahRow).toBeVisible();
+    await expect(noahRow.locator('[data-slot="avatar"]')).toHaveCount(0);
+
+    await page.goto(`/comms?conversation=${conversation}`);
+    await page
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    const search = page.getByRole("dialog", {
+      name: "Search messages",
+      exact: true,
+    });
+    await search
+      .getByRole("textbox", { name: "What", exact: true })
+      .fill("vans");
+    await search
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect(
+      search.getByRole("button", { name: /^Open message from Noah Tan/ }),
+    ).toBeVisible();
+    await expect(search.locator('[data-slot="avatar"]')).toHaveCount(0);
+    // Hidden means not read at all.
+    expect(reads).toEqual([]);
+  } finally {
+    await page.close();
+    server.close();
+  }
 });

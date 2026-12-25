@@ -28,6 +28,7 @@ from app.systems.access.policy.checks import module_filter
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
 from app.systems.comms.access import error, readable_conversation_ids
+from app.systems.comms.avatars import avatar_urls
 from app.systems.comms.conversations.models import CommsConversation
 from app.systems.comms.messages.interaction_models import CommsThread
 from app.systems.comms.messages.link_models import CommsMessageAttachment, CommsMessageRecordLink
@@ -98,6 +99,7 @@ class SearchHit(WireModel):
     seq: MessageSequence
     author_id: UUID
     author_name: str
+    avatar_url: str | None
     created_at: datetime
     excerpt: str
     matches: list[MatchOffset]
@@ -300,6 +302,7 @@ def query_messages(
         if lexemes
         else None
     )
+    photos = avatar_urls(db, actor, [row["author_id"] for row in rows]) if rows else {}
     projected = {}
     for row in rows:
         # Never use ts_headline HTML. Regex spans index the original Python string's
@@ -312,7 +315,9 @@ def query_messages(
             if pattern
             else []
         )
-        projected[row["message_id"]] = SearchHit.model_validate({**dict(row), "matches": matches})
+        projected[row["message_id"]] = SearchHit.model_validate(
+            {**dict(row), "matches": matches, "avatar_url": photos.get(row["author_id"])}
+        )
     return StandardListResponse(
         items=[projected[identity] for identity in page.items], pagination=page.pagination
     )

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { PersonAvatar } from "@/components/person-avatar";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { formatWorkspaceDateTime } from "@/lib/date-time-display";
 import type { Page, SearchHit } from "../contract/types";
@@ -42,11 +43,14 @@ function PlainExcerpt({ hit }: { hit: SearchHit }) {
 export function CommsSearchResults({
   page,
   refreshing,
+  showAvatars,
   onOpen,
   onPage,
 }: {
   page: Page<SearchHit>;
   refreshing: boolean;
+  /** The personal Show avatars preference. */
+  showAvatars: boolean;
   onOpen: (hit: SearchHit) => void;
   onPage: (offset: number) => void;
 }) {
@@ -78,26 +82,36 @@ export function CommsSearchResults({
                 type="button"
                 aria-label={`Open message from ${hit.author_name} in ${hit.conversation_name}`}
                 onClick={() => onOpen(hit)}
-                className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 w-full flex-col gap-1 px-3 py-2 text-left outline-offset-[-2px] focus-visible:outline-2"
+                className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left outline-offset-[-2px] focus-visible:outline-2"
               >
-                <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
-                  <span className="min-w-0 truncate font-medium">
-                    <bdi>{hit.author_name}</bdi>
-                    <span className="text-muted-foreground font-normal">
-                      {" "}
-                      · <bdi>{hit.conversation_name}</bdi>
+                {showAvatars ? (
+                  <PersonAvatar
+                    id={hit.author_id}
+                    name={hit.author_name}
+                    avatarUrl={hit.avatar_url}
+                    size={24}
+                  />
+                ) : null}
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
+                    <span className="min-w-0 truncate font-medium">
+                      <bdi>{hit.author_name}</bdi>
+                      <span className="text-muted-foreground font-normal">
+                        {" "}
+                        · <bdi>{hit.conversation_name}</bdi>
+                      </span>
                     </span>
+                    <time
+                      dateTime={hit.created_at}
+                      className="text-muted-foreground"
+                    >
+                      {region
+                        ? formatWorkspaceDateTime(hit.created_at, region)
+                        : hit.created_at.slice(0, 10)}
+                    </time>
                   </span>
-                  <time
-                    dateTime={hit.created_at}
-                    className="text-muted-foreground"
-                  >
-                    {region
-                      ? formatWorkspaceDateTime(hit.created_at, region)
-                      : hit.created_at.slice(0, 10)}
-                  </time>
+                  <PlainExcerpt hit={hit} />
                 </span>
-                <PlainExcerpt hit={hit} />
               </button>
             </li>
           ))}

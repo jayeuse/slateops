@@ -646,6 +646,8 @@ To find a conversation, type in **Find a conversation…**.
 
 To find a channel that is not in your list, select **Browse channels**.
 
+Each person shows with their photo, or with their initials when they have no photo. To hide these pictures, turn off **Show avatars** in **My preferences** in the **OpenComms menu**.
+
 ### 5.2 Send a message
 
 1. Select a channel or a direct message.

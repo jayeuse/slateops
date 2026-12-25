@@ -46,8 +46,7 @@ import {
   TooltipContent,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import type { Person } from "../../shared/data/sample-people";
-import { EMOTES } from "../domain/view-model";
+import { EMOTES, type PersonView } from "../domain/view-model";
 
 const ProfilePopoverContext = createContext<{
   activeId: string | null;
@@ -66,12 +65,14 @@ export function ProfilePopoverProvider({ children }: { children: ReactNode }) {
 export function Avatar({
   id,
   name,
+  avatarUrl = null,
   large = false,
   size = 32,
   presence,
 }: {
   id: string | null | undefined;
   name: string;
+  avatarUrl?: string | null;
   large?: boolean;
   size?: AvatarSize;
   presence?: string;
@@ -80,7 +81,7 @@ export function Avatar({
     <PersonAvatar
       id={id}
       name={name}
-      avatarUrl={null}
+      avatarUrl={avatarUrl}
       size={large ? 64 : size}
       presence={presence}
     />
@@ -244,7 +245,7 @@ export function ProfilePopover({
   children,
   className,
 }: {
-  person: Person;
+  person: PersonView;
   roleName: string;
   presence: string;
   onMessage: (name: string) => void;
@@ -286,7 +287,12 @@ export function ProfilePopover({
         }}
       >
         {children ?? (
-          <Avatar id={person.id} name={person.name} presence={presence} />
+          <Avatar
+            id={person.id}
+            name={person.name}
+            avatarUrl={person.avatarUrl}
+            presence={presence}
+          />
         )}
       </PopoverTrigger>
       <PopoverContent
@@ -305,6 +311,7 @@ export function ProfilePopover({
             <Avatar
               id={person.id}
               name={person.name}
+              avatarUrl={person.avatarUrl}
               large
               presence={presence}
             />

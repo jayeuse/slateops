@@ -16,6 +16,7 @@ const hit = {
   seq: 7,
   author_id: user,
   author_name: "Alex",
+  avatar_url: null,
   created_at: "2026-10-19T08:00:00Z",
   excerpt: "😀 İ comet",
   matches: [{ start: 4, end: 9 }],

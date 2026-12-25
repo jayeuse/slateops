@@ -32,6 +32,7 @@ from app.systems.comms.access import (
     readable_category_ids,
     visible_category_clause,
 )
+from app.systems.comms.avatars import avatar_urls
 from app.systems.comms.conversations.models import (
     CommsCategory,
     CommsConversation,
@@ -217,6 +218,7 @@ def _member_levels(db: Session, conversation_id: UUID, user_ids: Sequence[UUID])
 
 def _member_responses(
     db: Session,
+    viewer: User,
     conversation: CommsConversation,
     entries: Sequence[tuple[UUID, str, str, datetime]],
 ) -> list[MemberResponse]:
@@ -225,11 +227,13 @@ def _member_responses(
     levels = _member_levels(db, conversation.id, ids)
     channel = conversation.kind == "channel"
     departments = person_departments(db, ids)
+    photos = avatar_urls(db, viewer, ids)
     return [
         MemberResponse.model_validate(
             {
                 "user_id": person,
                 "display_name": name,
+                "avatar_url": photos.get(person),
                 "member_role": ("manager" if levels[person] == "manage" else "member")
                 if channel
                 else role,
@@ -271,18 +275,20 @@ def person_departments(db: Session, ids: Sequence[UUID]) -> dict[UUID, list[dict
     return departments
 
 
-def member_response(db: Session, conversation: CommsConversation, user_id: UUID) -> MemberResponse:
+def member_response(
+    db: Session, viewer: User, conversation: CommsConversation, user_id: UUID
+) -> MemberResponse:
     """One person's current member entry, with or without a member row (D44 channels)."""
-    return _entries(db, conversation, [user_id])[0]
+    return _entries(db, viewer, conversation, [user_id])[0]
 
 
 def member_page(
-    db: Session, identity: UUID, query: MemberQuery
+    db: Session, viewer: User, identity: UUID, query: MemberQuery
 ) -> StandardListResponse[MemberResponse]:
     conversation = db.get(CommsConversation, identity)
     assert conversation is not None  # The route required read access first.
     if conversation.kind == "channel":
-        return _reader_page(db, conversation, query)
+        return _reader_page(db, viewer, conversation, query)
     m = CommsMember
     name = func.coalesce(func.nullif(User.display_name, ""), User.username)
     result = execute_standard_list(
@@ -308,12 +314,12 @@ def member_page(
             search_fields=(name,),
         ),
     )
-    entries = _entries(db, conversation, [row.user_id for row in result.items])
+    entries = _entries(db, viewer, conversation, [row.user_id for row in result.items])
     return StandardListResponse(items=entries, pagination=result.pagination)
 
 
 def _reader_page(
-    db: Session, conversation: CommsConversation, query: MemberQuery
+    db: Session, viewer: User, conversation: CommsConversation, query: MemberQuery
 ) -> StandardListResponse[MemberResponse]:
     """D44: a channel lists its readers; a member row only adds a role and its join time."""
     name = func.coalesce(func.nullif(User.display_name, ""), User.username)
@@ -334,12 +340,12 @@ def _reader_page(
             search_fields=(name,),
         ),
     )
-    entries = _entries(db, conversation, [user.id for user in result.items])
+    entries = _entries(db, viewer, conversation, [user.id for user in result.items])
     return StandardListResponse(items=entries, pagination=result.pagination)
 
 
 def _entries(
-    db: Session, conversation: CommsConversation, user_ids: Sequence[UUID]
+    db: Session, viewer: User, conversation: CommsConversation, user_ids: Sequence[UUID]
 ) -> list[MemberResponse]:
     """Name, role row and join time per person, in order; channel rows are optional (D44)."""
     member = and_(
@@ -373,7 +379,7 @@ def _entries(
         ).tuples()
     }
     entries = [(person, *joined[person]) for person in user_ids]
-    return _member_responses(db, conversation, entries)
+    return _member_responses(db, viewer, conversation, entries)
 
 
 def block_page(

@@ -3,6 +3,10 @@ import type {
   LiveMessage,
   PresenceSnapshot,
 } from "../contract/types";
+import type { Person } from "../../shared/data/sample-people";
+
+/** A person as Comms views show them, with their authorized photo address. */
+export type PersonView = Person & { avatarUrl?: string | null };
 
 /** Read-only presentation values; commands use the contract IDs and client. */
 export interface Category {

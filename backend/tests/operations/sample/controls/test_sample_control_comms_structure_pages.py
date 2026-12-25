@@ -26,6 +26,7 @@ def test_member_readback_reads_every_page(tmp_path) -> None:
             "level": "post",
             "joined_at": "2026-10-01T00:00:00Z",
             "departments": [],
+            "avatar_url": None,
         }
         for index in range(130)
     ]

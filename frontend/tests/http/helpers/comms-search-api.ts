@@ -83,6 +83,7 @@ export async function installCommsSearchApi(
     seq: row.seq,
     author_id: row.author_id,
     author_name: "Search owner",
+    avatar_url: state.people[row.author_id].avatar_url ?? null,
     created_at: row.created_at,
     excerpt: row.body,
     parent_id: row.parent_id,

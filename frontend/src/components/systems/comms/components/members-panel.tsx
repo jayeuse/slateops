@@ -1,10 +1,14 @@
-import type { Person, Role } from "../../shared/data/sample-people";
+import type { Role } from "../../shared/data/sample-people";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
-import { presenceLabel, type Presence } from "../domain/view-model";
+import {
+  presenceLabel,
+  type PersonView,
+  type Presence,
+} from "../domain/view-model";
 import { Avatar } from "./floating";
 import { PersonLink } from "./person-link";
 import { Action } from "../../shared/components/ui";
@@ -16,16 +20,19 @@ export function MembersPanel({
   roles,
   levels,
   presence,
+  showAvatars = true,
   onClose,
   onDirect,
 }: {
-  members: Person[];
+  members: PersonView[];
   roles: Role[];
   /** A channel's level per reader; direct and group messages have none to show. */
   levels?: Record<string, Member["level"]>;
   viewerId: string;
   viewerPresence: string;
   presence: Presence;
+  /** The personal Show avatars preference hides member faces too. */
+  showAvatars?: boolean;
   onClose: () => void;
   onDirect: (name: string) => void;
 }) {
@@ -92,17 +99,21 @@ export function MembersPanel({
                       }
                       presence={presenceLabel(presence, person.id)}
                       onMessage={onDirect}
+                      showAvatar={showAvatars}
                       className={cn(
                         "text-foreground min-h-11 min-w-0 flex-1 gap-2 px-0 text-sm font-medium xl:min-h-8 [&>span:last-child]:truncate",
                         status === "Offline" && "text-muted-foreground",
                       )}
                     >
-                      <Avatar
-                        id={person.id}
-                        size={24}
-                        name={person.name}
-                        presence={presenceLabel(presence, person.id)}
-                      />
+                      {showAvatars ? (
+                        <Avatar
+                          id={person.id}
+                          avatarUrl={person.avatarUrl}
+                          size={24}
+                          name={person.name}
+                          presence={presenceLabel(presence, person.id)}
+                        />
+                      ) : null}
                       <span className="min-w-0 truncate">
                         <bdi>{person.name}</bdi>
                       </span>

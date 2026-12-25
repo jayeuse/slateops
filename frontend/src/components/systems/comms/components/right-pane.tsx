@@ -217,6 +217,7 @@ export function RightPane({
         viewerId={viewerId}
         viewerPresence={workspace.account.presence}
         presence={workspace.presence}
+        showAvatars={conversation.preferences.avatars !== false}
         onClose={() => navigation.setMemberOpen(false)}
         onDirect={operations.startDirect}
       />

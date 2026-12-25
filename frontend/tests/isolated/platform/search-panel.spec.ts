@@ -47,6 +47,7 @@ function hit(overrides: Partial<SearchHit> = {}): SearchHit {
     seq: 4,
     author_id: ids.user,
     author_name: "Ana Cruz",
+    avatar_url: null,
     created_at: "2026-11-10T09:00:00Z",
     excerpt: "the Harbor delivery moves to Friday",
     matches: [{ start: 4, end: 10 }],

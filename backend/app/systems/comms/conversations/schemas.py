@@ -151,6 +151,7 @@ class MemberDepartment(WireModel):
 class MemberResponse(WireModel):
     user_id: UUID
     display_name: str
+    avatar_url: str | None
     member_role: Literal["member", "manager"]
     level: Literal["read", "post", "manage"]
     joined_at: datetime

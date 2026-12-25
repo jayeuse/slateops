@@ -572,6 +572,7 @@ export function projectSearch(
         seq: m.seq,
         author_id: m.author_id,
         author_name: state.people[m.author_id].display_name,
+        avatar_url: state.people[m.author_id].avatar_url ?? null,
         created_at: m.created_at,
         excerpt: m.body,
         matches,

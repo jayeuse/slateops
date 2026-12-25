@@ -52,6 +52,8 @@ export function useVisiblePeople(enabled: boolean): Person[] {
             member.user_id,
             member.display_name,
             member.departments,
+            undefined,
+            member.avatar_url,
           ),
           groupIds: [],
         });

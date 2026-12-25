@@ -520,6 +520,7 @@ export const memberListRequestSchema = z.strictObject({
 export const memberSchema = z.strictObject({
   user_id: uuid,
   display_name: z.string(),
+  avatar_url: z.string().nullable(),
   member_role: z.enum(["member", "manager"]),
   level: z.enum(["read", "post", "manage"]),
   joined_at: dateTime,
@@ -1092,6 +1093,7 @@ export const searchHitSchema = z.strictObject({
   seq: sequence,
   author_id: uuid,
   author_name: z.string(),
+  avatar_url: z.string().nullable(),
   created_at: dateTime,
   excerpt: z.string(),
   matches: z.array(z.strictObject({ start: watermark, end: watermark })),
