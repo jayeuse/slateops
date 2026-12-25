@@ -1,11 +1,12 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { ReadError } from "@/components/ui/read-error";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { CalendarSource } from "../adapters/board-calendar-sources-api";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
+import type { CrossBoardOccurrence } from "../adapters/board-my-calendar-api";
 import type { CalendarShow } from "../domain/calendar-dates";
 import {
   filterCalendarItems,
@@ -95,6 +96,7 @@ export function MyLaterWindow({
   calendars,
   region,
   onOpen,
+  onWindowData,
 }: {
   window: { start: string; end: string };
   search: string;
@@ -108,6 +110,10 @@ export function MyLaterWindow({
   calendars: ReadonlyMap<string, CalendarInfo>;
   region: WorkspaceRegion;
   onOpen: OpenCalendarItem;
+  onWindowData?: (
+    key: string,
+    occurrences: readonly CrossBoardOccurrence[] | null,
+  ) => void;
 }) {
   const data = useMyCalendarWindow({
     window,
@@ -117,6 +123,13 @@ export function MyLaterWindow({
     listed,
     departmentOrder,
   });
+  const windowKey = `${window.start}:${window.end}`;
+  const reported = data.eventsReady ? data.occurrences : null;
+  useEffect(() => {
+    if (!onWindowData) return;
+    onWindowData(windowKey, reported);
+    return () => onWindowData(windowKey, null);
+  }, [onWindowData, windowKey, reported]);
   const items = shownItems(data.items, { hidden, show, viewerId, search });
   if (!data.eventsReady && data.eventsError)
     return (

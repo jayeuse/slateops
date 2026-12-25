@@ -289,6 +289,7 @@ function ScopedServerBackedBoardPosts({
   useEffect(() => setNow(Date.now()), [loadedPage]);
 
   const [historyPost, setHistoryPost] = useState<BoardPost | null>(null);
+  const historyOpener = useRef<HTMLElement | null>(null);
   const knownAuthorIds = [
     ...rawItems.map((post) => post.authorId),
     ...(deepLinkedPost ? [deepLinkedPost.authorId] : []),
@@ -357,6 +358,9 @@ function ScopedServerBackedBoardPosts({
       return;
     }
     if (action === "history") {
+      historyOpener.current = document.querySelector<HTMLElement>(
+        `[data-post-menu-opener="${CSS.escape(post.id)}"]`,
+      );
       setHistoryPost(post);
       return;
     }
@@ -517,6 +521,7 @@ function ScopedServerBackedBoardPosts({
           postId={historyPost.id}
           title={historyPost.title}
           authorLabels={Object.fromEntries(knownLabels)}
+          finalFocus={historyOpener}
           onClose={() => setHistoryPost(null)}
         />
       ) : null}

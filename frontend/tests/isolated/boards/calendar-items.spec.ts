@@ -19,6 +19,17 @@ import {
   readHiddenCalendars,
   writeHiddenCalendars,
 } from "../../../src/components/systems/boards/domain/hidden-calendars";
+import { CARD_SYNC_NO_STAGES_REASON } from "../../../src/components/systems/boards/domain/card-menu";
+import { EVENT_EDIT_REFUSAL } from "../../../src/components/systems/boards/domain/card-sheet";
+import {
+  EVENT_CHECKING_STAGES_REASON,
+  EVENT_DRAFT_OPEN_REASON,
+  EVENT_RECURRING_SYNC_REFUSAL,
+  EVENT_SAVING_REASON,
+  emptyDayMenu,
+  eventLink,
+  eventMenu,
+} from "../../../src/components/systems/boards/domain/event-menu";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const eventId = "00000000-0000-4000-8000-000000000002";
@@ -574,4 +585,146 @@ test("arrow keys move the focused day by a day or a week, and Home and End keep 
   expect(moveDayFocus("2026-11-18", "End", "monday")).toBe("2026-11-22");
   expect(moveDayFocus("2026-11-18", "Home", "sunday")).toBe("2026-11-15");
   expect(moveDayFocus("2026-11-18", "Enter", "monday")).toBeNull();
+});
+
+test("event menu follows permissions, lifecycle, sync refusals, and surface", () => {
+  const oneTime: Occurrence["event"] = {
+    ...event,
+    recurrence: "none",
+    repeatUntil: null,
+  };
+  const labelsOf = (items: ReturnType<typeof eventMenu>) =>
+    items.map((item) => item.label);
+  const base = {
+    event: oneTime,
+    boardActive: true,
+    canWrite: true,
+    canManage: false,
+    viewerId: authorId,
+    hasKanbanStages: true,
+  };
+
+  const author = eventMenu(base);
+  expect(labelsOf(author)).toEqual([
+    "Open",
+    "Edit",
+    "Sync to",
+    "Copy link",
+    "Archive event",
+  ]);
+  expect(author.at(-1)?.separated).toBe(true);
+  expect(author.find((item) => item.id === "sync")?.submenu?.options).toEqual([
+    { id: "kanban", label: "Kanban", reason: null },
+    { id: "gantt", label: "Gantt", reason: null },
+  ]);
+
+  const syncedOne = eventMenu({
+    ...base,
+    event: { ...oneTime, inKanban: true },
+  });
+  expect(
+    syncedOne.find((item) => item.id === "sync")?.submenu?.options,
+  ).toEqual([{ id: "gantt", label: "Gantt", reason: null }]);
+  expect(syncedOne.at(-1)?.label).toBe("Remove or delete…");
+
+  const syncedAll = eventMenu({
+    ...base,
+    event: { ...oneTime, inKanban: true, inGantt: true },
+  });
+  expect(syncedAll.some((item) => item.id === "sync")).toBe(false);
+  expect(syncedAll.at(-1)?.label).toBe("Remove or delete…");
+
+  expect(
+    labelsOf(eventMenu({ ...base, viewerId: otherAuthor, canManage: true })),
+  ).toEqual(["Open", "Edit", "Sync to", "Copy link", "Archive event"]);
+
+  const nonAuthorWriter = eventMenu({
+    ...base,
+    viewerId: otherAuthor,
+    event: { ...oneTime, inCalendar: false, inKanban: true },
+  });
+  expect(labelsOf(nonAuthorWriter)).toEqual(["Open", "Sync to", "Copy link"]);
+  expect(
+    nonAuthorWriter.find((item) => item.id === "sync")?.submenu?.options,
+  ).toEqual([
+    { id: "gantt", label: "Gantt", reason: null },
+    { id: "calendar", label: "Calendar", reason: EVENT_EDIT_REFUSAL },
+  ]);
+
+  expect(labelsOf(eventMenu({ ...base, canWrite: false }))).toEqual([
+    "Open",
+    "Copy link",
+  ]);
+  expect(labelsOf(eventMenu({ ...base, boardActive: false }))).toEqual([
+    "Open",
+    "Copy link",
+  ]);
+  expect(
+    labelsOf(
+      eventMenu({
+        ...base,
+        canManage: true,
+        event: { ...oneTime, archived: true },
+      }),
+    ),
+  ).toEqual(["Open", "Copy link"]);
+
+  const repeating = eventMenu({ ...base, event });
+  expect(
+    repeating.find((item) => item.id === "sync")?.submenu?.options,
+  ).toEqual([
+    { id: "kanban", label: "Kanban", reason: EVENT_RECURRING_SYNC_REFUSAL },
+    { id: "gantt", label: "Gantt", reason: EVENT_RECURRING_SYNC_REFUSAL },
+  ]);
+
+  expect(
+    eventMenu({ ...base, hasKanbanStages: false }).find(
+      (item) => item.id === "sync",
+    )?.submenu?.options,
+  ).toEqual([
+    { id: "kanban", label: "Kanban", reason: CARD_SYNC_NO_STAGES_REASON },
+    { id: "gantt", label: "Gantt", reason: null },
+  ]);
+
+  expect(
+    eventMenu({ ...base, hasKanbanStages: null }).find(
+      (item) => item.id === "sync",
+    )?.submenu?.options,
+  ).toEqual([
+    { id: "kanban", label: "Kanban", reason: EVENT_CHECKING_STAGES_REASON },
+    { id: "gantt", label: "Gantt", reason: null },
+  ]);
+
+  const saving = eventMenu({ ...base, pending: true });
+  expect(saving.find((item) => item.id === "edit")?.reason).toBe(
+    EVENT_SAVING_REASON,
+  );
+  expect(saving.find((item) => item.id === "sync")?.reason).toBe(
+    EVENT_SAVING_REASON,
+  );
+  expect(saving.find((item) => item.id === "archive")?.reason).toBe(
+    EVENT_SAVING_REASON,
+  );
+  expect(
+    eventMenu({ ...base, hasDraft: true }).find((item) => item.id === "archive")
+      ?.reason,
+  ).toBe(EVENT_DRAFT_OPEN_REASON);
+
+  expect(labelsOf(eventMenu({ ...base, surface: "sheet" }))).toEqual([
+    "Copy link",
+    "Archive event",
+  ]);
+  expect(
+    labelsOf(eventMenu({ ...base, canWrite: false, surface: "sheet" })),
+  ).toEqual(["Copy link"]);
+});
+
+test("empty day menu is offered only to writers and event links stay canonical", () => {
+  expect(emptyDayMenu(true)).toEqual([
+    { id: "new-event", label: "New event on this day" },
+  ]);
+  expect(emptyDayMenu(false)).toEqual([]);
+  expect(eventLink("https://ops.example", boardId, eventId)).toBe(
+    `https://ops.example/boards?board=${boardId}&section=calendar&event=${eventId}`,
+  );
 });

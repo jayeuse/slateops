@@ -30,6 +30,9 @@ import {
   fleetBoardId,
   installMyCalendarApi,
   myCalendarHref,
+  reviewEventId as myReviewEventId,
+  salesBoardId,
+  viewerId as myViewerId,
 } from "./helpers/my-calendar-api";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -1906,4 +1909,1219 @@ test("a sync error on one event does not show on the next event sheet", async ({
   const secondSheet = page.getByRole("dialog", { name: "Second sync error" });
   await expect(secondSheet).toBeVisible();
   await expect(secondSheet.getByRole("alert")).toHaveCount(0);
+});
+
+type MutableWireEvent = Omit<ReturnType<typeof wireEvent>, "card_id"> & {
+  card_id: string | null;
+};
+
+function occOf(
+  event: MutableWireEvent,
+  date: string,
+  start: string,
+  end: string,
+) {
+  return {
+    id: `${event.id}:${event.all_day || event.recurrence !== "none" ? date : start}`,
+    event_id: event.id,
+    date,
+    start,
+    end,
+    event,
+  };
+}
+
+function archiveUndoButton(page: Page) {
+  return page
+    .getByRole("region", { name: "Status messages" })
+    .locator("> div")
+    .filter({ hasText: "Event archived." })
+    .getByRole("button", { name: "Undo", exact: true });
+}
+
+async function installBoardEventMenuApi(
+  page: Page,
+  options: {
+    level?: "read" | "write" | "manage";
+    syncGate?: Promise<void>;
+    initialSingle?: Partial<MutableWireEvent>;
+    laterEvent?: MutableWireEvent;
+    extraBoards?: Record<string, unknown>[];
+  } = {},
+) {
+  const singleId = "00000000-0000-4000-8000-000000000b91";
+  const otherId = "00000000-0000-4000-8000-000000000b92";
+  const repeatId = "00000000-0000-4000-8000-000000000b93";
+  let liveVisible = true;
+  let boardRevision = 1;
+  let restoreStatus = 200;
+  let syncStatus = 200;
+  let holdOccurrences: Promise<void> | null = null;
+  let singleEvent: MutableWireEvent = {
+    ...wireEvent({
+      id: singleId,
+      title: "Sprint planning",
+      author: viewerId,
+      allDay: true,
+      start: "2026-11-19",
+      end: "2026-11-19",
+    }),
+    ...options.initialSingle,
+  };
+  const peerEvent: MutableWireEvent = wireEvent({
+    id: otherId,
+    title: "Vendor call",
+    author: "00000000-0000-4000-8000-000000000a03",
+    allDay: true,
+    start: "2026-11-20",
+    end: "2026-11-20",
+  });
+  const repeatEvent: MutableWireEvent = wireEvent({
+    id: repeatId,
+    title: "Weekly standup",
+    author: viewerId,
+    allDay: false,
+    start: "2026-11-24T09:00:00Z",
+    end: "2026-11-24T09:30:00Z",
+    recurrence: "weekly",
+    repeatUntil: "2026-12-29",
+  });
+  const writes: { method: string; path: string; body: unknown }[] = [];
+
+  await installOpenViewEventSource(page);
+  await installCalendarApi(page, {
+    level: options.level ?? "write",
+    occurrences: () => [
+      ...(liveVisible && !singleEvent.archived
+        ? [occOf(singleEvent, "2026-11-19", "2026-11-19", "2026-11-19")]
+        : []),
+      occOf(peerEvent, "2026-11-20", "2026-11-20", "2026-11-20"),
+      occOf(
+        repeatEvent,
+        "2026-11-24",
+        "2026-11-24T09:00:00Z",
+        "2026-11-24T09:30:00Z",
+      ),
+    ],
+  });
+  if (options.extraBoards?.length) {
+    const primaryBoard = {
+      id: calendarBoardId,
+      scope: "project",
+      department_id: null,
+      name: "Calendar board",
+      description: "Board calendar",
+      status: "active",
+      level: options.level ?? "write",
+      revision: 1,
+      created_at: "2026-10-01T00:00:00Z",
+      updated_at: "2026-10-01T00:00:00Z",
+    };
+    await page.route("**/api/boards**", (route) => {
+      if (new URL(route.request().url()).pathname !== "/api/boards")
+        return route.fallback();
+      return route.fulfill({
+        json: {
+          items: [primaryBoard, ...options.extraBoards!],
+          pagination: wirePagination({
+            limit: 100,
+            count: 1 + options.extraBoards!.length,
+            total: 1 + options.extraBoards!.length,
+          }),
+        },
+      });
+    });
+  }
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/occurrences?**`,
+    async (route) => {
+      const url = new URL(route.request().url());
+      const start = url.searchParams.get("window_start") ?? "";
+      const end = url.searchParams.get("window_end") ?? "";
+      if (holdOccurrences) await holdOccurrences;
+      const items = [
+        ...(liveVisible && !singleEvent.archived && singleEvent.in_calendar
+          ? [
+              occOf(
+                { ...singleEvent, board_revision: boardRevision },
+                "2026-11-19",
+                "2026-11-19",
+                "2026-11-19",
+              ),
+            ]
+          : []),
+        occOf(
+          { ...peerEvent, board_revision: boardRevision },
+          "2026-11-20",
+          "2026-11-20",
+          "2026-11-20",
+        ),
+        occOf(
+          { ...repeatEvent, board_revision: boardRevision },
+          "2026-11-24",
+          "2026-11-24T09:00:00Z",
+          "2026-11-24T09:30:00Z",
+        ),
+        ...(options.laterEvent
+          ? [
+              occOf(
+                { ...options.laterEvent, board_revision: boardRevision },
+                options.laterEvent.start_date ?? "2027-01-06",
+                options.laterEvent.start_date ?? "2027-01-06",
+                options.laterEvent.end_date ?? "2027-01-06",
+              ),
+            ]
+          : []),
+      ].filter((item) => item.date >= start && item.date <= end);
+      return route.fulfill({
+        json: {
+          items,
+          pagination: wirePagination({
+            limit: 100,
+            count: items.length,
+            total: items.length,
+          }),
+          board_revision: boardRevision,
+          next_occurrence: null,
+        },
+      });
+    },
+  );
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/${singleId}**`,
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const body = request.postDataJSON() as Record<string, unknown> | null;
+      if (request.method() === "PATCH") {
+        writes.push({ method: "PATCH", path: url.pathname, body });
+        if (options.syncGate) await options.syncGate;
+        if (syncStatus !== 200) {
+          boardRevision += 1;
+          singleEvent = {
+            ...singleEvent,
+            revision: singleEvent.revision + 1,
+            board_revision: boardRevision,
+          };
+          syncStatus = 200;
+          return route.fulfill({
+            status: 409,
+            json: {
+              detail: {
+                code: "stale_event_revision",
+                message: "Event changed; reload before saving",
+                current_revision: singleEvent.revision,
+              },
+            },
+          });
+        }
+        boardRevision += 1;
+        const nextKanban =
+          body?.in_kanban === undefined
+            ? singleEvent.in_kanban
+            : Boolean(body.in_kanban);
+        const nextGantt =
+          body?.in_gantt === undefined
+            ? singleEvent.in_gantt
+            : Boolean(body.in_gantt);
+        const nextCalendar =
+          body?.in_calendar === undefined
+            ? singleEvent.in_calendar
+            : Boolean(body.in_calendar);
+        singleEvent = {
+          ...singleEvent,
+          in_gantt: nextGantt,
+          in_kanban: nextKanban,
+          in_calendar: nextCalendar,
+          card_id:
+            nextKanban || nextGantt
+              ? "00000000-0000-4000-8000-000000000c99"
+              : null,
+          revision: singleEvent.revision + 1,
+          board_revision: boardRevision,
+        };
+        return route.fulfill({
+          json: {
+            id: singleId,
+            event_revision: singleEvent.revision,
+            board_revision: boardRevision,
+            card_id: singleEvent.card_id,
+          },
+        });
+      }
+      if (url.pathname.endsWith("/archive")) {
+        writes.push({ method: "POST", path: url.pathname, body });
+        boardRevision += 1;
+        singleEvent = {
+          ...singleEvent,
+          archived: true,
+          revision: singleEvent.revision + 1,
+          board_revision: boardRevision,
+        };
+        return route.fulfill({
+          json: {
+            id: singleId,
+            event_revision: singleEvent.revision,
+            board_revision: boardRevision,
+            card_id: null,
+          },
+        });
+      }
+      if (url.pathname.endsWith("/restore")) {
+        writes.push({ method: "POST", path: url.pathname, body });
+        if (restoreStatus !== 200)
+          return route.fulfill({
+            status: restoreStatus,
+            json: {
+              detail: { code: "stale_event_revision", message: "Changed" },
+            },
+          });
+        boardRevision += 1;
+        singleEvent = {
+          ...singleEvent,
+          archived: false,
+          revision: singleEvent.revision + 1,
+          board_revision: boardRevision,
+        };
+        return route.fulfill({
+          json: {
+            id: singleId,
+            event_revision: singleEvent.revision,
+            board_revision: boardRevision,
+            card_id: null,
+          },
+        });
+      }
+      return route.fulfill({
+        json: { ...singleEvent, board_revision: boardRevision },
+      });
+    },
+  );
+
+  return {
+    singleId,
+    otherId,
+    repeatId,
+    writes,
+    getBoardRevision: () => boardRevision,
+    getSingleEvent: () => singleEvent,
+    setLiveVisible: (visible: boolean) => {
+      liveVisible = visible;
+    },
+    setRestoreStatus: (status: number) => {
+      restoreStatus = status;
+    },
+    setSyncStatus: (status: number) => {
+      syncStatus = status;
+    },
+    setHoldOccurrences: (gate: Promise<void> | null) => {
+      holdOccurrences = gate;
+    },
+  };
+}
+
+test("right-clicking a board event syncs, waits while saving, and matches Shift+F10", async ({
+  page,
+}) => {
+  let releaseSync!: () => void;
+  const syncGate = new Promise<void>((resolve) => {
+    releaseSync = resolve;
+  });
+  const api = await installBoardEventMenuApi(page, { syncGate });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(calendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  const chip = month.getByRole("button", {
+    name: `Sprint planning, ${calendarName}, Thu, Nov 19, all day`,
+    exact: true,
+  });
+  await expect(chip).toBeVisible();
+
+  await chip.click({ button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Open",
+    "Edit",
+    "Sync to",
+    "Copy link",
+    "Archive event",
+  ]);
+  await expect(menu.getByRole("separator")).toHaveCount(1);
+
+  await menu.getByRole("menuitem", { name: "Sync to" }).hover();
+  const submenu = page.getByRole("menu").last();
+  await expect(submenu.getByRole("menuitem")).toHaveText(["Kanban", "Gantt"]);
+  await submenu.getByRole("menuitem", { name: "Gantt", exact: true }).click();
+  await expect.poll(() => api.writes.length).toBe(1);
+  // While saving, Sync to / Edit / Archive wait and describe why.
+  await chip.click({ button: "right" });
+  const savingMenu = page.getByRole("menu");
+  const savingArchive = savingMenu.getByRole("menuitem", {
+    name: "Archive event",
+  });
+  await expect(savingArchive).toHaveAttribute("aria-disabled", "true");
+  await expect(savingArchive).toHaveAttribute("aria-describedby", /.+/);
+  await page.keyboard.press("Escape");
+  releaseSync();
+  await expect(
+    page.getByText("Synced to Gantt.", { exact: true }),
+  ).toBeVisible();
+  expect(api.writes[0]).toEqual({
+    method: "PATCH",
+    path: `/api/boards/${calendarBoardId}/events/${api.singleId}`,
+    body: { board_revision: 1, event_revision: 1, in_gantt: true },
+  });
+
+  // Shift+F10 opens the same menu and Escape returns focus to the chip.
+  await chip.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Open",
+    "Edit",
+    "Sync to",
+    "Copy link",
+    "Remove or delete…",
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(chip).toBeFocused();
+});
+
+test("single-tab Archive from the event menu offers Undo calling restore and handles 409", async ({
+  page,
+}) => {
+  const api = await installBoardEventMenuApi(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(calendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  const chip = month.getByRole("button", {
+    name: `Sprint planning, ${calendarName}, Thu, Nov 19, all day`,
+    exact: true,
+  });
+
+  await chip.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Archive event", exact: true })
+    .click();
+  const confirm = page.getByRole("alertdialog", { name: "Archive event?" });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Archive event" }).click();
+  await expect(confirm).toHaveCount(0);
+  const notice = page
+    .getByRole("region", { name: "Status messages" })
+    .getByText("Event archived.", { exact: true });
+  await expect(notice).toBeVisible();
+  expect(api.writes.at(-1)?.path).toBe(
+    `/api/boards/${calendarBoardId}/events/${api.singleId}/archive`,
+  );
+
+  await archiveUndoButton(page).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Status messages" })
+      .getByText("Event restored.", { exact: true }),
+  ).toBeVisible();
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: `/api/boards/${calendarBoardId}/events/${api.singleId}/restore`,
+    body: {
+      board_revision: api.getBoardRevision() - 1,
+      event_revision: api.getSingleEvent().revision - 1,
+    },
+  });
+  await expect(chip).toBeVisible();
+
+  // A 409 on Undo shows an honest error and never claims restore succeeded.
+  api.setRestoreStatus(409);
+  await chip.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Archive event", exact: true })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "Archive event?" })
+    .getByRole("button", { name: "Archive event" })
+    .click();
+  await archiveUndoButton(page).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Status messages" })
+      .getByText("The board or event changed. Refresh before restoring it."),
+  ).toBeVisible();
+});
+
+test("non-author writer menu omits Edit and Archive, and repeating events disable Sync to", async ({
+  page,
+}) => {
+  await installBoardEventMenuApi(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(calendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+
+  const peer = month.getByRole("button", {
+    name: `Vendor call, ${calendarName}, Fri, Nov 20, all day`,
+    exact: true,
+  });
+  await peer.click({ button: "right" });
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Open",
+    "Sync to",
+    "Copy link",
+  ]);
+  await page.keyboard.press("Escape");
+
+  const repeat = month.getByRole("button", {
+    name: `Weekly standup, ${calendarName}, Tue, Nov 24, 9am`,
+    exact: true,
+  });
+  await repeat.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Sync to" }).hover();
+  await expect(
+    page.getByRole("menu").last().getByRole("menuitem", { name: "Kanban" }),
+  ).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("menu").last()).toContainText(
+    "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
+  );
+});
+
+test("selected text keeps the native menu and live removal closes the open event menu", async ({
+  page,
+}) => {
+  const api = await installBoardEventMenuApi(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(calendarHref());
+  const month = page.getByRole("region", { name: "November 2026 calendar" });
+  const chip = month.getByRole("button", {
+    name: `Sprint planning, ${calendarName}, Thu, Nov 19, all day`,
+    exact: true,
+  });
+
+  const nativeMenu = await chip.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    const event = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+    });
+    element.dispatchEvent(event);
+    selection?.removeAllRanges();
+    return { defaultPrevented: event.defaultPrevented };
+  });
+  expect(nativeMenu.defaultPrevented).toBe(false);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  await chip.click({ button: "right" });
+  await expect(page.getByRole("menu")).toBeVisible();
+  api.setLiveVisible(false);
+  await page.evaluate(
+    (boardId) =>
+      (
+        window as unknown as {
+          __sendOpenViewEvent: (type: string, data: string) => void;
+        }
+      ).__sendOpenViewEvent(
+        "invalidate",
+        JSON.stringify({ entity: "board_events", board_id: boardId }),
+      ),
+    calendarBoardId,
+  );
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(
+    page.evaluate(() => document.activeElement !== document.body),
+  ).resolves.toBe(true);
+});
+
+test("Upcoming and phone views keep a 44px ... button and 12px gap in light and dark", async ({
+  page,
+}) => {
+  await installBoardEventMenuApi(page);
+  await page.goto(calendarHref("&view=upcoming"));
+  const vendorRow = page.getByRole("button", {
+    name: "Event actions for Vendor call",
+    exact: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(vendorRow).toBeVisible();
+  expect((await vendorRow.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await documentScrolls(page)).across).toBe(false);
+  await vendorRow.click();
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Open",
+    "Sync to",
+    "Copy link",
+  ]);
+  await page.keyboard.press("Escape");
+
+  for (const mode of ["light", "dark"] as const) {
+    await page.evaluate((next) => {
+      document.documentElement.classList.toggle("dark", next === "dark");
+    }, mode);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect((await documentScrolls(page)).across).toBe(false);
+    }
+  }
+
+  // Phone Month and Week keep the 12px (gap-3) space between grid/strip and day list.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(calendarHref("&view=month"));
+  const monthGrid = page.getByRole("region", { name: "Nov 2026 calendar" });
+  const dayList = page.getByRole("region", { name: "Selected day" });
+  await expect(monthGrid).toBeVisible();
+  await expect(dayList).toBeVisible();
+  const monthGap =
+    (await dayList.boundingBox())!.y -
+    ((await monthGrid.boundingBox())!.y +
+      (await monthGrid.boundingBox())!.height);
+  expect(monthGap).toBeGreaterThanOrEqual(11);
+
+  await page.goto(calendarHref("&view=week"));
+  const weekStrip = page.getByRole("group", { name: "Days of this week" });
+  await expect(weekStrip).toBeVisible();
+  await expect(dayList).toBeVisible();
+  const weekGap =
+    (await dayList.boundingBox())!.y -
+    ((await weekStrip.boundingBox())!.y +
+      (await weekStrip.boundingBox())!.height);
+  expect(weekGap).toBeGreaterThanOrEqual(11);
+});
+
+test("archive Undo works after leaving Calendar for Posts or another board, and double-click sends one request", async ({
+  page,
+}) => {
+  const secondBoardId = "00000000-0000-4000-8000-000000000a99";
+  const secondBoard = {
+    id: secondBoardId,
+    scope: "project" as const,
+    department_id: null,
+    name: "Other project",
+    description: "Second board",
+    status: "active" as const,
+    level: "read" as const,
+    revision: 1,
+    created_at: "2026-10-01T00:00:00Z",
+    updated_at: "2026-10-01T00:00:00Z",
+  };
+  const api = await installBoardEventMenuApi(page, {
+    extraBoards: [secondBoard],
+  });
+  await page.route(`**/api/boards/${calendarBoardId}/posts**`, (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        pagination: wirePagination({ limit: 25, count: 0, total: 0 }),
+        board_revision: api.getBoardRevision(),
+      },
+    }),
+  );
+  await page.route(`**/api/boards/${secondBoardId}`, (route) =>
+    route.fulfill({ json: secondBoard }),
+  );
+  await page.route(`**/api/boards/${secondBoardId}/posts**`, (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        pagination: wirePagination({ limit: 25, count: 0, total: 0 }),
+        board_revision: 1,
+      },
+    }),
+  );
+  await page.route(`**/api/boards/${secondBoardId}/my-access`, (route) =>
+    route.fulfill({
+      json: { level: "read", read: true, write: false, manage: false },
+    }),
+  );
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(calendarHref());
+  const chip = page.getByRole("button", {
+    name: `Sprint planning, ${calendarName}, Thu, Nov 19, all day`,
+    exact: true,
+  });
+  await chip.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Archive event", exact: true })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "Archive event?" })
+    .getByRole("button", { name: "Archive event" })
+    .click();
+  await expect(archiveUndoButton(page)).toBeVisible();
+
+  // Leave Calendar for Posts, then click Undo twice quickly -> one restore request.
+  await page.getByRole("link", { name: "Posts", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Posts" })).toBeVisible();
+  await archiveUndoButton(page).dblclick();
+  await expect(
+    page
+      .getByRole("region", { name: "Status messages" })
+      .getByText("Event restored.", { exact: true }),
+  ).toBeVisible();
+  expect(
+    api.writes.filter((entry) => entry.path.endsWith("/restore")),
+  ).toHaveLength(1);
+  const firstRestored = page
+    .getByRole("region", { name: "Status messages" })
+    .locator("> div")
+    .filter({ hasText: "Event restored." });
+  await firstRestored
+    .getByRole("button", { name: "Dismiss notification" })
+    .click();
+  await expect(firstRestored).toHaveCount(0);
+
+  // Return to Calendar, archive again, switch to another board, then Undo.
+  await page.getByRole("link", { name: "Calendar", exact: true }).click();
+  await expect(chip).toBeVisible();
+  await chip.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Archive event", exact: true })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "Archive event?" })
+    .getByRole("button", { name: "Archive event" })
+    .click();
+  await expect(archiveUndoButton(page)).toBeVisible();
+  await page.getByRole("link", { name: "Other project" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Other project" }),
+  ).toBeVisible();
+  await archiveUndoButton(page).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Status messages" })
+      .getByText("Event restored.", { exact: true }),
+  ).toBeVisible();
+  expect(
+    api.writes.filter((entry) => entry.path.endsWith("/restore")),
+  ).toHaveLength(2);
+});
+
+test("focus moves to the next event after single-tab archive (fast or held refetch) and after Remove or delete…", async ({
+  page,
+}) => {
+  const api = await installBoardEventMenuApi(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(calendarHref());
+  const chip = page.getByRole("button", {
+    name: `Sprint planning, ${calendarName}, Thu, Nov 19, all day`,
+    exact: true,
+  });
+  const peer = page.getByRole("button", {
+    name: `Vendor call, ${calendarName}, Fri, Nov 20, all day`,
+    exact: true,
+  });
+
+  // (a) Fast refetch removes the chip before or while the dialog closes.
+  await chip.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Archive event", exact: true })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "Archive event?" })
+    .getByRole("button", { name: "Archive event" })
+    .click();
+  await expect(chip).toHaveCount(0);
+  await expect(peer).toBeFocused();
+
+  // Restore, then (a) held refetch removes the chip after the dialog has closed.
+  await archiveUndoButton(page).click();
+  await expect(chip).toBeVisible();
+  let releaseOcc!: () => void;
+  api.setHoldOccurrences(
+    new Promise<void>((resolve) => {
+      releaseOcc = resolve;
+    }),
+  );
+  await chip.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Archive event", exact: true })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "Archive event?" })
+    .getByRole("button", { name: "Archive event" })
+    .click();
+  await expect(
+    page.getByRole("alertdialog", { name: "Archive event?" }),
+  ).toHaveCount(0);
+  releaseOcc();
+  api.setHoldOccurrences(null);
+  await expect(chip).toHaveCount(0);
+  await expect(peer).toBeFocused();
+
+  // (b) Multi-tab "Remove or delete…" moves focus to the next event instead of body.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await installBoardEventMenuApi(page, {
+    initialSingle: {
+      in_kanban: true,
+      card_id: "00000000-0000-4000-8000-000000000c99",
+    },
+  });
+  await page.goto(calendarHref());
+  await chip.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Remove or delete…", exact: true })
+    .click();
+  await page
+    .getByRole("alertdialog", {
+      name: "Remove from Calendar, or delete everywhere?",
+    })
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect(chip).toHaveCount(0);
+  await expect(peer).toBeFocused();
+});
+
+test("a 409 on menu Sync refreshes revisions so the retry sends the new revision", async ({
+  page,
+}) => {
+  const api = await installBoardEventMenuApi(page);
+  api.setSyncStatus(409);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(calendarHref());
+  const chip = page.getByRole("button", {
+    name: `Sprint planning, ${calendarName}, Thu, Nov 19, all day`,
+    exact: true,
+  });
+  await chip.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Sync to" }).hover();
+  await page
+    .getByRole("menu")
+    .last()
+    .getByRole("menuitem", { name: "Gantt", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: "Status messages" })
+      .getByText("This item changed. Refresh it and try again."),
+  ).toBeVisible();
+  expect(api.writes[0]?.body).toEqual({
+    board_revision: 1,
+    event_revision: 1,
+    in_gantt: true,
+  });
+
+  // Retry sends the refreshed board_revision and event_revision (2, 2).
+  await chip.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Sync to" }).hover();
+  await page
+    .getByRole("menu")
+    .last()
+    .getByRole("menuitem", { name: "Gantt", exact: true })
+    .click();
+  await expect(
+    page.getByText("Synced to Gantt.", { exact: true }),
+  ).toBeVisible();
+  expect(api.writes[1]?.body).toEqual({
+    board_revision: 2,
+    event_revision: 2,
+    in_gantt: true,
+  });
+});
+
+test("events loaded by Show later in Upcoming expose right-click and ... menus on Board Calendar and My calendar", async ({
+  page,
+}) => {
+  const laterId = "00000000-0000-4000-8000-000000000b98";
+  const laterEvent: MutableWireEvent = wireEvent({
+    id: laterId,
+    title: "Later summit",
+    author: viewerId,
+    allDay: true,
+    start: "2027-01-06",
+    end: "2027-01-06",
+  });
+  await installBoardEventMenuApi(page, { laterEvent });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(calendarHref("&view=upcoming"));
+  await page.getByRole("button", { name: "Show later" }).click();
+  const row = page.getByRole("button", { name: /^Later summit,/ });
+  await expect(row).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Event actions for Later summit" }),
+  ).toBeAttached();
+  await row.click({ button: "right" });
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Open",
+    "Edit",
+    "Sync to",
+    "Copy link",
+    "Archive event",
+  ]);
+  await page.keyboard.press("Escape");
+
+  // My calendar later window.
+  const myLaterId = "00000000-0000-4000-8000-000000000f98";
+  await installMyCalendarApi(page, {
+    extraEvents: [
+      {
+        board: {
+          id: salesBoardId,
+          name: "Sales",
+          scope: "department",
+          departmentId: "00000000-0000-4000-8000-000000000e07",
+          level: "write",
+          revision: 5,
+        },
+        event: {
+          id: myLaterId,
+          board_id: salesBoardId,
+          author_id: myViewerId,
+          title: "Sales summit later",
+          details: "",
+          location: "",
+          links: [],
+          all_day: false,
+          start_date: null,
+          end_date: null,
+          start_at: "2027-01-06T09:00:00Z",
+          end_at: "2027-01-06T10:00:00Z",
+          timezone_name: "UTC",
+          recurrence: "none",
+          repeat_until: null,
+          in_calendar: true,
+          in_kanban: false,
+          in_gantt: false,
+          card_id: null,
+          reminders: [],
+          archived: false,
+          revision: 1,
+          board_revision: 5,
+          created_at: "2026-10-01T00:00:00Z",
+          updated_at: "2026-10-01T00:00:00Z",
+        },
+      },
+    ],
+  });
+  await page.goto(myCalendarHref("&view=upcoming"));
+  await page.getByRole("button", { name: "Show later" }).click();
+  const myRow = page.getByRole("button", { name: /^Sales summit later,/ });
+  await expect(myRow).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Event actions for Sales summit later" }),
+  ).toBeAttached();
+  await myRow.click({ button: "right" });
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Open",
+    "Edit",
+    "Sync to",
+    "Copy link",
+    "Archive event",
+  ]);
+});
+
+test("right-clicking an event inside +n more closes the popover on Open, Edit, and Archive and closes one layer per Escape", async ({
+  page,
+}) => {
+  const crowded = Array.from({ length: 6 }, (_, index) =>
+    wireEvent({
+      id: `00000000-0000-4000-8000-000000000d5${index}`,
+      title: `Crowded talk ${index + 1}`,
+      author: viewerId,
+      allDay: false,
+      start: `2026-11-18T0${index + 2}:00:00Z`,
+      end: `2026-11-18T0${index + 2}:30:00Z`,
+    }),
+  );
+  await installCalendarApi(page, {
+    level: "write",
+    occurrences: () =>
+      crowded.map((event) =>
+        wireOccurrence(
+          event,
+          "2026-11-18",
+          event.start_at ?? "",
+          event.end_at ?? "",
+        ),
+      ),
+  });
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/00000000-0000-4000-8000-000000000d5*`,
+    (route) => {
+      const id = new URL(route.request().url()).pathname.split("/").pop();
+      const found = crowded.find((event) => event.id === id);
+      return found
+        ? route.fulfill({ json: found })
+        : route.fulfill({ status: 404, json: { detail: "Not found" } });
+    },
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(calendarHref());
+  const more = page.getByRole("button", { name: /^\d+ more on Wed, Nov 18$/ });
+  await expect(more).toBeVisible();
+
+  const openLastInMore = async () => {
+    await more.click();
+    const popover = page.getByRole("dialog", { name: "Wed, Nov 18" });
+    await expect(popover).toBeVisible();
+    await popover
+      .getByRole("button", { name: /^Crowded talk 6,/ })
+      .click({ button: "right" });
+    await expect(page.getByRole("menu")).toBeVisible();
+    return popover;
+  };
+
+  // Escape closes the context menu first, leaving +n more open; next Escape closes +n more.
+  const popover = await openLastInMore();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(popover).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popover).toHaveCount(0);
+
+  // Open closes +n more before/as the event sheet opens.
+  const openPopover = await openLastInMore();
+  await page.getByRole("menuitem", { name: "Open", exact: true }).click();
+  await expect(openPopover).toHaveCount(0);
+  await expect(
+    page.getByRole("dialog", { name: "Crowded talk 6" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Edit closes +n more.
+  const editPopover = await openLastInMore();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await expect(editPopover).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Edit event" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Archive closes +n more.
+  const archivePopover = await openLastInMore();
+  await page
+    .getByRole("menuitem", { name: "Archive event", exact: true })
+    .click();
+  await expect(archivePopover).toHaveCount(0);
+  await expect(
+    page.getByRole("alertdialog", { name: "Archive event?" }),
+  ).toBeVisible();
+});
+
+test("My calendar opens role-scoped event menus and archives without an open sheet, keeping 403 and 409 errors visible", async ({
+  page,
+}) => {
+  const writes: string[] = [];
+  let archiveStatus = 200;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installMyCalendarApi(page);
+  await page.route(
+    `**/api/boards/${salesBoardId}/events/${myReviewEventId}/archive`,
+    (route) => {
+      writes.push(`archive:${archiveStatus}`);
+      if (archiveStatus === 403)
+        return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      if (archiveStatus === 409)
+        return route.fulfill({
+          status: 409,
+          json: {
+            detail: { code: "stale_event_revision", message: "Changed" },
+          },
+        });
+      return route.fulfill({
+        json: {
+          id: myReviewEventId,
+          event_revision: 2,
+          board_revision: 6,
+          card_id: null,
+        },
+      });
+    },
+  );
+  await page.route(
+    `**/api/boards/${salesBoardId}/events/${myReviewEventId}/restore`,
+    (route) => {
+      writes.push("restore");
+      return route.fulfill({
+        json: {
+          id: myReviewEventId,
+          event_revision: 3,
+          board_revision: 7,
+          card_id: null,
+        },
+      });
+    },
+  );
+  await page.goto(myCalendarHref());
+  await page
+    .getByRole("button", {
+      name: "Q4 town hall, Company, Fri, Nov 13, 4pm",
+      exact: true,
+    })
+    .click({ button: "right" });
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Open",
+    "Copy link",
+  ]);
+  await page.keyboard.press("Escape");
+
+  const own = page.getByRole("button", {
+    name: "Customer account review, Sales, Mon, Nov 16, 9am",
+    exact: true,
+  });
+  await own.click({ button: "right" });
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Open",
+    "Edit",
+    "Sync to",
+    "Copy link",
+    "Archive event",
+  ]);
+  await page
+    .getByRole("menuitem", { name: "Archive event", exact: true })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "Archive event?" })
+    .getByRole("button", { name: "Archive event" })
+    .click();
+  await expect.poll(() => writes).toEqual(["archive:200"]);
+  await archiveUndoButton(page).click();
+  await expect.poll(() => writes).toEqual(["archive:200", "restore"]);
+
+  // 409 error stays visible with no open sheet.
+  archiveStatus = 409;
+  await own.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Archive event", exact: true })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "Archive event?" })
+    .getByRole("button", { name: "Archive event" })
+    .click();
+  await expect(
+    page
+      .getByRole("alertdialog", { name: "Archive event?" })
+      .getByRole("alert"),
+  ).toContainText("The board or event changed.");
+  await page.keyboard.press("Escape");
+  await expect(
+    page
+      .getByRole("region", { name: "My calendar" })
+      .getByRole("alert")
+      .filter({ hasText: "The board or event changed." }),
+  ).toBeVisible();
+
+  // 403 error stays visible after the dialog closes with no open sheet.
+  archiveStatus = 403;
+  await own.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Archive event", exact: true })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "Archive event?" })
+    .getByRole("button", { name: "Archive event" })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: "My calendar" })
+      .getByRole("alert")
+      .filter({ hasText: "Your access changed." }),
+  ).toBeVisible();
+});
+
+test.describe("Empty day menu uses the clicked day across views and zones", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+
+  test("right-clicking an empty day opens New event on that day in Month, adjacent month, and Week, and stays off readers and chips", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installCalendarApi(page, {
+      today: "2026-10-15",
+      occurrences: () => [
+        wireOccurrence(
+          wireEvent({
+            id: "00000000-0000-4000-8000-000000000b95",
+            title: "Occupied day",
+            author: viewerId,
+            allDay: true,
+            start: "2026-10-16",
+            end: "2026-10-16",
+          }),
+          "2026-10-16",
+          "2026-10-16",
+          "2026-10-16",
+        ),
+      ],
+    });
+    await page.route("**/api/workspace", (route) =>
+      route.fulfill({
+        json: {
+          display_name: "Slate Operations",
+          mark: "OS",
+          logo_file_id: null,
+          revision: 1,
+          today: "2026-10-15",
+          week_start: "monday",
+          locale: "en-US",
+          timezone: "Asia/Manila",
+        },
+      }),
+    );
+    await page.goto(calendarHref());
+    const month = page.getByRole("region", { name: "October 2026 calendar" });
+    await expect(month).toBeVisible();
+
+    await month.locator('[data-calendar-day="2026-10-15"]').click({
+      button: "right",
+    });
+    await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+      "New event on this day",
+    ]);
+    await page
+      .getByRole("menuitem", { name: "New event on this day", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "New event" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("Start date")).toHaveValue("2026-10-15");
+    await expect(dialog.getByLabel("End date")).toHaveValue("2026-10-15");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    // Adjacent-month cell inside October's 6-week grid keeps its own date.
+    await month.locator('[data-calendar-day="2026-11-01"]').click({
+      button: "right",
+    });
+    await page
+      .getByRole("menuitem", { name: "New event on this day", exact: true })
+      .click();
+    await expect(dialog.getByLabel("Start date")).toHaveValue("2026-11-01");
+    await page.keyboard.press("Escape");
+
+    // Clicking an event chip opens the event menu, never New event on this day.
+    await month
+      .getByRole("button", {
+        name: `Occupied day, ${calendarName}, Fri, Oct 16, all day`,
+        exact: true,
+      })
+      .click({ button: "right" });
+    await expect(
+      page.getByRole("menuitem", { name: "New event on this day" }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "Open" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Week view uses the clicked day's date too.
+    await page.goto(calendarHref("&view=week"));
+    const week = page.getByRole("region", { name: /calendar$/ });
+    await week
+      .getByRole("group", { name: "Thu, Oct 15" })
+      .click({ button: "right", position: { x: 24, y: 120 } });
+    await page
+      .getByRole("menuitem", { name: "New event on this day", exact: true })
+      .click();
+    await expect(dialog.getByLabel("Start date")).toHaveValue("2026-10-15");
+    await page.keyboard.press("Escape");
+
+    // Readers see no empty-day menu.
+    await installCalendarApi(page, { level: "read", today: "2026-10-15" });
+    await page.goto(calendarHref());
+    const readMonth = page.getByRole("region", {
+      name: "October 2026 calendar",
+    });
+    await readMonth.locator('[data-calendar-day="2026-10-15"]').click({
+      button: "right",
+    });
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  });
 });

@@ -3267,3 +3267,198 @@ test("a manager who lost the role gets a refused pin and then no Pin action", as
     0,
   );
 });
+
+test("right-clicking and Shift+F10 on a post open the same menu as More post actions and keep native menus for selections and links", async ({
+  page,
+}) => {
+  const api = await installPostBrowserApi(page);
+  api.setViewerId(authorId);
+  const linked = {
+    ...browserPost,
+    pinned: false,
+    edited: true,
+    links: [{ label: "Site map", url: "https://example.com/map" }],
+  };
+  api.setPublishedItems([
+    linked,
+    {
+      ...browserPost,
+      id: "00000000-0000-4000-8000-000000000211",
+      title: "Second post",
+      pinned: false,
+    },
+    {
+      ...browserPost,
+      id: "00000000-0000-4000-8000-000000000212",
+      title: "Third post",
+      pinned: false,
+    },
+    {
+      ...browserPost,
+      id: "00000000-0000-4000-8000-000000000213",
+      title: "Fourth post",
+      pinned: false,
+    },
+    {
+      ...browserPost,
+      id: "00000000-0000-4000-8000-000000000214",
+      title: "Headline post",
+      pinned: false,
+      edited: true,
+    },
+  ]);
+  await installOpenViewEventSource(page);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+
+  const lead = postPane(page, linked.title);
+  await lead.getByRole("heading", { name: linked.title }).click({
+    button: "right",
+  });
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Edit",
+    "Copy link",
+    "Edit history",
+    "Unpublish",
+    "Archive",
+  ]);
+  await expect(page.getByRole("menu").getByRole("separator")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  const headline = headlineButton(page, "Headline post");
+  await headline.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Edit",
+    "Copy link",
+    "Edit history",
+    "Unpublish",
+    "Archive",
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(headline).toBeFocused();
+
+  // Links and selected text keep the browser's own menu.
+  const linkEvent = await lead
+    .getByRole("link", { name: /Site map/ })
+    .evaluate((el) => {
+      const event = new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+      });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+  expect(linkEvent).toBe(false);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  const selectionEvent = await lead
+    .locator("p")
+    .first()
+    .evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      const event = new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+      });
+      el.dispatchEvent(event);
+      sel?.removeAllRanges();
+      return event.defaultPrevented;
+    });
+  expect(selectionEvent).toBe(false);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  // Live removal while the menu is open closes it and keeps focus off body.
+  await lead.getByRole("heading", { name: linked.title }).click({
+    button: "right",
+  });
+  await expect(page.getByRole("menu")).toBeVisible();
+  api.setPublishedItems([
+    {
+      ...browserPost,
+      id: "00000000-0000-4000-8000-000000000211",
+      title: "Second post",
+      pinned: false,
+    },
+  ]);
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "board_posts",
+    board_id: boardId,
+  });
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(
+    page.evaluate(() => document.activeElement !== document.body),
+  ).resolves.toBe(true);
+
+  await expectPostAppearanceMatrix(page, async () => {
+    await expectNoHorizontalScroll(page);
+    await expect(
+      postPane(page, "Second post").getByRole("button", {
+        name: "More post actions",
+      }),
+    ).toBeVisible();
+  });
+});
+
+test("a reader right-clicking a post sees Copy link only without reading manage state", async ({
+  page,
+}) => {
+  await installPostBrowserApi(page);
+  await page.route(`**/api/boards/${boardId}`, (route) =>
+    route.fulfill({ json: { ...browserBoard, level: "read" } }),
+  );
+  await page.route(`**/api/boards/${boardId}/my-access`, (route) =>
+    route.fulfill({
+      json: { level: "read", read: true, write: false, manage: false },
+    }),
+  );
+  await page.route(`**/api/boards`, (route) =>
+    route.fulfill({
+      json: pageOf([{ ...browserBoard, level: "read" }], { limit: 25 }),
+    }),
+  );
+  let manageReads = 0;
+  await page.route(`**/posts/${postId}/manage-state`, (route) => {
+    manageReads += 1;
+    return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+  });
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  await postPane(page, browserPost.title)
+    .getByRole("heading", { name: browserPost.title })
+    .click({ button: "right" });
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+    "Copy link",
+  ]);
+  expect(manageReads).toBe(0);
+});
+
+test("right-clicking a post heading to open Edit history returns focus to its ... button on close", async ({
+  page,
+}) => {
+  const api = await installPostBrowserApi(page);
+  api.setViewerId(authorId);
+  const edited = { ...browserPost, publication_number: 2, edited: true };
+  api.setPublishedItems([edited]);
+  api.setDetailPost(edited);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+
+  const post = postPane(page, browserPost.title);
+  await post
+    .getByRole("heading", { name: browserPost.title })
+    .click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Edit history", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Edit history" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close edit history" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    post.getByRole("button", { name: "More post actions" }),
+  ).toBeFocused();
+});

@@ -99,6 +99,7 @@ export function BoardCalendarWeek({
         {days.map((date) => (
           <span
             key={date}
+            data-calendar-day={date}
             className="text-muted-foreground flex items-baseline gap-2 px-2 text-xs font-medium"
           >
             {formatWorkspaceDate(date, region, { weekday: "short" })}
@@ -126,6 +127,14 @@ export function BoardCalendarWeek({
         >
           All day
         </span>
+        {days.map((date, index) => (
+          <span
+            key={date}
+            aria-hidden="true"
+            data-calendar-day={date}
+            style={{ gridColumn: index + 2, gridRow: "1 / -1" }}
+          />
+        ))}
         {lanes.map((lane) =>
           lane.item.calendarId === SKELETON_CALENDAR_ID ? (
             <SkeletonCalendarChip
@@ -240,6 +249,7 @@ function DayColumn({
   const last = WEEK_LAST_HOUR * 60;
   return (
     <div
+      data-calendar-day={date}
       aria-label={dayLabel(date, region)}
       role="group"
       className={cn(
@@ -272,6 +282,8 @@ function DayColumn({
           <button
             key={item.key}
             type="button"
+            data-calendar-item={item.kind}
+            data-calendar-key={item.key}
             aria-label={itemAccessibleName(item, calendar, region)}
             title={`${item.title} · ${calendar?.name ?? ""}`}
             onClick={(event) => onOpen(item, event.currentTarget)}
