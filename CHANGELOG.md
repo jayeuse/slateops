@@ -12,7 +12,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
-- Record filters now understand "This week", ranges such as 10 to 50, and "Me" for people; the new filter buttons follow. (#214)
+- Record filters now understand "This week", ranges such as 10 to 50, and "Me" for people. (#214)
 - Calendar events can now also show on Kanban and Gantt, and stay the same on all three. (#211)
 - Items with a date can sync to the board Calendar and My calendar. (#205)
 - A post can be marked Important, and the Posts search also finds an author's name. (#201)
