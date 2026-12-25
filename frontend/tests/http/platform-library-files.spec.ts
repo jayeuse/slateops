@@ -16,6 +16,7 @@ import {
   installOpenViewEventSource,
   sendOpenViewEvent,
 } from "./helpers/openview-event-source";
+import { settled } from "./helpers/layout";
 import { pageOf } from "../helpers/pagination";
 
 const LIBRARY_USER = "00000000-0000-4000-8000-000000000001";
@@ -528,16 +529,20 @@ async function openLibrary(page: Page, department = LIBRARY_DEPARTMENT) {
   ).toBeVisible();
 }
 
-// File status sits behind the "More filters" disclosure at every width; once
-// shown it stays open for the rest of the journey.
-async function showMoreFilters(page: Page) {
-  await page.getByRole("button", { name: "More filters", exact: true }).click();
-}
-
+// File status lives in the Status chip inside the shared FilterBar.
 async function chooseFileStatus(page: Page, label: "Active" | "Archived") {
-  await page
-    .getByRole("combobox", { name: "File status", exact: true })
-    .selectOption({ label });
+  const chip = page
+    .getByRole("region", { name: "Search files by name controls" })
+    .getByRole("button", { name: /^Status: / });
+  await chip.click();
+  const dialog = page.getByRole("dialog", {
+    name: "Status filter",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("radio", { name: label, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 }
 
 async function chooseLibraryFile(
@@ -720,7 +725,6 @@ test("Library files: writer uploads once and manage-only lifecycle actions use c
       exact: true,
     }),
   ).toHaveCount(0);
-  await showMoreFilters(page);
   await chooseFileStatus(page, "Archived");
   const reopen = page.getByRole("button", {
     name: "Reopen Upload guide.pdf",
@@ -910,7 +914,6 @@ test("Library files: closed departments remain readable and archivable but canno
   await expect(archive).toBeEnabled();
   await archive.click();
   await expect(archive).toHaveCount(0);
-  await showMoreFilters(page);
   await chooseFileStatus(page, "Archived");
   const download = page.getByRole("button", {
     name: "Download Closed archived guide.pdf",
@@ -1559,7 +1562,6 @@ for (const status of [401, 403, 404])
     await expect(
       page.getByRole("list", { name: "Library files", exact: true }),
     ).toBeVisible();
-    await showMoreFilters(page);
     await chooseFileStatus(page, "Archived");
     await expect(
       page.getByRole("button", {
@@ -2047,12 +2049,11 @@ test("Library files: transient access refresh preserves filters and pending work
     .toBe("Safety");
   const sort = page.getByRole("combobox", { name: "Sort files", exact: true });
   await sort.selectOption({ label: "Size (largest first)" });
-  const status = page.getByRole("combobox", {
-    name: "File status",
-    exact: true,
-  });
-  await showMoreFilters(page);
   await chooseFileStatus(page, "Archived");
+  const statusChip = page
+    .getByRole("region", { name: "Search files by name controls" })
+    .getByRole("button", { name: "Status: Archived", exact: true });
+  await expect(statusChip).toBeVisible();
   await expect(
     page.getByText("No archived files in this department.", { exact: true }),
   ).toBeVisible();
@@ -2067,7 +2068,7 @@ test("Library files: transient access refresh preserves filters and pending work
   ).toBeVisible();
   await expect(search).toHaveValue("Safety");
   await expect(sort).toHaveValue("size-desc");
-  await expect(status).toHaveValue("only");
+  await expect(statusChip).toBeVisible();
   await expect(check).toBeEnabled();
   await expect(
     page.getByText("Upload guide.pdf", { exact: true }),
@@ -2088,7 +2089,7 @@ test("Library files: transient access refresh preserves filters and pending work
     }),
   ).toHaveCount(0);
   await expect(search).toHaveValue("Safety");
-  await expect(status).toHaveValue("only");
+  await expect(statusChip).toBeVisible();
   fixture.session.identityStatus = 403;
   await sendOpenViewEvent(page, "invalidate", { entity: "users" });
   await expect(
@@ -2469,4 +2470,192 @@ test("FX-SR-8 after an organization change Files drops the previous organization
       .slice(before)
       .filter((read) => read.parameters.get("search") === "Safety guide.pdf"),
   ).toEqual([]);
+});
+
+test("Library files: Status chip keeps search in the address, clears cleanly, holds the list still, and fits 1440 and 390 in light and dark", async ({
+  page,
+}) => {
+  const fixture = await installLibrary(page);
+  fixture.files = [
+    libraryFile({
+      id: libraryUuid(801),
+      filename: "Active invoice.pdf",
+      is_deleted: false,
+    }),
+    libraryFile({
+      id: libraryUuid(802),
+      filename: "Archived invoice.pdf",
+      is_deleted: true,
+    }),
+  ];
+  for (const theme of ["light", "dark"] as const) {
+    fixture.theme = theme;
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(
+      `/platform?section=files&department=${LIBRARY_DEPARTMENT}&search=invoice`,
+    );
+    await expect(page.locator("html")).toHaveClass(
+      theme === "dark" ? /dark/ : /^(?!.*dark)/,
+    );
+    const controls = page.getByRole("region", {
+      name: "Search files by name controls",
+      exact: true,
+    });
+    const search = controls.getByRole("searchbox", {
+      name: "Search files by name",
+      exact: true,
+    });
+    const statusChip = controls.getByRole("button", {
+      name: "Status: active",
+      exact: true,
+    });
+    const sort = controls.getByRole("combobox", {
+      name: "Sort files",
+      exact: true,
+    });
+    const list = page.getByRole("list", {
+      name: "Library files",
+      exact: true,
+    });
+    await expect(search).toHaveValue("invoice");
+    await expect(
+      list.getByRole("button", {
+        name: "Download Active invoice.pdf",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "More filters", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      controls.getByRole("button", { name: "Filter", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+    await expect(statusChip).not.toHaveClass(/bg-action-tint/);
+    await expect(
+      controls.getByRole("button", {
+        name: "Remove filter: Status",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+
+    const beforeY = (await list.boundingBox())?.y;
+    const storageY = (await page.getByText(/Storage used:/).boundingBox())?.y;
+    await statusChip.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", {
+      name: "Status filter",
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("radio", { name: "Active", exact: true }),
+    ).toBeFocused();
+    expect((await list.boundingBox())?.y).toBe(beforeY);
+    expect((await page.getByText(/Storage used:/).boundingBox())?.y).toBe(
+      storageY,
+    );
+
+    const readCount = fixture.listReads.length;
+    await dialog.getByRole("radio", { name: "Active", exact: true }).click();
+    expect(fixture.listReads).toHaveLength(readCount);
+
+    await dialog.getByRole("radio", { name: "Archived", exact: true }).click();
+    await expect(page).toHaveURL(/[?&]search=invoice(&|$)/);
+    await expect(
+      list.getByRole("button", {
+        name: "Download Archived invoice.pdf",
+        exact: true,
+      }),
+    ).toBeVisible();
+    const activeChip = controls.getByRole("button", {
+      name: "Status: Archived",
+      exact: true,
+    });
+    await expect(activeChip).toHaveClass(/bg-action-tint/);
+    await expect(
+      controls.getByRole("button", {
+        name: "Remove filter: Status",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ).toBeVisible();
+    // Archived hides Upload file (you cannot upload there); Storage used
+    // stays put because FilterBar opens over the page.
+    const archivedY = (await list.boundingBox())?.y;
+    expect((await page.getByText(/Storage used:/).boundingBox())?.y).toBe(
+      storageY,
+    );
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(activeChip).toBeFocused();
+    expect((await list.boundingBox())?.y).toBe(archivedY);
+    expect((await page.getByText(/Storage used:/).boundingBox())?.y).toBe(
+      storageY,
+    );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalScroll(page);
+    const barBox = await controls.boundingBox();
+    const searchBox = await search.boundingBox();
+    expect(searchBox?.width ?? 0).toBeGreaterThanOrEqual(
+      (barBox?.width ?? 0) - 2,
+    );
+    for (const control of [
+      search,
+      activeChip,
+      controls.getByRole("button", {
+        name: "Remove filter: Status",
+        exact: true,
+      }),
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+      sort,
+    ])
+      expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+        44,
+      );
+    await activeChip.click();
+    await expect(dialog).toBeVisible();
+    await settled(page);
+    expect(
+      (
+        await dialog
+          .getByRole("radio", { name: "Archived", exact: true })
+          .boundingBox()
+      )?.height ?? 0,
+    ).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(activeChip).toBeFocused();
+
+    await controls
+      .getByRole("button", { name: "Remove filter: Status", exact: true })
+      .click();
+    await expect(search).toBeFocused();
+    await expect(page).toHaveURL(/[?&]search=invoice(&|$)/);
+    await expect(statusChip).toBeVisible();
+    await expect(
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+
+    await sort.selectOption({ label: "Name (Z–A)" });
+    await chooseFileStatus(page, "Archived");
+    await controls
+      .getByRole("button", { name: "Clear all", exact: true })
+      .click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    await expect(page).not.toHaveURL(/[?&]search=/);
+    await expect(statusChip).toBeVisible();
+    await expect(sort).toHaveValue("name-desc");
+    await expect(
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+  }
 });

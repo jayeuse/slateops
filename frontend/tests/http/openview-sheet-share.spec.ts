@@ -377,9 +377,17 @@ test("the owner renames and deletes a sheet with its version, and My sheets offe
   await expect(page).toHaveURL(/section=sheets/);
   expect(api.deletes).toEqual([`"${sheetId}:2"`]);
   await page
-    .getByRole("group", { name: "Show" })
-    .getByRole("button", { name: "Deleted", exact: true })
+    .getByRole("region", { name: "My sheets controls", exact: true })
+    .getByRole("button", { name: "Show: all", exact: true })
     .click();
+  const showDialog = page.getByRole("dialog", {
+    name: "Show filter",
+    exact: true,
+  });
+  await expect(showDialog).toBeVisible();
+  await showDialog.getByRole("radio", { name: /^Deleted(?:\s|$)/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(showDialog).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Restore Class 1B" }),
   ).toBeVisible();

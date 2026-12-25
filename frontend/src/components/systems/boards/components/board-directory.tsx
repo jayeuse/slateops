@@ -1,24 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Route } from "next";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, FolderKanban, Plus, Search } from "lucide-react";
+import { Building2, FolderKanban, Plus } from "lucide-react";
 import { departmentNavigationOptions } from "@/components/department-navigation";
 import { isRefusal } from "@/components/department-navigation-model";
 import { PageHeader } from "@/components/page-header";
 import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import {
+  ChoiceFilterList,
+  FilterBar,
+  FilterChip,
+  clearsFiltersProps,
+} from "../../shared/components/filter-bar";
 import type {
   BoardManagementBoard,
   BoardScope,
@@ -44,6 +44,11 @@ const KIND_WORDS: Record<BoardScope, string> = {
   department: "Department",
   project: "Project",
 };
+
+const STATUS_OPTIONS = [
+  { id: "active", label: "Active" },
+  { id: "archived", label: "Archived" },
+] as const;
 
 const SEARCH_DELAY_MS = 250;
 
@@ -80,7 +85,9 @@ export function BoardDirectory({
   isAdmin: boolean;
   onCreate: () => void;
 }) {
+  const searchId = useId();
   const [status, setStatus] = useState<"active" | "archived">("active");
+  const [statusOpen, setStatusOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   useEffect(() => {
@@ -140,39 +147,57 @@ export function BoardDirectory({
           ) : null
         }
       />
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <InputGroup className="w-full sm:w-64">
-          <InputGroupAddon aria-hidden="true">
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            aria-label="Search boards"
-            placeholder="Search boards"
-            maxLength={100}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </InputGroup>
-        <ToggleGroup
-          aria-label="Show"
-          variant="segmented"
-          multiple={false}
-          value={[status]}
-          className="w-full sm:w-fit"
-          onValueChange={(selection) => {
-            const next = selection[0];
-            if (next === "active" || next === "archived") setStatus(next);
-          }}
+      <FilterBar
+        label="Search boards controls"
+        search={{
+          id: searchId,
+          label: "Search boards",
+          placeholder: "Search boards",
+          maxLength: 100,
+          value: draft,
+          onChange: setDraft,
+        }}
+        addFilter={null}
+        onClearAll={
+          status === "archived" && draft.trim() !== ""
+            ? () => {
+                setStatusOpen(false);
+                setStatus("active");
+                setDraft("");
+                setSearch("");
+              }
+            : null
+        }
+      >
+        <FilterChip
+          label="Status"
+          summary={status === "archived" ? "Archived" : "Active"}
+          active={status === "archived"}
+          open={statusOpen}
+          onOpenChange={setStatusOpen}
+          onRemove={
+            status === "archived"
+              ? () => {
+                  setStatusOpen(false);
+                  setStatus("active");
+                }
+              : undefined
+          }
         >
-          <ToggleGroupItem value="active" className="flex-none px-3 text-sm">
-            Active
-          </ToggleGroupItem>
-          <ToggleGroupItem value="archived" className="flex-none px-3 text-sm">
-            Archived
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </div>
+          <ChoiceFilterList
+            idPrefix="board-directory-status"
+            mode="single"
+            availableHeight
+            ariaLabel="Status"
+            selectedIds={[status]}
+            options={STATUS_OPTIONS}
+            onSelect={(optionId) => {
+              if (optionId === "active" || optionId === "archived")
+                setStatus(optionId);
+            }}
+          />
+        </FilterChip>
+      </FilterBar>
       <LoadingRegion
         loading={read.isPending}
         label="Loading boards…"
@@ -192,7 +217,16 @@ export function BoardDirectory({
             icon={<FolderKanban aria-hidden="true" />}
           >
             {search ? (
-              <Button variant="outline" onClick={() => setDraft("")}>
+              <Button
+                variant="outline"
+                {...clearsFiltersProps}
+                onClick={() => {
+                  setStatusOpen(false);
+                  setDraft("");
+                  setSearch("");
+                  document.getElementById(searchId)?.focus();
+                }}
+              >
                 Clear search
               </Button>
             ) : null}

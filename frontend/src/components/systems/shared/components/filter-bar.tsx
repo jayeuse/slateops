@@ -112,6 +112,10 @@ export const filterChipRemoveClass =
 const ERROR_REMOVE_BUTTON_CLASS =
   "border-destructive bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:outline-ring -ml-px inline-grid min-h-11 w-11 shrink-0 place-items-center rounded-l-none rounded-r-lg border border-l-0 outline-none focus-visible:outline-2 xl:min-h-8 xl:w-[30px]";
 
+/** A field inside a filter popover: from 768px a 96px label column, stacked below. */
+export const filterRowClassName =
+  "flex min-w-0 flex-col gap-2 md:grid md:grid-cols-[6rem_minmax(0,1fr)] md:items-center md:gap-x-3 md:gap-y-1";
+
 export type FilterBarSearch = {
   id?: string;
   label: string;
