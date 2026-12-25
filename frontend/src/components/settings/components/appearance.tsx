@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -8,11 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { useUserPreferences } from "@/components/theme-provider";
 import type { DeviceTextSize, PageDensity } from "@/lib/appearance-preferences";
 import { cn } from "@/lib/utils";
-import {
-  pillClass,
-  pillOptionHeightClass,
-  pillRailClass,
-} from "@/components/ui/pill";
+import { MovingPill } from "@/components/ui/moving-pill";
+import { pillOptionHeightClass, pillRailClass } from "@/components/ui/pill";
 import { PillLabel } from "@/components/ui/pill-label";
 import { useQuery } from "@tanstack/react-query";
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
@@ -44,6 +41,7 @@ export function AppearanceSection({
   onChange: () => void;
 }) {
   const preference = useUserPreferences();
+  const pillId = useId();
   const saved = preference.regional?.start_page;
   // Start page lists what the sidebar shows this person (PD62).
   const identity = useQuery(authMeOptions());
@@ -86,14 +84,7 @@ export function AppearanceSection({
                 "data-checked:text-action-text data-checked:font-semibold",
               )}
             >
-              <span
-                aria-hidden="true"
-                data-pill=""
-                className={cn(
-                  "absolute inset-0 -z-10 hidden in-data-checked:block",
-                  pillClass,
-                )}
-              />
+              {preference.mode === id ? <MovingPill id={pillId} /> : null}
               <Icon aria-hidden="true" className="size-3.5" />
               <PillLabel>{label}</PillLabel>
             </RadioGroupItem>

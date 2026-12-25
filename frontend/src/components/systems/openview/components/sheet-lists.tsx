@@ -495,25 +495,9 @@ function SheetSection({
   );
 }
 
-/** The record panel's Sheets tab label: its count is what the tab lists. */
-export function RecordSheetsTabLabel({ recordId }: { recordId: string }) {
-  const read = useQuery(recordWorksheetsOptions(recordId));
-  const denied = useOpenViewAccessDenied();
-  const count = denied ? undefined : read.data?.total;
-  return (
-    <>
-      <PillLabel>Sheets</PillLabel>
-      {count ? (
-        <>
-          {/* The space names the tab "Sheets 3"; the trigger is a flex
-              row, so the margin draws it. */}{" "}
-          <span className="text-muted-foreground ml-2 font-normal tabular-nums">
-            {count}
-          </span>
-        </>
-      ) : null}
-    </>
-  );
+/** The record panel's Sheets tab label. */
+export function RecordSheetsTabLabel() {
+  return <PillLabel>Sheets</PillLabel>;
 }
 
 /** The record panel's Sheets tab (Screens 1); Appears in follows in F8. */

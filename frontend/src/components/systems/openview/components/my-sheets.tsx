@@ -113,11 +113,15 @@ function TableSkeleton({ deleted }: { deleted: boolean }) {
 
 export function MySheets() {
   const client = useQueryClient();
-  const live = useQuery(myWorksheetsOptions("exclude"));
-  const deleted = useQuery(myWorksheetsOptions("only"));
   const region = useWorkspaceDisplayRegion();
   const [show, setShow] = useState<Show>("all");
   const [search, setSearch] = useState("");
+  const isDeleted = show === "deleted";
+  const live = useQuery(myWorksheetsOptions("exclude"));
+  const deleted = useQuery({
+    ...myWorksheetsOptions("only"),
+    enabled: isDeleted,
+  });
   const restore = useMutation({
     mutationFn: (sheet: WorksheetSummary) => restoreWorksheet(sheet.id),
     onSuccess: () => client.invalidateQueries({ queryKey: worksheetKeys.all }),
@@ -136,16 +140,21 @@ export function MySheets() {
     };
   }, [live.data, deleted.data, needle]);
 
-  const read = show === "deleted" ? deleted : live;
-  const total = live.data?.total;
-  const counts: Record<Show, number | undefined> = {
-    all: live.data ? lists.all.length : undefined,
-    owned: live.data ? lists.owned.length : undefined,
-    shared: live.data ? lists.shared.length : undefined,
-    deleted: deleted.data ? lists.deleted.length : undefined,
-  };
+  const read = isDeleted ? deleted : live;
+  const liveComplete =
+    live.data !== undefined && live.data.items.length >= live.data.total;
+  const total = isDeleted
+    ? deleted.data?.total
+    : show === "all"
+      ? live.data?.total
+      : !liveComplete
+        ? undefined
+        : live.data.items.filter((sheet) =>
+            show === "owned"
+              ? sheet.myLevel === "owner"
+              : sheet.myLevel !== "owner",
+          ).length;
   const rows = lists[show];
-  const isDeleted = show === "deleted";
   const empty = !read.data
     ? null
     : rows.length > 0
@@ -173,10 +182,10 @@ export function MySheets() {
               : `Sheets you own and sheets shared with you · ${total} ${total === 1 ? "sheet" : "sheets"}`}
         </p>
         {/* A list past one read's bound shows its newest sheets (N5). */}
-        {live.data &&
-        cappedListWords(live.data.items.length, live.data.total) ? (
+        {read.data &&
+        cappedListWords(read.data.items.length, read.data.total) ? (
           <p className="text-muted-foreground mt-1 text-sm tabular-nums">
-            {cappedListWords(live.data.items.length, live.data.total)}
+            {cappedListWords(read.data.items.length, read.data.total)}
           </p>
         ) : null}
       </header>
@@ -221,11 +230,6 @@ export function MySheets() {
               className="min-w-11 flex-none gap-2 px-2 text-sm whitespace-nowrap xl:min-w-0"
             >
               {option.label}
-              {counts[option.value] === undefined ? null : (
-                <span className="text-muted-foreground font-normal tabular-nums">
-                  {counts[option.value]}
-                </span>
-              )}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

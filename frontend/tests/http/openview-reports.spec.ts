@@ -53,9 +53,9 @@ test("a module page switches between Records and Reports and keeps its view in t
   const pages = reportsView(page);
   const records = pages.getByRole("link", { name: /^Records/ });
   const reports = pages.getByRole("link", { name: /^Reports/ });
-  await expect(records).toHaveText("Records 1");
+  await expect(records).toHaveText("Records");
   await expect(records).toHaveAttribute("aria-current", "page");
-  await expect(reports).toHaveText("Reports 1");
+  await expect(reports).toHaveText("Reports");
   await expect(
     main(page).getByText("Field operations · 1 record"),
   ).toBeVisible();

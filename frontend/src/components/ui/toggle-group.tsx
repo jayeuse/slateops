@@ -5,11 +5,8 @@ import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";
 import { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group";
 import { type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
-import {
-  pillClass,
-  pillOptionHeightClass,
-  pillRailClass,
-} from "@/components/ui/pill";
+import { pillOptionHeightClass, pillRailClass } from "@/components/ui/pill";
+import { MovingPill } from "@/components/ui/moving-pill";
 import { pillLabels } from "@/components/ui/pill-label";
 
 import { toggleVariants } from "@/components/ui/toggle";
@@ -123,25 +120,6 @@ function ToggleGroupItem({
   );
 }
 
-const pillClassName = `absolute inset-0 -z-10 ${pillClass}`;
-
-function StillPill() {
-  return (
-    <span
-      aria-hidden="true"
-      data-slot="segmented-pill"
-      data-pill=""
-      className={pillClassName}
-    />
-  );
-}
-
-// If the Motion pill cannot load (an old tab after a deploy), the still pill
-// stays; the choice still reads, it only does not glide.
-const MotionSegmentedPill = React.lazy(() =>
-  import("./segmented-pill").catch(() => ({ default: StillPill })),
-);
-
 /**
  * The raised pill of a segmented group. Each group has one: choosing another
  * item moves it there over --motion-base with --ease-in-out (a move, not an
@@ -152,11 +130,7 @@ const MotionSegmentedPill = React.lazy(() =>
  */
 function SegmentedPill() {
   const { pillId } = React.useContext(ToggleGroupContext);
-  return (
-    <React.Suspense fallback={<StillPill />}>
-      <MotionSegmentedPill id={pillId ?? ""} className={pillClassName} />
-    </React.Suspense>
-  );
+  return <MovingPill id={pillId ?? ""} slot="segmented-pill" />;
 }
 
 export { SegmentedPill, ToggleGroup, ToggleGroupItem };

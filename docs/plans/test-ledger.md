@@ -2346,3 +2346,10 @@ The D13 fresh root removes the former 20-revision upgrade lineage, not current s
 | frontend/tests/http/manage-plain-words.spec.ts | 1 | frontend/tests/http/manage-plain-words.spec.ts | D1: the page is ready when Organization profile shows, in place of Identity (N21) |
 | frontend/tests/isolated/boards/post-list-rules.spec.ts | 4 | frontend/tests/isolated/boards/post-list-rules.spec.ts | D2: Edit and, for a manager, Pin moved into the one post menu (N16) |
 | frontend/tests/http/boards-live-posts.spec.ts | 4 | frontend/tests/http/boards-live-posts.spec.ts | D2: the Edit button became an item of the one post menu (N16) |
+| frontend/tests/http/openview-calculated-links.spec.ts | 1 | frontend/tests/http/openview-calculated-links.spec.ts | D2: pill buttons carry no numbers; the same steps use the plain names (N14) |
+| frontend/tests/http/openview-module-sheets.spec.ts | 2 | frontend/tests/http/openview-module-sheets.spec.ts | D2: pill buttons carry no numbers; the same steps use the plain names (N14) |
+| frontend/tests/http/openview-my-sheets.spec.ts | 8 | frontend/tests/http/openview-my-sheets.spec.ts | D2: pill buttons carry no numbers; the same steps use the plain names (N14) |
+| frontend/tests/http/openview-record-sheets-tab.spec.ts | 2 | frontend/tests/http/openview-record-sheets-tab.spec.ts | D2: pill buttons carry no numbers; the same steps use the plain names (N14) |
+| frontend/tests/http/openview-reports.spec.ts | 2 | frontend/tests/http/openview-reports.spec.ts | D2: pill buttons carry no numbers; the same steps use the plain names (N14) |
+| frontend/tests/http/openview-views-api.spec.ts | 10 | frontend/tests/http/openview-views-api.spec.ts | D2: pill buttons carry no numbers; the same steps use the plain names (N14) |
+| frontend/tests/isolated/openview/module-page-switch.spec.ts | 5 | frontend/tests/isolated/openview/module-page-switch.spec.ts | D2: tabs carry no numbers, so the count checks became a check that no number shows (N14) |

@@ -936,7 +936,7 @@ function ProcessRow({
           CPU {percentText(process.cpu_percent)}
         </span>
       </div>
-      <div className="bg-muted shadow-well mt-2 h-2 min-w-0 overflow-hidden rounded-full">
+      <div className="bg-muted shadow-well mt-1 h-2 min-w-0 overflow-hidden rounded-full">
         <div
           className="bg-chart-1 h-full rounded-full"
           style={{ width: `${Math.max(share, share > 0 ? 1.5 : 0)}%` }}
@@ -969,7 +969,7 @@ function Connections({
       <p className="text-muted-foreground">No database connections are open.</p>
     );
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-2">
       {CONNECTION_PART_ORDER.map((part) => {
         const rows = connections.filter(
           (connection) => connection.part === part,
@@ -980,7 +980,7 @@ function Connections({
             <h3 className="text-muted-foreground text-xs font-medium">
               {CONNECTION_PART_NAMES[part]}
             </h3>
-            <ul className="mt-2 flex min-w-0 flex-col gap-2">
+            <ul className="mt-1 flex min-w-0 flex-col gap-1">
               {rows.map((connection) => {
                 const detail =
                   connection.busy === null
@@ -1032,7 +1032,7 @@ function MachineProcessesCard({
         loading={loading}
         label="Loading live usage"
         skeleton={
-          <div className="flex min-w-0 flex-col gap-4 px-4 py-3 text-sm">
+          <div className="flex min-w-0 flex-col gap-3 px-4 py-2 text-sm">
             <ProcessRowsSkeleton />
             <p className="border-border text-muted-foreground border-t pt-3 text-xs">
               Database, sign-in, and file services run in their own containers;
@@ -1041,7 +1041,7 @@ function MachineProcessesCard({
           </div>
         }
       >
-        <div className="flex min-w-0 flex-col gap-4 px-4 py-3 text-sm">
+        <div className="flex min-w-0 flex-col gap-3 px-4 py-2 text-sm">
           {processes.length > 0 ? (
             <ul className="flex min-w-0 flex-col">
               {processes.map((process) => (

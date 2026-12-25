@@ -1,6 +1,7 @@
 import {
   expect,
   expectNoHorizontalScroll,
+  heldResponse,
   signedInAs,
   test,
   type Page,
@@ -69,6 +70,16 @@ test("an account with no department access opens My sheets from the sidebar foot
     (route) => route.fulfill({ status: 403, json: { detail: "Forbidden" } }),
   );
   await installSheetsApi(page, threeSheets());
+  let deletedReads = 0;
+  await page.route(
+    (url) =>
+      url.pathname === "/api/worksheets" &&
+      url.searchParams.get("deleted") === "only",
+    (route) => {
+      deletedReads += 1;
+      return route.fallback();
+    },
+  );
   await page.goto("/settings");
 
   await expect(mySheetsLink(page)).toBeVisible();
@@ -90,17 +101,18 @@ test("an account with no department access opens My sheets from the sidebar foot
   ).toHaveText("My sheets");
 
   const show = page.getByRole("group", { name: "Show" });
-  await expect(show.getByRole("button", { name: "All 3" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
   await expect(
-    show.getByRole("button", { name: "Owned by me 2" }),
+    show.getByRole("button", { name: "All", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    show.getByRole("button", { name: "Owned by me", exact: true }),
   ).toBeVisible();
   await expect(
-    show.getByRole("button", { name: "Shared with me 1" }),
+    show.getByRole("button", { name: "Shared with me", exact: true }),
   ).toBeVisible();
-  await expect(show.getByRole("button", { name: "Deleted 1" })).toBeVisible();
+  await expect(
+    show.getByRole("button", { name: "Deleted", exact: true }),
+  ).toBeVisible();
 
   const table = sheetsTable(page);
   await expect(table.getByRole("columnheader")).toHaveText([
@@ -136,22 +148,33 @@ test("an account with no department access opens My sheets from the sidebar foot
   const search = page.getByRole("searchbox", { name: "Search sheets" });
   await search.focus();
   await page.keyboard.press("Tab");
-  await expect(show.getByRole("button", { name: "All 3" })).toBeFocused();
+  await expect(
+    show.getByRole("button", { name: "All", exact: true }),
+  ).toBeFocused();
   await page.keyboard.press("Tab");
   const first = table.getByRole("link", { name: "Class 1A" });
   await expect(first).toBeFocused();
   await expect(first).toHaveCSS("outline-style", "solid");
 
-  await show.getByRole("button", { name: "Shared with me 1" }).click();
+  await show
+    .getByRole("button", { name: "Shared with me", exact: true })
+    .click();
   await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(
+    page.getByText("Sheets you own and sheets shared with you · 1 sheet"),
+  ).toBeVisible();
   await expect(
     table.getByRole("link", { name: "Student Council records" }),
   ).toBeVisible();
 
-  await show.getByRole("button", { name: "Owned by me 2" }).click();
+  await show.getByRole("button", { name: "Owned by me", exact: true }).click();
+  await expect(
+    page.getByText("Sheets you own and sheets shared with you · 2 sheets"),
+  ).toBeVisible();
   await page.getByRole("searchbox", { name: "Search sheets" }).fill("2b");
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(table.getByRole("link", { name: "Class 2B" })).toBeVisible();
+  expect(deletedReads).toBe(0);
 
   // Users see "Sheets" and "sheet" only (P7, SH-52).
   await expect(page.locator("body")).not.toContainText(/worksheet/i);
@@ -162,10 +185,35 @@ test("the owner restores a deleted sheet from the Deleted list", async ({
 }) => {
   await signedInAs(page, noAccessMember);
   const api = await installSheetsApi(page, threeSheets());
+  const deletedGate = heldResponse();
+  let holdOnce = true;
+  await page.route(
+    (url) =>
+      url.pathname === "/api/worksheets" &&
+      url.searchParams.get("deleted") === "only",
+    async (route) => {
+      if (holdOnce) {
+        holdOnce = false;
+        deletedGate.enter();
+        await deletedGate.released;
+      }
+      await route.fallback();
+    },
+  );
   await page.goto("/openview?section=sheets");
+  await expect(
+    page.getByText("Sheets you own and sheets shared with you · 3 sheets"),
+  ).toBeVisible();
 
   const show = page.getByRole("group", { name: "Show" });
-  await show.getByRole("button", { name: "Deleted 1" }).click();
+  await show.getByRole("button", { name: "Deleted", exact: true }).click();
+  await deletedGate.entered;
+  // While Deleted loads, the live total must not stand in for it.
+  await expect(page.getByText("3 sheets")).toHaveCount(0);
+  deletedGate.release();
+  await expect(
+    page.getByText("Sheets you own and sheets shared with you · 1 sheet"),
+  ).toBeVisible();
   const table = sheetsTable(page);
   await expect(table.getByRole("columnheader")).toHaveText([
     "Sheet",
@@ -183,10 +231,14 @@ test("the owner restores a deleted sheet from the Deleted list", async ({
   await row.getByRole("button", { name: "Restore Class 4D draft" }).focus();
   await page.keyboard.press("Enter");
 
-  await expect(show.getByRole("button", { name: "Deleted 0" })).toBeVisible();
-  await expect(show.getByRole("button", { name: "All 4" })).toBeVisible();
+  await expect(
+    page.getByText("Sheets you own and sheets shared with you show here."),
+  ).toBeVisible();
   expect(api.restores).toEqual([ids.draft]);
-  await show.getByRole("button", { name: "All 4" }).click();
+  await show.getByRole("button", { name: "All", exact: true }).click();
+  await expect(
+    page.getByText("Sheets you own and sheets shared with you · 4 sheets"),
+  ).toBeVisible();
   await expect(
     table.getByRole("link", { name: "Class 4D draft" }),
   ).toBeVisible();
@@ -209,7 +261,8 @@ test("a guest with no sheets sees the same structure with the empty line", async
   ).toBeVisible();
   await expect(
     page.getByRole("group", { name: "Show" }).getByRole("button", {
-      name: "All 0",
+      name: "All",
+      exact: true,
     }),
   ).toBeVisible();
   await expect(sheetsTable(page).getByRole("columnheader")).toHaveCount(6);

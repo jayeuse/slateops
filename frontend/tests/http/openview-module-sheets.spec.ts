@@ -34,12 +34,12 @@ test("a reader opens the module's Sheets view and creates a module sheet", async
   await page.goto(contacts);
 
   const views = page.getByRole("navigation", { name: "Contacts page" });
-  await expect(views.getByRole("link", { name: "Sheets 1" })).toBeVisible();
-  await views.getByRole("link", { name: "Sheets 1" }).click();
+  await expect(views.getByRole("link", { name: "Sheets" })).toBeVisible();
+  await views.getByRole("link", { name: "Sheets" }).click();
 
   // The view's address keeps the saved view, as the Reports view's does.
   await expect(page).toHaveURL(/[?&]tab=sheets(&|$)/);
-  await expect(views.getByRole("link", { name: "Sheets 1" })).toHaveAttribute(
+  await expect(views.getByRole("link", { name: "Sheets" })).toHaveAttribute(
     "aria-current",
     "page",
   );
