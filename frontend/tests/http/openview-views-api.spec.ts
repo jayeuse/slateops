@@ -3361,6 +3361,13 @@ test("saved table presentation controls persist and drive the rendered table", a
   const narrow = page.viewportSize();
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(await rowContentOverHeads(table)).toEqual([]);
+  // The table fills its panel, however short its values are.
+  const emptyWidth = await table.evaluate((element) => {
+    const container = element.parentElement!;
+    container.style.width = "";
+    return container.clientWidth - element.getBoundingClientRect().width;
+  });
+  expect(Math.abs(emptyWidth)).toBeLessThanOrEqual(1);
   if (narrow) await page.setViewportSize(narrow);
 
   const firstDataRow = table

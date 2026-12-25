@@ -1138,7 +1138,7 @@ export function LiveRecordResults({
       >
         <table
           data-slot="table"
-          className="min-w-[36rem] text-left text-sm"
+          className="w-full min-w-[36rem] text-left text-sm"
           aria-rowcount={
             windowRows.virtualized
               ? page.total === null
