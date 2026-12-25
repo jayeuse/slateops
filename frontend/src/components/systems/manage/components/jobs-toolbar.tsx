@@ -1,10 +1,9 @@
 "use client";
 
-import { useId } from "react";
+import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Tooltip,
   TooltipContent,
@@ -12,29 +11,47 @@ import {
 } from "@/components/ui/tooltip";
 
 import {
-  ListToolbar,
-  FilterSelect,
-  type FilterChip,
-} from "../../shared/components/list-toolbar";
-import { JOB_KINDS, JOB_STATES, jobKindLabel } from "../domain/job-rules";
+  ChoiceFilterList,
+  FilterBar,
+  FilterChip,
+  useFilterBarWideScreen,
+  type FilterBarAddItem,
+} from "../../shared/components/filter-bar";
+import {
+  JOB_KINDS,
+  JOB_STATES,
+  jobKindLabel,
+  jobStatus,
+} from "../domain/job-rules";
 
 const STATE_FILTERS = [
-  { value: "all", label: "All" },
-  ...JOB_STATES.map((state) => ({ value: state.value, label: state.word })),
+  { id: "all", label: "All" },
+  ...JOB_STATES.map((state) => ({ id: state.value, label: state.word })),
 ];
-const KIND_OPTIONS = [{ value: "all", label: "Any kind" }, ...JOB_KINDS];
+const KIND_OPTIONS = [
+  { id: "all", label: "Any kind" },
+  ...JOB_KINDS.map((kind) => ({ id: kind.value, label: kind.label })),
+];
+
+type JobFilterKey = "status" | "kind";
+
+const filterLabels: Record<JobFilterKey, string> = {
+  status: "Status",
+  kind: "Kind",
+};
 
 /**
- * The Jobs toolbar (MD9): the state quick filters, the Filters popover with
- * Kind and its chip, and a quiet Refresh. The list API cannot search and
- * keeps one order, so there is no search and no Sort. The quick filters show
- * no counts: the API returns only the total of the current filter.
+ * The Jobs filter row (MD9, N20): Status and Kind chips, Clear all when both
+ * are active, and a quiet Refresh. The list API cannot search and keeps one
+ * order, and returns only the current filter's total, so there is no search,
+ * Sort, or per-state count.
  */
 export function JobsToolbar({
   kind,
   state,
   onKindChange,
   onStateChange,
+  onClearAll,
   locked,
   refreshDisabled,
   onRefresh,
@@ -45,90 +62,137 @@ export function JobsToolbar({
   state: string;
   onKindChange: (kind: string) => void;
   onStateChange: (state: string) => void;
+  onClearAll: () => void;
   /** True while a command or a read owns the filters. */
   locked: boolean;
   refreshDisabled: boolean;
   onRefresh: () => void;
 }) {
-  const id = useId();
-  const chips: FilterChip[] = kind
-    ? [
-        {
-          key: "kind",
-          label: "Kind",
-          value: jobKindLabel(kind),
-          onRemove: () => onKindChange(""),
-        },
-      ]
-    : [];
-  // Refresh sits beside the toolbar, so on a phone it stays on the Filters
-  // row instead of wrapping to its own line. Below 1280px the state strip
-  // scrolls sideways with the fade, so Filters keeps its line (MD19).
+  const wide = useFilterBarWideScreen();
+  const [openFilter, setOpenFilter] = useState<JobFilterKey | null>(null);
+  const pinnedKeys: readonly JobFilterKey[] = ["status", "kind"];
+  const isActive = (key: JobFilterKey) =>
+    key === "status" ? Boolean(state) : Boolean(kind);
+  const firstInactivePinned = pinnedKeys.find((key) => !isActive(key)) ?? null;
+  const visibleKeys = wide
+    ? pinnedKeys
+    : pinnedKeys.filter(
+        (key) =>
+          isActive(key) || key === firstInactivePinned || openFilter === key,
+      );
+  const overflowKeys = wide
+    ? []
+    : pinnedKeys.filter((key) => !isActive(key) && key !== firstInactivePinned);
+  const addItems: FilterBarAddItem[] = overflowKeys.map((key) => ({
+    key,
+    label: filterLabels[key],
+    onSelect: () => setOpenFilter(key),
+  }));
+  const clearableCount = (state ? 1 : 0) + (kind ? 1 : 0);
+
   return (
-    <div className="flex min-w-0 items-start gap-2">
-      <div className="min-w-0 flex-1">
-        <ListToolbar
-          search={false}
-          searchLabel="Jobs"
-          chips={chips}
-          onClearFilters={() => onKindChange("")}
-          filtersDisabled={locked}
-          quickFiltersScroll
-          quickFilters={
-            <ToggleGroup
-              aria-label="Job state"
-              variant="segmented"
-              multiple={false}
-              disabled={locked}
-              value={[state || "all"]}
-              className="w-full max-w-full flex-nowrap overflow-x-auto overflow-y-hidden max-xl:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] max-xl:pr-8 xl:w-fit [&>*]:shrink-0"
-              onValueChange={(selection) => {
-                const next = STATE_FILTERS.find(
-                  (option) => option.value === selection[0],
-                );
-                if (next) onStateChange(next.value === "all" ? "" : next.value);
-              }}
-            >
-              {STATE_FILTERS.map((option) => (
-                <ToggleGroupItem
-                  key={option.value}
-                  value={option.value}
-                  className="min-w-11 flex-none px-2 text-sm whitespace-nowrap xl:min-w-0"
-                >
-                  {option.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          }
-        >
-          <FilterSelect
-            id={`${id}-kind`}
-            label="Kind"
-            ariaLabel="Job kind"
-            value={kind || "all"}
-            options={KIND_OPTIONS}
-            onChange={(value) => onKindChange(value === "all" ? "" : value)}
+    <FilterBar
+      label="Jobs controls"
+      addFilter={
+        addItems.length > 0
+          ? { items: addItems, ariaLabel: "Add filter", disabled: locked }
+          : null
+      }
+      onClearAll={
+        clearableCount > 1
+          ? () => {
+              setOpenFilter(null);
+              onClearAll();
+            }
+          : null
+      }
+      clearAllDisabled={locked}
+      actions={
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                aria-label="Refresh Jobs"
+                disabled={refreshDisabled}
+                onClick={onRefresh}
+              >
+                <RefreshCw aria-hidden="true" />
+              </Button>
+            }
           />
-        </ListToolbar>
-      </div>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="shrink-0"
-              aria-label="Refresh Jobs"
-              disabled={refreshDisabled}
-              onClick={onRefresh}
-            >
-              <RefreshCw aria-hidden="true" />
-            </Button>
-          }
-        />
-        <TooltipContent>Refresh Jobs</TooltipContent>
-      </Tooltip>
-    </div>
+          <TooltipContent>Refresh Jobs</TooltipContent>
+        </Tooltip>
+      }
+    >
+      {visibleKeys.map((key) => {
+        const active = isActive(key);
+        return (
+          <FilterChip
+            key={key}
+            label={filterLabels[key]}
+            summary={
+              key === "status"
+                ? state
+                  ? jobStatus(state).word
+                  : "All"
+                : kind
+                  ? jobKindLabel(kind)
+                  : "Any"
+            }
+            active={active}
+            open={openFilter === key}
+            disabled={locked}
+            onOpenChange={(open) => setOpenFilter(open ? key : null)}
+            onRemove={
+              active
+                ? () => {
+                    setOpenFilter(null);
+                    if (key === "status") onStateChange("");
+                    else onKindChange("");
+                  }
+                : undefined
+            }
+          >
+            {key === "status" ? (
+              <ChoiceFilterList
+                idPrefix="jobs-status"
+                mode="single"
+                availableHeight
+                ariaLabel="Status"
+                selectedIds={[state || "all"]}
+                options={STATE_FILTERS.map((option) => ({
+                  ...option,
+                  disabled: locked,
+                }))}
+                onSelect={(optionId) => {
+                  if (locked) return;
+                  onStateChange(optionId === "all" ? "" : optionId);
+                }}
+              />
+            ) : (
+              <ChoiceFilterList
+                idPrefix="jobs-kind"
+                mode="single"
+                availableHeight
+                ariaLabel="Kind"
+                selectedIds={[kind || "all"]}
+                options={KIND_OPTIONS.map((option) => ({
+                  ...option,
+                  disabled: locked,
+                }))}
+                onSelect={(optionId) => {
+                  if (locked) return;
+                  onKindChange(optionId === "all" ? "" : optionId);
+                }}
+              />
+            )}
+          </FilterChip>
+        );
+      })}
+    </FilterBar>
   );
 }

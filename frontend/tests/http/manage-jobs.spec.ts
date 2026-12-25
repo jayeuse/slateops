@@ -315,9 +315,15 @@ async function openJobs(page: Page) {
 }
 const rowMenu = (page: Page, label: string) =>
   page.getByRole("button", { name: `Actions for ${label}`, exact: true });
-/** Opens a row's menu and returns its Retry item. */
+/**
+ * Opens a row's menu and returns its Retry item. The menu listens for Escape
+ * only once it holds the focus.
+ */
 async function retry(page: Page, label: string) {
   await rowMenu(page, label).click();
+  await expect(
+    page.getByRole("menu", { name: `Actions for ${label}`, exact: true }),
+  ).toBeFocused();
   return page.getByRole("menuitem", { name: `Retry ${label}`, exact: true });
 }
 
@@ -476,19 +482,35 @@ test("Jobs paging and kind/state/size filters retain exact server page identitie
     .click();
   await expect(page.getByText("Owned job 15", { exact: true })).toBeVisible();
   expect(api.gets.at(-1)?.searchParams.get("offset")).toBe("10");
-  // Kind is in Filters, and shows as a chip.
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByLabel("Job kind", { exact: true }).selectOption("backup");
+  const bar = page.getByRole("region", {
+    name: "Jobs controls",
+    exact: true,
+  });
+  // Status is first, + Filter is absent at 1440 px, and Kind shows as a blue chip.
+  await expect(
+    bar.getByRole("button", { name: "Filter", exact: true }),
+  ).toHaveCount(0);
+  await expect(bar.getByRole("button").first()).toHaveAccessibleName(
+    "Status: all",
+  );
+  await bar.getByRole("button", { name: "Kind: any", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Kind filter", exact: true })
+    .getByRole("radio", { name: "Backup", exact: true })
+    .click();
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("group", { name: "Active filters", exact: true }),
-  ).toContainText("Kind: Backup");
+    bar.getByRole("button", { name: "Kind: Backup", exact: true }),
+  ).toHaveClass(/bg-action-tint/);
   await expect(page.getByText("Owned job 2", { exact: true })).toBeVisible();
   expect(api.gets.at(-1)?.searchParams.get("offset")).toBe("0");
-  // State is a quick filter.
   // Waiting states first, then the run, then the ends (Phase 8).
-  const state = page.getByRole("group", { name: "Job state", exact: true });
-  await expect(state.getByRole("button")).toHaveText([
+  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+  const stateDialog = page.getByRole("dialog", {
+    name: "Status filter",
+    exact: true,
+  });
+  await expect(stateDialog.getByRole("radio")).toHaveText([
     "All",
     "Pending",
     "Queued",
@@ -498,7 +520,10 @@ test("Jobs paging and kind/state/size filters retain exact server page identitie
     "Canceled",
     "Interrupted",
   ]);
-  await state.getByRole("button", { name: "Succeeded", exact: true }).click();
+  await stateDialog
+    .getByRole("radio", { name: "Succeeded", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
   await expect(
     page.getByText("No jobs match these filters.", { exact: true }),
   ).toBeVisible();
@@ -507,13 +532,19 @@ test("Jobs paging and kind/state/size filters retain exact server page identitie
   await expect
     .poll(() => api.gets.at(-1)?.searchParams.get("limit"))
     .toBe("25");
-  await page
-    .getByRole("button", { name: "Remove Kind filter", exact: true })
+  await expect(
+    bar.getByRole("button", { name: "Clear all", exact: true }),
+  ).toBeVisible();
+  await bar
+    .getByRole("button", { name: "Remove filter: Kind", exact: true })
     .click();
   await expect
     .poll(() => api.gets.at(-1)?.searchParams.has("kind"))
     .toBe(false);
   expect(api.gets.at(-1)?.searchParams.get("state")).toBe("succeeded");
+  await expect(
+    bar.getByRole("button", { name: "Clear all", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("report-run retry requires a matching 200 receipt and refreshes authoritative state", async ({
@@ -776,8 +807,14 @@ test("failed new filter never relabels prior Jobs rows as its response", async (
   await openJobs(page);
   await expect(page.getByText("Weekly Report", { exact: true })).toBeVisible();
   api.error(503);
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByLabel("Job kind", { exact: true }).selectOption("backup");
+  await page
+    .getByRole("region", { name: "Jobs controls", exact: true })
+    .getByRole("button", { name: "Kind: any", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Kind filter", exact: true })
+    .getByRole("radio", { name: "Backup", exact: true })
+    .click();
   await page.keyboard.press("Escape");
   await expect(
     page
@@ -819,35 +856,51 @@ test("a pending retry locks the Kind chip, Clear all and the state quick filters
   const held = heldResponse();
   await installJobs(page, { postDelay: held });
   await openJobs(page);
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByLabel("Job kind", { exact: true }).selectOption("report-run");
+  const bar = page.getByRole("region", {
+    name: "Jobs controls",
+    exact: true,
+  });
+  await bar.getByRole("button", { name: "Kind: any", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Kind filter", exact: true })
+    .getByRole("radio", { name: "Report run", exact: true })
+    .click();
   await page.keyboard.press("Escape");
-  const chips = page.getByRole("group", {
-    name: "Active filters",
+  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "Failed", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  const removeKind = bar.getByRole("button", {
+    name: "Remove filter: Kind",
     exact: true,
   });
-  const remove = chips.getByRole("button", {
-    name: "Remove Kind filter",
+  const statusChip = bar.getByRole("button", {
+    name: "Status: Failed",
     exact: true,
   });
-  await expect(chips).toContainText("Kind: Report run");
+  const clearAll = bar.getByRole("button", { name: "Clear all", exact: true });
+  await expect(removeKind).toBeVisible();
+  await expect(clearAll).toBeVisible();
   await (await retry(page, "Weekly Report")).click();
   try {
     await held.entered;
-    await expect(remove).toBeDisabled();
-    await expect(
-      chips.getByRole("button", { name: "Clear all", exact: true }),
-    ).toBeDisabled();
-    await expect(
-      page
-        .getByRole("group", { name: "Job state", exact: true })
-        .getByRole("button", { name: "Failed", exact: true }),
-    ).toBeDisabled();
+    await expect(removeKind).toBeDisabled();
+    await expect(clearAll).toBeDisabled();
+    await expect(statusChip).toBeDisabled();
   } finally {
     held.release();
   }
   await expect(retryToast(page)).toBeVisible();
-  await expect(remove).toBeEnabled();
+  await expect(removeKind).toBeEnabled();
+  await clearAll.click();
+  await expect(
+    bar.getByRole("button", { name: "Kind: any", exact: true }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Status: all", exact: true }),
+  ).toBeVisible();
 });
 
 test("unsafe subject link rejects the Jobs response without creating navigation", async ({
@@ -1117,3 +1170,148 @@ for (const { width, height } of [
     expect(await menuRowHeights(page)).toEqual([height]);
   });
 }
+
+test("Jobs shows Status first with no + Filter at 1440px, overflows Kind on phone, fits all Status options, and keeps no sideways scroll", async ({
+  page,
+}) => {
+  await installJobs(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openJobs(page);
+  const bar = page.getByRole("region", { name: "Jobs controls", exact: true });
+  await expect(bar.locator('[data-slot="toggle-group"]')).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: "Filter", exact: true }),
+  ).toHaveCount(0);
+  await expect(bar.getByRole("searchbox")).toHaveCount(0);
+  await expect(bar.getByRole("button").first()).toHaveAccessibleName(
+    "Status: all",
+  );
+  await expect(
+    bar.getByRole("button", { name: "Kind: any", exact: true }),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const statusChip = bar.getByRole("button", {
+    name: "Status: all",
+    exact: true,
+  });
+  await expect(statusChip).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Kind: any", exact: true }),
+  ).toHaveCount(0);
+  await statusChip.click();
+  const statusDialog = page.getByRole("dialog", {
+    name: "Status filter",
+    exact: true,
+  });
+  for (const label of [
+    "All",
+    "Pending",
+    "Queued",
+    "Running",
+    "Succeeded",
+    "Failed",
+    "Canceled",
+    "Interrupted",
+  ]) {
+    await expect(
+      statusDialog.getByRole("radio", { name: label, exact: true }),
+    ).toBeInViewport();
+  }
+  await page.keyboard.press("Escape");
+  await expect(statusChip).toBeFocused();
+  const addFilter = bar.getByRole("button", { name: "Filter", exact: true });
+  await addFilter.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Kind"]);
+  await page.getByRole("menuitem", { name: "Kind", exact: true }).click();
+  const kindDialog = page.getByRole("dialog", {
+    name: "Kind filter",
+    exact: true,
+  });
+  await expect(kindDialog).toBeVisible();
+  await expect(addFilter).toBeVisible();
+  await expect(
+    kindDialog.getByRole("radio", { name: "Any kind", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(kindDialog).toBeHidden();
+  await expect(addFilter).toBeFocused();
+  await expectNoHorizontalScroll(page);
+});
+
+test("Jobs returns focus to the first chip after keyboard X or Clear all at 1440px and phone X with both active", async ({
+  page,
+}) => {
+  await installJobs(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openJobs(page);
+  const bar = page.getByRole("region", { name: "Jobs controls", exact: true });
+
+  // One active chip: keyboard X lands focus on the first enabled chip.
+  await bar.getByRole("button", { name: "Kind: any", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Kind filter", exact: true })
+    .getByRole("radio", { name: "Backup", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  const removeKind = bar.getByRole("button", {
+    name: "Remove filter: Kind",
+    exact: true,
+  });
+  await removeKind.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    bar.getByRole("button", { name: "Status: all", exact: true }),
+  ).toBeFocused();
+
+  // Two active chips: keyboard Clear all lands focus on the first enabled chip.
+  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "Failed", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await bar.getByRole("button", { name: "Kind: any", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Kind filter", exact: true })
+    .getByRole("radio", { name: "Backup", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  const clearAll = bar.getByRole("button", { name: "Clear all", exact: true });
+  await clearAll.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    bar.getByRole("button", { name: "Status: all", exact: true }),
+  ).toBeFocused();
+
+  // Phone with both chips active (no + Filter): X lands on the first enabled chip.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "Failed", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("dialog", { name: "Status filter", exact: true }),
+  ).toBeHidden();
+  await bar.getByRole("button", { name: "Kind: any", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Kind filter", exact: true })
+    .getByRole("radio", { name: "Backup", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("dialog", { name: "Kind filter", exact: true }),
+  ).toBeHidden();
+  await expect(
+    bar.getByRole("button", { name: "Filter", exact: true }),
+  ).toHaveCount(0);
+  await bar
+    .getByRole("button", { name: "Remove filter: Kind", exact: true })
+    .click();
+  await expect(
+    bar.getByRole("button", { name: "Status: Failed", exact: true }),
+  ).toBeFocused();
+});

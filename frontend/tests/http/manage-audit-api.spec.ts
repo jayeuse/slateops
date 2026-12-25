@@ -12,7 +12,6 @@ import {
   type Page,
 } from "./helpers/test";
 import { fixtureId } from "./helpers/access-api";
-import { openFilters, enterDay } from "./helpers/filters";
 import { mockMfa } from "./helpers/mfa";
 import { profilePreferences, profileSelf } from "./helpers/profile-api";
 import { keysetPageOf, keysetStart, pageOf } from "../helpers/pagination";
@@ -412,15 +411,15 @@ test("D7-C1: Audit finds an entry by the reference an error message shows", asyn
   await expect(
     page.getByRole("table", { name: "Activity history table", exact: true }),
   ).toBeVisible();
-  const filters = await openFilters(page);
-  const field = filters.getByLabel("Error code", { exact: true });
+  const dialog = await openAuditChip(page, "Error code");
+  const field = dialog.getByLabel("Error code", { exact: true });
   await expect(field).toHaveAttribute("placeholder", "4f9c2e1a");
   // D13 item 3: typing shows no error and changes nothing; Enter checks it.
   await field.fill("4F9C2E");
   await expect(field).not.toHaveAttribute("aria-invalid");
   await field.press("Enter");
   await expect(field).toHaveAttribute("aria-invalid", "true");
-  await expect(filters).toContainText(
+  await expect(dialog).toContainText(
     "Enter the 8 characters of an error code, or its full ID.",
   );
   const before = api.requests.length;
@@ -436,16 +435,20 @@ test("D7-C1: Audit finds an entry by the reference an error message shows", asyn
     api.requests.map((url) => url.searchParams.get("reference")),
   ).not.toContain("4f9c2e");
   await page.keyboard.press("Escape");
-  const chips = page.getByRole("group", { name: "Active filters" });
-  await expect(chips).toContainText("Error code: 4f9c2e1a");
-  await chips
-    .getByRole("button", { name: "Remove Error code filter", exact: true })
-    .click();
-  // The unfiltered first page is still cached, so removing the chip reads
-  // nothing new; the filter is gone from the field as well.
-  await expect(chips).toHaveCount(0);
+  const bar = auditControls(page);
   await expect(
-    (await openFilters(page)).getByLabel("Error code", { exact: true }),
+    bar.getByRole("button", { name: "Error code: 4f9c2e1a", exact: true }),
+  ).toBeVisible();
+  await bar
+    .getByRole("button", { name: "Remove filter: Error code", exact: true })
+    .click();
+  await expect(bar.getByRole("button", { name: /^Error code:/ })).toHaveCount(
+    0,
+  );
+  await expect(
+    (await openAuditChip(page, "Error code")).getByLabel("Error code", {
+      exact: true,
+    }),
   ).toHaveValue("");
 });
 
@@ -483,14 +486,14 @@ test("Audit uses server filters, sort and page requests, with server-named actor
   await expect(unknownRow.locator('[data-slot="avatar-fallback"]')).toHaveText(
     "?",
   );
-  const filters = await openFilters(page);
-  await filters.getByRole("combobox", { name: "Person", exact: true }).click();
+  const bar = auditControls(page);
+  await expect(bar.locator('[data-slot="toggle-group"]')).toHaveCount(0);
+  const personDialog = await openAuditChip(page, "Person");
   await expect(
-    page.getByRole("option", { name: "Tara Reyes", exact: true }),
+    personDialog.getByRole("radio", { name: "Tara Reyes", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await expect(filters).toBeHidden();
+  await expect(personDialog).toBeHidden();
   await expect(
     table.getByText("Unknown person", { exact: true }).first(),
   ).toBeVisible();
@@ -515,15 +518,16 @@ test("Audit uses server filters, sort and page requests, with server-named actor
     .poll(() => api.requests.at(-1)?.searchParams.get("sort_order"))
     .toBe("asc");
 
-  // The kind quick filter is the action filter (MD6); it shows no counts.
-  const kind = page.getByRole("group", { name: "Event type", exact: true });
-  await expect(kind.getByRole("button")).toHaveText([
+  // Event type is the action filter chip (N20); it shows no counts.
+  const kindDialog = await openAuditChip(page, "Event type");
+  await expect(kindDialog.getByRole("radio")).toHaveText([
     "All",
     "Changes",
     "Created",
     "Deleted",
   ]);
-  await kind.getByRole("button", { name: "Deleted", exact: true }).click();
+  await kindDialog.getByRole("radio", { name: "Deleted", exact: true }).click();
+  await page.keyboard.press("Escape");
   await expect
     .poll(() => api.requests.at(-1)?.searchParams.get("action"))
     .toBe("delete");
@@ -535,12 +539,15 @@ test("Audit uses server filters, sort and page requests, with server-named actor
   await expect
     .poll(() => api.requests.at(-1)?.searchParams.get("search"))
     .toBe("active");
-  await kind.getByRole("button", { name: "Changes", exact: true }).click();
+  const nextKindDialog = await openAuditChip(page, "Event type");
+  await nextKindDialog
+    .getByRole("radio", { name: "Changes", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
   await expect
     .poll(() => api.requests.at(-1)?.searchParams.get("action"))
     .toBe("update");
 
-  await openFilters(page);
   await chooseAuditFilter(page, "Person", "Tara Reyes");
   await expect
     .poll(() => api.requests.at(-1)?.searchParams.get("performed_by"))
@@ -549,8 +556,8 @@ test("Audit uses server filters, sort and page requests, with server-named actor
   await expect
     .poll(() => api.requests.at(-1)?.searchParams.get("entity_type"))
     .toBe("users");
-  await enterDay(page, "From", "2026-09-04");
-  await enterDay(page, "To", "2026-09-10");
+  await enterAuditDay(page, "From", "2026-09-04");
+  await enterAuditDay(page, "To", "2026-09-10");
   await expect
     .poll(() => api.requests.at(-1)?.searchParams.get("created_after"))
     .toBe("2026-09-03T16:00:00.000Z");
@@ -559,36 +566,47 @@ test("Audit uses server filters, sort and page requests, with server-named actor
     .toBe("2026-09-10T15:59:59.999Z");
   await page.keyboard.press("Escape");
 
-  // Active filters show as removable chips (DESIGN.md, Filters).
-  const chips = page.getByRole("group", { name: "Active filters" });
-  await expect(chips).toContainText("Person: Tara Reyes");
-  await expect(chips).toContainText("Area: People · Access");
-  await expect(chips).toContainText("From: 4 sept. 2026");
-  await expect(chips).toContainText("To: 10 sept. 2026");
+  // Active filters show as blue removable chips in the shared FilterBar.
   await expect(
-    page.getByRole("button", { name: "Filters", exact: true }),
-  ).toHaveAccessibleDescription("4 active filters");
-  await chips
-    .getByRole("button", { name: "Remove Area filter", exact: true })
+    bar.getByRole("button", { name: "Person: Tara Reyes", exact: true }),
+  ).toHaveClass(/bg-action-tint/);
+  await expect(
+    bar.getByRole("button", { name: "Area: People · Access", exact: true }),
+  ).toHaveClass(/bg-action-tint/);
+  await expect(
+    bar.getByRole("button", {
+      name: "Date: 4 sept. 2026 – 10 sept. 2026",
+      exact: true,
+    }),
+  ).toHaveClass(/bg-action-tint/);
+  await bar
+    .getByRole("button", { name: "Remove filter: Area", exact: true })
     .click();
   await expect
     .poll(() => api.requests.at(-1)?.searchParams.has("entity_type"))
     .toBe(false);
-  await expect(chips).not.toContainText("Area:");
+  await expect(
+    bar.getByRole("button", { name: "Area: any", exact: true }),
+  ).toBeVisible();
 
-  await chips.getByRole("button", { name: "Clear all", exact: true }).click();
-  await expect(chips).toBeHidden();
-  // Clear all keeps the search and the kind.
+  await bar.getByRole("button", { name: "Clear all", exact: true }).click();
+  await expect(
+    bar.getByRole("button", { name: "Clear all", exact: true }),
+  ).toHaveCount(0);
+  // Clear all clears search and every filter while keeping Sort.
   await expect(
     page.getByRole("searchbox", { name: "Search activity", exact: true }),
-  ).toHaveValue("active");
-  await expect(kind.getByRole("button", { pressed: true })).toHaveText(
-    "Changes",
-  );
-  await openFilters(page);
+  ).toHaveValue("");
   await expect(
-    page.getByRole("combobox", { name: "Person", exact: true }),
-  ).toHaveText("Anyone");
+    bar.getByRole("button", { name: "Event type: all", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Sort activity" }),
+  ).toHaveValue("oldest");
+  const reopenedPerson = await openAuditChip(page, "Person");
+  await expect(
+    reopenedPerson.getByRole("radio", { name: "Anyone", exact: true }),
+  ).toBeChecked();
   await page.keyboard.press("Escape");
 
   await page
@@ -670,7 +688,6 @@ test("Audit rows are 40px sentences, each whole row opens its event, and paging 
   // The sheet reads the list row; there is no detail request.
   expect(api.details).toHaveLength(0);
   await page.keyboard.press("Escape");
-  await openFilters(page);
   await chooseAuditFilter(page, "Area", "Records · Sandbox");
   await expect
     .poll(() => ({
@@ -978,7 +995,6 @@ test("a system kind chosen as the Area lists its events instead of one fold row"
   });
   const fold = table.getByRole("row").filter({ hasText: "system events" });
   await expect(fold).toContainText("4 system events hidden on this page");
-  await openFilters(page);
   await chooseAuditFilter(page, "Area", "Notifications");
   await expect
     .poll(() => api.requests.at(-1)?.searchParams.get("entity_type"))
@@ -1114,6 +1130,15 @@ test("a department manager reads Audit for the departments they manage, with no 
   const picker = page.getByRole("combobox", { name: "Department" });
   await expect(picker.locator("option")).toHaveText(["Sales", "Service"]);
   await expect(picker).toHaveValue(SALES_ID);
+  await expect(
+    auditControls(page).locator('[data-slot="toggle-group"]'),
+  ).toHaveCount(0);
+  await expect(
+    auditControls(page).getByRole("button", {
+      name: "Event type: all",
+      exact: true,
+    }),
+  ).toBeVisible();
   expect(
     api.requests.every(
       (url) => url.searchParams.get("department_id") === SALES_ID,
@@ -1232,9 +1257,8 @@ test("Audit export downloads server CSV beyond one page and blocks a failed stal
     page.getByText("Showing 1–10 of 123", { exact: true }),
   ).toBeVisible();
 
-  await openFilters(page);
-  await enterDay(page, "From", "2026-09-01");
-  await enterDay(page, "To", "2026-09-12");
+  await enterAuditDay(page, "From", "2026-09-01");
+  await enterAuditDay(page, "To", "2026-09-12");
   await page.keyboard.press("Escape");
   await expect
     .poll(() => api.requests.at(-1)?.searchParams.get("created_after"))
@@ -1812,15 +1836,15 @@ test("Audit shows server actor names, meaningful targets and workspace-local dat
   ).toBeVisible();
   await expect(table).not.toContainText("name unavailable");
   await expect(table).not.toContainText(logs[2]!.entity_id!);
-  await openFilters(page);
-  await page.getByRole("combobox", { name: "Person", exact: true }).click();
+  const personDialog = await openAuditChip(page, "Person");
   for (const name of [
     "Server display name",
     "Historical person label",
     "Unknown person",
   ])
-    await expect(page.getByRole("option", { name, exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
+    await expect(
+      personDialog.getByRole("radio", { name, exact: true }),
+    ).toBeVisible();
   await page.keyboard.press("Escape");
   await namedRow.getByRole("button").click();
   const detail = page.getByRole("dialog", {
@@ -1931,9 +1955,8 @@ for (const [personal, title] of [
       exact: true,
     });
     await expect(table).toBeVisible();
-    await openFilters(page);
-    await enterDay(page, "From", "2026-03-08");
-    await enterDay(page, "To", "2026-03-08");
+    await enterAuditDay(page, "From", "2026-03-08");
+    await enterAuditDay(page, "To", "2026-03-08");
     await page.keyboard.press("Escape");
 
     await expect
@@ -2061,8 +2084,7 @@ test("Audit export pins the opening horizon through preview retry and server CSV
   await expect(
     page.getByText("Showing 1–10 of 102", { exact: true }),
   ).toBeVisible();
-  await openFilters(page);
-  await enterDay(page, "To", "2026-10-02");
+  await enterAuditDay(page, "To", "2026-10-02");
   await page.keyboard.press("Escape");
   await expect
     .poll(() => api.requests.at(-1)?.searchParams.get("created_before"))
@@ -2208,27 +2230,34 @@ test("Audit option search finds actors outside the capped first result and prese
   await expect(
     page.getByRole("table", { name: "Activity history table", exact: true }),
   ).toBeVisible();
-  await openFilters(page);
-  const person = page.getByRole("combobox", { name: "Person", exact: true });
-  await person.click();
-  await page
-    .getByRole("dialog")
-    .getByRole("combobox", { name: "Search person", exact: true })
+  let personDialog = await openAuditChip(page, "Person");
+  await personDialog
+    .getByRole("searchbox", { name: "Search person", exact: true })
     .fill("Remote actor");
-  await page.getByRole("option", { name: "Remote actor", exact: true }).click();
+  await personDialog
+    .getByRole("radio", { name: "Remote actor", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
   await expect(
-    page.getByText("Person: Remote actor", { exact: true }),
+    auditControls(page).getByRole("button", {
+      name: "Person: Remote actor",
+      exact: true,
+    }),
   ).toBeVisible();
-  await person.click();
-  await page
-    .getByRole("dialog")
-    .getByRole("combobox", { name: "Search person", exact: true })
+  personDialog = await openAuditChip(page, "Person");
+  await personDialog
+    .getByRole("searchbox", { name: "Search person", exact: true })
     .fill("Tara");
   await expect(
-    page.getByRole("option", { name: "Tara Reyes", exact: true }),
+    personDialog.getByRole("radio", { name: "Tara Reyes", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(person).toContainText("Remote actor");
+  await expect(
+    auditControls(page).getByRole("button", {
+      name: "Person: Remote actor",
+      exact: true,
+    }),
+  ).toBeVisible();
   expect(
     reads.some((url) => url.searchParams.get("search") === "Remote actor"),
   ).toBe(true);
@@ -2303,7 +2332,337 @@ for (const viewport of [
   });
 }
 
-async function chooseAuditFilter(page: Page, label: string, option: string) {
-  await page.getByRole("combobox", { name: label, exact: true }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
+function auditControls(page: Page) {
+  return page.getByRole("region", {
+    name: "Search activity controls",
+    exact: true,
+  });
 }
+
+async function openAuditChip(page: Page, label: string) {
+  const bar = auditControls(page);
+  await expect(bar).toBeVisible();
+  const dialog = page.getByRole("dialog", {
+    name: `${label} filter`,
+    exact: true,
+  });
+  if (!(await dialog.isVisible())) {
+    const chip = bar.getByRole("button", { name: new RegExp(`^${label}:`) });
+    if ((await chip.count()) > 0 && (await chip.first().isVisible()))
+      await chip.first().click();
+    else {
+      await bar.getByRole("button", { name: "Filter", exact: true }).click();
+      await page.getByRole("menuitem", { name: label, exact: true }).click();
+    }
+  }
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function enterAuditDay(page: Page, label: string, day: string) {
+  const dialog = await openAuditChip(page, "Date");
+  await dialog.getByLabel(label, { exact: true }).fill(day);
+}
+
+async function chooseAuditFilter(page: Page, label: string, option: string) {
+  const dialog = await openAuditChip(page, label);
+  await dialog.getByRole("radio", { name: option, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+}
+
+test("Audit shows Event type, Person and Area chips with + Filter overflow, no ToggleGroup, and fits desktop and phone in light and dark", async ({
+  page,
+}) => {
+  const api = createAuditRoute(makeAuditLogs());
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.route("**/api/users/*/preferences", (route) =>
+      route.fulfill({
+        json: {
+          user_id: new URL(route.request().url()).pathname.split("/")[3],
+          theme,
+          appearance: { motion: "reduce", keyboard_shortcuts: true },
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/manage?view=audit");
+    const bar = auditControls(page);
+    await expect(bar).toBeVisible();
+    await expect(bar.locator('[data-slot="toggle-group"]')).toHaveCount(0);
+    await expect(
+      bar.getByRole("button", { name: "Event type: all", exact: true }),
+    ).toBeVisible();
+    await expect(
+      bar.getByRole("button", { name: "Person: any", exact: true }),
+    ).toBeVisible();
+    await expect(
+      bar.getByRole("button", { name: "Area: any", exact: true }),
+    ).toBeVisible();
+    await expect(
+      bar.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+    await bar.getByRole("button", { name: "Filter", exact: true }).click();
+    const menu = page.getByRole("menu", { name: "Add filter", exact: true });
+    await expect(menu.getByRole("menuitem")).toHaveText(["Date", "Error code"]);
+    await expect(menu.getByText("Condition", { exact: true })).toHaveCount(0);
+    await expect(menu.getByText("More options", { exact: true })).toHaveCount(
+      0,
+    );
+    await page.keyboard.press("Escape");
+    await expectNoHorizontalScroll(page);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      bar.getByRole("button", { name: "Event type: all", exact: true }),
+    ).toBeVisible();
+    await expect(
+      bar.getByRole("button", { name: "Person: any", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      bar.getByRole("button", { name: "Area: any", exact: true }),
+    ).toHaveCount(0);
+    const kindDialog = await openAuditChip(page, "Event type");
+    for (const label of ["All", "Changes", "Created", "Deleted"]) {
+      await expect(
+        kindDialog.getByRole("radio", { name: label, exact: true }),
+      ).toBeInViewport();
+    }
+    await page.keyboard.press("Escape");
+    await expect(
+      bar.getByRole("button", { name: "Event type: all", exact: true }),
+    ).toBeFocused();
+    await bar.getByRole("button", { name: "Filter", exact: true }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Person",
+      "Area",
+      "Date",
+      "Error code",
+    ]);
+    await page.keyboard.press("Escape");
+    await expectNoHorizontalScroll(page);
+  }
+});
+
+test("Audit failed options list shows the error, reference and Retry instead of empty matches", async ({
+  page,
+}) => {
+  const api = createAuditRoute(makeAuditLogs());
+  let failOptions = true;
+  await page.route("**/api/audit-logs**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/audit-logs/options" && failOptions) {
+      await route.fulfill({
+        status: 500,
+        headers: { "X-Request-Id": "deadbeef-1111-4000-8000-000000000001" },
+        json: { detail: "Unavailable" },
+      });
+      return;
+    }
+    await api.handle(route);
+  });
+  await page.goto("/manage?view=audit");
+  const personDialog = await openAuditChip(page, "Person");
+  await expect(personDialog.getByRole("alert")).toContainText(
+    "People filters could not be loaded. Try again.",
+  );
+  await expect(personDialog.getByRole("alert")).toContainText("00000001");
+  await expect(personDialog.getByText("No one matches.")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  const areaDialog = await openAuditChip(page, "Area");
+  await expect(areaDialog.getByRole("alert")).toContainText(
+    "Areas could not be loaded. Try again.",
+  );
+  await expect(areaDialog.getByRole("alert")).toContainText("00000001");
+  await expect(areaDialog.getByText("No area matches.")).toHaveCount(0);
+
+  failOptions = false;
+  await areaDialog.getByRole("button", { name: "Try again" }).click();
+  await expect(areaDialog.getByRole("alert")).toHaveCount(0);
+  await expect(
+    areaDialog.getByRole("radio", { name: "People · Access", exact: true }),
+  ).toBeVisible();
+});
+
+test("Audit Person and Area search text resets on close, X, and Clear all", async ({
+  page,
+}) => {
+  const api = createAuditRoute(makeAuditLogs());
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  const bar = auditControls(page);
+
+  let areaDialog = await openAuditChip(page, "Area");
+  await areaDialog
+    .getByRole("searchbox", { name: "Search area", exact: true })
+    .fill("People");
+  await page.keyboard.press("Escape");
+  areaDialog = await openAuditChip(page, "Area");
+  await expect(
+    areaDialog.getByRole("searchbox", { name: "Search area", exact: true }),
+  ).toHaveValue("");
+  await areaDialog
+    .getByRole("searchbox", { name: "Search area", exact: true })
+    .fill("People");
+  await areaDialog
+    .getByRole("radio", { name: "People · Access", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await bar
+    .getByRole("button", { name: "Remove filter: Area", exact: true })
+    .click();
+  areaDialog = await openAuditChip(page, "Area");
+  await expect(
+    areaDialog.getByRole("searchbox", { name: "Search area", exact: true }),
+  ).toHaveValue("");
+  await page.keyboard.press("Escape");
+
+  let personDialog = await openAuditChip(page, "Person");
+  await personDialog
+    .getByRole("searchbox", { name: "Search person", exact: true })
+    .fill("Tara");
+  await page.keyboard.press("Escape");
+  personDialog = await openAuditChip(page, "Person");
+  await expect(
+    personDialog.getByRole("searchbox", { name: "Search person", exact: true }),
+  ).toHaveValue("");
+  await personDialog
+    .getByRole("searchbox", { name: "Search person", exact: true })
+    .fill("Tara");
+  await personDialog
+    .getByRole("radio", { name: "Tara Reyes", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("searchbox", { name: "Search activity", exact: true })
+    .fill("active");
+  await bar.getByRole("button", { name: "Clear all", exact: true }).click();
+  personDialog = await openAuditChip(page, "Person");
+  await expect(
+    personDialog.getByRole("searchbox", { name: "Search person", exact: true }),
+  ).toHaveValue("");
+});
+
+test("Audit Error code and Date error states, Escape, click another chip, and Clear all keep focus and drafts clean", async ({
+  page,
+}) => {
+  const api = createAuditRoute(makeAuditLogs());
+  await page.route("**/api/audit-logs**", (route) => api.handle(route));
+  await page.goto("/manage?view=audit");
+  const bar = auditControls(page);
+  const addFilter = bar.getByRole("button", { name: "Filter", exact: true });
+
+  // Escape on wrong Error code drops the draft and returns focus to + Filter.
+  let dialog = await openAuditChip(page, "Error code");
+  await dialog.getByLabel("Error code", { exact: true }).fill("not-a-ref");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(bar.getByRole("button", { name: /^Error code:/ })).toHaveCount(
+    0,
+  );
+  await expect(addFilter).toBeFocused();
+  dialog = await openAuditChip(page, "Error code");
+  await expect(dialog.getByLabel("Error code", { exact: true })).toHaveValue(
+    "",
+  );
+
+  // Clicking another chip applies a valid Error code draft and opens that chip.
+  const fullId = "019A4C2E-7B1D-7C3E-9F00-4F9C2E1A0B2C";
+  await dialog.getByLabel("Error code", { exact: true }).fill(fullId);
+  await bar
+    .getByRole("button", { name: "Event type: all", exact: true })
+    .click();
+  await expect(
+    bar.getByRole("button", {
+      name: `Error code: ${fullId.toLowerCase()}`,
+      exact: true,
+    }),
+  ).toHaveClass(/bg-action-tint/);
+  await page.keyboard.press("Escape");
+
+  // Date chip shows error state when From is after To.
+  await enterAuditDay(page, "From", "2026-09-12");
+  await enterAuditDay(page, "To", "2026-09-04");
+  await page.keyboard.press("Escape");
+  await expect(
+    bar.getByRole("button", {
+      name: "Date: 12 sept. 2026 – 4 sept. 2026",
+      exact: true,
+    }),
+  ).toHaveClass(/border-destructive/);
+
+  // Real mouse press on Clear all clears everything while a valid code is typed and keeps Sort.
+  await page
+    .getByRole("combobox", { name: "Sort activity" })
+    .selectOption("oldest");
+  await page
+    .getByRole("searchbox", { name: "Search activity", exact: true })
+    .fill("active");
+  dialog = await openAuditChip(page, "Error code");
+  await dialog.getByLabel("Error code", { exact: true }).fill("4f9c2e1a");
+  const clearAll = bar.getByRole("button", { name: "Clear all", exact: true });
+  const box = await clearAll.boundingBox();
+  if (!box) throw new Error("Clear all has no box");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(
+    page.getByRole("searchbox", { name: "Search activity", exact: true }),
+  ).toHaveValue("");
+  await expect(bar.getByRole("button", { name: /^Error code:/ })).toHaveCount(
+    0,
+  );
+  await expect(bar.getByRole("button", { name: /^Date:/ })).toHaveCount(0);
+  await expect(
+    page.getByRole("combobox", { name: "Sort activity" }),
+  ).toHaveValue("oldest");
+  await expect(addFilter).toBeFocused();
+});
+
+test.describe("Audit Error code on a touch phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("tapping outside keeps a wrong Error code open with its message and applies a valid one", async ({
+    page,
+  }) => {
+    const api = createAuditRoute(makeAuditLogs());
+    await page.route("**/api/audit-logs**", (route) => api.handle(route));
+    await page.goto("/manage?view=audit");
+    await expect(auditControls(page)).toBeVisible();
+    const heading = page.getByRole("heading", { name: "Audit", exact: true });
+    await heading.scrollIntoViewIfNeeded();
+    const box = await heading.boundingBox();
+    if (!box) throw new Error("The Audit heading has no box");
+    const tapOutside = () =>
+      page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    const dialog = await openAuditChip(page, "Error code");
+    const field = dialog.getByLabel("Error code", { exact: true });
+    await field.fill("not-a-ref");
+    await tapOutside();
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByText(
+        "Enter the 8 characters of an error code, or its full ID.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      auditControls(page).getByRole("button", {
+        name: "Error code: not-a-ref",
+        exact: true,
+      }),
+    ).toHaveClass(/border-destructive/);
+    await field.fill("4f9c2e1a");
+    await tapOutside();
+    await expect(dialog).toBeHidden();
+    await expect(
+      auditControls(page).getByRole("button", {
+        name: "Error code: 4f9c2e1a",
+        exact: true,
+      }),
+    ).toHaveClass(/bg-action-tint/);
+  });
+});

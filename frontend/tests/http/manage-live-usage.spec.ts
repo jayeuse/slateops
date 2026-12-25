@@ -4,6 +4,7 @@ import {
   answeredHeaders,
   expect,
   expectAnsweredReference,
+  expectNoHorizontalScroll,
   signedInAs,
   test,
 } from "./helpers/test";
@@ -637,4 +638,203 @@ test("an unavailable database connection or active-job read shows dashes instead
       .getByRole("region", { name: "Active background jobs" })
       .getByText("Active job counts are unavailable.", { exact: true }),
   ).toBeVisible();
+});
+
+test("Live usage request log filters by Status and Speed chips with counts in light and dark at 1440px and 390px", async ({
+  page,
+}) => {
+  await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+  const state = await installUsage(page);
+  state.body = {
+    ...usageBody(),
+    requests: [
+      {
+        at: "2026-11-02T10:44:59Z",
+        method: "GET",
+        route: "/api/fail-slow",
+        status: 500,
+        duration_ms: 900,
+        reference: "fail0001",
+      },
+      {
+        at: "2026-11-02T10:44:58Z",
+        method: "GET",
+        route: "/api/fail-fast-a",
+        status: 502,
+        duration_ms: 80,
+        reference: "fail0002",
+      },
+      {
+        at: "2026-11-02T10:44:57Z",
+        method: "GET",
+        route: "/api/fail-fast-b",
+        status: 404,
+        duration_ms: 60,
+        reference: "fail0003",
+      },
+      {
+        at: "2026-11-02T10:44:56Z",
+        method: "GET",
+        route: "/api/ok-slow",
+        status: 200,
+        duration_ms: 750,
+        reference: "slow0001",
+      },
+      {
+        at: "2026-11-02T10:44:55Z",
+        method: "GET",
+        route: "/api/ok-fast",
+        status: 200,
+        duration_ms: 25,
+        reference: "good0001",
+      },
+    ],
+  };
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.route("**/api/users/*/preferences", (route) =>
+      route.fulfill({
+        json: {
+          user_id: new URL(route.request().url()).pathname.split("/")[3],
+          theme,
+          appearance: { motion: "reduce", keyboard_shortcuts: true },
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/manage?view=health&show=logs");
+    const card = logCard(page);
+    const bar = card.getByRole("region", {
+      name: "Filter requests",
+      exact: true,
+    });
+    await expect(bar.getByRole("searchbox")).toHaveCount(0);
+    await expect(
+      bar.getByRole("button", { name: "Filter", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      bar.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+    await expect(bar.getByRole("button").first()).toHaveAccessibleName(
+      "Status: all",
+    );
+    await expectNoHorizontalScroll(page);
+
+    const statusChip = bar.getByRole("button", {
+      name: "Status: all",
+      exact: true,
+    });
+    await statusChip.click();
+    const statusDialog = page.getByRole("dialog", {
+      name: "Status filter",
+      exact: true,
+    });
+    const failedOption = statusDialog.getByRole("radio", {
+      name: /Failed only/,
+    });
+    await expect(
+      statusDialog.getByRole("radio", { name: /All/ }),
+    ).toContainText("5");
+    await expect(failedOption).toContainText("3");
+    await failedOption.click();
+    await page.keyboard.press("Escape");
+    await expect(
+      bar.getByRole("button", { name: "Status: Failed only", exact: true }),
+    ).toHaveClass(/bg-action-tint/);
+    await expect(card.locator("tbody tr")).toHaveCount(3);
+    await expect(
+      bar.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+
+    await bar.getByRole("button", { name: "Speed: all", exact: true }).click();
+    const speedDialog = page.getByRole("dialog", {
+      name: "Speed filter",
+      exact: true,
+    });
+    // Counts reflect the rows that already pass Status: Failed only (3 rows, 1 slow).
+    const slowOption = speedDialog.getByRole("radio", { name: /> 500 ms/ });
+    await expect(speedDialog.getByRole("radio", { name: /All/ })).toContainText(
+      "3",
+    );
+    await expect(slowOption).toContainText("1");
+    await slowOption.click();
+    await page.keyboard.press("Escape");
+    await expect(card.locator("tbody tr")).toHaveCount(1);
+    await expect(card).toContainText("fail0001");
+
+    // Reopen Status while Speed: > 500 ms is active: counts reflect the 2 slow rows (1 failed).
+    await bar
+      .getByRole("button", { name: "Status: Failed only", exact: true })
+      .click();
+    const filteredStatusDialog = page.getByRole("dialog", {
+      name: "Status filter",
+      exact: true,
+    });
+    await expect(
+      filteredStatusDialog.getByRole("radio", { name: /All/ }),
+    ).toContainText("2");
+    await expect(
+      filteredStatusDialog.getByRole("radio", { name: /Failed only/ }),
+    ).toContainText("1");
+    await page.keyboard.press("Escape");
+
+    // Keyboard Clear all returns focus to the first chip when no + Filter or search exists.
+    const clearAll = bar.getByRole("button", {
+      name: "Clear all",
+      exact: true,
+    });
+    await clearAll.focus();
+    await page.keyboard.press("Enter");
+    await expect(card.locator("tbody tr")).toHaveCount(5);
+    await expect(
+      bar.getByRole("button", { name: "Status: all", exact: true }),
+    ).toBeFocused();
+
+    // Unfiltered Speed count shows both slow requests (2 of 5).
+    await bar.getByRole("button", { name: "Speed: all", exact: true }).click();
+    const unfilteredSpeed = page.getByRole("dialog", {
+      name: "Speed filter",
+      exact: true,
+    });
+    await expect(
+      unfilteredSpeed.getByRole("radio", { name: /> 500 ms/ }),
+    ).toContainText("2");
+    await unfilteredSpeed.getByRole("radio", { name: /> 500 ms/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(unfilteredSpeed).toBeHidden();
+    const removeSpeed = bar.getByRole("button", {
+      name: "Remove filter: Speed",
+      exact: true,
+    });
+    await removeSpeed.focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      bar.getByRole("button", { name: "Status: all", exact: true }),
+    ).toBeFocused();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      bar.getByRole("button", { name: "Status: all", exact: true }),
+    ).toBeVisible();
+    await expect(
+      bar.getByRole("button", { name: "Speed: all", exact: true }),
+    ).toHaveCount(0);
+    const addFilter = bar.getByRole("button", { name: "Filter", exact: true });
+    await addFilter.click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Speed"]);
+    await page.getByRole("menuitem", { name: "Speed", exact: true }).click();
+    const speedPhoneDialog = page.getByRole("dialog", {
+      name: "Speed filter",
+      exact: true,
+    });
+    await expect(speedPhoneDialog).toBeVisible();
+    await expect(addFilter).toBeVisible();
+    await expect(
+      speedPhoneDialog.getByRole("radio", { name: /All/ }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(speedPhoneDialog).toBeHidden();
+    await expect(addFilter).toBeFocused();
+    await expectNoHorizontalScroll(page);
+  }
 });

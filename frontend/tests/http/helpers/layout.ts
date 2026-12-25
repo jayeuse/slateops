@@ -71,27 +71,6 @@ export async function cutTexts(scope: Locator) {
 }
 
 /**
- * How many toolbar controls share each line of the toolbar row. A line of
- * one is a control that wrapped alone (the lone Filters or Sort).
- */
-export async function toolbarLines(toolbar: Locator) {
-  return toolbar.evaluate((section) => {
-    const row = section.firstElementChild!;
-    // The row aligns its controls at the bottom; bottoms within 6px share
-    // a line.
-    const lines: { bottom: number; count: number }[] = [];
-    for (const part of row.children) {
-      const box = part.getBoundingClientRect();
-      if (box.width <= 1 || box.height <= 1) continue;
-      const line = lines.find((item) => Math.abs(item.bottom - box.bottom) < 6);
-      if (line) line.count += 1;
-      else lines.push({ bottom: box.bottom, count: 1 });
-    }
-    return lines.map((line) => line.count);
-  });
-}
-
-/**
  * How a still-page table card sits in its frame (PD66): the space between
  * the card's bottom edge and the bottom of #main-content, and between the
  * pager and the card's bottom edge. `pager` is the pager's navigation.

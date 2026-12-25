@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import {
   expect,
+  expectNoHorizontalScroll,
   heldResponse,
   recheckSession,
   test,
@@ -996,3 +997,104 @@ for (const role of ["member", "guest"] as const) {
     },
   );
 }
+
+test("Backup history shows Status first with no + Filter at 1440px, overflows secondary chips on phone, clears search with Clear all while keeping sort, and keeps no sideways scroll", async ({
+  page,
+  baseURL,
+}) => {
+  const { exports } = await fixtures(page, baseURL);
+  exports.backups.runs = [
+    backupRun(1, { name: "Nightly alpha", state: "failed" }),
+    backupRun(2, { name: "Manual beta", provenance: "manual" }),
+  ];
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.route("**/api/users/*/preferences", (route) =>
+      route.fulfill({
+        json: {
+          user_id: new URL(route.request().url()).pathname.split("/")[3],
+          theme,
+          appearance: { motion: "reduce", keyboard_shortcuts: true },
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/manage?view=backup");
+    const bar = page.getByRole("region", {
+      name: "Search backups controls",
+      exact: true,
+    });
+    await expect(bar.locator('[data-slot="toggle-group"]')).toHaveCount(0);
+    await expect(
+      bar.getByRole("button", { name: "Filter", exact: true }),
+    ).toHaveCount(0);
+    await expect(bar.getByRole("button").first()).toHaveAccessibleName(
+      "Status: all",
+    );
+    await expect(
+      bar.getByRole("button", { name: "Source: any", exact: true }),
+    ).toBeVisible();
+    await expect(
+      bar.getByRole("button", { name: "Installation: any", exact: true }),
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page);
+
+    await page.getByLabel("Sort backups").selectOption("name");
+    await page
+      .getByRole("searchbox", { name: "Search backups" })
+      .fill("Nightly");
+    await expect(
+      bar.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+    await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Status filter", exact: true })
+      .getByRole("radio", { name: "Failed", exact: true })
+      .click();
+    await page.keyboard.press("Escape");
+    await bar.getByRole("button", { name: "Clear all", exact: true }).click();
+    await expect(
+      page.getByRole("searchbox", { name: "Search backups" }),
+    ).toHaveValue("");
+    await expect(
+      bar.getByRole("button", { name: "Status: all", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Sort backups")).toHaveValue("name");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const statusChip = bar.getByRole("button", {
+      name: "Status: all",
+      exact: true,
+    });
+    await expect(statusChip).toBeVisible();
+    await expect(
+      bar.getByRole("button", { name: "Source: any", exact: true }),
+    ).toHaveCount(0);
+    await statusChip.click();
+    const statusDialog = page.getByRole("dialog", {
+      name: "Status filter",
+      exact: true,
+    });
+    for (const label of [
+      "All",
+      "Queued",
+      "Running",
+      "Completed",
+      "Failed",
+      "Interrupted",
+    ]) {
+      await expect(
+        statusDialog.getByRole("radio", { name: label, exact: true }),
+      ).toBeInViewport();
+    }
+    await page.keyboard.press("Escape");
+    await expect(statusChip).toBeFocused();
+    await bar.getByRole("button", { name: "Filter", exact: true }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Source",
+      "Installation",
+    ]);
+    await page.keyboard.press("Escape");
+    await expectNoHorizontalScroll(page);
+  }
+});

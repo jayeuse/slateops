@@ -345,7 +345,7 @@ export function FilterBar<T extends string = string>({
                 <div className="flex min-w-0 items-center gap-2">
                   <label
                     htmlFor={sortId}
-                    className="text-muted-foreground text-sm whitespace-nowrap max-sm:sr-only xl:max-2xl:sr-only"
+                    className="text-muted-foreground text-sm whitespace-nowrap max-2xl:sr-only"
                   >
                     {sort.label ?? "Sort"}:
                   </label>

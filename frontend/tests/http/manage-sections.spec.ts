@@ -15,12 +15,7 @@ import {
   readyBackupExport,
 } from "./helpers/manage-backups";
 import { mockManageSecurity } from "./helpers/manage-security";
-import {
-  cutTexts,
-  smallTargets,
-  tableCardGaps,
-  toolbarLines,
-} from "./helpers/layout";
+import { cutTexts, smallTargets, tableCardGaps } from "./helpers/layout";
 import { keysetStart, testCursor } from "../helpers/pagination";
 
 // Who sees which Manage section, the section header, and the still page from
@@ -683,24 +678,25 @@ test("on a phone the Jobs targets, the row menu and the Filters bottom sheet are
   await expect(menu).toBeVisible();
   expect(await smallTargets(menu)).toEqual([]);
   await page.keyboard.press("Escape");
-  await main(page)
-    .getByRole("button", { name: "Filters", exact: true })
-    .click();
-  // Below 768px Filters opens as a full-width sheet at the bottom.
-  const sheet = page.getByRole("dialog", { name: "Filters", exact: true });
-  await expect(sheet).toBeVisible();
-  const box = await sheet.boundingBox();
-  expect(Math.round(box?.width ?? 0)).toBe(phone.width);
-  expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(phone.height);
-  expect(await smallTargets(sheet)).toEqual([]);
-  await sheet
-    .getByLabel("Job kind", { exact: true })
-    .selectOption("report-run");
+  await main(page).getByRole("button", { name: "Filter", exact: true }).click();
+  const filterMenu = page.getByRole("menu", {
+    name: "Add filter",
+    exact: true,
+  });
+  await expect(filterMenu).toBeVisible();
+  expect(await smallTargets(filterMenu, '[role="menuitem"]')).toEqual([]);
+  await filterMenu.getByRole("menuitem", { name: "Kind", exact: true }).click();
+  const popover = page.getByRole("dialog", {
+    name: "Kind filter",
+    exact: true,
+  });
+  await expect(popover).toBeVisible();
+  expect(await smallTargets(popover)).toEqual([]);
+  await popover.getByRole("radio", { name: "Report run", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect(sheet).toBeHidden();
-  // The chip and Clear all keep the 44px floor.
+  await expect(popover).toBeHidden();
   await expect(
-    main(page).getByRole("group", { name: "Active filters" }),
+    main(page).getByRole("button", { name: "Kind: Report run", exact: true }),
   ).toBeVisible();
   expect(await smallTargets(main(page))).toEqual([]);
   await expectNoHorizontalScroll(page);
@@ -816,16 +812,18 @@ for (const viewport of [
     }
     expect(await cutTexts(main(page))).toEqual([]);
     const toolbar = main(page).getByRole("region", { name: "Jobs controls" });
-    expect(await toolbarLines(toolbar)).toEqual([2]);
-    const [states, filters] = await Promise.all([
-      toolbar.getByRole("group", { name: "Job state" }).boundingBox(),
-      toolbar
-        .getByRole("button", { name: "Filters", exact: true })
-        .boundingBox(),
+    const [status, kind, refresh] = await Promise.all([
+      toolbar.getByRole("button", { name: "Status: all" }).boundingBox(),
+      toolbar.getByRole("button", { name: "Kind: any" }).boundingBox(),
+      toolbar.getByRole("button", { name: "Refresh Jobs" }).boundingBox(),
     ]);
+    for (const box of [status, kind, refresh]) expect(box).not.toBeNull();
+    expect(
+      Math.abs(status!.y + status!.height / 2 - (kind!.y + kind!.height / 2)),
+    ).toBeLessThan(12);
     expect(
       Math.abs(
-        states!.y + states!.height / 2 - (filters!.y + filters!.height / 2),
+        status!.y + status!.height / 2 - (refresh!.y + refresh!.height / 2),
       ),
     ).toBeLessThan(12);
     await expectNoHorizontalScroll(page);
@@ -834,21 +832,61 @@ for (const viewport of [
   test(`at ${viewport.width} by ${viewport.height} Audit and Backup rows read in full with no toolbar control alone on a line`, async ({
     page,
   }) => {
+    const controlLines = (bar: Locator) =>
+      bar.evaluate((section) => {
+        const controls = [
+          ...section.querySelectorAll<HTMLElement>(
+            "input, select, button:not([aria-hidden='true'])",
+          ),
+        ].filter((el) => {
+          const box = el.getBoundingClientRect();
+          return box.width > 1 && box.height > 1;
+        });
+        const lines: { mid: number; count: number }[] = [];
+        for (const el of controls) {
+          const box = el.getBoundingClientRect();
+          const mid = box.top + box.height / 2;
+          const line = lines.find((item) => Math.abs(item.mid - mid) < 8);
+          if (line) line.count += 1;
+          else lines.push({ mid, count: 1 });
+        }
+        return lines.map((line) => line.count);
+      });
     await page.setViewportSize(viewport);
     await installEverySection(page);
     await openSection(page, sections[2]);
     expect(await cutTexts(main(page))).toEqual([]);
-    expect(
-      await toolbarLines(
-        main(page).getByRole("region", { name: "Search activity controls" }),
-      ),
-    ).toEqual([3]);
+    const auditBar = main(page).getByRole("region", {
+      name: "Search activity controls",
+    });
+    await expect(
+      auditBar.getByRole("button", { name: "Event type: all" }),
+    ).toBeVisible();
+    await expect(
+      auditBar.getByRole("combobox", { name: "Sort activity" }),
+    ).toBeInViewport();
+    const auditLines = await controlLines(auditBar);
+    expect(auditLines.length, `Audit lines: ${auditLines}`).toBeGreaterThan(0);
+    // From 768px search, the three filters, "+ Filter" and Sort share one line.
+    if (viewport.width >= 768) expect(auditLines).toEqual([6]);
+    for (const count of auditLines) expect(count).toBeGreaterThan(1);
+    await expectNoHorizontalScroll(page);
     await openSection(page, sections[1]);
     expect(await cutTexts(main(page))).toEqual([]);
-    for (const line of await toolbarLines(
-      main(page).getByRole("region", { name: "Search backups controls" }),
-    ))
-      expect(line).toBeGreaterThan(1);
+    const backupBar = main(page).getByRole("region", {
+      name: "Search backups controls",
+    });
+    await expect(
+      backupBar.getByRole("button", { name: "Status: all" }),
+    ).toBeVisible();
+    await expect(
+      backupBar.getByRole("combobox", { name: "Sort backups" }),
+    ).toBeInViewport();
+    const backupLines = await controlLines(backupBar);
+    expect(backupLines.length, `Backup lines: ${backupLines}`).toBeGreaterThan(
+      0,
+    );
+    for (const count of backupLines) expect(count).toBeGreaterThan(1);
     await expectNoHorizontalScroll(page);
   });
 }

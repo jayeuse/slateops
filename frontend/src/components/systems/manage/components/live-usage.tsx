@@ -41,9 +41,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { pillOptionHeightClass } from "@/components/ui/pill";
-import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  ChoiceFilterList,
+  FilterBar,
+  FilterChip,
+  useFilterBarWideScreen,
+  type FilterBarAddItem,
+} from "../../shared/components/filter-bar";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { ApiError } from "@/lib/api";
 import {
@@ -1420,9 +1425,11 @@ function LiveRequestLog({
 }) {
   const [failedOnly, setFailedOnly] = useState(false);
   const [slowOnly, setSlowOnly] = useState(false);
+  const [openFilter, setOpenFilter] = useState<"status" | "speed" | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [held, setHeld] = useState<readonly UsageRequest[] | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const wide = useFilterBarWideScreen();
   const body = useRef<HTMLDivElement | null>(null);
   const pageSize = useRowsThatFit(body);
 
@@ -1443,14 +1450,26 @@ function LiveRequestLog({
   }, [copied]);
 
   const shown = held ?? requests;
-  const matching = shown
-    .filter(
-      (request) =>
-        (!failedOnly || request.status >= 400) &&
-        (!slowOnly || request.duration_ms > SLOW_MS),
-    )
+  const recent = [...shown]
     .sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
     .slice(0, LOG_ROW_LIMIT);
+  const statusPool = slowOnly
+    ? recent.filter((request) => request.duration_ms > SLOW_MS)
+    : recent;
+  const speedPool = failedOnly
+    ? recent.filter((request) => request.status >= 400)
+    : recent;
+  const failedCount = statusPool.filter(
+    (request) => request.status >= 400,
+  ).length;
+  const slowCount = speedPool.filter(
+    (request) => request.duration_ms > SLOW_MS,
+  ).length;
+  const matching = recent.filter(
+    (request) =>
+      (!failedOnly || request.status >= 400) &&
+      (!slowOnly || request.duration_ms > SLOW_MS),
+  );
   const lastPage = Math.max(0, Math.ceil(matching.length / pageSize) - 1);
   const page = Math.min(pageIndex, lastPage);
   const rows = matching.slice(page * pageSize, (page + 1) * pageSize);
@@ -1464,39 +1483,124 @@ function LiveRequestLog({
     change();
     setPageIndex(0);
   };
+  const pinnedKeys = ["status", "speed"] as const;
+  const isActive = (key: "status" | "speed") =>
+    key === "status" ? failedOnly : slowOnly;
+  const firstInactivePinned = pinnedKeys.find((key) => !isActive(key)) ?? null;
+  const visibleKeys = wide
+    ? pinnedKeys
+    : pinnedKeys.filter(
+        (key) =>
+          isActive(key) || key === firstInactivePinned || openFilter === key,
+      );
+  const overflowKeys = wide
+    ? []
+    : pinnedKeys.filter((key) => !isActive(key) && key !== firstInactivePinned);
+  const addItems: FilterBarAddItem[] = overflowKeys.map((key) => ({
+    key,
+    label: key === "status" ? "Status" : "Speed",
+    onSelect: () => setOpenFilter(key),
+  }));
+  const clearableCount = (failedOnly ? 1 : 0) + (slowOnly ? 1 : 0);
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 px-4 py-2">
-        <div
-          role="group"
-          aria-label="Filter requests"
-          className="flex flex-wrap items-center gap-2"
+      <div className="px-4 py-2">
+        <FilterBar
+          label="Filter requests"
+          addFilter={
+            addItems.length > 0
+              ? { items: addItems, ariaLabel: "Add filter" }
+              : null
+          }
+          onClearAll={
+            clearableCount > 1
+              ? () => {
+                  setOpenFilter(null);
+                  filter(() => {
+                    setFailedOnly(false);
+                    setSlowOnly(false);
+                  });
+                }
+              : null
+          }
+          actions={
+            held ? (
+              <p role="status" className="text-muted-foreground text-xs">
+                New requests wait on page 1
+              </p>
+            ) : undefined
+          }
         >
-          <Toggle
-            variant="outline"
-            size="sm"
-            className={pillOptionHeightClass}
-            pressed={failedOnly}
-            onPressedChange={(pressed) => filter(() => setFailedOnly(pressed))}
-          >
-            Failed only
-          </Toggle>
-          <Toggle
-            variant="outline"
-            size="sm"
-            className={pillOptionHeightClass}
-            pressed={slowOnly}
-            onPressedChange={(pressed) => filter(() => setSlowOnly(pressed))}
-          >
-            &gt; 500 ms
-          </Toggle>
-        </div>
-        {held ? (
-          <p role="status" className="text-muted-foreground ml-auto text-xs">
-            New requests wait on page 1
-          </p>
-        ) : null}
+          {visibleKeys.map((key) => {
+            const active = isActive(key);
+            return (
+              <FilterChip
+                key={key}
+                label={key === "status" ? "Status" : "Speed"}
+                summary={
+                  key === "status"
+                    ? failedOnly
+                      ? "Failed only"
+                      : "All"
+                    : slowOnly
+                      ? "> 500 ms"
+                      : "All"
+                }
+                active={active}
+                open={openFilter === key}
+                onOpenChange={(open) => setOpenFilter(open ? key : null)}
+                onRemove={
+                  active
+                    ? () => {
+                        setOpenFilter(null);
+                        filter(() => {
+                          if (key === "status") setFailedOnly(false);
+                          else setSlowOnly(false);
+                        });
+                      }
+                    : undefined
+                }
+              >
+                {key === "status" ? (
+                  <ChoiceFilterList
+                    idPrefix="live-usage-status"
+                    mode="single"
+                    availableHeight
+                    ariaLabel="Status"
+                    selectedIds={[failedOnly ? "failed" : "all"]}
+                    options={[
+                      { id: "all", label: "All", count: statusPool.length },
+                      {
+                        id: "failed",
+                        label: "Failed only",
+                        count: failedCount,
+                      },
+                    ]}
+                    onSelect={(optionId) =>
+                      filter(() => setFailedOnly(optionId === "failed"))
+                    }
+                  />
+                ) : (
+                  <ChoiceFilterList
+                    idPrefix="live-usage-speed"
+                    mode="single"
+                    availableHeight
+                    ariaLabel="Speed"
+                    selectedIds={[slowOnly ? "slow" : "all"]}
+                    options={[
+                      { id: "all", label: "All", count: speedPool.length },
+                      { id: "slow", label: "> 500 ms", count: slowCount },
+                    ]}
+                    onSelect={(optionId) =>
+                      filter(() => setSlowOnly(optionId === "slow"))
+                    }
+                  />
+                )}
+              </FilterChip>
+            );
+          })}
+        </FilterBar>
       </div>
       <div
         ref={body}
