@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { ReactNode, Ref } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Plus, Zap } from "lucide-react";
 
 import { departmentNavigationOptions } from "@/components/department-navigation";
@@ -17,11 +25,24 @@ import { PageHeader } from "@/components/page-header";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  InfiniteListEnd,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDisplayRegion } from "@/components/use-display-region";
 import { apiErrorReference, isEditionRefusal } from "@/lib/api-errors";
+import { ApiError } from "@/lib/api";
 import type { WorkspaceRegion } from "@/lib/date-time";
+import {
+  DEFAULT_OVERLAP,
+  FULL_PAGE_SIZE,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
+import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import {
   useFeatureReady,
@@ -32,8 +53,9 @@ import {
   allFieldsOptions,
   authMeOptions,
   catalogFirstPageOptions,
-  extendsRead,
+  openViewKeys,
   readStamp,
+  recordListDenial,
 } from "../adapters/openview-queries";
 import {
   listDepartmentAutomations,
@@ -53,7 +75,7 @@ import { DepartmentAutomationsSkeleton } from "./openview-sheet-skeletons";
 import { SentencePartsText } from "./guard-message-preview";
 import { RuleRowStatusBadges } from "./module-rules-section";
 
-const DEPARTMENT_RULES_PAGE_SIZE = 100;
+const DEPARTMENT_RULES_PAGE_SIZE = FULL_PAGE_SIZE;
 
 function moduleAutomationsHref(moduleId: string): string {
   return serializeOpenViewUrl({
@@ -81,10 +103,15 @@ export type DepartmentAutomationsBodyProps = {
   loading: boolean;
   error: unknown;
   region?: WorkspaceRegion;
+  /** More pages of rules exist: a module without one here may still have some. */
   hasMore?: boolean;
-  loadingMore?: boolean;
   onRetry: () => void;
-  onLoadMore?: () => void;
+  /** The shared end control: sentinel, loading rows, error, Load more, end. */
+  end?: ReactNode;
+  /** The live-update notice above the list. */
+  updates?: ReactNode;
+  /** Lets the page bind the engine to this scrolling list. */
+  scrollRef?: Ref<HTMLDivElement>;
 };
 
 /** Presentational OpenView department Automations index grouped by module (D3, AC-E12). */
@@ -100,9 +127,10 @@ export function DepartmentAutomationsBody({
   error,
   region,
   hasMore = false,
-  loadingMore = false,
   onRetry,
-  onLoadMore,
+  end,
+  updates,
+  scrollRef,
 }: DepartmentAutomationsBodyProps) {
   const id = useId();
   const groups = useMemo(() => {
@@ -162,13 +190,17 @@ export function DepartmentAutomationsBody({
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2">
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2"
+      >
         <LoadingRegion
           loading={loading}
           label="Loading department automations…"
           skeleton={<DepartmentRulesSkeleton />}
         >
           <div className="flex min-w-0 flex-col gap-6 pb-4">
+            {updates}
             {approvals}
             {error ? (
               <ReadError
@@ -236,7 +268,12 @@ export function DepartmentAutomationsBody({
                                 targets: targetsByModule[rule.moduleId],
                               });
                               return (
-                                <li key={rule.id} className="min-w-0">
+                                <li
+                                  key={rule.id}
+                                  data-rule-id={rule.id}
+                                  tabIndex={-1}
+                                  className="min-w-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+                                >
                                   <Link
                                     href={href as Route}
                                     scroll={false}
@@ -281,18 +318,7 @@ export function DepartmentAutomationsBody({
                   );
                 })}
 
-                {hasMore && onLoadMore ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="self-start"
-                    pending={loadingMore}
-                    pendingLabel="Loading more…"
-                    onClick={onLoadMore}
-                  >
-                    Load more workflows
-                  </Button>
-                ) : null}
+                {end}
               </>
             )}
           </div>
@@ -311,6 +337,9 @@ export default function DepartmentAutomations() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlState = parseOpenViewUrl(`${pathname}?${searchParams.toString()}`);
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
 
   const departmentsQuery = useQuery(departmentNavigationOptions());
   const modulesQuery = useQuery(catalogFirstPageOptions());
@@ -383,56 +412,152 @@ export default function DepartmentAutomations() {
     });
   }, [identity.isPending, effectiveDepartmentId, canManage, router]);
 
+  const rulesEnabled = Boolean(
+    effectiveDepartmentId &&
+    canManage &&
+    automationsReady &&
+    hasAutomations &&
+    !suspended,
+  );
+  const rulesRequest = useMemo(
+    () => ({
+      limit: DEPARTMENT_RULES_PAGE_SIZE,
+      offset: 0,
+      sortBy: "module" as const,
+      sortOrder: "asc" as const,
+    }),
+    [],
+  );
   const rulesQuery = useQuery(
-    departmentRulesOptions(
-      effectiveDepartmentId,
-      {
+    departmentRulesOptions(effectiveDepartmentId, rulesRequest, rulesEnabled),
+  );
+  const firstPage = useMemo<InfinitePage<ModuleAutomation> | null>(() => {
+    if (!rulesQuery.data) return null;
+    const p = rulesQuery.data.pagination;
+    return {
+      items: rulesQuery.data.items,
+      hasMore: p.hasMore,
+      nextOffset: p.offset + p.count,
+      total: p.total,
+      totalIsCapped: p.totalIsCapped,
+    };
+  }, [rulesQuery.data]);
+  const loadRulesPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<ModuleAutomation>> => {
+      const page = await listDepartmentAutomations(effectiveDepartmentId, {
         limit: DEPARTMENT_RULES_PAGE_SIZE,
-        offset: 0,
+        offset,
         sortBy: "module",
         sortOrder: "asc",
+        signal,
+      });
+      const p = page.pagination;
+      return {
+        items: page.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [effectiveDepartmentId],
+  );
+  const refreshRulesFirstPage = useCallback(async () => {
+    // Let another listener on the same event start its query read first.
+    await Promise.resolve();
+    const result = await rulesQuery.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [rulesQuery]);
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      recordListDenial(
+        client,
+        [openViewKeys.departmentRules(effectiveDepartmentId)],
+        error,
+      );
+    },
+    [client, effectiveDepartmentId],
+  );
+  const focusRule = useCallback((id: string) => {
+    const row = [
+      ...document.querySelectorAll<HTMLElement>("[data-rule-id]"),
+    ].find((item) => item.dataset.ruleId === id);
+    row?.focus();
+  }, []);
+  const handleFocusItem = useCallback(
+    (id: string) => focusRule(id),
+    [focusRule],
+  );
+  const list = useInfiniteList<ModuleAutomation>({
+    resetKey: JSON.stringify({
+      departmentId: effectiveDepartmentId,
+      limit: DEPARTMENT_RULES_PAGE_SIZE,
+    }),
+    firstPage,
+    firstPageError: rulesQuery.error,
+    readAt: readStamp(rulesQuery),
+    getId: (rule) => rule.id,
+    loadPage: loadRulesPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More workflows could not be loaded.",
+    onRefresh: refreshRulesFirstPage,
+    onAccessLost: handleAccessLost,
+    scrollElement,
+    enabled: rulesEnabled,
+    onFocusItem: handleFocusItem,
+  });
+  const notifyUpdateRef = useRef(list.notifyUpdate);
+  useLayoutEffect(() => {
+    notifyUpdateRef.current = list.notifyUpdate;
+  });
+  useEffect(() => {
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (
+          event.type === "resync" ||
+          (event.type === "invalidate" && event.entity === "automations")
+        )
+          void notifyUpdateRef.current({
+            ownable: event.type === "invalidate",
+          });
       },
-      Boolean(
-        effectiveDepartmentId &&
-        canManage &&
-        automationsReady &&
-        hasAutomations,
-      ),
-    ),
-  );
-
-  const [extension, setExtension] = useState<{
-    departmentId: string;
-    readAt: number;
-    items: ModuleAutomation[];
-    hasMore: boolean;
-  } | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const loadMoreLock = useRef(false);
-
-  const firstItems = useMemo(
-    () => rulesQuery.data?.items ?? [],
-    [rulesQuery.data],
-  );
-  const activeExtension =
-    extension &&
-    extension.departmentId === effectiveDepartmentId &&
-    extendsRead(extension.readAt, rulesQuery)
-      ? extension
-      : null;
-
-  const rules = useMemo(() => {
-    if (!activeExtension) return firstItems;
-    const seen = new Set(firstItems.map((item) => item.id));
-    return [
-      ...firstItems,
-      ...activeExtension.items.filter((item) => !seen.has(item.id)),
-    ];
-  }, [firstItems, activeExtension]);
-
-  const hasMore = activeExtension
-    ? activeExtension.hasMore
-    : (rulesQuery.data?.pagination.hasMore ?? false);
+      () => {
+        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, []);
+  const endFocusRef = useRef(false);
+  const prevIdsRef = useRef<Set<string>>(new Set());
+  useLayoutEffect(() => {
+    const ids = list.items.map((rule) => rule.id);
+    const previous = prevIdsRef.current;
+    prevIdsRef.current = new Set(ids);
+    if (!endFocusRef.current) return;
+    endFocusRef.current = false;
+    const newId = ids.find((id) => !previous.has(id));
+    if (newId) focusRule(newId);
+  }, [focusRule, list.items]);
+  useEffect(() => {
+    if (list.stalled || list.error) endFocusRef.current = false;
+  }, [list.error, list.stalled]);
+  const endFocus = () =>
+    Boolean(
+      document.activeElement &&
+      list.endContainerRef.current?.contains(document.activeElement),
+    );
+  const rules = list.items;
 
   const moduleIds = useMemo(
     () => [...new Set(rules.map((rule) => rule.moduleId))],
@@ -483,38 +608,36 @@ export default function DepartmentAutomations() {
     return <EditionPreview feature="automations" />;
   }
 
-  const handleLoadMore = async () => {
-    if (loadMoreLock.current || loadingMore || !hasMore) return;
-    const readAt = readStamp(rulesQuery);
-    if (!readAt) return;
-    loadMoreLock.current = true;
-    setLoadingMore(true);
-    try {
-      const next = await listDepartmentAutomations(effectiveDepartmentId, {
-        limit: DEPARTMENT_RULES_PAGE_SIZE,
-        offset: rules.length,
-        sortBy: "module",
-        sortOrder: "asc",
-      });
-      setExtension((prev) => {
-        const prevItems =
-          prev &&
-          prev.departmentId === effectiveDepartmentId &&
-          prev.readAt === readAt
-            ? prev.items
-            : [];
-        return {
-          departmentId: effectiveDepartmentId,
-          readAt,
-          items: [...prevItems, ...next.items],
-          hasMore: next.pagination.hasMore,
-        };
-      });
-    } finally {
-      loadMoreLock.current = false;
-      setLoadingMore(false);
-    }
+  const reloadFirst = () => {
+    if (list.accessLost) void rulesQuery.refetch();
+    else void list.refresh();
   };
+  const end = (
+    <InfiniteListEnd
+      hasMore={list.hasMore}
+      loadingMore={list.loadingMore}
+      error={list.error}
+      loadedPages={list.loadedPages}
+      itemCount={rules.length}
+      stalled={list.stalled}
+      hasUpdates={list.hasUpdates}
+      sentinelRef={list.sentinelRef}
+      loadMoreButtonRef={list.loadMoreButtonRef}
+      containerRef={list.endContainerRef}
+      statusRef={list.statusRef}
+      endRef={list.endRef}
+      retryTargetRef={list.retryTargetRef}
+      onLoadMore={() => {
+        endFocusRef.current = endFocus();
+        void list.loadMore();
+      }}
+      onRetry={() => {
+        endFocusRef.current = endFocus();
+        void list.retry();
+      }}
+      onRefresh={reloadFirst}
+    />
+  );
 
   return (
     <DepartmentAutomationsBody
@@ -536,12 +659,25 @@ export default function DepartmentAutomations() {
         />
       }
       loading={rulesQuery.isPending || modulesQuery.isPending}
-      error={rulesQuery.isError ? rulesQuery.error : null}
+      error={list.accessLost ?? (rulesQuery.isError ? rulesQuery.error : null)}
       region={displayRegion}
-      hasMore={hasMore}
-      loadingMore={loadingMore}
+      hasMore={list.hasMore}
       onRetry={() => void rulesQuery.refetch()}
-      onLoadMore={() => void handleLoadMore()}
+      end={
+        list.hasMore ||
+        list.loadingMore ||
+        Boolean(list.error) ||
+        list.loadedPages > 1 ||
+        list.stalled
+          ? end
+          : null
+      }
+      updates={
+        list.hasUpdates ? (
+          <InfiniteListUpdates onRefresh={() => void list.refresh()} />
+        ) : null
+      }
+      scrollRef={setScrollElement}
     />
   );
 }

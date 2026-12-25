@@ -585,7 +585,10 @@ export async function installRulesApi(
           json: { detail: "Department management required" },
         });
       }
-      return route.fulfill({ json: listPage(ruleState.rules) });
+      const url = new URL(route.request().url());
+      const limit = Number(url.searchParams.get("limit") ?? 100);
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      return route.fulfill({ json: listPage(ruleState.rules, limit, offset) });
     },
   );
 

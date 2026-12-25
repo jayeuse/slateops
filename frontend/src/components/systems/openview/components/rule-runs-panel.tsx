@@ -1,22 +1,41 @@
 "use client";
 
-import { useId, useRef, useState, type RefObject } from "react";
-import { useQuery } from "@tanstack/react-query";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 
 import { ReadError } from "@/components/ui/read-error";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { InfiniteListEnd } from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { SheetDescription } from "@/components/ui/sheet";
 import { apiErrorReference } from "@/lib/api-errors";
+import { ApiError } from "@/lib/api";
 import type { WorkspaceRegion } from "@/lib/date-time";
-import { extendsRead, readStamp } from "../adapters/openview-queries";
+import {
+  openViewKeys,
+  readStamp,
+  recordListDenial,
+} from "../adapters/openview-queries";
+import { PANEL_PAGE_SIZE, type InfinitePage } from "@/lib/infinite-list-state";
+import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 import {
   listAutomationRuns,
   type AutomationRun,
@@ -40,7 +59,7 @@ import {
 } from "./module-rules-section";
 import { RuleRunsRowsSkeleton } from "./openview-sheet-skeletons";
 
-const RUNS_PAGE_SIZE = 25;
+const RUNS_PAGE_SIZE = PANEL_PAGE_SIZE;
 
 const RUN_STATES: readonly AutomationRunState[] = [
   "succeeded",
@@ -79,17 +98,17 @@ export type RuleRunsPanelBodyProps = {
   runs: readonly AutomationRun[];
   loading: boolean;
   refreshing: boolean;
-  loadingMore: boolean;
-  hasMore: boolean;
   error: unknown;
-  loadMoreError?: unknown;
   stateFilter: AutomationRunState | "";
   region?: WorkspaceRegion;
   titleAsPlainHeading?: boolean;
   onStateFilterChange: (next: AutomationRunState | "") => void;
   onRefresh: () => void;
-  onLoadMore: () => void;
   onClose: () => void;
+  /** The shared end control: sentinel, loading rows, error, Load more, end. */
+  end?: ReactNode;
+  /** The first header row; lets the sheet find its scrolling panel. */
+  rootRef?: Ref<HTMLDivElement>;
 };
 
 /** Presentational automation runs panel body inside `AutomationSheetFrame`. */
@@ -99,17 +118,15 @@ export function RuleRunsPanelBody({
   runs,
   loading,
   refreshing,
-  loadingMore,
-  hasMore,
   error,
-  loadMoreError = null,
   stateFilter,
   region,
   titleAsPlainHeading = false,
   onStateFilterChange,
   onRefresh,
-  onLoadMore,
   onClose,
+  end,
+  rootRef,
 }: RuleRunsPanelBodyProps) {
   const id = useId();
   const stateFilterId = `${id}-state-filter`;
@@ -138,7 +155,10 @@ export function RuleRunsPanelBody({
         </Button>
       }
     >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div
+        ref={rootRef}
+        className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"
+      >
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <label
             htmlFor={stateFilterId}
@@ -227,7 +247,9 @@ export function RuleRunsPanelBody({
                   return (
                     <li
                       key={run.id}
-                      className="flex min-w-0 flex-col gap-2 px-4 py-3"
+                      data-run-id={run.id}
+                      tabIndex={-1}
+                      className="flex min-w-0 flex-col gap-2 px-4 py-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                         <Badge variant={automationRunBadgeVariant(run.state)}>
@@ -265,28 +287,7 @@ export function RuleRunsPanelBody({
               </ul>
             </div>
 
-            {loadMoreError ? (
-              <Alert
-                role="alert"
-                variant="destructive"
-                reference={apiErrorReference(loadMoreError)}
-              >
-                More runs could not load.
-              </Alert>
-            ) : null}
-
-            {hasMore ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                pending={loadingMore}
-                pendingLabel="Loading more…"
-                onClick={onLoadMore}
-              >
-                Load more runs
-              </Button>
-            ) : null}
+            {end}
           </div>
         )}
       </LoadingRegion>
@@ -313,20 +314,28 @@ export function RuleRunsPanel({
   onClose,
   returnFocus,
 }: RuleRunsPanelProps) {
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
   const { open, closing, requestClose, onOpenChangeComplete } =
     useAutomationSheetPresence(onClose);
+  const [rootRef, setRootRef] = useState<HTMLDivElement | null>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    let node: HTMLElement | null = rootRef?.parentElement ?? null;
+    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
+      node = node.parentElement;
+    setScrollElement(node);
+  }, [rootRef]);
   const [stateFilter, setStateFilter] = useState<AutomationRunState | "">("");
-  const [extension, setExtension] = useState<{
-    filterKey: string;
-    readAt: number;
-    items: AutomationRun[];
-    hasMore: boolean;
-  } | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [loadMoreError, setLoadMoreError] = useState<unknown>(null);
-  const loadMoreLock = useRef(false);
-
-  const filterKey = `${rule.id}:${stateFilter}`;
+  const resetKey = useMemo(
+    () =>
+      JSON.stringify({
+        ruleId: rule.id,
+        stateFilter,
+        limit: RUNS_PAGE_SIZE,
+      }),
+    [rule.id, stateFilter],
+  );
   const runsQuery = useQuery({
     ...ruleRunsOptions(rule.id, {
       limit: RUNS_PAGE_SIZE,
@@ -336,61 +345,136 @@ export function RuleRunsPanel({
     }),
     staleTime: 0,
     refetchOnMount: "always",
+    enabled: !suspended,
   });
-
-  const firstItems = runsQuery.data?.items ?? [];
-  const activeExtension =
-    extension &&
-    extension.filterKey === filterKey &&
-    extendsRead(extension.readAt, runsQuery)
-      ? extension
-      : null;
-
-  const runs = (() => {
-    if (!activeExtension) return firstItems;
-    const seen = new Set(firstItems.map((item) => item.id));
-    return [
-      ...firstItems,
-      ...activeExtension.items.filter((item) => !seen.has(item.id)),
-    ];
-  })();
-  const hasMore = activeExtension
-    ? activeExtension.hasMore
-    : (runsQuery.data?.pagination.hasMore ?? false);
-
-  const handleLoadMore = async () => {
-    if (loadMoreLock.current || loadingMore || !hasMore) return;
-    const readAt = readStamp(runsQuery);
-    if (!readAt) return;
-    loadMoreLock.current = true;
-    setLoadingMore(true);
-    setLoadMoreError(null);
-    try {
-      const nextPage = await listAutomationRuns(rule.id, {
+  const firstPage = useMemo<InfinitePage<AutomationRun> | null>(() => {
+    if (!runsQuery.data) return null;
+    const p = runsQuery.data.pagination;
+    return {
+      items: runsQuery.data.items,
+      hasMore: p.hasMore,
+      nextOffset: p.offset + p.count,
+      total: p.total,
+      totalIsCapped: p.totalIsCapped,
+    };
+  }, [runsQuery.data]);
+  const loadPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<AutomationRun>> => {
+      const page = await listAutomationRuns(rule.id, {
         limit: RUNS_PAGE_SIZE,
-        offset: runs.length,
+        offset,
         sortOrder: "desc",
         state: stateFilter || undefined,
+        signal,
       });
-      setExtension((prev) => {
-        const prevItems =
-          prev && prev.filterKey === filterKey && prev.readAt === readAt
-            ? prev.items
-            : [];
-        return {
-          filterKey,
-          readAt,
-          items: [...prevItems, ...nextPage.items],
-          hasMore: nextPage.pagination.hasMore,
-        };
-      });
-    } catch (caught) {
-      setLoadMoreError(caught);
-    } finally {
-      loadMoreLock.current = false;
-      setLoadingMore(false);
-    }
+      const p = page.pagination;
+      return {
+        items: page.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [rule.id, stateFilter],
+  );
+  const refreshFirstPage = useCallback(async () => {
+    // Let another listener on the same event start its query read first.
+    await Promise.resolve();
+    const result = await runsQuery.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [runsQuery]);
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      // Only a missing rule (404) is about this rule alone.
+      recordListDenial(
+        client,
+        error.status === 404
+          ? [openViewKeys.ruleRuns(rule.id)]
+          : [["openview", "rule-runs"]],
+        error,
+      );
+    },
+    [client, rule.id],
+  );
+  const focusRun = useCallback((id: string) => {
+    const row = [
+      ...document.querySelectorAll<HTMLElement>("li[data-run-id]"),
+    ].find((item) => item.dataset.runId === id);
+    row?.focus();
+  }, []);
+  const handleFocusItem = useCallback((id: string) => focusRun(id), [focusRun]);
+  const list = useInfiniteList<AutomationRun>({
+    resetKey,
+    firstPage,
+    firstPageError: runsQuery.error,
+    readAt: readStamp(runsQuery),
+    getId: (run) => run.id,
+    loadPage,
+    overlap: 0,
+    loadErrorMessage: "More runs could not be loaded.",
+    onRefresh: refreshFirstPage,
+    onAccessLost: handleAccessLost,
+    scrollElement,
+    enabled: !suspended,
+    onFocusItem: handleFocusItem,
+  });
+  const endFocusRef = useRef(false);
+  const prevIdsRef = useRef<Set<string>>(new Set());
+  useLayoutEffect(() => {
+    const ids = list.items.map((run) => run.id);
+    const previous = prevIdsRef.current;
+    prevIdsRef.current = new Set(ids);
+    if (!endFocusRef.current) return;
+    endFocusRef.current = false;
+    const newId = ids.find((id) => !previous.has(id));
+    if (newId) focusRun(newId);
+  }, [focusRun, list.items]);
+  useEffect(() => {
+    if (list.stalled || list.error) endFocusRef.current = false;
+  }, [list.error, list.stalled]);
+  const endFocus = () =>
+    Boolean(
+      document.activeElement &&
+      list.endContainerRef.current?.contains(document.activeElement),
+    );
+  const reloadFirst = () => {
+    if (list.accessLost) void runsQuery.refetch();
+    else void list.refresh();
   };
+  const end = (
+    <InfiniteListEnd
+      hasMore={list.hasMore}
+      loadingMore={list.loadingMore}
+      error={list.error}
+      loadedPages={list.loadedPages}
+      itemCount={list.items.length}
+      stalled={list.stalled}
+      hasUpdates={list.hasUpdates}
+      sentinelRef={list.sentinelRef}
+      loadMoreButtonRef={list.loadMoreButtonRef}
+      containerRef={list.endContainerRef}
+      statusRef={list.statusRef}
+      endRef={list.endRef}
+      retryTargetRef={list.retryTargetRef}
+      onLoadMore={() => {
+        endFocusRef.current = endFocus();
+        void list.loadMore();
+      }}
+      onRetry={() => {
+        endFocusRef.current = endFocus();
+        void list.retry();
+      }}
+      onRefresh={reloadFirst}
+    />
+  );
 
   return (
     <AutomationSheet
@@ -405,27 +489,25 @@ export function RuleRunsPanel({
       <RuleRunsPanelBody
         ruleName={rule.name}
         moduleName={moduleName}
-        runs={runs}
+        runs={list.items}
         loading={runsQuery.isPending}
         refreshing={runsQuery.isFetching && !runsQuery.isPending}
-        loadingMore={loadingMore}
-        hasMore={hasMore}
-        error={runsQuery.isError ? runsQuery.error : null}
-        loadMoreError={loadMoreError}
+        error={list.accessLost ?? (runsQuery.isError ? runsQuery.error : null)}
         stateFilter={stateFilter}
         region={region}
-        onStateFilterChange={(next) => {
-          setStateFilter(next);
-          setExtension(null);
-          setLoadMoreError(null);
-        }}
-        onRefresh={() => {
-          setExtension(null);
-          setLoadMoreError(null);
-          void runsQuery.refetch();
-        }}
-        onLoadMore={() => void handleLoadMore()}
+        onStateFilterChange={(next) => setStateFilter(next)}
+        onRefresh={reloadFirst}
         onClose={requestClose}
+        end={
+          list.hasMore ||
+          list.loadingMore ||
+          Boolean(list.error) ||
+          list.loadedPages > 1 ||
+          list.stalled
+            ? end
+            : null
+        }
+        rootRef={setRootRef}
       />
     </AutomationSheet>
   );

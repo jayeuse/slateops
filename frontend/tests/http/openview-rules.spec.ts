@@ -7,6 +7,7 @@ import {
   startWorkflowFromCard,
 } from "./helpers/openview-builders";
 import { expect, test } from "./helpers/test";
+import { sendOpenViewEvent } from "./helpers/openview-event-source";
 import {
   installRulesApi,
   makeSeededRule,
@@ -888,4 +889,290 @@ test("Escape does nothing while a workflow save is held", async ({ page }) => {
       .getByRole("list", { name: "Paylist workflows" })
       .getByText("Held workflow"),
   ).toBeVisible();
+});
+
+function seededRuns(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(1100 + index).padStart(12, "0")}`,
+    created_at: `2026-12-06T${String(23 - (index % 24)).padStart(2, "0")}:00:00Z`,
+    record_id: ruleIds.record,
+    record_title: `Record ${index + 1}`,
+    state: index % 2 === 0 ? ("succeeded" as const) : ("failed" as const),
+    message: index % 2 === 0 ? "Updated Tax to 500" : "Refused by guard",
+    summary: [],
+    posts: [],
+  }));
+}
+
+test("runs panel loads 30 runs on scroll, filters by state, and ends the list", async ({
+  page,
+}) => {
+  await installRulesApi(page, {
+    edition: "office",
+    initialRules: [
+      makeSeededRule({
+        id: ruleIds.rule1,
+        name: "Flag high tax",
+        enabled: true,
+      }),
+    ],
+    initialRunsByRule: { [ruleIds.rule1]: seededRuns(30) },
+  });
+  await page.goto(paylistAutomationsUrl);
+  await page.getByRole("button", { name: "Runs for Flag high tax" }).click();
+  const sheet = page.getByRole("dialog", { name: "Flag high tax runs" });
+  const runs = sheet.getByRole("list", { name: "Flag high tax runs" });
+  await expect(runs.getByRole("listitem")).toHaveCount(20);
+  await sheet
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(runs.getByRole("listitem")).toHaveCount(30);
+  await expect(sheet.getByText("End of list", { exact: true })).toBeVisible();
+
+  await sheet.getByLabel("Run state").selectOption("failed");
+  await expect(runs.getByRole("listitem")).toHaveCount(15);
+  await expect(runs.getByRole("listitem").first()).toContainText("Failed");
+  await expect(sheet.getByText("End of list", { exact: true })).toHaveCount(0);
+  await sheet.getByLabel("Run state").selectOption("");
+  await expect(runs.getByRole("listitem")).toHaveCount(20);
+});
+
+test("runs panel stops at New updates available when a page has no new rows, and Refresh starts at the top", async ({
+  page,
+}) => {
+  const all = seededRuns(30);
+  await installRulesApi(page, {
+    edition: "office",
+    initialRules: [
+      makeSeededRule({
+        id: ruleIds.rule1,
+        name: "Flag high tax",
+        enabled: true,
+      }),
+    ],
+    initialRunsByRule: { [ruleIds.rule1]: all },
+  });
+  await page.route(
+    (url) =>
+      /^\/api\/automations\/[^/]+\/runs$/.test(url.pathname) &&
+      url.searchParams.get("offset") !== "0",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: all.slice(0, 20),
+          pagination: {
+            limit: 20,
+            offset: 0,
+            count: 20,
+            total: 30,
+            has_more: true,
+            total_is_capped: false,
+          },
+        },
+      }),
+  );
+  await page.goto(paylistAutomationsUrl);
+  await page.getByRole("button", { name: "Runs for Flag high tax" }).click();
+  const sheet = page.getByRole("dialog", { name: "Flag high tax runs" });
+  const runs = sheet.getByRole("list", { name: "Flag high tax runs" });
+  await expect(runs.getByRole("listitem")).toHaveCount(20);
+  await sheet
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  const stalled = sheet
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(stalled).toBeVisible();
+  await expect(runs.getByRole("listitem")).toHaveCount(20);
+  await stalled.getByRole("button", { name: "Refresh" }).click();
+  await expect(
+    sheet.getByRole("status").filter({ hasText: "New updates available" }),
+  ).toHaveCount(0);
+  await expect(
+    sheet.getByRole("button", { name: "Load more", exact: true }),
+  ).toBeVisible();
+});
+
+test("a refused runs read clears the panel and Try again loads the runs", async ({
+  page,
+}) => {
+  await installRulesApi(page, {
+    edition: "office",
+    initialRules: [
+      makeSeededRule({
+        id: ruleIds.rule1,
+        name: "Flag high tax",
+        enabled: true,
+      }),
+    ],
+    initialRunsByRule: { [ruleIds.rule1]: seededRuns(25) },
+  });
+  let refuse = true;
+  let refuseAll = false;
+  let holdReopen = false;
+  let releaseReopen: () => void = () => {};
+  const reopenHeld = new Promise<void>((resolve) => {
+    releaseReopen = resolve;
+  });
+  let reopenStarted = false;
+  await page.route(
+    (url) => /^\/api\/automations\/[^/]+\/runs$/.test(url.pathname),
+    async (route) => {
+      const offset = new URL(route.request().url()).searchParams.get("offset");
+      if (holdReopen && offset === "0") {
+        reopenStarted = true;
+        await reopenHeld;
+      }
+      if (refuse && (offset !== "0" || refuseAll)) {
+        refuseAll = true;
+        return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      }
+      return route.fallback();
+    },
+  );
+  await page.goto(paylistAutomationsUrl);
+  await page.getByRole("button", { name: "Runs for Flag high tax" }).click();
+  const sheet = page.getByRole("dialog", { name: "Flag high tax runs" });
+  const runs = sheet.getByRole("list", { name: "Flag high tax runs" });
+  await expect(runs.getByRole("listitem")).toHaveCount(20);
+  await sheet
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(sheet.getByText("Runs could not load.")).toBeVisible();
+  await expect(runs).toHaveCount(0);
+  // Closing and reopening while the page-1 read is held must show no cached rows.
+  holdReopen = true;
+  await sheet
+    .getByRole("button", { name: "Close", exact: true })
+    .last()
+    .click();
+  await page.getByRole("button", { name: "Runs for Flag high tax" }).click();
+  await expect.poll(() => reopenStarted).toBe(true);
+  await expect(sheet.getByText("Loading runs…")).toBeVisible();
+  await expect(runs).toHaveCount(0);
+  holdReopen = false;
+  releaseReopen();
+  await expect(sheet.getByText("Runs could not load.")).toBeVisible();
+  await expect(runs).toHaveCount(0);
+  refuse = false;
+  refuseAll = false;
+  await sheet.getByRole("button", { name: "Try again" }).click();
+  await expect(runs.getByRole("listitem")).toHaveCount(20);
+});
+
+test("a refused runs read of one rule clears the loaded runs of the other rules", async ({
+  page,
+}) => {
+  await installRulesApi(page, {
+    edition: "office",
+    initialRules: [
+      makeSeededRule({
+        id: ruleIds.rule1,
+        name: "Flag high tax",
+        enabled: true,
+      }),
+      makeSeededRule({
+        id: ruleIds.rule2,
+        name: "Flag low tax",
+        enabled: true,
+      }),
+    ],
+    initialRunsByRule: { [ruleIds.rule1]: seededRuns(5) },
+  });
+  let refuse = false;
+  let hold = false;
+  let held = 0;
+  let release: () => void = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => /^\/api\/automations\/[^/]+\/runs$/.test(url.pathname),
+    async (route) => {
+      if (hold) {
+        held += 1;
+        await released;
+      }
+      if (refuse)
+        return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      return route.fallback();
+    },
+  );
+  await page.goto(paylistAutomationsUrl);
+  const first = page.getByRole("dialog", { name: "Flag high tax runs" });
+  const runs = first.getByRole("list", { name: "Flag high tax runs" });
+  await page.getByRole("button", { name: "Runs for Flag high tax" }).click();
+  await expect(runs.getByRole("listitem")).toHaveCount(5);
+  await first
+    .getByRole("button", { name: "Close", exact: true })
+    .last()
+    .click();
+  await expect(first).toHaveCount(0);
+
+  refuse = true;
+  await page.getByRole("button", { name: "Runs for Flag low tax" }).click();
+  const second = page.getByRole("dialog", { name: "Flag low tax runs" });
+  await expect(second.getByText("Runs could not load.")).toBeVisible();
+  await second
+    .getByRole("button", { name: "Close", exact: true })
+    .last()
+    .click();
+  await expect(second).toHaveCount(0);
+
+  // While the new read is held, the runs read before the refusal must not show.
+  hold = true;
+  await page.getByRole("button", { name: "Runs for Flag high tax" }).click();
+  await expect.poll(() => held).toBeGreaterThan(0);
+  await expect(first.getByText("Loading runs…")).toBeVisible();
+  await expect(runs).toHaveCount(0);
+  release();
+  await expect(first.getByText("Runs could not load.")).toBeVisible();
+  await expect(runs).toHaveCount(0);
+});
+
+test("department Automations loads 55 workflows on scroll and holds rows on a live update", async ({
+  page,
+}) => {
+  const rules = Array.from({ length: 55 }, (_, index) =>
+    makeSeededRule({
+      id: `00000000-0000-4000-8000-${String(2000 + index).padStart(12, "0")}`,
+      name: `Workflow ${index + 1}`,
+      position: index,
+    }),
+  );
+  const { ruleState } = await installRulesApi(page, {
+    edition: "office",
+    includeReceivable: true,
+    initialRules: rules,
+  });
+  await page.goto(paylistAutomationsUrl);
+  await page
+    .getByRole("list", { name: "Payroll pages" })
+    .getByRole("link", { name: "Automations" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Payroll automations" }),
+  ).toBeVisible();
+  const list = page.getByRole("list", { name: "Paylist automations" });
+  await expect(list.getByRole("listitem")).toHaveCount(50);
+  await page
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(list.getByRole("listitem")).toHaveCount(55);
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+
+  ruleState.rules.unshift(
+    makeSeededRule({
+      id: "00000000-0000-4000-8000-000000002999",
+      name: "Late workflow",
+      position: 0,
+    }),
+  );
+  await sendOpenViewEvent(page, "invalidate", { entity: "automations" });
+  await expect(page.getByText("New updates available")).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(55);
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(50);
+  await expect(list.getByText("Late workflow")).toBeVisible();
+  await expect(page.getByText("New updates available")).toHaveCount(0);
 });
