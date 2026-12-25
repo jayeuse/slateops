@@ -122,9 +122,10 @@ visual treatment.
 - Render data tables with the shared table primitives so header, cell, border,
   and small-screen behavior remain consistent. Table headers use the existing
   40px row treatment and `text-sm`; feature-owned columns, sorting, selection,
-  and filtering stay outside the primitive. Directories with real pagination
-  use `PaginationControls` with one-based labels. Render an already prepared
-  page without local pagination so it is not sliced twice. Filter and sort before
+  and filtering stay outside the primitive. Lists that can grow load
+  more rows on scroll with `useInfiniteList` and `InfiniteListFooter`; page
+  buttons are retired (`slateops/no-page-buttons`). Render an already prepared
+  page without slicing it again. Filter and sort before
   paging; aggregate and export from complete results. Feature screens keep their
   mobile row presentation.
 - Use `Dialog` for focused tasks and `AlertDialog` for decisions that must

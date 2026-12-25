@@ -1844,3 +1844,26 @@ test("suspending during page 2 load clears Loading more and loads again once res
   await expect(table.locator("tbody tr")).toHaveCount(95);
   expect(page2Reads).toBe(2);
 });
+
+test("an old link with a page and a page size opens the first row with its filter", async ({
+  page,
+}) => {
+  const api = await mockAccessApi(page);
+  addPeople(api, 60, 700);
+  await page.goto("/access?view=people&status=active&page=3&page_size=10");
+  const table = page.getByRole("table", { name: "People", exact: true });
+  await expect(table.locator("tbody tr")).toHaveCount(50);
+  await expect(page.getByRole("button", { name: /^Status:/ })).toContainText(
+    "Active",
+  );
+  expect(api.listReads.length).toBeGreaterThan(0);
+  for (const query of api.listReads)
+    expect(Object.fromEntries(query)).toMatchObject({
+      status: "active",
+      offset: "0",
+      limit: "50",
+    });
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(
+    0,
+  );
+});

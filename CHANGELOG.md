@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: the old page buttons are deleted, and a lint rule keeps them out. (#238)
 - OpenView record lists, groups, and records widgets load more rows as you scroll. (#237)
 - Boards lists and OpenComms search results load more as you scroll, and their page buttons are gone. (#236)
 - Access lists, pickers, and Sign-in history load more as you scroll, with no page buttons. (#235)
