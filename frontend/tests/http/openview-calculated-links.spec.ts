@@ -60,7 +60,7 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
     page
       .getByRole("navigation", { name: "Paylist page" })
       .getByRole("link", { name: /^Automations/ }),
-  ).toContainText("1");
+  ).toHaveText("Automations");
   await expect(page.getByText(/ · 1 connection$/)).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Connections" }),

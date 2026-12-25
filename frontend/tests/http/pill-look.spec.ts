@@ -1,6 +1,12 @@
 import { expect, test, type Locator, type Page } from "./helpers/test";
 import { ids, mockAccessApi } from "./helpers/access-api";
-import { installKanbanApi, kanbanHref } from "./helpers/board-kanban-api";
+import {
+  defaultStages,
+  installKanbanApi,
+  kanbanHref,
+  stageIds,
+  wireCard,
+} from "./helpers/board-kanban-api";
 import { installProfileApi } from "./helpers/profile-api";
 
 // One selection pill (Human Owner, 2026-11-14). Every rail of choices (tabs,
@@ -168,14 +174,28 @@ test("Color mode in Preferences has the tab look and height", async ({
   ).toBe(36);
 });
 
-test("the phone stage switcher on a Kanban board has the tab look", async ({
+test("the phone stage switcher on a Kanban board has the tab look, keeps counts, and marks an over-limit stage", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await installKanbanApi(page, { level: "write" });
+  const stages = defaultStages();
+  stages[0] = { ...stages[0]!, wip_limit: 1 };
+  await installKanbanApi(page, {
+    level: "write",
+    stages,
+    cards: [
+      wireCard("First card", stageIds.todo, 1024),
+      wireCard("Second card", stageIds.todo, 2048),
+    ],
+  });
   await page.goto(kanbanHref());
   const switcher = page.getByRole("navigation", { name: "Stages" });
   const current = switcher.locator('[aria-current="true"]');
   await expect(current).toBeVisible();
   await expectTabLook(page, switcher, current.locator("[data-pill]"), current);
+  await expect(current).toHaveAccessibleName(
+    "To do, 2 cards, over its limit of 1",
+  );
+  await expect(current).toContainText("2 / 1");
+  await expect(current.locator(".text-warn-text")).toHaveText("2 / 1");
 });

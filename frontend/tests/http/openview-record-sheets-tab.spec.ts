@@ -70,9 +70,9 @@ test("a reader lists the record's sheets in its last tab and creates a blank she
     "Linked records",
     "Files",
     "History",
-    /^Sheets\s*2$/,
+    "Sheets",
   ]);
-  await expect(tabs.last()).toHaveAccessibleName("Sheets 2");
+  await expect(tabs.last()).toHaveAccessibleName("Sheets");
   await tabs.last().click();
 
   const onRecord = panel.getByRole("region", { name: "On this record" });
@@ -129,7 +129,7 @@ test("a refused create keeps the dialog and the name", async ({ page }) => {
     code: "record_not_active",
     message: "The record is not active",
   };
-  await panel.getByRole("tab", { name: "Sheets 2" }).click();
+  await panel.getByRole("tab", { name: "Sheets", exact: true }).click();
   await panel
     .getByRole("region", { name: "On this record" })
     .getByRole("button", { name: "New sheet" })

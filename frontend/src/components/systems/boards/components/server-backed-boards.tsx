@@ -29,8 +29,8 @@ import {
 } from "../../shared/adapters/invalidation-events";
 import { useInvalidationRefresh } from "../../shared/adapters/use-invalidation-refresh";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StillPill } from "@/components/ui/moving-pill";
 import {
-  linkTabsIndicatorClass,
   linkTabsListClass,
   linkTabsTriggerClass,
 } from "@/components/ui/link-tabs";
@@ -142,13 +142,7 @@ function BoardsLoadingHeader({
                 data-active={current ? "" : undefined}
                 className={linkTabsTriggerClass}
               >
-                {current ? (
-                  <span
-                    aria-hidden="true"
-                    data-slot="tabs-indicator"
-                    className={linkTabsIndicatorClass}
-                  />
-                ) : null}
+                {current ? <StillPill slot="tabs-indicator" /> : null}
                 <Icon aria-hidden="true" className="size-4 max-sm:hidden" />
                 <PillLabel>{tab.label}</PillLabel>
               </button>
