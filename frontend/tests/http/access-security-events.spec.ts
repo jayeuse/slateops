@@ -9,7 +9,7 @@ import {
 } from "./helpers/test";
 import { person } from "./helpers/access-api";
 import { profilePreferences } from "./helpers/profile-api";
-import { cutTexts, smallTargets, tableCardGaps } from "./helpers/layout";
+import { cutTexts, smallTargets } from "./helpers/layout";
 import { eventLabels } from "../../src/components/systems/access/helpers/security-event-sentences";
 import { deferredMfaResponse, mfaUserA, mfaUserB } from "./helpers/mfa";
 import {
@@ -408,21 +408,11 @@ test("Events filters serialize workspace-local day bounds and person values befo
       occurred_before: "2026-10-06T16:00:00Z",
       offset: "0",
     });
-  await expect(feed(page)).toContainText("Showing 1–10 of 25");
-  await feed(page)
-    .getByRole("navigation", { name: "Security event pages", exact: true })
-    .getByRole("button", { name: "Go to next page", exact: true })
-    .click();
-  await expect
-    .poll(() => Number(state.reads.at(-1)?.get("offset")))
-    .toBeGreaterThan(0);
-  // The shared table footer: rows per page is a fresh first page.
-  await feed(page)
-    .getByLabel("Rows per page", { exact: true })
-    .selectOption("25");
-  await expect
-    .poll(() => Object.fromEntries(state.reads.at(-1) ?? []))
-    .toMatchObject({ limit: "25", offset: "0" });
+  await expect(feed(page)).toContainText("25 events");
+  await expect(
+    feed(page).getByLabel("Rows per page", { exact: true }),
+  ).toHaveCount(0);
+  expect(state.reads.at(-1)?.get("limit")).toBe("50");
   await feed(page)
     .getByLabel("Sort security events", { exact: true })
     .selectOption("oldest");
@@ -611,7 +601,7 @@ test("Events detail actor and subject filters use the recorded UUID and include 
     securityEvent(3),
   ];
   await page.goto("/manage?view=audit&audit=security-events");
-  await expect(feed(page)).toContainText("Showing 1–4 of 4");
+  await expect(feed(page)).toContainText("4 events");
   let dialog = await details(page, "Sign-in accepted");
   await expect(
     dialog.getByRole("button", { name: "Filter by who did it", exact: true }),
@@ -621,13 +611,13 @@ test("Events detail actor and subject filters use the recorded UUID and include 
     .click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => state.reads.at(-1)?.get("person_id")).toBe(mfaUserA);
-  await expect(feed(page)).toContainText("Showing 1–2 of 2");
+  await expect(feed(page)).toContainText("2 events");
   // Both matches are the actor's sign-ins; the historical-only rows are gone.
   await expect(eventRows(page)).not.toContainText("Other security event");
   await feed(page)
     .getByRole("button", { name: "Remove filter: Person", exact: true })
     .click();
-  await expect(feed(page)).toContainText("Showing 1–4 of 4");
+  await expect(feed(page)).toContainText("4 events");
   dialog = await details(page, "Sign-in accepted");
   await dialog
     .getByRole("button", { name: "Filter by who it affects", exact: true })
@@ -643,7 +633,7 @@ test("Events detail actor and subject filters use the recorded UUID and include 
       exact: true,
     }),
   ).toBeVisible();
-  await expect(feed(page)).toContainText("Showing 1–3 of 3");
+  await expect(feed(page)).toContainText("3 events");
   await expect(
     eventRows(page).getByText("Other security event", { exact: true }),
   ).toHaveCount(2);
@@ -809,7 +799,7 @@ test("Events malformed invalid outcome response is unavailable rather than trust
   state.malformedList = {
     items: [{ ...securityEvent(0), outcome: "unknown" }],
     pagination: {
-      limit: 10,
+      limit: 50,
       offset: 0,
       count: 1,
       total: 1,
@@ -1380,7 +1370,7 @@ test("Events names offpage actors with bounded ID lookup without eager pages", a
   expect(
     state.userQueries.some((query) => query.getAll("ids").includes(late)),
   ).toBe(true);
-  await expect(feed(page)).toContainText("Showing 1–1 of 1");
+  await expect(feed(page)).toContainText("1 event");
   expect(state.userQueries.every((query) => query.get("offset") === "0")).toBe(
     true,
   );
@@ -2141,20 +2131,26 @@ for (const [width, height] of [
   });
 }
 
-test("a short Security events list fills the Audit page with its pager at the bottom", async ({
+test("a short Security events list fills the Audit page with its footer at the bottom", async ({
   page,
 }) => {
   await mockSecurityEvents(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openFeed(page);
-  const gaps = await tableCardGaps(
-    page.getByRole("navigation", {
-      name: "Security event pages",
-      exact: true,
-    }),
-  );
+  const gaps = await page
+    .locator('[data-slot="infinite-list-footer"]')
+    .evaluate((footer) => {
+      const card = footer.parentElement;
+      const frame = document.getElementById("main-content");
+      if (!card || !frame) throw new Error("No footer card or frame");
+      const box = card.getBoundingClientRect();
+      return {
+        frame: Math.round(frame.getBoundingClientRect().bottom - box.bottom),
+        footer: Math.round(box.bottom - footer.getBoundingClientRect().bottom),
+      };
+    });
   expect(gaps.frame).toBeLessThanOrEqual(24);
-  expect(gaps.pager).toBeLessThanOrEqual(1);
+  expect(gaps.footer).toBeLessThanOrEqual(1);
   await expectNoPageScroll(page);
 });
 
@@ -2699,4 +2695,120 @@ test.describe("Security events Person directory error on a touch phone", () => {
       dialog.getByRole("radio", { name: "Mara", exact: true }),
     ).toBeVisible();
   });
+});
+
+test("Security events scroll appends append-only offset 50, virtualizes above 100, and clears rows on 403 across filters", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await mockSecurityEvents(page);
+  state.events = Array.from({ length: 170 }, (_, index) =>
+    securityEvent(index, {
+      occurred_at: new Date(
+        Date.UTC(2026, 9, 6, 12, 0) - index * 60_000,
+      ).toISOString(),
+      outcome: index === 0 ? "failure" : "success",
+    }),
+  );
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  const rows = eventRows(page).locator("li[data-index]");
+  await expect(rows).toHaveCount(50);
+  await expect(feed(page)).toContainText("170 events");
+
+  // Warm a second filter before testing continuation refusal.
+  await chooseOutcome(page, "Failure");
+  await expect(rows).toHaveCount(1);
+  await controls(page)
+    .getByRole("button", { name: "Remove filter: Outcome", exact: true })
+    .click();
+  await expect(rows).toHaveCount(50);
+
+  const scroller = feed(page).locator(".manage-scroll");
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(rows).toHaveCount(100);
+  expect(
+    state.reads.some(
+      (query) => query.get("limit") === "50" && query.get("offset") === "50",
+    ),
+  ).toBe(true);
+
+  // Load page 3 via keyboard so loaded count passes 100 and virtualizes DOM rows.
+  const loadMore = feed(page).getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => rows.count()).toBeLessThan(40);
+  // Focus lands on the newly drawn row button (index 100), not body or footer.
+  await expect(
+    eventRows(page).locator(`li[data-index="100"] button`),
+  ).toBeFocused();
+  expect(
+    state.reads.some(
+      (query) => query.get("limit") === "50" && query.get("offset") === "100",
+    ),
+  ).toBe(true);
+
+  let denyMore = true;
+  await page.route(/\/api\/security-events(?:\?|$)/, async (route) => {
+    if (denyMore)
+      return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+    await route.fallback();
+  });
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(feed(page).getByRole("alert")).toContainText(
+    "Only administrators",
+  );
+  await expect(eventRows(page)).toHaveCount(0);
+
+  // Revisiting the warmed filter still stays refused until explicit Try again.
+  await chooseOutcome(page, "Failure");
+  await expect(eventRows(page)).toHaveCount(0);
+  denyMore = false;
+  await feed(page)
+    .getByRole("button", { name: "Try again", exact: true })
+    .click();
+  await expect(rows).toHaveCount(1);
+});
+
+test("Security events Refresh after page 2 puts a new server event first", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await mockSecurityEvents(page);
+  state.events = Array.from({ length: 60 }, (_, index) =>
+    securityEvent(index, {
+      occurred_at: new Date(
+        Date.UTC(2026, 9, 6, 12, 0) - index * 60_000,
+      ).toISOString(),
+      outcome: "success",
+      metadata: { ip_address: `198.51.100.${index + 1}` },
+    }),
+  );
+  await page.goto("/manage?view=audit&audit=security-events");
+  await expect(feed(page)).toBeVisible();
+  const rows = eventRows(page).locator("li[data-index]");
+  await expect(rows).toHaveCount(50);
+  const scroller = feed(page).locator(".manage-scroll");
+  await scroller.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(rows).toHaveCount(60);
+  state.events.unshift(
+    securityEvent(999, {
+      occurred_at: new Date(Date.UTC(2026, 9, 6, 12, 5)).toISOString(),
+      outcome: "success",
+      metadata: { ip_address: "203.0.113.99" },
+    }),
+  );
+  await controls(page)
+    .getByRole("button", { name: "Refresh security events", exact: true })
+    .click();
+  await expect(rows.first()).toContainText("203.0.113.99");
 });
