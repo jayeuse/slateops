@@ -1,6 +1,7 @@
 import {
   authMeBody,
   expect,
+  expectNoHorizontalScroll,
   settleReact,
   signedInSession,
   test,
@@ -18,6 +19,7 @@ import {
   installBoardDirectory,
 } from "./helpers/boards-api";
 import { openedPanel } from "./helpers/settled";
+import { settled } from "./helpers/layout";
 
 const boardId = "00000000-0000-4000-8000-000000000021";
 const userId = "00000000-0000-4000-8000-000000000022";
@@ -509,7 +511,20 @@ test("All boards lists every readable board with its kind and level, searches, a
     ),
   ).toBe(true);
   await page.getByRole("searchbox", { name: "Search boards" }).fill("");
-  await page.getByRole("button", { name: "Archived", exact: true }).click();
+  const controls = page.getByRole("region", {
+    name: "Search boards controls",
+    exact: true,
+  });
+  await controls
+    .getByRole("button", { name: "Status: active", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Status filter",
+    exact: true,
+  });
+  await dialog.getByRole("radio", { name: "Archived", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
   await expect(list.getByRole("link")).toHaveCount(1);
   await expect(list.getByRole("link")).toContainText("Spring Launch");
 
@@ -546,6 +561,193 @@ test("only administrators are offered a new project board on All boards", async 
   await expect(
     page.getByRole("button", { name: "New project board", exact: true }),
   ).toHaveCount(0);
+});
+
+test("All boards Status chip switches Active and Archived with no + Filter or Sort, holds the list still, and fits 1440 and 390 in light and dark", async ({
+  page,
+}) => {
+  await installBoardApi(page, () => true);
+  await installBoardDirectory(page);
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.route("**/api/users/*/preferences", (route) =>
+      route.fulfill({
+        json: {
+          user_id: new URL(route.request().url()).pathname.split("/")[3],
+          theme,
+          appearance: { motion: "reduce", keyboard_shortcuts: true },
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/boards?section=all");
+    await expect(page.locator("html")).toHaveClass(
+      theme === "dark" ? /dark/ : /^(?!.*dark)/,
+    );
+    const controls = page.getByRole("region", {
+      name: "Search boards controls",
+      exact: true,
+    });
+    const search = controls.getByRole("searchbox", {
+      name: "Search boards",
+      exact: true,
+    });
+    const statusChip = controls.getByRole("button", {
+      name: "Status: active",
+      exact: true,
+    });
+    const list = page.getByRole("list", { name: "All boards", exact: true });
+    await expect(list.getByRole("link")).toHaveCount(4);
+    await expect(
+      controls.getByRole("button", { name: "Filter", exact: true }),
+    ).toHaveCount(0);
+    await expect(controls.getByRole("combobox")).toHaveCount(0);
+    await expect(
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+    await expect(statusChip).not.toHaveClass(/bg-action-tint/);
+
+    const beforeY = (await list.boundingBox())?.y;
+    await statusChip.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", {
+      name: "Status filter",
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("radio", { name: "Active", exact: true }),
+    ).toBeFocused();
+    expect((await list.boundingBox())?.y).toBe(beforeY);
+
+    await dialog.getByRole("radio", { name: "Archived", exact: true }).click();
+    const activeChip = controls.getByRole("button", {
+      name: "Status: Archived",
+      exact: true,
+    });
+    await expect(activeChip).toHaveClass(/bg-action-tint/);
+    await expect(
+      controls.getByRole("button", {
+        name: "Remove filter: Status",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(list.getByRole("link")).toHaveCount(1);
+    await expect(list.getByRole("link")).toContainText("Spring Launch");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(activeChip).toBeFocused();
+    expect((await list.boundingBox())?.y).toBe(beforeY);
+
+    await search.fill("missing");
+    await expect(page.getByText("No boards match")).toBeVisible();
+    await page
+      .getByRole("button", { name: "Clear search", exact: true })
+      .click();
+    await expect(search).toHaveValue("");
+    await expect(list.getByRole("link")).toContainText("Spring Launch");
+    await expect(activeChip).toBeVisible();
+
+    await search.fill("Spring");
+    await expect(
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalScroll(page);
+    const barBox = await controls.boundingBox();
+    const searchBox = await search.boundingBox();
+    expect(searchBox?.width ?? 0).toBeGreaterThanOrEqual(
+      (barBox?.width ?? 0) - 2,
+    );
+    for (const control of [
+      search,
+      activeChip,
+      controls.getByRole("button", {
+        name: "Remove filter: Status",
+        exact: true,
+      }),
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ])
+      expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+        44,
+      );
+    await activeChip.click();
+    await expect(dialog).toBeVisible();
+    await settled(page);
+    expect(
+      (
+        await dialog
+          .getByRole("radio", { name: "Archived", exact: true })
+          .boundingBox()
+      )?.height ?? 0,
+    ).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
+
+    await controls
+      .getByRole("button", { name: "Clear all", exact: true })
+      .click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    await expect(statusChip).toBeVisible();
+    await expect(list.getByRole("link")).toHaveCount(4);
+    await expect(
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+
+    await chooseBoardStatus(page, "Archived");
+    await controls
+      .getByRole("button", { name: "Remove filter: Status", exact: true })
+      .click();
+    await expect(search).toBeFocused();
+    await expect(statusChip).toBeVisible();
+    await expect(list.getByRole("link")).toHaveCount(4);
+  }
+});
+
+async function chooseBoardStatus(page: Page, label: "Active" | "Archived") {
+  await page
+    .getByRole("region", { name: "Search boards controls", exact: true })
+    .getByRole("button", { name: /^Status: / })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Status filter",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("radio", { name: label, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+}
+
+test("pressing Enter on Clear search in All boards empty state returns focus to the search box", async ({
+  page,
+}) => {
+  await installBoardApi(page, () => true);
+  await installBoardDirectory(page);
+  await page.goto("/boards?section=all");
+  const controls = page.getByRole("region", {
+    name: "Search boards controls",
+    exact: true,
+  });
+  const search = controls.getByRole("searchbox", {
+    name: "Search boards",
+    exact: true,
+  });
+  await search.fill("no-such-board");
+  const clearSearch = page.getByRole("button", {
+    name: "Clear search",
+    exact: true,
+  });
+  await expect(clearSearch).toBeVisible();
+  await search.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(clearSearch).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
 });
 
 for (const viewport of [

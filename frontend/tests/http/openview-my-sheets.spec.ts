@@ -11,6 +11,7 @@ import {
   sheetPeople,
   wireSheetSummary,
 } from "./helpers/openview-sheets-api";
+import { settled } from "./helpers/layout";
 
 // docs/specs/sheets.md P4 (SH-62) and Screens 7: My sheets, from the sidebar
 // foot, for an account with no department access.
@@ -53,6 +54,32 @@ function mySheetsLink(page: Page) {
   return page
     .locator("[data-sidebar=footer]")
     .getByRole("link", { name: "My sheets" });
+}
+
+function mySheetsControls(page: Page) {
+  return page.getByRole("region", {
+    name: "My sheets controls",
+    exact: true,
+  });
+}
+
+function countOption(name: string) {
+  return new RegExp(
+    `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll(" ", "\\s*")}$`,
+  );
+}
+
+async function chooseShowOption(page: Page, optionName: string) {
+  const controls = mySheetsControls(page);
+  await controls.getByRole("button", { name: /^Show: / }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Show filter",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("radio", { name: countOption(optionName) }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 }
 
 function sheetsTable(page: Page) {
@@ -100,19 +127,19 @@ test("an account with no department access opens My sheets from the sidebar foot
       .locator('[aria-current="page"]'),
   ).toHaveText("My sheets");
 
-  const show = page.getByRole("group", { name: "Show" });
+  const controls = mySheetsControls(page);
+  const showChip = controls.getByRole("button", {
+    name: "Show: all",
+    exact: true,
+  });
+  await expect(showChip).toBeVisible();
+  await expect(showChip).not.toHaveClass(/bg-action-tint/);
   await expect(
-    show.getByRole("button", { name: "All", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    show.getByRole("button", { name: "Owned by me", exact: true }),
-  ).toBeVisible();
-  await expect(
-    show.getByRole("button", { name: "Shared with me", exact: true }),
-  ).toBeVisible();
-  await expect(
-    show.getByRole("button", { name: "Deleted", exact: true }),
-  ).toBeVisible();
+    controls.getByRole("button", { name: "Filter", exact: true }),
+  ).toHaveCount(0);
+  await expect(controls.getByRole("combobox")).toHaveCount(0);
+  // Before opening Show, deleted sheets are not read.
+  expect(deletedReads).toBe(0);
 
   const table = sheetsTable(page);
   await expect(table.getByRole("columnheader")).toHaveText([
@@ -144,21 +171,17 @@ test("an account with no department access opens My sheets from the sidebar foot
     `/openview?sheet=${ids.class1a}`,
   );
 
-  // Keyboard: search, the chosen option of Show, then the first sheet.
-  const search = page.getByRole("searchbox", { name: "Search sheets" });
+  // Keyboard: search, the Show chip, then the first sheet.
+  const search = controls.getByRole("searchbox", { name: "Search sheets" });
   await search.focus();
   await page.keyboard.press("Tab");
-  await expect(
-    show.getByRole("button", { name: "All", exact: true }),
-  ).toBeFocused();
+  await expect(showChip).toBeFocused();
   await page.keyboard.press("Tab");
   const first = table.getByRole("link", { name: "Class 1A" });
   await expect(first).toBeFocused();
   await expect(first).toHaveCSS("outline-style", "solid");
 
-  await show
-    .getByRole("button", { name: "Shared with me", exact: true })
-    .click();
+  await chooseShowOption(page, "Shared with me 1");
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(
     page.getByText("Sheets you own and sheets shared with you · 1 sheet"),
@@ -167,14 +190,15 @@ test("an account with no department access opens My sheets from the sidebar foot
     table.getByRole("link", { name: "Student Council records" }),
   ).toBeVisible();
 
-  await show.getByRole("button", { name: "Owned by me", exact: true }).click();
+  await chooseShowOption(page, "Owned by me 2");
   await expect(
     page.getByText("Sheets you own and sheets shared with you · 2 sheets"),
   ).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search sheets" }).fill("2b");
+  await search.fill("2b");
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(table.getByRole("link", { name: "Class 2B" })).toBeVisible();
-  expect(deletedReads).toBe(0);
+  // Opening Show reads deleted sheets once to show the Deleted count.
+  expect(deletedReads).toBe(1);
 
   // Users see "Sheets" and "sheet" only (P7, SH-52).
   await expect(page.locator("body")).not.toContainText(/worksheet/i);
@@ -205,9 +229,18 @@ test("the owner restores a deleted sheet from the Deleted list", async ({
     page.getByText("Sheets you own and sheets shared with you · 3 sheets"),
   ).toBeVisible();
 
-  const show = page.getByRole("group", { name: "Show" });
-  await show.getByRole("button", { name: "Deleted", exact: true }).click();
+  await mySheetsControls(page)
+    .getByRole("button", { name: "Show: all", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Show filter",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("radio", { name: "Deleted", exact: true }).click();
   await deletedGate.entered;
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
   // While Deleted loads, the live total must not stand in for it.
   await expect(page.getByText("3 sheets")).toHaveCount(0);
   deletedGate.release();
@@ -235,7 +268,7 @@ test("the owner restores a deleted sheet from the Deleted list", async ({
     page.getByText("Sheets you own and sheets shared with you show here."),
   ).toBeVisible();
   expect(api.restores).toEqual([ids.draft]);
-  await show.getByRole("button", { name: "All", exact: true }).click();
+  await chooseShowOption(page, "All 4");
   await expect(
     page.getByText("Sheets you own and sheets shared with you · 4 sheets"),
   ).toBeVisible();
@@ -260,8 +293,8 @@ test("a guest with no sheets sees the same structure with the empty line", async
     page.getByText("Sheets you own and sheets shared with you show here."),
   ).toBeVisible();
   await expect(
-    page.getByRole("group", { name: "Show" }).getByRole("button", {
-      name: "All",
+    mySheetsControls(page).getByRole("button", {
+      name: "Show: all",
       exact: true,
     }),
   ).toBeVisible();
@@ -364,4 +397,230 @@ test.describe("on a phone", () => {
     await expect(item).toContainText("Owner · shared");
     await expectNoHorizontalScroll(page);
   });
+});
+
+test("My sheets Show chip displays filtered counts, clears cleanly, holds the table still, and fits 1440 and 390 in light and dark", async ({
+  page,
+}) => {
+  await signedInAs(page, noAccessMember);
+  await installSheetsApi(page, threeSheets());
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.route("**/api/users/*/preferences", (route) =>
+      route.fulfill({
+        json: {
+          user_id: new URL(route.request().url()).pathname.split("/")[3],
+          theme,
+          appearance: { motion: "reduce", keyboard_shortcuts: true },
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/openview?section=sheets");
+    await expect(page.locator("html")).toHaveClass(
+      theme === "dark" ? /dark/ : /^(?!.*dark)/,
+    );
+    const controls = mySheetsControls(page);
+    const search = controls.getByRole("searchbox", {
+      name: "Search sheets",
+      exact: true,
+    });
+    const showChip = controls.getByRole("button", {
+      name: "Show: all",
+      exact: true,
+    });
+    const table = sheetsTable(page);
+    await expect(table.getByRole("row")).toHaveCount(4);
+    await expect(
+      controls.getByRole("button", { name: "Filter", exact: true }),
+    ).toHaveCount(0);
+    await expect(controls.getByRole("combobox")).toHaveCount(0);
+    await expect(
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+
+    const beforeY = (await table.boundingBox())?.y;
+    await showChip.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", {
+      name: "Show filter",
+      exact: true,
+    });
+    await expect(dialog).toBeVisible();
+    for (const label of [
+      "All 3",
+      "Owned by me 2",
+      "Shared with me 1",
+      "Deleted 1",
+    ])
+      await expect(
+        dialog.getByRole("radio", { name: countOption(label) }),
+      ).toBeVisible();
+    await expect(
+      dialog.getByRole("radio", { name: countOption("All 3") }),
+    ).toBeFocused();
+    expect((await table.boundingBox())?.y).toBe(beforeY);
+
+    await dialog
+      .getByRole("radio", { name: countOption("Shared with me 1") })
+      .click();
+    const activeChip = controls.getByRole("button", {
+      name: "Show: Shared with me",
+      exact: true,
+    });
+    await expect(activeChip).toHaveClass(/bg-action-tint/);
+    await expect(
+      controls.getByRole("button", {
+        name: "Remove filter: Show",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(activeChip).toBeFocused();
+    expect((await table.boundingBox())?.y).toBe(beforeY);
+
+    await search.fill("2b");
+    await expect(
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ).toBeVisible();
+    await activeChip.click();
+    for (const label of [
+      "All 1",
+      "Owned by me 1",
+      "Shared with me 0",
+      "Deleted 0",
+    ])
+      await expect(
+        dialog.getByRole("radio", { name: countOption(label) }),
+      ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(activeChip).toBeFocused();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoHorizontalScroll(page);
+    const barBox = await controls.boundingBox();
+    const searchBox = await search.boundingBox();
+    expect(searchBox?.width ?? 0).toBeGreaterThanOrEqual(
+      (barBox?.width ?? 0) - 2,
+    );
+    for (const control of [
+      search,
+      activeChip,
+      controls.getByRole("button", {
+        name: "Remove filter: Show",
+        exact: true,
+      }),
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ])
+      expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+        44,
+      );
+    await activeChip.click();
+    await expect(dialog).toBeVisible();
+    await settled(page);
+    expect(
+      (
+        await dialog
+          .getByRole("radio", { name: countOption("Shared with me 0") })
+          .boundingBox()
+      )?.height ?? 0,
+    ).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
+
+    await controls
+      .getByRole("button", { name: "Remove filter: Show", exact: true })
+      .click();
+    await expect(search).toBeFocused();
+    await expect(showChip).toBeVisible();
+    await expect(search).toHaveValue("2b");
+    await chooseShowOption(page, "Owned by me 1");
+    await controls
+      .getByRole("button", { name: "Clear all", exact: true })
+      .click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    await expect(showChip).toBeVisible();
+    await expect(
+      controls.getByRole("button", { name: "Clear all", exact: true }),
+    ).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+  }
+});
+
+test("a failed Deleted read hides stale counts, offers Retry, and retry shows the deleted sheets", async ({
+  page,
+}) => {
+  await signedInAs(page, noAccessMember);
+  await installSheetsApi(page, threeSheets());
+  let failDeleted = true;
+  await page.route(
+    (url) =>
+      url.pathname === "/api/worksheets" &&
+      url.searchParams.get("deleted") === "only",
+    (route) =>
+      failDeleted
+        ? route.fulfill({
+            status: 503,
+            json: { detail: "Service unavailable" },
+          })
+        : route.fallback(),
+  );
+  await page.goto("/openview?section=sheets");
+  await expect(sheetsTable(page).getByRole("row")).toHaveCount(4);
+
+  const controls = mySheetsControls(page);
+  await controls
+    .getByRole("button", { name: "Show: all", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Show filter",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("radio", { name: "Deleted", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  const failure = page
+    .getByRole("alert")
+    .filter({ hasText: "Your sheets could not be loaded." });
+  await expect(failure).toBeVisible();
+  const activeChip = controls.getByRole("button", {
+    name: "Show: Deleted",
+    exact: true,
+  });
+  await activeChip.click();
+  await expect(
+    dialog.getByRole("radio", { name: "Deleted", exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("radio", { name: countOption("All 3") }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  failDeleted = false;
+  await failure.getByRole("button", { name: "Try again" }).click();
+  await expect(failure).toHaveCount(0);
+  const draftRow = sheetsTable(page).getByRole("row", {
+    name: /Class 4D draft/,
+  });
+  await expect(draftRow).toBeVisible();
+  await activeChip.click();
+  await expect(
+    dialog.getByRole("radio", { name: countOption("Deleted 1") }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Restoring invalidates the list; a failed refetch must hide the stale count.
+  failDeleted = true;
+  await draftRow
+    .getByRole("button", { name: "Restore Class 4D draft" })
+    .click();
+  await expect(failure).toBeVisible();
+  await activeChip.click();
+  await expect(
+    dialog.getByRole("radio", { name: "Deleted", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
 });

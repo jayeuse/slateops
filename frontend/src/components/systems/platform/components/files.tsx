@@ -29,7 +29,6 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { SearchFilterToolbar } from "@/components/ui/search-filter-toolbar";
 import type { AccessDepartment } from "../../access/state/api-contracts";
 import {
   manageKeys,
@@ -49,7 +48,12 @@ import {
   MAX_FILE_BYTES,
 } from "../../shared/adapters/files-api";
 import { FileList } from "../../shared/components/file-list";
-import { Choice, Panel } from "../../shared/components/ui";
+import {
+  ChoiceFilterList,
+  FilterBar,
+  FilterChip,
+} from "../../shared/components/filter-bar";
+import { Panel } from "../../shared/components/ui";
 import {
   archiveLibraryFile,
   downloadLibraryFile,
@@ -124,6 +128,10 @@ const SORT_OPTIONS = Object.entries(SORTS).map(([value, option]) => ({
   value: value as SortChoice,
   label: option.label,
 }));
+const FILE_STATUS_OPTIONS = [
+  { id: "exclude", label: "Active" },
+  { id: "only", label: "Archived" },
+] as const;
 type UploadCheck = {
   id: string;
   filename: string;
@@ -423,6 +431,7 @@ function LibraryContents({
   }, [settled, onSearchSettled]);
   const [sort, setSort] = useState<SortChoice>("newest");
   const [deleted, setDeleted] = useState<"exclude" | "only">("exclude");
+  const [statusOpen, setStatusOpen] = useState(false);
   const sorting = SORTS[sort];
   const criteria: LibraryFileCriteria = {
     search: settled,
@@ -882,35 +891,63 @@ function LibraryContents({
           if you manage this department.
         </p>
       ) : null}
-      <SearchFilterToolbar
-        searchLabel="Search files by name"
-        placeholder="Find a file…"
-        query={query}
-        onQueryChange={setQuery}
-        searchMaxLength={100}
-        sortLabel="Sort files"
-        sort={sort}
-        sortOptions={SORT_OPTIONS}
-        onSortChange={setSort}
-        activeFilterCount={deleted === "only" ? 1 : 0}
-        filtersClassName="xl:grid-cols-2"
-        sortInFiltersBelowMd
+      <FilterBar
+        label="Search files by name controls"
+        search={{
+          label: "Search files by name",
+          placeholder: "Find a file…",
+          maxLength: 100,
+          value: query,
+          onChange: setQuery,
+        }}
+        addFilter={null}
+        onClearAll={
+          deleted === "only" && query.trim() !== ""
+            ? () => {
+                setStatusOpen(false);
+                setQuery("");
+                setSettled("");
+                setDeleted("exclude");
+              }
+            : null
+        }
+        sort={{
+          value: sort,
+          label: "Sort",
+          ariaLabel: "Sort files",
+          options: SORT_OPTIONS,
+          onChange: setSort,
+        }}
       >
-        <Choice
-          label="File status"
-          value={deleted}
-          onChange={(event) => {
-            if (
-              event.currentTarget.value === "exclude" ||
-              event.currentTarget.value === "only"
-            )
-              setDeleted(event.currentTarget.value);
-          }}
+        <FilterChip
+          label="Status"
+          summary={deleted === "only" ? "Archived" : "Active"}
+          active={deleted === "only"}
+          open={statusOpen}
+          onOpenChange={setStatusOpen}
+          onRemove={
+            deleted === "only"
+              ? () => {
+                  setStatusOpen(false);
+                  setDeleted("exclude");
+                }
+              : undefined
+          }
         >
-          <option value="exclude">Active</option>
-          <option value="only">Archived</option>
-        </Choice>
-      </SearchFilterToolbar>
+          <ChoiceFilterList
+            idPrefix="library-file-status"
+            mode="single"
+            availableHeight
+            ariaLabel="File status"
+            selectedIds={[deleted]}
+            options={FILE_STATUS_OPTIONS}
+            onSelect={(optionId) => {
+              if (optionId === "exclude" || optionId === "only")
+                setDeleted(optionId);
+            }}
+          />
+        </FilterChip>
+      </FilterBar>
       {denied ? (
         <ReadError
           message="Files are no longer available to you. Try again after your access is restored."

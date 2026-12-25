@@ -24,8 +24,8 @@ import {
   useFilterBarWideScreen,
   type ChoiceFilterOption,
   type FilterBarAddItem,
+  filterRowClassName,
 } from "../../shared/components/filter-bar";
-import { filterRowClassName } from "../../shared/components/list-toolbar";
 import { outcomes } from "./security-event-facts";
 
 export const securityEventSorts = [

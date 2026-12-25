@@ -23,8 +23,8 @@ import {
   useFilterBarWideScreen,
   type ChoiceFilterOption,
   type FilterBarAddItem,
+  filterRowClassName,
 } from "../../shared/components/filter-bar";
-import { filterRowClassName } from "../../shared/components/list-toolbar";
 import { auditKindLabel } from "../domain/audit-rules";
 import type {
   ActivityFilters,

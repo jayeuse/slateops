@@ -2,19 +2,22 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RotateCcw, Search } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 
+import {
+  ChoiceFilterList,
+  FilterBar,
+  FilterChip,
+} from "../../shared/components/filter-bar";
 import {
   restoreWorksheet,
   type WorksheetSummary,
@@ -115,12 +118,13 @@ export function MySheets() {
   const client = useQueryClient();
   const region = useWorkspaceDisplayRegion();
   const [show, setShow] = useState<Show>("all");
+  const [showOpen, setShowOpen] = useState(false);
   const [search, setSearch] = useState("");
   const isDeleted = show === "deleted";
   const live = useQuery(myWorksheetsOptions("exclude"));
   const deleted = useQuery({
     ...myWorksheetsOptions("only"),
-    enabled: isDeleted,
+    enabled: isDeleted || showOpen,
   });
   const restore = useMutation({
     mutationFn: (sheet: WorksheetSummary) => restoreWorksheet(sheet.id),
@@ -141,19 +145,51 @@ export function MySheets() {
   }, [live.data, deleted.data, needle]);
 
   const read = isDeleted ? deleted : live;
-  const liveComplete =
-    live.data !== undefined && live.data.items.length >= live.data.total;
+  const liveOk = live.data !== undefined && !live.isError;
+  const deletedOk = deleted.data !== undefined && !deleted.isError;
+  const liveComplete = liveOk && live.data.items.length >= live.data.total;
+  const deletedComplete =
+    deletedOk && deleted.data.items.length >= deleted.data.total;
+  const counts: Record<Show, number | undefined> = {
+    all: liveOk
+      ? needle || liveComplete
+        ? lists.all.length
+        : live.data.total
+      : undefined,
+    owned: liveOk
+      ? needle || liveComplete
+        ? lists.owned.length
+        : undefined
+      : undefined,
+    shared: liveOk
+      ? needle || liveComplete
+        ? lists.shared.length
+        : undefined
+      : undefined,
+    deleted: deletedOk
+      ? needle || deletedComplete
+        ? lists.deleted.length
+        : deleted.data.total
+      : undefined,
+  };
+  const showActive = show !== "all";
+  const showSummary =
+    showOptions.find((option) => option.value === show)?.label ?? "All";
   const total = isDeleted
-    ? deleted.data?.total
-    : show === "all"
-      ? live.data?.total
-      : !liveComplete
-        ? undefined
-        : live.data.items.filter((sheet) =>
-            show === "owned"
-              ? sheet.myLevel === "owner"
-              : sheet.myLevel !== "owner",
-          ).length;
+    ? deletedOk
+      ? deleted.data.total
+      : undefined
+    : !liveOk
+      ? undefined
+      : show === "all"
+        ? live.data.total
+        : !liveComplete
+          ? undefined
+          : live.data.items.filter((sheet) =>
+              show === "owned"
+                ? sheet.myLevel === "owner"
+                : sheet.myLevel !== "owner",
+            ).length;
   const rows = lists[show];
   const empty = !read.data
     ? null
@@ -190,50 +226,61 @@ export function MySheets() {
         ) : null}
       </header>
 
-      <div
-        role="toolbar"
-        aria-label="My sheets controls"
-        className="flex min-w-0 flex-wrap items-center gap-2"
+      <FilterBar
+        label="My sheets controls"
+        search={{
+          label: "Search sheets",
+          placeholder: "Search sheets",
+          maxLength: 100,
+          value: search,
+          onChange: setSearch,
+        }}
+        addFilter={null}
+        onClearAll={
+          showActive && search.trim() !== ""
+            ? () => {
+                setShowOpen(false);
+                setShow("all");
+                setSearch("");
+              }
+            : null
+        }
       >
-        <div className="relative w-full md:w-64">
-          <Search
-            aria-hidden="true"
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-          />
-          <Input
-            type="search"
-            aria-label="Search sheets"
-            placeholder="Search sheets"
-            maxLength={100}
-            className="pl-9"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
-        <ToggleGroup
-          aria-label="Show"
-          variant="segmented"
-          multiple={false}
-          value={[show]}
-          className="w-full max-w-full flex-nowrap overflow-x-auto overflow-y-hidden max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] max-md:pr-8 md:w-fit [&>*]:shrink-0"
-          onValueChange={(selection) => {
-            const next = showOptions.find(
-              (option) => option.value === selection[0],
-            );
-            if (next) setShow(next.value);
-          }}
+        <FilterChip
+          label="Show"
+          summary={showSummary}
+          active={showActive}
+          open={showOpen}
+          onOpenChange={setShowOpen}
+          onRemove={
+            showActive
+              ? () => {
+                  setShowOpen(false);
+                  setShow("all");
+                }
+              : undefined
+          }
         >
-          {showOptions.map((option) => (
-            <ToggleGroupItem
-              key={option.value}
-              value={option.value}
-              className="min-w-11 flex-none gap-2 px-2 text-sm whitespace-nowrap xl:min-w-0"
-            >
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
+          <ChoiceFilterList
+            idPrefix="my-sheets-show"
+            mode="single"
+            availableHeight
+            ariaLabel="Show"
+            selectedIds={[show]}
+            options={showOptions.map((option) => ({
+              id: option.value,
+              label: option.label,
+              count: counts[option.value],
+            }))}
+            onSelect={(optionId) => {
+              const next = showOptions.find(
+                (option) => option.value === optionId,
+              );
+              if (next) setShow(next.value);
+            }}
+          />
+        </FilterChip>
+      </FilterBar>
 
       {restore.isError ? (
         <Alert

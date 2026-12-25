@@ -481,10 +481,10 @@ The sheet header has these actions:
 #### Find your sheets
 
 1. Select **My sheets** in the foot of the sidebar.
-2. Choose **All**, **Owned by me**, **Shared with me**, or **Deleted**.
+2. Select **Show**. Then choose **All**, **Owned by me**, **Shared with me**, or **Deleted**. Each choice shows how many sheets match your search.
 3. Type in **Search sheets** to find a sheet by name.
 
-To bring back a sheet that you deleted, choose **Deleted**. Then select **Restore** on that sheet.
+To bring back a sheet that you deleted, select **Show** and choose **Deleted**. Then select **Restore** on that sheet.
 
 ## 4. Boards
 
