@@ -3,6 +3,7 @@ import { useDisplayRegion } from "@/components/use-display-region";
 
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -10,6 +11,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
+  type RefObject,
 } from "react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -23,6 +26,7 @@ import { ApiError, apiContractError } from "@/lib/api";
 import { reportDone, reportError } from "@/lib/feedback";
 import { apiErrorReference } from "@/lib/api-errors";
 import { formatWorkspaceDateTime } from "@/lib/date-time";
+import { cn } from "@/lib/utils";
 import type { AccessLevel } from "@/lib/auth-api";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,8 +41,8 @@ import {
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import {
   authMeOptions,
-  extendsRead,
   readStamp,
+  recordListDenial,
 } from "../../openview/adapters/openview-queries";
 import { openViewLevel } from "../../openview/domain/manage-access";
 import {
@@ -47,7 +51,19 @@ import {
   isFilesBusy,
   MAX_FILE_BYTES,
 } from "../../shared/adapters/files-api";
-import { FileList } from "../../shared/components/file-list";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
+import {
+  DEFAULT_OVERLAP,
+  FULL_PAGE_SIZE,
+  VIRTUALIZE_THRESHOLD,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
 import {
   ChoiceFilterList,
   FilterBar,
@@ -89,6 +105,7 @@ import { saveFile } from "@/lib/save-file";
 import {
   useAdmittedWorkspaceScope,
   useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
 } from "../../shared/runtime/workspace-identity";
 import {
   addressWordsOfAnotherScope,
@@ -141,18 +158,11 @@ type UploadCheck = {
 const uploadKey = (departmentId: string) =>
   ["platform-file-upload", departmentId] as const;
 type Operation = {
-  kind: "upload" | "check" | "archive" | "reopen" | "download" | "page";
+  kind: "upload" | "check" | "archive" | "reopen" | "download";
   fileId: string | null;
   controller: AbortController;
 };
-type FileExtension = {
-  readAt: number;
-  scope: string;
-  items: LibraryFile[];
-  creatorLabels: Record<string, string>;
-  nextOffset: number;
-  hasMore: boolean;
-};
+type LibraryList = ReturnType<typeof useInfiniteList<LibraryFile>>;
 
 export default function Files() {
   const client = useQueryClient();
@@ -266,16 +276,13 @@ export default function Files() {
       ).then(() => client.invalidateQueries({ queryKey }));
     };
     const everyRead = () => {
-      refresh(platformKeys.libraryFiles);
       refresh(platformKeys.libraryDepartments());
       refresh(authMeOptions().queryKey);
       refresh(manageKeys.workspace());
     };
     const unsubscribe = subscribeWorkspaceInvalidations((event) => {
       if (event.type === "resync") return everyRead();
-      if (event.entity === "files") refresh(platformKeys.libraryFiles);
       if (ACCESS_ENTITIES.has(event.entity)) {
-        refresh(platformKeys.libraryFiles);
         refresh(platformKeys.libraryDepartments());
         refresh(authMeOptions().queryKey);
       }
@@ -433,14 +440,22 @@ function LibraryContents({
   const [deleted, setDeleted] = useState<"exclude" | "only">("exclude");
   const [statusOpen, setStatusOpen] = useState(false);
   const sorting = SORTS[sort];
-  const criteria: LibraryFileCriteria = {
-    search: settled,
-    sortBy: sorting.sortBy,
-    sortOrder: sorting.sortOrder,
-    deleted,
-  };
+  const criteria = useMemo<LibraryFileCriteria>(
+    () => ({
+      search: settled,
+      sortBy: sorting.sortBy,
+      sortOrder: sorting.sortOrder,
+      deleted,
+    }),
+    [deleted, settled, sorting.sortBy, sorting.sortOrder],
+  );
   const scope = JSON.stringify(criteria);
-  const files = useQuery(libraryFilesOptions(department.id, criteria));
+  const resetKey = `${department.id}:${scope}`;
+  const suspended = useWorkspaceInteractionSuspended();
+  const files = useQuery({
+    ...libraryFilesOptions(department.id, criteria),
+    enabled: !suspended,
+  });
   const denied = useQuery(libraryRefusalOptions(department.id)).data;
   const workspace = useQuery(manageWorkspaceOptions());
   const displayRegion = useDisplayRegion(workspace.data);
@@ -451,11 +466,8 @@ function LibraryContents({
     initialData: null,
     gcTime: Infinity,
   }).data;
-  const [extension, setExtension] = useState<FileExtension | null>(null);
   const [errorFailure, setError] = useErrorText();
   const error = errorFailure?.message ?? "";
-  const [pageFailure, setPageError] = useErrorText();
-  const pageError = pageFailure?.message ?? "";
   const [checkedState, setCheckedState] = useState<
     "unknown" | "awaiting_upload" | "uploading"
   >("unknown");
@@ -466,7 +478,6 @@ function LibraryContents({
   const [transferWaiting, setTransferWaiting] = useState(false);
   const operation = useRef<Operation | null>(null);
   const mounted = useRef(true);
-  const currentScope = useRef(scope);
   const permissions = useRef({ canUpload: false, canManage: false });
   const canWrite = level === "write" || level === "manage";
   const canManage = level === "manage";
@@ -495,16 +506,6 @@ function LibraryContents({
         });
     };
   }, [client, department.id]);
-  useLayoutEffect(() => {
-    currentScope.current = scope;
-    const owned = operation.current;
-    if (owned?.kind === "page") {
-      operation.current = null;
-      owned.controller.abort();
-      setActiveOperation(null);
-    }
-    setPageError("");
-  }, [scope]);
 
   const getCheck = useCallback(
     () =>
@@ -551,13 +552,195 @@ function LibraryContents({
     },
     [owns],
   );
-  const refresh = useCallback(
+  const markLibraryStale = useCallback(
     () =>
       client.invalidateQueries({
         queryKey: platformKeys.departmentFiles(department.id),
+        refetchType: "none",
       }),
     [client, department.id],
   );
+  const firstPage = useMemo<InfinitePage<LibraryFile> | null>(() => {
+    if (!files.data) return null;
+    const { pagination } = files.data;
+    return {
+      items: files.data.items,
+      hasMore: pagination.hasMore,
+      nextOffset: pagination.offset + pagination.count,
+      total: pagination.total,
+      totalIsCapped: pagination.totalIsCapped,
+    };
+  }, [files.data]);
+  const readAt = readStamp(files);
+  const [pageLabels, setPageLabels] = useState<{
+    scope: string;
+    labels: Record<string, string>;
+  } | null>(null);
+  const labels = {
+    ...files.data?.creatorLabels,
+    ...(pageLabels?.scope === scope ? pageLabels.labels : {}),
+  };
+  const loadNextPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<LibraryFile>> => {
+      const page = await trackLibraryRead(client, department.id, () =>
+        listLibraryFiles(department.id, {
+          ...criteria,
+          limit: FULL_PAGE_SIZE,
+          offset,
+          signal,
+        }),
+      );
+      if (mounted.current) {
+        setPageLabels((previous) => ({
+          scope,
+          labels: {
+            ...(previous?.scope === scope ? previous.labels : {}),
+            ...page.creatorLabels,
+          },
+        }));
+      }
+      return {
+        items: page.items,
+        hasMore: page.pagination.hasMore,
+        nextOffset: page.pagination.offset + page.pagination.count,
+        total: page.pagination.total,
+        totalIsCapped: page.pagination.totalIsCapped,
+      };
+    },
+    [client, criteria, department.id, scope],
+  );
+  const refreshFirstPage = useCallback(async () => {
+    const result = await files.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [files]);
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      recordListDenial(
+        client,
+        [platformKeys.departmentFiles(department.id)],
+        error,
+      );
+    },
+    [client, department.id],
+  );
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  const scrollToIndexRef = useRef<((index: number) => void) | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLElement | null>(null);
+  const listRef = useRef<LibraryList | null>(null);
+  useLayoutEffect(() => {
+    searchInputRef.current =
+      rootRef.current?.querySelector<HTMLElement>(
+        'input[type="search"], [role="searchbox"]',
+      ) ?? null;
+  }, []);
+  const handleFocusItem = useCallback((id: string, index: number) => {
+    const ready = (listRef.current?.items ?? []).filter(
+      (file) => file.state === "ready",
+    );
+    const readyIndex = ready.findIndex((file) => file.id === id);
+    scrollToIndexRef.current?.(readyIndex >= 0 ? readyIndex : index);
+    setPendingFocusId(id);
+  }, []);
+  const list = useInfiniteList<LibraryFile>({
+    resetKey,
+    firstPage: denied ? null : firstPage,
+    firstPageError: files.error,
+    readAt,
+    getId: (file) => file.id,
+    loadPage: loadNextPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More files could not be loaded.",
+    onRefresh: refreshFirstPage,
+    onAccessLost: handleAccessLost,
+    scrollElement: null,
+    enabled: !suspended && !waiting && !denied,
+    onFocusItem: handleFocusItem,
+    focusTopRef: searchInputRef,
+  });
+  const deniedRef = useRef(Boolean(denied));
+  useLayoutEffect(() => {
+    listRef.current = list;
+    deniedRef.current = Boolean(denied);
+  });
+  useEffect(() => {
+    setPageLabels(null);
+  }, [scope]);
+  const items = list.items;
+  useEffect(() => {
+    if (!pendingFocusId) return;
+    let frame = 0;
+    const focusRow = (attempt: number) => {
+      const row = rootRef.current?.querySelector<HTMLElement>(
+        `[data-file-id="${CSS.escape(pendingFocusId)}"]`,
+      );
+      const target = row?.querySelector<HTMLElement>("button, a") ?? row;
+      if (target) {
+        target.focus();
+        setPendingFocusId(null);
+        return;
+      }
+      if (attempt < 2) {
+        frame = window.requestAnimationFrame(() => focusRow(attempt + 1));
+        return;
+      }
+      setPendingFocusId(null);
+      searchInputRef.current?.focus();
+    };
+    focusRow(0);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [items, pendingFocusId]);
+  const refreshLibraryQueries = useCallback(() => {
+    const cold = client
+      .getQueryCache()
+      .findAll({
+        queryKey: platformKeys.libraryFiles,
+        fetchStatus: "fetching",
+      })
+      .filter((query) => query.state.data === undefined);
+    void Promise.all(cold.map((query) => query.cancel({ revert: true }))).then(
+      () =>
+        client.invalidateQueries(
+          { queryKey: platformKeys.libraryFiles },
+          { cancelRefetch: false },
+        ),
+    );
+  }, [client]);
+  useEffect(() => {
+    const refreshList = (ownable: boolean) => {
+      const current = listRef.current;
+      if (current && current.loadedPages > 0 && !deniedRef.current) {
+        void current.notifyUpdate({ ownable });
+        void client.invalidateQueries({
+          queryKey: platformKeys.libraryFiles,
+          refetchType: "none",
+        });
+      } else {
+        refreshLibraryQueries();
+      }
+    };
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (event.type === "resync") {
+          refreshList(false);
+          return;
+        }
+        if (event.entity === "files" || ACCESS_ENTITIES.has(event.entity))
+          refreshList(true);
+      },
+      () => refreshList(false),
+    );
+    return unsubscribe;
+  }, [client, refreshLibraryQueries]);
 
   const applyUploadStatus = useCallback(
     async (check: UploadCheck, file: LibraryFile, owned: Operation) => {
@@ -578,11 +761,13 @@ function LibraryContents({
             ? "This upload was rejected. Check the file and try again."
             : "This upload is no longer available. Choose the file again.",
         );
-        void refresh();
+        await listRef.current?.refresh({ own: true });
+        markLibraryStale();
       } else if (file.state === "ready") {
         client.setQueryData(uploadKey(department.id), null);
         setError("");
-        await refresh();
+        await listRef.current?.refresh({ own: true });
+        markLibraryStale();
         if (live(owned)) reportDone(`${file.filename} uploaded.`);
       } else {
         setCheckedState(
@@ -595,7 +780,7 @@ function LibraryContents({
         );
       }
     },
-    [client, department.id, getCheck, live, refresh],
+    [client, department.id, getCheck, live, markLibraryStale],
   );
   const readUploadStatus = useCallback(
     async (check: UploadCheck, owned: Operation) => {
@@ -630,21 +815,6 @@ function LibraryContents({
     if (pending && hasFirstPage && !denied) void checkStatus();
   }, [pending?.operationId, hasFirstPage, denied, checkStatus]);
 
-  const readAt = readStamp(files);
-  const more =
-    extension &&
-    extension.scope === scope &&
-    extendsRead(extension.readAt, files)
-      ? extension
-      : null;
-  const items = files.data ? [...files.data.items, ...(more?.items ?? [])] : [];
-  const labels = { ...files.data?.creatorLabels, ...more?.creatorLabels };
-  const nextOffset =
-    more?.nextOffset ??
-    (files.data
-      ? files.data.pagination.offset + files.data.pagination.count
-      : 0);
-  const hasMore = more?.hasMore ?? files.data?.pagination.hasMore ?? false;
   const busy = activeOperation !== null;
   const waitingFor = (owned: Operation) => (waiting: boolean) => {
     if (mounted.current)
@@ -681,6 +851,7 @@ function LibraryContents({
     }
     const owned = begin("upload", check?.id);
     if (!owned) return;
+    const endOwn = list.beginOwnChange();
     setError("");
     try {
       if (!check) {
@@ -720,6 +891,7 @@ function LibraryContents({
       } else if (check) await readUploadStatus(check, owned);
       else setError(fileErrorMessage(caught, "upload the file"), caught);
     } finally {
+      endOwn();
       finish(owned);
     }
   }
@@ -732,8 +904,10 @@ function LibraryContents({
       ["purged", "deleting"].includes(file.state)
     )
       return;
+    const keyAtStart = resetKey;
     const owned = begin(reopen ? "reopen" : "archive", file.id);
     if (!owned) return;
+    const endOwn = list.beginOwnChange();
     try {
       const confirmed = reopen
         ? await reopenLibraryFile(
@@ -751,7 +925,23 @@ function LibraryContents({
         client.setQueryData(uploadKey(department.id), null);
         setError("");
       }
-      await refresh();
+      const visual = [
+        ...items.filter((item) => item.state === "ready"),
+        ...items.filter((item) => item.state !== "ready"),
+      ];
+      const index = visual.findIndex((item) => item.id === confirmed.id);
+      const nextId = visual[index + 1]?.id ?? visual[index - 1]?.id ?? null;
+      list.removeItem(confirmed.id, keyAtStart);
+      markLibraryStale();
+      if (nextId) {
+        if (items.length > VIRTUALIZE_THRESHOLD) {
+          const readyIndex = ready.findIndex((item) => item.id === nextId);
+          if (readyIndex >= 0) scrollToIndexRef.current?.(readyIndex);
+        }
+        setPendingFocusId(nextId);
+      } else {
+        window.requestAnimationFrame(() => searchInputRef.current?.focus());
+      }
       if (live(owned))
         reportDone(`${file.filename} ${reopen ? "reopened" : "archived"}.`);
     } catch (caught) {
@@ -764,6 +954,7 @@ function LibraryContents({
           apiErrorReference(caught),
         );
     } finally {
+      endOwn();
       finish(owned);
     }
   }
@@ -785,50 +976,6 @@ function LibraryContents({
           fileErrorMessage(caught, "download the file"),
           apiErrorReference(caught),
         );
-    } finally {
-      finish(owned);
-    }
-  }
-
-  async function loadMore() {
-    if (denied || waiting || !hasMore || !readAt) return;
-    const owned = begin("page");
-    if (!owned) return;
-    setPageError("");
-    const readKey = platformKeys.libraryFileList(department.id, criteria);
-    try {
-      const page = await trackLibraryRead(client, department.id, () =>
-        listLibraryFiles(department.id, {
-          ...criteria,
-          limit: 25,
-          offset: nextOffset,
-          signal: owned.controller.signal,
-        }),
-      );
-      if (
-        !live(owned) ||
-        currentScope.current !== scope ||
-        client.getQueryState(readKey)?.dataUpdatedAt !== readAt
-      )
-        return;
-      setExtension({
-        scope,
-        readAt,
-        items: [
-          ...new Map(
-            [...(more?.items ?? []), ...page.items].map((file) => [
-              file.id,
-              file,
-            ]),
-          ).values(),
-        ],
-        creatorLabels: { ...more?.creatorLabels, ...page.creatorLabels },
-        nextOffset: page.pagination.offset + page.pagination.count,
-        hasMore: page.pagination.hasMore,
-      });
-    } catch (caught) {
-      if (live(owned))
-        setPageError(fileErrorMessage(caught, "load more files"), caught);
     } finally {
       finish(owned);
     }
@@ -881,7 +1028,12 @@ function LibraryContents({
     : undefined;
 
   return (
-    <div className="relative min-w-0 space-y-5" {...drop.zone}>
+    <div
+      ref={rootRef}
+      tabIndex={-1}
+      className="relative min-w-0 space-y-5 outline-none"
+      {...drop.zone}
+    >
       {drop.over ? (
         <div className={DROP_STATE_CLASS_NAME}>Drop to upload</div>
       ) : null}
@@ -957,6 +1109,12 @@ function LibraryContents({
         />
       ) : (
         <>
+          {list.hasUpdates ? (
+            <InfiniteListUpdates
+              onRefresh={() => void list.refresh()}
+              className="rounded-lg border"
+            />
+          ) : null}
           {files.data ? (
             <div className="space-y-1">
               <p className="text-sm">
@@ -1012,9 +1170,7 @@ function LibraryContents({
                       ? "Archiving file…"
                       : activeOperation.kind === "reopen"
                         ? "Reopening file…"
-                        : activeOperation.kind === "download"
-                          ? "Downloading file…"
-                          : "Loading more files…"}
+                        : "Downloading file…"}
             </p>
           ) : null}
           {error ? (
@@ -1074,9 +1230,8 @@ function LibraryContents({
               </p>
             ) : null}
             {ready.length ? (
-              <FileList
+              <LibraryReadyList
                 items={ready}
-                label="Library files"
                 metadata={metadata}
                 adapter={{ download: (file) => void download(file) }}
                 downloadingId={
@@ -1087,6 +1242,8 @@ function LibraryContents({
                       : null
                 }
                 secondaryAction={secondaryAction}
+                pendingFocusId={pendingFocusId}
+                scrollToIndexRef={scrollToIndexRef}
               />
             ) : null}
             {unfinished.length ? (
@@ -1097,6 +1254,7 @@ function LibraryContents({
                 {unfinished.map((file) => (
                   <li
                     key={file.id}
+                    data-file-id={file.id}
                     className="border-border bg-popover rounded-concentric flex min-w-0 flex-wrap items-center justify-between gap-2 border px-3 py-2 shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
                   >
                     <div className="min-w-0 text-sm wrap-anywhere">
@@ -1127,23 +1285,169 @@ function LibraryContents({
                 ))}
               </ul>
             ) : null}
-            {pageError ? (
-              <Alert variant="destructive" reference={pageFailure?.reference}>
-                {pageError}
-              </Alert>
-            ) : null}
-            {hasMore ? (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => void loadMore()}
-              >
-                Load more files
-              </Button>
-            ) : null}
+            <InfiniteListEnd
+              hasMore={list.hasMore}
+              loadingMore={list.loadingMore}
+              error={list.error}
+              loadedPages={list.loadedPages}
+              itemCount={items.length}
+              stalled={list.stalled}
+              hasUpdates={list.hasUpdates}
+              sentinelRef={list.sentinelRef}
+              loadMoreButtonRef={list.loadMoreButtonRef}
+              containerRef={list.endContainerRef}
+              statusRef={list.statusRef}
+              endRef={list.endRef}
+              retryTargetRef={list.retryTargetRef}
+              onLoadMore={() => void list.loadMore()}
+              onRetry={() => void list.retry()}
+              onRefresh={() => void list.refresh()}
+            />
           </LoadingRegion>
+          {items.length ? (
+            <InfiniteListFooter
+              total={list.total}
+              totalIsCapped={list.totalIsCapped}
+              one="file"
+              many="files"
+              showBackToTop={list.showBackToTop}
+              onBackToTop={list.backToTop}
+              className="xl:sticky xl:bottom-0 xl:z-10"
+            />
+          ) : null}
         </>
       )}
     </div>
+  );
+}
+
+function LibraryReadyList({
+  items,
+  metadata,
+  downloadingId,
+  secondaryAction,
+  adapter,
+  pendingFocusId,
+  scrollToIndexRef,
+}: {
+  items: readonly LibraryFile[];
+  metadata: (file: LibraryFile) => ReactNode;
+  downloadingId: string | null;
+  secondaryAction?: {
+    label: string;
+    disabled: boolean;
+    run: (file: LibraryFile) => void;
+  };
+  adapter: { download: (file: LibraryFile) => void };
+  pendingFocusId: string | null;
+  scrollToIndexRef: RefObject<((index: number) => void) | null>;
+}) {
+  "use no memo"; // TanStack's mutable virtualizer must be read on every range update.
+  const listRef = useRef<HTMLUListElement>(null);
+  const rows = useInfiniteRows({
+    items,
+    getId: (file) => file.id,
+    scrollElement: null,
+    containerRef: listRef,
+    rowSelector: "li[data-index]",
+    initialEstimate: 72,
+    retainedIds: [
+      pendingFocusId,
+      downloadingId && downloadingId !== "" ? downloadingId : null,
+    ],
+    scrollToIndexRef,
+  });
+  return (
+    <ul
+      ref={listRef}
+      aria-label="Library files"
+      className={cn(
+        "min-w-0",
+        rows.virtualized ? "relative" : "flex flex-col gap-2",
+      )}
+      style={rows.virtualized ? { height: rows.totalSize } : undefined}
+      {...rows.focusProps}
+    >
+      {rows.virtualItems.map((item, position) => {
+        const file = items[item.index]!;
+        const gap = rows.gapBefore(position);
+        return (
+          <Fragment key={item.key}>
+            {gap > 0 ? (
+              <li
+                aria-hidden="true"
+                role="presentation"
+                className="list-none"
+                style={{ height: gap }}
+              />
+            ) : null}
+            <li
+              ref={rows.measureElement}
+              data-index={item.index}
+              data-file-id={file.id}
+              style={
+                rows.virtualized
+                  ? {
+                      transform: `translateY(${item.start - rows.margin}px)`,
+                    }
+                  : undefined
+              }
+              className={cn(
+                "border-border bg-popover rounded-concentric flex min-w-0 flex-wrap items-center justify-between gap-2 border px-3 py-2 shadow-xs [--r-inset:20px] [--r-parent:var(--radius-container)]",
+                rows.virtualized && "absolute top-0 left-0 w-full",
+              )}
+            >
+              <span className="min-w-0 text-sm break-words">
+                {file.filename}{" "}
+                <span className="text-muted-foreground">
+                  ({formatFileSize(file.actualSize ?? file.expectedSize)})
+                </span>
+                {metadata ? (
+                  <span className="text-muted-foreground mt-1 block text-xs">
+                    {metadata(file)}
+                  </span>
+                ) : null}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={downloadingId !== null}
+                  onClick={() => adapter.download(file)}
+                >
+                  {downloadingId === file.id ? (
+                    "Downloading…"
+                  ) : (
+                    <>
+                      Download
+                      <span className="sr-only"> {file.filename}</span>
+                    </>
+                  )}
+                </Button>
+                {secondaryAction ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={secondaryAction.disabled}
+                    onClick={() => secondaryAction.run(file)}
+                  >
+                    {secondaryAction.label}
+                    <span className="sr-only"> {file.filename}</span>
+                  </Button>
+                ) : null}
+              </div>
+            </li>
+          </Fragment>
+        );
+      })}
+      {rows.trailing > 0 ? (
+        <li
+          aria-hidden="true"
+          role="presentation"
+          className="list-none"
+          style={{ height: rows.trailing }}
+        />
+      ) : null}
+    </ul>
   );
 }

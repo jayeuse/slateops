@@ -80,7 +80,10 @@ async function workspaceWithAuthOutage(page: Page, baseURL?: string) {
               },
             ]
           : [],
-        { limit: 10 },
+        {
+          limit: Number(params.get("limit")),
+          offset: Number(params.get("offset") ?? 0),
+        },
       ),
     });
   });

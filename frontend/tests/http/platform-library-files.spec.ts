@@ -1215,39 +1215,46 @@ test("Library files: department list contract violations reveal no foreign data 
   ).toHaveCount(2);
 });
 
-test("Library files: server search and name-size sorting page before rendering and keep the full storage total", async ({
+test("Library files: server search and name-size sorting load the first page and keep the full storage total", async ({
   page,
 }) => {
   const fixture = await installLibrary(page);
-  fixture.files = Array.from({ length: 35 }, (_, index) =>
+  fixture.files = Array.from({ length: 60 }, (_, index) =>
     libraryFile({
       id: libraryUuid(100 + index),
       filename: `Guide ${String(index + 1).padStart(2, "0")}.pdf`,
-      creator_id: index === 34 ? LIBRARY_OTHER_USER : LIBRARY_USER,
+      creator_id: index === 54 ? LIBRARY_OTHER_USER : LIBRARY_USER,
     }),
   );
   fixture.labels[LIBRARY_OTHER_USER] = "Eli Rivera";
   await openLibrary(page);
   const list = page.getByRole("list", { name: "Library files", exact: true });
-  await expect(list.getByRole("listitem")).toHaveCount(25);
-  await page
-    .getByRole("button", { name: "Load more files", exact: true })
-    .click();
-  await expect(list.getByRole("listitem")).toHaveCount(35);
+  await expect(list.getByRole("listitem")).toHaveCount(50);
+  await expect(
+    list.getByText("Added by Eli Rivera", { exact: true }),
+  ).toHaveCount(0);
+  expect(fixture.listReads[0]?.parameters.get("limit")).toBe("50");
+  expect(
+    fixture.listReads.some((read) => read.parameters.get("offset") === "0"),
+  ).toBe(true);
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(list.getByRole("listitem")).toHaveCount(60);
   await expect(
     list.getByText("Added by Eli Rivera", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Load more files", exact: true }),
-  ).toHaveCount(0);
   expect(
-    fixture.listReads.some((read) => read.parameters.get("offset") === "25"),
+    fixture.listReads.some((read) => read.parameters.get("offset") === "45"),
   ).toBe(true);
+  await expect(
+    page.getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
   await page
     .getByRole("searchbox", { name: "Search files by name" })
     .fill("guide 3");
-  await expect(list.getByRole("listitem")).toHaveCount(6);
-  await expect(page.getByText(/Storage used.*805 bytes/)).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(10);
+  await expect(page.getByText(/Storage used.*1\.3 KB/)).toBeVisible();
   expect(
     fixture.listReads.some(
       (read) =>
@@ -1259,7 +1266,7 @@ test("Library files: server search and name-size sorting page before rendering a
     .getByRole("combobox", { name: "Sort files", exact: true })
     .selectOption({ label: "Name (Z–A)" });
   await expect(list.getByRole("listitem").first()).toContainText(
-    "Guide 35.pdf",
+    "Guide 39.pdf",
   );
   expect(
     fixture.listReads.some(
@@ -1301,7 +1308,7 @@ test("Library files: a stale later page cannot follow search or department chang
 }) => {
   const fixture = await installLibrary(page);
   fixture.files = [
-    ...Array.from({ length: 30 }, (_, index) =>
+    ...Array.from({ length: 60 }, (_, index) =>
       libraryFile({
         id: libraryUuid(100 + index),
         filename: `Guide ${String(index + 1).padStart(2, "0")}.pdf`,
@@ -1318,12 +1325,12 @@ test("Library files: a stale later page cannot follow search or department chang
     page
       .getByRole("list", { name: "Library files", exact: true })
       .getByRole("listitem"),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   const held = heldResponse();
   fixture.listHold.set(LIBRARY_DEPARTMENT, held);
-  await page
-    .getByRole("button", { name: "Load more files", exact: true })
-    .click();
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
   await held.entered;
   fixture.listHold.delete(LIBRARY_DEPARTMENT);
   await page
@@ -1335,7 +1342,7 @@ test("Library files: a stale later page cannot follow search or department chang
       .getByRole("listitem"),
   ).toHaveCount(1);
   held.release();
-  await expect(page.getByText("Guide 26.pdf", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Guide 51.pdf", { exact: true })).toHaveCount(0);
   await chooseLibraryDepartment(page, "Operations");
   await expect(
     page.getByRole("button", {
@@ -1350,7 +1357,7 @@ test("Library files: an empty terminal page after concurrent removal is valid", 
   page,
 }) => {
   const fixture = await installLibrary(page);
-  fixture.files = Array.from({ length: 30 }, (_, index) =>
+  fixture.files = Array.from({ length: 60 }, (_, index) =>
     libraryFile({
       id: libraryUuid(100 + index),
       filename: `Guide ${index + 1}.pdf`,
@@ -1361,17 +1368,401 @@ test("Library files: an empty terminal page after concurrent removal is valid", 
     page
       .getByRole("list", { name: "Library files", exact: true })
       .getByRole("listitem"),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   fixture.files = fixture.files.slice(0, 3);
-  await page
-    .getByRole("button", { name: "Load more files", exact: true })
-    .click();
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("button", { name: "Load more files", exact: true }),
+    page.getByRole("button", { name: "Load more", exact: true }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("alert").filter({ hasText: /invalid.*response|load more/ }),
   ).toHaveCount(0);
+});
+
+test("Library files: scrolling loads the next page, keeps the total, and Back to top returns", async ({
+  page,
+}) => {
+  const fixture = await installLibrary(page);
+  fixture.files = Array.from({ length: 55 }, (_, index) =>
+    libraryFile({
+      id: libraryUuid(100 + index),
+      filename: `Guide ${String(index + 1).padStart(2, "0")}.pdf`,
+    }),
+  );
+  await openLibrary(page);
+  const list = page.getByRole("list", { name: "Library files", exact: true });
+  await expect(list.getByRole("listitem")).toHaveCount(50);
+  await expect(page.getByText("55 files", { exact: true })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect
+    .poll(() => fixture.listReads.at(-1)?.parameters.get("offset"))
+    .toBe("45");
+  expect(fixture.listReads.at(-1)?.parameters.get("limit")).toBe("50");
+  await expect(list.getByRole("listitem")).toHaveCount(55);
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText("55 files", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Back to top", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back to top", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(
+    page.getByRole("searchbox", { name: "Search files by name" }),
+  ).toBeFocused();
+});
+
+test("Library files: a failed next page keeps the rows and Try again appends it", async ({
+  page,
+}) => {
+  const fixture = await installLibrary(page);
+  fixture.files = Array.from({ length: 55 }, (_, index) =>
+    libraryFile({
+      id: libraryUuid(100 + index),
+      filename: `Guide ${String(index + 1).padStart(2, "0")}.pdf`,
+    }),
+  );
+  let fail = true;
+  await page.route("**/api/files?*", (route) => {
+    const url = new URL(route.request().url());
+    if (
+      route.request().method() === "GET" &&
+      url.pathname === "/api/files" &&
+      url.searchParams.get("offset") === "45" &&
+      fail
+    ) {
+      fail = false;
+      return route.fulfill({
+        status: 503,
+        json: { detail: "Backend unavailable" },
+      });
+    }
+    return route.fallback();
+  });
+  await openLibrary(page);
+  const list = page.getByRole("list", { name: "Library files", exact: true });
+  await expect(list.getByRole("listitem")).toHaveCount(50);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const alert = page.getByRole("alert").filter({
+    hasText: "More files could not be loaded.",
+  });
+  await expect(alert).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(50);
+  const retry = alert.getByRole("button", { name: "Try again", exact: true });
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(alert).toHaveCount(0);
+  await expect(list.getByRole("listitem")).toHaveCount(55);
+  await expect(
+    page.getByRole("button", {
+      name: "Download Guide 51.pdf",
+      exact: true,
+    }),
+  ).toBeFocused();
+  await page
+    .getByRole("combobox", { name: "Sort files", exact: true })
+    .selectOption({ label: "Name (Z–A)" });
+  await expect(list.getByRole("listitem").first()).toContainText(
+    "Guide 55.pdf",
+  );
+  await expect(list.getByRole("listitem")).toHaveCount(50);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("Library files: a live update keeps the loaded rows and reads the first page once", async ({
+  page,
+}) => {
+  const fixture = await installLibrary(page);
+  fixture.files = Array.from({ length: 55 }, (_, index) =>
+    libraryFile({
+      id: libraryUuid(100 + index),
+      filename: `Guide ${String(index + 1).padStart(2, "0")}.pdf`,
+    }),
+  );
+  await openLibrary(page);
+  const list = page.getByRole("list", { name: "Library files", exact: true });
+  await expect(list.getByRole("listitem")).toHaveCount(50);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(list.getByRole("listitem")).toHaveCount(55);
+  await page.evaluate(() => window.scrollTo(0, 500));
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+  fixture.files = fixture.files.map((file, index) =>
+    index === 0 ? { ...file, filename: "Updated guide 01.pdf" } : file,
+  );
+  const readsBefore = fixture.listReads.length;
+  await sendOpenViewEvent(page, "invalidate", { entity: "files" });
+  await expect.poll(() => fixture.listReads.length).toBe(readsBefore + 1);
+  expect(fixture.listReads.at(-1)?.parameters.get("offset")).toBe("0");
+  expect(fixture.listReads.at(-1)?.parameters.get("limit")).toBe("50");
+  const notice = page
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(notice).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(55);
+  await expect(
+    page.getByRole("button", {
+      name: "Download Guide 01.pdf",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Download Updated guide 01.pdf",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  await notice.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(list.getByRole("listitem")).toHaveCount(50);
+  await expect(
+    page.getByRole("button", {
+      name: "Download Updated guide 01.pdf",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(
+    page.getByRole("searchbox", { name: "Search files by name" }),
+  ).toBeFocused();
+});
+
+for (const width of [1440, 390] as const) {
+  test(`Library files: above 100 files render only the rows near the view at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({
+      width,
+      height: width === 390 ? 844 : 900,
+    });
+    const fixture = await installLibrary(page);
+    fixture.files = Array.from({ length: 150 }, (_, index) => {
+      const n = index + 1;
+      if (index === 0 || index === 149) {
+        return libraryFile({
+          id: libraryUuid(100 + index),
+          filename: `Pending ${String(n).padStart(3, "0")}.pdf`,
+          state: "awaiting_upload",
+          actual_size: null,
+          media_type: null,
+        });
+      }
+      const label =
+        index % 3 === 0
+          ? `Guide ${String(n).padStart(3, "0")} with a long descriptive filename that wraps onto a second line in the library row.pdf`
+          : `Guide ${String(n).padStart(3, "0")}.pdf`;
+      return libraryFile({
+        id: libraryUuid(100 + index),
+        filename: label,
+      });
+    });
+    await openLibrary(page);
+    const list = page.getByRole("list", {
+      name: "Library files",
+      exact: true,
+    });
+    const unfinished = page.getByRole("list", {
+      name: "Unfinished library files",
+      exact: true,
+    });
+    await expect(list.locator("li[data-index]")).toHaveCount(49);
+    await expect(unfinished.getByRole("listitem")).toHaveCount(1);
+    for (const offset of ["45", "90"]) {
+      const loadMore = page.getByRole("button", {
+        name: "Load more",
+        exact: true,
+      });
+      await loadMore.focus();
+      await page.keyboard.press("Enter");
+      await expect
+        .poll(() => fixture.listReads.at(-1)?.parameters.get("offset"))
+        .toBe(offset);
+    }
+    await expect(page.getByText("150 files", { exact: true })).toBeVisible();
+    await expect
+      .poll(() => list.locator("li[data-index]").count())
+      .toBeLessThan(60);
+    // Jump far down while above 100 rows, then start the final page load.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect
+      .poll(() =>
+        fixture.listReads.some(
+          (read) => read.parameters.get("offset") === "135",
+        ),
+      )
+      .toBe(true);
+    await expect(unfinished.getByRole("listitem")).toHaveCount(2);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(list.locator('li[data-index="147"]')).toBeVisible();
+    await expect(
+      list.getByRole("button", {
+        name: "Download Guide 149.pdf",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.getByText("Something went wrong.")).toHaveCount(0);
+    await page.evaluate(() =>
+      window.scrollTo(0, Math.floor(document.body.scrollHeight / 2)),
+    );
+    await expect
+      .poll(async () => {
+        const indices = await list
+          .locator("li[data-index]")
+          .evaluateAll((elements) =>
+            elements.map((element) =>
+              Number(element.getAttribute("data-index")),
+            ),
+          );
+        return indices.some((index) => index >= 60 && index <= 100);
+      })
+      .toBe(true);
+    expect(await list.locator("li[data-index]").count()).toBeLessThan(60);
+    await expect(page.getByText("Something went wrong.")).toHaveCount(0);
+  });
+}
+
+for (const width of [1440, 390] as const) {
+  test(`Library files: the footer sits on the window bottom at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({
+      width,
+      height: width === 390 ? 844 : 900,
+    });
+    const fixture = await installLibrary(page);
+    fixture.files = Array.from({ length: 60 }, (_, index) =>
+      libraryFile({
+        id: libraryUuid(100 + index),
+        filename: `Guide ${index + 1}.pdf`,
+      }),
+    );
+    await openLibrary(page);
+    const footer = page.locator('[data-slot="infinite-list-footer"]');
+    await expect(footer).toBeVisible();
+    await expect(page.getByText("60 files", { exact: true })).toBeVisible();
+    const height = page.viewportSize()!.height;
+    const bottom = async () => {
+      const box = await footer.boundingBox();
+      return box ? box.y + box.height : Number.NaN;
+    };
+    expect(Math.abs((await bottom()) - height)).toBeLessThanOrEqual(1);
+    await page.evaluate(() => window.scrollTo(0, 500));
+    const backToTop = page.getByRole("button", {
+      name: "Back to top",
+      exact: true,
+    });
+    await expect(backToTop).toBeVisible();
+    await expect(backToTop).toBeInViewport();
+    expect(Math.abs((await bottom()) - height)).toBeLessThanOrEqual(1);
+  });
+}
+
+test("Library files: archiving moves focus to the next row, the previous row, or the search box", async ({
+  page,
+}) => {
+  const fixture = await installLibrary(page);
+  fixture.files = [
+    libraryFile({
+      id: libraryUuid(101),
+      filename: "Alpha.pdf",
+      created_at: "2026-10-01T00:00:00Z",
+    }),
+    libraryFile({
+      id: libraryUuid(102),
+      filename: "Beta.pdf",
+      created_at: "2026-10-02T00:00:00Z",
+    }),
+    libraryFile({
+      id: libraryUuid(103),
+      filename: "Gamma.pdf",
+      created_at: "2026-10-03T00:00:00Z",
+    }),
+    libraryFile({
+      id: libraryUuid(301),
+      filename: "Pending two.pdf",
+      state: "awaiting_upload",
+      actual_size: null,
+      media_type: null,
+      created_at: "2026-10-05T00:00:00Z",
+    }),
+    libraryFile({
+      id: libraryUuid(302),
+      filename: "Pending one.pdf",
+      state: "awaiting_upload",
+      actual_size: null,
+      media_type: null,
+      created_at: "2026-10-04T00:00:00Z",
+    }),
+  ];
+  await openLibrary(page);
+  await page
+    .getByRole("button", { name: "Archive Beta.pdf", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Download Alpha.pdf", exact: true }),
+  ).toBeFocused();
+  await page
+    .getByRole("button", { name: "Archive Alpha.pdf", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Archive Pending two.pdf", exact: true }),
+  ).toBeFocused();
+  await page
+    .getByRole("button", { name: "Archive Pending two.pdf", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Archive Pending one.pdf", exact: true }),
+  ).toBeFocused();
+  await page
+    .getByRole("button", { name: "Archive Pending one.pdf", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Download Gamma.pdf", exact: true }),
+  ).toBeFocused();
+  await page
+    .getByRole("button", { name: "Archive Gamma.pdf", exact: true })
+    .click();
+  await expect(
+    page.getByText("No files in this department.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("searchbox", { name: "Search files by name", exact: true }),
+  ).toBeFocused();
+});
+
+test("Library files: reopening an archived file moves focus to the next row", async ({
+  page,
+}) => {
+  const fixture = await installLibrary(page);
+  fixture.files = [
+    libraryFile({
+      id: libraryUuid(201),
+      filename: "Old one.pdf",
+      is_deleted: true,
+      created_at: "2026-09-01T00:00:00Z",
+    }),
+    libraryFile({
+      id: libraryUuid(202),
+      filename: "Old two.pdf",
+      is_deleted: true,
+      created_at: "2026-09-02T00:00:00Z",
+    }),
+  ];
+  await openLibrary(page);
+  await chooseFileStatus(page, "Archived");
+  await page
+    .getByRole("button", { name: "Reopen Old two.pdf", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Reopen Old two.pdf", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Download Old one.pdf", exact: true }),
+  ).toBeFocused();
 });
 
 test("Library files: invalid local uploads reserve nothing and foreign reservation metadata sends no bytes", async ({
@@ -1646,7 +2037,7 @@ test("Library files: later-page and download refusals hide the full department c
   page,
 }) => {
   const fixture = await installLibrary(page);
-  fixture.files = Array.from({ length: 30 }, (_, index) =>
+  fixture.files = Array.from({ length: 60 }, (_, index) =>
     libraryFile({
       id: libraryUuid(100 + index),
       filename: `Private guide ${index + 1}.pdf`,
@@ -1657,11 +2048,11 @@ test("Library files: later-page and download refusals hide the full department c
     page
       .getByRole("list", { name: "Library files", exact: true })
       .getByRole("listitem"),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   fixture.listStatus = 403;
-  await page
-    .getByRole("button", { name: "Load more files", exact: true })
-    .click();
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
   await expect(
     page.getByRole("button", {
       name: "Try again",
@@ -2223,7 +2614,7 @@ test("department option search preserves file filters pages and a held download"
   page,
 }) => {
   const fixture = await installLibrary(page);
-  fixture.files = Array.from({ length: 35 }, (_, index) =>
+  fixture.files = Array.from({ length: 60 }, (_, index) =>
     libraryFile({
       id: libraryUuid(300 + index),
       filename: `Guide ${String(index + 1).padStart(2, "0")}.pdf`,
@@ -2239,12 +2630,12 @@ test("department option search preserves file filters pages and a held download"
   await sort.selectOption({ label: "Name (Z–A)" });
   const files = page.getByRole("list", { name: "Library files", exact: true });
   await expect(files.getByRole("listitem").first()).toContainText(
-    "Guide 35.pdf",
+    "Guide 60.pdf",
   );
-  await page
-    .getByRole("button", { name: "Load more files", exact: true })
-    .click();
-  await expect(files.getByRole("listitem")).toHaveCount(35);
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(files.getByRole("listitem")).toHaveCount(60);
   const gate = heldTransfer();
   fixture.downloadHold = gate;
   const downloads: string[] = [];
@@ -2272,7 +2663,7 @@ test("department option search preserves file filters pages and a held download"
     await page.keyboard.press("Escape");
     await expect(search).toHaveValue("Guide");
     await expect(sort).toHaveValue("name-desc");
-    await expect(files.getByRole("listitem")).toHaveCount(35);
+    await expect(files.getByRole("listitem")).toHaveCount(60);
     gate.release();
     await gate.settled.entered;
     await expect.poll(() => downloads).toEqual(["Guide 01.pdf"]);

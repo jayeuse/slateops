@@ -92,7 +92,7 @@ test("connected Report notifications show reference status and refetch after mar
       contentType: "application/json",
       body: JSON.stringify({
         items: [notification(status)],
-        pagination: wirePagination({ limit: 25, count: 1, total: 1 }),
+        pagination: wirePagination({ limit: 50, count: 1, total: 1 }),
       }),
     });
   });
@@ -144,7 +144,7 @@ test("Open report follows a report notification to its module page with the copy
             run_id: reportIds.run,
           },
         ],
-        pagination: wirePagination({ limit: 25, count: 1, total: 1 }),
+        pagination: wirePagination({ limit: 50, count: 1, total: 1 }),
       },
     }),
   );
@@ -201,7 +201,7 @@ test("connected inbox shows Board publication and reminder references without co
             read_at: null,
           },
         ],
-        pagination: wirePagination({ limit: 25, count: 2, total: 2 }),
+        pagination: wirePagination({ limit: 50, count: 2, total: 2 }),
       }),
     });
   });
@@ -245,7 +245,7 @@ test("Report notification SSE resync and recipient invalidation refresh without 
       body: JSON.stringify({
         items: available ? [notification("unread")] : [],
         pagination: wirePagination({
-          limit: 25,
+          limit: 50,
           count: available ? 1 : 0,
           total: available ? 1 : 0,
         }),
@@ -264,7 +264,7 @@ test("Report notification SSE resync and recipient invalidation refresh without 
     const url = new URL(response.url());
     return (
       url.pathname === "/api/notifications" &&
-      url.searchParams.get("limit") === "25"
+      url.searchParams.get("limit") === "50"
     );
   });
   await sendOpenViewEvent(page, "resync");
@@ -326,7 +326,7 @@ test("Report notification refresh retains last good on transient failure and cle
       contentType: "application/json",
       body: JSON.stringify({
         items: [notification("unread")],
-        pagination: wirePagination({ limit: 25, count: 1, total: 1 }),
+        pagination: wirePagination({ limit: 50, count: 1, total: 1 }),
       }),
     });
   });
@@ -345,7 +345,10 @@ test("Report notification refresh retains last good on transient failure and cle
   await expectAnsweredReference(connected);
   await expect(connected.getByText("Scheduled report run")).toBeVisible();
   responseStatus = 403;
-  await connected.getByRole("button", { name: "Refresh" }).click();
+  await connected
+    .getByRole("button", { name: "Refresh", exact: true })
+    .first()
+    .click();
   await expect(
     connected.getByText(
       "Notifications are unavailable. Sign in or ask for access, then try again.",
@@ -383,7 +386,7 @@ test("a revoked notification 404 clears old references before a failed first-pag
   const oldPage = {
     items: [notification("unread")],
     pagination: {
-      limit: 25,
+      limit: 50,
       offset: 0,
       count: 1,
       total: 1,
@@ -481,27 +484,30 @@ test("a revoked notice on a later page reloads the authorized first page", async
               scheduled_for: "2026-10-01T00:00:00Z",
             },
           ],
-          pagination: wirePagination({ limit: 25, count: 1, total: 1 }),
+          pagination: wirePagination({ limit: 50, count: 1, total: 1 }),
         }),
       });
       return;
     }
     const items =
       offset === "0"
-        ? Array.from({ length: 25 }, (_, index) => ({
+        ? Array.from({ length: 50 }, (_, index) => ({
             ...notification("read"),
             id: `00000000-0000-4000-8000-${String(400 + index).padStart(12, "0")}`,
           }))
-        : [notification("unread")];
+        : Array.from({ length: 15 }, (_, index) => ({
+            ...notification(index === 14 ? "unread" : "read"),
+            id: `00000000-0000-4000-8000-${String(445 + index).padStart(12, "0")}`,
+          }));
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
         items,
         pagination: {
-          limit: 25,
+          limit: 50,
           offset: Number(offset),
           count: items.length,
-          total: 26,
+          total: 60,
           has_more: offset === "0",
           total_is_capped: false,
         },
@@ -513,9 +519,14 @@ test("a revoked notice on a later page reloads the authorized first page", async
   const connected = page.getByRole("region", {
     name: "Notifications",
   });
-  await expect(connected.getByText("Scheduled report run")).toHaveCount(25);
-  await connected.getByRole("button", { name: "Next" }).click();
-  await expect(connected.getByText("26–26 of 26")).toBeVisible();
+  await expect(connected.getByText("Scheduled report run")).toHaveCount(50);
+  const loadMore = connected.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(connected.getByText("Scheduled report run")).toHaveCount(60);
   await connected.getByRole("button", { name: "Mark as read" }).click();
   await expect(connected.getByText(/Oct 1, 2026/)).toHaveCount(2);
   await expect(connected.getByText(/Sep 23, 2026/)).toHaveCount(0);
@@ -523,53 +534,393 @@ test("a revoked notice on a later page reloads the authorized first page", async
   await expect(connected.getByText("1 notification")).toBeVisible();
 });
 
-test("Report notification paging remains bounded to the server page", async ({
+test("Report notification scrolling loads the next page with no page buttons", async ({
   page,
 }) => {
   await mockSession(page);
   await fakeEventSource(page);
+  const reads: { limit: number; offset: number; status: string | null }[] = [];
   await notificationRoute(page, async (route) => {
-    const offset = Number(
-      new URL(route.request().url()).searchParams.get("offset"),
-    );
-    const items =
-      offset === 0
-        ? Array.from({ length: 25 }, (_, index) => ({
-            ...notification("unread"),
-            id: `00000000-0000-4000-8000-${String(200 + index).padStart(12, "0")}`,
-          }))
-        : [
-            {
-              ...notification("read"),
-              id: "00000000-0000-4000-8000-000000000225",
-            },
-          ];
+    const parameters = new URL(route.request().url()).searchParams;
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    reads.push({
+      limit,
+      offset,
+      status: parameters.get("status"),
+    });
+    const items = Array.from({ length: 60 }, (_, index) => ({
+      ...notification("read"),
+      id: `00000000-0000-4000-8000-${String(200 + index).padStart(12, "0")}`,
+    })).slice(offset, offset + limit);
     await route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({
-        items,
-        pagination: {
-          limit: 25,
-          offset,
-          count: items.length,
-          total: 26,
-          has_more: offset === 0,
-          total_is_capped: false,
-        },
-      }),
+      body: JSON.stringify(pageOf(items, { limit, offset, total: 60 })),
     });
   });
   await page.goto("/platform?section=notifications");
   const connected = page.getByRole("region", {
     name: "Notifications",
   });
-  await expect(connected.getByText("Scheduled report run")).toHaveCount(25);
-  await connected.getByRole("button", { name: "Next" }).click();
-  await expect(connected.getByText("Scheduled report run")).toHaveCount(1);
-  await expect(connected.getByText("26–26 of 26")).toBeVisible();
-  await connected.getByRole("button", { name: "Previous" }).click();
-  await expect(connected.getByText("Scheduled report run")).toHaveCount(25);
+  await expect(connected.getByText("Scheduled report run")).toHaveCount(50);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => reads.some((read) => read.offset === 45)).toBe(true);
+  const page2 = reads.find((read) => read.offset === 45);
+  expect(page2?.limit).toBe(50);
+  await expect(connected.getByText("Scheduled report run")).toHaveCount(60);
+  await expect(
+    connected.getByText("60 notifications", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    connected.getByText("End of list", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    connected.getByRole("navigation", { name: "Notification pages" }),
+  ).toHaveCount(0);
+  await expect(
+    connected.getByRole("button", { name: "Next", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    connected.getByRole("button", { name: "Previous", exact: true }),
+  ).toHaveCount(0);
 });
+
+test("a live notification update holds loaded rows, reads page 1 once, and clears on access loss", async ({
+  page,
+}) => {
+  const state = await installNotificationJourney(page, 60);
+  await page.goto("/platform?section=notifications");
+  const connected = page.getByRole("region", {
+    name: "Notifications",
+  });
+  await expect(connected.getByText("Scheduled report run")).toHaveCount(50);
+  const loadMore = connected.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(connected.getByText("Scheduled report run")).toHaveCount(70);
+  await page.evaluate(() => window.scrollTo(0, 500));
+  const scrollBefore = await page.evaluate(() => window.scrollY);
+  state.items[0] = {
+    ...state.items[0],
+    status: "read",
+    read_at: timestamp,
+  };
+  state.count -= 1;
+  const firstPageReads = () =>
+    state.listReads.filter((read) => read.limit === 50 && read.offset === 0)
+      .length;
+  const readsBefore = firstPageReads();
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "in_app_notifications",
+  });
+  await expect.poll(firstPageReads).toBe(readsBefore + 1);
+  expect(
+    state.listReads
+      .filter((read) => read.limit === 50 && read.offset === 0)
+      .at(-1),
+  ).toEqual({
+    limit: 50,
+    offset: 0,
+    status: null,
+  });
+  const notice = connected
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(notice).toBeVisible();
+  await expect(connected.getByText("Scheduled report run")).toHaveCount(70);
+  await expect(
+    connected.getByRole("button", { name: "Mark as read", exact: true }),
+  ).toHaveCount(60);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+  await notice.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(connected.getByText("Scheduled report run")).toHaveCount(50);
+  await expect(
+    connected.getByRole("button", { name: "Mark as read", exact: true }),
+  ).toHaveCount(49);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  state.listStatus = 403;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "in_app_notifications",
+  });
+  await expect(
+    connected.getByText(
+      "Notifications are unavailable. Sign in or ask for access, then try again.",
+    ),
+  ).toBeVisible();
+  await expect(connected.getByText("Scheduled report run")).toHaveCount(0);
+});
+
+test("notifications above 100 draw only rows near the view and keyboard Load more focuses the first new row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await installNotificationJourney(page, 150);
+  state.items = Array.from({ length: 150 }, (_, index) => {
+    const id = `00000000-0000-4000-8000-${String(500 + index).padStart(12, "0")}`;
+    if (index % 2 === 1) {
+      return {
+        id,
+        kind: "automation-notice",
+        subject_type: "automation_run",
+        subject_id: runId,
+        status: "unread",
+        scheduled_for: null,
+        module_id: reportId,
+        record_id: runId,
+        automation_name: "Inventory check",
+        message:
+          "Inventory dropped below the safety threshold across two storage zones. Review the pending transfer request before dispatch.",
+        created_at: timestamp,
+        read_at: null,
+      } as unknown as ReturnType<typeof notification>;
+    }
+    return { ...notification("unread"), id };
+  });
+  await page.goto("/platform?section=notifications");
+  const inbox = page.getByRole("region", { name: "Notifications" });
+  const list = inbox.getByRole("list", {
+    name: "Notifications",
+    exact: true,
+  });
+  await expect(list.locator("li[data-index]")).toHaveCount(50);
+  for (const offset of [45, 90]) {
+    const loadMore = inbox.getByRole("button", {
+      name: "Load more",
+      exact: true,
+    });
+    await loadMore.focus();
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() =>
+        state.listReads.some(
+          (read) => read.offset === offset && read.limit === 50,
+        ),
+      )
+      .toBe(true);
+    if (offset === 45)
+      await expect(list.locator('li[data-index="50"]')).toBeFocused();
+  }
+  await expect(
+    inbox.getByText("150 notifications", { exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(() => list.locator("li[data-index]").count())
+    .toBeLessThan(60);
+  // Jump far down while above 100 rows, then start the final page load.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect
+    .poll(() =>
+      state.listReads.some((read) => read.offset === 135 && read.limit === 50),
+    )
+    .toBe(true);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(list.locator('li[data-index="149"]')).toBeVisible();
+  await expect(page.getByText("Something went wrong.")).toHaveCount(0);
+  await page.evaluate(() =>
+    window.scrollTo(0, Math.floor(document.body.scrollHeight / 2)),
+  );
+  await expect
+    .poll(async () => {
+      const indices = await list
+        .locator("li[data-index]")
+        .evaluateAll((elements) =>
+          elements.map((element) => Number(element.getAttribute("data-index"))),
+        );
+      return indices.some((index) => index >= 60 && index <= 100);
+    })
+    .toBe(true);
+  expect(await list.locator("li[data-index]").count()).toBeLessThan(60);
+  await expect(page.getByText("Something went wrong.")).toHaveCount(0);
+});
+
+test("a 404 on a later notification page is a refusal that clears rows and shows the error", async ({
+  page,
+}) => {
+  await mockSession(page);
+  await fakeEventSource(page);
+  let refuse = false;
+  let holdAllReturn: ReturnType<typeof heldResponse> | null = null;
+  await notificationRoute(page, async (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    const status = parameters.get("status");
+    if (offset === 45) refuse = true;
+    if (holdAllReturn && status === null && offset === 0) {
+      holdAllReturn.enter();
+      await holdAllReturn.released;
+    }
+    if (refuse) {
+      return route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "Notification not found" }),
+      });
+    }
+    const items = Array.from({ length: 60 }, (_, index) => ({
+      ...notification("read"),
+      id: `00000000-0000-4000-8000-${String(700 + index).padStart(12, "0")}`,
+    })).slice(offset, offset + limit);
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(pageOf(items, { limit, offset, total: 60 })),
+    });
+  });
+  await page.goto("/platform?section=notifications");
+  const inbox = page.getByRole("region", { name: "Notifications" });
+  await expect(inbox.getByText("Scheduled report run")).toHaveCount(50);
+  const loadMore = inbox.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(inbox.getByText("Couldn’t load notifications.")).toBeVisible();
+  await expect(inbox.getByRole("alert")).toBeVisible();
+  await expect(inbox.getByText("Scheduled report run")).toHaveCount(0);
+  await expect(inbox.getByText("No notifications on this page.")).toHaveCount(
+    0,
+  );
+  // Switching filters and returning while the reread is pending must not show
+  // cached page 1 rows from before the refusal.
+  await inbox.getByRole("button", { name: "Unread", exact: true }).click();
+  holdAllReturn = heldResponse();
+  await inbox.getByRole("button", { name: "All", exact: true }).click();
+  await holdAllReturn.entered;
+  await expect(inbox.getByText("Loading notifications…")).toBeVisible();
+  await expect(inbox.getByText("Scheduled report run")).toHaveCount(0);
+  await expect(inbox.getByText("Showing the last loaded page.")).toHaveCount(0);
+  holdAllReturn.release();
+  holdAllReturn = null;
+  await expect(inbox.getByText("Couldn’t load notifications.")).toBeVisible();
+  await expect(inbox.getByText("Scheduled report run")).toHaveCount(0);
+  refuse = false;
+  await inbox.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(inbox.getByText("Scheduled report run")).toHaveCount(50);
+  await expect(inbox.getByRole("alert")).toHaveCount(0);
+});
+
+test("mark all as read with zero updated rows does not swallow the next live event", async ({
+  page,
+}) => {
+  const state = await installNotificationJourney(page, 70);
+  state.readAllBody = { updated_count: 0 };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/platform?section=notifications");
+  const inbox = page.getByRole("region", { name: "Notifications" });
+  await expect(inbox.getByText("Scheduled report run")).toHaveCount(50);
+  await inbox.getByRole("button", { name: "Mark all as read" }).click();
+  await expect.poll(() => state.commands.length).toBe(1);
+  await expect(
+    page.getByRole("heading", {
+      name: "Notifications marked as read.",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const loadMore = inbox.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(inbox.getByText("Scheduled report run")).toHaveCount(70);
+  await page.evaluate(() => window.scrollTo(0, 500));
+  state.items.unshift({
+    ...notification("unread"),
+    id: "00000000-0000-4000-8000-000000000998",
+  });
+  state.count = 71;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "in_app_notifications",
+  });
+  await expect(
+    inbox.getByRole("status").filter({ hasText: "New updates available" }),
+  ).toBeVisible();
+});
+
+test("mark all as read expects one own event and keeps later live updates", async ({
+  page,
+}) => {
+  const state = await installNotificationJourney(page, 70);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/platform?section=notifications");
+  const inbox = page.getByRole("region", { name: "Notifications" });
+  await expect(inbox.getByText("Scheduled report run")).toHaveCount(50);
+  const firstLoadMore = inbox.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await firstLoadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(inbox.getByText("Scheduled report run")).toHaveCount(70);
+  const command = heldResponse();
+  state.holdCommand = command.released;
+  await inbox.getByRole("button", { name: "Mark all as read" }).click();
+  await expect.poll(() => state.commands.length).toBe(1);
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "in_app_notifications",
+  });
+  command.release();
+  await expect(
+    page.getByRole("button", { name: "Notifications, 0 unread" }),
+  ).toBeVisible();
+  await expect(
+    inbox.getByRole("button", { name: "Mark as read", exact: true }),
+  ).toHaveCount(0);
+  const loadMore = inbox.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(inbox.getByText("Scheduled report run")).toHaveCount(70);
+  await page.evaluate(() => window.scrollTo(0, 500));
+  state.items.unshift({
+    ...notification("unread"),
+    id: "00000000-0000-4000-8000-000000000999",
+  });
+  state.count = 1;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "in_app_notifications",
+  });
+  const notice = inbox
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(notice).toBeVisible();
+});
+
+for (const width of [1440, 390] as const) {
+  test(`the notification footer sits on the window bottom at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({
+      width,
+      height: width === 390 ? 844 : 900,
+    });
+    await installNotificationJourney(page, 60);
+    await page.goto("/platform?section=notifications");
+    const footer = page.locator('[data-slot="infinite-list-footer"]');
+    await expect(footer).toBeVisible();
+    const height = page.viewportSize()!.height;
+    const bottom = async () => {
+      const box = await footer.boundingBox();
+      return box ? box.y + box.height : Number.NaN;
+    };
+    expect(Math.abs((await bottom()) - height)).toBeLessThanOrEqual(1);
+    await page.evaluate(() => window.scrollTo(0, 500));
+    const backToTop = page.getByRole("button", {
+      name: "Back to top",
+      exact: true,
+    });
+    await expect(backToTop).toBeVisible();
+    await expect(backToTop).toBeInViewport();
+    expect(Math.abs((await bottom()) - height)).toBeLessThanOrEqual(1);
+  });
+}
 
 function noticePage(
   items: ReturnType<typeof notification>[],
@@ -837,30 +1188,38 @@ for (const count of [0, 8, 125]) {
     const inbox = page.getByRole("region", { name: "Notifications" });
     await expect(
       inbox.getByText("Operations review", { exact: true }),
-    ).toHaveCount(25);
+    ).toHaveCount(50);
     await expect(
-      inbox.getByText(`1–25 of ${Math.max(70, count)}`),
+      inbox.getByText(`${Math.max(70, count)} notifications`, { exact: true }),
     ).toBeVisible();
   });
 }
 
-test("the notification center shows a capped total as 10,000+ and pages on", async ({
+test("the notification center shows a capped total as 10,000+ while it loads more", async ({
   page,
 }) => {
-  // D23: notifications stay on offset paging; only their total text changes.
-  await installNotificationJourney(page, 10_001);
+  const state = await installNotificationJourney(page, 10_001);
   await page.goto("/platform?section=notifications");
   const inbox = page.getByRole("region", { name: "Notifications" });
   await expect(
     inbox.getByText("10,000+ notifications", { exact: true }),
   ).toBeVisible();
-  const pages = inbox.getByRole("navigation", { name: "Notification pages" });
   await expect(
-    pages.getByText("1–25 of 10,000+", { exact: true }),
-  ).toBeVisible();
-  await pages.getByRole("button", { name: "Next", exact: true }).click();
+    inbox.getByRole("navigation", { name: "Notification pages" }),
+  ).toHaveCount(0);
+  const loadMore = inbox.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() =>
+      state.listReads.some((read) => read.offset === 45 && read.limit === 50),
+    )
+    .toBe(true);
   await expect(
-    pages.getByText("26–50 of 10,000+", { exact: true }),
+    inbox.getByText("10,000+ notifications", { exact: true }),
   ).toBeVisible();
 });
 
@@ -894,7 +1253,7 @@ test("shared read guard prevents overlapping bell and inbox commands and explici
   const inbox = page.getByRole("region", { name: "Notifications" });
   await expect(
     inbox.getByText("Operations review", { exact: true }),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   const popup = await notificationPopover(page);
   const command = heldResponse();
   state.holdCommand = command.released;
@@ -920,7 +1279,7 @@ test("shared read guard prevents overlapping bell and inbox commands and explici
     inbox.getByText("Operations review", { exact: true }),
   ).toHaveCount(1);
   expect(state.listReads).toContainEqual({
-    limit: 25,
+    limit: 50,
     offset: 0,
     status: "unread",
   });
@@ -946,7 +1305,7 @@ test("source titles deduplicate only displayed reads, suppress denied names and 
   const inbox = page.getByRole("region", { name: "Notifications" });
   await expect(
     inbox.getByText("Operations review", { exact: true }),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   // StrictMode may abandon one cold owner before the shared observed read.
   // The 25 displayed rows still request at most one read per live owner.
   expect(sourceReads).toBeLessThanOrEqual(2);
@@ -991,7 +1350,7 @@ test("failed read-all retains authoritative count and does not resend until expl
   const inbox = page.getByRole("region", { name: "Notifications" });
   await expect(
     inbox.getByText("Operations review", { exact: true }),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   await inbox.getByRole("button", { name: "Mark all as read" }).click();
   await expect(
     page.getByRole("heading", {
@@ -1075,7 +1434,7 @@ test("the shell keeps one active stream and only unavailable-stream focus refres
   const inbox = page.getByRole("region", { name: "Notifications" });
   await expect(
     inbox.getByText("Operations review", { exact: true }),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   await sendOpenViewEvent(page, "resync");
   await expect
     .poll(() =>
@@ -1207,7 +1566,7 @@ test("read-all remains available when the unread notice lies beyond the displaye
   state.items.reverse();
   await page.goto("/platform?section=notifications");
   const inbox = page.getByRole("region", { name: "Notifications" });
-  await expect(inbox.getByText("Read", { exact: true })).toHaveCount(25);
+  await expect(inbox.getByText("Read", { exact: true })).toHaveCount(50);
   await expect(
     page.getByRole("button", { name: "Notifications, 1 unread" }),
   ).toBeVisible();
@@ -1229,7 +1588,7 @@ test("a confirmed single read refetches both views and rejects an unconfirmed re
   const inbox = page.getByRole("region", { name: "Notifications" });
   await expect(
     inbox.getByText("Operations review", { exact: true }),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   const popup = await notificationPopover(page);
   await popup.getByRole("button", { name: "Mark as read" }).first().click();
   await expect(
@@ -1265,7 +1624,7 @@ test("a refused list clears private count and titles across cached views before 
   const inbox = page.getByRole("region", { name: "Notifications" });
   await expect(
     inbox.getByText("Operations review", { exact: true }),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   const popup = await notificationPopover(page);
   await expect(
     popup.getByText("Operations review", { exact: true }),
@@ -1306,7 +1665,7 @@ test("cached inbox revisits retain the authorized page while a refresh is held",
     page
       .getByRole("region", { name: "Notifications" })
       .getByText("Operations review", { exact: true }),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   // The header Search opens the search panel; its "Show all results" leaves
   // for the Search page (DR-4.8).
   await page
@@ -1334,7 +1693,7 @@ test("cached inbox revisits retain the authorized page while a refresh is held",
       page
         .getByRole("region", { name: "Notifications" })
         .getByText("Operations review", { exact: true }),
-    ).toHaveCount(25);
+    ).toHaveCount(50);
     await expect(page.getByText("Refreshing notifications…")).toBeVisible();
   } finally {
     refresh.release();
@@ -1383,7 +1742,7 @@ test("held count, title and read-command results cannot follow a different verif
   let inbox = page.getByRole("region", { name: "Notifications" });
   await expect(
     inbox.getByText("Private operations review", { exact: true }),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   const popup = await notificationPopover(page);
   await expect(
     popup.getByText("Private operations review", { exact: true }),
@@ -1505,7 +1864,7 @@ test("an unconfirmed read-all result with a private extra field cannot announce 
   const inbox = page.getByRole("region", { name: "Notifications" });
   await expect(
     inbox.getByText("Operations review", { exact: true }),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   await inbox.getByRole("button", { name: "Mark all as read" }).click();
   await expect(
     page.getByRole("heading", {
@@ -1536,7 +1895,7 @@ test("a confirmed inbox read updates the shared count after leaving the inbox wi
   const inbox = page.getByRole("region", { name: "Notifications" });
   await expect(
     inbox.getByText("Operations review", { exact: true }),
-  ).toHaveCount(25);
+  ).toHaveCount(50);
   const command = heldResponse();
   state.holdCommand = command.released;
   await inbox.getByRole("button", { name: "Mark as read" }).first().click();
@@ -1578,9 +1937,18 @@ test("an empty terminal inbox page after concurrent removal is valid and clears 
   const state = await installNotificationJourney(page, 8);
   await page.goto("/platform?section=notifications");
   const inbox = page.getByRole("region", { name: "Notifications" });
-  await expect(inbox.getByText("1–25 of 70")).toBeVisible();
-  await inbox.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(inbox.getByText("26–50 of 70")).toBeVisible();
+  await expect(
+    inbox.getByText("70 notifications", { exact: true }),
+  ).toBeVisible();
+  const loadMore = inbox.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    inbox.getByText("Operations review", { exact: true }),
+  ).toHaveCount(70);
   state.items = [];
   state.count = 0;
   await inbox.getByRole("button", { name: "Refresh", exact: true }).click();

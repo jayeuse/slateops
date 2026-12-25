@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type Ref } from "react";
+import { useId, type ReactNode, type Ref } from "react";
 import {
   Bookmark,
   ChevronDown,
@@ -15,8 +15,6 @@ import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { TablePagination } from "@/components/ui/table-pagination";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { versionListGroups } from "../domain/version-history";
@@ -117,7 +115,6 @@ export function VersionList({
   headingRef,
   hidden,
   phone,
-  total,
   versions,
   body,
   selectedId,
@@ -137,7 +134,8 @@ export function VersionList({
   showAutomatic,
   searching,
   onShowAutomatic,
-  paging,
+  end,
+  footer,
   onOpen,
 }: {
   listRef: Ref<HTMLDivElement>;
@@ -145,9 +143,7 @@ export function VersionList({
   /** On phones the list hides while a version's detail shows. */
   hidden: boolean;
   phone: boolean;
-  /** The server total for the current search and filter. */
-  total: number;
-  /** The current page, newest first. */
+  /** The loaded versions, newest first. */
   versions: readonly SandboxVersion[];
   body: VersionListBody;
   selectedId: string | undefined;
@@ -169,13 +165,8 @@ export function VersionList({
   /** A search lists the automatic saves it finds, with no fold rows. */
   searching: boolean;
   onShowAutomatic: (show: boolean) => void;
-  paging: {
-    offset: number;
-    pageSize: number;
-    disabled: boolean;
-    onPageIndexChange: (index: number) => void;
-    onPageSizeChange: (size: number) => void;
-  } | null;
+  end: ReactNode;
+  footer: ReactNode;
   onOpen: (id: string) => void;
 }) {
   const idPrefix = useId();
@@ -208,13 +199,6 @@ export function VersionList({
         >
           Versions
         </h2>
-        <span className="text-muted-foreground text-sm tabular-nums">
-          {loading && total === 0 ? <Skeleton className="h-4 w-8" /> : total}
-          <span className="sr-only">
-            {" "}
-            saved version{total === 1 ? "" : "s"}
-          </span>
-        </span>
         <DisabledReason
           reason={canCheckpoint ? null : "Add a department or module first."}
         >
@@ -274,8 +258,9 @@ export function VersionList({
 
       <div
         ref={listRef}
+        data-slot="version-list-scroll"
         className={cn(
-          "min-h-0 xl:flex-1 xl:overflow-y-auto",
+          "min-h-0 [overscroll-behavior:auto] xl:flex-1 xl:overflow-y-auto",
           !phone && "max-h-80 overflow-y-auto xl:max-h-none",
         )}
       >
@@ -380,21 +365,9 @@ export function VersionList({
             );
           })
         ) : null}
+        {end}
       </div>
-      {/* Paging shows only when it has somewhere to go. */}
-      {paging ? (
-        <TablePagination
-          ariaLabel="History pages"
-          total={total}
-          offset={paging.offset}
-          rowCount={versions.length}
-          pageSize={paging.pageSize}
-          disabled={paging.disabled}
-          onPageIndexChange={paging.onPageIndexChange}
-          onPageSizeChange={paging.onPageSizeChange}
-          className="border-border border-t px-3 py-2"
-        />
-      ) : null}
+      {footer}
     </section>
   );
 }
@@ -431,6 +404,7 @@ function VersionRow({
       type="button"
       variant="ghost"
       data-version-row
+      data-version-id={version.id}
       aria-label={
         sharedLabel
           ? `View ${version.label}, version ${version.sequence}`

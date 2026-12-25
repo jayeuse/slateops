@@ -110,7 +110,10 @@ async function workspaceSession(page: Page, baseURL: string | undefined) {
           ]
         : [];
     return route.fulfill({
-      json: pageOf(items, { limit: 10 }),
+      json: pageOf(items, {
+        limit: Number(params.get("limit")),
+        offset: Number(params.get("offset") ?? 0),
+      }),
     });
   });
   await page.goto("/platform?section=search");

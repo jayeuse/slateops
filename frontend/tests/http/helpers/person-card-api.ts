@@ -68,7 +68,7 @@ async function installSurface(
                 },
               ]
             : [],
-          10,
+          Number(url.searchParams.get("limit") ?? 100),
         ),
       });
     });
