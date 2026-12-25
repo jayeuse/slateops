@@ -12,6 +12,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
+- Right-click a board card to open its menu, on Kanban and Gantt. (#225)
 - Right-click a sheet row, or use its ... button, to insert a row above or below, copy it, or delete it. (#219)
 - Record filters now understand "This week", ranges such as 10 to 50, and "Me" for people. (#214)
 - Calendar events can now also show on Kanban and Gantt, and stay the same on all three. (#211)
