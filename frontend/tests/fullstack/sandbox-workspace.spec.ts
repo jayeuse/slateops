@@ -789,11 +789,15 @@ async function exerciseConnectedBoard(
     ).toBeVisible();
   await expect(attachedFiles.getByRole("listitem")).toHaveCount(2);
   await eventEditor
-    .getByLabel("Record module")
-    .selectOption({ label: "Suppliers" });
+    .getByRole("combobox", { name: "Module", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Suppliers", exact: true }).click();
   await eventEditor
-    .getByLabel("Record to link")
-    .selectOption(supplier.recordId);
+    .getByRole("combobox", { name: "Record", exact: true })
+    .click();
+  await page
+    .getByRole("option", { name: recordLinkTitle, exact: true })
+    .click();
   const [eventLink] = await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -885,8 +889,12 @@ async function exerciseConnectedBoard(
   ).toBeVisible();
   await page.getByLabel("Add an attachment").setInputFiles(postImage);
   await expect(page.getByText(`${postImage.name} attached.`)).toBeVisible();
-  await page.getByLabel("Record module").selectOption({ label: "Suppliers" });
-  await page.getByLabel("Record to link").selectOption(supplier.recordId);
+  await page.getByRole("combobox", { name: "Module", exact: true }).click();
+  await page.getByRole("option", { name: "Suppliers", exact: true }).click();
+  await page.getByRole("combobox", { name: "Record", exact: true }).click();
+  await page
+    .getByRole("option", { name: recordLinkTitle, exact: true })
+    .click();
   const [postLink] = await Promise.all([
     page.waitForResponse(
       (response) =>

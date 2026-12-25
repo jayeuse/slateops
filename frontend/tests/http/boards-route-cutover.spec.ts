@@ -1351,21 +1351,20 @@ test("an author links a Record using its off-page title field without crawling t
         },
       });
     }
-    const offset = Number(
-      new URL(route.request().url()).searchParams.get("offset") ?? 0,
-    );
-    if (offset === 25 && sourcePageUnavailable)
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Number(url.searchParams.get("limit") ?? 20);
+    if (offset > 0 && sourcePageUnavailable)
       return route.fulfill({
         status: 503,
         json: { detail: "Private failure canary" },
       });
-    const items = dataSources.slice(offset, offset + 25);
+    const items = dataSources.slice(offset, offset + limit);
     return route.fulfill({
       json: pageOf(items, {
-        limit: 25,
+        limit,
         offset,
-        total: 26,
-        hasMore: offset === 0,
+        total: dataSources.length,
+        hasMore: offset + items.length < dataSources.length,
       }),
     });
   });
@@ -1437,40 +1436,23 @@ test("an author links a Record using its off-page title field without crawling t
     links.getByText("No linked records.", { exact: true }),
   ).toBeVisible();
 
-  await links
-    .getByRole("button", { name: "Next modules", exact: true })
-    .click();
-  await expect(links).toContainText("Modules could not be loaded.");
-  await expect
-    .soft(
-      links
-        .getByRole("alert")
-        .filter({ hasText: "Modules could not be loaded." }),
-    )
-    .toHaveAttribute("data-variant", "destructive");
+  await links.getByRole("combobox", { name: "Module", exact: true }).click();
+  await page.getByRole("button", { name: "Load more", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Modules could not be loaded.")).toBeVisible();
   await expect(links).not.toContainText("Private failure canary");
   expect(submitted).toBeNull();
   sourcePageUnavailable = false;
-  await links
-    .getByRole("button", { name: "Previous modules", exact: true })
+  await page
+    .getByRole("dialog")
+    .last()
+    .getByRole("button", { name: "Try again", exact: true })
     .click();
-  await expect(links.getByText("Modules could not be loaded.")).toHaveCount(0);
-  await expect(
-    links.getByRole("button", { name: "Previous modules", exact: true }),
-  ).toBeDisabled();
-  await expect(
-    links.getByRole("button", { name: "Next modules", exact: true }),
-  ).toBeEnabled();
+  await expect(page.getByText("Modules could not be loaded.")).toHaveCount(0);
+  await page.getByRole("option", { name: "Requests", exact: true }).click();
 
-  await links.getByLabel("Record module").selectOption(moduleId);
-  await expect(links).toContainText("Records could not be loaded.");
-  await expect
-    .soft(
-      links
-        .getByRole("alert")
-        .filter({ hasText: "Records could not be loaded." }),
-    )
-    .toHaveAttribute("data-variant", "destructive");
+  await links.getByRole("combobox", { name: "Record", exact: true }).click();
+  await expect(page.getByText("Records could not be loaded.")).toBeVisible();
   await expect(links).not.toContainText("Private failure canary");
   await expect(
     links.getByRole("button", { name: "Link record", exact: true }),
@@ -1479,15 +1461,38 @@ test("an author links a Record using its off-page title field without crawling t
   await expect(links).not.toContainText("Private title canary");
   expect(submitted).toBeNull();
   titleUnavailable = false;
-  await links.getByLabel("Search records", { exact: true }).fill("Request");
+  await page
+    .getByRole("combobox", { name: "Search record", exact: true })
+    .fill("Request");
   await expect.poll(() => queryColumns.length).toBeGreaterThan(0);
-  await expect(links).toContainText("Records could not be loaded.");
+  await expect(page.getByText("Records could not be loaded.")).toBeVisible();
   recordsUnavailable = false;
-  await links.getByLabel("Search records", { exact: true }).fill("Request 27");
-  await expect(links.getByLabel("Record to link")).toBeVisible();
-  await expect(links.getByText("Records could not be loaded.")).toHaveCount(0);
-  await links.getByLabel("Record to link").selectOption(recordId);
-  await expect(links.getByLabel("Record to link")).toContainText("Request 27");
+  await page
+    .getByRole("combobox", { name: "Search record", exact: true })
+    .fill("Request 27");
+  await expect(
+    page.getByRole("option", { name: "Request 27", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Records could not be loaded.")).toHaveCount(0);
+
+  // Try again after a refusal brings the records back for the same search.
+  titleUnavailable = true;
+  await page
+    .getByRole("combobox", { name: "Search record", exact: true })
+    .fill("Request 2");
+  await expect(page.getByText("Records could not be loaded.")).toBeVisible();
+  await expect(page.getByRole("option")).toHaveCount(0);
+  titleUnavailable = false;
+  await page
+    .getByRole("dialog")
+    .last()
+    .getByRole("button", { name: "Try again", exact: true })
+    .click();
+  await expect(page.getByText("Records could not be loaded.")).toHaveCount(0);
+  await page.getByRole("option", { name: "Request 27", exact: true }).click();
+  await expect(
+    links.getByRole("combobox", { name: "Record", exact: true }),
+  ).toContainText("Request 27");
   expect(fieldOffsets.every((offset) => offset === 0)).toBe(true);
   expect(queryColumns.every((columns) => columns.length <= 100)).toBe(true);
   expect(
@@ -1518,4 +1523,118 @@ test("from 1280 the post Message box keeps an 8rem box while Title stays slim", 
   expect((await message.boundingBox())!.height).toBeGreaterThanOrEqual(128);
   const title = editor.getByLabel("Title", { exact: true });
   expect((await title.boundingBox())!.height).toBe(32);
+});
+
+test("Unattached files scroll 30 rows with overlap, retry a failed page, and clear on access loss", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  await installBoardApi(page, () => true);
+  const files = Array.from({ length: 30 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index + 1400).padStart(12, "0")}`,
+    purpose: "board_attachment",
+    record_id: null,
+    department_id: null,
+    board_id: boardId,
+    creator_id: userId,
+    filename: `Unattached-${String(index + 1).padStart(2, "0")}.pdf`,
+    media_type: "application/pdf",
+    expected_size: 5,
+    actual_size: 5,
+    state: "ready",
+    failure_code: null,
+    is_deleted: false,
+    created_at: "2026-09-23T00:00:00Z",
+    updated_at: "2026-09-23T00:00:00Z",
+  }));
+  const reads: string[] = [];
+  let failMore = true;
+  let refuse = false;
+  await page.route(
+    (url) => url.pathname === `/api/boards/${boardId}/files`,
+    (route) => {
+      const url = new URL(route.request().url());
+      const deleted = url.searchParams.get("deleted") === "only";
+      const limit = Number(url.searchParams.get("limit") ?? 20);
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      reads.push(`${deleted ? "archived" : "active"}:${offset}:${limit}`);
+      if (refuse)
+        return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+      if (offset > 0 && failMore) {
+        failMore = false;
+        return route.fulfill({
+          status: 503,
+          json: { detail: "Transient failure" },
+        });
+      }
+      const items = deleted ? [] : files.slice(offset, offset + limit);
+      return route.fulfill({
+        json: pageOf(items, {
+          limit,
+          offset,
+          total: deleted ? 0 : files.length,
+        }),
+      });
+    },
+  );
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  await page
+    .getByRole("button", { name: "Board settings", exact: true })
+    .click();
+  const sheet = await openedSheet(
+    page.getByRole("dialog", { name: board.name, exact: true }),
+  );
+  await sheet.getByRole("button", { name: /^Advanced/ }).click();
+  const section = sheet.getByRole("region", {
+    name: "Unattached board files",
+    exact: true,
+  });
+  await expect(section.getByRole("listitem")).toHaveCount(20);
+  expect(reads[0]).toBe("active:0:20");
+  await expect(sheet.getByText("30 files", { exact: true })).toBeVisible();
+  await expect(
+    sheet.getByRole("button", { name: "Previous files" }),
+  ).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "Next files" })).toHaveCount(
+    0,
+  );
+  const panel = section.locator("xpath=ancestor::*[@role='tabpanel'][1]");
+  await panel.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(
+    sheet.getByText("Unattached files could not be loaded.", { exact: true }),
+  ).toBeVisible();
+  await expect(section.getByRole("listitem")).toHaveCount(20);
+  await sheet.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(section.getByRole("listitem")).toHaveCount(30);
+  expect(reads).toEqual(["active:0:20", "active:15:20", "active:15:20"]);
+  await expect(sheet.getByText("End of list", { exact: true })).toBeVisible();
+  await expect(section.getByRole("listitem").nth(20)).toBeFocused();
+
+  // An own archive takes out one row, and its live event is not news.
+  const archivedFile = files[24];
+  await page.route(
+    `**/api/boards/${boardId}/files/${archivedFile.id}/archive`,
+    (route) => {
+      files.splice(24, 1);
+      return route.fulfill({ json: { ...archivedFile, is_deleted: true } });
+    },
+  );
+  await section
+    .getByRole("button", { name: `Archive ${archivedFile.filename}` })
+    .click();
+  await expect(section.getByRole("listitem")).toHaveCount(29);
+  await sendOpenViewEvent(page, "invalidate", { entity: "files" });
+  // Longer than the 300ms that live events wait before they reach the list.
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  await expect(
+    sheet.getByText("New updates available", { exact: true }),
+  ).toHaveCount(0);
+  await expect(section.getByRole("listitem")).toHaveCount(29);
+  refuse = true;
+  await sheet.getByLabel("File status").selectOption("only");
+  await expect(section).toHaveCount(0);
+  await expect(sheet).toBeHidden();
 });

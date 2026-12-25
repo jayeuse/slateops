@@ -1,19 +1,39 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
+import {
+  DEFAULT_OVERLAP,
+  PANEL_PAGE_SIZE,
+  isAccessLossStatus,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { SearchSelect } from "@/components/ui/search-select";
 import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
+  InfiniteListEnd,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { subscribeWorkspaceInvalidations } from "@/components/systems/shared/adapters/invalidation-events";
-import { invalidatesRecords } from "@/components/systems/openview/adapters/openview-queries";
+import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  invalidatesRecords,
+  readStamp,
+  recordListDenial,
+} from "@/components/systems/openview/adapters/openview-queries";
 import {
   getOpenViewDataSourceField,
   listOpenViewDataSourceFields,
@@ -24,6 +44,7 @@ import {
   type OpenViewRecord,
 } from "@/components/systems/openview/adapters/views-api";
 import type { BoardAttachmentVersions } from "../adapters/board-files-api";
+import { boardsKeys } from "../adapters/boards-queries";
 import {
   addBoardRecordLink,
   listBoardRecordLinks,
@@ -82,8 +103,84 @@ export function recordTitleForLink(
   return fallback;
 }
 
+const getLinkId = (item: BoardRecordLink) => item.id;
+const getSourceId = (source: OpenViewDataSource) => source.id;
+const getRecordId = (record: OpenViewRecord) => record.id;
+
+type RecordPickerQueryResult = {
+  items: OpenViewRecord[];
+  hasMore: boolean;
+  nextOffset: number;
+  titleField: OpenViewDataSourceField | null;
+};
+
+async function fetchLinkableRecords(
+  moduleId: string,
+  sources: readonly OpenViewDataSource[],
+  search: string,
+  offset: number,
+  signal?: AbortSignal,
+): Promise<RecordPickerQueryResult> {
+  const selectedSource = sources.find((source) => source.id === moduleId);
+  const selectedTitleFieldId = selectedSource?.titleFieldId ?? null;
+  const fields = await listOpenViewDataSourceFields(moduleId, {
+    limit: 100,
+    offset: 0,
+    signal,
+  });
+  const nextTitleField = selectedTitleFieldId
+    ? await getOpenViewDataSourceField(moduleId, selectedTitleFieldId, signal)
+    : null;
+  const queryFields = fields.items;
+  const searchable = queryFields
+    .filter((field) =>
+      ["text", "long_text", "email", "url", "select"].includes(field.type),
+    )
+    .map((field) => ({ fieldId: field.id, expectedType: field.type }));
+  const columns = queryFields
+    .slice(
+      0,
+      nextTitleField &&
+        !queryFields.some((field) => field.id === nextTitleField.id)
+        ? 99
+        : 100,
+    )
+    .map((field) => ({ fieldId: field.id, expectedType: field.type }));
+  if (
+    nextTitleField &&
+    !columns.some((column) => column.fieldId === nextTitleField.id)
+  )
+    columns.push({
+      fieldId: nextTitleField.id,
+      expectedType: nextTitleField.type,
+    });
+  const page = await queryOpenViewRecords({
+    moduleId,
+    definition: {
+      version: 1,
+      logic: "and",
+      columns,
+      filters: [],
+      sort: [],
+      deleted: "exclude",
+      search: searchable.length > 0 ? search.trim() || null : null,
+      searchFields: searchable,
+    },
+    limit: PANEL_PAGE_SIZE,
+    offset,
+  });
+  return {
+    items: page.items,
+    hasMore: page.pagination.hasMore,
+    nextOffset: page.pagination.offset + page.pagination.count,
+    titleField: nextTitleField,
+  };
+}
+
 export function ServerBoardRecordLinks(props: Props) {
   const fieldId = useId();
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
   const editable = props.access === "edit" ? props : null;
   const kind = props.target.kind;
   const boardId = props.target.boardId;
@@ -96,33 +193,25 @@ export function ServerBoardRecordLinks(props: Props) {
         : { kind, boardId, contentId },
     [kind, boardId, contentId, view],
   );
-  const [items, setItems] = useState<BoardRecordLink[]>([]);
-  const itemsRef = useRef<BoardRecordLink[] | null>(null);
-  const [listStatus, setListStatus] = useState<"loading" | "ready" | "error">(
-    "loading",
-  );
-  const [listReload, setListReload] = useState(0);
-  const [sources, setSources] = useState<OpenViewDataSource[]>([]);
-  const [sourceOffset, setSourceOffset] = useState(0);
-  const [sourceHasMore, setSourceHasMore] = useState(false);
-  const [sourceError, setSourceError] = useState(false);
-  // Each failed read keeps its request's reference (D1.6).
-  const [listReference, setListReference] = useState<string>();
-  const [sourceReference, setSourceReference] = useState<string>();
-  const [recordReference, setRecordReference] = useState<string>();
+  const targetKey = `${target.kind}:${target.boardId}:${target.contentId}:${target.kind === "post" ? target.view : ""}`;
+  // State, not a ref: a read-only pane mounts only after page 1 loads.
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  const topRef = useRef<HTMLSpanElement | null>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  const [linksDenied, setLinksDenied] = useState<ApiError | null>(null);
+  const [sourcesDenied, setSourcesDenied] = useState<ApiError | null>(null);
+  const [recordsDenied, setRecordsDenied] = useState<ApiError | null>(null);
   const [moduleId, setModuleId] = useState("");
   const [titleField, setTitleField] = useState<OpenViewDataSourceField | null>(
     null,
   );
-  const [records, setRecords] = useState<OpenViewRecord[]>([]);
-  const [recordOffset, setRecordOffset] = useState(0);
-  const [recordHasMore, setRecordHasMore] = useState(false);
-  const [recordStatus, setRecordStatus] = useState<
-    "idle" | "loading" | "ready" | "error"
-  >("idle");
   const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [recordId, setRecordId] = useState("");
-  // Which change runs, so only Link record reads "Linking…" (TASK-0061).
+  const [selectedRecordOption, setSelectedRecordOption] = useState<{
+    value: string;
+    label: string;
+  } | null>(null);
   const [pending, setPending] = useState<"add" | "remove" | null>(null);
   const [errorFailure, setError] = useErrorText();
   const error = errorFailure?.message ?? null;
@@ -134,26 +223,34 @@ export function ServerBoardRecordLinks(props: Props) {
   const busyChangeRef = useRef(busyChange);
   const boardRevision = editable?.versions.boardRevision ?? null;
   const contentRevision = editable?.versions.contentRevision ?? null;
+  const itemsRef = useRef<BoardRecordLink[] | null>(null);
+
+  useLayoutEffect(() => {
+    let scroller = root?.parentElement ?? null;
+    while (scroller) {
+      if (/(auto|scroll)/.test(window.getComputedStyle(scroller).overflowY))
+        break;
+      scroller = scroller.parentElement;
+    }
+    setScrollElement(scroller);
+  }, [root]);
+
+  useEffect(() => {
+    const trimmed = search.trim();
+    const timer = setTimeout(
+      () => setAppliedSearch(trimmed),
+      trimmed ? 200 : 0,
+    );
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    setRecordsDenied(null);
+  }, [appliedSearch, moduleId]);
 
   useEffect(() => {
     busyChangeRef.current = busyChange;
   }, [busyChange]);
-  useEffect(() => {
-    const refresh = () => setListReload((value) => value + 1);
-    return subscribeWorkspaceInvalidations((event) => {
-      if (event.type === "resync") {
-        refresh();
-        return;
-      }
-      if (!invalidatesRecords(event.entity)) return;
-      if (
-        event.moduleId === undefined ||
-        itemsRef.current === null ||
-        itemsRef.current.some((item) => item.moduleId === event.moduleId)
-      )
-        refresh();
-    }, refresh);
-  }, [target]);
   useEffect(() => {
     if (boardRevision !== null && contentRevision !== null)
       versionsRef.current = { boardRevision, contentRevision };
@@ -162,124 +259,299 @@ export function ServerBoardRecordLinks(props: Props) {
     busyChangeRef.current?.(pending !== null);
     return () => busyChangeRef.current?.(false);
   }, [pending]);
+
+  // 1) Existing linked records (server limit le=20).
+  const linksQuery = useQuery({
+    queryKey: boardsKeys.recordLinks(target),
+    queryFn: ({ signal }) => listBoardRecordLinks(target, 0, signal),
+    enabled: !suspended && linksDenied === null,
+    staleTime: 0,
+  });
+  const linksFirstPage = useMemo<InfinitePage<BoardRecordLink> | null>(() => {
+    if (!linksQuery.data) return null;
+    return {
+      items: linksQuery.data.items,
+      hasMore: linksQuery.data.hasMore,
+      nextOffset: linksQuery.data.items.length,
+    };
+  }, [linksQuery.data]);
+  const loadMoreLinks = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<BoardRecordLink>> => {
+      const page = await listBoardRecordLinks(target, offset, signal);
+      return {
+        items: page.items,
+        hasMore: page.hasMore,
+        nextOffset: offset + page.items.length,
+      };
+    },
+    [target],
+  );
+  const refreshLinks = useCallback(async () => {
+    const result = await linksQuery.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [linksQuery]);
+  const handleLinksAccessLost = useCallback(
+    (denial: ApiError) => {
+      setLinksDenied(denial);
+      recordListDenial(
+        client,
+        [
+          denial.status === 404
+            ? boardsKeys.recordLinks(target)
+            : boardsKeys.recordLinksAll,
+        ],
+        denial,
+      );
+    },
+    [client, target],
+  );
+  const linksList = useInfiniteList<BoardRecordLink>({
+    resetKey: targetKey,
+    firstPage: linksFirstPage,
+    firstPageError: linksQuery.error ?? linksDenied,
+    readAt: readStamp(linksQuery),
+    getId: getLinkId,
+    loadPage: loadMoreLinks,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More record links could not be loaded.",
+    onRefresh: refreshLinks,
+    onAccessLost: handleLinksAccessLost,
+    scrollElement,
+    enabled: !suspended,
+    onFocusItem: (_id, index) =>
+      root?.querySelectorAll<HTMLElement>("ul > li")[index]?.focus(),
+    focusTopRef: topRef,
+  });
+
+  useLayoutEffect(() => {
+    itemsRef.current = linksFirstPage ? linksList.items : null;
+  }, [linksFirstPage, linksList.items]);
+
+  const notifyLinksRef = useRef(linksList.notifyUpdate);
+  useLayoutEffect(() => {
+    notifyLinksRef.current = linksList.notifyUpdate;
+  });
   useEffect(() => {
-    let active = true;
-    itemsRef.current = null;
-    setListStatus("loading");
-    void listBoardRecordLinks(target).then(
-      (page) => {
-        if (!active) return;
-        itemsRef.current = page.items;
-        setItems(page.items);
-        setListStatus("ready");
+    const ownerEntity =
+      kind === "card"
+        ? "board_cards"
+        : kind === "post"
+          ? "board_posts"
+          : "board_events";
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (event.type === "resync") {
+          void notifyLinksRef.current({ ownable: false });
+          return;
+        }
+        if (
+          event.boardId === boardId &&
+          (event.entity === "boards" || event.entity === ownerEntity)
+        ) {
+          void notifyLinksRef.current({ ownable: true });
+          return;
+        }
+        if (!invalidatesRecords(event.entity)) return;
+        if (
+          event.moduleId === undefined ||
+          itemsRef.current === null ||
+          itemsRef.current.some((item) => item.moduleId === event.moduleId)
+        )
+          void notifyLinksRef.current({ ownable: false });
       },
-      (failure: unknown) => {
-        if (!active) return;
-        itemsRef.current = [];
-        setItems([]);
-        setListStatus("error");
-        setListReference(apiErrorReference(failure));
+      () => {
+        if (!subscribing) void notifyLinksRef.current({ ownable: false });
       },
     );
-    return () => {
-      active = false;
-    };
-  }, [target, listReload]);
-  useEffect(() => {
-    if (props.access !== "edit") return;
-    let active = true;
-    void listOpenViewDataSources({ limit: 25, offset: sourceOffset }).then(
-      (page) => {
-        if (!active) return;
-        setSources(page.items);
-        setSourceHasMore(page.pagination.hasMore);
-        setSourceError(false);
-      },
-      (failure: unknown) => {
-        if (!active) return;
-        setSourceError(true);
-        setSourceReference(apiErrorReference(failure));
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [props.access, sourceOffset]);
-  useEffect(() => {
-    if (props.access !== "edit" || !moduleId) return;
-    let active = true;
-    const controller = new AbortController();
-    setRecordStatus("loading");
-    void (async () => {
-      const selectedSource = sources.find((source) => source.id === moduleId);
-      const selectedTitleFieldId = selectedSource?.titleFieldId ?? null;
-      const fields = await listOpenViewDataSourceFields(moduleId, {
-        limit: 100,
-        offset: 0,
-      });
-      const nextTitleField = selectedTitleFieldId
-        ? await getOpenViewDataSourceField(
-            moduleId,
-            selectedTitleFieldId,
-            controller.signal,
-          )
-        : null;
-      if (!active) return;
-      const queryFields = fields.items;
-      const searchable = queryFields
-        .filter((field) =>
-          ["text", "long_text", "email", "url", "select"].includes(field.type),
-        )
-        .map((field) => ({ fieldId: field.id, expectedType: field.type }));
-      const columns = queryFields
-        .slice(
-          0,
-          nextTitleField &&
-            !queryFields.some((field) => field.id === nextTitleField.id)
-            ? 99
-            : 100,
-        )
-        .map((field) => ({ fieldId: field.id, expectedType: field.type }));
-      if (
-        nextTitleField &&
-        !columns.some((column) => column.fieldId === nextTitleField.id)
-      )
-        columns.push({
-          fieldId: nextTitleField.id,
-          expectedType: nextTitleField.type,
-        });
-      const page = await queryOpenViewRecords({
-        moduleId,
-        definition: {
-          version: 1,
-          logic: "and",
-          columns,
-          filters: [],
-          sort: [],
-          deleted: "exclude",
-          search: searchable.length > 0 ? search.trim() || null : null,
-          searchFields: searchable,
-        },
-        limit: 25,
-        offset: recordOffset,
-      });
-      if (!active) return;
-      setTitleField(nextTitleField);
-      setRecords(page.items);
-      setRecordHasMore(page.pagination.hasMore);
-      setRecordStatus("ready");
-    })().catch((failure: unknown) => {
-      if (!active) return;
-      setTitleField(null);
-      setRecords([]);
-      setRecordStatus("error");
-      setRecordReference(apiErrorReference(failure));
+    queueMicrotask(() => {
+      subscribing = false;
     });
-    return () => {
-      active = false;
-      controller.abort();
+    return unsubscribe;
+  }, [boardId, kind]);
+
+  // 2) Linkable modules picker.
+  const sourcesQuery = useQuery({
+    queryKey: boardsKeys.recordLinkSources,
+    queryFn: () =>
+      listOpenViewDataSources({ limit: PANEL_PAGE_SIZE, offset: 0 }),
+    enabled: props.access === "edit" && !suspended && sourcesDenied === null,
+    staleTime: 0,
+  });
+  const sourcesFirstPage =
+    useMemo<InfinitePage<OpenViewDataSource> | null>(() => {
+      if (!sourcesQuery.data) return null;
+      const p = sourcesQuery.data.pagination;
+      return {
+        items: sourcesQuery.data.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    }, [sourcesQuery.data]);
+  const loadMoreSources = useCallback(
+    async ({
+      offset,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<OpenViewDataSource>> => {
+      const page = await listOpenViewDataSources({
+        limit: PANEL_PAGE_SIZE,
+        offset,
+      });
+      const p = page.pagination;
+      return {
+        items: page.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [],
+  );
+  const refreshSources = useCallback(async () => {
+    const result = await sourcesQuery.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [sourcesQuery]);
+  const handleSourcesAccessLost = useCallback(
+    (denial: ApiError) => {
+      setSourcesDenied(denial);
+      recordListDenial(client, [boardsKeys.recordLinkSources], denial);
+    },
+    [client],
+  );
+  const sourcesList = useInfiniteList<OpenViewDataSource>({
+    resetKey: `sources:${props.access}`,
+    firstPage: sourcesFirstPage,
+    firstPageError: sourcesQuery.error ?? sourcesDenied,
+    readAt: readStamp(sourcesQuery),
+    getId: getSourceId,
+    loadPage: loadMoreSources,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "Modules could not be loaded.",
+    onRefresh: refreshSources,
+    onAccessLost: handleSourcesAccessLost,
+    enabled: props.access === "edit" && !suspended,
+  });
+
+  // 3) Linkable records picker for the selected module.
+  const sources = sourcesList.items;
+  const recordsQuery = useQuery({
+    queryKey: boardsKeys.recordLinkRecords(moduleId, appliedSearch),
+    queryFn: ({ signal }) =>
+      fetchLinkableRecords(moduleId, sources, appliedSearch, 0, signal),
+    enabled:
+      props.access === "edit" &&
+      Boolean(moduleId) &&
+      !suspended &&
+      recordsDenied === null,
+    staleTime: 0,
+  });
+  useEffect(() => {
+    setTitleField(recordsQuery.data?.titleField ?? null);
+  }, [recordsQuery.data?.titleField]);
+  const recordsFirstPage = useMemo<InfinitePage<OpenViewRecord> | null>(() => {
+    if (!recordsQuery.data) return null;
+    return {
+      items: recordsQuery.data.items,
+      hasMore: recordsQuery.data.hasMore,
+      nextOffset: recordsQuery.data.nextOffset,
     };
-  }, [props.access, moduleId, recordOffset, search, sources]);
+  }, [recordsQuery.data]);
+  const loadMoreRecords = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<OpenViewRecord>> => {
+      const next = await fetchLinkableRecords(
+        moduleId,
+        sources,
+        appliedSearch,
+        offset,
+        signal,
+      );
+      return {
+        items: next.items,
+        hasMore: next.hasMore,
+        nextOffset: next.nextOffset,
+      };
+    },
+    [appliedSearch, moduleId, sources],
+  );
+  const refreshRecords = useCallback(async () => {
+    const result = await recordsQuery.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [recordsQuery]);
+  const handleRecordsAccessLost = useCallback(
+    (denial: ApiError) => {
+      setRecordsDenied(denial);
+      setTitleField(null);
+      recordListDenial(
+        client,
+        [
+          denial.status === 404
+            ? boardsKeys.recordLinkRecordsModule(moduleId)
+            : boardsKeys.recordLinkRecordsAll,
+        ],
+        denial,
+      );
+    },
+    [client, moduleId],
+  );
+  const recordsList = useInfiniteList<OpenViewRecord>({
+    resetKey: JSON.stringify([moduleId, appliedSearch]),
+    firstPage: recordsFirstPage,
+    firstPageError: recordsQuery.error,
+    readAt: readStamp(recordsQuery),
+    getId: getRecordId,
+    loadPage: loadMoreRecords,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "Records could not be loaded.",
+    onRefresh: refreshRecords,
+    onAccessLost: handleRecordsAccessLost,
+    enabled: props.access === "edit" && Boolean(moduleId) && !suspended,
+  });
+
+  const activeLinksError =
+    linksDenied ?? linksList.accessLost ?? linksQuery.error;
+  const linksRefused =
+    linksDenied !== null ||
+    linksList.accessLost !== null ||
+    (activeLinksError instanceof ApiError &&
+      isAccessLossStatus(activeLinksError.status));
+  const items = linksRefused ? [] : linksList.items;
+
+  const activeSourcesError =
+    sourcesDenied ?? sourcesList.accessLost ?? sourcesQuery.error;
+  const sourcesRefused =
+    sourcesDenied !== null ||
+    sourcesList.accessLost !== null ||
+    (activeSourcesError instanceof ApiError &&
+      isAccessLossStatus(activeSourcesError.status));
+
+  const activeRecordsError =
+    recordsDenied ?? recordsList.accessLost ?? recordsQuery.error;
+  const recordsRefused =
+    recordsDenied !== null ||
+    recordsList.accessLost !== null ||
+    (activeRecordsError instanceof ApiError &&
+      isAccessLossStatus(activeRecordsError.status));
+  const records = recordsRefused ? [] : recordsList.items;
 
   async function mutate(action: "add" | "remove", linkId?: string) {
     if (!editable || editable.locked || pending !== null) return;
@@ -287,35 +559,63 @@ export function ServerBoardRecordLinks(props: Props) {
     setPending(action);
     setError(null);
     setNotice(null);
+    const endOwn = linksList.beginOwnChange();
     try {
       const versions = versionsRef.current ?? editable.versions;
-      if (action === "add")
+      if (action === "add") {
         await addBoardRecordLink(editable.target, recordId, versions);
-      else if (linkId)
+        setRecordId("");
+        setSelectedRecordOption(null);
+        await linksList.refresh({ own: true });
+      } else if (linkId) {
         await removeBoardRecordLink(editable.target, linkId, versions);
+        linksList.removeItem(linkId, targetKey);
+      }
       versionsRef.current = await editable.refreshVersions();
-      setRecordId("");
-      setListReload((value) => value + 1);
       setNotice(action === "add" ? "Record linked." : "Record link removed.");
     } catch (operationError) {
       setError(errorText(operationError), operationError);
     } finally {
+      endOwn();
       setPending(null);
     }
   }
 
   const selectedRecord = records.find((record) => record.id === recordId);
   const paneSection = props.access === "read" && props.hideWhenEmpty === true;
+  const initialLinksLoading =
+    !linksRefused && !linksFirstPage && linksQuery.isPending;
+  const initialLinksError =
+    linksRefused || (!linksFirstPage && linksQuery.isError);
   if (
     paneSection &&
-    (listStatus === "loading" || (listStatus === "ready" && items.length === 0))
+    (initialLinksLoading ||
+      (!initialLinksError && linksFirstPage !== null && items.length === 0))
   )
     return null;
+
+  const sourcesErrorMessage =
+    sourcesRefused ||
+    (!sourcesFirstPage && sourcesQuery.isError) ||
+    sourcesList.error
+      ? "Modules could not be loaded."
+      : undefined;
+  const recordsErrorMessage =
+    recordsRefused ||
+    (!recordsFirstPage && recordsQuery.isError) ||
+    recordsList.error
+      ? "Records could not be loaded."
+      : undefined;
+
   return (
     <section
+      ref={setRoot}
       aria-label={paneSection ? "Linked records" : "Record links"}
       className="space-y-3"
     >
+      <span ref={topRef} tabIndex={-1} className="sr-only outline-none">
+        {paneSection ? "Linked records" : "Record links"}
+      </span>
       {paneSection ? (
         <h3 data-slot="section-title" className="text-sm font-medium">
           Linked records
@@ -323,175 +623,187 @@ export function ServerBoardRecordLinks(props: Props) {
       ) : (
         <h4 className="text-sm font-semibold">Record links</h4>
       )}
-      {listStatus === "loading" && <p role="status">Loading linked records…</p>}
-      {listStatus === "error" && (
+      {initialLinksLoading && <p role="status">Loading linked records…</p>}
+      {initialLinksError && (
         <ReadError
           message="Record links could not be loaded."
-          reference={listReference}
-          onRetry={() => setListReload((value) => value + 1)}
+          reference={apiErrorReference(activeLinksError)}
+          onRetry={() => {
+            setLinksDenied(null);
+            void linksQuery.refetch({ cancelRefetch: false });
+          }}
         />
       )}
-      {listStatus === "ready" &&
+      {!linksRefused && !initialLinksError && linksList.hasUpdates ? (
+        <InfiniteListUpdates onRefresh={() => void linksList.refresh()} />
+      ) : null}
+      {!initialLinksLoading &&
+        !initialLinksError &&
+        linksFirstPage !== null &&
         (items.length === 0 ? (
           <p className="text-muted-foreground text-sm">No linked records.</p>
         ) : (
-          <ul className="space-y-2">
-            {items.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-2 text-sm"
-              >
-                {item.available && item.url ? (
-                  <a
-                    href={item.url}
-                    className="text-primary underline underline-offset-2"
-                  >
-                    {item.label}
-                  </a>
-                ) : (
-                  <span>{item.label} · Record unavailable</span>
-                )}
-                {editable && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={pending !== null || editable.locked}
-                    onClick={() => void mutate("remove", item.id)}
-                    aria-label={`Remove ${item.label} record link`}
-                  >
-                    Remove
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="space-y-2">
+              {items.map((item) => (
+                <li
+                  key={item.id}
+                  tabIndex={-1}
+                  className="focus-visible:ring-ring flex flex-wrap items-center justify-between gap-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                >
+                  {item.available && item.url ? (
+                    <a
+                      href={item.url}
+                      className="text-primary underline underline-offset-2"
+                    >
+                      {item.label}
+                    </a>
+                  ) : (
+                    <span>{item.label} · Record unavailable</span>
+                  )}
+                  {editable && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending !== null || editable.locked}
+                      onClick={() => void mutate("remove", item.id)}
+                      aria-label={`Remove ${item.label} record link`}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <InfiniteListEnd
+              hasMore={linksList.hasMore}
+              loadingMore={linksList.loadingMore}
+              error={linksList.error}
+              loadedPages={linksList.loadedPages}
+              itemCount={items.length}
+              stalled={linksList.stalled}
+              hasUpdates={linksList.hasUpdates}
+              sentinelRef={linksList.sentinelRef}
+              loadMoreButtonRef={linksList.loadMoreButtonRef}
+              containerRef={linksList.endContainerRef}
+              statusRef={linksList.statusRef}
+              endRef={linksList.endRef}
+              retryTargetRef={linksList.retryTargetRef}
+              onLoadMore={() => void linksList.loadMore()}
+              onRetry={() => void linksList.retry()}
+              onRefresh={() => void linksList.refresh()}
+              className="px-0"
+            />
+          </>
         ))}
       {editable && !editable.locked && items.length < 20 && (
         <div className="space-y-3 rounded-lg border p-3">
           <p className="text-sm font-medium">Link an existing record</p>
           {/* "Module", the word the rest of the product uses (C5). */}
-          <Field>
-            <FieldLabel htmlFor={`${fieldId}-module`}>Module</FieldLabel>
-            <NativeSelect
-              id={`${fieldId}-module`}
-              aria-label="Record module"
-              className="w-full"
-              value={moduleId}
-              onChange={(event) => {
-                setModuleId(event.currentTarget.value);
-                setRecordId("");
-                setRecordOffset(0);
-                setTitleField(null);
-              }}
-            >
-              <NativeSelectOption value="">Choose a module</NativeSelectOption>
-              {sources.map((source) => (
-                <NativeSelectOption key={source.id} value={source.id}>
-                  {source.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
-          {sourceError && (
-            <Alert variant="destructive" reference={sourceReference}>
-              Modules could not be loaded.
-            </Alert>
-          )}
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={sourceOffset === 0}
-              onClick={() => setSourceOffset(Math.max(0, sourceOffset - 25))}
-            >
-              Previous modules
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!sourceHasMore}
-              onClick={() => setSourceOffset(sourceOffset + 25)}
-            >
-              Next modules
-            </Button>
-          </div>
+          <SearchSelect
+            id={`${fieldId}-module`}
+            label="Module"
+            popupClassName="slim-ui"
+            value={moduleId}
+            placeholder="Choose a module"
+            emptyMessage="No modules available."
+            options={(sourcesRefused ? [] : sources).map((source) => ({
+              value: source.id,
+              label: source.name,
+            }))}
+            loading={
+              !sourcesRefused && !sourcesFirstPage && sourcesQuery.isPending
+            }
+            loadingMore={sourcesList.loadingMore}
+            error={sourcesErrorMessage}
+            reference={
+              sourcesRefused || (!sourcesFirstPage && sourcesQuery.isError)
+                ? apiErrorReference(activeSourcesError)
+                : (sourcesList.error?.reference ?? undefined)
+            }
+            onRetry={() => {
+              if (
+                sourcesRefused ||
+                (!sourcesFirstPage && sourcesQuery.isError)
+              ) {
+                setSourcesDenied(null);
+                void sourcesQuery.refetch({ cancelRefetch: false });
+              } else {
+                void sourcesList.retry();
+              }
+            }}
+            hasMore={sourcesRefused ? false : sourcesList.hasMore}
+            onLoadMore={() => void sourcesList.loadMore()}
+            onValueChange={(nextId) => {
+              setModuleId(nextId);
+              setRecordId("");
+              setSelectedRecordOption(null);
+              setSearch("");
+              setAppliedSearch("");
+              setRecordsDenied(null);
+              setTitleField(null);
+            }}
+          />
           {moduleId && (
-            <>
-              <label className="block space-y-1 text-sm">
-                <span>Search records</span>
-                <Input
-                  className="bg-background text-foreground rounded-lg"
-                  maxLength={240}
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.currentTarget.value);
-                    setRecordOffset(0);
-                    setRecordId("");
-                  }}
-                />
-              </label>
-              {recordStatus === "loading" && (
-                <p role="status">Loading records…</p>
-              )}
-              {recordStatus === "error" && (
-                <Alert variant="destructive" reference={recordReference}>
-                  Records could not be loaded.
-                </Alert>
-              )}
-              {recordStatus === "ready" && (
-                <>
-                  <Field>
-                    <FieldLabel htmlFor={`${fieldId}-record`}>
-                      Record
-                    </FieldLabel>
-                    <NativeSelect
-                      id={`${fieldId}-record`}
-                      aria-label="Record to link"
-                      className="w-full"
-                      value={recordId}
-                      onChange={(event) => {
-                        const id = event.currentTarget.value;
-                        setRecordId(id);
-                      }}
-                    >
-                      <NativeSelectOption value="">
-                        Choose a record
-                      </NativeSelectOption>
-                      {records.map((record) => (
-                        <NativeSelectOption key={record.id} value={record.id}>
-                          {recordTitleForLink(record, titleField)}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                  </Field>
-                  {records.length === 0 && (
-                    <p className="text-muted-foreground text-sm">
-                      No records match on this page.
-                    </p>
-                  )}
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={recordOffset === 0}
-                      onClick={() =>
-                        setRecordOffset(Math.max(0, recordOffset - 25))
+            <SearchSelect
+              id={`${fieldId}-record`}
+              label="Record"
+              popupClassName="slim-ui"
+              value={recordId}
+              placeholder="Choose a record"
+              searchPlaceholder="Search records"
+              emptyMessage="No records match."
+              options={records.map((record) => ({
+                value: record.id,
+                label: recordTitleForLink(record, titleField),
+              }))}
+              selectedOption={selectedRecordOption ?? undefined}
+              search={search}
+              onSearchChange={(value) => {
+                setSearch(value.slice(0, 240));
+                setRecordId("");
+                setSelectedRecordOption(null);
+              }}
+              loading={
+                !recordsRefused && !recordsFirstPage && recordsQuery.isPending
+              }
+              loadingMore={recordsList.loadingMore}
+              error={recordsErrorMessage}
+              reference={
+                recordsRefused || (!recordsFirstPage && recordsQuery.isError)
+                  ? apiErrorReference(activeRecordsError)
+                  : (recordsList.error?.reference ?? undefined)
+              }
+              onRetry={() => {
+                if (
+                  recordsRefused ||
+                  (!recordsFirstPage && recordsQuery.isError)
+                ) {
+                  // The refusal stays shown until the new read succeeds.
+                  void recordsQuery
+                    .refetch({ cancelRefetch: false })
+                    .then((result) => {
+                      if (!result.isError) setRecordsDenied(null);
+                    });
+                } else {
+                  void recordsList.retry();
+                }
+              }}
+              hasMore={recordsRefused ? false : recordsList.hasMore}
+              onLoadMore={() => void recordsList.loadMore()}
+              onValueChange={(nextId) => {
+                setRecordId(nextId);
+                const found = records.find((record) => record.id === nextId);
+                setSelectedRecordOption(
+                  found
+                    ? {
+                        value: found.id,
+                        label: recordTitleForLink(found, titleField),
                       }
-                    >
-                      Previous records
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!recordHasMore}
-                      onClick={() => setRecordOffset(recordOffset + 25)}
-                    >
-                      Next records
-                    </Button>
-                  </div>
-                </>
-              )}
-            </>
+                    : null,
+                );
+              }}
+            />
           )}
           {/* A plain box: in the space-y stack, the reason's text after the
               button must not give the button a bottom margin. */}
