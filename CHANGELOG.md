@@ -121,6 +121,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- Record tables in OpenView fill the whole width of the page again. (#239)
 - "Schedule a copy" in OpenComms opens with the text of the message again. (#207)
 - On a tablet or a small window, a module's title no longer covers the view menu beside it. (#204)
 - The header of the records table and of the Access tables stays on top of the rows while you scroll. (#196)
