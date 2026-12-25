@@ -515,6 +515,8 @@
   h1,
   [data-slot="page-title"] {
     font-family: var(--font-display);
+    /* Anchors the Whiteboard marker line, which takes no space. */
+    position: relative;
   }
 }
 
@@ -1103,7 +1105,8 @@ html[data-density="spacious"]
    strongest argument, so each rule beats the ID-scoped 44px floor in the page
    and the layered utilities in a portal. Sizes apply to every look from
    1280px; below 1280px nothing here applies and the floor stays. The
-   well-and-rule skin is Slate only (no data-theme on <html>). */
+   well-and-rule field skin is Slate only (no data-theme on <html>); quiet
+   outline buttons apply to every look. */
 @media (min-width: 1280px) {
   /* SearchSelect options are slim rows too, so a list of 400 timezones
      opens below its field (PD55). */
@@ -1609,11 +1612,10 @@ html[data-density="spacious"]
   [data-slot="native-select-wrapper"]:has(select:disabled) {
   opacity: 1;
 }
-/* Quiet buttons: an outline button is a sunken fill with no edge in Slate;
-   the other looks keep their outline skins. Hover lays the ink tint over
-   this fill (over-tint-hover on the Button), so it darkens a step. */
-:root:not([data-theme])
-  .slim-ui
+/* Quiet buttons: an outline button is a sunken fill with no edge in every
+   look. Hover lays the ink tint over this fill (over-tint-hover on the
+   Button), so it darkens a step. */
+.slim-ui
   :is(
     [data-slot="button"],
     [data-slot="tooltip-trigger"]
@@ -1623,7 +1625,7 @@ html[data-density="spacious"]
 }
 /* In dark the sunken fill is darker than the ground, so a quiet button would
    read as a hole; it takes the hover surface instead. */
-:root:not([data-theme]).dark
+.dark
   .slim-ui
   :is(
     [data-slot="button"],

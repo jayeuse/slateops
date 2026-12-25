@@ -185,7 +185,7 @@ test("each organization look keeps the same words and structure", async ({
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
 });
 
-test("the board Kanban keeps its words and structure across looks, framed as the canvas, at the person's text size", async ({
+test("the board Kanban keeps its words and structure across looks at the person's text size", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -225,7 +225,7 @@ test("the board Kanban keeps its words and structure across looks, framed as the
       }),
     ).toBeVisible();
     return surface.evaluate((node) => {
-      // A canvas frame beside it, to compare the look's frame.
+      // A canvas frame beside it, to compare its text size.
       const canvas = document.createElement("div");
       canvas.dataset.skin = "canvas-frame";
       canvas.style.position = "relative";
@@ -234,7 +234,6 @@ test("the board Kanban keeps its words and structure across looks, framed as the
         getComputedStyle(element, "::after").boxShadow;
       const result = {
         frame: frame(node),
-        canvasFrame: frame(canvas),
         textSize: getComputedStyle(node).fontSize,
         pageTextSize: getComputedStyle(document.body).fontSize,
         canvasTextSize: getComputedStyle(canvas).fontSize,
@@ -255,8 +254,7 @@ test("the board Kanban keeps its words and structure across looks, framed as the
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", look.id);
     const current = await looks();
-    expect(current.frame, look.id).not.toBe("none");
-    expect(current.frame, look.id).toBe(current.canvasFrame);
+    expect(current.frame, look.id).toBe("none");
     expect(current.textSize, look.id).toBe(current.pageTextSize);
     expect({ elements: current.elements, text: current.text }, look.id).toEqual(
       { elements: slate.elements, text: slate.text },
