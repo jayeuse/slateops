@@ -4,6 +4,7 @@ import nextTs from "eslint-config-next/typescript";
 import playwright from "eslint-plugin-playwright";
 import controlHeight from "./eslint-rules/control-height.mts";
 import fieldPartsInRoot from "./eslint-rules/field-parts-in-root.mts";
+import noPageButtons from "./eslint-rules/no-page-buttons.mts";
 import readErrorOwner from "./eslint-rules/read-error-owner.mts";
 import spacingScale from "./eslint-rules/spacing-scale.mts";
 
@@ -12,6 +13,7 @@ const slateops = {
   rules: {
     "control-height": controlHeight,
     "field-parts-in-root": fieldPartsInRoot,
+    "no-page-buttons": noPageButtons,
     "read-error-owner": readErrorOwner,
     "spacing-scale": spacingScale,
   },
@@ -155,6 +157,11 @@ const eslintConfig = defineConfig([
         },
       ],
     },
+  },
+  {
+    // Lists load more rows on scroll (DESIGN.md, Infinite lists).
+    files: ["src/**/*.{ts,tsx}"],
+    rules: { "slateops/no-page-buttons": "error" },
   },
   {
     // Test-quality guards from item 10 of docs/plans/test-suite-tier-2-5.md.
