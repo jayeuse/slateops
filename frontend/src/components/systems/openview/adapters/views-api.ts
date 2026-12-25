@@ -78,10 +78,11 @@ export async function listOpenViewDataSources(
 
 export async function listOpenViewDataSourceFields(
   moduleId: string,
-  options: { limit?: number; offset?: number } = {},
+  options: { limit?: number; offset?: number; signal?: AbortSignal } = {},
 ): Promise<OpenViewPage<OpenViewDataSourceField>> {
   const validModuleId = uuidSchema.parse(moduleId);
-  const page = pageQuery(options);
+  const { signal, ...rawPage } = options;
+  const page = pageQuery(rawPage);
   const result = await openViewReadFetch(
     `/views/data-sources/${encodeURIComponent(validModuleId)}/fields?${queryString(page)}`,
     listSchema(fieldSchema).superRefine((fields, context) => {
@@ -92,6 +93,7 @@ export async function listOpenViewDataSourceFields(
         });
       }
     }),
+    { signal },
   );
   return result;
 }

@@ -920,6 +920,14 @@ test("a board event change refreshes My cards · Due", async ({ page }) => {
   await installOpenViewEventSource(page);
   const api = await installMyCalendarApi(page);
   await page.goto(myCalendarHref());
+  // The cards show when the first read has ended: an update during that read
+  // joins it and sends no second one.
+  await expect(
+    page.getByRole("button", {
+      name: "Due: Update the Q4 price list, Sales, Fri, Nov 20, due",
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect.poll(() => api.dueReads.length).toBeGreaterThan(0);
   await expectOpenEventStream(page);
   const before = api.dueReads.length;

@@ -1031,16 +1031,19 @@ export async function installSheetActionsApi(
     (route) => {
       const url = new URL(route.request().url());
       state.historyReads.push(url.search);
-      const items = options.history ?? [];
+      const all = options.history ?? [];
+      const limit = Number(url.searchParams.get("limit") ?? 25);
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      const items = all.slice(offset, offset + limit);
       return route.fulfill({
         json: {
           items,
           pagination: {
-            limit: Number(url.searchParams.get("limit") ?? 25),
-            offset: Number(url.searchParams.get("offset") ?? 0),
+            limit,
+            offset,
             count: items.length,
-            total: items.length,
-            has_more: false,
+            total: all.length,
+            has_more: offset + items.length < all.length,
             total_is_capped: false,
           },
         },

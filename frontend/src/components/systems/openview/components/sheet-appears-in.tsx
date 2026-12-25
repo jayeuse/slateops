@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -24,20 +25,25 @@ import {
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
+import {
+  InfiniteListEnd,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { useErrorText } from "@/lib/use-error-text";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { personCardOptions } from "@/components/profile/adapters/profile-queries";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
+import { DEFAULT_OVERLAP, type InfinitePage } from "@/lib/infinite-list-state";
 
 import { useOpenViewAccessDenied } from "../adapters/openview-access";
 import {
   authMeOptions,
-  extendsRead,
   readStamp,
+  recordListDenial,
 } from "../adapters/openview-queries";
 import {
   worksheetDetailOptions,
@@ -55,6 +61,8 @@ import {
   type GridFormat,
   type SheetColumnType,
 } from "../domain/sheet-grid";
+import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 import { sheetHref } from "./sheet-display";
 
 // The record panel's Appears in (docs/specs/sheets.md N5, V7; Screens 6;
@@ -245,7 +253,7 @@ function Entry({
     .join(" · ");
   const Chevron = open ? ChevronUp : ChevronDown;
   return (
-    <li>
+    <li data-appearance-id={`${appearance.rowId}:${appearance.columnKey}`}>
       <button
         type="button"
         aria-expanded={open}
@@ -308,17 +316,16 @@ function AppearsSkeleton() {
   );
 }
 
-type MorePages = {
-  /** The first-page read these pages follow (`readStamp`). */
-  readAt: number;
-  items: SheetAppearance[];
-  hasMore: boolean;
-  nextOffset: number;
-};
+const getAppearanceId = (item: SheetAppearance) =>
+  `${item.rowId}:${item.columnKey}`;
 
 export default function RecordAppearsIn({ recordId }: { recordId: string }) {
   const id = useId();
-  const list = useRef<HTMLUListElement | null>(null);
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [rootNode, setRootNode] = useState<HTMLElement | null>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
   const denied = useOpenViewAccessDenied();
   const region = useWorkspaceDisplayRegion();
   const format = useMemo<GridFormat>(
@@ -330,98 +337,184 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
     [region?.locale, region?.timezone, region?.currency],
   );
   const identity = useQuery(authMeOptions());
-  const first = useQuery(recordAppearancesOptions(recordId));
-  // Later pages belong to the read of the first page that they follow.
-  const [more, setMore] = useState<MorePages | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useErrorText();
-  // The entry to focus once it renders: the first new one after Show more;
-  // the first one after Retry, once a newer read than `after` has arrived.
-  const [focusAt, setFocusAt] = useState<{
-    index: number;
-    after?: number;
-  } | null>(null);
-  const reading = useRef<AbortController | null>(null);
-  const extra = more && extendsRead(more.readAt, first) ? more : null;
-  const items = first.data
-    ? [...first.data.items, ...(extra?.items ?? [])]
-    : [];
-  const hasMore = extra ? extra.hasMore : (first.data?.hasMore ?? false);
-  const nextOffset = extra?.nextOffset ?? first.data?.nextOffset ?? 0;
-  const readAt = readStamp(first);
-
-  // A new read of the first page, or leaving, drops a page still on its way.
-  useEffect(() => () => reading.current?.abort(), [readAt]);
-
-  // A layout effect, in the commit that removes the button that held focus:
-  // the record dialog's focus manager finds focus on the body after that
-  // commit and takes it to the dialog on the next frame, which a passive
-  // effect may run after (the Access editors' fix, a1258f2e).
+  const first = useQuery({
+    ...recordAppearancesOptions(recordId),
+    enabled: !suspended,
+  });
   useLayoutEffect(() => {
-    if (focusAt === null) return;
-    if (focusAt.after !== undefined && readAt === focusAt.after) return;
-    const entry = list.current?.querySelectorAll<HTMLButtonElement>(
-      ":scope > li > button",
-    )[focusAt.index];
-    if (!entry) return;
-    entry.focus();
-    setFocusAt(null);
-  }, [focusAt, readAt, items.length]);
-
-  const loadMore = async () => {
-    if (reading.current) return;
-    const controller = new AbortController();
-    reading.current = controller;
-    const at = readAt;
-    const shown = items.length;
-    setLoadingMore(true);
-    setMoreError(null);
-    try {
-      const page = await listRecordAppearances(
-        recordId,
-        nextOffset,
-        controller.signal,
-      );
-      if (controller.signal.aborted) return;
-      setMore((current) => ({
-        readAt: at,
-        items: [
-          ...(current && current.readAt === at ? current.items : []),
-          ...page.items,
-        ],
+    let node: HTMLElement | null = rootNode?.parentElement ?? null;
+    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
+      node = node.parentElement;
+    setScrollElement(node);
+  }, [rootNode]);
+  const firstPage = useMemo<InfinitePage<SheetAppearance> | null>(() => {
+    if (!first.data) return null;
+    return {
+      items: first.data.items,
+      hasMore: first.data.hasMore,
+      nextOffset: first.data.nextOffset,
+      total: first.data.total,
+    };
+  }, [first.data]);
+  const readAt = readStamp(first);
+  const queryKey = useMemo(() => worksheetKeys.appears(recordId), [recordId]);
+  const loadPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<SheetAppearance>> => {
+      const page = await listRecordAppearances(recordId, offset, signal);
+      return {
+        items: page.items,
         hasMore: page.hasMore,
         nextOffset: page.nextOffset,
-      }));
-      if (page.items.length > 0) setFocusAt({ index: shown });
-    } catch (caught) {
-      if (!controller.signal.aborted)
-        setMoreError("More rows could not be loaded. Try again.", caught);
-    } finally {
-      if (reading.current === controller) reading.current = null;
-      setLoadingMore(false);
-    }
+        total: page.total,
+      };
+    },
+    [recordId],
+  );
+  const refreshFirstPage = useCallback(async () => {
+    // Let another listener on the same event start its query read first.
+    await Promise.resolve();
+    const result = await first.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [first]);
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      recordListDenial(client, [queryKey], error);
+    },
+    [client, queryKey],
+  );
+  const focusAppearance = useCallback(
+    (itemId: string) => {
+      const row = [
+        ...(rootNode?.querySelectorAll<HTMLElement>("li[data-appearance-id]") ??
+          []),
+      ].find((item) => item.dataset.appearanceId === itemId);
+      row?.querySelector<HTMLButtonElement>(":scope > button")?.focus();
+    },
+    [rootNode],
+  );
+  const [focusFirst, setFocusFirst] = useState<{ after: number } | null>(null);
+  const endFocusRef = useRef(false);
+  const prevIdsRef = useRef<Set<string>>(new Set());
+  const handleFocusItem = useCallback(
+    (itemId: string) => focusAppearance(itemId),
+    [focusAppearance],
+  );
+  const list = useInfiniteList<SheetAppearance>({
+    resetKey: recordId,
+    firstPage,
+    firstPageError: first.error,
+    readAt,
+    getId: getAppearanceId,
+    loadPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More rows could not be loaded.",
+    onRefresh: refreshFirstPage,
+    onAccessLost: handleAccessLost,
+    scrollElement,
+    enabled: !suspended,
+    onFocusItem: handleFocusItem,
+    focusTopRef: headingRef,
+  });
+  const items = list.items;
+  // A new read of the first page shows the focus after Retry on its first row.
+  useLayoutEffect(() => {
+    if (focusFirst === null) return;
+    if (readAt === focusFirst.after || items.length === 0) return;
+    setFocusFirst(null);
+    focusAppearance(getAppearanceId(items[0]!));
+  }, [focusFirst, focusAppearance, items, readAt]);
+  // Move focus in the commit that brings the new rows, before the record
+  // dialog's focus manager can catch focus on the page body.
+  useLayoutEffect(() => {
+    const ids = list.items.map(getAppearanceId);
+    const previous = prevIdsRef.current;
+    prevIdsRef.current = new Set(ids);
+    if (!endFocusRef.current) return;
+    endFocusRef.current = false;
+    const newId = ids.find((itemId) => !previous.has(itemId));
+    if (newId) focusAppearance(newId);
+  }, [focusAppearance, list.items]);
+  useEffect(() => {
+    if (list.stalled || list.error) endFocusRef.current = false;
+  }, [list.error, list.stalled]);
+  const loadMoreFromEnd = () => {
+    endFocusRef.current = Boolean(
+      document.activeElement &&
+      list.endContainerRef.current?.contains(document.activeElement),
+    );
+    void list.loadMore();
   };
-
-  const retry = async () => {
-    // Asked before the read, so the commit that brings the list focuses it.
-    setFocusAt({ index: 0, after: readAt });
-    const result = await first.refetch();
-    if (!result.data?.items.length || result.isError) setFocusAt(null);
+  const retryFromEnd = () => {
+    endFocusRef.current = Boolean(
+      document.activeElement &&
+      list.endContainerRef.current?.contains(document.activeElement),
+    );
+    void list.retry();
   };
+  const notifyUpdateRef = useRef(list.notifyUpdate);
+  useLayoutEffect(() => {
+    notifyUpdateRef.current = list.notifyUpdate;
+  });
+  useEffect(() => {
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (
+          event.type === "resync" ||
+          (event.type === "invalidate" && event.entity === "worksheets")
+        )
+          void notifyUpdateRef.current({
+            ownable: event.type === "invalidate",
+          });
+      },
+      () => {
+        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, []);
 
   // A record that left answers 404; the panel says so itself.
   const gone = first.error instanceof ApiError && first.error.status === 404;
   if (denied || gone) return null;
-  const total = first.data?.total;
+  const total = list.total ?? first.data?.total;
   // A row that links here through two columns is listed twice; each entry
   // then names its column (Product Designer).
   const perRow = new Map<string, number>();
   for (const item of items)
     perRow.set(item.rowId, (perRow.get(item.rowId) ?? 0) + 1);
+  const retryFirst = async () => {
+    if (list.accessLost || !first.data) {
+      setFocusFirst({ after: readAt });
+      const result = await first.refetch();
+      if (!result.data?.items.length || result.isError) setFocusFirst(null);
+      return;
+    }
+    await list.refresh();
+  };
   return (
-    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2">
+    <section
+      ref={setRootNode}
+      aria-labelledby={id}
+      className="flex min-w-0 flex-col gap-2"
+    >
       <div className="flex min-h-11 items-center gap-2 xl:min-h-8">
-        <h3 id={id} className="text-sm font-semibold">
+        <h3
+          ref={headingRef}
+          id={id}
+          tabIndex={-1}
+          className="text-sm font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
           Appears in
         </h3>
         {total ? (
@@ -434,7 +527,7 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
         <ReadError
           message="Appears in could not be loaded."
           reference={apiErrorReference(first.error)}
-          onRetry={() => void retry()}
+          onRetry={retryFirst}
         />
       ) : (
         <LoadingRegion
@@ -442,15 +535,17 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
           label="Loading Appears in…"
           skeleton={<AppearsSkeleton />}
         >
+          {list.hasUpdates && !first.isError ? (
+            <InfiniteListUpdates onRefresh={() => void list.refresh()} />
+          ) : null}
           {items.length > 0 ? (
             <ul
-              ref={list}
               aria-labelledby={id}
               className="bg-popover divide-border rounded-container divide-y border shadow-xs"
             >
               {items.map((appearance) => (
                 <Entry
-                  key={`${appearance.rowId}:${appearance.columnKey}`}
+                  key={getAppearanceId(appearance)}
                   recordId={recordId}
                   appearance={appearance}
                   viewerId={identity.data?.id}
@@ -476,6 +571,24 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
               </li>
             </ul>
           )}
+          <InfiniteListEnd
+            hasMore={list.hasMore}
+            loadingMore={list.loadingMore}
+            error={list.error}
+            loadedPages={list.loadedPages}
+            itemCount={items.length}
+            stalled={list.stalled}
+            hasUpdates={list.hasUpdates}
+            sentinelRef={list.sentinelRef}
+            loadMoreButtonRef={list.loadMoreButtonRef}
+            containerRef={list.endContainerRef}
+            statusRef={list.statusRef}
+            endRef={list.endRef}
+            retryTargetRef={list.retryTargetRef}
+            onLoadMore={loadMoreFromEnd}
+            onRetry={retryFromEnd}
+            onRefresh={() => void list.refresh()}
+          />
           {first.isError ? (
             // A background read failed: the list stays as it was.
             <p
@@ -490,27 +603,10 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
                 variant="ghost"
                 pending={first.isFetching}
                 pendingLabel="Retrying…"
-                onClick={() => void retry()}
+                onClick={retryFirst}
               >
                 Try again
               </Button>
-            </p>
-          ) : null}
-          {hasMore ? (
-            <Button
-              variant="ghost"
-              className="self-start"
-              pending={loadingMore}
-              pendingLabel="Loading…"
-              onClick={() => void loadMore()}
-            >
-              Show more
-            </Button>
-          ) : null}
-          {moreError ? (
-            <p role="alert" className="text-danger-text text-sm">
-              {moreError.message}
-              <ErrorReference id={moreError.reference} />
             </p>
           ) : null}
         </LoadingRegion>

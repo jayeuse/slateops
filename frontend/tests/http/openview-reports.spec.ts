@@ -3,9 +3,15 @@ import {
   test,
   type Page,
   answeredHeaders,
+  defaultOrganization,
   heldResponse,
   expectAnsweredReference,
 } from "./helpers/test";
+import {
+  installOpenViewEventSource,
+  sendOpenViewEvent,
+} from "./helpers/openview-event-source";
+import { pageOf } from "../helpers/pagination";
 import { readFile } from "node:fs/promises";
 import { mockLicense } from "./helpers/license";
 import { profilePreferences } from "./helpers/profile-api";
@@ -18,7 +24,7 @@ import {
   wireRun,
   wireSchedule,
 } from "./helpers/openview-reports-api";
-import { wireView } from "../helpers/wire";
+import { wireField, wireView } from "../helpers/wire";
 
 // OpenView part C (docs/specs/openview-reports-in-modules.md): a module's
 // reports live on its module page. Records and Reports are the page's two
@@ -176,7 +182,7 @@ test("Older copies open the copy they name, and a link to an older copy opens it
 
   await page.getByRole("button", { name: "Older copies (26)" }).click();
   const choices = page.getByRole("menuitemradio");
-  await expect(choices).toHaveCount(25);
+  await expect(choices).toHaveCount(20);
   await expect(choices.first()).toHaveAttribute("aria-checked", "true");
   await page.getByRole("menuitemradio", { name: /^Sat, Sep 26/ }).click();
   await expect(page).toHaveURL(modulePage("reports", ids.report, runs[1]!.id));
@@ -187,6 +193,196 @@ test("Older copies open the copy they name, and a link to an older copy opens it
   await page.goto(modulePage("reports", ids.report, runs[26]!.id));
   await expect(copy(page)).toContainText("Copy of Tue, Sep 1 at 8:00 AM");
   await expect(copy(page)).toContainText("27 rows · as they were then");
+});
+
+test("Older copies load the rest of the list without closing the menu", async ({
+  page,
+}) => {
+  const runs = Array.from({ length: 30 }, (_, index) =>
+    wireRun({
+      id: `00000000-0000-4000-8000-${String(650 + index).padStart(12, "0")}`,
+      row_count: index + 1,
+      created_at: `2026-09-${String(30 - index).padStart(2, "0")}T00:00:00Z`,
+    }),
+  );
+  await installModuleReportsApi(page, { runs: { [ids.report]: runs } });
+  await page.goto(modulePage("reports"));
+  await page.getByRole("button", { name: "Older copies (29)" }).click();
+  const menu = page.getByRole("menu");
+  const choices = page.getByRole("menuitemradio");
+  await expect(choices).toHaveCount(20);
+  await menu.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(choices).toHaveCount(30);
+  await expect(menu).toBeVisible();
+  await expect(menu.getByText("End of list", { exact: true })).toBeVisible();
+});
+
+test("report dialog loads more than 20 fields, holds rows when scrolled on a live update, and retries a failed page", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page);
+  await installModuleReportsApi(page);
+  const fields = Array.from({ length: 25 }, (_, index) =>
+    wireField({
+      id: `00000000-0000-4000-8000-${String(700 + index).padStart(12, "0")}`,
+      module_id: reportIds.module,
+      name: `Field ${index + 1}`,
+      type: "text",
+      position: index,
+    }),
+  );
+  let failPageTwo = false;
+  await page.route(
+    (url) =>
+      url.pathname === `/api/views/data-sources/${reportIds.module}/fields`,
+    (route) => {
+      const url = new URL(route.request().url());
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? 20);
+      if (offset > 0 && failPageTwo) {
+        return route.fulfill({
+          status: 503,
+          json: { detail: "Unavailable" },
+        });
+      }
+      return route.fulfill({
+        json: pageOf(fields.slice(offset, offset + limit), {
+          limit,
+          offset,
+          total: fields.length,
+        }),
+      });
+    },
+  );
+  await page.goto(modulePage("reports"));
+  await page.getByRole("button", { name: "New report" }).click();
+  const dialog = page.getByRole("dialog", { name: "New report" });
+  await expect(
+    dialog.getByRole("checkbox", { name: "Field 20" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "Field 25" })).toHaveCount(
+    0,
+  );
+
+  // Scrolling page 1 holds rows on a live update and Refresh scrolls back to 0.
+  await dialog.evaluate((element) => {
+    element.scrollTop = 250;
+  });
+  fields[0] = { ...fields[0]!, name: "Renamed field 1" };
+  await sendOpenViewEvent(page, "invalidate", { entity: "fields" });
+  await expect(dialog.getByText("New updates available")).toBeVisible();
+  await expect(
+    dialog.getByRole("checkbox", { name: "Renamed field 1" }),
+  ).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(
+    dialog.getByRole("checkbox", { name: "Renamed field 1" }),
+  ).toBeVisible();
+  await expect
+    .poll(() => dialog.evaluate((element) => element.scrollTop))
+    .toBe(0);
+
+  // A 503 on page 2 keeps page 1 fields and Try again loads all 25.
+  failPageTwo = true;
+  await dialog
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(
+    dialog.getByText("More fields could not be loaded."),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("checkbox", { name: "Renamed field 1" }),
+  ).toBeVisible();
+  failPageTwo = false;
+  await dialog.getByRole("button", { name: "Try again", exact: true }).click();
+  const field25 = dialog.getByRole("checkbox", { name: "Field 25" });
+  await expect(field25).toBeVisible();
+  await field25.check();
+  await expect(field25).toBeChecked();
+});
+
+test("a refused page-1 copies refresh hides the open copy and Older copies, and suspension stops reads", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page);
+  const runs = Array.from({ length: 25 }, (_, index) =>
+    wireRun({
+      id: `00000000-0000-4000-8000-${String(800 + index).padStart(12, "0")}`,
+      row_count: index + 1,
+      created_at: `2026-09-${String(25 - index).padStart(2, "0")}T00:00:00Z`,
+    }),
+  );
+  await installModuleReportsApi(page, {
+    runs: { [ids.report]: runs },
+  });
+  let sessionAllowed = true;
+  let refuseCopies = false;
+  let scheduleReadsWhileSuspended = 0;
+  let copiesReadsWhileSuspended = 0;
+  await page.route("**/api/auth/session", (route) =>
+    sessionAllowed
+      ? route.fulfill({
+          json: {
+            authenticated: true,
+            organization_id: defaultOrganization.org_id,
+            user_id: ids.user,
+            default_organization_blocked: null,
+            setup_required: false,
+          },
+        })
+      : route.fulfill({
+          status: 403,
+          json: { detail: { code: "ip_not_allowed", message: "Not allowed" } },
+        }),
+  );
+  await page.route(
+    (url) => url.pathname === `/api/reports/${ids.report}/schedule`,
+    (route) => {
+      if (!sessionAllowed) scheduleReadsWhileSuspended += 1;
+      return route.fallback();
+    },
+  );
+  await page.route(
+    (url) => url.pathname === `/api/reports/${ids.report}/runs`,
+    (route) => {
+      if (!sessionAllowed) copiesReadsWhileSuspended += 1;
+      if (refuseCopies) {
+        return route.fulfill({ status: 404, json: { detail: "Not found" } });
+      }
+      return route.fallback();
+    },
+  );
+  await page.goto(modulePage("reports"));
+  await expect(copy(page)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Older copies (24)" }),
+  ).toBeVisible();
+  // A refused page-1 copies refresh clears the open copy and Older copies.
+  refuseCopies = true;
+  await sendOpenViewEvent(page, "resync");
+  await expect(
+    page.getByText("Copies could not be loaded. Try again."),
+  ).toBeVisible();
+  await expect(copy(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Older copies/ })).toHaveCount(
+    0,
+  );
+  // While suspended, ReportDetail does not read schedule or copies.
+  refuseCopies = false;
+  sessionAllowed = false;
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("slateops:session-recheck")),
+  );
+  const gate = page.getByRole("dialog").filter({
+    hasText: "Access from this address is not allowed",
+  });
+  await expect(gate).toBeVisible();
+  const suspendedSchedule = scheduleReadsWhileSuspended;
+  const suspendedCopies = copiesReadsWhileSuspended;
+  await sendOpenViewEvent(page, "resync");
+  await expect(gate).toBeVisible();
+  expect(scheduleReadsWhileSuspended).toBe(suspendedSchedule);
+  expect(copiesReadsWhileSuspended).toBe(suspendedCopies);
 });
 
 const failedSchedule = wireSchedule({
@@ -1302,6 +1498,31 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Back to reports" }).click();
     await expect(page).toHaveURL(modulePage("reports"));
     await expect(reportRow(page)).toBeVisible();
+  });
+
+  test("full-screen copy renders Older copies once and loads the rest of the menu", async ({
+    page,
+  }) => {
+    const runs = Array.from({ length: 25 }, (_, index) =>
+      wireRun({
+        id: `00000000-0000-4000-8000-${String(850 + index).padStart(12, "0")}`,
+        row_count: index + 1,
+        created_at: `2026-09-${String(25 - index).padStart(2, "0")}T00:00:00Z`,
+      }),
+    );
+    await installModuleReportsApi(page, { runs: { [ids.report]: runs } });
+    await page.goto(modulePage("reports"));
+    await reportRow(page).click();
+    await page.getByRole("button", { name: "Open copy" }).click();
+    const olderButton = page.getByRole("button", { name: "Older copies (24)" });
+    await expect(olderButton).toHaveCount(1);
+    await olderButton.click();
+    const menu = page.getByRole("menu");
+    const choices = menu.getByRole("menuitemradio");
+    await expect(choices).toHaveCount(20);
+    await menu.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await expect(choices).toHaveCount(25);
+    await expect(menu).toBeVisible();
   });
 });
 

@@ -3,6 +3,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
+import { PANEL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 import { openViewReadFetch } from "./openview-access";
 import { worksheetKeys } from "./worksheet-queries";
@@ -69,7 +70,7 @@ const pageSchema = z
 
 export type SheetAppearancePage = z.output<typeof pageSchema>;
 
-export const APPEARANCES_PAGE = 25;
+export const APPEARANCES_PAGE = PANEL_PAGE_SIZE;
 
 /**
  * A page of the rows that link to a record (route 23), by sheet title and
