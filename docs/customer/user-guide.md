@@ -270,6 +270,8 @@ Use the bar above the list.
 
 The pages in **Access** use the same bar. On **People**, **Status** shows how many people are active, invited, ending soon, or disabled. The sort order stays when you select **Clear all**.
 
+The lists in **Manage** use the same bar: **Audit**, **Jobs**, the **Backup** history, and the request log in **Logs & details**. **Jobs** has no search and no sort. The request log shows how many requests match **Failed only** and **> 500 ms**.
+
 To change how the list looks, choose **Table** or **Grid** in the layout menu. To choose which fields show, select **Columns**.
 
 A saved view is a stored search, filter, and layout. To use one, choose it in **View**. **All records** shows the records with no saved view.

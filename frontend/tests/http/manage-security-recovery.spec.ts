@@ -200,12 +200,20 @@ test("Backup server paging and filters clear selection without slicing the retur
   const rows = page
     .getByRole("list", { name: "Backup history", exact: true })
     .getByRole("listitem");
-  const status = page.getByRole("group", { name: "Status", exact: true });
+  const bar = page.getByRole("region", {
+    name: "Search backups controls",
+    exact: true,
+  });
   const inspector = page.getByRole("region", {
     name: "Selected backup",
     exact: true,
   });
-  await status.getByRole("button", { name: "Queued", exact: true }).click();
+  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "Queued", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
   // A full page of ten scrolls inside the list; its paging stays in view.
   await expect(rows).toHaveCount(10);
   await expect(
@@ -240,7 +248,14 @@ test("Backup server paging and filters clear selection without slicing the retur
   expect(backup.historyReads.at(-1)?.get("offset")).toBe("0");
   expect(backup.historyReads.at(-1)?.get("limit")).toBe("10");
   expect(backup.historyReads.at(-1)?.get("state")).toBe("queued");
-  await status.getByRole("button", { name: "All", exact: true }).click();
+  await bar
+    .getByRole("button", { name: "Status: Queued", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "All", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
   await page
     .getByRole("searchbox", { name: "Search backups" })
     .fill("Backup 6");
@@ -255,15 +270,61 @@ test("Backup server paging and filters clear selection without slicing the retur
   await expect(inspector).toContainText("Previous installation");
   await page.getByLabel("Sort backups").selectOption("name");
   await expect(inspector).toHaveCount(0);
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await bar
+    .getByRole("button", { name: "Installation: any", exact: true })
+    .click();
   await page
-    .getByLabel("Installation", { exact: true })
-    .selectOption("previous");
+    .getByRole("dialog", { name: "Installation filter", exact: true })
+    .getByRole("radio", { name: "Previous", exact: true })
+    .click();
   await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(1);
   expect(backup.historyReads.at(-1)?.get("installation")).toBe("previous");
   expect(backup.historyReads.at(-1)?.get("deleted")).toBe("exclude");
   expect(backup.historyReads.at(-1)?.has("schedule")).toBe(false);
+});
+
+test("Backup history ignores selecting Status All when it is already chosen", async ({
+  page,
+}) => {
+  await mockManageSecurity(page);
+  const backup = await mockManageBackups(page);
+  backup.runs = Array.from({ length: 12 }, (_, index) => backupRun(index + 1));
+  await page.goto("/manage?view=backup");
+  await page
+    .getByRole("navigation", { name: "Backup pages" })
+    .getByRole("button", { name: "Go to next page" })
+    .click();
+  await expect(
+    page.getByText("Showing 11–12 of 12", { exact: true }),
+  ).toBeVisible();
+  const inspector = page.getByRole("region", {
+    name: "Selected backup",
+    exact: true,
+  });
+  await page
+    .getByRole("button", { name: "Inspect Backup 12", exact: true })
+    .click();
+  await expect(
+    inspector.getByRole("heading", { name: "Backup 12", exact: true }),
+  ).toBeVisible();
+  const readsBefore = backup.historyReads.length;
+  await page
+    .getByRole("region", { name: "Search backups controls", exact: true })
+    .getByRole("button", { name: "Status: all", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "All", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(
+    inspector.getByRole("heading", { name: "Backup 12", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Showing 11–12 of 12", { exact: true }),
+  ).toBeVisible();
+  expect(backup.historyReads.length).toBe(readsBefore);
 });
 
 test("Backup failure and denial never expose sample policy or cached history as accepted reads", async ({
@@ -630,8 +691,23 @@ test("Backup history lists 40px rows with a status word, status quick filters, a
     0,
   );
 
-  const status = page.getByRole("group", { name: "Status", exact: true });
-  await expect(status.getByRole("button")).toHaveText([
+  const bar = page.getByRole("region", {
+    name: "Search backups controls",
+    exact: true,
+  });
+  await expect(bar.locator('[data-slot="toggle-group"]')).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: "Filter", exact: true }),
+  ).toHaveCount(0);
+  await expect(bar.getByRole("button").first()).toHaveAccessibleName(
+    "Status: all",
+  );
+  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
+  const statusDialog = page.getByRole("dialog", {
+    name: "Status filter",
+    exact: true,
+  });
+  await expect(statusDialog.getByRole("radio")).toHaveText([
     "All",
     "Queued",
     "Running",
@@ -639,28 +715,38 @@ test("Backup history lists 40px rows with a status word, status quick filters, a
     "Failed",
     "Interrupted",
   ]);
-  await status.getByRole("button", { name: "Failed", exact: true }).click();
+  await statusDialog
+    .getByRole("radio", { name: "Failed", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toHaveAccessibleName("Inspect Failed nightly");
   await expect(rows.first()).toHaveAccessibleDescription(
     "Failed · Oct 3, 2026, 10:00 AM",
   );
   expect(backup.historyReads.at(-1)?.get("state")).toBe("failed");
-  await status.getByRole("button", { name: "All", exact: true }).click();
+  await bar
+    .getByRole("button", { name: "Remove filter: Status", exact: true })
+    .click();
   await expect(rows).toHaveCount(5);
 
-  // Source and Installation wait in the Filters popover and show as chips.
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByLabel("Source", { exact: true }).selectOption("scheduled");
+  await bar.getByRole("button", { name: "Source: any", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Source filter", exact: true })
+    .getByRole("radio", { name: "Automatic", exact: true })
+    .click();
   await page.keyboard.press("Escape");
-  const chips = page.getByRole("group", { name: "Active filters" });
-  await expect(chips).toContainText("Source: Automatic");
+  await expect(
+    bar.getByRole("button", { name: "Source: Automatic", exact: true }),
+  ).toHaveClass(/bg-action-tint/);
   await expect(rows).toHaveCount(2);
   expect(backup.historyReads.at(-1)?.get("provenance")).toBe("scheduled");
-  await chips
-    .getByRole("button", { name: "Remove Source filter", exact: true })
+  await bar
+    .getByRole("button", { name: "Remove filter: Source", exact: true })
     .click();
-  await expect(chips).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: "Source: any", exact: true }),
+  ).toBeVisible();
   await expect(rows).toHaveCount(5);
 });
 

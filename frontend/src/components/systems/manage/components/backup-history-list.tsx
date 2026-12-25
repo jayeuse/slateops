@@ -1,19 +1,20 @@
 "use client";
 
-import { useId, type Ref } from "react";
+import { useId, useState, type Ref } from "react";
 
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { TablePagination } from "@/components/ui/table-pagination";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
 import {
-  ListToolbar,
-  FilterSelect,
-  type FilterChip,
-} from "../../shared/components/list-toolbar";
+  ChoiceFilterList,
+  FilterBar,
+  FilterChip,
+  useFilterBarWideScreen,
+  type FilterBarAddItem,
+} from "../../shared/components/filter-bar";
 import {
   backupStateLabels,
   type ManageBackupRun,
@@ -26,10 +27,10 @@ import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { useBackupPause } from "./backup-pause-note";
 import { BackupHistorySkeleton } from "./manage-loading-skeletons";
 
-// The list pane of Backup history (MD8), after Sandbox History: the total in
-// the head, the search with Filters (Source, Installation) and Sort, the
-// status quick filters, the active filter chips, then 40px rows of a status dot and word, the name and
-// the requested time. Paging stays server-side.
+// The list pane of Backup history (MD8, N20), after Sandbox History: the total
+// in the head, the shared FilterBar (search, Status, Source and Installation
+// chips, Clear all from two items, and Sort), then 40px rows of a status dot
+// and word, the name and the requested time. Paging stays server-side.
 
 const SORT_OPTIONS = [
   { value: "newest", label: "Newest first" },
@@ -39,25 +40,33 @@ const SORT_OPTIONS = [
 type BackupOrder = (typeof SORT_OPTIONS)[number]["value"];
 
 const STATUS_FILTERS: readonly {
-  value: ManageBackupsRequest["state"];
+  id: ManageBackupsRequest["state"];
   label: string;
 }[] = [
-  { value: "all", label: "All" },
+  { id: "all", label: "All" },
   ...(Object.keys(backupStateLabels) as ManageBackupRun["state"][]).map(
-    (state) => ({ value: state, label: backupStateLabels[state] }),
+    (state) => ({ id: state, label: backupStateLabels[state] }),
   ),
 ];
 
 const SOURCE_OPTIONS = [
-  { value: "all", label: "Any source" },
-  { value: "manual", label: "Manual" },
-  { value: "scheduled", label: "Automatic" },
+  { id: "all", label: "Any source" },
+  { id: "manual", label: "Manual" },
+  { id: "scheduled", label: "Automatic" },
 ] as const;
 const INSTALLATION_OPTIONS = [
-  { value: "all", label: "Any installation" },
-  { value: "current", label: "Current" },
-  { value: "previous", label: "Previous" },
+  { id: "all", label: "Any installation" },
+  { id: "current", label: "Current" },
+  { id: "previous", label: "Previous" },
 ] as const;
+
+type BackupFilterKey = "status" | "source" | "installation";
+
+const filterLabels: Record<BackupFilterKey, string> = {
+  status: "Status",
+  source: "Source",
+  installation: "Installation",
+};
 
 export type BackupListBody = "none" | "rows" | "empty" | "no-match" | "no-page";
 
@@ -108,32 +117,72 @@ export function BackupHistoryList({
   const pause = useBackupPause();
   const id = useId();
   const region = useWorkspaceRegion();
+  const wide = useFilterBarWideScreen();
+  const [openFilter, setOpenFilter] = useState<BackupFilterKey | null>(null);
   const order: BackupOrder =
     request.sort_by === "name"
       ? "name"
       : request.sort_order === "asc"
         ? "oldest"
         : "newest";
-  const chips: FilterChip[] = [];
-  if (request.provenance !== "all")
-    chips.push({
-      key: "source",
-      label: "Source",
-      value:
-        SOURCE_OPTIONS.find((option) => option.value === request.provenance)
-          ?.label ?? request.provenance,
-      onRemove: () => onRequestChange({ provenance: "all" }),
-    });
-  if (request.installation !== "all")
-    chips.push({
-      key: "installation",
-      label: "Installation",
-      value:
-        INSTALLATION_OPTIONS.find(
-          (option) => option.value === request.installation,
-        )?.label ?? request.installation,
-      onRemove: () => onRequestChange({ installation: "all" }),
-    });
+  const pinnedKeys: readonly BackupFilterKey[] = [
+    "status",
+    "source",
+    "installation",
+  ];
+  const isActive = (key: BackupFilterKey) => {
+    switch (key) {
+      case "status":
+        return request.state !== "all";
+      case "source":
+        return request.provenance !== "all";
+      case "installation":
+        return request.installation !== "all";
+    }
+  };
+  const summaryFor = (key: BackupFilterKey) => {
+    switch (key) {
+      case "status":
+        return request.state === "all"
+          ? "All"
+          : (STATUS_FILTERS.find((option) => option.id === request.state)
+              ?.label ?? request.state);
+      case "source":
+        return request.provenance === "all"
+          ? "Any"
+          : (SOURCE_OPTIONS.find((option) => option.id === request.provenance)
+              ?.label ?? request.provenance);
+      case "installation":
+        return request.installation === "all"
+          ? "Any"
+          : (INSTALLATION_OPTIONS.find(
+              (option) => option.id === request.installation,
+            )?.label ?? request.installation);
+    }
+  };
+  const firstInactivePinned = pinnedKeys.find((key) => !isActive(key)) ?? null;
+  const visibleKeys = wide
+    ? pinnedKeys
+    : pinnedKeys.filter(
+        (key) =>
+          isActive(key) || key === firstInactivePinned || openFilter === key,
+      );
+  const overflowKeys = wide
+    ? []
+    : pinnedKeys.filter(
+        (key) =>
+          !isActive(key) && key !== firstInactivePinned && openFilter !== key,
+      );
+  const addItems: FilterBarAddItem[] = overflowKeys.map((key) => ({
+    key,
+    label: filterLabels[key],
+    onSelect: () => setOpenFilter(key),
+  }));
+  const clearableCount =
+    (request.search.trim() ? 1 : 0) +
+    (request.state !== "all" ? 1 : 0) +
+    (request.provenance !== "all" ? 1 : 0) +
+    (request.installation !== "all" ? 1 : 0);
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -159,69 +208,122 @@ export function BackupHistoryList({
           </span>
         ) : null}
       </div>
-      <div className="border-border grid min-w-0 gap-2 border-b p-3">
-        <ListToolbar
-          searchLabel="Search backups"
-          placeholder="Search backup history..."
-          query={request.search}
-          onQueryChange={(search) => onRequestChange({ search })}
-          sortLabel="Sort backups"
-          sort={order}
-          sortOptions={SORT_OPTIONS}
-          onSortChange={(value) =>
-            onRequestChange({
-              sort_by: value === "name" ? "name" : "requested_at",
-              sort_order:
-                value === "oldest" || value === "name" ? "asc" : "desc",
-            })
+      <div className="border-border min-w-0 border-b p-3">
+        <FilterBar
+          label="Search backups controls"
+          search={{
+            id: `${id}-search`,
+            label: "Search backups",
+            placeholder: "Search backup history...",
+            value: request.search,
+            onChange: (search) => onRequestChange({ search }),
+          }}
+          addFilter={
+            addItems.length > 0
+              ? { items: addItems, ariaLabel: "Add filter" }
+              : null
           }
-          chips={chips}
-          onClearFilters={() =>
-            onRequestChange({ provenance: "all", installation: "all" })
+          onClearAll={
+            clearableCount > 1
+              ? () => {
+                  setOpenFilter(null);
+                  onRequestChange({
+                    search: "",
+                    state: "all",
+                    provenance: "all",
+                    installation: "all",
+                  });
+                }
+              : null
           }
-          sortInFiltersBelowMd
-          quickFiltersBelow
-          quickFilters={
-            <ToggleGroup
-              aria-label="Status"
-              variant="segmented"
-              multiple={false}
-              value={[request.state]}
-              className="w-full max-w-full flex-nowrap overflow-x-auto overflow-y-hidden max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] max-md:pr-8 md:w-fit [&>*]:shrink-0"
-              onValueChange={(selection) => {
-                const next = STATUS_FILTERS.find(
-                  (option) => option.value === selection[0],
-                );
-                if (next) onRequestChange({ state: next.value });
-              }}
-            >
-              {STATUS_FILTERS.map((option) => (
-                <ToggleGroupItem
-                  key={option.value}
-                  value={option.value}
-                  className="min-w-11 flex-none px-2 text-sm whitespace-nowrap xl:min-w-0"
-                >
-                  {option.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          }
+          sort={{
+            value: order,
+            label: "Sort",
+            ariaLabel: "Sort backups",
+            options: SORT_OPTIONS,
+            onChange: (value) =>
+              onRequestChange({
+                sort_by: value === "name" ? "name" : "requested_at",
+                sort_order:
+                  value === "oldest" || value === "name" ? "asc" : "desc",
+              }),
+          }}
         >
-          <FilterSelect
-            id={`${id}-source`}
-            label="Source"
-            value={request.provenance}
-            options={SOURCE_OPTIONS}
-            onChange={(provenance) => onRequestChange({ provenance })}
-          />
-          <FilterSelect
-            id={`${id}-installation`}
-            label="Installation"
-            value={request.installation}
-            options={INSTALLATION_OPTIONS}
-            onChange={(installation) => onRequestChange({ installation })}
-          />
-        </ListToolbar>
+          {visibleKeys.map((key) => {
+            const active = isActive(key);
+            return (
+              <FilterChip
+                key={key}
+                label={filterLabels[key]}
+                summary={summaryFor(key)}
+                active={active}
+                open={openFilter === key}
+                onOpenChange={(open) => setOpenFilter(open ? key : null)}
+                onRemove={
+                  active
+                    ? () => {
+                        setOpenFilter(null);
+                        onRequestChange(
+                          key === "status"
+                            ? { state: "all" }
+                            : key === "source"
+                              ? { provenance: "all" }
+                              : { installation: "all" },
+                        );
+                      }
+                    : undefined
+                }
+              >
+                {key === "status" ? (
+                  <ChoiceFilterList
+                    idPrefix="backups-status"
+                    mode="single"
+                    availableHeight
+                    ariaLabel="Status"
+                    selectedIds={[request.state]}
+                    options={STATUS_FILTERS}
+                    onSelect={(optionId) => {
+                      const next = STATUS_FILTERS.find(
+                        (option) => option.id === optionId,
+                      );
+                      if (next) onRequestChange({ state: next.id });
+                    }}
+                  />
+                ) : key === "source" ? (
+                  <ChoiceFilterList
+                    idPrefix="backups-source"
+                    mode="single"
+                    availableHeight
+                    ariaLabel="Source"
+                    selectedIds={[request.provenance]}
+                    options={SOURCE_OPTIONS}
+                    onSelect={(optionId) => {
+                      const next = SOURCE_OPTIONS.find(
+                        (option) => option.id === optionId,
+                      );
+                      if (next) onRequestChange({ provenance: next.id });
+                    }}
+                  />
+                ) : (
+                  <ChoiceFilterList
+                    idPrefix="backups-installation"
+                    mode="single"
+                    availableHeight
+                    ariaLabel="Installation"
+                    selectedIds={[request.installation]}
+                    options={INSTALLATION_OPTIONS}
+                    onSelect={(optionId) => {
+                      const next = INSTALLATION_OPTIONS.find(
+                        (option) => option.id === optionId,
+                      );
+                      if (next) onRequestChange({ installation: next.id });
+                    }}
+                  />
+                )}
+              </FilterChip>
+            );
+          })}
+        </FilterBar>
       </div>
 
       <div className="relative min-h-0 min-w-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">

@@ -241,18 +241,17 @@ test("no Manage state shows an internal glossary word", async ({ page }) => {
     "The person who runs your server must confirm backups after the restore. New requests wait in the queue.",
   );
 
-  // Audit: the rows and the Filters popover with every Area.
+  // Audit: the rows and the Area filter with every Area.
   await page.goto("/manage?view=audit");
   await expect(page.getByText("Orders module").first()).toBeVisible();
   await expectCustomerWords(page, "Audit rows");
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByRole("combobox", { name: "Area", exact: true }).click();
+  await page.getByRole("button", { name: "Area: any", exact: true }).click();
   await expect(
-    page.getByRole("option", { name: "Backup schedules · Manage" }),
+    page.getByRole("radio", { name: "Backup schedules · Manage" }),
   ).toBeVisible();
   await expectCustomerWords(page, "Audit Filters");
   await expect(
-    page.getByRole("option", { name: "Live item links · Sandbox" }),
+    page.getByRole("radio", { name: "Live item links · Sandbox" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
 

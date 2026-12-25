@@ -598,15 +598,16 @@ export default function ManageAudit({
     setNotice("");
   }
 
-  /** Clears the Filters popover's filters; the search, kind and sort stay. */
+  /** Clears the search and every filter; the sort and department scope stay. */
   function clearFilters() {
     setFilters((current) => ({
       ...initialActivityFilters,
-      query: current.query,
-      kind: current.kind,
       order: current.order,
     }));
+    setAppliedSearch("");
     setChosenActor(null);
+    setActorSearch("");
+    setAppliedActorSearch("");
     setPages(emptyAuditPages);
     setNotice("");
   }
@@ -786,7 +787,10 @@ export default function ManageAudit({
                   actorOptions.find((actor) => actor.id === filters.user)
                     ?.label ?? "Unknown person",
                 search: actorSearch,
-                onSearchChange: setActorSearch,
+                onSearchChange: (search) => {
+                  setActorSearch(search);
+                  if (!search.trim()) setAppliedActorSearch("");
+                },
                 loading:
                   peopleQuery.isPending ||
                   actorSearch.trim() !== appliedActorSearch,
@@ -803,6 +807,7 @@ export default function ManageAudit({
                 error: optionsQuery.isError
                   ? "Areas could not be loaded. Try again."
                   : undefined,
+                reference: apiErrorReference(optionsQuery.error),
                 onRetry: () => void optionsQuery.refetch(),
               }}
               departments={

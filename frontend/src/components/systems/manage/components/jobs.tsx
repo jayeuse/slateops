@@ -377,6 +377,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
           state={state}
           onKindChange={(value) => changeFilters({ kind: value })}
           onStateChange={(value) => changeFilters({ state: value })}
+          onClearAll={() => changeFilters({ kind: "", state: "" })}
           locked={controlsLocked}
           refreshDisabled={pending !== null || readBusy}
           onRefresh={() => void freshRead()}
