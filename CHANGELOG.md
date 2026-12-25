@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: automated helpers run tests and builds on GitHub only, never on the owner's computer. (#234)
 - Search, Files, Notifications, Import and export, and Sandbox versions now load more as you scroll, with no page buttons. (#231)
 - Audit, Jobs, backups, and System health in Manage load more rows as you scroll, with the total always in view. (#230)
 - Access › People loads more people as you scroll, instead of showing pages of 10. (#229)
