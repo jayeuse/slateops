@@ -53,7 +53,7 @@ test("a record's appearances are read a page at a time, in the reader's words", 
   try {
     const page = await listRecordAppearances(recordId, 25);
     expect(String(mock.requests[0].input)).toBe(
-      `/api/records/${recordId}/worksheet-rows?limit=25&offset=25`,
+      `/api/records/${recordId}/worksheet-rows?limit=20&offset=25`,
     );
     expect(page).toEqual({
       items: [

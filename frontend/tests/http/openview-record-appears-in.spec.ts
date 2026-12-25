@@ -78,6 +78,7 @@ async function installAppearsApi(
     offsets: [] as number[],
     hidden: new Set<number>(),
     fail: null as number | null,
+    failOffset: null as number | null,
     hold: null as number | null,
     held: [] as Held[],
   };
@@ -88,12 +89,15 @@ async function installAppearsApi(
       const limit = Number(url.searchParams.get("limit"));
       const offset = Number(url.searchParams.get("offset"));
       state.offsets.push(offset);
-      if (state.fail !== null)
+      const failure =
+        state.fail ??
+        (state.failOffset !== null && offset >= state.failOffset ? 500 : null);
+      if (failure !== null)
         return route.fulfill({
-          status: state.fail,
+          status: failure,
           json: {
             detail:
-              state.fail === 404
+              failure === 404
                 ? { code: "record_not_found", message: "Record not found" }
                 : { code: "internal_error", message: "Try again" },
           },
@@ -265,26 +269,38 @@ test("more rows load after the page's window, focus goes to the first new row, a
   );
   const { api, appears } = await openSheetsTab(page, many, {
     // The first row leaves the viewer's sight after the count: page one
-    // holds 24 rows of its 25.
+    // holds 19 rows of its 20.
     before: (state) => state.hidden.add(0),
   });
   const entries = appears.getByRole("listitem");
-  await expect(entries).toHaveCount(24);
+  await expect(entries).toHaveCount(19);
   await expect(appears).toContainText("30");
-  await appears.getByRole("button", { name: "Show more" }).click();
+  const loadMore = appears.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await loadMore.press("Enter");
   await expect(entries).toHaveCount(29);
-  await expect(appears.getByRole("button", { name: "Show more" })).toHaveCount(
+  await expect(appears.getByRole("button", { name: "Load more" })).toHaveCount(
     0,
   );
-  expect(api.offsets.filter((offset) => offset > 0)).toEqual([25]);
-  await expect(entries.nth(24).getByRole("button")).toBeFocused();
-  await expect(entries.nth(24)).toContainText("row 26");
+  await expect(appears.getByText("End of list", { exact: true })).toBeVisible();
+  expect(api.offsets.filter((offset) => offset > 0)).toEqual([15]);
+  await expect(entries.nth(19).getByRole("button")).toBeFocused();
+  await expect(entries.nth(19)).toContainText("row 21");
 
-  // The stream's resync reads the first page once, and later pages go.
+  // A live update reads the first page once, keeps the loaded rows and
+  // offers Refresh; Refresh drops the later page and starts at the top.
   const atResync = api.offsets.length;
   await sendOpenViewEvent(page, "resync");
-  await expect(entries).toHaveCount(24);
+  await expect(appears.getByText("New updates available")).toBeVisible();
+  await expect(entries).toHaveCount(29);
   expect(api.offsets.slice(atResync)).toEqual([0]);
+  await appears.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(entries).toHaveCount(19);
+  expect(api.offsets.slice(atResync)).toEqual([0, 0]);
+  await expect(appears.getByText("New updates available")).toHaveCount(0);
 
   // A row of another sheet now links here (its owner shared it).
   api.hidden.clear();
@@ -299,7 +315,7 @@ test("more rows load after the page's window, focus goes to the first new row, a
   expect(api.offsets.slice(atEvent)).toEqual([0]);
 });
 
-test("a later page answered after the list was read again is dropped", async ({
+test("a later page answered after Refresh was pressed is dropped", async ({
   page,
 }) => {
   const many = Array.from({ length: 30 }, (_, index) =>
@@ -307,15 +323,20 @@ test("a later page answered after the list was read again is dropped", async ({
   );
   const { api, appears } = await openSheetsTab(page, many);
   const entries = appears.getByRole("listitem");
-  await expect(entries).toHaveCount(25);
-  api.hold = 25;
-  await appears.getByRole("button", { name: "Show more" }).click();
+  await expect(entries).toHaveCount(20);
+  api.hold = 15;
+  const loadMore = appears.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await loadMore.press("Enter");
   await expect.poll(() => api.held.length).toBe(1);
 
   // The held read ends one way or the other: given up, or answered late.
   const settled = new Promise<void>((done) => {
     const ended = (request: { url(): string }) => {
-      if (request.url().includes("offset=25")) done();
+      if (request.url().includes("offset=15")) done();
     };
     page.on("requestfinished", ended);
     page.on("requestfailed", ended);
@@ -325,6 +346,9 @@ test("a later page answered after the list was read again is dropped", async ({
     entity: "worksheets",
     entity_id: class1a,
   });
+  await expect(appears.getByText("New updates available")).toBeVisible();
+  await expect(entries).toHaveCount(20);
+  await appears.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(entries).toHaveCount(2);
   await api.held[0].release();
   await settled;
@@ -332,9 +356,33 @@ test("a later page answered after the list was read again is dropped", async ({
     () => new Promise((done) => requestAnimationFrame(() => done(null))),
   );
   await expect(entries).toHaveCount(2);
-  await expect(appears.getByRole("button", { name: "Show more" })).toHaveCount(
+  await expect(appears.getByRole("button", { name: "Load more" })).toHaveCount(
     0,
   );
+});
+
+test("a failed later page keeps the rows and offers Try again", async ({
+  page,
+}) => {
+  const many = Array.from({ length: 30 }, (_, index) =>
+    appearance(class1a, "Class 1A", you, index + 1),
+  );
+  const { api, appears } = await openSheetsTab(page, many);
+  const entries = appears.getByRole("listitem");
+  await expect(entries).toHaveCount(20);
+  api.failOffset = 15;
+  const loadMore = appears.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await loadMore.press("Enter");
+  await expect(appears).toContainText("More rows could not be loaded.");
+  await expect(entries).toHaveCount(20);
+  api.failOffset = null;
+  await appears.getByRole("button", { name: "Try again" }).click();
+  await expect(entries).toHaveCount(30);
+  await expect(appears.getByText("End of list", { exact: true })).toBeVisible();
 });
 
 test("a row that links here through two columns names the column in each entry", async ({
@@ -407,6 +455,9 @@ test("a failed background read keeps the list and says so in one line", async ({
   await appears.getByRole("button", { name: "Try again" }).click();
   await expect(entries).toHaveCount(2);
   await expect(appears).not.toContainText("could not be refreshed");
+  await expect(
+    appears.getByRole("heading", { name: "Appears in" }),
+  ).toBeFocused();
 });
 
 test("a record that is gone or unreadable hides Appears in", async ({
