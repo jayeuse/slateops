@@ -1088,6 +1088,27 @@ export default function ServerBackedViewsWorkspace({
     [moduleId, recordOffset, recordPageSize, requestDefinition],
   );
 
+  // Runs after the new rows are on the page: before that, focus is still on
+  // the removed row's button.
+  useEffect(() => {
+    const follow = pendingRemovedFocus.current;
+    if (!follow || !recordPage || recordPage.loading) return;
+    pendingRemovedFocus.current = null;
+    if (recordPage.error) return;
+    if (recordPage.rows.some((record) => record.id === follow.recordId)) return;
+    const active = document.activeElement;
+    const inMenu =
+      active instanceof Element && active.closest('[role="menu"]') !== null;
+    if (active && active !== document.body && !inMenu) return;
+    const nextButton =
+      follow.nextId &&
+      recordPage.rows.some((record) => record.id === follow.nextId)
+        ? document.querySelector<HTMLElement>(
+            `[data-record-id="${follow.nextId}"] [data-record-actions]`,
+          )
+        : null;
+    (nextButton ?? document.getElementById(SEARCH_ID))?.focus();
+  }, [recordPage]);
   useEffect(() => {
     if (generalGroupedView) {
       recordRequest.current += 1;
@@ -1136,31 +1157,6 @@ export default function ServerBackedViewsWorkspace({
           loading: false,
           error: "",
         });
-        const follow = pendingRemovedFocus.current;
-        pendingRemovedFocus.current = null;
-        if (
-          follow &&
-          !result.items.some((record) => record.id === follow.recordId)
-        ) {
-          const nextId =
-            follow.nextId &&
-            result.items.some((record) => record.id === follow.nextId)
-              ? follow.nextId
-              : null;
-          window.requestAnimationFrame(() => {
-            const active = document.activeElement;
-            const inMenu =
-              active instanceof Element &&
-              active.closest('[role="menu"]') !== null;
-            if (active && active !== document.body && !inMenu) return;
-            const nextButton = nextId
-              ? document.querySelector<HTMLElement>(
-                  `[data-record-id="${nextId}"] [data-record-actions]`,
-                )
-              : null;
-            (nextButton ?? document.getElementById(SEARCH_ID))?.focus();
-          });
-        }
       })
       .catch((error: unknown) => {
         if (request !== recordRequest.current) return;
