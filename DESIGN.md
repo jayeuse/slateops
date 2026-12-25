@@ -291,8 +291,8 @@ Density is calm and practical: 14px body text, 36px buttons, hairline rules, and
 | Look            | Selector and file                 | Type (`--font-ui` / `--font-code`)      | Radius (`--radius`) | Material                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------- | --------------------------------- | --------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Slate (default) | `:root`, `.dark` in `globals.css` | Geist / Geist Mono, Schibsted Grotesk titles | 8px            | The same look as the website and the film: calm neutral surfaces (neutral grays in dark, not blue-leaning ones), precise hairlines, flat cards with a rule edge, titles in Schibsted Grotesk. On the canvas: a 3px department-color top edge, mono field types, dashed action-blue relationships and solid handoffs with arrowheads. No page pattern and no canvas frame.                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Whiteboard      | `themes/whiteboard.css`           | Atkinson Hyperlegible Next / Geist Mono | 6px                 | The planning board. The plain grey ground, Atkinson Hyperlegible Next, 6px corners, and one 28 by 2px marker line under each page title that takes no space. Sizes, edges, weights and lift are Slate's. On the canvas: taped department frames, frameless modules in their department's pastel tint, bold round-capped marker lines. Dark is a slate chalkboard. |
-| Stockroom       | `themes/stockroom.css`            | Archivo (width axis) / Geist Mono       | 2px                 | Steel shelving and warm kraft boxes. A warm grey page and sidebar, Archivo with its width axis, 2px corners, and a faint brown tint on neutral labels. Sizes, edges, weights and lift are Slate's; the light palette and warm dark follow N22. On the canvas: steel uprights on the frame and on each department bay, kraft module boxes with a white paper end label and a steel shelf lip. |
+| Whiteboard      | `themes/whiteboard.css`           | Atkinson Hyperlegible Next / Geist Mono | 6px                 | The planning board. The plain grey ground, Atkinson Hyperlegible Next, 6px corners, and one 28 by 2px marker line under each page title that takes no space. Sizes, edges, weights and lift are Slate's. On the canvas: faint pastel tints on department heads and module headers, neutral module bodies, Slate's 1px edges and 1.6px lines, no canvas frame. Dark is a slate chalkboard. |
+| Stockroom       | `themes/stockroom.css`            | Archivo (width axis) / Geist Mono       | 2px                 | Steel shelving and warm kraft boxes. A warm grey page and sidebar, Archivo with its width axis, 2px corners, and a faint brown tint on neutral labels and module headers. Sizes, edges, weights and lift are Slate's; the light palette and warm dark follow N22. On the canvas: neutral department frames and module bodies, field types in Archivo, Slate's 1px edges and 1.6px lines, no steel bars. |
 
 The workspace stores the organization look; each account stores its color mode, motion, and keyboard shortcut preferences. Text size and page density stay device-local. Browser storage caches the look under `slateops-org-theme`, color mode under `slateops-theme`, and reduced motion under `slateops-motion`; `public/theme-init.js` applies them before paint, then the server preferences reconcile them through `lib/appearance-preferences.ts`.
 
@@ -314,13 +314,13 @@ Wrong: `{theme === "stockroom" && <span>Labelled</span>}` (theme-only markup, an
 - **Tables:** `data-slot="table-body"`, `table-row`, `table-cell`, and `table-head`.
 - **Canvas:** `data-skin="canvas-frame"`; on cells `data-sandbox-kind`, `data-sandbox-body`, `data-sandbox-part`, `data-sandbox-line`, and `data-sandbox-edge-kind`; state attributes `data-selected`, `data-feedback`, `data-sandbox-pressed`, and `data-trace`.
 
-Correct: `[data-theme="stockroom"] [data-skin="canvas-frame"]::after { box-shadow: inset 6px 0 0 var(--sr-steel), inset -6px 0 0 var(--sr-steel); }`
+Correct: `[data-theme="stockroom"] .sandbox-ui svg [data-sandbox-part="field-type"] { font-family: var(--font-ui), sans-serif; }`
 
 Wrong: `<Card className={theme === "whiteboard" ? "shadow-lg border-0" : ""}>` (a class switched per look).
 
 **The Full Dark Rule.** Every token that a look's light block sets, its dark block sets too. The light block outranks Slate's `.dark` block, so a missing dark value leaks the light value into dark mode. The contrast guard fails on a missing token.
 
-Correct: `--wb-frame` is set in both `:root[data-theme="whiteboard"]` and `.dark[data-theme="whiteboard"]`.
+Correct: `--sr-kraft` is set in both `:root[data-theme="stockroom"]` and `.dark[data-theme="stockroom"]`.
 
 Wrong: a look sets `--canvas-module-fill` in light only, and dark mode shows a white card on a dark canvas.
 
@@ -426,20 +426,20 @@ The palette is a set of semantic roles, not a hue list. Each look supplies its o
 
 ### Canvas skin
 
-The canvas has its own layer so a look can restyle the Sandbox without new markup: `--canvas-background`, `--canvas-grid`, `--canvas-grid-major`; departments (`--canvas-dept-fill`, `--canvas-dept-frame`, `--canvas-dept-ink` for the count, `--canvas-dept-name` for the name: `--ink` in Slate, `--canvas-dept-ink` in the other looks); module cards (`--canvas-module-fill`, `--canvas-module-frame`, `--canvas-module-ink`); field rows (`--canvas-row-rule`, `--canvas-row-stripe`, `--canvas-field-ink` for field names, `--canvas-type-ink` for type labels); lines (`--canvas-edge`); and line labels (`--canvas-label-fill`, `--canvas-label-frame`, `--canvas-label-ink`). In Slate these are aliases of the neutrals. Whiteboard and Stockroom give them their own materials. `--canvas-field-ink` is `--canvas-module-ink` in every look.
+The canvas has its own layer so a look can restyle the Sandbox without new markup: `--canvas-background`, `--canvas-grid`, `--canvas-grid-major`; departments (`--canvas-dept-fill`, `--canvas-dept-frame`, `--canvas-dept-ink` for the count, `--canvas-dept-name` for the name: `--ink` in all three looks); module cards (`--canvas-module-fill`, `--canvas-module-frame`, `--canvas-module-ink`); field rows (`--canvas-row-rule`, `--canvas-row-stripe`, `--canvas-field-ink` for field names, `--canvas-type-ink` for type labels); lines (`--canvas-edge`); and line labels (`--canvas-label-fill`, `--canvas-label-frame`, `--canvas-label-ink`). In Slate these are aliases of the neutrals. Whiteboard and Stockroom keep Slate's sizes, edges, weights, and lift, and change only colors, corners, and subtle head tints. `--canvas-field-ink` is `--canvas-module-ink` in every look.
 
 ### Department identity
 
 Four identity colors per look (`--dept-1` to `--dept-4`), cycled in department order. Each department also has four fills:
 
-| Token             | Fills                 | Slate                  | Whiteboard            | Stockroom                            |
-| ----------------- | --------------------- | ---------------------- | --------------------- | ------------------------------------ |
-| `--dept-n`        | identity mark         | identity hue           | pastel marker hue     | identity hue                         |
-| `--dept-n-band`   | department head       | `--canvas-dept-fill`   | the pastel `--dept-n` | one steel band for all               |
-| `--dept-n-card`   | module header         | `--canvas-module-fill` | light pastel tint     | paper end label (white in light)     |
-| `--dept-n-sheet`  | department frame body | `--canvas-dept-fill`   | `--canvas-dept-fill`  | `--canvas-dept-fill`                 |
-| `--dept-n-module` | module body           | `--canvas-module-fill` | `--dept-n-card`       | kraft (`--canvas-module-fill`)       |
-| `--dept-n-stripe` | alternate field rows  | `--canvas-row-stripe`  | `--dept-n-card`       | darker kraft (`--canvas-row-stripe`) |
+| Token             | Fills                 | Slate                  | Whiteboard                  | Stockroom                    |
+| ----------------- | --------------------- | ---------------------- | --------------------------- | ---------------------------- |
+| `--dept-n`        | identity mark         | identity hue           | pastel marker hue           | identity hue                 |
+| `--dept-n-band`   | department head       | `--canvas-dept-fill`   | faint pastel tint           | `--canvas-dept-fill`         |
+| `--dept-n-card`   | module header         | `--canvas-module-fill` | faint pastel tint           | faint kraft tint             |
+| `--dept-n-sheet`  | department frame body | `--canvas-dept-fill`   | `--canvas-dept-fill`        | `--canvas-dept-fill`         |
+| `--dept-n-module` | module body           | `--canvas-module-fill` | `--canvas-module-fill`      | `--canvas-module-fill`       |
+| `--dept-n-stripe` | alternate field rows  | `--canvas-row-stripe`  | `--canvas-module-fill`      | `--canvas-row-stripe`        |
 
 Slate and Stockroom stripe alternate field rows; Whiteboard sets the stripe equal to the module body, so its rows are divided by `--canvas-row-rule` only.
 
@@ -465,7 +465,7 @@ Wrong: a category row with only a colored left edge, or a second, larger mark dr
 
 ### Look-private tokens
 
-A look may define private material tokens for its own skin rules: `--wb-frame` and `--wb-frame-hi` (Whiteboard canvas frame), and `--sr-steel`, `--sr-kraft`, `--sr-label-fill`, and `--sr-label-ink` (Stockroom canvas frame and label detail). They follow The Full Dark Rule. Components never read them; a component reads only contract tokens.
+A look may define private material tokens for its own skin rules: `--sr-kraft`, `--sr-label-fill`, and `--sr-label-ink` (Stockroom label detail). They follow The Full Dark Rule. Components never read them; a component reads only contract tokens.
 
 ### Aliases
 
@@ -513,7 +513,7 @@ Wrong: a new chip tint that is checked only in Slate light.
 **Code Font:** `--font-code`. Geist Mono in Slate, Whiteboard and Stockroom.
 **Display Font:** `--font-display`, which each look sets. Slate uses Schibsted Grotesk (700 and 800) for page titles, other `h1` headings, and canvas department names, the same face the website and the film use for headings. The other looks set it to their UI font.
 
-**Character:** Slate reads as a precise, familiar product sans with a firm grotesk for titles. Each other look changes the face and the width, not the hierarchy. Faces load without preload, so a browser fetches a face only when rendered text uses it, and Slate pages load none of the look faces. Canvas lettering follows `--font-ui`; department names follow `--font-display` and field types follow `--font-code`.
+**Character:** Slate reads as a precise, familiar product sans with a firm grotesk for titles. Each other look changes the face and the width, not the hierarchy. Faces load without preload, so a browser fetches a face only when rendered text uses it, and Slate pages load none of the look faces. Canvas lettering follows `--font-ui`; department names follow `--font-display`, and field types follow `--font-code` (`--font-ui` in Stockroom).
 
 ### Hierarchy
 
@@ -571,7 +571,7 @@ The veil behind a dialog or sheet is `--scrim` (`bg-scrim`): 20% black in every 
 
 - **Every look:** a soft ambient lift from `globals.css`. Cards are flat in light and take the top catch-light in dark, with a `--rule` edge. Popovers take `--lift-raised`; dialogs and sheets take `--lift-overlay`; canvas nodes use `--lift-filter`. Every Tailwind shadow step maps to a lift token, so no component draws a shadow that its look did not set.
 
-Rules drawn with `box-shadow` are rules, not lifts: Whiteboard's canvas frame and Stockroom's canvas frame and module shelf lip. Exact shadow values live in `globals.css` and each look's canvas rules.
+Exact shadow values live in `globals.css`; no look sets its own canvas shadow.
 
 ### Named Rules
 
@@ -581,13 +581,13 @@ Correct: `Card` reads `border-card-edge` and `shadow-card`; no look rule targets
 
 Wrong: `[data-theme="whiteboard"] [data-slot="card"] { border: 0; box-shadow: ...; }`
 
-**The Ledge Not Block Rule.** A zero-blur lift layer is a vertical ledge of at most 2px. In a look's `--lift` tokens it is at low opacity under a soft shadow; a material edge (Stockroom's steel shelf lip under a kraft box) may be solid. It never offsets sideways and never becomes a block shadow.
+**The Ledge Not Block Rule.** A zero-blur lift layer is a vertical ledge of at most 2px. It is at low opacity under a soft shadow. It never offsets sideways and never becomes a block shadow.
 
 Correct: `--lift-filter: drop-shadow(0 2px 3px rgb(16 24 40 / 0.06)) drop-shadow(0 8px 18px rgb(16 24 40 / 0.12));` (Slate, shared by every look).
 
 Wrong: `--lift: 4px 4px 0 var(--ink);`
 
-**The Selection Lifts Rule.** On the canvas, state lift belongs to selection: the selected department or module takes `--lift-filter` and a heavier stroke. A look may give a node kind a resting material lift (Whiteboard modules, Stockroom's shelf lip), and it is the same on every node of that kind. Hovering a module or a line traces its connections: the rest dims to 35% opacity in 150ms, the traced lines turn `--action` at 2px (3.4px in Whiteboard), and nothing moves. A pinned cell ("Show on canvas") traces the same way whenever nothing is hovered. Clear, or a click on empty canvas, removes the trace.
+**The Selection Lifts Rule.** On the canvas, state lift belongs to selection: the selected department or module takes `--lift-filter` and a heavier stroke. A resting node has no lift in any look. Hovering a module or a line traces its connections: the rest dims to 35% opacity in 150ms, the traced lines turn `--action` at 2px, and nothing moves. A pinned cell ("Show on canvas") traces the same way whenever nothing is hovered. Clear, or a click on empty canvas, removes the trace.
 
 Correct: `.sandbox-ui :is([data-sandbox-node], [data-sandbox-edge])[data-trace="dim"] { opacity: 0.35; }`
 
@@ -601,25 +601,24 @@ Corners come from `--radius` and two steps above it, set per look: `--radius` (c
 
 Borders in the interface are 1px hairlines in every look; a look changes only their color through `--rule`, `--rule-strong`, and `--control-edge`. No look sets a border width on buttons, fields, notices, dialogs, tables, cards, or the top bar.
 
-Canvas corners derive from `--radius` in CSS (`rx` on the `data-sandbox-*` hooks): departments 1.75x (14px in Slate), modules 1.25x (10px), line labels 0.75x (6px). Stockroom sets 2px. The Sandbox uses the stronger rule. On the canvas, a look may thicken strokes for its material:
+Canvas corners derive from `--radius` in CSS (`rx` on the `data-sandbox-*` hooks): departments 1.75x (14px in Slate), modules 1.25x (10px), line labels 0.75x (6px). Stockroom sets 2px. The Sandbox uses the stronger rule. Every look uses the same strokes on the canvas:
 
-| Look       | Department frame (idle / selected) | Lines                                           | Relationship     | Handoff                 |
-| ---------- | ---------------------------------- | ----------------------------------------------- | ---------------- | ----------------------- |
-| Slate      | 1px / 2px                          | 1.6px, arrowheads, drift when traced            | dashed (5 4), `--action` | solid, `--canvas-edge` |
-| Whiteboard | 2.5px tape / 3.5px (any node)      | 2.6px, round caps, 3.4px when traced, drift off | dashed (10 6)            | solid                  |
-| Stockroom  | 6px steel uprights / 7px           | 1.6px, drift off                                | dashed (8 5)             | solid                  |
+| Part                               | Every look                           |
+| ---------------------------------- | ------------------------------------ |
+| Department frame (idle / selected) | 1px / 2px                            |
+| Lines                              | 1.6px, arrowheads, drift when traced |
+| Relationship                       | dashed (5 4), `--action`             |
+| Handoff                            | solid, `--canvas-edge`               |
 
-State strokes (selected, moving, drop target, pressed) stay heavier than idle strokes in every look. Whiteboard modules have no frame (`--canvas-module-frame: transparent`); Stockroom modules take a kraft edge.
-
-The canvas frame (`data-skin="canvas-frame"`) draws its look on a pointer-transparent layer above the canvas: a 4px aluminium frame with a 1px highlight (Whiteboard) or 6px steel uprights on both sides (Stockroom). Slate has no frame.
+State strokes (selected, moving, drop target, pressed) stay heavier than idle strokes in every look. The canvas frame (`data-skin="canvas-frame"`) draws no surface of its own in any look.
 
 The page ground (`data-skin="page"`) carries no look surface or pattern: every look paints it with its `--ground`. The Kanban board surface (`data-skin="board-surface"`) has no frame in any look.
 
 ### Named Rules
 
-**The Dash Means Link Rule.** On the canvas, a dash carries meaning, the same meaning as on the website and in the film. In Slate a relationship line is dashed (5 4) in `--action`, and a handoff to another department is a solid `--canvas-edge` line; both end in an arrowhead at the target module. A look may restyle width, cap, color, and dash length, but a relationship stays dashed and a handoff stays solid in every look, so the dash means the same thing wherever an owner sees it. Looks target the two kinds through `data-sandbox-edge-kind`. The Key's sample lines carry the same hooks, so they always match the canvas.
+**The Dash Means Link Rule.** On the canvas, a dash carries meaning, the same meaning as on the website and in the film. A relationship line is dashed (5 4) in `--action`, and a handoff to another department is a solid `--canvas-edge` line; both end in an arrowhead at the target module. A look may change only the color, so the dash means the same thing wherever an owner sees it. CSS targets the two kinds through `data-sandbox-edge-kind`. The Key's sample lines carry the same hooks, so they always match the canvas.
 
-Correct: `[data-theme="stockroom"] .sandbox-ui [data-sandbox-line][data-sandbox-edge-kind="relationship"] { stroke-dasharray: 8 5; }` beside a solid handoff rule.
+Correct: one shared `5 4` dash for relationships in `globals.css`, beside a solid handoff rule.
 
 Wrong: a look draws handoffs dashed and relationships dotted (both kinds are dashed, so a dash no longer means link).
 
@@ -1101,7 +1100,7 @@ Wrong: a disabled select for every setting, or a save error at the top of a dial
 
 ### Sandbox canvas (signature)
 
-An ERD-style canvas of the owner's own structure, drawn in the same materials as the website and the film. Departments are named frames on their own sheet (`--dept-n-sheet`) with a head band (`--dept-n-band`), a 3px top edge in the department color (the frame's own shape, clipped), an identity mark, and the name in `--font-display`. Modules are compact 232px table cards on `--dept-n-module`: a 34px header (`--dept-n-card`) with a table glyph and the table name, then 26px field rows with the name on the left in `--canvas-field-ink` and the type label on the right in `--font-code` and `--canvas-type-ink`, on `--dept-n-stripe` for alternate rows. A filled dot marks a required field; a hollow dot marks an optional one. Lines join tables at 1.6px and end in an arrowhead: a relationship is dashed in `--action`, a handoff is solid in `--canvas-edge` (the Dash Means Link Rule). Each line has a label chip (`--canvas-label-*`; `--action-text` ink on relationships) at the middle of the line, or at the first stop along it (35%, 65%, 20%, 80%) that no other line crosses, no table covers, and no other label overlaps. Hovering a module or line traces its connections in `--flow`, and only traced lines drift (2.4s per cycle) in Slate; Whiteboard and Stockroom turn the drift off. The Key (closed by default, opens upward) names relationship, handoff, required field, and optional field, and says in one line what a module and a line are. The minimap hides text and lines and shows frames and tables. When department frames or module tables cover each other, the canvas notice bar says "Some departments or modules overlap." with Auto-arrange and Dismiss; Dismiss holds until the layout changes, and Auto-arrange spaces rows by the drawn table height, so it never makes an overlap itself. Under reduced motion, the drift and the trace fade stop.
+An ERD-style canvas of the owner's own structure, drawn in the same materials as the website and the film. Departments are named frames on their own sheet (`--dept-n-sheet`) with a head band (`--dept-n-band`), a 3px top edge in the department color (the frame's own shape, clipped), an identity mark, and the name in `--font-display`. Modules are compact 232px table cards on `--dept-n-module`: a 34px header (`--dept-n-card`) with a table glyph and the table name, then 26px field rows with the name on the left in `--canvas-field-ink` and the type label on the right in `--canvas-type-ink` (`--font-code` in Slate and Whiteboard, `--font-ui` in Stockroom), on `--dept-n-stripe` for alternate rows. A filled dot marks a required field; a hollow dot marks an optional one. Lines join tables at 1.6px and end in an arrowhead: a relationship is dashed in `--action`, a handoff is solid in `--canvas-edge` (the Dash Means Link Rule). Each line has a label chip (`--canvas-label-*`; `--action-text` ink on relationships) at the middle of the line, or at the first stop along it (35%, 65%, 20%, 80%) that no other line crosses, no table covers, and no other label overlaps. Hovering a module or line traces its connections in `--flow`, and only traced lines drift (2.4s per cycle) in every look. The Key (closed by default, opens upward) names relationship, handoff, required field, and optional field, and says in one line what a module and a line are. The minimap hides text and lines and shows frames and tables. When department frames or module tables cover each other, the canvas notice bar says "Some departments or modules overlap." with Auto-arrange and Dismiss; Dismiss holds until the layout changes, and Auto-arrange spaces rows by the drawn table height, so it never makes an overlap itself. Under reduced motion, the drift and the trace fade stop.
 
 The **element bar** holds an element's create controls. It is not canvas content: it is drawn at screen scale over the canvas, so it reads the same at every zoom, and it keeps the slim sizes and the 44px floor. It is a `--surface-raised` bar with a 1px inset `--rule` edge, `--lift-raised`, the `rounded-md` corner, and 3px padding. Its ghost buttons carry an icon and one word (`+ Module`, `+ Field`, `Connect`) at 13px weight 500, 28px tall from 1280px and 44px below; the button whose popover is open takes the 14% ink tint. Accessible names name the result and the parent ("Add module to Sales", "Add field to Orders", "Connect Orders to another module"), and the bar is a group named "Orders actions". A department's bar never covers the name or the module count. It tries three places in order: in its head band after the name; 6px above the frame when it would reach the count; and, when that space is outside the canvas pane, 6px under the head band inside the frame, its right edge under the count's right edge and never left of the identity mark (a frame narrower than the bar lets it hang past the right edge). A department focused from the Structure tree or a link opens with its frame top at the bar's height plus 12px under the pane top (at least 24px), so a bar too wide for the band sits above the frame; the inside place shows only after a pan, and there it can cover the right end of a module header until the canvas moves. A module's bar sits 6px under its card, aligned left, where the next field appears; it moves above the header when the card bottom is out of view, and to 6px under the header, over the first field rows, when the space above is outside the pane too. A selected field shows its module's bar. The selected element's bar always shows. Another element's bar shows after the pointer rests on it for 120ms or when its Structure row takes focus, stays 300ms after the pointer leaves, and hides while the canvas pans, zooms, or drags. Below 768px only the selected element's bar shows, pinned to the bottom of the canvas pane with an 8px inset: the department mark and the element name, then 44px controls. Connect with fewer than two modules is disabled with "Add a second module first.".
 
