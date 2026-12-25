@@ -846,7 +846,9 @@ async function installFileManagement(page: Page, startArchived = false) {
           ? [{ ...file, board_id: malformedFile ? departmentId : boardId }]
           : [];
       return route.fulfill({
-        json: pageOf(items, { limit: 25 }),
+        json: pageOf(items, {
+          limit: Number(url.searchParams.get("limit") ?? 20),
+        }),
       });
     }
     if (path === `/api/boards/${boardId}/files/${controlFileId}/archive`) {
@@ -957,7 +959,7 @@ test("another Board invalidation refreshes the All boards search in place", asyn
   });
   await expect.poll(() => queries.length).toBe(before + 1);
   expect(queries.at(-1)?.get("search")).toBe("Dispatch");
-  expect(queries.at(-1)?.get("limit")).toBe("100");
+  expect(queries.at(-1)?.get("limit")).toBe("50");
   expect(queries.at(-1)?.get("offset")).toBe("0");
   expect(queries.at(-1)?.get("status")).toBe("active");
   await expect(
@@ -988,7 +990,7 @@ test("live unattached-file list and Board metadata retain the management draft",
   api.archiveRemote();
   await sendOpenViewEvent(page, "invalidate", { entity: "files" });
   await expect(
-    manage.getByText("No unattached files on this page.", { exact: true }),
+    manage.getByText("No unattached files.", { exact: true }),
   ).toBeVisible();
   await expect(manage.getByLabel("Name", { exact: true })).toHaveValue(
     "My local Board name",
@@ -1767,4 +1769,196 @@ test("an archived board says so once, in its Archived chip, whose reason opens o
   await expect(tooltip).toHaveText("Archived boards are read-only.");
   // No band above the page repeats it.
   await expect(page.getByText(/archived and read-only/)).toHaveCount(0);
+});
+
+test("Board settings Activity scrolls through 35 rows, retries a failed page, freezes on live updates, and clears on access loss", async ({
+  page,
+}) => {
+  await installFileManagement(page);
+  const allRows = Array.from({ length: 35 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index + 700).padStart(12, "0")}`,
+    created_at: new Date(
+      Date.parse("2026-09-24T12:00:00Z") - index * 60_000,
+    ).toISOString(),
+    kind: "board" as const,
+    action: "update" as const,
+    summary: "Board updated",
+    actor_label: `Actor ${String(index + 1).padStart(2, "0")}`,
+    group: null,
+  }));
+  const reads: string[] = [];
+  let failPage2 = true;
+  let statusOverride: number | null = null;
+  await page.route(`**/api/boards/${boardId}/activity?*`, (route) => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit"));
+    const offset = Number(url.searchParams.get("offset"));
+    reads.push(`${offset}:${limit}`);
+    if (statusOverride !== null) {
+      return route.fulfill({
+        status: statusOverride,
+        json: { detail: "Unavailable" },
+      });
+    }
+    if (offset > 0 && failPage2) {
+      failPage2 = false;
+      return route.fulfill({
+        status: 503,
+        json: { detail: "Transient failure" },
+      });
+    }
+    const items = allRows.slice(offset, offset + limit);
+    return route.fulfill({
+      json: pageOf(items, {
+        limit,
+        offset,
+        total: allRows.length,
+        hasMore: offset + items.length < allRows.length,
+      }),
+    });
+  });
+
+  await page.goto(`/boards?board=${boardId}&section=posts&settings=activity`);
+  const sheet = settingsSheet(page);
+  const feed = sheet.getByRole("list", { name: "Board activity", exact: true });
+  await expect(feed.getByRole("listitem")).toHaveCount(20);
+  expect(reads[0]).toBe("0:20");
+  await expect(sheet.getByText("35 entries", { exact: true })).toBeVisible();
+
+  const panel = sheet.getByRole("tabpanel");
+  await panel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(
+    sheet.getByText("Older activity could not be loaded.", { exact: true }),
+  ).toBeVisible();
+  await expect(feed.getByRole("listitem")).toHaveCount(20);
+
+  await sheet.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(feed.getByRole("listitem")).toHaveCount(35);
+  await expect(sheet.getByText("End of list", { exact: true })).toBeVisible();
+
+  // Live update while scrolled down keeps rows frozen and shows Refresh.
+  const beforeLive = reads.length;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "boards",
+    board_id: boardId,
+  });
+  await expect(
+    sheet.getByText("New updates available", { exact: true }),
+  ).toBeVisible();
+  expect(reads.slice(beforeLive)).toEqual(["0:20"]);
+  await expect(feed.getByRole("listitem")).toHaveCount(35);
+  await sheet.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(feed.getByRole("listitem")).toHaveCount(20);
+
+  // Refusal on a later read clears loaded activity at once.
+  statusOverride = 403;
+  await panel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(feed).toHaveCount(0);
+  await expect(sheet.getByText("Actor 01")).toHaveCount(0);
+});
+
+test("Board settings Activity shows its empty state when no entries exist", async ({
+  page,
+}) => {
+  await installFileManagement(page);
+  await page.route(`**/api/boards/${boardId}/activity?*`, (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({
+      json: pageOf([], {
+        limit: Number(url.searchParams.get("limit") ?? 20),
+        offset: 0,
+        total: 0,
+        hasMore: false,
+      }),
+    });
+  });
+  await page.goto(`/boards?board=${boardId}&section=posts&settings=activity`);
+  const sheet = settingsSheet(page);
+  await expect(
+    sheet.getByText("No activity yet", { exact: true }),
+  ).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Load more" })).toHaveCount(0);
+});
+
+test("Board settings Check a person scrolls with overlap, retries failures, and clears on refusal", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page);
+  await installFileManagement(page);
+  const people = Array.from({ length: 60 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index + 800).padStart(12, "0")}`,
+    username: `person-${String(index + 1).padStart(2, "0")}`,
+    display_name: `Person ${String(index + 1).padStart(2, "0")}`,
+  }));
+  const reads: string[] = [];
+  let failMore = true;
+  let statusOverride: number | null = null;
+  await page.route(`**/api/boards/${boardId}/preview-users?*`, (route) => {
+    const url = new URL(route.request().url());
+    const limit = Number(url.searchParams.get("limit"));
+    const offset = Number(url.searchParams.get("offset"));
+    reads.push(`${offset}:${limit}`);
+    if (statusOverride !== null) {
+      return route.fulfill({
+        status: statusOverride,
+        json: { detail: "Forbidden" },
+      });
+    }
+    if (offset > 0 && failMore) {
+      failMore = false;
+      return route.fulfill({
+        status: 503,
+        json: { detail: "Unavailable" },
+      });
+    }
+    const search = (url.searchParams.get("search") ?? "").toLowerCase();
+    const filtered = people.filter((p) =>
+      p.display_name.toLowerCase().includes(search),
+    );
+    const items = filtered.slice(offset, offset + limit);
+    return route.fulfill({
+      json: pageOf(items, {
+        limit,
+        offset,
+        total: filtered.length,
+        hasMore: offset + items.length < filtered.length,
+      }),
+    });
+  });
+
+  await page.goto(`/boards?board=${boardId}&section=posts&settings=access`);
+  const sheet = settingsSheet(page);
+  await sheet.getByRole("combobox", { name: "Person", exact: true }).click();
+  await expect(page.getByRole("option", { name: /Person 01/ })).toBeVisible();
+  expect(reads[0]).toBe("0:25");
+  await page.getByRole("button", { name: "Load more", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("People could not be loaded.")).toBeVisible();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByRole("option", { name: /Person 35/ })).toBeVisible();
+  expect(reads.some((entry) => entry.startsWith("20:25"))).toBe(true);
+
+  // A live update never stops the list: the next page still loads.
+  const beforeLive = reads.length;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "boards",
+    board_id: boardId,
+  });
+  await expect.poll(() => reads.slice(beforeLive)).toContain("0:25");
+  await page.getByRole("button", { name: "Load more", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("option", { name: /Person 60/ })).toBeVisible();
+
+  statusOverride = 403;
+  await page
+    .getByRole("combobox", { name: "Search person", exact: true })
+    .fill("Person 0");
+  await expect(
+    sheet.getByText("Check a person is unavailable.", { exact: true }),
+  ).toBeVisible();
+  await expect(sheet.getByRole("combobox", { name: "Person" })).toHaveCount(0);
 });
