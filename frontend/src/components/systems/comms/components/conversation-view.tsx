@@ -30,6 +30,7 @@ import { useCommsListActions } from "../state/use-comms-list-actions";
 import { reportCommsDone, reportCommsError } from "../state/comms-feedback";
 import { threadMessages, type Message } from "../domain/view-model";
 import { useCommsHistory } from "../state/use-comms-history";
+import { useScrollDirection } from "../state/use-scroll-direction";
 import { useVisibleCommsRead } from "../state/use-visible-comms-read";
 import { useCommsClient } from "../state/client-context";
 import { useLoadNearEnd } from "@/components/ui/use-load-near-end";
@@ -89,16 +90,18 @@ export function ConversationView({
   useLayoutEffect(() => {
     setScrollRoot(messageList.current);
   }, [messageList, selected]);
-  const [userScrolledKey, setUserScrolledKey] = useState<string | null>(null);
-  const userScrolled = userScrolledKey === selected;
+  const { direction, handlers: scrollHandlers } = useScrollDirection(
+    selected,
+    history.pin,
+  );
   const canAutoOlder =
-    userScrolled &&
+    direction === "older" &&
     canView &&
     Boolean(history.page?.pagination.has_older) &&
     !history.loading &&
     !history.error;
   const canAutoNewer =
-    userScrolled &&
+    direction === "newer" &&
     canView &&
     Boolean(history.page?.pagination.has_newer) &&
     !history.loading &&
@@ -301,38 +304,9 @@ export function ConversationView({
           aria-label="Messages"
           aria-busy={history.loading ? "true" : "false"}
           className="relative h-full min-w-0 scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain px-2 py-4 motion-reduce:scroll-auto sm:px-4"
-          onWheel={(event) => {
-            if (event.deltaY !== 0) {
-              setUserScrolledKey(selected);
-              history.pin();
-            }
-          }}
-          onTouchMove={() => {
-            setUserScrolledKey(selected);
-            history.pin();
-          }}
-          onPointerDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setUserScrolledKey(selected);
-              history.pin();
-            }
-          }}
-          onKeyDown={(event) => {
-            if (
-              [
-                "ArrowUp",
-                "ArrowDown",
-                "PageUp",
-                "PageDown",
-                "Home",
-                "End",
-              ].includes(event.key)
-            ) {
-              setUserScrolledKey(selected);
-              history.pin();
-            }
-          }}
+          {...scrollHandlers}
           onScroll={(event) => {
+            scrollHandlers.onScroll(event);
             const list = event.currentTarget;
             navigation.setAwayFromLatest(
               list.scrollHeight - list.scrollTop - list.clientHeight > 120,

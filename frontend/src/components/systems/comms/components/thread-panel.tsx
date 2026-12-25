@@ -61,6 +61,7 @@ import type {
 import { reportCommsDone, reportCommsError } from "../state/comms-feedback";
 import { useCommsCommands } from "../state/runtime";
 import { useCommsHistory } from "../state/use-comms-history";
+import { useScrollDirection } from "../state/use-scroll-direction";
 import {
   createCommsMessageOperations,
   submitCommsDraft,
@@ -153,8 +154,7 @@ export function ThreadPanel({
   useLayoutEffect(() => {
     setScrollRoot(list.current);
   }, [thread.id]);
-  const [userScrolledKey, setUserScrolledKey] = useState<string | null>(null);
-  const userScrolled = userScrolledKey === thread.id;
+  const { direction, handlers: scrollHandlers } = useScrollDirection(thread.id);
   const [editRequest, setEditRequest] = useState<{
     id: string;
     text: string;
@@ -167,12 +167,12 @@ export function ThreadPanel({
     thread.messageId,
   );
   const canAutoOlder =
-    userScrolled &&
+    direction === "older" &&
     Boolean(history.page?.pagination.has_older) &&
     !history.loading &&
     !history.error;
   const canAutoNewer =
-    userScrolled &&
+    direction === "newer" &&
     Boolean(history.page?.pagination.has_newer) &&
     !history.loading &&
     !history.error;
@@ -370,27 +370,7 @@ export function ThreadPanel({
           <MessageScrollerViewport
             ref={list}
             aria-label="Thread messages"
-            onWheel={(event) => {
-              if (event.deltaY !== 0) setUserScrolledKey(thread.id);
-            }}
-            onTouchMove={() => setUserScrolledKey(thread.id)}
-            onPointerDown={(event) => {
-              if (event.target === event.currentTarget)
-                setUserScrolledKey(thread.id);
-            }}
-            onKeyDown={(event) => {
-              if (
-                [
-                  "ArrowUp",
-                  "ArrowDown",
-                  "PageUp",
-                  "PageDown",
-                  "Home",
-                  "End",
-                ].includes(event.key)
-              )
-                setUserScrolledKey(thread.id);
-            }}
+            {...scrollHandlers}
           >
             <MessageScrollerContent className="gap-0 pb-4">
               {message && (

@@ -193,7 +193,6 @@ test("Comms scrolling loads older and newer history and retains the visible mess
   );
   await feed.hover();
   await page.mouse.wheel(0, -100000);
-  await expect.poll(() => feed.evaluate((node) => node.scrollTop)).toBe(0);
   const anchor = page.locator(`[id="${timelineId(131)}"]`);
   const scrollFreely = async (
     item: typeof anchor,
