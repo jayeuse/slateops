@@ -32,6 +32,7 @@ import { threadMessages, type Message } from "../domain/view-model";
 import { useCommsHistory } from "../state/use-comms-history";
 import { useVisibleCommsRead } from "../state/use-visible-comms-read";
 import { useCommsClient } from "../state/client-context";
+import { useLoadNearEnd } from "@/components/ui/use-load-near-end";
 import type { MessageDraft } from "./message-shared";
 import { TypingIndicator } from "./typing-indicator";
 
@@ -84,6 +85,36 @@ export function ConversationView({
   useEffect(() => setEditRequest(undefined), [selected]);
   const history = useCommsHistory(selected, messageId, canView, messageList);
   const records = history.records;
+  const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    setScrollRoot(messageList.current);
+  }, [messageList, selected]);
+  const [userScrolledKey, setUserScrolledKey] = useState<string | null>(null);
+  const userScrolled = userScrolledKey === selected;
+  const canAutoOlder =
+    userScrolled &&
+    canView &&
+    Boolean(history.page?.pagination.has_older) &&
+    !history.loading &&
+    !history.error;
+  const canAutoNewer =
+    userScrolled &&
+    canView &&
+    Boolean(history.page?.pagination.has_newer) &&
+    !history.loading &&
+    !history.error;
+  const { sentinelRef: olderSentinelRef, loadMoreButtonRef: olderButtonRef } =
+    useLoadNearEnd({
+      root: scrollRoot,
+      enabled: canAutoOlder,
+      onLoad: history.older,
+    });
+  const { sentinelRef: newerSentinelRef, loadMoreButtonRef: newerButtonRef } =
+    useLoadNearEnd({
+      root: scrollRoot,
+      enabled: canAutoNewer,
+      onLoad: history.newer,
+    });
   const allMessages = useMemo(
     () => [
       ...new Map(
@@ -271,11 +302,20 @@ export function ConversationView({
           aria-busy={history.loading ? "true" : "false"}
           className="relative h-full min-w-0 scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain px-2 py-4 motion-reduce:scroll-auto sm:px-4"
           onWheel={(event) => {
-            if (event.deltaY !== 0) history.pin();
+            if (event.deltaY !== 0) {
+              setUserScrolledKey(selected);
+              history.pin();
+            }
           }}
-          onTouchMove={() => history.pin()}
+          onTouchMove={() => {
+            setUserScrolledKey(selected);
+            history.pin();
+          }}
           onPointerDown={(event) => {
-            if (event.target === event.currentTarget) history.pin();
+            if (event.target === event.currentTarget) {
+              setUserScrolledKey(selected);
+              history.pin();
+            }
           }}
           onKeyDown={(event) => {
             if (
@@ -287,8 +327,10 @@ export function ConversationView({
                 "Home",
                 "End",
               ].includes(event.key)
-            )
+            ) {
+              setUserScrolledKey(selected);
               history.pin();
+            }
           }}
           onScroll={(event) => {
             const list = event.currentTarget;
@@ -334,9 +376,20 @@ export function ConversationView({
                     />
                   )}
                   {history.page?.pagination.has_older && (
-                    <Action disabled={history.loading} onClick={history.older}>
-                      Load older messages
-                    </Action>
+                    <>
+                      <div
+                        ref={olderSentinelRef}
+                        aria-hidden="true"
+                        className="h-px w-full shrink-0"
+                      />
+                      <Action
+                        ref={olderButtonRef}
+                        disabled={history.loading}
+                        onClick={history.older}
+                      >
+                        Load older messages
+                      </Action>
+                    </>
                   )}
                   {history.page &&
                     !history.loading &&
@@ -406,9 +459,20 @@ export function ConversationView({
               onDirect={startDirect}
               footer={
                 history.page?.pagination.has_newer && (
-                  <Action disabled={history.loading} onClick={history.newer}>
-                    Load newer messages
-                  </Action>
+                  <>
+                    <Action
+                      ref={newerButtonRef}
+                      disabled={history.loading}
+                      onClick={history.newer}
+                    >
+                      Load newer messages
+                    </Action>
+                    <div
+                      ref={newerSentinelRef}
+                      aria-hidden="true"
+                      className="h-px w-full shrink-0"
+                    />
+                  </>
                 )
               }
             />

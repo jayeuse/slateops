@@ -20,6 +20,7 @@ import {
   type Thread,
 } from "../domain/view-model";
 import { ReadError } from "@/components/ui/read-error";
+import { useLoadNearEnd } from "@/components/ui/use-load-near-end";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -148,6 +149,12 @@ export function ThreadPanel({
     "",
   );
   const list = useRef<HTMLDivElement>(null);
+  const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    setScrollRoot(list.current);
+  }, [thread.id]);
+  const [userScrolledKey, setUserScrolledKey] = useState<string | null>(null);
+  const userScrolled = userScrolledKey === thread.id;
   const [editRequest, setEditRequest] = useState<{
     id: string;
     text: string;
@@ -159,6 +166,28 @@ export function ThreadPanel({
     list,
     thread.messageId,
   );
+  const canAutoOlder =
+    userScrolled &&
+    Boolean(history.page?.pagination.has_older) &&
+    !history.loading &&
+    !history.error;
+  const canAutoNewer =
+    userScrolled &&
+    Boolean(history.page?.pagination.has_newer) &&
+    !history.loading &&
+    !history.error;
+  const { sentinelRef: olderSentinelRef, loadMoreButtonRef: olderButtonRef } =
+    useLoadNearEnd({
+      root: scrollRoot,
+      enabled: canAutoOlder,
+      onLoad: history.older,
+    });
+  const { sentinelRef: newerSentinelRef, loadMoreButtonRef: newerButtonRef } =
+    useLoadNearEnd({
+      root: scrollRoot,
+      enabled: canAutoNewer,
+      onLoad: history.newer,
+    });
   const replies = history.messages;
   const loadedRecords = [
     ...new Map(
@@ -338,7 +367,31 @@ export function ThreadPanel({
       </header>
       <MessageScrollerProvider autoScroll={false} defaultScrollPosition="start">
         <MessageScroller className="min-h-0 flex-1">
-          <MessageScrollerViewport ref={list} aria-label="Thread messages">
+          <MessageScrollerViewport
+            ref={list}
+            aria-label="Thread messages"
+            onWheel={(event) => {
+              if (event.deltaY !== 0) setUserScrolledKey(thread.id);
+            }}
+            onTouchMove={() => setUserScrolledKey(thread.id)}
+            onPointerDown={(event) => {
+              if (event.target === event.currentTarget)
+                setUserScrolledKey(thread.id);
+            }}
+            onKeyDown={(event) => {
+              if (
+                [
+                  "ArrowUp",
+                  "ArrowDown",
+                  "PageUp",
+                  "PageDown",
+                  "Home",
+                  "End",
+                ].includes(event.key)
+              )
+                setUserScrolledKey(thread.id);
+            }}
+          >
             <MessageScrollerContent className="gap-0 pb-4">
               {message && (
                 <div className="grid shrink-0 grid-cols-[32px_minmax(0,1fr)] items-start gap-x-3 border-b px-3 py-3 text-sm">
@@ -379,7 +432,16 @@ export function ThreadPanel({
                 />
               )}
               {history.page?.pagination.has_older && (
-                <Action onClick={history.older}>Load older replies</Action>
+                <>
+                  <div
+                    ref={olderSentinelRef}
+                    aria-hidden="true"
+                    className="h-px w-full shrink-0"
+                  />
+                  <Action ref={olderButtonRef} onClick={history.older}>
+                    Load older replies
+                  </Action>
+                </>
               )}
               <LoadingRegion
                 loading={history.loading && !replies.length && !history.error}
@@ -414,7 +476,16 @@ export function ThreadPanel({
                 />
               </LoadingRegion>
               {history.page?.pagination.has_newer && (
-                <Action onClick={history.newer}>Load newer replies</Action>
+                <>
+                  <Action ref={newerButtonRef} onClick={history.newer}>
+                    Load newer replies
+                  </Action>
+                  <div
+                    ref={newerSentinelRef}
+                    aria-hidden="true"
+                    className="h-px w-full shrink-0"
+                  />
+                </>
               )}
               {!history.loading && !history.error && !replies.length && (
                 <Empty className="px-5 py-8">
