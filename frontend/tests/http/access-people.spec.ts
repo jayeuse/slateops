@@ -852,6 +852,29 @@ test("the closed directory requests server pages and searches before paging", as
   await expect.poll(() => api.listReads.at(-1)?.get("limit")).toBe("5");
 });
 
+test("choosing the status that is already chosen keeps the page", async ({
+  page,
+}) => {
+  const api = await mockAccessApi(page);
+  addPeople(api, 110, 700);
+  await page.goto("/access?view=people");
+  await page
+    .getByRole("navigation", { name: "People pages", exact: true })
+    .getByRole("button", { name: "Go to next page", exact: true })
+    .click();
+  const secondPage = page.getByText(/^Showing 11–20 of/);
+  await expect(secondPage).toBeVisible();
+  await page.getByRole("button", { name: /^Status:/ }).click();
+  const all = page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: /^All/ });
+  await expect(all).toBeChecked();
+  await all.click();
+  await page.keyboard.press("Escape");
+  await expect(secondPage).toBeVisible();
+  expect(api.listReads.at(-1)?.get("offset")).toBe("10");
+});
+
 test("combined directory filters and sort aliases reach the server with the matching total", async ({
   page,
 }) => {

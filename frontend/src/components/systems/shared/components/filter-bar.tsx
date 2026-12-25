@@ -198,10 +198,14 @@ export function FilterBar<T extends string = string>({
   const searchInputId = search?.id ?? generatedSearchId;
   const showAdd = Boolean(addFilter && addFilter.items.length > 0);
   const showRight = Boolean(sort || actions);
+  const barRef = useRef<HTMLElement>(null);
   const focusBarTarget = () => {
     const target =
       resolvedAddButtonRef.current ??
-      (search ? document.getElementById(searchInputId) : null);
+      (search ? document.getElementById(searchInputId) : null) ??
+      barRef.current?.querySelector<HTMLElement>(
+        "button[data-filter-chip]:not(:disabled)",
+      );
     target?.focus();
   };
   const focusLost = () => {
@@ -215,6 +219,17 @@ export function FilterBar<T extends string = string>({
     window.requestAnimationFrame(() => {
       if (focusLost()) focusBarTarget();
     });
+  };
+  // The menu can leave the page late, after the person has closed the filter
+  // and opened something else, so it takes focus only when nothing has it.
+  const returnFocusAfterMenu = () => {
+    window.requestAnimationFrame(() => {
+      const open = document.activeElement?.closest(
+        "[role='dialog'], [role='menu']",
+      );
+      if (!open && focusLost()) focusBarTarget();
+    });
+    return false;
   };
   const returnFocusAfterClose = (trigger: HTMLButtonElement | null) => {
     window.requestAnimationFrame(() => {
@@ -234,6 +249,7 @@ export function FilterBar<T extends string = string>({
       value={{ returnFocusToBar, returnFocusAfterClose }}
     >
       <section
+        ref={barRef}
         aria-label={label}
         className="flex min-w-0 shrink-0 flex-col gap-2"
       >
@@ -284,6 +300,7 @@ export function FilterBar<T extends string = string>({
                   align="start"
                   aria-label={addFilter.ariaLabel ?? "Add filter"}
                   className="slim-ui min-w-52"
+                  finalFocus={returnFocusAfterMenu}
                 >
                   {addFilter.items.map((item) => (
                     <Fragment key={item.key}>
@@ -466,6 +483,7 @@ export function FilterChip({
             <button
               ref={triggerRef}
               type="button"
+              data-filter-chip=""
               aria-label={chipLabel}
               aria-describedby={disabled ? disabledReasonId : undefined}
               title={disabledReason}
@@ -582,7 +600,10 @@ function FilterOptionRow({
           checked && "bg-action-tint/60 text-action-text font-medium",
         )}
         onFocus={onFocus}
-        onClick={() => onSelect?.(option.id)}
+        onClick={() => {
+          // The current option changes nothing, so the list keeps its page.
+          if (!checked) onSelect?.(option.id);
+        }}
       >
         <Check
           aria-hidden="true"

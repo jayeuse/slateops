@@ -1245,6 +1245,55 @@ test("Events desktop keyboard Escape returns focus to the invoking detail row at
   expect(state.security.writes).toEqual([]);
 });
 
+test("a + Filter menu that leaves the page late does not take focus back from a row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockSecurityEvents(page);
+  await openFeed(page);
+  // Hold the menu's closing animation, as a busy computer can do.
+  await page.evaluate(() => {
+    const held = new CSSStyleSheet();
+    held.replaceSync(
+      '[role="menu"][data-ending-style] { transition-duration: 60s !important; animation-duration: 60s !important; }',
+    );
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, held];
+  });
+  await feed(page).getByRole("button", { name: "Filter", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Date", exact: true }).click();
+  const filter = page.getByRole("dialog", { name: "Date filter", exact: true });
+  await expect(filter.getByLabel("From", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(filter).toBeHidden();
+  const opener = feed(page)
+    .getByLabel(/^Details for Sign-in failure/)
+    .first();
+  // The details sheet and the menu can leave in the same moment: nothing has
+  // focus, then the sheet gives it back to its row.
+  await opener.evaluate((row) => {
+    const menu = document.querySelector('[role="menu"]');
+    if (!menu) throw new Error("The menu already left the page.");
+    (document.activeElement as HTMLElement | null)?.blur();
+    new MutationObserver((_, observer) => {
+      if (menu.isConnected) return;
+      observer.disconnect();
+      (row as HTMLElement).focus();
+    }).observe(document.body, { childList: true, subtree: true });
+    for (const animation of document.getAnimations()) animation.finish();
+  });
+  await expect(page.locator('[role="menu"]')).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  // The menu's own check runs on the next frame.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  await expect(opener).toBeFocused();
+});
+
 // Light and dark share this layout; the color theme changes no reflow branch.
 test("Events compact keyboard details and date filters remain reachable at 125 percent reflow", async ({
   page,
