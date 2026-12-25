@@ -6,7 +6,10 @@ import {
   type Page,
 } from "./helpers/test";
 import { pageOf } from "../helpers/pagination";
-import { wireRecord } from "../helpers/wire";
+import { emptyWireQuery } from "../helpers/query-definitions";
+import { wireRecord, wireView } from "../helpers/wire";
+import { openedSheet } from "./helpers/settled";
+import { sendOpenViewEvent } from "./helpers/openview-event-source";
 import {
   installListApi,
   listIds,
@@ -1021,4 +1024,1065 @@ test("a hovered or open row is one tint across its sticky and scrolling cells", 
       }),
     )
     .toBe(true);
+});
+
+const niaId = "00000000-0000-4000-8000-000000000a31";
+
+async function installPeople(page: Page) {
+  await page.route(
+    `**/api/modules/${listIds.module}/assignable-users**`,
+    (route) =>
+      route.fulfill({
+        json: pageOf(
+          [
+            {
+              id: listIds.person,
+              display_name: "Mara Harbone",
+              username: "mara.harbone",
+            },
+            {
+              id: niaId,
+              display_name: "Nia Cole",
+              username: "nia.cole",
+            },
+          ],
+          { limit: 100 },
+        ),
+      }),
+  );
+}
+
+const viewColumns: {
+  field_id: string;
+  expected_type: "text" | "select" | "boolean" | "user";
+}[] = [
+  { field_id: listIds.name, expected_type: "text" },
+  { field_id: listIds.status, expected_type: "select" },
+  { field_id: listIds.paid, expected_type: "boolean" },
+  { field_id: listIds.owner, expected_type: "user" },
+];
+
+type ViewTestColumn = (typeof viewColumns)[number];
+
+async function installSavedView(
+  page: Page,
+  options: {
+    layout?: "table" | "grid";
+    columns?: ViewTestColumn[];
+  } = {},
+) {
+  const columns = options.columns ?? viewColumns;
+  const view = wireView({
+    id: listIds.view,
+    module_id: listIds.module,
+    name: "All contacts",
+    is_default: true,
+    definition: emptyWireQuery({ columns }),
+    presentation: {
+      version: 1,
+      layout: options.layout ?? "table",
+      column_field_ids: columns.map((column) => column.field_id),
+      pinned_field_ids: [],
+      density: "comfortable",
+      wrap: false,
+      card_size: "comfortable",
+      primary_field_id: listIds.name,
+      secondary_field_id: columns.some(
+        (column) => column.field_id === listIds.status,
+      )
+        ? listIds.status
+        : null,
+      group_by_field_id: null,
+    },
+    created_at: "2026-11-01T08:00:00Z",
+    updated_at: "2026-11-01T08:00:00Z",
+  });
+  await page.route("**/api/views**", (route) => {
+    const request = route.request();
+    if (request.method() !== "GET") return route.fallback();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/views")
+      return route.fulfill({ json: pageOf([view], { limit: 100 }) });
+    if (path === `/api/views/${listIds.view}`)
+      return route.fulfill({ json: view });
+    return route.fallback();
+  });
+}
+
+async function installGridView(page: Page) {
+  await installSavedView(page, { layout: "grid" });
+}
+
+function recordMenuLabels(name: string) {
+  return [
+    "Open",
+    "Open in new tab",
+    "Change status",
+    "Assign to",
+    `Filter by "${name}"`,
+    `Copy "${name}"`,
+    "Copy link",
+    "Delete",
+  ];
+}
+
+function readRecordMenuLabels(name: string) {
+  return [
+    "Open",
+    "Open in new tab",
+    `Filter by "${name}"`,
+    `Copy "${name}"`,
+    "Copy link",
+  ];
+}
+
+function gridList(page: Page) {
+  return page.getByRole("list", { name: "Grid records" });
+}
+
+function recordScope(page: Page, layout: "table" | "grid", name: string) {
+  return layout === "grid"
+    ? gridList(page).getByRole("listitem").filter({ hasText: name })
+    : table(page).getByRole("row").filter({ hasText: name });
+}
+
+async function recordClipboard(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          document.documentElement.dataset.copiedText = text;
+        },
+      },
+    });
+  });
+  return () =>
+    page.evaluate(() => document.documentElement.dataset.copiedText ?? null);
+}
+
+test("right-click opens a record's menu and leaves links, fields and selected text to the browser", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page);
+  await installPeople(page);
+  await openContacts(page);
+  await page.evaluate(() => {
+    const events: Event[] = [];
+    (window as Window & { menuEvents?: Event[] }).menuEvents = events;
+    window.addEventListener("contextmenu", (event) => events.push(event), true);
+  });
+  const defaultPrevented = () =>
+    page.evaluate(
+      () =>
+        (window as Window & { menuEvents?: Event[] }).menuEvents?.map(
+          (event) => event.defaultPrevented,
+        ) ?? [],
+    );
+  const ana = row(page, "Ana Cruz");
+  const actions = ana.getByRole("button", { name: "Record 1 actions" });
+  const nameCell = ana.getByRole("cell").filter({ hasText: "Ana Cruz" });
+
+  // A plain cell opens the record's menu, and Escape returns focus to its
+  // row's ... button.
+  await nameCell.click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Record 1 actions" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(actions).toBeFocused();
+
+  // A link, an input and selected text inside the row keep the browser's
+  // menu.
+  await nameCell.evaluate((cell) => {
+    const text = document.createElement("span");
+    text.textContent = "Selected words";
+    const link = document.createElement("a");
+    link.href = "#record-link";
+    link.textContent = "Record link";
+    const input = document.createElement("input");
+    input.setAttribute("aria-label", "Inline field");
+    input.value = "Text";
+    for (const node of [text, link, input]) {
+      node.style.position = "relative";
+      node.style.zIndex = "10";
+    }
+    cell.append(text, link, input);
+  });
+  const selected = page.getByText("Selected words", { exact: true });
+  await selected.evaluate((span) => {
+    const range = document.createRange();
+    range.selectNodeContents(span);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  });
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(
+    "Selected words",
+  );
+  await selected.click({ button: "right" });
+  await expect(menu).toHaveCount(0);
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+
+  await page.getByRole("link", { name: "Record link" }).click({
+    button: "right",
+  });
+  await expect(menu).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Inline field" }).click({
+    button: "right",
+  });
+  await expect(menu).toHaveCount(0);
+  expect(await defaultPrevented()).toEqual([true, false, false, false]);
+});
+
+for (const layout of ["table", "grid"] as const) {
+  test(`a writer opens the same record menu by ... button, right-click and keyboard on ${layout}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installListApi(page);
+    if (layout === "grid") await installGridView(page);
+    await installPeople(page);
+    await page.goto(contacts);
+    const ana = recordScope(page, layout, "Ana Cruz");
+    await expect(ana).toBeVisible();
+    const actions = ana.getByRole("button", {
+      name: "Record 1 actions",
+    });
+    const labels = recordMenuLabels("Ana Cruz");
+
+    // A computer shows the ... button on hover or focus.
+    await expect(actions).toHaveCSS("opacity", "0");
+    await ana.hover();
+    await expect(actions).toHaveCSS("opacity", "1");
+
+    await actions.click();
+    const menu = page.getByRole("menu", { name: "Record 1 actions" });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("menuitem")).toHaveText(labels);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(actions).toBeFocused();
+
+    const name =
+      layout === "grid"
+        ? ana.getByRole("button", { name: "Open record: Ana Cruz" })
+        : ana.getByRole("button", { name: "Ana Cruz", exact: true });
+    await name.click({ button: "right" });
+    const rightMenu = page.getByRole("menu", { name: "Record 1 actions" });
+    await expect(rightMenu.getByRole("menuitem")).toHaveText(labels);
+    await page.keyboard.press("Escape");
+    await expect(rightMenu).toHaveCount(0);
+    await expect(actions).toBeFocused();
+
+    await name.focus();
+    await page.keyboard.press("Shift+F10");
+    const keyMenu = page.getByRole("menu", { name: "Record 1 actions" });
+    await expect(keyMenu.getByRole("menuitem")).toHaveText(labels);
+    await expect
+      .poll(() =>
+        keyMenu.evaluate((popup) => popup.contains(document.activeElement)),
+      )
+      .toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(keyMenu).toHaveCount(0);
+    await expect(name).toBeFocused();
+
+    await page.keyboard.press("ContextMenu");
+    const menuKeyMenu = page.getByRole("menu", {
+      name: "Record 1 actions",
+    });
+    await expect(menuKeyMenu.getByRole("menuitem")).toHaveText(labels);
+    await page.keyboard.press("Escape");
+    await expect(menuKeyMenu).toHaveCount(0);
+    await expect(name).toBeFocused();
+  });
+}
+
+test("Change status and Assign to from a record menu update with Undo in the meta line", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installListApi(page);
+  await installPeople(page);
+  await openContacts(page);
+  const ana = row(page, "Ana Cruz");
+  const actions = ana.getByRole("button", { name: "Record 1 actions" });
+
+  await ana.hover();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Change status" }).click();
+  await expect(
+    page.getByRole("menuitemradio", { name: "Active" }),
+  ).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("menuitemradio", { name: "Former" }).click();
+  await expect(pageStatus(page)).toHaveText("Status changed on 1 record.");
+  expect(api.state.batches).toEqual([
+    {
+      module_id: listIds.module,
+      items: [
+        {
+          record_id: recordId(0),
+          revision: "2026-11-13T08:00:00Z",
+          field_id: listIds.status,
+          value: "former",
+        },
+      ],
+    },
+  ]);
+  await expect(actions).toBeFocused();
+
+  await undo(page).click();
+  await expect(pageStatus(page)).toHaveText("Status changed back on 1 record.");
+  expect(api.state.batches[1]?.items).toEqual([
+    {
+      record_id: recordId(0),
+      revision: "2026-11-13T10:01:00Z",
+      field_id: listIds.status,
+      value: "active",
+    },
+  ]);
+  await expect(undo(page)).toHaveCount(0);
+
+  await ana.hover();
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Assign to" }).click();
+  await expect(
+    page.getByRole("menuitemradio", { name: "Mara Harbone" }),
+  ).toHaveAttribute("aria-checked", "true");
+  const nia = page.getByRole("menuitemradio", { name: "Nia Cole" });
+  await expect(nia).toBeVisible();
+  await nia.click();
+  await expect(pageStatus(page)).toHaveText("Owner changed on 1 record.");
+  expect(api.state.batches[2]?.items).toEqual([
+    {
+      record_id: recordId(0),
+      revision: "2026-11-13T10:02:00Z",
+      field_id: listIds.owner,
+      value: niaId,
+    },
+  ]);
+  await undo(page).click();
+  await expect(pageStatus(page)).toHaveText("Owner changed back on 1 record.");
+  expect(api.state.batches[3]?.items).toEqual([
+    {
+      record_id: recordId(0),
+      revision: "2026-11-13T10:03:00Z",
+      field_id: listIds.owner,
+      value: listIds.person,
+    },
+  ]);
+});
+
+for (const viewer of ["reader", "writer", "manager"] as const) {
+  test(`a ${viewer} sees only the record menu actions they can use`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installListApi(page, { viewer });
+    await installPeople(page);
+    await openContacts(page);
+    const ana = row(page, "Ana Cruz");
+    await ana.hover();
+    await ana.getByRole("button", { name: "Record 1 actions" }).click();
+    const menu = page.getByRole("menu", { name: "Record 1 actions" });
+    await expect(menu.getByRole("menuitem")).toHaveText(
+      viewer === "reader"
+        ? readRecordMenuLabels("Ana Cruz")
+        : recordMenuLabels("Ana Cruz"),
+    );
+  });
+}
+
+test("Open from a record menu opens the record sheet and leaves focus to it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page);
+  await installPeople(page);
+  await openContacts(page);
+  const ana = row(page, "Ana Cruz");
+  const actions = ana.getByRole("button", { name: "Record 1 actions" });
+  await ana.hover();
+  await actions.click();
+  await page
+    .getByRole("menu", { name: "Record 1 actions" })
+    .getByRole("menuitem", { name: "Open", exact: true })
+    .click();
+  const sheet = await openedSheet(
+    page.getByRole("dialog", { name: "Record details" }),
+  );
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`[?&]record=${recordId(0)}`));
+  expect(
+    await page.evaluate(
+      () => document.activeElement?.getAttribute("aria-label") ?? null,
+    ),
+  ).not.toBe("Record 1 actions");
+});
+
+test("a record menu filters by the clicked value, copies the value shown, copies its link and opens a new tab", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installListApi(page, { viewer: "reader" });
+  await installPeople(page);
+  await openContacts(page);
+  const copied = await recordClipboard(page);
+  const notices = page.getByRole("region", {
+    name: "Status messages",
+    exact: true,
+  });
+  const ana = row(page, "Ana Cruz");
+
+  const ownerButton = ana.getByRole("button", {
+    name: "Person card: Mara Harbone",
+  });
+  await ownerButton.click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Record 1 actions" });
+  await menu.getByRole("menuitem", { name: 'Copy "Mara Harbone"' }).click();
+  await expect.poll(copied).toBe("Mara Harbone");
+  await expect(
+    notices.getByText("Value copied", { exact: true }),
+  ).toBeVisible();
+
+  await ana.getByRole("button", { name: "Record 1 actions" }).click();
+  await page.getByRole("menuitem", { name: "Copy link" }).click();
+  await expect
+    .poll(async () => {
+      const text = await copied();
+      return text ? new URL(text).searchParams.get("record") : null;
+    })
+    .toBe(recordId(0));
+  await expect(notices.getByText("Link copied", { exact: true })).toBeVisible();
+  const link = await copied();
+  if (!link) throw new Error("No link was copied");
+
+  await page.evaluate(() => {
+    (window as Window & { openedUrls?: string[] }).openedUrls = [];
+    window.open = ((url?: string | URL) => {
+      (window as Window & { openedUrls?: string[] }).openedUrls?.push(
+        String(url),
+      );
+      return null;
+    }) as typeof window.open;
+  });
+  await ana.getByRole("button", { name: "Record 1 actions" }).click();
+  await page.getByRole("menuitem", { name: "Open in new tab" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as Window & { openedUrls?: string[] }).openedUrls?.[0] ??
+          null,
+      ),
+    )
+    .toBe(link);
+
+  await row(page, "Ana Cruz")
+    .getByRole("button", { name: "Status: Active, options" })
+    .click({ button: "right" });
+  await page
+    .getByRole("menu", { name: "Record 1 actions" })
+    .getByRole("menuitem", { name: 'Filter by "Active"' })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: "Search Contacts controls" })
+      .getByRole("button", { name: "Status: Active" }),
+  ).toBeVisible();
+  await expect
+    .poll(() => api.state.queries.at(-1)?.filters)
+    .toEqual([
+      {
+        field_id: listIds.status,
+        expected_type: "select",
+        operator: "eq",
+        value: "active",
+      },
+    ]);
+  await expect(page).toHaveURL(/[?&]changes=/);
+  expect(api.state.viewWrites).toEqual([]);
+});
+
+test("right-clicking a selected row shows only batch actions for the selection", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installListApi(page);
+  await installPeople(page);
+  await openContacts(page);
+  await box(page, "Ana Cruz").click();
+  await box(page, "Ben Ortiz").click();
+  await box(page, "Chen Wu").click();
+  await expect(selectionBar(page)).toContainText("3 selected");
+
+  await row(page, "Chen Wu")
+    .getByRole("button", { name: "Chen Wu", exact: true })
+    .click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "3 selected records" });
+  await expect(menu).toBeVisible();
+  await expect(
+    menu.getByText("3 selected records", { exact: true }),
+  ).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Change status",
+    "Assign to",
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  // An unselected row opens the full menu for itself, not the selection.
+  await row(page, "Dana Lim")
+    .getByRole("button", { name: "Dana Lim", exact: true })
+    .click({ button: "right" });
+  await expect(
+    page.getByRole("menu", { name: "Record 4 actions" }).getByRole("menuitem"),
+  ).toHaveText(recordMenuLabels("Dana Lim"));
+  await page.keyboard.press("Escape");
+
+  // Change status on the selection sends only the rows that change.
+  await row(page, "Chen Wu")
+    .getByRole("button", { name: "Chen Wu", exact: true })
+    .click({ button: "right" });
+  await page
+    .getByRole("menu", { name: "3 selected records" })
+    .getByRole("menuitem", { name: "Change status" })
+    .click();
+  await page.getByRole("menuitemradio", { name: "Former" }).click();
+  await expect(pageStatus(page)).toHaveText("Status changed on 2 records.");
+  expect(
+    api.state.batches[0]?.items.map((item) => [item.record_id, item.value]),
+  ).toEqual([
+    [recordId(0), "former"],
+    [recordId(2), "former"],
+  ]);
+  await expect(selectionBar(page)).toHaveCount(0);
+  await undo(page).click();
+  await expect(pageStatus(page)).toHaveText(
+    "Status changed back on 2 records.",
+  );
+});
+
+for (const layout of ["table", "grid"] as const) {
+  test(`on a phone the ${layout} record ... button is 44px, always shows and opens the same menu`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installListApi(page);
+    if (layout === "grid") await installGridView(page);
+    await installPeople(page);
+    await page.goto(contacts);
+    const item = (
+      layout === "grid"
+        ? gridList(page)
+        : page.getByRole("list", { name: "Records" })
+    )
+      .getByRole("listitem")
+      .filter({ hasText: "Ana Cruz" });
+    const actions = item.getByRole("button", {
+      name: "Record 1 actions",
+    });
+    await expect(actions).toBeVisible();
+    await expect(actions).toHaveCSS("opacity", "1");
+    const bounds = await actions.boundingBox();
+    expect(bounds?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await actions.click();
+    const menu = page.getByRole("menu", { name: "Record 1 actions" });
+    await expect(menu.getByRole("menuitem")).toHaveText(
+      recordMenuLabels("Ana Cruz"),
+    );
+    await page.keyboard.press("Escape");
+    await expect(actions).toBeFocused();
+  });
+}
+
+const activeFilter = {
+  field_id: listIds.status,
+  expected_type: "select" as const,
+  operator: "eq" as const,
+  value: "active",
+};
+
+test("a view that does not query Status has no Change status in its record menu", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page);
+  await installSavedView(page, {
+    columns: viewColumns.filter((column) => column.field_id !== listIds.status),
+  });
+  await installPeople(page);
+  await openContacts(page);
+  const ana = row(page, "Ana Cruz");
+  await ana.hover();
+  await ana.getByRole("button", { name: "Record 1 actions" }).click();
+  const menu = page.getByRole("menu", { name: "Record 1 actions" });
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Open",
+    "Open in new tab",
+    "Assign to",
+    'Filter by "Ana Cruz"',
+    'Copy "Ana Cruz"',
+    "Copy link",
+    "Delete",
+  ]);
+  await expect(
+    menu.getByRole("menuitem", { name: "Change status" }),
+  ).toHaveCount(0);
+});
+
+test("Filter by is hidden under Any filter while another filter is active", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page, { logic: "or", filters: [activeFilter] });
+  await installPeople(page);
+  await openContacts(page);
+  const ana = row(page, "Ana Cruz");
+  await ana.hover();
+  await ana.getByRole("button", { name: "Record 1 actions" }).click();
+  const menu = page.getByRole("menu", { name: "Record 1 actions" });
+  await expect(menu.getByRole("menuitem", { name: /^Filter by/ })).toHaveCount(
+    0,
+  );
+});
+
+test("Filter by is hidden at the filter limit and for an already applied only filter", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page, {
+    filters: Array.from({ length: 10 }, () => ({ ...activeFilter })),
+  });
+  await installPeople(page);
+  await openContacts(page);
+  const fullRow = row(page, "Ana Cruz");
+  await fullRow.hover();
+  await fullRow.getByRole("button", { name: "Record 1 actions" }).click();
+  await expect(
+    page
+      .getByRole("menu", { name: "Record 1 actions" })
+      .getByRole("menuitem", { name: /^Filter by/ }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.goto("about:blank");
+  await installListApi(page, {
+    filters: [
+      {
+        field_id: listIds.name,
+        expected_type: "text",
+        operator: "contains",
+        value: "Ana Cruz",
+      },
+    ],
+  });
+  await installPeople(page);
+  await openContacts(page);
+  const duplicateRow = row(page, "Ana Cruz");
+  await duplicateRow.hover();
+  await duplicateRow.getByRole("button", { name: "Record 1 actions" }).click();
+  await expect(
+    page
+      .getByRole("menu", { name: "Record 1 actions" })
+      .getByRole("menuitem", { name: /^Filter by/ }),
+  ).toHaveCount(0);
+});
+
+test("record menu actions wait while another list change saves", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installListApi(page);
+  await installPeople(page);
+  await openContacts(page);
+  const release = api.holdNextBatch();
+  try {
+    const ana = row(page, "Ana Cruz");
+    await ana.hover();
+    await ana.getByRole("button", { name: "Record 1 actions" }).click();
+    await page.getByRole("menuitem", { name: "Change status" }).click();
+    await page.getByRole("menuitemradio", { name: "Former" }).click();
+    await expect.poll(() => api.state.batches.length).toBe(1);
+
+    const ben = row(page, "Ben Ortiz");
+    await ben.hover();
+    await ben.getByRole("button", { name: "Record 2 actions" }).click();
+    const menu = page.getByRole("menu", { name: "Record 2 actions" });
+    for (const name of [/^Change status/, /^Assign to/, /^Delete/]) {
+      const item = menu.getByRole("menuitem", { name });
+      await expect(item).toHaveAttribute("aria-disabled", "true");
+      await expect(item).toContainText("Wait until the last change is saved.");
+    }
+  } finally {
+    release();
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(pageStatus(page)).toHaveText("Status changed on 1 record.");
+});
+
+test("Assign to loads people only when it opens and notes the first 100", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page);
+  let peopleRequests = 0;
+  const people = Array.from({ length: 100 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(1200 + index).padStart(12, "0")}`,
+    display_name: `Person ${index}`,
+    username: `person.${index}`,
+  }));
+  await page.route(
+    `**/api/modules/${listIds.module}/assignable-users**`,
+    (route) => {
+      peopleRequests += 1;
+      return route.fulfill({
+        json: pageOf(people, { limit: 100, total: 150 }),
+      });
+    },
+  );
+  await openContacts(page);
+  const ana = row(page, "Ana Cruz");
+  const openMenu = async () => {
+    await ana.hover();
+    await ana.getByRole("button", { name: "Record 1 actions" }).click();
+    return page.getByRole("menu", { name: "Record 1 actions" });
+  };
+  let menu = await openMenu();
+  await expect(menu.getByRole("menuitem", { name: "Assign to" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  menu = await openMenu();
+  await expect(menu.getByRole("menuitem", { name: "Assign to" })).toBeVisible();
+  expect(peopleRequests).toBe(0);
+  await menu.getByRole("menuitem", { name: "Assign to" }).click();
+  await expect(
+    page.getByRole("menuitemradio", { name: "Person 0" }),
+  ).toBeVisible();
+  expect(peopleRequests).toBe(1);
+  await expect(
+    page.getByText(
+      "Showing the first 100 people. Open the record to choose someone else.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+});
+
+test("Assign to shows loading and error rows and retries when opened again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page);
+  const people = [
+    {
+      id: listIds.person,
+      display_name: "Mara Harbone",
+      username: "mara.harbone",
+    },
+  ];
+  let calls = 0;
+  let startedFirst = () => {};
+  const firstStarted = new Promise<void>((resolve) => {
+    startedFirst = resolve;
+  });
+  let releaseFirst = () => {};
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  await page.route(
+    `**/api/modules/${listIds.module}/assignable-users**`,
+    async (route) => {
+      calls += 1;
+      if (calls === 1) {
+        startedFirst();
+        await firstGate;
+        return route.fulfill({ json: pageOf(people, { limit: 100 }) });
+      }
+      if (calls === 2)
+        return route.fulfill({
+          status: 500,
+          json: { detail: "Internal error" },
+        });
+      return route.fulfill({ json: pageOf(people, { limit: 100 }) });
+    },
+  );
+  await openContacts(page);
+  const ana = row(page, "Ana Cruz");
+  const openAssign = async () => {
+    await ana.hover();
+    await ana.getByRole("button", { name: "Record 1 actions" }).click();
+    await page
+      .getByRole("menu", { name: "Record 1 actions" })
+      .getByRole("menuitem", { name: "Assign to" })
+      .click();
+  };
+  const closeMenu = async () => {
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  };
+  await openAssign();
+  await firstStarted;
+  await expect(
+    page.getByText("Loading people…", { exact: true }),
+  ).toBeVisible();
+  releaseFirst();
+  await expect(
+    page.getByRole("menuitemradio", { name: "Mara Harbone" }),
+  ).toBeVisible();
+  await closeMenu();
+  await openAssign();
+  await expect(
+    page.getByText("People could not be loaded.", { exact: true }),
+  ).toBeVisible();
+  await closeMenu();
+  await openAssign();
+  await expect(
+    page.getByRole("menuitemradio", { name: "Mara Harbone" }),
+  ).toBeVisible();
+  expect(calls).toBe(3);
+});
+
+test("an open record menu tints its pinned cells like the row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page, { pinned: true });
+  await installPeople(page);
+  await openContacts(page);
+  const ana = row(page, "Ana Cruz");
+  await ana.hover();
+  await ana.getByRole("button", { name: "Record 1 actions" }).click();
+  await expect(
+    page.getByRole("menu", { name: "Record 1 actions" }),
+  ).toBeVisible();
+  await page.mouse.move(4, 4);
+  // The open menu hides the rest of the page from role queries.
+  const menuRow = page.locator("tbody tr").filter({ hasText: "Ana Cruz" });
+  const tintState = () =>
+    menuRow.evaluate((tr) => {
+      const row = getComputedStyle(tr).backgroundColor;
+      const sticky = [...tr.children].filter(
+        (cell) => getComputedStyle(cell).position === "sticky",
+      );
+      return {
+        row,
+        sticky: sticky.map((cell) => getComputedStyle(cell).backgroundImage),
+      };
+    });
+  await expect
+    .poll(async () => {
+      const state = await tintState();
+      return (
+        state.row !== "rgba(0, 0, 0, 0)" &&
+        state.sticky.length === 2 &&
+        state.sticky.every(
+          (image) => image === `linear-gradient(${state.row}, ${state.row})`,
+        )
+      );
+    })
+    .toBe(true);
+});
+
+test("a change that removes the row gives focus to the next row's ... button", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page, { filters: [activeFilter] });
+  await openContacts(page);
+  const ana = row(page, "Ana Cruz");
+  await ana.hover();
+  await ana.getByRole("button", { name: "Record 1 actions" }).click();
+  await page
+    .getByRole("menu", { name: "Record 1 actions" })
+    .getByRole("menuitem", { name: "Change status" })
+    .click();
+  await page.getByRole("menuitemradio", { name: "Former" }).click();
+  await expect(row(page, "Ana Cruz")).toHaveCount(0);
+  await expect(
+    row(page, "Dana Lim").getByRole("button", { name: "Record 1 actions" }),
+  ).toBeFocused();
+});
+
+test("a change that removes the last row gives focus to the search box", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page, { count: 1, filters: [activeFilter] });
+  await page.goto(contacts);
+  const ana = row(page, "Ana Cruz");
+  await expect(ana).toBeVisible();
+  await ana.hover();
+  await ana.getByRole("button", { name: "Record 1 actions" }).click();
+  await page
+    .getByRole("menu", { name: "Record 1 actions" })
+    .getByRole("menuitem", { name: "Change status" })
+    .click();
+  await page.getByRole("menuitemradio", { name: "Former" }).click();
+  await expect(row(page, "Ana Cruz")).toHaveCount(0);
+  await expect(
+    page.getByRole("searchbox", { name: "Search Contacts" }),
+  ).toBeFocused();
+});
+
+test("Open in new tab keeps the tab's organization header", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const orgId = "00000000-0000-4000-8000-000000000199";
+  await page.addInitScript((value) => {
+    sessionStorage.setItem("slateops-organization", value);
+  }, orgId);
+  const firstTabHeaders: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/auth/session") {
+      const header = request.headers()["x-org"];
+      if (header) firstTabHeaders.push(header);
+    }
+  });
+  await installListApi(page);
+  await installPeople(page);
+  await openContacts(page);
+  await expect.poll(() => firstTabHeaders.includes(orgId)).toBe(true);
+  const context = page.context();
+  let nextTabHeader: string | null = null;
+  let nextTabRequested = false;
+  await context.route("**/api/auth/session", (route) => {
+    nextTabRequested = true;
+    nextTabHeader = route.request().headers()["x-org"] ?? null;
+    return route.fulfill({ status: 401, json: { detail: "Unauthenticated" } });
+  });
+  const ana = row(page, "Ana Cruz");
+  await ana.hover();
+  await ana.getByRole("button", { name: "Record 1 actions" }).click();
+  const [popup] = await Promise.all([
+    context.waitForEvent("page", { timeout: 5000 }),
+    page
+      .getByRole("menu", { name: "Record 1 actions" })
+      .getByRole("menuitem", { name: "Open in new tab" })
+      .click(),
+  ]);
+  await expect.poll(() => nextTabRequested, { timeout: 5000 }).toBe(true);
+  expect(nextTabHeader).toBe(orgId);
+  await popup.close();
+});
+
+test("a contextmenu from touch opens no record menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page);
+  await installPeople(page);
+  await openContacts(page);
+  await page.evaluate(() => {
+    const target = document.querySelector("tbody tr[data-record-id] td");
+    target?.dispatchEvent(
+      new PointerEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        pointerType: "touch",
+        clientX: 10,
+        clientY: 10,
+      }),
+    );
+  });
+  await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
+test("a live update while the record menu is open keeps its action on that record", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installListApi(page);
+  await installPeople(page);
+  await openContacts(page);
+  const ana = row(page, "Ana Cruz");
+  await ana.hover();
+  await ana.getByRole("button", { name: "Record 1 actions" }).click();
+  const menu = page.getByRole("menu", { name: "Record 1 actions" });
+  await expect(menu).toBeVisible();
+  api.changeElsewhere(0, {
+    [listIds.status]: "former",
+    [listIds.name]: "Ana Updated",
+  });
+  await sendOpenViewEvent(page, "invalidate", { entity: "records" });
+  // The open menu hides the rest of the page from role queries.
+  await expect(
+    page.locator("tbody tr[data-record-id]").filter({ hasText: "Ana Updated" }),
+  ).toBeVisible();
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Change status" }).click();
+  await expect(
+    page.getByRole("menuitemradio", { name: "Former" }),
+  ).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("menuitemradio", { name: "Active" }).click();
+  await expect(pageStatus(page)).toHaveText("Status changed on 1 record.");
+  expect(api.state.batches[0]?.items).toEqual([
+    {
+      record_id: recordId(0),
+      revision: "2026-11-13T10:01:00Z",
+      field_id: listIds.status,
+      value: "active",
+    },
+  ]);
+});
+
+test("a live update that removes the record closes its open menu", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installListApi(page);
+  await installPeople(page);
+  await openContacts(page);
+  const ana = row(page, "Ana Cruz");
+  await ana.hover();
+  await ana.getByRole("button", { name: "Record 1 actions" }).click();
+  const menu = page.getByRole("menu", { name: "Record 1 actions" });
+  await expect(menu).toBeVisible();
+  api.state.records.delete(recordId(0));
+  await sendOpenViewEvent(page, "invalidate", { entity: "records" });
+  await expect(
+    page.locator("tbody tr[data-record-id]").filter({ hasText: "Ana Cruz" }),
+  ).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
+});
+
+test("a refused batch change keeps the selection", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installListApi(page);
+  await openContacts(page);
+  await box(page, "Ana Cruz").click();
+  await box(page, "Dana Lim").click();
+  await expect(selectionBar(page)).toContainText("2 selected");
+  api.state.forced.set(recordId(0), { status: "forbidden" });
+  api.state.forced.set(recordId(3), { status: "forbidden" });
+  await selectionBar(page).getByRole("button", { name: "Change" }).click();
+  await page.getByRole("menuitem", { name: "Status" }).click();
+  const panel = page.getByRole("dialog", { name: "Change Status" });
+  await panel.getByRole("radio", { name: "Former" }).click();
+  await panel.getByRole("button", { name: "Change 2 records" }).click();
+  await expect(pageStatus(page)).toHaveText(
+    "No records changed. 2 not changed.",
+  );
+  await expect(selectionBar(page)).toContainText("2 selected");
+  await expect(box(page, "Ana Cruz")).toBeChecked();
+  await expect(box(page, "Dana Lim")).toBeChecked();
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
+
+  test("a record ... button is visible without hover at 1024px", async ({
+    page,
+  }) => {
+    await installListApi(page);
+    await installPeople(page);
+    await openContacts(page);
+    const actions = row(page, "Ana Cruz").getByRole("button", {
+      name: "Record 1 actions",
+    });
+    await expect(actions).toHaveCSS("opacity", "1");
+  });
 });
