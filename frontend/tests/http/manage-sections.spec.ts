@@ -986,3 +986,26 @@ test("at 1024 by 768 opening a backup brings its detail, under the list, into vi
       .getByRole("heading", { name: "Backup 4", exact: true }),
   ).toBeInViewport();
 });
+
+test("on a phone System health and Audit subpage pills have no sideways scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize(phone);
+  await signedInAs(page, { id: ADMIN, role: "admin", operator: true });
+  await installEverySection(page);
+  await page.goto("/manage?view=health");
+  await expect(
+    page
+      .locator('[data-slot="page-subpages"]')
+      .getByRole("group", { name: "System health view" }),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(page);
+
+  await openSection(page, sections[2]);
+  await expect(
+    page
+      .locator('[data-slot="page-subpages"]')
+      .getByRole("tablist", { name: "Audit view" }),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(page);
+});
