@@ -240,15 +240,9 @@ export function RecordFilesPanel({
   const refreshFilesFirstPage = useCallback(async () => {
     // Let another listener on the same event start its query read first.
     await Promise.resolve();
-    const queryKey = recordFilesKey(record.id);
-    const query = client.getQueryCache().find({ queryKey, exact: true });
-    if (query && query.state.fetchStatus !== "idle") {
-      await query.fetch();
-      return;
-    }
-    const result = await files.refetch();
+    const result = await files.refetch({ cancelRefetch: false });
     if (result.isError) throw result.error;
-  }, [client, files, record.id]);
+  }, [files]);
   const handleAccessLost = useCallback(
     (cause: ApiError) => {
       recordListDenial(

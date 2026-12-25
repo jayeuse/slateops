@@ -335,16 +335,9 @@ export function ReportRecipeEditor({
   const refreshFieldsFirstPage = useCallback(async () => {
     // Let another listener on the same event start its query read first.
     await Promise.resolve();
-    const query = queryClient
-      .getQueryCache()
-      .find({ queryKey: fieldsKey, exact: true });
-    if (query && query.state.fetchStatus !== "idle") {
-      await query.fetch();
-      return;
-    }
-    const result = await fieldsQuery.refetch();
+    const result = await fieldsQuery.refetch({ cancelRefetch: false });
     if (result.isError) throw result.error;
-  }, [fieldsKey, fieldsQuery, queryClient]);
+  }, [fieldsQuery]);
   const handleFieldsAccessLost = useCallback(
     (error: ApiError) => {
       recordListDenial(

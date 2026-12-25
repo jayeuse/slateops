@@ -419,16 +419,9 @@ function LinkPicker({
     [definition, field.targetModuleId],
   );
   const refreshResults = useCallback(async () => {
-    const query = client
-      .getQueryCache()
-      .find({ queryKey: resultsKey, exact: true });
-    if (query && query.state.fetchStatus !== "idle") {
-      await query.fetch();
-      return;
-    }
-    const result = await results.refetch();
+    const result = await results.refetch({ cancelRefetch: false });
     if (result.isError) throw result.error;
-  }, [client, results, resultsKey]);
+  }, [results]);
   const resetKey = useMemo(
     () =>
       JSON.stringify({
@@ -1498,10 +1491,6 @@ export function RecordLinksPanel({
     retry: false,
     enabled: !suspended,
   });
-  const fieldsQueryKey = useMemo(
-    () => linkKeys.fields(record.moduleId),
-    [record.moduleId],
-  );
   const linksQueryKey = useMemo(() => linkKeys.links(record.id), [record.id]);
   const fieldsFirstPage =
     useMemo<InfinitePage<OpenViewRelationshipField> | null>(() => {
@@ -1582,29 +1571,15 @@ export function RecordLinksPanel({
   const refreshFieldsFirstPage = useCallback(async () => {
     // Let another listener on the same event start its query read first.
     await Promise.resolve();
-    const query = client
-      .getQueryCache()
-      .find({ queryKey: fieldsQueryKey, exact: true });
-    if (query && query.state.fetchStatus !== "idle") {
-      await query.fetch();
-      return;
-    }
-    const result = await fields.refetch();
+    const result = await fields.refetch({ cancelRefetch: false });
     if (result.isError) throw result.error;
-  }, [client, fields, fieldsQueryKey]);
+  }, [fields]);
   const refreshLinksFirstPage = useCallback(async () => {
     // Let another listener on the same event start its query read first.
     await Promise.resolve();
-    const query = client
-      .getQueryCache()
-      .find({ queryKey: linksQueryKey, exact: true });
-    if (query && query.state.fetchStatus !== "idle") {
-      await query.fetch();
-      return;
-    }
-    const result = await links.refetch();
+    const result = await links.refetch({ cancelRefetch: false });
     if (result.isError) throw result.error;
-  }, [client, links, linksQueryKey]);
+  }, [links]);
   const handleFieldsAccessLost = useCallback(
     (error: ApiError) => {
       const targetKeys =

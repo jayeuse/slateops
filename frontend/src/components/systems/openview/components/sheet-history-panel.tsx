@@ -243,14 +243,9 @@ export default function SheetHistoryPanel({
   const refreshFirstPage = useCallback(async () => {
     // Let another listener on the same event start its query read first.
     await Promise.resolve();
-    const query = client.getQueryCache().find({ queryKey, exact: true });
-    if (query && query.state.fetchStatus !== "idle") {
-      await query.fetch();
-      return;
-    }
-    const result = await history.refetch();
+    const result = await history.refetch({ cancelRefetch: false });
     if (result.isError) throw result.error;
-  }, [client, history, queryKey]);
+  }, [history]);
   const handleAccessLost = useCallback(
     (error: ApiError) => {
       const targetKeys =

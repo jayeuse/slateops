@@ -380,14 +380,9 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
   const refreshFirstPage = useCallback(async () => {
     // Let another listener on the same event start its query read first.
     await Promise.resolve();
-    const query = client.getQueryCache().find({ queryKey, exact: true });
-    if (query && query.state.fetchStatus !== "idle") {
-      await query.fetch();
-      return;
-    }
-    const result = await first.refetch();
+    const result = await first.refetch({ cancelRefetch: false });
     if (result.isError) throw result.error;
-  }, [client, first, queryKey]);
+  }, [first]);
   const handleAccessLost = useCallback(
     (error: ApiError) => {
       recordListDenial(client, [queryKey], error);

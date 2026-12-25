@@ -385,27 +385,12 @@ export function RuleRunsPanel({
     },
     [rule.id, stateFilter],
   );
-  const queryKey = useMemo(
-    () =>
-      ruleRunsOptions(rule.id, {
-        limit: RUNS_PAGE_SIZE,
-        offset: 0,
-        sortOrder: "desc",
-        state: stateFilter || undefined,
-      }).queryKey,
-    [rule.id, stateFilter],
-  );
   const refreshFirstPage = useCallback(async () => {
     // Let another listener on the same event start its query read first.
     await Promise.resolve();
-    const query = client.getQueryCache().find({ queryKey, exact: true });
-    if (query && query.state.fetchStatus !== "idle") {
-      await query.fetch();
-      return;
-    }
-    const result = await runsQuery.refetch();
+    const result = await runsQuery.refetch({ cancelRefetch: false });
     if (result.isError) throw result.error;
-  }, [client, queryKey, runsQuery]);
+  }, [runsQuery]);
   const handleAccessLost = useCallback(
     (error: ApiError) => {
       // Only a missing rule (404) is about this rule alone.

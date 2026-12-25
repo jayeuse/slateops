@@ -469,25 +469,12 @@ export default function DepartmentAutomations() {
     },
     [effectiveDepartmentId],
   );
-  const rulesQueryKey = useMemo(
-    () =>
-      departmentRulesOptions(effectiveDepartmentId, rulesRequest, false)
-        .queryKey,
-    [effectiveDepartmentId, rulesRequest],
-  );
   const refreshRulesFirstPage = useCallback(async () => {
     // Let another listener on the same event start its query read first.
     await Promise.resolve();
-    const query = client
-      .getQueryCache()
-      .find({ queryKey: rulesQueryKey, exact: true });
-    if (query && query.state.fetchStatus !== "idle") {
-      await query.fetch();
-      return;
-    }
-    const result = await rulesQuery.refetch();
+    const result = await rulesQuery.refetch({ cancelRefetch: false });
     if (result.isError) throw result.error;
-  }, [client, rulesQuery, rulesQueryKey]);
+  }, [rulesQuery]);
   const handleAccessLost = useCallback(
     (error: ApiError) => {
       recordListDenial(

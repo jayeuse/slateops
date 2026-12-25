@@ -93,7 +93,7 @@ export async function listOpenViewDataSourceFields(
         });
       }
     }),
-    signal ? { signal } : undefined,
+    { signal },
   );
   return result;
 }
