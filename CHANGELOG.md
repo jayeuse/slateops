@@ -12,6 +12,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
+- Right-click a board card to open its menu, on Kanban and Gantt. (#225)
 - Right-click a record in OpenView to open its menu and change, filter, copy or delete it. (#223)
 - Right-click a sheet row, or use its ... button, to insert a row above or below, copy it, or delete it. (#219)
 - Record filters now understand "This week", ranges such as 10 to 50, and "Me" for people. (#214)
@@ -38,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 ### Changed
 
 - The lists in Manage (Audit, Jobs, Backup history and the request log) show their filters on one row, one click away. (#226)
+- The Sandbox in Whiteboard and Stockroom now looks as calm as in Slate. (#224)
 - People, Groups, Security sessions and Security events have the same filter row as the record lists. (#222)
 - OpenComms shows each person's photo in messages, threads, the member list and message search. (#221)
 - The Whiteboard and Stockroom looks now use the same sizes, lines and weights as Slate, with their own colors and fonts. (#220)

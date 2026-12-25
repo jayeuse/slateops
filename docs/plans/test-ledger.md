@@ -2361,6 +2361,7 @@ The D13 fresh root removes the former 20-revision upgrade lineage, not current s
 | frontend/tests/http/openview-views-api.spec.ts | 11 | frontend/tests/http/openview-views-api.spec.ts | D2: the same filter steps use the new controls and field words (At least, Contains, More options, Match); "and" is no longer drawn, only "or" (N16) |
 | frontend/tests/http/theme-parity.spec.ts | 2 | frontend/tests/http/theme-parity.spec.ts | D2: the Kanban board has no look frame any more; the test now checks that there is none (N22) |
 | frontend/tests/http/access-row-grammar.spec.ts | 2 | frontend/tests/http/access-row-grammar.spec.ts | D2: the Stockroom table-head band is gone; the head keeps the card fill in every look (N22) |
+| frontend/tests/http/boards-kanban.spec.ts | 1 | frontend/tests/http/boards-kanban.spec.ts | D2: a reader now has a card menu with Open and Copy link only; the test checks these two items (N17) |
 | frontend/tests/http/access-filters.spec.ts | 45 | frontend/tests/http/access-filters.spec.ts | D2: the Filters popover, its chips line and the status buttons are gone; the same filters, counts, URL values and clear steps are checked on the filter row (N20) |
 | frontend/tests/http/access-overview.spec.ts | 5 | frontend/tests/http/access-overview.spec.ts | D2: links from the Overview are checked as active chips on the filter row, no longer in the old Active filters line (N20) |
 | frontend/tests/http/access-people.spec.ts | 2 | frontend/tests/http/access-people.spec.ts | D2: the same status choice is checked in the Status chip (N20) |

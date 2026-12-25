@@ -149,9 +149,12 @@ export function ServerBackedBoardGantt({
     }
   }, [removingId, removing, selectedCardId, onParams]);
   const describedBy = useId();
-  const requestArchive = (card: KanbanCard) => {
-    if (cardTabs(card).length > 1) setRemovingId(card.id);
-    else void commands.archive(card, cardName(card));
+  const requestArchive = (card: KanbanCard): Promise<boolean> => {
+    if (cardTabs(card).length > 1) {
+      setRemovingId(card.id);
+      return Promise.resolve(false);
+    }
+    return commands.archive(card, cardName(card));
   };
 
   const shown = withStaged(allCards, staging.staged);
@@ -204,7 +207,11 @@ export function ServerBackedBoardGantt({
   const count = staging.staged.size;
 
   const newItem = canWrite ? (
-    <Button type="button" onClick={() => setCreating(true)}>
+    <Button
+      type="button"
+      data-gantt-new-item=""
+      onClick={() => setCreating(true)}
+    >
       <Plus aria-hidden="true" />
       New item
     </Button>
@@ -277,6 +284,7 @@ export function ServerBackedBoardGantt({
               </p>
               {canWrite ? (
                 <Button
+                  data-gantt-new-item=""
                   className="mt-2 justify-self-center"
                   onClick={() => setCreating(true)}
                 >
@@ -287,6 +295,10 @@ export function ServerBackedBoardGantt({
             </section>
           ) : (
             <GanttChart
+              boardId={boardId}
+              stages={stages}
+              today={today}
+              pending={commands.pending}
               window={window}
               zoom={zoom}
               axis={{
@@ -338,6 +350,24 @@ export function ServerBackedBoardGantt({
               onOpen={openCard}
               onAddDates={addDates}
               onDragging={hold}
+              onMoveTo={(card, stageId) => {
+                const target = stages.find((stage) => stage.id === stageId);
+                return target ? commands.move(card, target, null) : undefined;
+              }}
+              onAssign={(card, assigneeId) =>
+                commands.saveFields(card, { assigneeId })
+              }
+              onDue={(card, dueOn) => commands.saveFields(card, { dueOn })}
+              onToggleLabel={(card, labelId) =>
+                void commands.setLabels(
+                  card,
+                  card.labelIds.includes(labelId)
+                    ? card.labelIds.filter((id) => id !== labelId)
+                    : [...card.labelIds, labelId],
+                )
+              }
+              onSync={(card, changes) => void commands.setTabs(card, changes)}
+              onArchive={requestArchive}
             />
           )
         ) : null}

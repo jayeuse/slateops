@@ -24,6 +24,10 @@ import {
   type CardTabs,
   type StageChanges,
 } from "../adapters/board-kanban-api";
+import {
+  saveCardFields,
+  type CardFieldChanges,
+} from "../adapters/board-card-sheet-api";
 import { kanbanKeys } from "../adapters/board-kanban-queries";
 import type {
   ChartColor,
@@ -183,6 +187,27 @@ export function useKanbanCommands(boardId: string) {
     replaceCard(card);
     void client.invalidateQueries({ queryKey: kanbanKeys.stages(boardId) });
     return card;
+  }
+
+  async function saveFields(
+    card: KanbanCard,
+    changes: CardFieldChanges,
+  ): Promise<KanbanCard | null> {
+    if (pendingRef.current.has(card.id)) return null;
+    lock(card.id, true);
+    try {
+      const sheet = await saveCardFields(boardId, card, changes);
+      replaceCard(sheet.card);
+      void client.invalidateQueries({
+        queryKey: kanbanKeys.card(boardId, card.id),
+      });
+      return sheet.card;
+    } catch (error) {
+      fail(error);
+      return null;
+    } finally {
+      lock(card.id, false);
+    }
   }
 
   async function setTabs(
@@ -365,6 +390,7 @@ export function useKanbanCommands(boardId: string) {
     move,
     addObjective,
     addRecordCard,
+    saveFields,
     setTabs,
     removeFromTab,
     setLabels,

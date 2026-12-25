@@ -607,7 +607,9 @@ To move a card:
 
 1. Drag the card to the stage that you want.
 
-You can also open the card menu and select **Move to stage**.
+You can also open the card menu and select **Move to**.
+
+To open the menu of a card, right-click the card or select its **...** button. The menu can open the card, move it, assign it, set its due date, set its labels, sync it to another tab, copy a link, and archive it. You see only the actions that you can use. If you can only read the board, you see **Open** and **Copy link**.
 
 To open a card, select it. The card has the tabs **Details**, **Files**, **Linked records**, and **Activity**.
 
@@ -637,6 +639,8 @@ Keyboard: Left and Right move a bar one day. Shift with Left or Right changes th
 [Source: `frontend/src/components/systems/comms/components/` (mainly `conversation-list.tsx`, `conversation-header.tsx`, `conversation-view.tsx`, `message-composer.tsx`, `message-timeline.tsx`, `floating.tsx`, `thread-panel.tsx`, `direct-dialog.tsx`, `comms-menu.tsx`), `frontend/src/components/app-shell.tsx`]
 
 OpenComms is where you send messages to your colleagues. It has channels for teams and topics, and direct messages for one or more people.
+
+To open the menu of an item, right-click its row or select its **...** button. It is the same menu as on the Kanban. **Move to** shows only when the item is also on the Kanban.
 
 Your access decides which conversations you can open. A link in a message does not give you access to the linked record or file.
 
