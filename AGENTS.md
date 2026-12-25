@@ -7,30 +7,29 @@ When two rules conflict, the first match wins:
 3. The nearest `AGENTS.md`, inside its folder. Read it before you work there.
 4. The rest of this file, then skills.
 
-## Rule zero: never run backend and frontend tests at the same time
+## Rule zero: never run tests or builds on this machine
 
-Together they run 2–3 times slower on the development machine and fail timing-sensitive tests at random.
+Heavy tests belong to CI. A local run makes the owner's machine unusable.
 
-- Run one heavy side at a time. Backend: pytest batches, coverage, shards, fullstack, smoke. Frontend: Playwright, the frontend build.
-- Start nothing else beside a heavy lane: no focused tests, batches, or sample runs.
-- Do not lower `--shards` or the Playwright workers without a measured failure.
-- Before a full local run, free the machine as [Full local runs](docs/architecture/16-testing-architecture.md#full-local-runs) says.
+- Never run these locally, not even for one test: pytest, Playwright, `scripts/run_tests.py`, the frontend build, coverage, shards, fullstack, smoke, or stress runs.
+- Never write a temporary script, wrapper, queue, or copy of the repository to run tests or builds. Never work around a local block on them.
+- Never run checks in parallel. Run one light check at a time.
+- Give every delegate this rule. A brief that asks for a local test run is wrong.
+- The only exception is an explicit request from the user in chat, for that one run.
+
+Correct: "Wrote the test, linted the changed files, pushed; CI ran the suites and is green."
+Wrong: "Wrote a small script that builds a copy and runs only the affected specs."
 
 ## Testing rules
 
 These rules are the one source for when tests run.
 
-- **While you work:** use focused tests. Run one relevant batch when the work stabilizes, and reuse passing evidence until the relevant code or setup changes.
-- **Before a push, run only:**
-  - the fast checks for the changed side: frontend `npm run check`; backend `uv run ruff check . ../scripts ../tests/tooling ../packaging/backup` and `uv run mypy app operations`; `python3 scripts/assertion_guard.py --base <base-ref>` when tests changed;
-  - the focused tests and one batch for the changed files and their direct callers (`scripts/run_tests.py ... --match`, or the frontend specs that the change touches).
-- **CI runs the heavy suites.** Do not run full coverage, the full Playwright suite, fullstack or reset acceptance, or the smoke suite locally, unless the user asks or CI is unavailable. After the push, read the CI result. Work is done, and a pull request is ready to merge, only when CI is green.
-- **Fix failures narrowly.** Reproduce the failure with the focused test, then rerun only the affected batch or check. Never weaken assertions, use blind retries, or remove runner guards. Prove database guarantees on isolated PostgreSQL.
-- **If the user skips tests,** stop active runs, start no replacements, and report the omitted checks. Documentation-only edits need no tests.
-- **After a push, remove only what this work created:** `slateops-e2e-*` stacks, test processes, dev servers, and scratch files. Never remove the development stack (`slateops-supabase-local-*`) or its volumes, and never run `docker system prune`.
-
-Correct: "Changed `files/service.py`; ruff, mypy and the `tests/files` integration batch pass; pushed; CI coverage green."
-Wrong: "Finished a review fix; ran the full backend coverage gate and the full Playwright suite locally to be safe before pushing."
+- **While you work:** write the test with the change, and lint or format only the changed files. Report each new test as "not run" until CI runs it.
+- **Before a push, run only these light checks for the changed side, one at a time:** frontend `npm run lint` and `npm run typecheck`; backend `uv run ruff check . ../scripts ../tests/tooling ../packaging/backup` and `uv run mypy app operations`; `python3 scripts/assertion_guard.py --base <base-ref>` when tests changed.
+- **CI runs every test.** After the push, read the CI result. Work is done, and a pull request is ready to merge, only when CI is green.
+- **Fix failures narrowly.** Read the CI log, fix the cause, and push again. Never weaken assertions, use blind retries, or remove runner guards. Prove database guarantees on isolated PostgreSQL in CI.
+- **If the user skips tests,** report the omitted checks. Documentation-only edits need no tests.
+- **After a push, remove only what this work created:** test processes, dev servers, and scratch files. Never remove the development stack (`slateops-supabase-local-*`) or its volumes, and never run `docker system prune`.
 
 ## Scope and approval
 
