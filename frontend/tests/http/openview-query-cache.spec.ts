@@ -73,7 +73,7 @@ type Api = {
    */
   setLaterCatalogPage(sources: { id: string; name: string }[]): void;
   /** Makes the first field page say more pages exist, and refuses them. */
-  refuseLaterFieldPages(): void;
+  refuseLaterFieldPages(refused?: boolean): void;
   /** Holds field reads until the returned release is called. */
   holdFields(): () => void;
 };
@@ -223,22 +223,40 @@ async function installOpenViewApi(page: Page): Promise<Api> {
     if (fieldOffset > 0) return route.fulfill(forbidden);
     if (fieldHold) await fieldHold;
     if (catalogDenied) return route.fulfill(forbidden);
+    const fieldLimit = Number(
+      new URL(route.request().url()).searchParams.get("limit") ?? 20,
+    );
+    const items = laterFieldPagesRefused
+      ? Array.from({ length: fieldLimit }, (_, index) =>
+          wireField({
+            id:
+              index === 0
+                ? fieldId
+                : `00000000-0000-4000-8000-${String(900 + index).padStart(12, "0")}`,
+            module_id: moduleId,
+            name: index === 0 ? "Asset" : `Field ${index + 1}`,
+            type: "text",
+            required: index === 0,
+            position: index,
+          }),
+        )
+      : [
+          wireField({
+            id: fieldId,
+            module_id: moduleId,
+            name: "Asset",
+            type: "text",
+            required: true,
+            position: 0,
+          }),
+        ];
     return route.fulfill({
       contentType: "application/json",
       body: JSON.stringify(
-        pageOf(
-          [
-            wireField({
-              id: fieldId,
-              module_id: moduleId,
-              name: "Asset",
-              type: "text",
-              required: true,
-              position: 0,
-            }),
-          ],
-          { limit: 100, total: laterFieldPagesRefused ? 2 : 1 },
-        ),
+        pageOf(items, {
+          limit: fieldLimit,
+          total: laterFieldPagesRefused ? fieldLimit + 5 : 1,
+        }),
       ),
     });
   });
@@ -286,8 +304,8 @@ async function installOpenViewApi(page: Page): Promise<Api> {
     setLaterCatalogPage(sources) {
       laterPage = sources;
     },
-    refuseLaterFieldPages() {
-      laterFieldPagesRefused = true;
+    refuseLaterFieldPages(refused = true) {
+      laterFieldPagesRefused = refused;
     },
     holdFields() {
       let release: () => void = () => {};
@@ -550,12 +568,17 @@ test("a refused field page or refresh hides cached fields from the report dialog
   await page.getByRole("button", { name: "New report" }).click();
   const dialog = page.getByRole("dialog", { name: "New report" });
   const field = dialog.getByRole("checkbox", { name: "Asset" });
-  await expect(field).toHaveCount(1);
-  await dialog.getByRole("button", { name: "Load more fields" }).click();
+  // Scrolling to the bottom asks for page 2; the 403 hides every field until
+  // an authorized read succeeds.
+  await dialog.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(
+    dialog.getByText("Fields could not be loaded. Try again."),
+  ).toBeVisible();
   await expect(field).toHaveCount(0);
 
   // The refusal belongs to the shared field reads: the dialog must read them
   // again before it may show any field.
+  api.refuseLaterFieldPages(false);
   const release = api.holdFields();
   await dialog.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(field).toHaveCount(0);
