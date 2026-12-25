@@ -15,7 +15,7 @@ import {
   readyBackupExport,
 } from "./helpers/manage-backups";
 import { mockManageSecurity } from "./helpers/manage-security";
-import { cutTexts, smallTargets, tableCardGaps } from "./helpers/layout";
+import { cutTexts, smallTargets } from "./helpers/layout";
 import { keysetStart, testCursor } from "../helpers/pagination";
 
 // Who sees which Manage section, the section header, and the still page from
@@ -384,11 +384,11 @@ test("no Manage section scrolls the page at 1280 by 720", async ({ page }) => {
       )
       .toBe(0);
   }
-  // A page of 25 jobs scrolls inside the list; the page and its footer stay.
+  // All 30 jobs load on the one 50-row page and scroll inside the list;
+  // the page and its footer stay.
   await openSection(page, sections[3]);
-  await page.getByLabel("Rows per page", { exact: true }).selectOption("25");
   const jobs = page.getByRole("table", { name: "Jobs", exact: true });
-  await expect(jobs.getByRole("row")).toHaveCount(26);
+  await expect(jobs.getByRole("row")).toHaveCount(31);
   expect(
     await page.evaluate(
       () =>
@@ -403,8 +403,9 @@ test("no Manage section scrolls the page at 1280 by 720", async ({ page }) => {
     }),
   ).toBe(true);
   await expect(
-    page.getByRole("navigation", { name: "Jobs pages" }),
+    page.locator('[data-slot="infinite-list-footer"]'),
   ).toBeInViewport();
+  await expect(page.getByText("30 jobs", { exact: true })).toBeVisible();
 });
 
 test("the Organization settings fit their panel at 1920 by 1080, and at 1440 by 900 the profile, Region, Look and Save are in view", async ({
@@ -462,7 +463,7 @@ test("the Organization settings fit their panel at 1920 by 1080, and at 1440 by 
   await expectNoPageScroll(page);
 });
 
-test("a short Activity list fills the Audit page with its pager at the bottom", async ({
+test("a short Activity list fills the Audit page with its footer at the bottom", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -475,11 +476,24 @@ test("a short Activity list fills the Audit page with its pager at the bottom", 
     exact: true,
   });
   await expect(table.getByRole("row")).toHaveCount(4);
-  const gaps = await tableCardGaps(
-    page.getByRole("navigation", { name: "Activity pages", exact: true }),
-  );
+  await expect(page.getByText("3 entries", { exact: true })).toBeVisible();
+  const gaps = await page
+    .locator('[data-slot="infinite-list-footer"]')
+    .evaluate((footer) => {
+      const card = footer.parentElement!;
+      const frame = document.getElementById("main-content")!;
+      const cardBox = card.getBoundingClientRect();
+      return {
+        frame: Math.round(
+          frame.getBoundingClientRect().bottom - cardBox.bottom,
+        ),
+        footer: Math.round(
+          cardBox.bottom - footer.getBoundingClientRect().bottom,
+        ),
+      };
+    });
   expect(gaps.frame).toBeLessThanOrEqual(24);
-  expect(gaps.pager).toBeLessThanOrEqual(1);
+  expect(gaps.footer).toBeLessThanOrEqual(1);
   await expectNoPageScroll(page);
 });
 
@@ -491,12 +505,11 @@ test("the Activity and Jobs table headers stay in view and keep focused rows cle
   await mockAudit(page, 30);
   await mockJobs(page, reportRows);
   await openSection(page, sections[2]);
-  await page.getByLabel("Rows per page", { exact: true }).selectOption("25");
   const auditTable = page.getByRole("table", {
     name: "Activity history table",
     exact: true,
   });
-  await expect(auditTable.getByRole("row")).toHaveCount(26);
+  await expect(auditTable.getByRole("row")).toHaveCount(31);
   const auditSticky = await auditTable.evaluate((table) => {
     const area = table.closest(".manage-scroll")!;
     const head = table.querySelector("thead")!;
@@ -517,10 +530,10 @@ test("the Activity and Jobs table headers stay in view and keep focused rows cle
   ).toBeLessThanOrEqual(1);
   // Keyboard focus never lands under the sticky Activity header.
   const rowButtons = auditTable.locator("tbody button");
-  await expect(rowButtons).toHaveCount(25);
+  await expect(rowButtons).toHaveCount(30);
   await rowButtons.last().focus();
   const hidden: string[] = [];
-  for (let step = 0; step < 24; step += 1) {
+  for (let step = 0; step < 29; step += 1) {
     await page.keyboard.press("Shift+Tab");
     const state = await page.evaluate(() => {
       const focused = document.activeElement;
@@ -539,9 +552,8 @@ test("the Activity and Jobs table headers stay in view and keep focused rows cle
 
   // The shared rule keeps the Jobs header pinned too.
   await openSection(page, sections[3]);
-  await page.getByLabel("Rows per page", { exact: true }).selectOption("25");
   const jobsTable = page.getByRole("table", { name: "Jobs", exact: true });
-  await expect(jobsTable.getByRole("row")).toHaveCount(26);
+  await expect(jobsTable.getByRole("row")).toHaveCount(31);
   const jobsSticky = await jobsTable.evaluate((table) => {
     const area = table.closest(".manage-scroll")!;
     const head = table.querySelector("thead")!;

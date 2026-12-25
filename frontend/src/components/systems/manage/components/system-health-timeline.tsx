@@ -1,21 +1,42 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleGauge, CircleX } from "lucide-react";
-import { useEffect, useRef, useState, type Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { PaginationControls } from "@/components/ui/pagination-controls";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
+import {
+  PANEL_PAGE_SIZE,
+  shouldSilentRefresh,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
 import { cn } from "@/lib/utils";
 
 import {
-  HEALTH_PERIODS_FIRST_PAGE,
   listSystemHealthPeriods,
   manageSystemHealthPeriodsOptions,
+  type HealthPeriodsPage,
 } from "../adapters/system-health-periods-api";
+import { manageKeys } from "../adapters/manage-queries";
 import {
   healthPeriodKey,
   periodRow,
@@ -25,16 +46,15 @@ import {
 } from "../domain/health-rules";
 import { useWorkspaceRegion } from "./backup-time";
 import { TimelineRowsSkeleton } from "./manage-loading-skeletons";
-
-/** A page after the first: "idle" once shown, or why it is not shown yet. */
-export type PeriodPage = "idle" | "loading" | { failed: string | undefined };
-
-/** Where the shown page sits among the pages of the last 30 days. */
-export type TimelinePager = {
-  pageIndex: number;
-  pageCount: number;
-  hasMore: boolean;
-};
+import {
+  useAdmittedWorkspaceScope,
+  useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
+} from "../../shared/runtime/workspace-identity";
+import {
+  readStamp,
+  recordListDenial,
+} from "../../openview/adapters/openview-queries";
 
 export type TimelineState =
   /** The session ended: the signed-out behavior applies, so nothing shows. */
@@ -45,45 +65,186 @@ export type TimelineState =
       kind: "rows";
       rows: PeriodRow[];
       empty: string;
-      pager: TimelinePager;
-      page: PeriodPage;
     };
+
+const getPeriodId = (period: HealthPeriod) => healthPeriodKey(period);
+
+const DESKTOP_QUERY = "(min-width: 80rem)";
+
+function subscribeDesktop(onChange: () => void) {
+  const query = window.matchMedia(DESKTOP_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function useDesktop(): boolean {
+  return useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => true,
+  );
+}
 
 /**
  * The last 30 days under the parts (S5-C3, docs/specs/system-health.md D15),
- * one page of `HEALTH_PERIODS_FIRST_PAGE` periods at a time, so the Parts
- * card keeps its height. The first page is the cached read that polls every
- * 60 seconds; a later page is the person's own read and stays as it loaded
- * until they move again.
+ * loading 20 periods at a time as the parts pane scrolls. The first page is
+ * the cached read that polls every 60 seconds; a later page is the person's
+ * own read. A live poll refreshes silently at the top; scrolled down it keeps
+ * the rows still and offers Refresh.
  */
 export function SystemHealthTimeline() {
   const region = useWorkspaceRegion();
-  const query = useQuery(manageSystemHealthPeriodsOptions());
-  const [later, setLater] = useState<{
-    pageIndex: number;
-    periods: HealthPeriod[];
-    hasMore: boolean;
+  const client = useQueryClient();
+  const viewerId = useVerifiedWorkspaceUserId();
+  const organizationId = useAdmittedWorkspaceScope()?.org_id ?? null;
+  const suspended = useWorkspaceInteractionSuspended();
+  const query = useQuery({
+    ...manageSystemHealthPeriodsOptions(),
+    enabled: !suspended,
+  });
+  const [pageOne, setPageOne] = useState<{
+    data: HealthPeriodsPage;
+    readAt: number;
   } | null>(null);
-  const [page, setPage] = useState<PeriodPage>("idle");
+  const latestRef = useRef<{
+    data: HealthPeriodsPage;
+    readAt: number;
+  } | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
-  const first = query.data;
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const focusTopRef = useRef<HTMLElement | null>(null);
+  const [pane, setPane] = useState<HTMLElement | null>(null);
+  const desktop = useDesktop();
+  useLayoutEffect(() => {
+    setPane(
+      rootRef.current?.closest<HTMLElement>('[data-health-pane="parts"]') ??
+        null,
+    );
+  }, []);
+  useLayoutEffect(() => {
+    focusTopRef.current = headingRef.current;
+  });
+  const scrollElement = desktop ? pane : null;
+
+  const firstPage = useMemo<InfinitePage<HealthPeriod> | null>(() => {
+    if (!pageOne) return null;
+    const p = pageOne.data.pagination;
+    return {
+      items: pageOne.data.items,
+      hasMore: p.has_more,
+      nextOffset: p.offset + p.count,
+      total: p.total,
+      totalIsCapped: p.total_is_capped,
+    };
+  }, [pageOne]);
+  const readAt = pageOne?.readAt ?? 0;
+  const loadNextPeriods = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<HealthPeriod>> => {
+      const next = await listSystemHealthPeriods(
+        { limit: PANEL_PAGE_SIZE, offset },
+        "person",
+        signal,
+      );
+      const p = next.pagination;
+      return {
+        items: next.items,
+        hasMore: p.has_more,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.total_is_capped,
+      };
+    },
+    [],
+  );
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      recordListDenial(client, [manageKeys.systemHealthPeriods()], error);
+      latestRef.current = null;
+      setPageOne(null);
+    },
+    [client],
+  );
+  const explicitRefreshRef = useRef(false);
+  const handleRefresh = useCallback(async () => {
+    if (explicitRefreshRef.current) {
+      const result = await query.refetch();
+      if (result.isError) throw result.error;
+      if (result.data) {
+        const next = { data: result.data, readAt: result.dataUpdatedAt };
+        latestRef.current = next;
+        setPageOne(next);
+      }
+      return;
+    }
+    const latest = latestRef.current;
+    if (latest) setPageOne(latest);
+  }, [query]);
+  const handleFocusItem = useCallback((id: string) => {
+    setFocusKey(id);
+  }, []);
+  const resetKey = JSON.stringify({ viewerId, organizationId });
+  const list = useInfiniteList<HealthPeriod>({
+    resetKey,
+    firstPage,
+    firstPageError: query.error,
+    readAt,
+    getId: getPeriodId,
+    loadPage: loadNextPeriods,
+    loadErrorMessage: "Older periods could not be loaded.",
+    onRefresh: handleRefresh,
+    onAccessLost: handleAccessLost,
+    scrollElement,
+    enabled: !suspended,
+    onFocusItem: handleFocusItem,
+    focusTopRef,
+  });
+  const refreshTimeline = useCallback(() => {
+    explicitRefreshRef.current = true;
+    void list.refresh().finally(() => {
+      explicitRefreshRef.current = false;
+    });
+  }, [list]);
+  const listRef = useRef(list);
+  const scrollRef = useRef(scrollElement);
+  useLayoutEffect(() => {
+    listRef.current = list;
+    scrollRef.current = scrollElement;
+  });
+
+  const queryData = query.data;
+  const queryReadAt = readStamp(query);
+  useEffect(() => {
+    if (!queryData) return;
+    const next = { data: queryData, readAt: queryReadAt };
+    const sameData = latestRef.current?.data === queryData;
+    latestRef.current = next;
+    if (pageOne === null) {
+      setPageOne(next);
+      return;
+    }
+    if (sameData) return;
+    const scroller = scrollRef.current;
+    const scrollTop = scroller ? scroller.scrollTop : window.scrollY;
+    if (shouldSilentRefresh(scrollTop, listRef.current.loadedPages))
+      setPageOne(next);
+    else void listRef.current.notifyUpdate();
+  }, [pageOne, queryData, queryReadAt]);
 
   let state: TimelineState;
-  if (first) {
-    const now = new Date(query.dataUpdatedAt);
-    const periods = later ? later.periods : first.items;
+  if (pageOne) {
+    const now = new Date(pageOne.readAt);
     state = {
       kind: "rows",
-      rows: periods.map((period) => periodRow(period, now, region)),
-      empty: timelineEmptyText(first.oldest_sample_at, now, region),
-      pager: {
-        pageIndex: later?.pageIndex ?? 0,
-        pageCount: Math.ceil(
-          first.pagination.total / HEALTH_PERIODS_FIRST_PAGE,
-        ),
-        hasMore: later ? later.hasMore : first.pagination.has_more,
-      },
-      page,
+      rows: list.items.map((period) => periodRow(period, now, region)),
+      empty: timelineEmptyText(pageOne.data.oldest_sample_at, now, region),
     };
   } else if (query.error instanceof ApiError && query.error.status === 401)
     state = { kind: "signed-out" };
@@ -91,42 +252,53 @@ export function SystemHealthTimeline() {
     state = { kind: "error", reference: apiErrorReference(query.error) };
   else state = { kind: "loading" };
 
-  async function openPage(pageIndex: number) {
-    if (!first || page === "loading") return;
-    if (pageIndex === 0) {
-      setLater(null);
-      setPage("idle");
-      setFocusKey(first.items[0] ? healthPeriodKey(first.items[0]) : null);
-      return;
-    }
-    setPage("loading");
-    try {
-      // A press is the person's action, so a refused session refreshes.
-      const read = await listSystemHealthPeriods(
-        {
-          limit: HEALTH_PERIODS_FIRST_PAGE,
-          offset: pageIndex * HEALTH_PERIODS_FIRST_PAGE,
-        },
-        "person",
-      );
-      setLater({
-        pageIndex,
-        periods: read.items,
-        hasMore: read.pagination.has_more,
-      });
-      setPage("idle");
-      setFocusKey(read.items[0] ? healthPeriodKey(read.items[0]) : null);
-    } catch (error) {
-      setPage({ failed: apiErrorReference(error) });
-    }
-  }
+  const end = pageOne ? (
+    <InfiniteListEnd
+      hasMore={list.hasMore}
+      loadingMore={list.loadingMore}
+      error={list.error}
+      loadedPages={list.loadedPages}
+      itemCount={list.items.length}
+      stalled={list.stalled}
+      hasUpdates={list.hasUpdates}
+      sentinelRef={list.sentinelRef}
+      loadMoreButtonRef={list.loadMoreButtonRef}
+      containerRef={list.endContainerRef}
+      statusRef={list.statusRef}
+      endRef={list.endRef}
+      retryTargetRef={list.retryTargetRef}
+      onLoadMore={() => void list.loadMore()}
+      onRetry={() => void list.retry()}
+      onRefresh={refreshTimeline}
+    />
+  ) : null;
+  const updates =
+    pageOne && list.hasUpdates ? (
+      <InfiniteListUpdates onRefresh={refreshTimeline} />
+    ) : null;
+  const footer =
+    pageOne && list.items.length > 0 ? (
+      <InfiniteListFooter
+        total={list.total}
+        totalIsCapped={list.totalIsCapped}
+        one="period"
+        many="periods"
+        showBackToTop={list.showBackToTop}
+        onBackToTop={list.backToTop}
+        className="sticky bottom-0 z-10 rounded-b-[var(--radius-container)]"
+      />
+    ) : null;
 
   return (
     <TimelineView
       state={state}
       focusKey={focusKey}
       onRetry={() => void query.refetch()}
-      onPage={(pageIndex) => void openPage(pageIndex)}
+      updates={updates}
+      end={end}
+      footer={footer}
+      rootRef={rootRef}
+      headingRef={headingRef}
     />
   );
 }
@@ -136,81 +308,76 @@ export function TimelineView({
   state,
   focusKey,
   onRetry,
-  onPage,
+  updates,
+  end,
+  footer,
+  rootRef,
+  headingRef,
 }: {
   state: TimelineState;
-  /** The first row of the page that opened last; it takes focus. */
+  /** The first row that opened last; it takes focus. */
   focusKey: string | null;
   onRetry: () => void;
-  /** Opens a page; for a failed page, the same index tries it again. */
-  onPage: (pageIndex: number) => void;
+  updates?: ReactNode;
+  end?: ReactNode;
+  footer?: ReactNode;
+  rootRef?: Ref<HTMLDivElement>;
+  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   const target = useRef<HTMLLIElement | null>(null);
-  const [wanted, setWanted] = useState(0);
   useEffect(() => {
     if (focusKey) target.current?.focus();
   }, [focusKey]);
-  const page = state.kind === "rows" ? state.page : "idle";
-  const pager = state.kind === "rows" ? state.pager : null;
-  const open = (pageIndex: number) => {
-    setWanted(pageIndex);
-    onPage(pageIndex);
-  };
   return (
-    <div className="border-border grid min-w-0 gap-2 border-t px-4 py-3 text-sm">
-      <h3
-        id="system-health-timeline"
-        className="text-foreground text-sm font-semibold"
-      >
-        Last 30 days
-      </h3>
-      <LoadingRegion
-        loading={state.kind === "loading"}
-        label="Loading the last 30 days…"
-        skeleton={<TimelineRowsSkeleton />}
-      >
-        {state.kind === "error" ? (
-          <ReadError
-            message="The last 30 days could not be loaded."
-            reference={state.reference}
-            onRetry={onRetry}
-          />
-        ) : state.kind === "rows" && state.rows.length === 0 ? (
-          <span className="text-muted-foreground flex min-h-11 items-center text-sm">
-            {state.empty}
-          </span>
-        ) : state.kind === "rows" ? (
-          <ol
-            aria-labelledby="system-health-timeline"
-            aria-busy={page === "loading" || undefined}
-            className="border-border rounded-concentric @container min-w-0 border [--r-inset:16px] [--r-parent:var(--radius-container)]"
-          >
-            {state.rows.map((row) => (
-              <PeriodItem
-                key={row.key}
-                row={row}
-                rowRef={row.key === focusKey ? target : undefined}
-              />
-            ))}
-          </ol>
-        ) : null}
-      </LoadingRegion>
-      {typeof page === "object" ? (
-        <ReadError
-          message="Older periods could not be loaded."
-          reference={page.failed}
-          onRetry={() => onPage(wanted)}
-        />
-      ) : null}
-      {pager && (pager.pageCount > 1 || pager.hasMore) ? (
-        <PaginationControls
-          ariaLabel="Last 30 days pages"
-          pageCount={pager.pageCount}
-          pageIndex={pager.pageIndex}
-          hasMore={pager.hasMore}
-          onPageIndexChange={open}
-        />
-      ) : null}
+    <div
+      ref={rootRef}
+      className="border-border grid min-w-0 gap-0 border-t text-sm"
+    >
+      <div className="grid min-w-0 gap-2 px-4 py-3">
+        <h3
+          ref={headingRef}
+          id="system-health-timeline"
+          tabIndex={-1}
+          className="text-foreground text-sm font-semibold outline-none"
+        >
+          Last 30 days
+        </h3>
+        <LoadingRegion
+          loading={state.kind === "loading"}
+          label="Loading the last 30 days…"
+          skeleton={<TimelineRowsSkeleton />}
+        >
+          {state.kind === "error" ? (
+            <ReadError
+              message="The last 30 days could not be loaded."
+              reference={state.reference}
+              onRetry={onRetry}
+            />
+          ) : state.kind === "rows" && state.rows.length === 0 ? (
+            <span className="text-muted-foreground flex min-h-11 items-center text-sm">
+              {state.empty}
+            </span>
+          ) : state.kind === "rows" ? (
+            <>
+              {updates}
+              <ol
+                aria-labelledby="system-health-timeline"
+                className="border-border rounded-concentric @container min-w-0 border [--r-inset:16px] [--r-parent:var(--radius-container)]"
+              >
+                {state.rows.map((row) => (
+                  <PeriodItem
+                    key={row.key}
+                    row={row}
+                    rowRef={row.key === focusKey ? target : undefined}
+                  />
+                ))}
+              </ol>
+              {end}
+            </>
+          ) : null}
+        </LoadingRegion>
+      </div>
+      {footer}
     </div>
   );
 }
@@ -228,7 +395,7 @@ function PeriodItem({
     <li
       ref={rowRef}
       tabIndex={-1}
-      className="border-border focus:ring-ring flex min-h-14 min-w-0 items-start gap-2 border-b px-3 py-2 outline-none last:border-b-0 focus:ring-2 focus:ring-inset"
+      className="border-border focus:ring-ring flex min-h-14 min-w-0 scroll-mb-16 items-start gap-2 border-b px-3 py-2 outline-none last:border-b-0 focus:ring-2 focus:ring-inset"
     >
       <Icon
         aria-hidden="true"

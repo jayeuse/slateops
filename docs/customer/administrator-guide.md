@@ -197,6 +197,8 @@ Open **Manage** → **Backup**. The **Status** shows four rows ([backup-status-p
 
 **History** lists every backup. Each one has a status: Queued, Running, Completed, Verified, Failed, Interrupted or Expired ([backup-rules.ts:146-159](../../frontend/src/components/systems/manage/domain/backup-rules.ts#L146)).
 
+**Audit**, **Jobs**, the backup **History**, and **System health** load more rows as you scroll, or when you select **Load more**. The foot of the list shows the total, and **Back to top** takes you to the first row.
+
 Check the **Last good backup** row regularly. If it is older than two days, tell Slate Operations support.
 
 ### 2.3 Change the schedule

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { apiContractError, apiFetch } from "@/lib/api";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
+import { PANEL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import type { HealthPeriod } from "../domain/health-rules";
 import { manageKeys } from "./manage-queries";
 
@@ -75,10 +76,10 @@ export async function listSystemHealthPeriods(
 }
 
 /**
- * System health shows the last 30 days 4 periods at a time (D15.5), so the
- * Parts card keeps its height and never scrolls.
+ * System health loads the last 30 days in the short panel's 20-row pages; the
+ * parts pane scrolls on its own when more periods exist.
  */
-export const HEALTH_PERIODS_FIRST_PAGE = 4;
+export const HEALTH_PERIODS_FIRST_PAGE = PANEL_PAGE_SIZE;
 /**
  * The first page of System health's 30-day timeline (S5-C3, D15). It polls
  * with the status read, every 60 seconds while the page is visible; the

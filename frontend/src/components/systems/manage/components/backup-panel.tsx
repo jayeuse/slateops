@@ -43,6 +43,8 @@ import { BackupHistoryList, type BackupListBody } from "./backup-history-list";
 import { BackupScheduleDialog } from "./backup-schedule-dialog";
 import { BackupStatusPanel } from "./backup-status-panel";
 import { apiErrorReference } from "@/lib/api-errors";
+import { ApiError } from "@/lib/api";
+import { isAccessLossStatus } from "@/lib/infinite-list-state";
 import { markBackupQueued } from "@/lib/backup-pause";
 
 // Backup (MD8, docs/specs/manage-relayout.md): the status panel first, then
@@ -89,6 +91,8 @@ export function BackupPanel({
   const [phoneView, setPhoneView] = useState<"list" | "detail">(
     routedExport ? "detail" : "list",
   );
+  const [openedRun, setOpenedRun] = useState<ManageBackupRun | null>(null);
+  const [listResetToken, setListResetToken] = useState(0);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const scheduleOpener = useRef<HTMLButtonElement | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -115,7 +119,7 @@ export function BackupPanel({
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const passwordOpener = useRef<HTMLButtonElement | null>(null);
   const downloadLink = useRef<HTMLAnchorElement | null>(null);
-  const listRef = useRef<HTMLOListElement | null>(null);
+  const [listElement, setListElement] = useState<HTMLOListElement | null>(null);
   const listHeading = useRef<HTMLHeadingElement | null>(null);
   const detailHeading = useRef<HTMLHeadingElement | null>(null);
   const { acceptedHistory: page, request, setRequest } = maintenance;
@@ -139,12 +143,23 @@ export function BackupPanel({
     setRequest((value) => (value === request ? { ...value, offset } : value));
   }, [page, request, setRequest]);
   const runs = page?.items ?? [];
-  const selected =
-    selectedId === undefined
+  const historyAccessLost =
+    maintenance.historyRefused ||
+    (maintenance.history.error instanceof ApiError &&
+      isAccessLossStatus(maintenance.history.error.status));
+  useEffect(() => {
+    if (!historyAccessLost) return;
+    setSelectedId(null);
+    setOpenedRun(null);
+  }, [historyAccessLost]);
+  const selected = historyAccessLost
+    ? undefined
+    : selectedId === undefined
       ? routedExport
         ? maintenance.acceptedExportSource
         : runs[0]
-      : runs.find((run) => run.id === selectedId);
+      : (runs.find((run) => run.id === selectedId) ??
+        (openedRun?.id === selectedId ? openedRun : undefined));
   const visibleExportDraft =
     exportDraft?.actorId === maintenance.exportActorId ? exportDraft : null;
   const visiblePasswordDraft =
@@ -177,9 +192,11 @@ export function BackupPanel({
   function changeRequest(next: Partial<ManageBackupsRequest>) {
     maintenance.setRequest((value) => ({ ...value, offset: 0, ...next }));
     setSelectedId(null);
+    setOpenedRun(null);
   }
-  function openRun(runId: string) {
-    setSelectedId(runId);
+  function openRun(run: ManageBackupRun) {
+    setSelectedId(run.id);
+    setOpenedRun(run);
     if (!phone) {
       // Below 1280px the detail sits under the list, so bring it into view
       // (MD19); from 1280px it is beside the list and already shown.
@@ -198,7 +215,7 @@ export function BackupPanel({
     setPhoneView("list");
     requestAnimationFrame(() =>
       (
-        listRef.current?.querySelector<HTMLElement>("[aria-current=true]") ??
+        listElement?.querySelector<HTMLElement>("[aria-current=true]") ??
         listHeading.current
       )?.focus(),
     );
@@ -212,7 +229,9 @@ export function BackupPanel({
       markBackupQueued();
       setCreateOpen(false);
       setSelectedId(null);
+      setOpenedRun(null);
       setCreateName("Manual backup");
+      setListResetToken((value) => value + 1);
     }
   }
   async function submitExport(event: FormEvent<HTMLFormElement>) {
@@ -284,7 +303,7 @@ export function BackupPanel({
           times and wrapped each control alone (MD19). */}
       <div className="grid min-w-0 gap-4 xl:min-h-[23rem] xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] xl:grid-rows-[minmax(0,1fr)]">
         <BackupHistoryList
-          listRef={listRef}
+          onListElement={setListElement}
           headingRef={listHeading}
           hidden={phone && phoneView === "detail"}
           phone={phone}
@@ -301,6 +320,17 @@ export function BackupPanel({
           request={request}
           onRequestChange={changeRequest}
           paged={Boolean(page)}
+          readAt={maintenance.history.dataUpdatedAt}
+          firstPageError={maintenance.history.error}
+          resetToken={listResetToken}
+          onAccessLost={() => {
+            setSelectedId(null);
+            setOpenedRun(null);
+          }}
+          onRefresh={async () => {
+            const result = await maintenance.history.refetch();
+            if (result.isError) throw result.error;
+          }}
           onOpen={openRun}
         />
         <BackupDetail

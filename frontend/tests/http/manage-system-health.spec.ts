@@ -4,11 +4,13 @@ import { wireWorkspace } from "../helpers/wire";
 import {
   answeredHeaders,
   appearanceUrl,
+  controlledSession,
   expect,
   expectAnsweredReference,
   expectNoHorizontalScroll,
   expectNoPageScroll,
   heldResponse,
+  recheckSession,
   serverBanner,
   signedInAs,
   test,
@@ -258,7 +260,7 @@ const slowSigningIn = {
   ],
 };
 
-test("S5-C3, S5-C4, S6-C4: a member reads Slow and the last 30 days, 4 periods a page", async ({
+test("S5-C3, S5-C4, S6-C4: a member reads Slow and the last 30 days in one 20-row list", async ({
   page,
 }) => {
   await page.clock.setFixedTime(now);
@@ -277,37 +279,22 @@ test("S5-C3, S5-C4, S6-C4: a member reads Slow and the last 30 days, 4 periods a
   );
   const timeline = parts.getByRole("list", { name: "Last 30 days" });
   const rows = timeline.getByRole("listitem");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(15);
   await expect(rows.nth(0)).toHaveText(
     /^Email has not worked since .+ today\.Still going$/,
   );
   await expect(rows.nth(1)).toContainText(
     "Files and pictures were slow for 12 minutes yesterday.",
   );
-  // D15.5: older periods are the next page; the card keeps its height.
-  const pager = parts.getByRole("navigation", { name: "Last 30 days pages" });
-  await pager.getByRole("button", { name: "Go to next page" }).click();
-  await expect(rows.nth(0)).toContainText(
-    "Saving and loading your data did not work for 5 minutes on Oct 18.",
-  );
-  await expect(rows).toHaveCount(4);
-  // Focus moves to the first row of the page.
-  await expect(rows.nth(0)).toBeFocused();
-  await pager.getByRole("button", { name: "Go to next page" }).click();
-  await pager.getByRole("button", { name: "Go to next page" }).click();
-  // 15 periods: the fourth page holds the last 3, and nothing is older.
-  await expect(rows).toHaveCount(3);
+  // All 15 fit the 20-row page; there are no page buttons.
   await expect(
-    pager.getByRole("button", { name: "Go to next page" }),
-  ).toBeDisabled();
-  await pager.getByRole("button", { name: "Go to previous page" }).click();
-  await pager.getByRole("button", { name: "Go to previous page" }).click();
-  await pager.getByRole("button", { name: "Go to previous page" }).click();
-  // Page 1 is the cached first read again, with no new request.
-  await expect(rows.nth(0)).toHaveText(
-    /^Email has not worked since .+ today\.Still going$/,
-  );
-  expect(pages).toEqual(["4:0", "4:4", "4:8", "4:12", "4:8", "4:4"]);
+    parts.getByRole("navigation", { name: "Last 30 days pages" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("combobox", { name: "Rows per page" }),
+  ).toHaveCount(0);
+  await expect(parts.getByText("15 periods", { exact: true })).toBeVisible();
+  expect(pages).toEqual(["20:0"]);
   // S6-C4: a member gets no support file and no installation block.
   await expect(
     page.getByRole("button", { name: "Download support file" }),
@@ -551,6 +538,354 @@ async function openHealth(
   ).toBeVisible();
 }
 
+const olderPeriods: Period[] = Array.from({ length: 25 }, (_, index) => {
+  const day = String(28 - index).padStart(2, "0");
+  return {
+    part: "data",
+    kind: "not_working",
+    started_at: `2026-10-${day}T02:00:00Z`,
+    ended_at: `2026-10-${day}T02:05:00Z`,
+  };
+});
+
+async function openMemberTimeline(page: Page, items: Period[]) {
+  await page.clock.setFixedTime(now);
+  await signedInAs(page, memberIdentity);
+  await installStatus(page, { json: allWorking(null) });
+  const pages = await installPeriods(page, items);
+  await page.setViewportSize(desktop);
+  await page.goto("/manage?view=health");
+  await expect(
+    page
+      .getByRole("list", { name: "Last 30 days" })
+      .getByRole("listitem")
+      .first(),
+  ).toBeVisible();
+  return pages;
+}
+
+test("the last 30 days loads 25 periods over two 20-row reads and focuses the first new row", async ({
+  page,
+}) => {
+  const pages = await openMemberTimeline(page, olderPeriods);
+  const rows = page
+    .getByRole("list", { name: "Last 30 days" })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(20);
+  await expect(page.getByText("25 periods", { exact: true })).toBeVisible();
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => pages.at(-1)).toBe("20:20");
+  expect(pages).toEqual(["20:0", "20:20"]);
+  await expect(rows).toHaveCount(25);
+  await expect(rows.nth(20)).toBeFocused();
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+  await expect(loadMore).toHaveCount(0);
+});
+
+test("a failed older-period read keeps the loaded periods and Try again appends the next page", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(now);
+  await signedInAs(page, memberIdentity);
+  await installStatus(page, { json: allWorking(null) });
+  await installPeriods(page, olderPeriods);
+  let fail = true;
+  await page.route(
+    (url) => url.pathname === "/api/system/health-periods",
+    async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("offset") === "20" && fail) {
+        fail = false;
+        await route.fulfill({
+          status: 503,
+          headers: answeredHeaders,
+          json: { detail: "Unavailable" },
+        });
+        return;
+      }
+      await route.fallback();
+    },
+  );
+  await page.setViewportSize(desktop);
+  await page.goto("/manage?view=health");
+  const rows = page
+    .getByRole("list", { name: "Last 30 days" })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(20);
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  const alert = page.getByRole("alert").filter({
+    hasText: "Older periods could not be loaded.",
+  });
+  await expect(alert).toBeVisible();
+  await expectAnsweredReference(alert);
+  await expect(rows).toHaveCount(20);
+  const retry = alert.getByRole("button", { name: "Try again", exact: true });
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(alert).toHaveCount(0);
+  await expect(rows).toHaveCount(25);
+  await expect(rows.nth(20)).toBeFocused();
+});
+
+for (const status of [403, 404] as const)
+  test(`losing access (${status}) on an older-period read clears the timeline until Try again`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(now);
+    await signedInAs(page, memberIdentity);
+    await installStatus(page, { json: allWorking(null) });
+    await installPeriods(page, olderPeriods);
+    let denied = true;
+    await page.route(
+      (url) => url.pathname === "/api/system/health-periods",
+      async (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.get("offset") === "20" && denied) {
+          await route.fulfill({ status, json: { detail: "Access ended" } });
+          return;
+        }
+        await route.fallback();
+      },
+    );
+    await page.setViewportSize(desktop);
+    await page.goto("/manage?view=health");
+    const timeline = page.getByRole("list", { name: "Last 30 days" });
+    await expect(timeline.getByRole("listitem")).toHaveCount(20);
+    const loadMore = page.getByRole("button", {
+      name: "Load more",
+      exact: true,
+    });
+    await loadMore.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("list", { name: "Last 30 days" })).toHaveCount(
+      0,
+    );
+    const failure = page.getByRole("alert").filter({
+      hasText: "The last 30 days could not be loaded.",
+    });
+    await expect(failure).toBeVisible();
+    denied = false;
+    await failure.getByRole("button", { name: "Try again" }).click();
+    await expect(
+      page.getByRole("list", { name: "Last 30 days" }).getByRole("listitem"),
+    ).toHaveCount(20);
+  });
+
+test("the last 30 days with no period shows its sentence and no list or footer", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(now);
+  await signedInAs(page, memberIdentity);
+  await installStatus(page, { json: allWorking(null) });
+  await installPeriods(page, []);
+  await page.setViewportSize(desktop);
+  await page.goto("/manage?view=health");
+  await expect(
+    page
+      .getByRole("region", { name: "Parts of Slate Operations" })
+      .getByText("No problems in the last 30 days.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("list", { name: "Last 30 days" })).toHaveCount(0);
+  await expect(page.locator('[data-slot="infinite-list-footer"]')).toHaveCount(
+    0,
+  );
+});
+
+test("the last 30 days footer sticks to the lower edge of the parts pane while it scrolls", async ({
+  page,
+}) => {
+  await openHealth(page, memberIdentity, allWorking(null), olderPeriods);
+  const parts = partsBlock(page);
+  const pane = page.locator('[data-health-pane="parts"]');
+  const footer = parts.locator('[data-slot="infinite-list-footer"]');
+  await expect(footer).toBeVisible();
+  const paneBefore = (await pane.boundingBox())!;
+  await page.mouse.move(
+    paneBefore.x + paneBefore.width / 2,
+    paneBefore.y + paneBefore.height / 2,
+  );
+  await page.mouse.wheel(0, 400);
+  await expect
+    .poll(() => pane.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  const [paneBox, footerBox] = await Promise.all([
+    pane.boundingBox(),
+    footer.boundingBox(),
+  ]);
+  expect(
+    Math.abs(footerBox!.y + footerBox!.height - (paneBox!.y + paneBox!.height)),
+  ).toBeLessThanOrEqual(1);
+  const footerStyles = await footer.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      position: style.position,
+      borderTopWidth: style.borderTopWidth,
+      borderBottomLeftRadius: style.borderBottomLeftRadius,
+    };
+  });
+  expect(footerStyles.position).toBe("sticky");
+  expect(footerStyles.borderTopWidth).toBe("1px");
+  expect(footerStyles.borderBottomLeftRadius).not.toBe("0px");
+  // At the end of the pane nothing covers the last row.
+  await pane.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const lastRow = (await parts.getByRole("listitem").last().boundingBox())!;
+  const endFooter = (await footer.boundingBox())!;
+  expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(endFooter.y + 1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(footer).toBeVisible();
+  await page.mouse.move(195, 480);
+  await page.mouse.wheel(0, 400);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0);
+  const phoneFooter = (await footer.boundingBox())!;
+  expect(
+    Math.abs(phoneFooter.y + phoneFooter.height - 844),
+  ).toBeLessThanOrEqual(1);
+});
+
+test("a new period from the 60-second poll holds rows when scrolled and refreshes from the top", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-11-02T10:45:00Z") });
+  await signedInAs(page, memberIdentity);
+  await installStatus(page, { json: allWorking(null) });
+  const items = [...periods];
+  let reads = 0;
+  await page.route(
+    (url) => url.pathname === "/api/system/health-periods",
+    (route) => {
+      reads += 1;
+      const url = new URL(route.request().url());
+      const limit = Number(url.searchParams.get("limit"));
+      const offset = Number(url.searchParams.get("offset"));
+      const shown = items.slice(offset, offset + limit);
+      return route.fulfill({
+        headers: { "Cache-Control": "no-store" },
+        json: {
+          items: shown,
+          pagination: {
+            limit,
+            offset,
+            count: shown.length,
+            total: items.length,
+            has_more: offset + shown.length < items.length,
+            total_is_capped: false,
+          },
+          oldest_sample_at: "2026-10-03T11:00:00Z",
+        },
+      });
+    },
+  );
+  await page.setViewportSize(desktop);
+  await page.goto("/manage?view=health");
+  const rows = page
+    .getByRole("list", { name: "Last 30 days" })
+    .getByRole("listitem");
+  await expect(rows).toHaveCount(15);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  const pane = page.locator('[data-health-pane="parts"]');
+  await pane.evaluate((el) => {
+    el.scrollTop = 200;
+  });
+  const readsBefore = reads;
+  items.unshift({
+    part: "data",
+    kind: "slow",
+    started_at: "2026-11-02T10:44:00Z",
+    ended_at: "2026-11-02T10:44:30Z",
+  });
+  await page.clock.runFor(60_000);
+  await expect.poll(() => reads).toBe(readsBefore + 1);
+  await page.clock.runFor(10);
+  const notice = page
+    .getByRole("status")
+    .filter({ hasText: "New updates available" });
+  await expect(notice).toBeVisible();
+  await expect(rows).toHaveCount(15);
+  await expect(page.getByText("15 periods", { exact: true })).toBeVisible();
+  await notice.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect.poll(() => reads).toBe(readsBefore + 2);
+  await expect(notice).toHaveCount(0);
+  await expect(rows).toHaveCount(16);
+  await expect(page.getByText("16 periods", { exact: true })).toBeVisible();
+  await expect.poll(() => pane.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("Last 30 days sends no period reads while the workspace is suspended", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-11-02T10:45:00Z") });
+  const session = await controlledSession(
+    page,
+    { id: memberIdentity.id, role: "member" },
+    { identityRead: false },
+  );
+  await installStatus(page, { json: allWorking(null) });
+  let reads = 0;
+  await page.route(
+    (url) => url.pathname === "/api/system/health-periods",
+    (route) => {
+      reads += 1;
+      return route.fulfill({
+        headers: { "Cache-Control": "no-store" },
+        json: {
+          items: periods,
+          pagination: {
+            limit: 20,
+            offset: 0,
+            count: periods.length,
+            total: periods.length,
+            has_more: false,
+            total_is_capped: false,
+          },
+          oldest_sample_at: "2026-10-03T11:00:00Z",
+        },
+      });
+    },
+  );
+  await page.setViewportSize(desktop);
+  await page.goto("/manage?view=health");
+  await expect(
+    page.getByRole("list", { name: "Last 30 days" }).getByRole("listitem"),
+  ).toHaveCount(15);
+  await expect.poll(() => reads).toBe(1);
+  // Suspend the workspace through the network gate (`ip_not_allowed`).
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({
+      status: 403,
+      json: {
+        detail: {
+          code: "ip_not_allowed",
+          message: "Blocked from this network.",
+        },
+      },
+    }),
+  );
+  await recheckSession(page);
+  await expect
+    .poll(() =>
+      page
+        .getByText(/network/i)
+        .first()
+        .isVisible(),
+    )
+    .toBe(true);
+  const readsWhenSuspended = reads;
+  await page.clock.runFor(120_000);
+  expect(reads).toBe(readsWhenSuspended);
+  void session;
+});
+
 /** SP-C1, SP-C2 and SP-C3, each read from the page as one answer. */
 const readFrame = (page: Page) =>
   page.evaluate(() => {
@@ -782,7 +1117,7 @@ test("SP-C1 to SP-C3, SP-C5, SP-C9, SP-C11: a member's two panes stay still from
   }
 });
 
-test("SP-C6, SP-C12: paging the last 30 days keeps pane 1 still, and the tab order stays", async ({
+test("SP-C6, SP-C12: the last 30 days list scrolls in its pane, has no page buttons, and the tab order stays", async ({
   page,
 }) => {
   await openHealth(
@@ -802,13 +1137,16 @@ test("SP-C6, SP-C12: paging the last 30 days keeps pane 1 still, and the tab ord
   for (let stop = 0; stop < 6; stop += 1) {
     await page.keyboard.press("Tab");
     stops.push(
-      await page.evaluate(() => document.activeElement?.textContent ?? null),
+      await page.evaluate(
+        () =>
+          document.activeElement?.getAttribute("data-health-pane") ??
+          document.activeElement?.textContent ??
+          null,
+      ),
     );
   }
   expect(stops).toEqual([
-    // Go to next page, an icon button; Go to previous page is disabled on
-    // page 1, so Tab passes it.
-    "",
+    "parts",
     "Open Backup",
     "Open Jobs",
     "Open Security in Access",
@@ -823,35 +1161,24 @@ test("SP-C6, SP-C12: paging the last 30 days keeps pane 1 still, and the tab ord
       ),
   ).toEqual(["0", "0", "0", "0", "0", "0", "0", "0", "0"]);
 
-  const places = () =>
-    page.evaluate(() => {
-      const root = document.documentElement;
-      const section = document.querySelector(".manage-scroll")!;
-      return {
-        page: [root.scrollHeight, root.clientHeight, root.scrollTop],
-        section: [section.scrollHeight, section.clientHeight],
-        boxes: [
-          section,
-          document.querySelector('[aria-labelledby="system-health-headline"]')!,
-          document.querySelector('[data-health-pane="details"]')!,
-          document.querySelector('[data-health-pane="help"]')!,
-        ].map((element) => element.getBoundingClientRect().toJSON() as unknown),
-      };
-    });
-  const before = await places();
-  await page.getByRole("button", { name: "Go to next page" }).click();
   const rows = partsBlock(page).getByRole("listitem");
-  await expect(rows.nth(0)).toContainText("on Oct 18.");
-  await expect(rows.nth(0)).toBeFocused();
-  expect(await places()).toEqual(before);
-  // The page fits the card: pane 1 does not scroll.
-  expect((await paneOverflow(page)).down[0]).toBe(0);
-  const shown = await rows.nth(0).evaluate((row) => {
-    const pane = row.closest("[data-health-pane]")!.getBoundingClientRect();
-    const box = row.getBoundingClientRect();
-    return box.top >= pane.top && box.bottom <= pane.bottom;
-  });
-  expect(shown).toBe(true);
+  await expect(rows).toHaveCount(15);
+  await expect(
+    partsBlock(page).getByRole("navigation", { name: "Last 30 days pages" }),
+  ).toHaveCount(0);
+  await expect(
+    partsBlock(page).getByText("15 periods", { exact: true }),
+  ).toBeVisible();
+  // The still page holds: the parts pane scrolls on its own and the page does
+  // not scroll.
+  expect(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollHeight -
+        document.documentElement.clientHeight,
+    ),
+  ).toBe(0);
+  expect((await paneOverflow(page)).down[0]).toBeGreaterThan(0);
 });
 
 test("SP-C7: the block 1 Alert and the server banner shorten the panes, and the page stays still", async ({
