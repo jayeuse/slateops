@@ -89,7 +89,7 @@ import { apiErrorReference } from "@/lib/api-errors";
 import { saveFile } from "@/lib/save-file";
 
 type ManageAuditProps = {
-  renderHeader: (actions: ReactNode) => ReactNode;
+  renderHeader: (actions?: ReactNode, subpages?: ReactNode) => ReactNode;
   securityEventsAdmitted: boolean;
   securityEventsSelected: boolean;
   onSecurityEventsSelected: (selected: boolean) => void;
@@ -754,14 +754,7 @@ export default function ManageAudit({
         <h2 id="audit-region-label" className="sr-only">
           {securityActive ? "Audit sections" : "Activity history"}
         </h2>
-        {renderHeader(
-          viewSwitch || exportButton ? (
-            <>
-              {viewSwitch}
-              {exportButton}
-            </>
-          ) : null,
-        )}
+        {renderHeader(exportButton, viewSwitch)}
 
         {securityEventsAdmitted && securityEventsSelected ? (
           <TabsContent

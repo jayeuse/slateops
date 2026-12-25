@@ -16,15 +16,17 @@ import { moveTransition } from "@/lib/motion-transitions";
 export default function MotionSegmentedPill({
   id,
   className,
+  slot = "segmented-pill",
 }: {
   id: string;
   className: string;
+  slot?: "segmented-pill" | "tabs-indicator";
 }) {
   return (
     <MotionScope>
       <m.span
         aria-hidden="true"
-        data-slot="segmented-pill"
+        data-slot={slot}
         data-pill=""
         layoutId={id}
         transition={moveTransition()}

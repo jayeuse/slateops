@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  linkTabsIndicatorClass,
   linkTabsListClass,
   linkTabsTriggerClass,
 } from "../../../src/components/ui/link-tabs";
+import { MovingPill } from "../../../src/components/ui/moving-pill";
 import { PillLabel } from "../../../src/components/ui/pill-label";
 import { Tabs, TabsList, TabsTrigger } from "../../../src/components/ui/tabs";
 import {
@@ -18,6 +18,7 @@ const NAMES = ["Posts", "Calendar", "Kanban", "Gantt"];
 function Rails() {
   const [link, setLink] = useState(NAMES[0]);
   const [filter, setFilter] = useState(NAMES[0]!);
+  const linkPillId = useId();
   return (
     <>
       <Tabs defaultValue={NAMES[0]}>
@@ -44,10 +45,7 @@ function Rails() {
             onClick={() => setLink(name)}
           >
             {name === link ? (
-              <span
-                data-slot="tabs-indicator"
-                className={linkTabsIndicatorClass}
-              />
+              <MovingPill id={linkPillId} slot="tabs-indicator" />
             ) : null}
             <PillLabel>{name}</PillLabel>
           </button>

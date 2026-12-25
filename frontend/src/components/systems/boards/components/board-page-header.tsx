@@ -20,8 +20,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { MovingPill } from "@/components/ui/moving-pill";
 import {
-  linkTabsIndicatorClass,
   linkTabsListClass,
   linkTabsTriggerClass,
 } from "@/components/ui/link-tabs";
@@ -158,6 +158,7 @@ export function BoardPageHeader({
   onOpenSettings: (() => void) | null;
 }) {
   const title = boardPageTitle(board);
+  const pillId = useId();
   return (
     <div className="slim-ui shrink-0">
       <PageHeader
@@ -241,11 +242,7 @@ export function BoardPageHeader({
               className={linkTabsTriggerClass}
             >
               {current ? (
-                <span
-                  aria-hidden="true"
-                  data-slot="tabs-indicator"
-                  className={linkTabsIndicatorClass}
-                />
+                <MovingPill id={pillId} slot="tabs-indicator" />
               ) : null}
               <Icon aria-hidden="true" className="size-4 max-sm:hidden" />
               <PillLabel>{tab.label}</PillLabel>

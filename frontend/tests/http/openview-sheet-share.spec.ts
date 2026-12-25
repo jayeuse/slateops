@@ -348,7 +348,7 @@ test("the owner renames and deletes a sheet with its version, and My sheets offe
   expect(api.deletes).toEqual([`"${sheetId}:2"`]);
   await page
     .getByRole("group", { name: "Show" })
-    .getByRole("button", { name: "Deleted 1" })
+    .getByRole("button", { name: "Deleted", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Restore Class 1B" }),

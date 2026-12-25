@@ -524,47 +524,81 @@ test("an administrator who does not own the installation gets System health with
   await expect(
     page.getByRole("link", { name: "Live usage", exact: true }),
   ).toHaveCount(0);
+  await expect(page.locator('[data-slot="page-subpages"]')).toHaveCount(0);
 
   expect(paths.filter((path) => path === "/api/system/usage")).toEqual([]);
   expect(state.reads).toBe(0);
 });
 
-test("the owner switches System health between Status, Graphs, and Logs & details in one place", async ({
-  page,
-}) => {
-  await signedInAs(page, { id: ownerId, role: "admin", operator: true });
-  const state = await installUsage(page);
-  await page.goto("/manage?view=health");
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+] as const) {
+  test(`the owner switches System health between Status, Graphs, and Logs & details under the header with 0px shift at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await signedInAs(page, { id: ownerId, role: "admin", operator: true });
+    const state = await installUsage(page);
+    await page.goto("/manage?view=health");
 
-  // Status first, with one switch beside the page title.
-  const views = page.locator('[data-slot="page-actions"]').getByRole("group", {
-    name: "System health view",
+    // Status first, with the subpage switch under the description at the title's left edge.
+    const subpages = page.locator('[data-slot="page-subpages"]');
+    const views = subpages.getByRole("group", {
+      name: "System health view",
+    });
+    await expect(views.getByRole("button")).toHaveText([
+      "Status",
+      "Graphs",
+      "Logs & details",
+    ]);
+    const title = page.getByRole("heading", {
+      level: 1,
+      name: "System health",
+      exact: true,
+    });
+    const description = page
+      .locator('header:has([data-slot="page-title"]) p')
+      .first();
+    const [titleBox, descBox, viewsBox] = await Promise.all([
+      title.boundingBox(),
+      description.boundingBox(),
+      views.boundingBox(),
+    ]);
+    expect(viewsBox!.y).toBeGreaterThanOrEqual(descBox!.y + descBox!.height);
+    expect(Math.abs(viewsBox!.x - titleBox!.x)).toBeLessThanOrEqual(0.5);
+    await expect(
+      page.getByRole("region", { name: "Parts of Slate Operations" }),
+    ).toBeVisible();
+    expect(state.reads).toBe(0);
+    await expect(
+      page.getByRole("link", { name: "Live usage", exact: true }),
+    ).toHaveCount(0);
+
+    await views.getByRole("button", { name: "Graphs", exact: true }).click();
+    await expect(page).toHaveURL(/[?&]show=graphs/);
+    await expect(machineChart(page)).toBeVisible();
+    const graphsBox = await views.boundingBox();
+    expect(Math.abs(graphsBox!.x - viewsBox!.x)).toBe(0);
+    expect(Math.abs(graphsBox!.y - viewsBox!.y)).toBe(0);
+
+    await views
+      .getByRole("button", { name: "Logs & details", exact: true })
+      .click();
+    await expect(logCard(page)).toBeVisible();
+    const logsBox = await views.boundingBox();
+    expect(Math.abs(logsBox!.x - viewsBox!.x)).toBe(0);
+    expect(Math.abs(logsBox!.y - viewsBox!.y)).toBe(0);
+
+    await views.getByRole("button", { name: "Status", exact: true }).click();
+    await expect(
+      page.getByRole("region", { name: "Parts of Slate Operations" }),
+    ).toBeVisible();
+    const statusAgainBox = await views.boundingBox();
+    expect(Math.abs(statusAgainBox!.x - viewsBox!.x)).toBe(0);
+    expect(Math.abs(statusAgainBox!.y - viewsBox!.y)).toBe(0);
   });
-  await expect(views.getByRole("button")).toHaveText([
-    "Status",
-    "Graphs",
-    "Logs & details",
-  ]);
-  await expect(
-    page.getByRole("region", { name: "Parts of Slate Operations" }),
-  ).toBeVisible();
-  expect(state.reads).toBe(0);
-  await expect(
-    page.getByRole("link", { name: "Live usage", exact: true }),
-  ).toHaveCount(0);
-
-  await views.getByRole("button", { name: "Graphs", exact: true }).click();
-  await expect(page).toHaveURL(/[?&]show=graphs/);
-  await expect(machineChart(page)).toBeVisible();
-  await views
-    .getByRole("button", { name: "Logs & details", exact: true })
-    .click();
-  await expect(logCard(page)).toBeVisible();
-  await views.getByRole("button", { name: "Status", exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "Parts of Slate Operations" }),
-  ).toBeVisible();
-});
+}
 
 test("an unavailable database connection or active-job read shows dashes instead of zero", async ({
   page,

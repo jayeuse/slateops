@@ -1229,7 +1229,7 @@ export function ModulePageSwitchSkeleton({
 }: {
   showAutomations?: boolean;
 }) {
-  const widths = showAutomations ? [68, 64, 56, 96] : [68, 64, 56];
+  const widths = showAutomations ? [56, 52, 48, 84] : [56, 52, 48];
   return (
     <div
       aria-hidden="true"
