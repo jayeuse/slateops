@@ -743,7 +743,7 @@ test("search shows a plain result list with marked words and count, and Load mor
   ]);
   api.setPublishedItems([
     browserPost,
-    ...Array.from({ length: 25 }, (_, index) => ({
+    ...Array.from({ length: 50 }, (_, index) => ({
       ...browserPost,
       id: `00000000-0000-4000-8000-${String(index + 200).padStart(12, "0")}`,
       author_id: "00000000-0000-4000-8000-000000000099",
@@ -752,9 +752,12 @@ test("search shows a plain result list with marked words and count, and Load mor
     })),
   ]);
   await page.goto(`/boards?board=${boardId}&section=posts`);
-  await expect(postList(page).getByRole("article")).toHaveCount(25);
-  await postList(page).getByRole("button", { name: "Load more posts" }).click();
-  await expect(postList(page).getByRole("article")).toHaveCount(26);
+  await expect(postList(page).getByRole("article")).toHaveCount(50);
+  await postList(page)
+    .getByRole("button", { name: "Load more", exact: true })
+    .focus();
+  await page.keyboard.press("Enter");
+  await expect(postList(page).getByRole("article")).toHaveCount(51);
 
   await postList(page)
     .getByRole("searchbox", { name: "Search posts" })
@@ -808,35 +811,35 @@ async function installLongPostList(page: Page, count: number) {
   };
 }
 
-test("Load more keeps the loaded posts and its button on screen while the next page loads or fails", async ({
+test("Load more keeps the loaded posts on screen while the next page loads or fails", async ({
   page,
 }) => {
   const list = await installLongPostList(page, 60);
   await page.goto(`/boards?board=${boardId}&section=posts`);
   const wall = postList(page);
   const articles = wall.getByRole("article");
-  const more = wall.getByRole("button", { name: "Load more posts" });
-  await expect(articles).toHaveCount(25);
+  const more = wall.getByRole("button", { name: "Load more", exact: true });
+  await expect(articles).toHaveCount(50);
 
   const release = list.hold();
   list.control.status = 503;
-  await more.click();
-  await expect(wall.getByRole("button", { name: "Loading…" })).toBeVisible();
-  await expect(articles).toHaveCount(25);
-  await expect(wall.locator('[data-slot="skeleton"]')).toHaveCount(0);
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(wall.getByText("Loading more…", { exact: true })).toBeVisible();
+  await expect(articles).toHaveCount(50);
   release();
   await expect(
     wall.getByText("Could not refresh posts. Try again.", { exact: true }),
   ).toBeVisible();
-  await expect(articles).toHaveCount(25);
+  await expect(articles).toHaveCount(50);
 
   list.control.status = 200;
-  await more.click();
-  await expect(articles).toHaveCount(50);
-  await expect(wall.getByText("50 of 60 posts")).toBeVisible();
+  await wall.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(articles).toHaveCount(60);
+  await expect(wall.getByText("End of list", { exact: true })).toBeVisible();
 });
 
-test("a live update keeps every loaded post and reads the same number again", async ({
+test("a live update keeps every loaded post frozen and reads page 1 once", async ({
   page,
 }) => {
   await installOpenViewEventSource(page);
@@ -844,8 +847,9 @@ test("a live update keeps every loaded post and reads the same number again", as
   await page.goto(`/boards?board=${boardId}&section=posts`);
   const wall = postList(page);
   const articles = wall.getByRole("article");
-  await wall.getByRole("button", { name: "Load more posts" }).click();
-  await expect(articles).toHaveCount(50);
+  await wall.getByRole("button", { name: "Load more", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(articles).toHaveCount(60);
 
   const release = list.hold();
   const before = list.reads.length;
@@ -853,14 +857,17 @@ test("a live update keeps every loaded post and reads the same number again", as
     entity: "board_posts",
     board_id: boardId,
   });
-  await expect.poll(() => list.reads.slice(before)).toContain("0:50");
-  await expect(articles).toHaveCount(50);
-  release();
-  await expect(wall.getByText("50 of 60 posts")).toBeVisible();
-  await expect(articles).toHaveCount(50);
-  await wall.getByRole("button", { name: "Load more posts" }).click();
+  await expect
+    .poll(() => list.reads.slice(before).filter((entry) => entry !== "0:1"))
+    .toEqual(["0:50"]);
   await expect(articles).toHaveCount(60);
-  expect(list.reads.at(-1)).toBe("50:25");
+  release();
+  await expect(
+    wall.getByText("New updates available", { exact: true }),
+  ).toBeVisible();
+  await expect(articles).toHaveCount(60);
+  await wall.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(articles).toHaveCount(50);
 });
 
 test("a refused Load more clears every loaded post, and Retry reads the first page", async ({
@@ -870,9 +877,10 @@ test("a refused Load more clears every loaded post, and Retry reads the first pa
   await page.goto(`/boards?board=${boardId}&section=posts`);
   const wall = postList(page);
   const articles = wall.getByRole("article");
-  await expect(articles).toHaveCount(25);
+  await expect(articles).toHaveCount(50);
   list.control.status = 403;
-  await wall.getByRole("button", { name: "Load more posts" }).click();
+  await wall.getByRole("button", { name: "Load more", exact: true }).focus();
+  await page.keyboard.press("Enter");
   await expect(
     wall.getByText("Posts unavailable. Check your access or try again.", {
       exact: true,
@@ -884,8 +892,84 @@ test("a refused Load more clears every loaded post, and Retry reads the first pa
   );
   list.control.status = 200;
   await wall.getByRole("button", { name: /^(Retry|Try again)/ }).click();
-  await expect(articles).toHaveCount(25);
-  expect(list.reads.at(-1)).toBe("0:25");
+  await expect(articles).toHaveCount(50);
+  expect(list.reads.at(-1)).toBe("0:50");
+});
+
+test("a refused Load more also hides an off-page post opened by its link", async ({
+  page,
+}) => {
+  const list = await installLongPostList(page, 60);
+  list.api.setDetailPost(browserPost);
+  await page.goto(`/boards?board=${boardId}&section=posts&post=${postId}`);
+  const wall = postList(page);
+  await expect(postPane(page, browserPost.title)).toBeVisible();
+  list.control.status = 403;
+  await wall.getByRole("button", { name: "Load more", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    wall.getByText("Posts unavailable. Check your access or try again.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(postPane(page, browserPost.title)).toHaveCount(0);
+  await expect(page.getByText(browserPost.title, { exact: true })).toHaveCount(
+    0,
+  );
+});
+
+test("archiving a post on page 2 takes out that post and keeps the other loaded posts", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page);
+  const api = await installS05PostApi(page);
+  const others = Array.from({ length: 59 }, (_, index) => ({
+    ...browserPost,
+    id: `00000000-0000-4000-8000-${String(index + 200).padStart(12, "0")}`,
+    title: `Daily update ${index + 1}`,
+    pinned: false,
+    board_revision: 4,
+  }));
+  const last = { ...browserPost, pinned: false, board_revision: 4 };
+  await page.route(`**/api/boards/${boardId}/posts?**`, (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("view") !== "published") return route.fallback();
+    const limit = Number(url.searchParams.get("limit"));
+    const offset = Number(url.searchParams.get("offset"));
+    const all = api.writes.length > 0 ? others : [...others, last];
+    return route.fulfill({
+      json: {
+        ...pageOf(all.slice(offset, offset + limit), {
+          limit,
+          offset,
+          total: all.length,
+        }),
+        board_revision: 4,
+      },
+    });
+  });
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  await expect(wall.getByRole("article")).toHaveCount(50);
+  await wall.getByRole("button", { name: "Load more", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(wall.getByRole("article")).toHaveCount(60);
+
+  await wall
+    .getByRole("article", { name: browserPost.title, exact: true })
+    .getByRole("button", { name: "More post actions" })
+    .click();
+  await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
+  await page
+    .getByRole("alertdialog", { name: "Archive post?" })
+    .getByRole("button", { name: "Archive post", exact: true })
+    .click();
+  await expect(page.getByText("Post archived", { exact: true })).toBeVisible();
+  await expect(wall.getByRole("article")).toHaveCount(59);
+  await expect(postPane(page, browserPost.title)).toHaveCount(0);
+  await expect(
+    wall.getByText("New updates available", { exact: true }),
+  ).toHaveCount(0);
 });
 
 test("off-page authors keep their labels on the wall and in history", async ({
@@ -1604,7 +1688,7 @@ test("matching post burst refreshes the bounded list without wrong-scope reads o
     })
     .toBe(1);
   expect(reads).toHaveLength(before + 1);
-  expect(new URLSearchParams(reads.at(-1)).get("limit")).toBe("25");
+  expect(new URLSearchParams(reads.at(-1)).get("limit")).toBe("50");
   expect(new URLSearchParams(reads.at(-1)).get("offset")).toBe("0");
   await expect(page.locator("html")).toHaveAttribute(
     "data-s11-document",
@@ -1950,6 +2034,26 @@ for (const phase of ["timer", "read"] as const) {
     }
     const beforeSwitch = oldReads;
     try {
+      const completed =
+        phase === "read"
+          ? Promise.race([
+              page.waitForResponse(
+                (response) =>
+                  new URL(response.url()).pathname ===
+                    `/api/boards/${boardId}/posts` &&
+                  new URL(response.url()).searchParams.get("view") ===
+                    "published",
+              ),
+              page.waitForEvent(
+                "requestfailed",
+                (request) =>
+                  new URL(request.url()).pathname ===
+                    `/api/boards/${boardId}/posts` &&
+                  new URL(request.url()).searchParams.get("view") ===
+                    "published",
+              ),
+            ])
+          : null;
       const partnerReply = page.waitForResponse((response) => {
         const url = new URL(response.url());
         return (
@@ -1975,16 +2079,6 @@ for (const phase of ["timer", "read"] as const) {
         .toBe(1);
       await partnerReply;
       const partnerBefore = partnerReads;
-      const completed =
-        phase === "read"
-          ? page.waitForResponse(
-              (response) =>
-                new URL(response.url()).pathname ===
-                  `/api/boards/${boardId}/posts` &&
-                new URL(response.url()).searchParams.get("view") ===
-                  "published",
-            )
-          : null;
       release();
       if (completed) await completed;
       await page.clock.runFor(301);
@@ -3461,4 +3555,73 @@ test("right-clicking a post heading to open Edit history returns focus to its ..
   await expect(
     post.getByRole("button", { name: "More post actions" }),
   ).toBeFocused();
+});
+
+test("Posts wall scrolls 120 posts with overlap, virtualizes above 100 rows, freezes on live updates, and clears on access loss", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  const list = await installLongPostList(page, 120);
+  const loops: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("Maximum update depth"))
+      loops.push(message.text());
+  });
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  await expect(wall.getByRole("article")).toHaveCount(50);
+  expect(list.reads[0]).toBe("0:50");
+  await expect(
+    wall.getByRole("paragraph").filter({ hasText: /^120 posts$/ }),
+  ).toBeVisible();
+  await expect(
+    wall.getByRole("button", { name: "Load more posts" }),
+  ).toHaveCount(0);
+
+  const loadMore = wall.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => wall.getByRole("article").count()).toBe(95);
+  expect(list.reads.some((entry) => entry === "45:50")).toBe(true);
+
+  const beforeLive = list.reads.length;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "board_posts",
+    board_id: boardId,
+  });
+  await expect(
+    wall.getByText("New updates available", { exact: true }),
+  ).toBeVisible();
+  expect(
+    list.reads.slice(beforeLive).filter((entry) => entry !== "0:1"),
+  ).toEqual(["0:50"]);
+  await wall.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(wall.getByRole("article")).toHaveCount(50);
+
+  // Load pages 2 and 3 to cross 100 rows and verify virtualization.
+  await wall.getByRole("button", { name: "Load more", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => wall.getByRole("article").count()).toBe(95);
+  await wall.getByRole("button", { name: "Load more", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(wall.getByText("End of list", { exact: true })).toBeVisible();
+  expect(await wall.getByRole("article").count()).toBeLessThan(40);
+  expect(loops).toEqual([]);
+
+  // Refusal on a filter switch clears all cached posts even with reads held.
+  list.control.status = 403;
+  await wall
+    .getByRole("searchbox", { name: "Search posts", exact: true })
+    .fill("Daily");
+  await expect(
+    wall.getByText("Posts unavailable. Check your access or try again.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(wall.getByRole("article")).toHaveCount(0);
+  await wall
+    .getByRole("searchbox", { name: "Search posts", exact: true })
+    .fill("");
+  await expect(wall.getByRole("article")).toHaveCount(0);
 });

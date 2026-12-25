@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -10,6 +12,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
+import { VIRTUALIZE_THRESHOLD } from "@/lib/infinite-list-state";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -766,6 +770,97 @@ function HeadlineRow({
   );
 }
 
+const getPostId = (post: BoardPost) => post.id;
+
+function VirtualizedHeadlines({
+  posts,
+  region,
+  now,
+  query,
+  label,
+  authorLabelFor,
+  expandedIds,
+  menuPostId,
+  focusPostId,
+  scrollElement,
+  onToggle,
+  onRenderedIdsChange,
+  actions,
+}: {
+  posts: readonly BoardPost[];
+  region: WorkspaceRegion | undefined;
+  now: number;
+  query: string;
+  label: string;
+  authorLabelFor: (authorId: string) => string;
+  expandedIds: ReadonlySet<string>;
+  menuPostId: string | null;
+  focusPostId: string | null;
+  scrollElement: HTMLElement | null;
+  onToggle: (postId: string) => void;
+  onRenderedIdsChange?: (ids: string[]) => void;
+  actions: PostWallMenuProps;
+}) {
+  "use no memo"; // TanStack's mutable virtualizer must be read on every range update.
+  const listRef = useRef<HTMLDivElement>(null);
+  const retainedIds = [...expandedIds, menuPostId, focusPostId];
+  const windowRows = useInfiniteRows({
+    items: posts,
+    getId: getPostId,
+    scrollElement,
+    containerRef: listRef,
+    rowSelector: "[data-index]",
+    initialEstimate: 64,
+    retainedIds,
+    onRenderedIdsChange,
+  });
+  return (
+    <section aria-label={label}>
+      <div
+        ref={listRef}
+        className={cn("min-w-0", windowRows.virtualized && "relative")}
+        style={
+          windowRows.virtualized ? { height: windowRows.totalSize } : undefined
+        }
+        {...windowRows.focusProps}
+      >
+        {windowRows.virtualItems.map((item) => {
+          const post = posts[item.index]!;
+          return (
+            <div
+              key={item.key}
+              ref={windowRows.measureElement}
+              data-index={item.index}
+              style={
+                windowRows.virtualized
+                  ? {
+                      transform: `translateY(${item.start - windowRows.margin}px)`,
+                    }
+                  : undefined
+              }
+              className={cn(
+                "w-full min-w-0",
+                windowRows.virtualized && "absolute top-0 left-0",
+              )}
+            >
+              <HeadlineRow
+                post={post}
+                authorLabel={authorLabelFor(post.authorId)}
+                region={region}
+                now={now}
+                query={query}
+                expanded={expandedIds.has(post.id)}
+                onToggle={() => onToggle(post.id)}
+                actions={actions}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function GroupedHeadlines({
   posts,
   region,
@@ -871,6 +966,13 @@ export function BoardPostWall({
   empty,
   emptyTitle,
   actions,
+  updates,
+  end,
+  footer,
+  scrollElement = null,
+  focusPostId = null,
+  onRenderedIdsChange,
+  searchInputRef,
 }: {
   board: BoardManagementBoard;
   departmentIndex: number | null;
@@ -884,11 +986,11 @@ export function BoardPostWall({
   posts: readonly BoardPost[];
   page: BoardPostPage | null;
   loading: boolean;
-  loadingMore: boolean;
+  loadingMore?: boolean;
   error: string | null;
   errorReference?: string;
   onRetry: () => void;
-  onLoadMore: () => void;
+  onLoadMore?: () => void;
   region: WorkspaceRegion | undefined;
   now: number;
   authorLabelFor: (authorId: string) => string;
@@ -900,6 +1002,13 @@ export function BoardPostWall({
   empty: ReactNode;
   emptyTitle: string;
   actions: PostActionsProps;
+  updates?: ReactNode;
+  end?: ReactNode;
+  footer?: ReactNode;
+  scrollElement?: HTMLElement | null;
+  focusPostId?: string | null;
+  onRenderedIdsChange?: (ids: string[]) => void;
+  searchInputRef?: RefObject<HTMLInputElement | null>;
 }) {
   const unavailableTitleId = useId();
   const busyReasonId = useId();
@@ -923,6 +1032,7 @@ export function BoardPostWall({
   });
 
   const isSearching = appliedSearch !== "";
+  const virtualize = posts.length > VIRTUALIZE_THRESHOLD;
   const total = page?.pagination.total ?? posts.length;
   const statusText =
     !page && loading
@@ -933,7 +1043,24 @@ export function BoardPostWall({
           ? emptyTitle
           : `${total} ${total === 1 ? "post" : "posts"}`;
   const showFront = state === "published" && !isSearching && posts.length > 0;
-  const wall = showFront ? splitWallPosts(posts) : null;
+  // One object per post list: the rendered-ID report below follows it.
+  const wall = useMemo(
+    () => (showFront ? splitWallPosts(posts) : null),
+    [posts, showFront],
+  );
+  const handleHeadlinesRendered = useCallback(
+    (ids: string[]) => {
+      if (!onRenderedIdsChange) return;
+      const fixed = wall
+        ? [
+            ...(wall.lead ? [wall.lead.id] : []),
+            ...wall.recent.map((p) => p.id),
+          ]
+        : [];
+      onRenderedIdsChange([...fixed, ...ids]);
+    },
+    [onRenderedIdsChange, wall],
+  );
   const showOffPageDeepLink =
     deepLinkedPost !== null &&
     !posts.some((post) => post.id === deepLinkedPost.id);
@@ -1116,6 +1243,7 @@ export function BoardPostWall({
               <Search />
             </InputGroupAddon>
             <InputGroupInput
+              ref={searchInputRef}
               type="search"
               aria-label="Search posts"
               placeholder="Search posts"
@@ -1227,39 +1355,77 @@ export function BoardPostWall({
           )
         ) : null}
 
+        {updates}
+
         {isSearching && posts.length > 0 ? (
           <>
             <p role="status" className="text-muted-foreground py-1 text-sm">
               {total} {total === 1 ? "post matches" : "posts match"}
             </p>
+            {virtualize ? (
+              <VirtualizedHeadlines
+                posts={posts}
+                region={region}
+                now={now}
+                query={appliedSearch}
+                label="Search results"
+                authorLabelFor={authorLabelFor}
+                expandedIds={expandedIds}
+                menuPostId={menuOpen && menu ? menu.postId : null}
+                focusPostId={focusPostId}
+                scrollElement={scrollElement}
+                onToggle={onTogglePost}
+                onRenderedIdsChange={onRenderedIdsChange}
+                actions={wallActions}
+              />
+            ) : (
+              <GroupedHeadlines
+                posts={posts}
+                region={region}
+                now={now}
+                query={appliedSearch}
+                label="Search results"
+                prefixFirstMonth={false}
+                authorLabelFor={authorLabelFor}
+                expandedIds={expandedIds}
+                onToggle={onTogglePost}
+                actions={wallActions}
+              />
+            )}
+          </>
+        ) : null}
+
+        {!isSearching && state !== "published" && posts.length > 0 ? (
+          virtualize ? (
+            <VirtualizedHeadlines
+              posts={posts}
+              region={region}
+              now={now}
+              query=""
+              label={`${POST_STATE_LABELS[state]} posts`}
+              authorLabelFor={authorLabelFor}
+              expandedIds={expandedIds}
+              menuPostId={menuOpen && menu ? menu.postId : null}
+              focusPostId={focusPostId}
+              scrollElement={scrollElement}
+              onToggle={onTogglePost}
+              onRenderedIdsChange={onRenderedIdsChange}
+              actions={wallActions}
+            />
+          ) : (
             <GroupedHeadlines
               posts={posts}
               region={region}
               now={now}
-              query={appliedSearch}
-              label="Search results"
+              query=""
+              label={`${POST_STATE_LABELS[state]} posts`}
               prefixFirstMonth={false}
               authorLabelFor={authorLabelFor}
               expandedIds={expandedIds}
               onToggle={onTogglePost}
               actions={wallActions}
             />
-          </>
-        ) : null}
-
-        {!isSearching && state !== "published" && posts.length > 0 ? (
-          <GroupedHeadlines
-            posts={posts}
-            region={region}
-            now={now}
-            query=""
-            label={`${POST_STATE_LABELS[state]} posts`}
-            prefixFirstMonth={false}
-            authorLabelFor={authorLabelFor}
-            expandedIds={expandedIds}
-            onToggle={onTogglePost}
-            actions={wallActions}
-          />
+          )
         ) : null}
 
         {wall && wall.lead ? (
@@ -1300,23 +1466,43 @@ export function BoardPostWall({
               ) : null}
             </div>
             {wall.headlines.length > 0 ? (
-              <GroupedHeadlines
-                posts={wall.headlines}
-                region={region}
-                now={now}
-                query=""
-                label="Earlier posts"
-                prefixFirstMonth
-                authorLabelFor={authorLabelFor}
-                expandedIds={expandedIds}
-                onToggle={onTogglePost}
-                actions={wallActions}
-              />
+              virtualize ? (
+                <VirtualizedHeadlines
+                  posts={wall.headlines}
+                  region={region}
+                  now={now}
+                  query=""
+                  label="Earlier posts"
+                  authorLabelFor={authorLabelFor}
+                  expandedIds={expandedIds}
+                  menuPostId={menuOpen && menu ? menu.postId : null}
+                  focusPostId={focusPostId}
+                  scrollElement={scrollElement}
+                  onToggle={onTogglePost}
+                  onRenderedIdsChange={handleHeadlinesRendered}
+                  actions={wallActions}
+                />
+              ) : (
+                <GroupedHeadlines
+                  posts={wall.headlines}
+                  region={region}
+                  now={now}
+                  query=""
+                  label="Earlier posts"
+                  prefixFirstMonth
+                  authorLabelFor={authorLabelFor}
+                  expandedIds={expandedIds}
+                  onToggle={onTogglePost}
+                  actions={wallActions}
+                />
+              )
             ) : null}
           </>
         ) : null}
 
-        {page?.pagination.hasMore ? (
+        {end !== undefined ? (
+          end
+        ) : page?.pagination.hasMore && onLoadMore ? (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
             <span className="text-muted-foreground text-xs tabular-nums">
               {posts.length} of {page.pagination.total}
@@ -1334,6 +1520,7 @@ export function BoardPostWall({
             </Button>
           </div>
         ) : null}
+        {footer}
       </ContextMenuTrigger>
       {menuOpen && menuPost ? (
         <ContextMenuContent

@@ -1,28 +1,63 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { toast } from "@/components/ui/toast";
-import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
+import { ApiError } from "@/lib/api";
+import { apiErrorReference } from "@/lib/api-errors";
+import {
+  DEFAULT_OVERLAP,
+  FULL_PAGE_SIZE,
+  VIRTUALIZE_THRESHOLD,
+  isAccessLossStatus,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
+import {
+  useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
+} from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  readStamp,
+  recordListDenial,
+} from "../../openview/adapters/openview-queries";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
 import {
+  listBoardPosts,
   readBoardPost,
   type BoardPost,
   type BoardPostPage,
 } from "../adapters/board-posts-api";
+import { boardsKeys } from "../adapters/boards-queries";
 import { getBoardPostManageState } from "../adapters/board-post-manage-state-api";
 import {
   parsePostShow,
   postAudienceLine,
   postListEmpty,
+  postMatchesState,
   postStatesFor,
   postViewForState,
   postingReason,
+  type PostListState,
   type PostMenuAction,
   type PostViewer,
 } from "../domain/post-list";
@@ -31,18 +66,79 @@ import { useBoardPostActions } from "../hooks/use-server-board-post-lifecycle";
 import {
   defaultPostFeedQuery,
   normalizePublishedPostSearch,
+  pageOfCollection,
   postFeedFailure,
   useServerBoardPostAuthorLabels,
-  useServerBoardPosts,
 } from "../hooks/use-server-board-posts";
 import { canonicalBoardUrl } from "../hooks/use-server-boards";
 import { BoardPostWall } from "./board-post-wall";
 import { BoardPostEditorDialog } from "./server-backed-board-post-editor";
 import { ServerBoardPostHistory } from "./server-board-post-history";
 
-const PAGE_SIZE = 25;
-/** The most rows one list request may ask for. */
-const MAX_PAGE_SIZE = 100;
+const DRAFT_COLLECTION_LIMIT = 500;
+const DRAFT_COLLECTION_PAGE = 100;
+const desktopQuery = "(min-width: 80rem)";
+function subscribeDesktop(notify: () => void) {
+  const query = window.matchMedia(desktopQuery);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+
+const getPostId = (post: BoardPost) => post.id;
+
+async function fetchPostListPage(
+  boardId: string,
+  state: PostListState,
+  offset: number,
+  limit: number,
+  appliedSearch: string,
+  signal?: AbortSignal,
+): Promise<BoardPostPage> {
+  const search = normalizePublishedPostSearch(appliedSearch) || undefined;
+  if (state === "published")
+    return listBoardPosts(boardId, {
+      view: "published",
+      limit,
+      offset,
+      sortBy: defaultPostFeedQuery.sortBy,
+      sortOrder: defaultPostFeedQuery.sortOrder,
+      search,
+      signal,
+    });
+  if (state === "archived")
+    return listBoardPosts(boardId, {
+      view: "archive",
+      limit,
+      offset,
+      sortBy: defaultPostFeedQuery.sortBy,
+      sortOrder: defaultPostFeedQuery.sortOrder,
+      search,
+      signal,
+    });
+  const items: BoardPost[] = [];
+  let boardRevision = 0;
+  for (let start = 0; start < DRAFT_COLLECTION_LIMIT;) {
+    const page = await listBoardPosts(boardId, {
+      view: "draft",
+      limit: DRAFT_COLLECTION_PAGE,
+      offset: start,
+      sortBy: defaultPostFeedQuery.sortBy,
+      sortOrder: defaultPostFeedQuery.sortOrder,
+      search,
+      signal,
+    });
+    items.push(...page.items);
+    boardRevision = page.boardRevision;
+    if (!page.pagination.hasMore || page.pagination.count === 0) break;
+    start += page.pagination.count;
+  }
+  return pageOfCollection(
+    items.filter((post) => postMatchesState(post, state)),
+    boardRevision,
+    offset,
+    limit,
+  );
+}
 
 export type PostParams = {
   post?: string | null;
@@ -135,6 +231,13 @@ function ScopedServerBackedBoardPosts({
 }: PostsProps) {
   const boardId = board.id;
   const actorId = useVerifiedWorkspaceUserId();
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
+  const desktop = useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(desktopQuery).matches,
+    () => true,
+  );
   const states = postStatesFor(board.level);
   const state = parsePostShow(show, board.level);
   const active = board.status === "active";
@@ -145,6 +248,35 @@ function ScopedServerBackedBoardPosts({
     boardActive: active,
   };
   const canPost = active && viewer.canWrite;
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [desktopScroller, setDesktopScroller] = useState<HTMLElement | null>(
+    null,
+  );
+  const [focusPostId, setFocusPostId] = useState<string | null>(null);
+  const [renderedIds, setRenderedIds] = useState<string[]>([]);
+  const handleRenderedIds = useCallback((ids: string[]) => {
+    setRenderedIds((current) =>
+      current.length === ids.length &&
+      current.every((id, index) => id === ids[index])
+        ? current
+        : ids,
+    );
+  }, []);
+  const [deniedError, setDeniedError] = useState<ApiError | null>(null);
+  const [historyPost, setHistoryPost] = useState<BoardPost | null>(null);
+
+  useLayoutEffect(() => {
+    let scroller = rootRef.current?.parentElement ?? null;
+    while (scroller) {
+      if (/(auto|scroll)/.test(window.getComputedStyle(scroller).overflowY))
+        break;
+      scroller = scroller.parentElement;
+    }
+    setDesktopScroller(scroller);
+  }, []);
+  const scrollElement = desktop ? desktopScroller : null;
 
   const editor = useServerBoardPostEditor({
     boardId,
@@ -177,54 +309,131 @@ function ScopedServerBackedBoardPosts({
     const timer = setTimeout(() => setAppliedSearch(next), 250);
     return () => clearTimeout(timer);
   }, [query]);
-  const listScope = `${state}:${appliedSearch}`;
-  const [paging, setPaging] = useState({
-    list: listScope,
-    refresh: refreshKey,
-    offset: 0,
+
+  const resetKey = JSON.stringify([actorId, boardId, state, appliedSearch]);
+  const queryKey = boardsKeys.postList(boardId, state, appliedSearch);
+  const feedQuery = useQuery({
+    queryKey,
+    queryFn: ({ signal }) =>
+      fetchPostListPage(
+        boardId,
+        state,
+        0,
+        FULL_PAGE_SIZE,
+        appliedSearch,
+        signal,
+      ),
+    enabled: !suspended && deniedError === null,
+    staleTime: 0,
   });
-  const sameList = paging.list === listScope;
-  const paged = sameList && paging.refresh === refreshKey;
-  const offset = paged ? paging.offset : 0;
-  // A live update reads again as many posts as the person has loaded.
-  const limit =
-    sameList && !paged
-      ? Math.min(paging.offset + PAGE_SIZE, MAX_PAGE_SIZE)
-      : PAGE_SIZE;
-  const feed = useServerBoardPosts(
-    boardId,
-    offset,
-    refreshKey,
-    appliedSearch,
-    null,
-    true,
-    { ...defaultPostFeedQuery, limit },
-    state,
+
+  const firstPage = useMemo<InfinitePage<BoardPost> | null>(() => {
+    if (!feedQuery.data) return null;
+    const p = feedQuery.data.pagination;
+    return {
+      items: feedQuery.data.items,
+      hasMore: p.hasMore,
+      nextOffset: p.offset + p.count,
+      total: p.total,
+      totalIsCapped: p.totalIsCapped,
+    };
+  }, [feedQuery.data]);
+
+  const loadMorePage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<BoardPost>> => {
+      const next = await fetchPostListPage(
+        boardId,
+        state,
+        offset,
+        FULL_PAGE_SIZE,
+        appliedSearch,
+        signal,
+      );
+      const p = next.pagination;
+      return {
+        items: next.items,
+        hasMore: p.hasMore,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.totalIsCapped,
+      };
+    },
+    [appliedSearch, boardId, state],
   );
 
-  // "Load more posts" appends to the loaded posts. They stay on screen while a
-  // page or a live update loads, and go at once when the server refuses the list.
-  const [loaded, setLoaded] = useState<{
-    list: string;
-    items: BoardPost[];
-    page: BoardPostPage;
-  } | null>(null);
-  const refused = feed.state.refused === true;
+  const handleRefresh = useCallback(async () => {
+    const result = await feedQuery.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [feedQuery]);
+
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      setDeniedError(error);
+      setHistoryPost(null);
+      recordListDenial(
+        client,
+        [
+          error.status === 404
+            ? boardsKeys.posts(boardId)
+            : boardsKeys.postsAll,
+        ],
+        error,
+      );
+    },
+    [boardId, client, setDeniedError, setHistoryPost],
+  );
+
+  const list = useInfiniteList<BoardPost>({
+    resetKey,
+    firstPage,
+    firstPageError: feedQuery.error ?? deniedError,
+    readAt: readStamp(feedQuery),
+    getId: getPostId,
+    loadPage: loadMorePage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "Could not refresh posts. Try again.",
+    onRefresh: handleRefresh,
+    onAccessLost: handleAccessLost,
+    scrollElement,
+    enabled: !suspended && deniedError === null,
+    onFocusItem: (id) => setFocusPostId(id),
+    focusTopRef: searchInputRef,
+  });
+
+  const notifyRef = useRef(list.notifyUpdate);
+  const lastRefreshKeyRef = useRef(refreshKey);
+  useLayoutEffect(() => {
+    notifyRef.current = list.notifyUpdate;
+  });
+
+  // `refreshKey` is already debounced for 300ms bursts by `useInvalidationRefresh`.
   useEffect(() => {
-    if (refused) {
-      setLoaded(null);
-      return;
-    }
-    const page = feed.state.data;
-    if (!page || feed.state.status !== "ready") return;
-    setLoaded((current) => {
-      if (offset === 0 || current?.list !== listScope)
-        return { list: listScope, items: page.items, page };
-      const byId = new Map(current.items.map((post) => [post.id, post]));
-      for (const post of page.items) byId.set(post.id, post);
-      return { list: listScope, items: [...byId.values()], page };
-    });
-  }, [feed.state.data, feed.state.status, listScope, offset, refused]);
+    if (lastRefreshKeyRef.current === refreshKey) return;
+    lastRefreshKeyRef.current = refreshKey;
+    void notifyRef.current({ ownable: true });
+  }, [refreshKey]);
+
+  useEffect(() => {
+    if (!focusPostId) return;
+    const escaped = CSS.escape(focusPostId);
+    const target =
+      rootRef.current?.querySelector<HTMLElement>(
+        `article[data-post-id="${escaped}"] button`,
+      ) ??
+      rootRef.current?.querySelector<HTMLElement>(
+        `[data-post-menu-opener="${escaped}"]`,
+      );
+    if (!target) return;
+    target.focus();
+    setFocusPostId(null);
+  }, [focusPostId, list.items]);
 
   // Deep-linked post (`?post=<id>`), read in the current state's view so old
   // posts not on the first page still open.
@@ -282,16 +491,39 @@ function ScopedServerBackedBoardPosts({
     });
   }
 
-  const kept = !refused && loaded?.list === listScope ? loaded : null;
-  const rawItems = kept?.items ?? feed.state.data?.items ?? [];
-  const loadedPage = feed.state.data ?? kept?.page ?? null;
+  const activeError = deniedError ?? feedQuery.error;
+  const refused =
+    deniedError !== null ||
+    list.accessLost !== null ||
+    (activeError instanceof ApiError && isAccessLossStatus(activeError.status));
+  const rawItems = refused ? [] : list.items;
+  const loadedPage: BoardPostPage | null =
+    !refused && firstPage
+      ? {
+          items: rawItems,
+          boardRevision: feedQuery.data?.boardRevision ?? board.revision,
+          pagination: {
+            limit: FULL_PAGE_SIZE,
+            offset: 0,
+            count: rawItems.length,
+            total: list.total ?? rawItems.length,
+            hasMore: list.hasMore,
+            totalIsCapped: list.totalIsCapped,
+          },
+        }
+      : null;
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => setNow(Date.now()), [loadedPage]);
+  useEffect(() => setNow(Date.now()), [feedQuery.dataUpdatedAt]);
 
-  const [historyPost, setHistoryPost] = useState<BoardPost | null>(null);
   const historyOpener = useRef<HTMLElement | null>(null);
+  const renderedSet = useMemo(() => new Set(renderedIds), [renderedIds]);
+  const authorItems = useMemo(() => {
+    if (rawItems.length <= VIRTUALIZE_THRESHOLD || renderedSet.size === 0)
+      return rawItems;
+    return rawItems.filter((post) => renderedSet.has(post.id));
+  }, [rawItems, renderedSet]);
   const knownAuthorIds = [
-    ...rawItems.map((post) => post.authorId),
+    ...authorItems.map((post) => post.authorId),
     ...(deepLinkedPost ? [deepLinkedPost.authorId] : []),
     ...(historyPost ? [historyPost.authorId] : []),
   ];
@@ -319,8 +551,15 @@ function ScopedServerBackedBoardPosts({
     boardId,
     canManage: viewer.canManage,
     onChanged: (action) => {
-      onChanged();
       if (action && action.postId === selectedPostId) onParams({ post: null });
+      // Each of these actions moves the post out of the shown state. Undo
+      // brings back a post that the list no longer has, so that reads again.
+      if (action && list.items.some((post) => post.id === action.postId)) {
+        const endOwn = list.beginOwnChange();
+        list.removeItem(action.postId);
+        endOwn();
+      } else void list.refresh({ own: true });
+      onChanged();
     },
     onAccessDenied,
   });
@@ -418,8 +657,61 @@ function ScopedServerBackedBoardPosts({
     </DisabledReason>
   ) : null;
 
+  const initialError =
+    refused || (!firstPage && feedQuery.isError)
+      ? "Posts unavailable. Check your access or try again."
+      : labels.state.error;
+  const initialErrorRef =
+    refused || (!firstPage && feedQuery.isError)
+      ? apiErrorReference(list.accessLost ?? activeError)
+      : labels.state.reference;
+
+  const updates =
+    !refused && !authorsDenied && list.hasUpdates ? (
+      <InfiniteListUpdates onRefresh={() => void list.refresh()} />
+    ) : null;
+
+  const end =
+    !refused && !authorsDenied && page ? (
+      <InfiniteListEnd
+        hasMore={list.hasMore}
+        loadingMore={list.loadingMore}
+        error={list.error}
+        loadedPages={list.loadedPages}
+        itemCount={posts.length}
+        stalled={list.stalled}
+        hasUpdates={list.hasUpdates}
+        sentinelRef={list.sentinelRef}
+        loadMoreButtonRef={list.loadMoreButtonRef}
+        containerRef={list.endContainerRef}
+        statusRef={list.statusRef}
+        endRef={list.endRef}
+        retryTargetRef={list.retryTargetRef}
+        onLoadMore={() => void list.loadMore()}
+        onRetry={() => void list.retry()}
+        onRefresh={() => void list.refresh()}
+        className="px-0"
+      />
+    ) : null;
+
+  const footer =
+    !refused && !authorsDenied && page && posts.length > 0 ? (
+      <InfiniteListFooter
+        total={list.total}
+        totalIsCapped={list.totalIsCapped}
+        one="post"
+        many="posts"
+        showBackToTop={list.showBackToTop}
+        onBackToTop={list.backToTop}
+        className="bg-background sticky bottom-0 z-10 px-0"
+      />
+    ) : null;
+
   return (
-    <div className="slim-ui flex min-w-0 flex-col xl:min-h-0 xl:flex-1">
+    <div
+      ref={rootRef}
+      className="slim-ui flex min-w-0 flex-col xl:min-h-0 xl:flex-1"
+    >
       {primarySlot && newPost ? createPortal(newPost, primarySlot) : null}
       <BoardPostWall
         board={board}
@@ -439,36 +731,32 @@ function ScopedServerBackedBoardPosts({
         }}
         posts={posts}
         page={page}
-        loading={feed.state.status === "loading"}
-        loadingMore={offset > 0 && feed.state.status === "loading"}
-        error={feed.state.error ?? labels.state.error}
-        errorReference={
-          feed.state.error ? feed.state.reference : labels.state.reference
-        }
+        loading={!refused && !firstPage && feedQuery.isPending}
+        error={initialError}
+        errorReference={initialErrorRef}
         onRetry={() => {
-          // After a refusal the first page is read again, not the refused one.
-          if (refused && offset > 0)
-            setPaging({ list: listScope, refresh: refreshKey, offset: 0 });
-          else if (feed.state.error) feed.retry();
+          if (refused || (!firstPage && feedQuery.isError)) {
+            setDeniedError(null);
+            setDetailRetry((value) => value + 1);
+            void feedQuery.refetch({ cancelRefetch: false });
+          }
           if (labels.state.error) labels.retry();
-        }}
-        onLoadMore={() => {
-          if (feed.state.error) feed.retry();
-          else if (page?.pagination.hasMore)
-            setPaging({
-              list: listScope,
-              refresh: refreshKey,
-              offset: posts.length,
-            });
         }}
         region={region}
         now={now}
         authorLabelFor={authorLabel}
         expandedIds={expandedIds}
         onTogglePost={togglePost}
-        deepLinkedPost={authorsDenied ? null : deepLinkedPost}
+        deepLinkedPost={refused || authorsDenied ? null : deepLinkedPost}
         unavailablePost={unavailablePost}
         emptyTitle={emptyCopy.title}
+        updates={updates}
+        end={end}
+        footer={footer}
+        scrollElement={scrollElement}
+        focusPostId={focusPostId}
+        onRenderedIdsChange={handleRenderedIds}
+        searchInputRef={searchInputRef}
         empty={
           <div className="flex flex-col items-start gap-2 p-5">
             <h3 data-slot="empty-title" className="font-medium">
@@ -511,10 +799,11 @@ function ScopedServerBackedBoardPosts({
         onPublished={(postId) => {
           setEditorOpen(false);
           toast.add({ title: "Post published", type: "success" });
+          void list.refresh({ own: true });
           onParams({ post: postId, show: null, skipGuard: true });
         }}
       />
-      {historyPost ? (
+      {historyPost && !refused && !authorsDenied ? (
         <ServerBoardPostHistory
           region={region}
           boardId={boardId}
