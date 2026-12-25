@@ -61,7 +61,7 @@ O1 Who's here: the line, the people signed in now, and the last-sign-in bar (Und
 
 ### Phase 4b: overflow in the Overview cards (owner, 2026-10-23)
 
-A card that scrolls always shows that it does. V1 Recent sign-ins shows the rows that fit and pages with "‹ Newer · Older ›" (time cursors); V2 Needs attention keeps every item, with a bottom fade and edge shadow when it scrolls; V3 Access by department scrolls with a fade and a footer count ("2 of 14 shown"); V4 `DESIGN.md` records the rule.
+A card that scrolls always shows that it does. V1 Recent sign-ins scrolls and loads 20 older rows at a time (time cursors, N19); V2 Needs attention keeps every item, with a bottom fade and edge shadow when it scrolls; V3 Access by department scrolls with a fade and a footer count ("2 of 14 shown"); V4 `DESIGN.md` records the rule.
 
 ### Phase 5: Security and the account policy
 
