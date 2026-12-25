@@ -375,23 +375,39 @@ test("search opens another conversation in place, preserves the draft and clears
   }
 });
 
-test("search pages remain server-bounded and changing filters resets the page", async ({
+function fortyHits(server: Awaited<ReturnType<typeof installCommsSearchApi>>) {
+  return Array.from({ length: 40 }, (_, index) => ({
+    ...server.primaryHit,
+    message_id: `7c000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+    seq: index + 1,
+    excerpt: `Server result ${index + 1}`,
+    matches: [],
+  }));
+}
+
+test("search scrolls 40 hits with overlap, retries a failed page, and resets on changed words", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const server = await installCommsSearchApi(page);
+  const hits = fortyHits(server);
+  const offsets: string[] = [];
+  let failNext = false;
   server.setSearchReply((url) => {
-    const offset = Number(url.searchParams.get("offset"));
-    const count = offset === 0 ? 25 : 1;
-    return {
-      total: 26,
-      items: Array.from({ length: count }, (_, index) => ({
-        ...server.primaryHit,
-        message_id: `7c000000-0000-4000-8000-${String(offset + index + 1).padStart(12, "0")}`,
-        seq: offset + index + 1,
-        excerpt: `Server result ${offset + index + 1}`,
-        matches: [],
-      })),
-    };
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Number(url.searchParams.get("limit") ?? 25);
+    if (
+      url.searchParams.get("has") === "record" &&
+      limit === 100 &&
+      url.searchParams.get("q") === ""
+    )
+      return { items: [] };
+    offsets.push(`${offset}:${limit}`);
+    if (failNext) {
+      failNext = false;
+      return { status: 503 };
+    }
+    return { items: hits.slice(offset, offset + limit), total: hits.length };
   });
   try {
     await page.goto(`/comms?conversation=${server.room}`);
@@ -399,29 +415,239 @@ test("search pages remain server-bounded and changing filters resets the page", 
     await dialog
       .getByRole("button", { name: "Search messages", exact: true })
       .click();
+    const results = dialog.getByRole("button", {
+      name: /Open message from/,
+    });
+    await expect(results).toHaveCount(25);
+    expect(offsets).toEqual(["0:25"]);
     await expect(
-      dialog.getByRole("button", { name: /Open message from/ }),
-    ).toHaveCount(25);
-    await dialog
-      .getByRole("button", { name: "Next results", exact: true })
-      .click();
+      dialog.getByRole("button", { name: "Next results", exact: true }),
+    ).toHaveCount(0);
     await expect(
-      dialog.getByText("Server result 26", { exact: true }),
+      dialog.getByRole("button", { name: "Previous results", exact: true }),
+    ).toHaveCount(0);
+
+    failNext = true;
+    const scroll = dialog.locator('[data-slot="search-results-scroll"]');
+    await scroll.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(
+      dialog.getByText("More results could not be loaded.", { exact: true }),
     ).toBeVisible();
-    expect(server.searchRequests.at(-1)?.searchParams.get("offset")).toBe("25");
+    await expect(results).toHaveCount(25);
+    await dialog
+      .getByRole("button", { name: "Try again", exact: true })
+      .click();
+    await expect(results).toHaveCount(40);
+    await expect(
+      dialog.getByText("End of list", { exact: true }),
+    ).toBeVisible();
+    expect(offsets).toEqual(["0:25", "20:25", "20:25"]);
+    await expect(
+      dialog.getByText("Server result 40", { exact: true }),
+    ).toBeVisible();
+
     await dialog
       .getByRole("textbox", { name: "What", exact: true })
       .fill("changed");
-    await expect(
-      dialog.getByText("Server result 26", { exact: true }),
-    ).toHaveCount(0);
+    await expect(results).toHaveCount(0);
     await dialog
       .getByRole("button", { name: "Search messages", exact: true })
       .click();
-    await expect
-      .poll(() => server.searchRequests.at(-1)?.searchParams.get("offset"))
-      .toBe("0");
+    await expect(results).toHaveCount(25);
+    expect(offsets.at(-1)).toBe("0:25");
+    expect(server.searchRequests.at(-1)?.searchParams.get("q")).toBe("changed");
   } finally {
+    server.close();
+  }
+});
+
+test("on a phone search loads its next page with Load more and focuses the first new hit", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const server = await installCommsSearchApi(page);
+  const hits = fortyHits(server);
+  const offsets: string[] = [];
+  server.setSearchReply((url) => {
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Number(url.searchParams.get("limit") ?? 25);
+    if (
+      url.searchParams.get("has") === "record" &&
+      limit === 100 &&
+      url.searchParams.get("q") === ""
+    )
+      return { items: [] };
+    offsets.push(`${offset}:${limit}`);
+    return { items: hits.slice(offset, offset + limit), total: hits.length };
+  });
+  try {
+    await page.goto(`/comms?conversation=${server.room}`);
+    const dialog = await openSearch(page);
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    const results = dialog.getByRole("button", {
+      name: /Open message from/,
+    });
+    await expect(results).toHaveCount(25);
+    const loadMore = dialog.getByRole("button", {
+      name: "Load more",
+      exact: true,
+    });
+    await expect(loadMore).toBeVisible();
+    await loadMore.focus();
+    await page.keyboard.press("Enter");
+    await expect(results).toHaveCount(40);
+    expect(offsets).toEqual(["0:25", "20:25"]);
+    await expect(
+      dialog
+        .locator('[data-hit-id="7c000000-0000-4000-8000-000000000026"] button')
+        .first(),
+    ).toBeFocused();
+    await expect(
+      dialog.getByText("End of list", { exact: true }),
+    ).toBeVisible();
+  } finally {
+    server.close();
+  }
+});
+
+test("a 404 on a later search page keeps another search's cached rows", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const server = await installCommsSearchApi(page);
+  const alpha = {
+    ...server.primaryHit,
+    message_id: "7c000000-0000-4000-8000-0000000000a1",
+    excerpt: "Alpha result",
+    matches: [],
+  };
+  const hits = fortyHits(server);
+  let alphaRequests = 0;
+  server.setSearchReply(async (url) => {
+    const q = url.searchParams.get("q");
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Number(url.searchParams.get("limit") ?? 25);
+    if (q === "alpha") {
+      alphaRequests += 1;
+      return { items: [alpha], total: 1 };
+    }
+    if (q === "beta" && offset > 0) return { status: 404 };
+    return { items: hits.slice(offset, offset + limit), total: hits.length };
+  });
+  try {
+    await page.goto(`/comms?conversation=${server.room}`);
+    const dialog = await openSearch(page);
+    const what = dialog.getByRole("textbox", { name: "What", exact: true });
+    await what.fill("alpha");
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect(
+      dialog.getByText("Alpha result", { exact: true }),
+    ).toBeVisible();
+    expect(alphaRequests).toBe(1);
+
+    await what.fill("beta");
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    const results = dialog.getByRole("button", {
+      name: /Open message from/,
+    });
+    await expect(results).toHaveCount(25);
+    const scroll = dialog.locator('[data-slot="search-results-scroll"]');
+    await scroll.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(
+      dialog.getByText("Search could not be loaded. Try again."),
+    ).toBeVisible();
+    await expect(results).toHaveCount(0);
+
+    // A 404 on one search does not deny another search's cached rows.
+    await what.fill("alpha");
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect(
+      dialog.getByText("Alpha result", { exact: true }),
+    ).toBeVisible();
+    expect(alphaRequests).toBe(1);
+  } finally {
+    server.close();
+  }
+});
+
+test("a 403 on a cold first search clears other cached searches until Try again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const server = await installCommsSearchApi(page);
+  const alpha = {
+    ...server.primaryHit,
+    message_id: "7c000000-0000-4000-8000-0000000000a1",
+    excerpt: "Alpha result",
+    matches: [],
+  };
+  let alphaRequests = 0;
+  let holdAlpha: Promise<void> | null = null;
+  let releaseAlpha = () => {};
+  server.setSearchReply(async (url) => {
+    const q = url.searchParams.get("q");
+    if (q === "alpha") {
+      alphaRequests += 1;
+      if (holdAlpha) await holdAlpha;
+      return { items: [alpha], total: 1 };
+    }
+    if (q === "gamma") return { status: 403 };
+    return { items: [], total: 0 };
+  });
+  try {
+    await page.goto(`/comms?conversation=${server.room}`);
+    const dialog = await openSearch(page);
+    const what = dialog.getByRole("textbox", { name: "What", exact: true });
+    await what.fill("alpha");
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect(
+      dialog.getByText("Alpha result", { exact: true }),
+    ).toBeVisible();
+    expect(alphaRequests).toBe(1);
+
+    await what.fill("gamma");
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect(
+      dialog.getByText("Search could not be loaded. Try again."),
+    ).toBeVisible();
+    await expect(dialog.getByText("Alpha result", { exact: true })).toHaveCount(
+      0,
+    );
+
+    const gate = new Promise<void>((resolve) => {
+      releaseAlpha = resolve;
+    });
+    holdAlpha = gate;
+    await what.fill("alpha");
+    await dialog
+      .getByRole("button", { name: "Search messages", exact: true })
+      .click();
+    await expect(dialog.getByText("Alpha result", { exact: true })).toHaveCount(
+      0,
+    );
+    expect(alphaRequests).toBeGreaterThan(1);
+    releaseAlpha();
+    await expect(
+      dialog.getByText("Alpha result", { exact: true }),
+    ).toBeVisible();
+  } finally {
+    releaseAlpha();
     server.close();
   }
 });

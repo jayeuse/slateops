@@ -1,10 +1,28 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { FieldErrorText } from "@/components/ui/field";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import {
+  DEFAULT_OVERLAP,
+  SEARCH_PAGE_SIZE,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
+import { ApiError } from "@/lib/api";
+import { recordListDenial } from "@/components/systems/openview/adapters/openview-queries";
+import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,6 +61,12 @@ type Filters = {
 };
 type FilterName = "Who" | "When" | "Has" | "Is";
 const filterNames: readonly FilterName[] = ["Who", "When", "Has", "Is"];
+const desktopQuery = "(min-width: 80rem)";
+function subscribeDesktop(notify: () => void) {
+  const query = window.matchMedia(desktopQuery);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
 
 export default function CommsSearch({
   open,
@@ -66,6 +90,13 @@ export default function CommsSearch({
   defaultWhere?: "all" | "current";
 }) {
   const binding = useCommsClient();
+  const queryClient = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
+  const desktop = useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(desktopQuery).matches,
+    () => true,
+  );
   const workspace = useCommsWorkspaceView();
   const metadata =
     workspace.client === binding.client &&
@@ -133,11 +164,101 @@ export default function CommsSearch({
   const key = activeRequest
     ? `search:${JSON.stringify(activeRequest)}`
     : "search:idle";
+  const scope = binding.scope;
   const results = useCommsRead(
     key,
     (client, signal) => client.search(activeRequest ?? {}, { signal }),
     open && !!activeRequest,
   );
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  const firstPage = useMemo<InfinitePage<SearchHit> | null>(() => {
+    if (!results.data) return null;
+    const p = results.data.pagination;
+    return {
+      items: results.data.items,
+      hasMore: p.has_more,
+      nextOffset: p.offset + p.count,
+      total: p.total,
+      totalIsCapped: p.total_is_capped,
+    };
+  }, [results.data]);
+  const loadPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<SearchHit>> => {
+      if (!activeRequest || !scope || !binding.client)
+        return { items: [], hasMore: false, nextOffset: offset };
+      const page = await scope.read(
+        key,
+        (readSignal) =>
+          binding.client!.search(
+            { ...activeRequest, limit: SEARCH_PAGE_SIZE, offset },
+            { signal: readSignal },
+          ),
+        signal,
+      );
+      const p = page.pagination;
+      return {
+        items: page.items,
+        hasMore: p.has_more,
+        nextOffset: p.offset + p.count,
+        total: p.total,
+        totalIsCapped: p.total_is_capped,
+      };
+    },
+    [activeRequest, binding.client, key, scope],
+  );
+  const refreshFirstPage = useCallback(async () => {
+    const response = await results.reload();
+    if (response.isError) throw response.error;
+  }, [results]);
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      if (!scope) return;
+      const current: QueryKey = [...scope.keys.conversation(key), "read"];
+      const searchKeys = queryClient
+        .getQueryCache()
+        .findAll({ queryKey: scope.keys.all })
+        .map((query) => query.queryKey)
+        .filter(
+          (queryKey) =>
+            queryKey[3] === "conversation" &&
+            typeof queryKey[4] === "string" &&
+            queryKey[4].startsWith("search:") &&
+            queryKey[5] === "read",
+        );
+      recordListDenial(
+        queryClient,
+        error.status === 404
+          ? [current]
+          : searchKeys.length
+            ? searchKeys
+            : [current],
+        error,
+      );
+    },
+    [key, queryClient, scope],
+  );
+  const list = useInfiniteList<SearchHit>({
+    resetKey: key,
+    firstPage,
+    firstPageError: results.rawError,
+    readAt: results.dataUpdatedAt,
+    getId: (hit) => hit.message_id,
+    loadPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More results could not be loaded.",
+    onRefresh: refreshFirstPage,
+    onAccessLost: handleAccessLost,
+    scrollElement: desktop ? scrollElement : null,
+    rootMargin: desktop ? "240px 0px" : "-999999px 0px",
+    enabled: open && !!activeRequest && !suspended,
+  });
   const initialFetch = useRef(false);
   useEffect(() => {
     if (!autoSubmit || !open || initialFetch.current || !request) return;
@@ -194,7 +315,7 @@ export default function CommsSearch({
     }
     setValidation("");
     if (JSON.stringify(request) === JSON.stringify(criteria.data))
-      results.reload();
+      void list.refresh();
     else setRequest(criteria.data);
   }
 
@@ -545,12 +666,13 @@ export default function CommsSearch({
               className="my-4"
               message="Search could not be loaded. Try again."
               reference={results.reference}
-              onRetry={results.reload}
+              onRetry={() => void results.reload()}
             />
           ) : (
             data && (
               <CommsSearchResults
-                page={data}
+                list={list}
+                desktop={desktop}
                 refreshing={results.refreshing}
                 showAvatars={
                   metadata?.configuration.preferences[
@@ -558,7 +680,7 @@ export default function CommsSearch({
                   ]?.avatars !== false
                 }
                 onOpen={openHit}
-                onPage={(offset) => setRequest({ ...activeRequest, offset })}
+                onScrollElement={setScrollElement}
               />
             )
           )}

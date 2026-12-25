@@ -179,6 +179,8 @@ export function useCommsRead<T>(
   const error = binding.error || failure?.message || "";
   return {
     data: binding.client && !refused ? result.data : undefined,
+    dataUpdatedAt: result.dataUpdatedAt,
+    rawError: !binding.error && result.isError ? result.error : undefined,
     error,
     reference: failure?.reference,
     status: error
@@ -187,7 +189,7 @@ export function useCommsRead<T>(
         ? ("loading" as const)
         : ("ready" as const),
     refreshing: result.isFetching && !result.isPending,
-    reload: () => result.refetch(),
+    reload: () => result.refetch({ cancelRefetch: false }),
   };
 }
 export function isCommsReadRefusal(error: unknown): boolean {
