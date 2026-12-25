@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  activeFilterCount,
   clearedDirectoryFilters,
   defaultDirectoryFilters,
   directoryFilterChips,
@@ -47,7 +46,7 @@ test("an ending guest shows the whole days left", () => {
     expect(endsInLabel(value, now), value).toBe(expected);
 });
 
-test("the status strip names every directory status, and status never counts as a Filters filter", () => {
+test("the Status chip names every directory status, and an active status counts as a filter", () => {
   expect(
     quickStatusFilters.map((filter) => [filter.label, filter.status]),
   ).toEqual([
@@ -57,7 +56,7 @@ test("the status strip names every directory status, and status never counts as 
     ["Ending soon", "ending"],
     ["Disabled", "disabled"],
   ]);
-  // The rare statuses sit under the strip's More menu.
+  // The rare statuses sit under the Status chip's rare group.
   expect(
     rareStatusFilters.map((filter) => [filter.label, filter.status]),
   ).toEqual([
@@ -65,17 +64,23 @@ test("the status strip names every directory status, and status never counts as 
     ["Deleted", "deleted"],
     ["Everyone, including deleted", "all"],
   ]);
-  // Status lives only in the strip, so no status is a Filters filter.
+  // Status is the first filter chip, and the default "All" is not active.
+  expect(directoryFilterChips(defaultDirectoryFilters, {})).toHaveLength(0);
   for (const status of ["pending", "expired", "deleted", "all"] as const)
-    expect(activeFilterCount({ ...defaultDirectoryFilters, status })).toBe(0);
+    expect(
+      directoryFilterChips({ ...defaultDirectoryFilters, status }, {}),
+    ).toHaveLength(1);
   expect(
-    activeFilterCount({
-      ...defaultDirectoryFilters,
-      status: "ending",
-      role: "guest",
-      history: "inactive",
-    }),
-  ).toBe(2);
+    directoryFilterChips(
+      {
+        ...defaultDirectoryFilters,
+        status: "ending",
+        role: "guest",
+        history: "inactive",
+      },
+      {},
+    ),
+  ).toHaveLength(3);
 });
 
 test("active filters read as chips in Filters order, and each chip clears only its own filter", () => {
@@ -96,6 +101,7 @@ test("active filters read as chips in Filters order, and each chip clears only i
     department: "Finance",
   });
   expect(chips.map((chip) => [chip.label, chip.value])).toEqual([
+    ["Status", "Deleted"],
     ["Role", "Administrator"],
     ["Group", "Finance readers"],
     ["Department", "Finance"],
@@ -103,6 +109,7 @@ test("active filters read as chips in Filters order, and each chip clears only i
     ["Activity", "Inactive 30 days"],
   ]);
   expect(chips.map((chip) => chip.clear)).toEqual([
+    { status: "current" },
     { role: "all" },
     { groupId: "all" },
     { departmentId: "all" },
@@ -136,11 +143,9 @@ test("active filters read as chips in Filters order, and each chip clears only i
     ).map((chip) => chip.value),
   ).toEqual(["Inactive 1 day"]);
   expect(directoryFilterChips(defaultDirectoryFilters, {})).toEqual([]);
-  // Clear all keeps the search, the strip's status and the sort.
+  // Clear all clears every filter and the search; the sort stays.
   expect(clearedDirectoryFilters(filters)).toEqual({
     ...defaultDirectoryFilters,
-    query: "ben",
-    status: "deleted",
     sort: "email",
   });
 });

@@ -286,6 +286,15 @@ export const rareStatusFilters: readonly {
   { label: "Everyone, including deleted", status: "all" },
 ];
 
+/** The word a Status chip shows for the current directory status. */
+export function directoryStatusLabel(status: DirectoryStatusFilter): string {
+  return (
+    [...quickStatusFilters, ...rareStatusFilters].find(
+      (filter) => filter.status === status,
+    )?.label ?? "All"
+  );
+}
+
 /**
  * The URL parameters that keep the directory filters, defaults left out.
  * The inverse of `directoryFiltersFromParams`; the search text stays out.
@@ -312,9 +321,9 @@ export function directoryParams(filters: DirectoryFilters): [string, string][] {
 const inactiveFor = (days: number) =>
   `Inactive ${days} ${days === 1 ? "day" : "days"}`;
 
-/** One removable chip for an active Filters filter. */
+/** One removable chip for an active filter. */
 export type DirectoryFilterChip = {
-  key: "role" | "group" | "department" | "mfa" | "history";
+  key: "status" | "role" | "group" | "department" | "mfa" | "history";
   label: string;
   value: string;
   /** The patch that clears this filter only. */
@@ -322,15 +331,23 @@ export type DirectoryFilterChip = {
 };
 
 /**
- * The active Filters filters as chips, in the order of the Filters rows.
- * The search and the strip's status are not chips. `names` holds the group
- * and department names once they are read.
+ * The active filter chips, in the order of the row: Status first, then the
+ * pinned Role and Group, then the filters under the add button. The search
+ * is not a chip. `names` holds the group and department names once they are
+ * read.
  */
 export function directoryFilterChips(
   filters: DirectoryFilters,
   names: { group?: string; department?: string },
 ): DirectoryFilterChip[] {
   const chips: DirectoryFilterChip[] = [];
+  if (filters.status !== "current")
+    chips.push({
+      key: "status",
+      label: "Status",
+      value: directoryStatusLabel(filters.status),
+      clear: { status: "current" },
+    });
   if (filters.role !== "all")
     chips.push({
       key: "role",
@@ -379,19 +396,12 @@ export function directoryFilterChips(
   return chips;
 }
 
-/** The number on the Filters button: one per chip. */
-export function activeFilterCount(filters: DirectoryFilters): number {
-  return directoryFilterChips(filters, {}).length;
-}
-
-/** Clear all: every Filters filter; the search, status and sort stay. */
+/** Clear all: every filter and the search; the sort stays. */
 export function clearedDirectoryFilters(
   filters: DirectoryFilters,
 ): DirectoryFilters {
   return {
     ...defaultDirectoryFilters,
-    query: filters.query,
-    status: filters.status,
     sort: filters.sort,
   };
 }

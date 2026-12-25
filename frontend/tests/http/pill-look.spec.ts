@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "./helpers/test";
-import { ids, mockAccessApi } from "./helpers/access-api";
+import { calendarHref, installCalendarApi } from "./helpers/board-calendar-api";
 import {
   defaultStages,
   installKanbanApi,
@@ -116,16 +116,15 @@ async function expectTabLook(
   }).toEqual(want);
 }
 
-test("a segmented filter and the tabs on its page share one look and height, in every look", async ({
+test("a segmented control and the tabs on its page share one look and height, in every look", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await mockAccessApi(page);
-  // The open person sheet hides the list from the role tree, not from view.
-  await page.goto(`/access?view=people&user=${ids.ben}`);
+  await installCalendarApi(page);
+  await page.goto(calendarHref());
   const filter = page.getByRole("group", {
-    name: "Status",
-    includeHidden: true,
+    name: "Calendar view",
+    exact: true,
   });
   const filterPill = filter.locator('[data-slot="segmented-pill"]');
   const tabs = page.locator('[data-slot="tabs-list"]').first();

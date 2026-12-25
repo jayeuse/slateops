@@ -51,8 +51,8 @@ async function expectFootOnOneLine(panel: Locator) {
     ),
   ).toBe(1);
 }
-function activeFilters(page: Page) {
-  return page.getByRole("group", { name: "Active filters", exact: true });
+function activeChip(page: Page, name: string) {
+  return page.getByRole("button", { name, exact: true });
 }
 
 /** Active people by last sign-in: one in each window, one never. */
@@ -137,16 +137,14 @@ test("Who's here counts people by last sign-in and its legend opens the matching
     .getByRole("link", { name: "Never signed in 1", exact: true })
     .click();
   await expect(page).toHaveURL(/view=people&history=no-recorded-sign-in/);
-  await expect(activeFilters(page)).toContainText(
-    "Activity: No recorded sign-in",
-  );
+  await expect(activeChip(page, "Activity: No recorded sign-in")).toBeVisible();
   const people = page.getByRole("table", { name: "People", exact: true });
   await expect(people.getByRole("row", { name: /Ana Santos/ })).toBeVisible();
 
   await page.goBack();
   await legend.getByRole("link", { name: "Older 1", exact: true }).click();
   await expect(page).toHaveURL(/history=inactive&inactive_days=30/);
-  await expect(activeFilters(page)).toContainText("Activity: Inactive 30 days");
+  await expect(activeChip(page, "Activity: Inactive 30 days")).toBeVisible();
   await expect(people.getByRole("row", { name: /Dee Lim/ })).toBeVisible();
 
   await page.goBack();
@@ -639,7 +637,7 @@ test("Needs attention lists only counts above zero, names the rest, and each ver
   await expect(people.getByRole("row")).toHaveCount(2);
   await expect(people.getByRole("row", { name: /cy/ })).toBeVisible();
   // The link lands as a chip.
-  await expect(activeFilters(page)).toContainText("Group: In no group");
+  await expect(activeChip(page, "Group: In no group")).toBeVisible();
 
   await page.goto("/access?view=overview");
   await items
@@ -650,15 +648,13 @@ test("Needs attention lists only counts above zero, names the rest, and each ver
   await expect(groups.getByRole("row")).toHaveCount(2);
   await expect(groups.getByRole("row", { name: /New hires/ })).toBeVisible();
   // Groups use the same chips; removing one clears it from the URL too.
-  await expect(activeFilters(page)).toContainText("Show: Without access");
+  await expect(activeChip(page, "Show: Without access")).toBeVisible();
   // The header counts every group; the table footer counts the filter.
   await expect(page.getByText("3 groups", { exact: true })).toBeVisible();
   await expect(
     page.getByText("Showing 1–1 of 1", { exact: true }),
   ).toBeVisible();
-  await activeFilters(page)
-    .getByRole("button", { name: "Remove Show filter", exact: true })
-    .click();
+  await activeChip(page, "Remove filter: Show").click();
   await expect(page).not.toHaveURL(/filter=/);
   await expect(groups.getByRole("row")).toHaveCount(4);
 
@@ -1004,7 +1000,7 @@ test("Access by department counts people per department and opens People filtere
   await expect(page).toHaveURL(
     new RegExp(`view=people&department=${ids.finance}`),
   );
-  await expect(activeFilters(page)).toContainText("Department: Finance");
+  await expect(activeChip(page, "Department: Finance")).toBeVisible();
   const people = page.getByRole("table", { name: "People" });
   await expect(people.getByRole("row")).toHaveCount(2);
   await expect(people.getByRole("row", { name: /Ben Cruz/ })).toBeVisible();

@@ -186,9 +186,14 @@ test("a security read shows the newly recorded two-step status in Details and th
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await page
-    .getByRole("group", { name: "Status", exact: true })
-    .getByRole("button", { name: /^All/ })
+    .getByRole("region", { name: "Search people controls", exact: true })
+    .getByRole("button", { name: "Status: Disabled", exact: true })
     .click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: /^All/ })
+    .click();
+  await page.keyboard.press("Escape");
   await expect(
     page
       .getByRole("table", { name: "People", exact: true })

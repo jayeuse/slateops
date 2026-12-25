@@ -31,6 +31,11 @@ async function height(locator: Locator): Promise<number> {
   return Math.round(box.height);
 }
 
+const countName = (name: string) =>
+  new RegExp(
+    `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll(" ", "\\s*")}$`,
+  );
+
 /**
  * Nothing between the table and the shell overflows, so only the table
  * container can scroll. Returns the overflowing ancestors, if any.
@@ -293,13 +298,23 @@ test("Groups use the slim rows and show Description only when a group has one", 
     expect(await height(item)).toBeLessThanOrEqual(64);
 });
 
-test("status quick filters show counts, filter the directory and survive a reload", async ({
+test("the Status chip shows counts, filters the directory and survives a reload", async ({
   page,
 }) => {
   const api = await mockAccessApi(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/access?view=people");
-  const status = page.getByRole("group", { name: "Status", exact: true });
+  const controls = page.getByRole("region", {
+    name: "Search people controls",
+    exact: true,
+  });
+  await controls
+    .getByRole("button", { name: "Status: all", exact: true })
+    .click();
+  const status = page.getByRole("dialog", {
+    name: "Status filter",
+    exact: true,
+  });
   for (const name of [
     "All 5",
     "Active 4",
@@ -308,28 +323,28 @@ test("status quick filters show counts, filter the directory and survive a reloa
     "Disabled 0",
   ])
     await expect(
-      status.getByRole("button", { name, exact: true }),
+      status.getByRole("radio", { name: countName(name) }),
     ).toBeVisible();
-  await expect(status.getByRole("button", { name: "All 5" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(
+    status.getByRole("radio", { name: countName("All 5") }),
+  ).toHaveAttribute("aria-checked", "true");
   // One one-row total per status, read once.
   expect(api.countReads.map((query) => query.get("status"))).toEqual(
     expect.arrayContaining([null, "active", "pending", "ending", "disabled"]),
   );
   expect(api.countReads).toHaveLength(5);
 
-  await status.getByRole("button", { name: "Invited 1", exact: true }).click();
+  await status.getByRole("radio", { name: countName("Invited 1") }).click();
+  await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/status=pending/);
   await expect(peopleTable(page).locator("tbody tr")).toHaveCount(1);
   await expect.poll(() => api.listReads.at(-1)?.get("status")).toBe("pending");
   await page.reload();
-  await expect(
-    page
-      .getByRole("group", { name: "Status", exact: true })
-      .getByRole("button", { name: "Invited 1", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  const active = page
+    .getByRole("region", { name: "Search people controls", exact: true })
+    .getByRole("button", { name: "Status: Invited", exact: true });
+  await expect(active).toBeVisible();
+  await expect(active).toHaveClass(/bg-action-tint/);
   await expect(peopleTable(page).locator("tbody tr")).toHaveCount(1);
   expect(api.countReads).toHaveLength(10);
 });
@@ -340,19 +355,30 @@ test("the inactivity history filter lives in People and its period stays in the 
   const api = await mockAccessApi(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/access?view=people");
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
-  const filters = page.getByRole("dialog", { name: "Filters", exact: true });
+  const controls = page.getByRole("region", {
+    name: "Search people controls",
+    exact: true,
+  });
+  await controls.getByRole("button", { name: "Filter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Activity", exact: true }).click();
+  const filters = page.getByRole("dialog", {
+    name: "Activity filter",
+    exact: true,
+  });
   await filters
-    .getByLabel("Activity", { exact: true })
-    .selectOption("inactive");
+    .getByRole("radio", { name: "Inactive for", exact: true })
+    .click();
   const days = filters.getByLabel("Inactive for (days)", { exact: true });
   await expect(days).toHaveValue("30");
   await days.fill("45");
   await expect(page).toHaveURL(/history=inactive/);
   await expect(page).toHaveURL(/inactive_days=45/);
   await expect(
-    page.getByRole("group", { name: "Active filters", exact: true }),
-  ).toContainText("Activity: Inactive 45 days");
+    controls.getByRole("button", {
+      name: "Activity: Inactive 45 days",
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect
     .poll(() => Object.fromEntries(api.listReads.at(-1) ?? []))
     .toMatchObject({ history: "inactive", inactive_days: "45" });
@@ -360,12 +386,20 @@ test("the inactivity history filter lives in People and its period stays in the 
   await expect(days).toHaveAccessibleDescription(/whole number from 1/i);
   await expect(page).toHaveURL(/inactive_days=45/);
   await page.reload();
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await expect(page.getByLabel("Activity", { exact: true })).toHaveValue(
-    "inactive",
-  );
+  const reloaded = page.getByRole("region", {
+    name: "Search people controls",
+    exact: true,
+  });
+  await reloaded.getByRole("button", { name: /^Activity:/ }).click();
+  const reopened = page.getByRole("dialog", {
+    name: "Activity filter",
+    exact: true,
+  });
   await expect(
-    page.getByLabel("Inactive for (days)", { exact: true }),
+    reopened.getByRole("radio", { name: "Inactive for", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  await expect(
+    reopened.getByLabel("Inactive for (days)", { exact: true }),
   ).toHaveValue("45");
   // The Overview no longer holds the period form.
   await page.goto("/access?view=overview");
@@ -381,17 +415,12 @@ test("Access controls are 32 px from 1280 px and keep the 44 px floor on a phone
   await page.goto("/access?view=people");
   const search = page.getByRole("searchbox", { name: "Search people" });
   const invite = page.getByRole("button", { name: "Invite person" });
-  const segment = page
-    .getByRole("group", { name: "Status", exact: true })
-    .getByRole("button", { name: /^All/ });
+  const statusChip = page
+    .getByRole("region", { name: "Search people controls", exact: true })
+    .getByRole("button", { name: /^Status:/ });
   expect(await height(search)).toBe(32);
   expect(await height(invite)).toBe(32);
-  expect(await height(segment)).toBe(28);
-  await expect(
-    page
-      .getByRole("region", { name: "Search people controls" })
-      .getByText("Search", { exact: true }),
-  ).toHaveCSS("font-size", "12px");
+  expect(await height(statusChip)).toBe(32);
   await peopleRow(page, "Ben Cruz")
     .getByRole("button", { name: "Manage Ben Cruz", exact: true })
     .click();
@@ -573,10 +602,13 @@ test("Sessions use list rows on phones and size Sort to its longest option", asy
     exact: true,
   });
   expect(await height(end)).toBeGreaterThanOrEqual(44);
-  // Sort moves into the filters on a phone.
-  await expect(
-    page.getByRole("combobox", { name: "Sort sessions", exact: true }),
-  ).toBeHidden();
+  // Sort wraps onto its own line on a phone instead of hiding in a panel.
+  const phoneSort = page.getByRole("combobox", {
+    name: "Sort sessions",
+    exact: true,
+  });
+  await expect(phoneSort).toBeVisible();
+  expect(await height(phoneSort)).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalScroll(page);
 
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -623,8 +655,11 @@ test("the People Sort select has the field edge of the other selects", async ({
     });
   const sort = page.getByRole("combobox", { name: "Sort", exact: true });
   await expect(sort).toBeVisible();
-  // "Sort:" stays as its visible label.
-  await expect(page.getByText("Sort:", { exact: true })).toBeVisible();
+  // The shared row shows the word "Sort:" from 1536px.
+  await page.setViewportSize({ width: 1536, height: 900 });
+  const sortWord = page.getByText("Sort:", { exact: true });
+  await expect(sortWord).toBeVisible();
+  expect((await sortWord.boundingBox())?.width ?? 0).toBeGreaterThan(8);
   expect(await skin(sort)).toEqual(
     await skin(
       page.getByRole("combobox", { name: "Rows per page", exact: true }),
@@ -717,8 +752,8 @@ test("the People toolbar keeps one row at 1280 px", async ({ page }) => {
   });
   const parts = [
     controls.getByRole("searchbox", { name: "Search people" }),
-    controls.getByRole("group", { name: "Status", exact: true }),
-    controls.getByRole("button", { name: "Filters", exact: true }),
+    controls.getByRole("button", { name: /^Status:/ }),
+    controls.getByRole("button", { name: "Filter", exact: true }),
     controls.getByRole("combobox", { name: "Sort", exact: true }),
   ];
   const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
@@ -727,7 +762,10 @@ test("the People toolbar keeps one row at 1280 px", async ({ page }) => {
   // Nothing is pushed past the edge of the screen.
   for (const box of boxes)
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(1280);
+  await controls.getByRole("button", { name: /^Status:/ }).click();
   await expect(
-    controls.getByRole("button", { name: /^All 125/ }),
+    page
+      .getByRole("dialog", { name: "Status filter", exact: true })
+      .getByRole("radio", { name: countName("All 125") }),
   ).toBeVisible();
 });

@@ -777,7 +777,12 @@ for (const width of [1440, 390])
     await mockAccessApi(page);
     await page.goto(`/access?view=people`);
     await expect(
-      page.getByRole("button", { name: /^All\s*5$/ }).first(),
+      page
+        .getByRole("region", {
+          name: "Search people controls",
+          exact: true,
+        })
+        .getByRole("button", { name: /^Status:/ }),
     ).toBeVisible();
     await expectNoHorizontalScroll(page);
 
@@ -845,6 +850,29 @@ test("the closed directory requests server pages and searches before paging", as
     .toMatchObject({ search: "Unique clerk", offset: "0", limit: "10" });
   await page.getByLabel("Rows per page", { exact: true }).selectOption("5");
   await expect.poll(() => api.listReads.at(-1)?.get("limit")).toBe("5");
+});
+
+test("choosing the status that is already chosen keeps the page", async ({
+  page,
+}) => {
+  const api = await mockAccessApi(page);
+  addPeople(api, 110, 700);
+  await page.goto("/access?view=people");
+  await page
+    .getByRole("navigation", { name: "People pages", exact: true })
+    .getByRole("button", { name: "Go to next page", exact: true })
+    .click();
+  const secondPage = page.getByText(/^Showing 11–20 of/);
+  await expect(secondPage).toBeVisible();
+  await page.getByRole("button", { name: /^Status:/ }).click();
+  const all = page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: /^All/ });
+  await expect(all).toBeChecked();
+  await all.click();
+  await page.keyboard.press("Escape");
+  await expect(secondPage).toBeVisible();
+  expect(api.listReads.at(-1)?.get("offset")).toBe("10");
 });
 
 test("combined directory filters and sort aliases reach the server with the matching total", async ({
@@ -1024,7 +1052,10 @@ test("inactivity days validate drafts in the People history filter and reach the
     .getByRole("table", { name: "People", exact: true })
     .locator("tbody tr");
   await expect(rows).toHaveCount(2);
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Search people controls", exact: true })
+    .getByRole("button", { name: /^Activity:/ })
+    .click();
   const days = page.getByLabel("Inactive for (days)", { exact: true });
   await expect(days).toHaveValue("30");
   const beforeInvalidDrafts = api.listReads.length;
@@ -1058,8 +1089,11 @@ test("inactivity days validate drafts in the People history filter and reach the
       .toBe(value);
   }
   await expect(
-    page.getByRole("group", { name: "Active filters", exact: true }),
-  ).toContainText("Activity: Inactive 1 day");
+    page.getByRole("button", {
+      name: "Activity: Inactive 1 day",
+      exact: true,
+    }),
+  ).toBeVisible();
   // A period read before comes from the cache.
   await days.fill("30");
   await expect(rows).toHaveCount(2);

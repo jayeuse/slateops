@@ -586,30 +586,39 @@ test("Session search, filters and sorting use the full server collection", async
   await expect(table.locator("tbody tr")).toHaveCount(1);
   await expect(table).toContainText("Unknown device");
   await search.fill("");
-  const sessionFilters = page
-    .getByRole("region", { name: "Search sessions controls", exact: true })
-    .getByRole("button", { name: "Filters", exact: true });
-  await sessionFilters.click();
+  const sessionControls = page.getByRole("region", {
+    name: "Search sessions controls",
+    exact: true,
+  });
+  await sessionControls
+    .getByRole("button", { name: "Device: any", exact: true })
+    .click();
   await page
-    .getByRole("dialog", { name: "Filters", exact: true })
-    .getByLabel("Session device", { exact: true })
-    .selectOption("Unknown");
+    .getByRole("dialog", { name: "Device filter", exact: true })
+    .getByRole("radio", { name: "Unknown", exact: true })
+    .click();
   await expect(table.locator("tbody tr")).toHaveCount(1);
   await expect(table).toContainText("Rhea");
   await page.keyboard.press("Escape");
-  const chips = page.getByRole("group", {
-    name: "Active filters",
-    exact: true,
-  });
-  await expect(chips).toContainText("Device: Unknown");
-  await chips
-    .getByRole("button", { name: "Remove Device filter", exact: true })
+  await expect(
+    sessionControls.getByRole("button", {
+      name: "Device: Unknown",
+      exact: true,
+    }),
+  ).toHaveClass(/bg-action-tint/);
+  await sessionControls
+    .getByRole("button", { name: "Remove filter: Device", exact: true })
     .click();
-  await expect(chips).toHaveCount(0);
-  await sessionFilters.click();
+  await expect(
+    sessionControls.getByRole("button", { name: "Device: any", exact: true }),
+  ).toBeVisible();
+  await sessionControls
+    .getByRole("button", { name: "Status: any", exact: true })
+    .click();
   await page
-    .getByLabel("Session status", { exact: true })
-    .selectOption("remote");
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "Other device", exact: true })
+    .click();
   await page.keyboard.press("Escape");
   await page
     .getByLabel("Sort sessions", { exact: true })
@@ -2413,3 +2422,237 @@ for (const observation of ["status", "enrollment", "verification"] as const)
       /^1 administrator, two-step unknown/,
     );
   });
+
+test("Security sessions shows Status and Device chips with no + Filter and turns active chips blue", async ({
+  page,
+}) => {
+  await mockManageSecurity(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/access?view=security");
+  const controls = page.getByRole("region", {
+    name: "Search sessions controls",
+    exact: true,
+  });
+  const statusChip = controls.getByRole("button", {
+    name: "Status: any",
+    exact: true,
+  });
+  const deviceChip = controls.getByRole("button", {
+    name: "Device: any",
+    exact: true,
+  });
+  await expect(statusChip).toBeVisible();
+  await expect(deviceChip).toBeVisible();
+  await expect(
+    controls.getByRole("button", { name: "Filter", exact: true }),
+  ).toHaveCount(0);
+  const table = page.getByRole("table", { name: "Sessions", exact: true });
+  await expect(table.locator("tbody tr").first()).toBeVisible();
+  const initial = (await table.boundingBox())?.y;
+  await statusChip.click();
+  const statusDialog = page.getByRole("dialog", {
+    name: "Status filter",
+    exact: true,
+  });
+  await expect(statusDialog).toBeVisible();
+  expect((await table.boundingBox())?.y).toBe(initial);
+  await statusDialog
+    .getByRole("radio", { name: "Other device", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  const activeStatus = controls.getByRole("button", {
+    name: "Status: Other device",
+    exact: true,
+  });
+  await expect(activeStatus).toHaveClass(/bg-action-tint/);
+  await expect(
+    controls.getByRole("button", {
+      name: "Remove filter: Status",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await deviceChip.click();
+  const deviceDialog = page.getByRole("dialog", {
+    name: "Device filter",
+    exact: true,
+  });
+  await deviceDialog
+    .getByRole("radio", { name: "Unknown", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  const activeDevice = controls.getByRole("button", {
+    name: "Device: Unknown",
+    exact: true,
+  });
+  await expect(activeDevice).toHaveClass(/bg-action-tint/);
+  expect((await table.boundingBox())?.y).toBe(initial);
+  await expect(table.getByRole("row", { name: /Rhea/ })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalScroll(page);
+  for (const control of [
+    controls.getByRole("searchbox", { name: "Search sessions", exact: true }),
+    activeStatus,
+    activeDevice,
+    controls.getByRole("combobox", { name: "Sort sessions", exact: true }),
+  ])
+    expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+      44,
+    );
+  await expect(
+    controls.getByRole("button", { name: "Filter", exact: true }),
+  ).toHaveCount(0);
+
+  await page.goto("/access?view=security");
+  await expect(
+    controls.getByRole("button", { name: "Filter", exact: true }),
+  ).toBeVisible();
+  await expect(
+    controls.getByRole("button", { name: "Status: any", exact: true }),
+  ).toBeVisible();
+  await expect(
+    controls.getByRole("button", { name: "Device: any", exact: true }),
+  ).toHaveCount(0);
+  const addFilter = controls.getByRole("button", {
+    name: "Filter",
+    exact: true,
+  });
+  expect((await addFilter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+    44,
+  );
+  await addFilter.click();
+  await page.getByRole("menuitem", { name: "Device", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Device filter", exact: true }),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(page);
+});
+
+test("Security sessions focus returns to its chip, search, and + Filter at 1440 and 390px", async ({
+  page,
+}) => {
+  await mockManageSecurity(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/access?view=security");
+  let controls = page.getByRole("region", {
+    name: "Search sessions controls",
+    exact: true,
+  });
+  let statusChip = controls.getByRole("button", {
+    name: "Status: any",
+    exact: true,
+  });
+  let search = controls.getByRole("searchbox", {
+    name: "Search sessions",
+    exact: true,
+  });
+  // Escape returns focus to the chip.
+  await statusChip.click();
+  const statusDialog = page.getByRole("dialog", {
+    name: "Status filter",
+    exact: true,
+  });
+  await expect(statusDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(statusDialog).toBeHidden();
+  await expect(statusChip).toBeFocused();
+  // The X returns focus to search when no + Filter exists.
+  await statusChip.click();
+  await statusDialog
+    .getByRole("radio", { name: "Other device", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await controls
+    .getByRole("button", { name: "Remove filter: Status", exact: true })
+    .click();
+  await expect(search).toBeFocused();
+  // Clear all returns focus to search when no + Filter exists.
+  await statusChip.click();
+  await statusDialog
+    .getByRole("radio", { name: "Other device", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await search.fill("Eli");
+  await controls
+    .getByRole("button", { name: "Clear all", exact: true })
+    .click();
+  await expect(search).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/access?view=security");
+  controls = page.getByRole("region", {
+    name: "Search sessions controls",
+    exact: true,
+  });
+  statusChip = controls.getByRole("button", {
+    name: "Status: any",
+    exact: true,
+  });
+  search = controls.getByRole("searchbox", {
+    name: "Search sessions",
+    exact: true,
+  });
+  let addFilter = controls.getByRole("button", {
+    name: "Filter",
+    exact: true,
+  });
+  // Escape on an unused overflow chip returns focus to + Filter.
+  await addFilter.click();
+  await page.getByRole("menuitem", { name: "Device", exact: true }).click();
+  let deviceDialog = page.getByRole("dialog", {
+    name: "Device filter",
+    exact: true,
+  });
+  await expect(deviceDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(deviceDialog).toBeHidden();
+  await expect(addFilter).toBeFocused();
+  // Choosing a value and setting it back to Any leaves the overflow chip;
+  // focus returns to + Filter.
+  addFilter = controls.getByRole("button", { name: "Filter", exact: true });
+  await addFilter.click();
+  await page.getByRole("menuitem", { name: "Device", exact: true }).click();
+  deviceDialog = page.getByRole("dialog", {
+    name: "Device filter",
+    exact: true,
+  });
+  await deviceDialog
+    .getByRole("radio", { name: "Unknown", exact: true })
+    .click();
+  await expect(
+    controls.getByRole("button", { name: "Device: Unknown", exact: true }),
+  ).toBeVisible();
+  await deviceDialog
+    .getByRole("radio", { name: "Any device", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(deviceDialog).toBeHidden();
+  await expect(addFilter).toBeFocused();
+  // The X of an active overflow chip returns focus to + Filter.
+  await addFilter.click();
+  await page.getByRole("menuitem", { name: "Device", exact: true }).click();
+  deviceDialog = page.getByRole("dialog", {
+    name: "Device filter",
+    exact: true,
+  });
+  await deviceDialog
+    .getByRole("radio", { name: "Unknown", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await controls
+    .getByRole("button", { name: "Remove filter: Device", exact: true })
+    .click();
+  await expect(addFilter).toBeFocused();
+  // Clear all returns focus to + Filter.
+  await statusChip.click();
+  await page
+    .getByRole("dialog", { name: "Status filter", exact: true })
+    .getByRole("radio", { name: "Other device", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await search.fill("Eli");
+  await controls
+    .getByRole("button", { name: "Clear all", exact: true })
+    .click();
+  await expect(addFilter).toBeFocused();
+});
