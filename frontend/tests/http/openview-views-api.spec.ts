@@ -6004,8 +6004,8 @@ for (const state of ["disabled", "unknown", "unavailable"] as const) {
   });
 }
 
-// Item 6: the 30th record of the views mock, on page 2 at 25 a page, stands
-// in for a record the person creates, so page 1 does not hold it.
+// Item 6: the 30th and last record of the views mock stands in for a record
+// the person creates.
 const createdRecordId = "00000000-0000-4000-8000-000000000059";
 const createdRecordName = "Equipment 30";
 
@@ -6824,10 +6824,17 @@ test("UF-C6.3: a sort change ends the New tag and the status; the record shows o
 
   await expect(table.getByText("New", { exact: true })).toHaveCount(0);
   await expect(pageStatus(page)).toHaveCount(0);
-  // Page 1 of the server order does not hold it; the pager counts it once.
+  // The server's order puts it last; the list holds it once.
+  await expect(table.getByRole("row")).toHaveCount(31);
+  await expect(
+    table
+      .getByRole("row")
+      .last()
+      .getByRole("button", { name: createdRecordName, exact: true }),
+  ).toBeVisible();
   await expect(
     table.getByRole("button", { name: createdRecordName, exact: true }),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
   await expect(pager).toBeVisible();
 });
 
