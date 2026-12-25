@@ -388,10 +388,36 @@ test("the Organization preview puts no block inside a paragraph or a heading whi
   const preview = page.getByRole("region", { name: "Preview", exact: true });
   await expect(preview).toBeVisible();
   await expect(preview.locator("p div, h3 div")).toHaveCount(0);
+  // The profile keeps its places while it loads, so Region does not move.
+  const region = page.getByRole("group", { name: "Region", exact: true });
+  await expect(page.getByText("Postal address", { exact: true })).toBeVisible();
+  const loadingTop = (await region.boundingBox())!.y;
   hold.release();
   await expect(
     preview.getByRole("heading", { name: "Profile organization" }),
   ).toBeVisible();
+  await expect(field(page, "Postal address")).toBeEnabled();
+  expect((await region.boundingBox())!.y).toBeCloseTo(loadingTop, 0);
+});
+
+test("a failed settings read shows no moving placeholder in the Organization profile", async ({
+  page,
+}) => {
+  const api = await installProfile(page);
+  api.onGet = (route) =>
+    route.fulfill({ status: 503, json: { detail: "Unavailable" } });
+  await page.goto("/manage?view=organization");
+  await expect(
+    page.getByText(/^The organization settings could not be loaded\./),
+  ).toBeVisible();
+  const card = page.getByRole("group", {
+    name: "Organization profile",
+    exact: true,
+  });
+  await expect(
+    card.getByText("Logo unavailable", { exact: true }),
+  ).toBeVisible();
+  await expect(card.locator('[data-slot="skeleton"]')).toHaveCount(0);
 });
 
 // The partial and wrong-typed contact replies are rows of
@@ -636,6 +662,14 @@ test("Organization preview shows profile and Help contacts, lighting up the focu
     )
     .toBe(baseBg);
 
+  // Enter saves and turns the fields off with no blur: the light goes too.
+  await field(page, "Contact email").fill("office@example.com");
+  await expect(emailRow).toHaveAttribute("data-highlighted", "true");
+  await page.keyboard.press("Enter");
+  await expect(saved(page)).toBeVisible();
+  await expect(emailRow).toContainText("office@example.com");
+  await expect(emailRow).not.toHaveAttribute("data-highlighted", "true");
+
   // When both contacts are empty, Help preview states it directly.
   api.workspace.contact_email = null;
   api.workspace.contact_phone = null;
@@ -657,6 +691,7 @@ test("Organization profile stacks Contact below names at 728 px and labels above
     name: "Organization settings",
     exact: true,
   });
+  await expect(field(page, "Description")).toBeEnabled();
   const descriptionBox = (await field(page, "Description").boundingBox())!;
   const contactHeadingBox = (await settings
     .getByRole("heading", { level: 3, name: "Contact", exact: true })
@@ -704,6 +739,7 @@ test("Organization profile long text reflows on phone and labelled controls rema
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/manage?view=organization");
   const address = field(page, "Postal address");
+  await expect(address).toBeEnabled();
   await address.scrollIntoViewIfNeeded();
   await expect(address).toBeInViewport();
   await address.focus();
@@ -877,9 +913,18 @@ test("a guest sees no contact detail, heading, or hint on Organization", async (
   await expect(
     settings.getByRole("heading", { level: 2, name: "Profile organization" }),
   ).toBeVisible();
-  await expect(
-    settings.getByText("Harbor Services Ltd", { exact: true }),
-  ).toBeVisible();
+  const legalName = settings.getByText("Harbor Services Ltd", { exact: true });
+  await expect(legalName).toBeVisible();
+  // No empty column stands where contacts would be.
+  const card = settings.getByRole("group", {
+    name: "Organization profile",
+    exact: true,
+  });
+  const cardBox = (await card.boundingBox())!;
+  const nameBox = (await legalName.boundingBox())!;
+  expect(
+    cardBox.x + cardBox.width - (nameBox.x + nameBox.width),
+  ).toBeLessThanOrEqual(1);
   await expect(
     settings.getByRole("heading", { name: "Contact", exact: true }),
   ).toHaveCount(0);

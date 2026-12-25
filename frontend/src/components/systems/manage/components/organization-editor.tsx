@@ -51,10 +51,11 @@ const describedBy = (...ids: (string | false | undefined)[]) =>
 
 /**
  * Beside the logo, a label-left row leaves too little room for a long name:
- * the labels sit above their fields until the panel is 62rem wide.
+ * the labels sit above their fields until the panel is 62rem wide. The rows
+ * are found by their label, so a loading row takes the same height.
  */
 const STACKED_ROWS =
-  "@min-[46rem]/org:@max-[62rem]/org:[&_label]:min-h-0 @min-[46rem]/org:@max-[62rem]/org:[&>div]:grid-cols-1 @min-[46rem]/org:@max-[62rem]/org:[&>div]:gap-y-1";
+  "@min-[46rem]/org:@max-[62rem]/org:[&_label]:min-h-0 @min-[46rem]/org:@max-[62rem]/org:[&_div:has(>label)]:grid-cols-1 @min-[46rem]/org:@max-[62rem]/org:[&_div:has(>label)]:gap-y-1";
 
 /**
  * The administrator's settings (MD4): an open Organization profile block at
@@ -136,7 +137,9 @@ export function OrganizationEditor({
       label: currencyLabel(current.currency),
     });
   const ready = workspace !== undefined;
-  const showContacts = ready && Boolean(profile) && contactsVisible;
+  const loading = !ready && workspaceLoading;
+  // An account that edits also reads the contacts, so their place is known.
+  const showContacts = loading || (Boolean(profile) && contactsVisible);
   const focusHandlers = (field: OrganizationPreviewField) => ({
     onFocus: () => onFieldFocus?.(field),
     onBlur: () => onFieldBlur?.(field),
@@ -177,10 +180,18 @@ export function OrganizationEditor({
                   className="size-[5.5rem] rounded-[var(--radius-container)] text-[1.625rem] @min-[36rem]/org:size-28 @min-[36rem]/org:text-[2rem]"
                 />
               ) : (
-                <SkeletonMark
-                  size={96}
-                  className="size-[5.5rem] rounded-[var(--radius-container)] @min-[36rem]/org:size-28"
-                />
+                <LoadingRegion
+                  loading={workspaceLoading}
+                  label="Loading logo…"
+                  skeleton={
+                    <SkeletonMark
+                      size={96}
+                      className="size-[5.5rem] rounded-[var(--radius-container)] @min-[36rem]/org:size-28"
+                    />
+                  }
+                >
+                  <span className="bg-muted border-border block size-[5.5rem] rounded-[var(--radius-container)] border @min-[36rem]/org:size-28" />
+                </LoadingRegion>
               )}
             </span>
 
@@ -260,56 +271,6 @@ export function OrganizationEditor({
                     {errors.logo}
                   </RowError>
                 </div>
-                {hasLogoNotices ? (
-                  <div className="col-span-2 grid min-w-0 gap-2 @min-[36rem]/org:col-span-1">
-                    {logo.selection.kind === "removed" ? (
-                      <p
-                        role="status"
-                        className="text-muted-foreground text-sm"
-                      >
-                        Save settings to remove the logo and use the mark.
-                      </p>
-                    ) : null}
-                    {logo.waiting ? (
-                      <p
-                        role="status"
-                        className="text-muted-foreground text-sm"
-                      >
-                        Waiting for the server…
-                      </p>
-                    ) : null}
-                    <RowError id="organization-logo-error-file">
-                      {logo.error}
-                    </RowError>
-                    {logo.notice ? (
-                      <p
-                        role="status"
-                        className="text-muted-foreground text-sm"
-                      >
-                        {logo.notice}
-                      </p>
-                    ) : null}
-                    {logo.cleanupPending ? (
-                      <div
-                        role="status"
-                        className="bg-popover rounded-concentric flex flex-wrap items-center justify-between gap-3 border p-3 text-sm shadow-xs"
-                      >
-                        <p className="min-w-0 flex-1">
-                          Logo saved. The old logo will be removed shortly.
-                        </p>
-                        {logo.onRetryCleanup ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={logo.onRetryCleanup}
-                          >
-                            Retry cleanup
-                          </Button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
               </>
             ) : (
               <>
@@ -334,7 +295,7 @@ export function OrganizationEditor({
                     role="status"
                     className="text-muted-foreground flex min-h-10 items-center text-sm"
                   >
-                    Unavailable
+                    Logo unavailable
                   </p>
                 </LoadingRegion>
                 <div className="grid min-w-0 gap-1 @min-[36rem]/org:mt-1">
@@ -357,10 +318,56 @@ export function OrganizationEditor({
                       Unavailable
                     </p>
                   </LoadingRegion>
+                  <RowNote id="organization-logo-description">
+                    Up to 3 letters or numbers.
+                  </RowNote>
                 </div>
               </>
             )}
           </div>
+
+          {/* Full width below the block: the logo column is too narrow. */}
+          {ready && hasLogoNotices ? (
+            <div className="grid min-w-0 gap-2 @min-[36rem]/org:order-last @min-[36rem]/org:col-span-full">
+              {logo.selection.kind === "removed" ? (
+                <p role="status" className="text-muted-foreground text-sm">
+                  Save settings to remove the logo and use the mark.
+                </p>
+              ) : null}
+              {logo.waiting ? (
+                <p role="status" className="text-muted-foreground text-sm">
+                  Waiting for the server…
+                </p>
+              ) : null}
+              <RowError id="organization-logo-error-file">
+                {logo.error}
+              </RowError>
+              {logo.notice ? (
+                <p role="status" className="text-muted-foreground text-sm">
+                  {logo.notice}
+                </p>
+              ) : null}
+              {logo.cleanupPending ? (
+                <div
+                  role="status"
+                  className="bg-popover rounded-concentric flex flex-wrap items-center justify-between gap-3 border p-3 text-sm shadow-xs"
+                >
+                  <p className="min-w-0 flex-1">
+                    Logo saved. The old logo will be removed shortly.
+                  </p>
+                  {logo.onRetryCleanup ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={logo.onRetryCleanup}
+                    >
+                      Retry cleanup
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           <div
             className={cn(
@@ -396,6 +403,24 @@ export function OrganizationEditor({
                 control={<LoadingInput id="organization-name" />}
               />
             )}
+            {loading ? (
+              <>
+                <PlaceholderRow
+                  id="organization-legal-name"
+                  label="Legal name"
+                  loading
+                  control={<LoadingInput id="organization-legal-name" />}
+                />
+                <PlaceholderRow
+                  id="organization-description"
+                  label="Description"
+                  loading
+                  control={
+                    <LoadingInput id="organization-description" multiline />
+                  }
+                />
+              </>
+            ) : null}
             {ready && profile ? (
               <>
                 <SettingsRow
@@ -446,7 +471,7 @@ export function OrganizationEditor({
             ) : null}
           </div>
 
-          {showContacts && profile ? (
+          {showContacts ? (
             <div
               className={cn(
                 "border-border mt-2 grid min-w-0 content-start border-t pt-4 @min-[36rem]/org:col-start-2 @min-[46rem]/org:col-start-3 @min-[46rem]/org:mt-0 @min-[46rem]/org:border-t-0 @min-[46rem]/org:border-l @min-[46rem]/org:pt-0 @min-[46rem]/org:pl-4 @min-[62rem]/org:[--row-label:6.25rem]",
@@ -459,72 +484,86 @@ export function OrganizationEditor({
                   People see the email and phone in Help.
                 </p>
               </div>
-              <SettingsRow
-                label="Contact email"
-                htmlFor="organization-contact-email"
-              >
-                <Input
-                  id="organization-contact-email"
-                  value={profile.contactEmail ?? ""}
-                  maxLength={profileLimits.contactEmail}
-                  aria-invalid={Boolean(profileErrors.contactEmail)}
-                  aria-describedby={describedBy(
-                    profileErrors.contactEmail &&
-                      "organization-contact-email-error",
-                  )}
-                  onChange={(event) =>
-                    onProfileChange("contactEmail", event.target.value)
-                  }
-                  {...focusHandlers("contactEmail")}
-                />
-                <RowError id="organization-contact-email-error">
-                  {profileErrors.contactEmail}
-                </RowError>
-              </SettingsRow>
-              <SettingsRow
-                label="Contact phone"
-                htmlFor="organization-contact-phone"
-              >
-                <Input
-                  id="organization-contact-phone"
-                  value={profile.contactPhone ?? ""}
-                  maxLength={profileLimits.contactPhone}
-                  aria-invalid={Boolean(profileErrors.contactPhone)}
-                  aria-describedby={describedBy(
-                    profileErrors.contactPhone &&
-                      "organization-contact-phone-error",
-                  )}
-                  onChange={(event) =>
-                    onProfileChange("contactPhone", event.target.value)
-                  }
-                  {...focusHandlers("contactPhone")}
-                />
-                <RowError id="organization-contact-phone-error">
-                  {profileErrors.contactPhone}
-                </RowError>
-              </SettingsRow>
-              <SettingsRow
-                label="Postal address"
-                htmlFor="organization-postal-address"
-              >
-                <Textarea
-                  id="organization-postal-address"
-                  value={profile.postalAddress ?? ""}
-                  maxLength={profileLimits.postalAddress}
-                  aria-invalid={Boolean(profileErrors.postalAddress)}
-                  aria-describedby={describedBy(
-                    profileErrors.postalAddress &&
-                      "organization-postal-address-error",
-                  )}
-                  onChange={(event) =>
-                    onProfileChange("postalAddress", event.target.value)
-                  }
-                  {...focusHandlers("postalAddress")}
-                />
-                <RowError id="organization-postal-address-error">
-                  {profileErrors.postalAddress}
-                </RowError>
-              </SettingsRow>
+              {profile ? (
+                <>
+                  <SettingsRow
+                    label="Contact email"
+                    htmlFor="organization-contact-email"
+                  >
+                    <Input
+                      id="organization-contact-email"
+                      value={profile.contactEmail ?? ""}
+                      maxLength={profileLimits.contactEmail}
+                      aria-invalid={Boolean(profileErrors.contactEmail)}
+                      aria-describedby={describedBy(
+                        profileErrors.contactEmail &&
+                          "organization-contact-email-error",
+                      )}
+                      onChange={(event) =>
+                        onProfileChange("contactEmail", event.target.value)
+                      }
+                      {...focusHandlers("contactEmail")}
+                    />
+                    <RowError id="organization-contact-email-error">
+                      {profileErrors.contactEmail}
+                    </RowError>
+                  </SettingsRow>
+                  <SettingsRow
+                    label="Contact phone"
+                    htmlFor="organization-contact-phone"
+                  >
+                    <Input
+                      id="organization-contact-phone"
+                      value={profile.contactPhone ?? ""}
+                      maxLength={profileLimits.contactPhone}
+                      aria-invalid={Boolean(profileErrors.contactPhone)}
+                      aria-describedby={describedBy(
+                        profileErrors.contactPhone &&
+                          "organization-contact-phone-error",
+                      )}
+                      onChange={(event) =>
+                        onProfileChange("contactPhone", event.target.value)
+                      }
+                      {...focusHandlers("contactPhone")}
+                    />
+                    <RowError id="organization-contact-phone-error">
+                      {profileErrors.contactPhone}
+                    </RowError>
+                  </SettingsRow>
+                  <SettingsRow
+                    label="Postal address"
+                    htmlFor="organization-postal-address"
+                  >
+                    <Textarea
+                      id="organization-postal-address"
+                      value={profile.postalAddress ?? ""}
+                      maxLength={profileLimits.postalAddress}
+                      aria-invalid={Boolean(profileErrors.postalAddress)}
+                      aria-describedby={describedBy(
+                        profileErrors.postalAddress &&
+                          "organization-postal-address-error",
+                      )}
+                      onChange={(event) =>
+                        onProfileChange("postalAddress", event.target.value)
+                      }
+                      {...focusHandlers("postalAddress")}
+                    />
+                    <RowError id="organization-postal-address-error">
+                      {profileErrors.postalAddress}
+                    </RowError>
+                  </SettingsRow>
+                </>
+              ) : (
+                CONTACT_ROWS.map(({ id, label, multiline }) => (
+                  <PlaceholderRow
+                    key={id}
+                    id={id}
+                    label={label}
+                    loading
+                    control={<LoadingInput id={id} multiline={multiline} />}
+                  />
+                ))
+              )}
             </div>
           ) : null}
         </div>
@@ -764,6 +803,17 @@ const NO_SETUP_DEFAULTS: DepartmentSetupDefaults = {
   channel: false,
 };
 
+/** The Contact fields before the read. */
+const CONTACT_ROWS = [
+  { id: "organization-contact-email", label: "Contact email" },
+  { id: "organization-contact-phone", label: "Contact phone" },
+  {
+    id: "organization-postal-address",
+    label: "Postal address",
+    multiline: true,
+  },
+];
+
 const profileLimits: Record<WorkspaceProfileField, number> = {
   legalName: 200,
   description: 2000,
@@ -884,11 +934,18 @@ function PlaceholderRow({
  * short shimmer where the value will be — never a bar the size of the whole
  * control.
  */
-function LoadingInput({ id }: { id: string }) {
+function LoadingInput({
+  id,
+  multiline = false,
+}: {
+  id: string;
+  multiline?: boolean;
+}) {
+  const Field = multiline ? Textarea : Input;
   return (
     <div className="relative min-w-0">
-      <Input id={id} disabled value="" aria-hidden="true" tabIndex={-1} />
-      <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
+      <Field id={id} disabled value="" aria-hidden="true" tabIndex={-1} />
+      <div className="pointer-events-none absolute top-0 left-3 flex h-11 items-center xl:h-8">
         <Skeleton height={8} width="40%" className="rounded-full" />
       </div>
     </div>

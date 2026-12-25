@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 type EventSourceHarnessWindow = Window & {
   __sendOpenViewEvent?: (type: string, data: string) => void;
@@ -169,6 +169,19 @@ export async function installOpenViewEventSource(
       retryAfter: options.retryAfter,
     },
   );
+}
+
+/** An event sent before the page opens its stream reaches nobody. */
+export async function expectOpenEventStream(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as EventSourceHarnessWindow).__openViewStreamState?.()
+            .active ?? 0,
+      ),
+    )
+    .toBeGreaterThan(0);
 }
 
 export async function sendOpenViewEvent(

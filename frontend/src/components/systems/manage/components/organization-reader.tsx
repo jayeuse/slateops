@@ -1,6 +1,7 @@
 "use client";
 
 import type { OrganizationTheme } from "@/lib/appearance-preferences";
+import { cn } from "@/lib/utils";
 
 import {
   SkeletonMark,
@@ -77,7 +78,11 @@ export function OrganizationReader({
       <div
         role="group"
         aria-label="Organization profile"
-        className="border-border grid min-w-0 gap-4 border-b py-6 @min-[36rem]/org:grid-cols-[7rem_minmax(0,1fr)] @min-[36rem]/org:gap-x-7 @min-[46rem]/org:grid-cols-[7rem_minmax(0,1.25fr)_minmax(0,1fr)]"
+        className={cn(
+          "border-border grid min-w-0 gap-4 border-b py-6 @min-[36rem]/org:grid-cols-[7rem_minmax(0,1fr)] @min-[36rem]/org:gap-x-7",
+          contacts.length > 0 &&
+            "@min-[46rem]/org:grid-cols-[7rem_minmax(0,1.25fr)_minmax(0,1fr)]",
+        )}
       >
         <WorkspaceLogo
           blob={logo.blob}

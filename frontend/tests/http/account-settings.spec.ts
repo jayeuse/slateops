@@ -850,16 +850,17 @@ test("Account settings and Organization put the row label above at 390 and besid
       path: "/manage?view=organization",
       control: () =>
         page.getByRole("textbox", {
-          name: "Organization name",
+          name: "Business hours",
           exact: true,
         }),
+      // Beside the logo the labels stay above their fields, so a Region row.
       label: () =>
         page
           .getByRole("region", {
             name: "Organization settings",
             exact: true,
           })
-          .locator("label", { hasText: /^Name$/ }),
+          .locator("label", { hasText: /^Business hours$/ }),
     },
   ] as const) {
     await page.setViewportSize({ width: 390, height: 844 });

@@ -124,6 +124,8 @@ export function OrganizationPanel({
   const { saveSection, current, changeSetting, errors, clearDraft } = form;
   const [focusedField, setFocusedField] =
     useState<OrganizationPreviewField | null>(null);
+  // A field that turns off while it has the focus sends no blur.
+  if (focusedField && (readOnly || editDisabled)) setFocusedField(null);
   const organizationName =
     !logo.concealed && workspace
       ? current.name.trim() || "Unnamed organization"
@@ -258,7 +260,7 @@ export function OrganizationPanel({
             theme={theme}
             profile={readOnly ? undefined : profile}
             contactsVisible={readOnly ? false : contactsVisible}
-            focusedField={readOnly ? null : focusedField}
+            focusedField={focusedField}
           />
         </aside>
       </div>

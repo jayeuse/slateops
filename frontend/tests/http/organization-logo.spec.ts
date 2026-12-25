@@ -251,6 +251,10 @@ test("Logo partial cleanup shows committed settings and retries only the capture
     hasText: "Logo saved. The old logo will be removed shortly.",
   });
   await expect(cleanupNotice).toBeVisible();
+  const retry = cleanupNotice.getByRole("button", { name: "Retry cleanup" });
+  expect(
+    await retry.evaluate((button) => button.scrollHeight - button.clientHeight),
+  ).toBeLessThanOrEqual(0);
   await expect(
     page.getByLabel("Organization logo", { exact: true }),
   ).not.toHaveAttribute("aria-invalid", "true");
