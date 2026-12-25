@@ -34,6 +34,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Each person has the same letters and the same soft color on every page, and the gray silhouettes are gone. (#217)
 - Pill buttons slide to the chosen option on every page, show no numbers, and sit under the page header in System health and Audit too. (#215)
 - The organization profile stays open at the top of Manage > Organization, and people who cannot edit it see one tidy card. (#212)
 - Each announcement has one menu button, and board managers can pin or unpin a post without unpublishing it. (#213)
