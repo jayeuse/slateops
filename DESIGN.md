@@ -1,6 +1,6 @@
 ---
 name: Slate Operations
-description: A slate each organization themes. Four looks, one layout, the same words.
+description: A slate each organization themes. Three looks, one layout, the same words.
 colors:
   ground: "#eceef1"
   surface: "#f7f8fa"
@@ -272,11 +272,11 @@ components:
 
 **Creative North Star: "The Themeable Slate"**
 
-The product name is **Slate Operations**; the short form **Slate Ops** appears only where space is tight, such as the mobile header. The name sets no visual identity: "Slate" is also the default look. Slate Operations has no fixed identity. It is a slate that each organization themes. The owner picks one look for the whole organization in Manage > Organization > Organization look, and each person then picks System (the device's color mode), Light, or Dark. There are four looks, each with a light and a dark mode: **Slate** (the default), **Whiteboard**, **Triplicate**, and **Stockroom**. A look changes color, type, materials, shapes, and motion. It never changes layout, behavior, or words. The Sandbox is where the looks differ most: the owner's own departments and modules, drawn large as an ERD-style canvas, in the look the owner chose.
+The product name is **Slate Operations**; the short form **Slate Ops** appears only where space is tight, such as the mobile header. The name sets no visual identity: "Slate" is also the default look. Slate Operations has no fixed identity. It is a slate that each organization themes. The owner picks one look for the whole organization in Manage > Organization > Organization look, and each person then picks System (the device's color mode), Light, or Dark. There are three looks, each with a light and a dark mode: **Slate** (the default), **Whiteboard**, and **Stockroom**. A look changes color, type, materials, shapes, and motion. It never changes layout, behavior, or words. The Sandbox is where the looks differ most: the owner's own departments and modules, drawn large as an ERD-style canvas, in the look the owner chose.
 
 The system is built as a token contract plus a short list of named skin places. `frontend/src/app/globals.css` defines the contract and the Slate values on `:root` and `.dark`. Each other look lives in `frontend/src/app/themes/<look>.css`. It overrides the same token names on `:root[data-theme="<look>"]` and adds a few rules on the skin places. `[data-theme-preview="<look>"]` scopes a look's tokens to one element, for the look picker. The frontmatter above mirrors Slate light only, as a machine-readable default. The stylesheets are normative for every look and mode. When the two disagree, the stylesheets win.
 
-Density is calm and practical: 14px body text, 36px buttons, hairline rules, and one action color. The system refuses one brand world imposed on every business. It also refuses the grey template that looks like nobody's business. The four looks answer both: Slate is a quiet, familiar default, and the other three are workplace materials that a Philippine MSME back office knows (a planning whiteboard, carbon-copy business forms, steel shelving and kraft boxes).
+Density is calm and practical: 14px body text, 36px buttons, hairline rules, and one action color. The system refuses one brand world imposed on every business. It also refuses the grey template that looks like nobody's business. The three looks answer both: Slate is a quiet, familiar default, and the other two are workplace materials that a Philippine MSME back office knows (a planning whiteboard, steel shelving and kraft boxes).
 
 **Key Characteristics:**
 
@@ -286,24 +286,23 @@ Density is calm and practical: 14px body text, 36px buttons, hairline rules, and
 - Every look passes WCAG AA in light and dark, checked by `npm run check`.
 - Motion explains where things came from and went: short, directional, and token-timed per look. Reduced motion keeps fades and color but removes travel.
 
-### The four looks
+### The three looks
 
 | Look            | Selector and file                 | Type (`--font-ui` / `--font-code`)      | Radius (`--radius`) | Material                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------- | --------------------------------- | --------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Slate (default) | `:root`, `.dark` in `globals.css` | Geist / Geist Mono, Schibsted Grotesk titles | 8px            | The same look as the website and the film: calm neutral surfaces (neutral grays in dark, not blue-leaning ones), precise hairlines, flat cards with a rule edge, titles in Schibsted Grotesk. On the canvas: a 3px department-color top edge, mono field types, dashed action-blue relationships and solid handoffs with arrowheads. No page pattern and no canvas frame.                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Whiteboard      | `themes/whiteboard.css`           | Atkinson Hyperlegible Next / Geist Mono | 6px                 | The planning board. The page is a soft grey board with a faint 24px marker grid inside an aluminium frame; the same frame surrounds the canvas and each dialog. Marker weights everywhere: bold type, 2px field and outline-button edges, a rounded marker underline under the page title, open tabs with a 4px marker underline. Edgeless raised cards. On the canvas: taped department frames, frameless modules in their department's pastel tint, bold round-capped marker lines. Dark is a slate chalkboard.  |
-| Triplicate      | `themes/triplicate.css`           | Archivo (width axis) / Geist Mono       | 2px                 | The carbon-copy business form. The page is ruled paper; the top bar is a printed header with a double rule. Navy printed structure, ballpoint blue for what people typed, condensed tracked labels, perforated card headers and dialog tops, rubber-stamp chips, numbered ledger rows, double-ruled notices. On the canvas: each department is a tinted carbon copy, modules share their department's paper, field names are in ballpoint blue, dashed carbon relationships with solid handoffs. Dark is carbon paper. |
 | Stockroom       | `themes/stockroom.css`            | Archivo (width axis) / Martian Mono     | 2px                 | Steel shelving and kraft boxes. A flat wall-colored page, a painted steel sidebar, a top bar on a steel rail, stencilled uppercase page titles, a heavy shelf rule under card headers, label-maker tape chips, steel table-head bands, steel-topped dialogs. On the canvas: steel uprights on the frame and on each department bay, kraft module boxes with a white paper end label and a steel shelf lip.                                                                                                     |
 
 The workspace stores the organization look; each account stores its color mode, motion, and keyboard shortcut preferences. Text size and page density stay device-local. Browser storage caches the look under `slateops-org-theme`, color mode under `slateops-theme`, and reduced motion under `slateops-motion`; `public/theme-init.js` applies them before paint, then the server preferences reconcile them through `lib/appearance-preferences.ts`.
 
 ### Named Rules
 
-**The Look-Only Rule.** A look changes color, type, materials, shapes, and motion. It never adds, removes, or reorders DOM, and it never changes a word. `frontend/tests/http/theme-parity.spec.ts` compares the element count and `textContent` across the four looks.
+**The Look-Only Rule.** A look changes color, type, materials, shapes, and motion. It never adds, removes, or reorders DOM, and it never changes a word. `frontend/tests/http/theme-parity.spec.ts` compares the element count and `textContent` across the three looks.
 
-Correct: `[data-theme="triplicate"] [data-slot="badge"] { border: 1px solid currentColor; }`
+Correct: `[data-theme="stockroom"] [data-slot="badge"] { border-radius: 1px; }`
 
-Wrong: `{theme === "triplicate" && <span>Stamped</span>}` (theme-only markup, and a new word).
+Wrong: `{theme === "stockroom" && <span>Labelled</span>}` (theme-only markup, and a new word).
 
 **The Skin Place Rule.** A look restyles only through tokens and the named hooks. A new skin place is a shared hook that every look can use, added to the component once. The hooks are:
 
@@ -327,9 +326,9 @@ Wrong: a look sets `--canvas-module-fill` in light only, and dark mode shows a w
 
 **The Add-Only Skin Rule.** The look stylesheets are unlayered CSS, so a skin rule beats every Tailwind utility, including a call site's own class. A property that an instance may override (card edge and lift, outline-button edge and ink, radius, text ink, fill) therefore comes from a token that the base class reads: `--card-edge`, `--card-lift`, `--button-edge`, `--button-ink`, `--data-ink`, `--radius`. An unlayered skin rule only adds what no instance sets: pseudo-elements, page and canvas patterns, border widths and styles, and type (width, weight, tracking, face).
 
-Correct: the Triplicate block sets `--button-edge: var(--action); --button-ink: var(--action);`, the outline variant reads them, and a skin rule adds only `border-width: 1.5px`. A call site's `border-danger-rule` still wins.
+Correct: the Stockroom block sets `--button-edge: var(--ink-muted); --button-ink: var(--ink);`, and the outline variant reads them. A call site's `border-danger-rule` still wins.
 
-Wrong: `[data-theme="triplicate"] [data-slot="button"][data-variant="outline"] { border-color: var(--action); color: var(--action); }` (every outline button turns blue, and no call site can change it back).
+Wrong: `[data-theme="stockroom"] [data-slot="button"][data-variant="outline"] { border-color: var(--action); color: var(--action); }` (every outline button turns blue, and no call site can change it back).
 
 **The Advanced Last Rule.** A panel shows the controls that its common task needs. Every other control goes in one closed **Advanced** block (`AdvancedSection`), the last block of the panel. Advanced remembers its state for each viewer, and when closed its header counts the controls whose value differs from the default ("Advanced · 2 set"). An error inside a closed Advanced block opens it for that render (`forceOpen`) without storing the choice, so the person sees the field that failed. Lifecycle actions (Close, Reopen, Delete, Delete forever) always live in Advanced. A control that applies only in one case appears only in that case.
 
@@ -387,7 +386,7 @@ Wrong: a private channel shows "You need access to #payroll" and a Request acces
 4. Cut every helper sentence that explains a control, repeats a fact, or restates a heading; move first-visit guidance to the empty state.
 5. Reuse the shared parts: `AdvancedSection`, `DisabledReason`, the segmented `ToggleGroup`, the Button pending label, Cancel-first dialog footers, `DialogCloseButton` for large dialogs only, and ink-tint row states (`bg-tint-hover`, `bg-tint-selected`).
 6. Apply the Still Page Rule on desktop and keep phones scrolling; give a phone a list-or-detail view with Back where a desktop shows panels side by side.
-7. Verify at 1440 and 390, light and dark, in all four looks; add one HTTP journey per criterion and a 390 sweep; measure again on the same data.
+7. Verify at 1440 and 390, light and dark, in all three looks; add one HTTP journey per criterion and a 390 sweep; measure again on the same data.
 
 Correct: History's kind filter becomes one select, Delete version moves into Advanced in danger ink with "Published versions are kept." as its disabled reason, and Restore shows "Draft restored · checkpoint saved".
 
@@ -416,35 +415,35 @@ The palette is a set of semantic roles, not a hue list. Each look supplies its o
 - **Surface family** (`--surface`, `--surface-raised`, `--surface-overlay`, `--surface-sunken`, `--surface-hover`): cards and inputs, popovers and menus, tab rails and secondary fills, and menu highlights.
 - **Dark elevation ladder** (every look): `--surface-sunken` < `--surface` < `--surface-raised` <= `--surface-overlay`, each step lighter. A sunken well (a field, a tab rail) is the darkest step, darker than the card and distinct from the ground, so it reads as a recess. `--surface-raised` fills popovers and menus; `--surface-overlay` is the top step for a surface that must stand above menus. Dialogs, sheets, and toasts take the card fill (`bg-card`), so a panel matches the page's cards rather than glowing above them. In light mode every one of these fills stays at or under `#f9fafb`, and depth comes from shadow. In Slate dark the secondary button fills with `--surface-hover`, a step up from the card, because the sunken fill is now darker than the ground. The contrast guard checks the ladder in every dark look (`tooling/check-theme-contrast.mjs`).
 - **No white in light mode** (Human Owner, 2026-11-13): no light fill is brighter than `#f9fafb`, in every look. Cards are off-white on a darker ground, popovers a step lighter than cards. A page fill (the ground, the Whiteboard board, the Stockroom wall) and the signal tints are never lighter than the card. The contrast guard (`tooling/check-theme-contrast.mjs`) enforces it.
-- **Hover and selected tints** (`--tint-hover`, `--tint-selected`): rows, list items, and quiet controls (ghost and outline buttons, toggles, icon buttons) hover with `--ink` at `--tint-hover` over whatever fill is under them (`bg-tint-hover`), and take `--tint-selected` when selected or open (`bg-tint-selected`). The shares are 10% and 18% in light (Triplicate 11% and 19%, Whiteboard 10% and 19%) and 9% and 14% in dark. A control with its own fill (an outline or secondary button, the sunken Search button, a highlighted day) takes `over-tint-hover`, which lays the tint over that fill, so it darkens a step and keeps its fill. A selected or open state uses a state variant (`aria-current`, `aria-pressed`, `aria-expanded`, `data-[state=selected]`), so it holds under the pointer. Menus highlight with `--accent`, and the sidebar with `--sidebar-accent`. In every mode each hover is at least 1.2:1 against the fill under it and each selected fill at least 1.4:1; `--ink-muted` keeps AA on them. In light mode a hover always darkens: no lighter "pearl" hover. Never hover with the sunken fill: it is a resting fill, and on the ground it is almost the same color.
+- **Hover and selected tints** (`--tint-hover`, `--tint-selected`): rows, list items, and quiet controls (ghost and outline buttons, toggles, icon buttons) hover with `--ink` at `--tint-hover` over whatever fill is under them (`bg-tint-hover`), and take `--tint-selected` when selected or open (`bg-tint-selected`). The shares are 10% and 18% in light (Whiteboard 10% and 19%) and 9% and 14% in dark. A control with its own fill (an outline or secondary button, the sunken Search button, a highlighted day) takes `over-tint-hover`, which lays the tint over that fill, so it darkens a step and keeps its fill. A selected or open state uses a state variant (`aria-current`, `aria-pressed`, `aria-expanded`, `data-[state=selected]`), so it holds under the pointer. Menus highlight with `--accent`, and the sidebar with `--sidebar-accent`. In every mode each hover is at least 1.2:1 against the fill under it and each selected fill at least 1.4:1; `--ink-muted` keeps AA on them. In light mode a hover always darkens: no lighter "pearl" hover. Never hover with the sunken fill: it is a resting fill, and on the ground it is almost the same color.
   Correct: `<li className="hover:bg-tint-hover">` (a clear step on the card, the ground, or a well).
   Wrong: `<li className="hover:bg-muted">` (the sunken fill: about 1.09:1 on the Slate light ground, so the hover is not seen).
 - **Ink** (`--ink`, `--ink-muted`): body text and secondary text. `--ink-muted` passes AA on ground, surface, and the sunken fill in every look.
-- **Data ink** (`--data-ink`): the text that people type into an input. It is `--ink` in every look except Triplicate, where it is ballpoint blue (the pen on a printed form). Input and Textarea read it. Table cells stay `--ink` on purpose, so stored data never looks like a link.
-- **Outline button material** (`--button-edge`, `--button-ink`): the outline button's border and text. Slate uses `--rule-strong` for the edge, as on the website, and the foreground for the ink; Whiteboard uses a marker grey edge; Triplicate uses `--action` for both; Stockroom uses a `--ink-muted` edge with `--ink` text.
+- **Data ink** (`--data-ink`): the text that people type into an input. It is `--ink` in every look. Input and Textarea read it. Table cells stay `--ink` on purpose, so stored data never looks like a link.
+- **Outline button material** (`--button-edge`, `--button-ink`): the outline button's border and text. Slate uses `--rule-strong` for the edge, as on the website, and the foreground for the ink; Whiteboard uses a marker grey edge; Stockroom uses a `--ink-muted` edge with `--ink` text.
 - **Rules** (`--rule`, `--rule-strong`): hairline borders and dividers. The Sandbox raises its borders to `--rule-strong` (`.sandbox-ui`).
 - **Control edge** (`--control-edge`): input and control borders, 3:1 against surface and ground.
 
 ### Canvas skin
 
-The canvas has its own layer so a look can restyle the Sandbox without new markup: `--canvas-background`, `--canvas-grid`, `--canvas-grid-major`; departments (`--canvas-dept-fill`, `--canvas-dept-frame`, `--canvas-dept-ink` for the count, `--canvas-dept-name` for the name: `--ink` in Slate, `--canvas-dept-ink` in the other looks); module cards (`--canvas-module-fill`, `--canvas-module-frame`, `--canvas-module-ink`); field rows (`--canvas-row-rule`, `--canvas-row-stripe`, `--canvas-field-ink` for field names, `--canvas-type-ink` for type labels); lines (`--canvas-edge`); and line labels (`--canvas-label-fill`, `--canvas-label-frame`, `--canvas-label-ink`). In Slate these are aliases of the neutrals. Whiteboard, Triplicate, and Stockroom give them their own materials. `--canvas-field-ink` is `--canvas-module-ink` in every look except Triplicate, where field names are ballpoint blue.
+The canvas has its own layer so a look can restyle the Sandbox without new markup: `--canvas-background`, `--canvas-grid`, `--canvas-grid-major`; departments (`--canvas-dept-fill`, `--canvas-dept-frame`, `--canvas-dept-ink` for the count, `--canvas-dept-name` for the name: `--ink` in Slate, `--canvas-dept-ink` in the other looks); module cards (`--canvas-module-fill`, `--canvas-module-frame`, `--canvas-module-ink`); field rows (`--canvas-row-rule`, `--canvas-row-stripe`, `--canvas-field-ink` for field names, `--canvas-type-ink` for type labels); lines (`--canvas-edge`); and line labels (`--canvas-label-fill`, `--canvas-label-frame`, `--canvas-label-ink`). In Slate these are aliases of the neutrals. Whiteboard and Stockroom give them their own materials. `--canvas-field-ink` is `--canvas-module-ink` in every look.
 
 ### Department identity
 
 Four identity colors per look (`--dept-1` to `--dept-4`), cycled in department order. Each department also has four fills:
 
-| Token             | Fills                 | Slate                  | Whiteboard            | Triplicate          | Stockroom                            |
-| ----------------- | --------------------- | ---------------------- | --------------------- | ------------------- | ------------------------------------ |
-| `--dept-n`        | identity mark         | identity hue           | pastel marker hue     | identity hue        | identity hue                         |
-| `--dept-n-band`   | department head       | `--canvas-dept-fill`   | the pastel `--dept-n` | paper tint          | one steel band for all               |
-| `--dept-n-card`   | module header         | `--canvas-module-fill` | light pastel tint     | the same paper tint | paper end label (white in light)     |
-| `--dept-n-sheet`  | department frame body | `--canvas-dept-fill`   | `--canvas-dept-fill`  | paper tint          | `--canvas-dept-fill`                 |
-| `--dept-n-module` | module body           | `--canvas-module-fill` | `--dept-n-card`       | `--dept-n-sheet`    | kraft (`--canvas-module-fill`)       |
-| `--dept-n-stripe` | alternate field rows  | `--canvas-row-stripe`  | `--dept-n-card`       | `--dept-n-sheet`    | darker kraft (`--canvas-row-stripe`) |
+| Token             | Fills                 | Slate                  | Whiteboard            | Stockroom                            |
+| ----------------- | --------------------- | ---------------------- | --------------------- | ------------------------------------ |
+| `--dept-n`        | identity mark         | identity hue           | pastel marker hue     | identity hue                         |
+| `--dept-n-band`   | department head       | `--canvas-dept-fill`   | the pastel `--dept-n` | one steel band for all               |
+| `--dept-n-card`   | module header         | `--canvas-module-fill` | light pastel tint     | paper end label (white in light)     |
+| `--dept-n-sheet`  | department frame body | `--canvas-dept-fill`   | `--canvas-dept-fill`  | `--canvas-dept-fill`                 |
+| `--dept-n-module` | module body           | `--canvas-module-fill` | `--dept-n-card`       | kraft (`--canvas-module-fill`)       |
+| `--dept-n-stripe` | alternate field rows  | `--canvas-row-stripe`  | `--dept-n-card`       | darker kraft (`--canvas-row-stripe`) |
 
-Slate and Stockroom stripe alternate field rows; Whiteboard and Triplicate set the stripe equal to the module body, so their rows are divided by `--canvas-row-rule` only.
+Slate and Stockroom stripe alternate field rows; Whiteboard sets the stripe equal to the module body, so its rows are divided by `--canvas-row-rule` only.
 
-**The Same Department Rule.** Department color is meaning: it tells an owner which department a table belongs to. Every look keeps Slate's hue order (1 violet, 2 teal, 3 amber, 4 rose) and changes only lightness and strength for its material: marker pastels in Whiteboard, paper tints in Triplicate, muted paint on steel in Stockroom.
+**The Same Department Rule.** Department color is meaning: it tells an owner which department a table belongs to. Every look keeps Slate's hue order (1 violet, 2 teal, 3 amber, 4 rose) and changes only lightness and strength for its material: marker pastels in Whiteboard, muted paint on steel in Stockroom.
 
 Correct: Whiteboard's `--dept-2` is a teal marker pastel (`#8fcfc6`), so Commerce stays teal-family in every look.
 
@@ -456,13 +455,15 @@ Correct: `<DepartmentName id={channel.departmentId} />` renders the mark, then "
 
 Wrong: a category row with only a colored left edge, or a second, larger mark drawn for the same department.
 
-**Announcement lead tint.** On a department board's announcement wall, the lead signed notice mixes the department color into the card surface (`color-mix(in oklab, var(--dept-n) 20%, var(--surface))`), and its author initials circle uses `40%`, keeping at least 4.5:1 text contrast in light and dark across every look. Company and project boards use a neutral tint (`color-mix(in oklab, var(--ink) 6%, var(--surface))`).
+**Announcement lead tint.** On a department board's announcement wall, the lead signed notice mixes the department color into the card surface (`color-mix(in oklab, var(--dept-n) 20%, var(--surface))`). The author's 40px circle uses the person's own account color and initials (`PersonAvatar`), like every other page. Company and project boards use a neutral tint (`color-mix(in oklab, var(--ink) 6%, var(--surface))`).
+
+**People are circles, objects are squares.** `PersonAvatar` is the only component that draws a person. It uses a circle at 24, 32, 40, or 64px (the Profile page keeps 88px on desktop), first-and-last-word initials at 40% weight 600 (11px at 24px), a deterministic color (`--person-1` to `--person-8`) derived from the account ID, or a neutral `?` circle when the ID or name is missing. No silhouettes show. Photos size 40 and up request the 256px thumbnail. Status dots are 8, 8, 10, and 16px with a 2px ring in the surface color (green Online, amber Away, gray Offline). Stacks show up to 4 faces plus `+N`, overlapping 3, 5, and 6px at 24, 32, and 40px; interactive stacks overlap only from 1280px and remain 44px targets below. Organizations and groups are rounded squares (`22%` radius).
 
 **Announcement post actions.** Every post on the wall (lead notice, closed or open recent post, and collapsed or expanded headline row) shows one `More post actions` (`...`) button, sibling to a headline's toggle. No separate `Edit` button renders. Actions appear in order when allowed: `Edit`, `Pin to top` or `Unpin`, `Copy link`, `Edit history`, a separator, then `Unpublish`, `Archive` or `Restore`, and `Delete draft`.
 
 ### Look-private tokens
 
-A look may define private material tokens for its own skin rules: `--wb-*` (Whiteboard frame, tape, board, grid), `--tp-*` (Triplicate paper rule and perforation), and `--sr-*` (Stockroom steel, tape, and wall). They follow The Full Dark Rule. Components never read them; a component reads only contract tokens.
+A look may define private material tokens for its own skin rules: `--wb-*` (Whiteboard frame, tape, board, grid) and `--sr-*` (Stockroom steel, tape, and wall). They follow The Full Dark Rule. Components never read them; a component reads only contract tokens.
 
 ### Aliases
 
@@ -476,11 +477,11 @@ Correct: a "Published" chip uses `Badge variant="success"` (`--flow-tint` and `-
 
 Wrong: a primary button filled with `--flow` because the look "feels green", or a success chip in `--action-tint`.
 
-**The Thirty Degree Rule.** In every look and mode, the warn hue is at least 30° from the danger hue, and `--action` has at least 1.5:1 contrast against `--ink`. The first keeps amber from reading as red; the second keeps links and buttons distinct from body text (Triplicate's carbon blue exists for this reason). `frontend/tooling/check-theme-contrast.mjs` enforces both.
+**The Thirty Degree Rule.** In every look and mode, the warn hue is at least 30° from the danger hue, and `--action` has at least 1.5:1 contrast against `--ink`. The first keeps amber from reading as red; the second keeps links and buttons distinct from body text. `frontend/tooling/check-theme-contrast.mjs` enforces both.
 
-Correct: Triplicate sets `--action` to a carbon blue that is separate from its navy `--ink`.
+Correct: each look sets `--action` to a blue that is separate from its `--ink`.
 
-Wrong: Triplicate sets `--action` to its navy form ink, so a link looks like body text.
+Wrong: a look sets `--action` to its body `--ink`, so a link looks like body text.
 
 **The Name Beside Color Rule.** A department identity color never carries meaning alone. It is always shown beside the department name, as a mark, a band, or a card header.
 
@@ -498,7 +499,7 @@ Wrong: a legend that says "purple = Commerce" and cards with only a purple edge.
 
 Wrong: a month view with colored chips, no calendar list, and accessible names without the calendar, so a viewer learns the colors from a legend.
 
-**The AA Everywhere Rule.** Every text pair is at least 4.5:1, and focus rings and control borders are at least 3:1, in all eight look modes. The guard also checks `--data-ink` on card and background, `--button-ink` on card, and the canvas pairs: module ink, type ink, field ink, and line label ink on their fills; department ink on each `--dept-n-band`; module ink on each `--dept-n-card`; and field ink and type ink on each `--dept-n-module` and `--dept-n-stripe`.
+**The AA Everywhere Rule.** Every text pair is at least 4.5:1, and focus rings and control borders are at least 3:1, in all six look modes. The guard also checks `--data-ink` on card and background, `--button-ink` on card, and the canvas pairs: module ink, type ink, field ink, and line label ink on their fills; department ink on each `--dept-n-band`; module ink on each `--dept-n-card`; and field ink and type ink on each `--dept-n-module` and `--dept-n-stripe`.
 
 Correct: adding a canvas text token also adds its pair to `PAIRS` in `check-theme-contrast.mjs`.
 
@@ -506,8 +507,8 @@ Wrong: a new chip tint that is checked only in Slate light.
 
 ## Typography
 
-**UI Font:** `--font-ui`, which each look sets. Slate uses Geist; Whiteboard uses Atkinson Hyperlegible Next; Triplicate and Stockroom use Archivo with its width axis.
-**Code Font:** `--font-code`. Geist Mono in Slate, Whiteboard, and Triplicate; Martian Mono in Stockroom.
+**UI Font:** `--font-ui`, which each look sets. Slate uses Geist; Whiteboard uses Atkinson Hyperlegible Next; Stockroom uses Archivo with its width axis.
+**Code Font:** `--font-code`. Geist Mono in Slate and Whiteboard; Martian Mono in Stockroom.
 **Display Font:** `--font-display`, which each look sets. Slate uses Schibsted Grotesk (700 and 800) for page titles, other `h1` headings, and canvas department names, the same face the website and the film use for headings. The other looks set it to their UI font.
 **Stencil Font:** `--font-stencil`, Big Shoulders Stencil. Only Stockroom page titles use it.
 
@@ -526,7 +527,6 @@ Wrong: a new chip tint that is checked only in Slate light.
 ### Skin places for type
 
 - Whiteboard: page titles at weight 700 with -0.01em tracking; card, section, and empty-state titles, buttons, chips, field labels, table heads, and the open tab at weight 700.
-- Triplicate: page titles at 88% width, weight 800, -0.01em tracking; card, section, and empty-state titles at 90% width, weight 700; field labels and table heads at 12px, 78% width, weight 700, 0.06em tracking, in `--ink-muted`; chips at 80% width, weight 800, 0.05em tracking; buttons at weight 650 with 0.01em tracking; ledger line numbers at 12px, 75% width, weight 700.
 - Stockroom: page titles in the stencil face, uppercase, weight 800, 0.03em tracking; card, section, and empty-state titles at 85% width, weight 800; field labels and table heads at 75% width, weight 800, 0.05em tracking; buttons at 88% width, weight 700; chips in the code face at 75% width, weight 600, 0.04em tracking.
 
 ### Named Rules
@@ -563,7 +563,7 @@ Targets stay reachable: below 1280px, sidebar and drawer rows are at least 44px 
 
 ## Elevation & Depth
 
-The system is a hybrid: tonal layering first, and a lift that each look sets. Every lift is three layers: an inset top catch-light (`inset 0 1px 0 var(--edge-highlight)`), a tight contact shadow, and a soft ambient shadow. Five tokens carry depth: `--lift` (resting), `--lift-raised` (popovers and raised cards), `--lift-overlay` (dialogs, sheets, toasts), `--lift-filter` (the SVG `drop-shadow` form of the raised lift, for canvas nodes), and `--card-lift` (a card's own material). `--edge-highlight` is each look's catch-light: transparent in light for Slate and Triplicate (matte), a faint white elsewhere, and 4% to 6% white in dark. Dark modes deepen the same shadows with black instead of tinted ink. Tailwind maps `shadow-xs` and `shadow-sm` to `--lift`, `shadow-md` to `--lift-raised`, and `shadow-lg` up to `--lift-overlay`.
+The system is a hybrid: tonal layering first, and a lift that each look sets. Every lift is three layers: an inset top catch-light (`inset 0 1px 0 var(--edge-highlight)`), a tight contact shadow, and a soft ambient shadow. Five tokens carry depth: `--lift` (resting), `--lift-raised` (popovers and raised cards), `--lift-overlay` (dialogs, sheets, toasts), `--lift-filter` (the SVG `drop-shadow` form of the raised lift, for canvas nodes), and `--card-lift` (a card's own material). `--edge-highlight` is each look's catch-light: transparent in light for Slate (matte), a faint white elsewhere, and 4% to 6% white in dark. Dark modes deepen the same shadows with black instead of tinted ink. Tailwind maps `shadow-xs` and `shadow-sm` to `--lift`, `shadow-md` to `--lift-raised`, and `shadow-lg` up to `--lift-overlay`.
 
 The veil behind a dialog or sheet is `--scrim` (`bg-scrim`): 20% black in every look and mode, so opening one always darkens the page and never brightens it.
 
@@ -571,10 +571,9 @@ The veil behind a dialog or sheet is `--scrim` (`bg-scrim`): 20% black in every 
 
 - **Slate:** a soft ambient lift. Cards are flat in light (`--card-lift` is none) and take the top catch-light in dark, with a `--rule` edge. Popovers take `--lift-raised`; dialogs and sheets take `--lift-overlay`. Every Tailwind shadow step maps to a lift token in `globals.css`, so no component draws a shadow that its look did not set.
 - **Whiteboard:** a 1px zero-blur ledge under a soft 6px shadow, like a board sitting on its tray. Cards have no edge (`--card-edge: transparent`) and use the raised lift. Dialogs and sheets take a 3px aluminium frame, a 1px inner highlight, and the raised lift. Canvas modules rest on the board with `--lift-filter`.
-- **Triplicate:** a thin paper shadow. Cards take a `--rule-strong` edge and the resting lift, like a form on a desk. Canvas departments rest with `--lift-filter`, like copies on the desk.
 - **Stockroom:** a 2px zero-blur shelf edge under a soft shadow. Cards take a `--rule-strong` edge and the resting lift. Dialogs and sheets take a 5px inset steel band on top and the raised lift. Canvas modules sit on a 2px solid steel shelf lip (`drop-shadow(0 2px 0 var(--sr-steel))`).
 
-Rules drawn with `box-shadow` are rules, not lifts: Whiteboard's inset frame on the page and canvas; Triplicate's double rule under the top bar; Stockroom's steel rail under the top bar, steel edge on the sidebar, and 3px top band on notices. Exact shadow values live in each look's stylesheet and in `.impeccable/design.json`.
+Rules drawn with `box-shadow` are rules, not lifts: Whiteboard's inset frame on the page and canvas; Stockroom's steel rail under the top bar, steel edge on the sidebar, and 3px top band on notices. Exact shadow values live in each look's stylesheet and in `.impeccable/design.json`.
 
 ### Named Rules
 
@@ -590,7 +589,7 @@ Correct: `--lift: 0 2px 0 rgb(28 30 33 / 0.14);` (Stockroom).
 
 Wrong: `--lift: 4px 4px 0 var(--ink);`
 
-**The Selection Lifts Rule.** On the canvas, state lift belongs to selection: the selected department or module takes `--lift-filter` and a heavier stroke. A look may give a node kind a resting material lift (Whiteboard modules, Triplicate departments, Stockroom's shelf lip), and it is the same on every node of that kind. Hovering a module or a line traces its connections: the rest dims to 35% opacity in 150ms, the traced lines turn `--action` at 2px (3.4px in Whiteboard), and nothing moves. A pinned cell ("Show on canvas") traces the same way whenever nothing is hovered. Clear, or a click on empty canvas, removes the trace.
+**The Selection Lifts Rule.** On the canvas, state lift belongs to selection: the selected department or module takes `--lift-filter` and a heavier stroke. A look may give a node kind a resting material lift (Whiteboard modules, Stockroom's shelf lip), and it is the same on every node of that kind. Hovering a module or a line traces its connections: the rest dims to 35% opacity in 150ms, the traced lines turn `--action` at 2px (3.4px in Whiteboard), and nothing moves. A pinned cell ("Show on canvas") traces the same way whenever nothing is hovered. Clear, or a click on empty canvas, removes the trace.
 
 Correct: `.sandbox-ui :is([data-sandbox-node], [data-sandbox-edge])[data-trace="dim"] { opacity: 0.35; }`
 
@@ -598,30 +597,28 @@ Wrong: hover scales the table up or slides the connected tables toward it.
 
 ## Shapes
 
-Corners come from `--radius` and two steps above it, set per look: `--radius` (controls), `--radius-container` (cards, menus, popovers), `--radius-overlay` (dialogs, sheets, toasts), and `--radius-min` (the floor for a tight child). Slate is 8, 12, 16 and 4px; Whiteboard 6, 8, 12 and 4px; Triplicate 2, 2, 0 and 0px; Stockroom 2, 2, 2 and 1px. The utilities are `rounded-container`, `rounded-overlay`, and `rounded-concentric`.
+Corners come from `--radius` and two steps above it, set per look: `--radius` (controls), `--radius-container` (cards, menus, popovers), `--radius-overlay` (dialogs, sheets, toasts), and `--radius-min` (the floor for a tight child). Slate is 8, 12, 16 and 4px; Whiteboard 6, 8, 12 and 4px; Stockroom 2, 2, 2 and 1px. The utilities are `rounded-container`, `rounded-overlay`, and `rounded-concentric`.
 
-**Concentric corners.** A child inside a padded parent takes the parent's radius minus the gap between them, never under `--radius-min`: `border-radius: max(var(--radius-min), calc(var(--r-parent) - var(--r-inset)))`. Set `--r-parent` and `--r-inset` on the child or an ancestor (`rounded-concentric [--r-parent:var(--radius-container)] [--r-inset:4px]`). Menu items inside a menu, tab pills inside the rail, the Sandbox element bar's buttons, and nested cards use it. Inputs and buttons inside a card stay at `--radius`; they are never squared off. Because the radius classes share one merge group, a call site's own `rounded-*` replaces the base class. Tailwind derives the steps: large is `--radius`, medium is 2px less, small is 4px less (and resolves to square in the 2px looks); extra large is 1.5x and 2xl is 2x `--radius`. Buttons, inputs, cards, tab rails, and notices use large; chips use medium; the active tab uses small. Skin rules set a few corners directly: Whiteboard gives tabs a 6px top-only corner; Triplicate squares chips, tabs, notices, dialogs, sheets, and menus; Stockroom sets 1px on chips and 2px on the tab rail and notices.
+**Concentric corners.** A child inside a padded parent takes the parent's radius minus the gap between them, never under `--radius-min`: `border-radius: max(var(--radius-min), calc(var(--r-parent) - var(--r-inset)))`. Set `--r-parent` and `--r-inset` on the child or an ancestor (`rounded-concentric [--r-parent:var(--radius-container)] [--r-inset:4px]`). Menu items inside a menu, tab pills inside the rail, the Sandbox element bar's buttons, and nested cards use it. Inputs and buttons inside a card stay at `--radius`; they are never squared off. Because the radius classes share one merge group, a call site's own `rounded-*` replaces the base class. Tailwind derives the steps: large is `--radius`, medium is 2px less, small is 4px less (and resolves to square in the 2px looks); extra large is 1.5x and 2xl is 2x `--radius`. Buttons, inputs, cards, tab rails, and notices use large; chips use medium; the active tab uses small. Skin rules set a few corners directly: Whiteboard gives tabs a 6px top-only corner; Stockroom sets 1px on chips and 2px on the tab rail and notices.
 
 Borders start as hairlines (1px). A look may thicken or restyle a border for its material:
 
 - **Whiteboard (marker):** 2px on inputs, selects, text areas, outline buttons, and notices; a 2px tape rule under table heads; a 3px aluminium frame on dialogs and sheets; a 1px frame rule under the top bar.
-- **Triplicate (printed form):** 1.5px on outline buttons and chips (with a second inner stamp line); a 1.5px ink rule under table heads; a 3px double border on notices; a dashed perforation under card headers and a 2px dashed ink top on dialogs and sheets; a 1px ink rule on the sidebar and menus.
 - **Stockroom (steel):** a 3px `--sr-steel` shelf beam under card headers; a 2px steel rule under the steel table-head band; 1px row rules.
 
-Canvas corners derive from `--radius` in CSS (`rx` on the `data-sandbox-*` hooks): departments 1.75x (14px in Slate), modules 1.25x (10px), line labels 0.75x (6px). Triplicate squares department and module bodies, headers, and the department edge (`rx: 0`); Stockroom sets 2px. The Sandbox uses the stronger rule. On the canvas, a look may thicken strokes for its material:
+Canvas corners derive from `--radius` in CSS (`rx` on the `data-sandbox-*` hooks): departments 1.75x (14px in Slate), modules 1.25x (10px), line labels 0.75x (6px). Stockroom sets 2px. The Sandbox uses the stronger rule. On the canvas, a look may thicken strokes for its material:
 
 | Look       | Department frame (idle / selected) | Lines                                           | Relationship     | Handoff                 |
 | ---------- | ---------------------------------- | ----------------------------------------------- | ---------------- | ----------------------- |
 | Slate      | 1px / 2px                          | 1.6px, arrowheads, drift when traced            | dashed (5 4), `--action` | solid, `--canvas-edge` |
 | Whiteboard | 2.5px tape / 3.5px (any node)      | 2.6px, round caps, 3.4px when traced, drift off | dashed (10 6)            | solid                  |
-| Triplicate | 1px dotted (1 3) / 2px solid       | 1.5px, drift when traced                        | dashed (6 4), butt caps  | solid, butt caps       |
 | Stockroom  | 6px steel uprights / 7px           | 1.6px, drift off                                | dashed (8 5)             | solid                  |
 
-State strokes (selected, moving, drop target, pressed) stay heavier than idle strokes in every look. Whiteboard modules have no frame (`--canvas-module-frame: transparent`); Triplicate modules take a navy frame; Stockroom modules take a kraft edge.
+State strokes (selected, moving, drop target, pressed) stay heavier than idle strokes in every look. Whiteboard modules have no frame (`--canvas-module-frame: transparent`); Stockroom modules take a kraft edge.
 
-The canvas frame (`data-skin="canvas-frame"`) draws its look on a pointer-transparent layer above the canvas: a 4px aluminium frame with a 1px highlight (Whiteboard), a 1px ink form rule (Triplicate), or 6px steel uprights on both sides (Stockroom). Slate has no frame.
+The canvas frame (`data-skin="canvas-frame"`) draws its look on a pointer-transparent layer above the canvas: a 4px aluminium frame with a 1px highlight (Whiteboard) or 6px steel uprights on both sides (Stockroom). Slate has no frame.
 
-The page ground (`data-skin="page"`) carries a look's surface: a soft grey board (never brighter than the cards) with a 24px marker grid of 1px lines inside the same aluminium frame (Whiteboard), ruled form paper with a 1px rule every 28px (Triplicate), or a flat wall color (Stockroom). Slate keeps the plain ground.
+The page ground (`data-skin="page"`) carries a look's surface: a soft grey board (never brighter than the cards) with a 24px marker grid of 1px lines inside the same aluminium frame (Whiteboard) or a flat wall color (Stockroom). Slate keeps the plain ground.
 
 ### Named Rules
 
@@ -629,13 +626,13 @@ The page ground (`data-skin="page"`) carries a look's surface: a soft grey board
 
 Correct: `[data-theme="stockroom"] .sandbox-ui [data-sandbox-line][data-sandbox-edge-kind="relationship"] { stroke-dasharray: 8 5; }` beside a solid handoff rule.
 
-Wrong: Triplicate draws handoffs dashed and relationships dotted (both kinds are dashed, so a dash no longer means link).
+Wrong: a look draws handoffs dashed and relationships dotted (both kinds are dashed, so a dash no longer means link).
 
 Wrong: `[data-theme="whiteboard"] .sandbox-ui [data-sandbox-line] { stroke-dasharray: none; }` (every relationship turns solid, and the Key no longer matches the canvas).
 
-**The Hairline Pattern Rule.** A look may draw a flat hairline pattern with CSS gradients on the page ground and the canvas, when the pattern comes from the look's own material (a whiteboard's marker grid, a form's ruled paper). Lines are 1px, in a quiet tint of the ground, on a regular step. Photo textures, handwriting fonts, glossy gradients, and glass stay out of every look.
+**The Hairline Pattern Rule.** A look may draw a flat hairline pattern with CSS gradients on the page ground and the canvas, when the pattern comes from the look's own material (a whiteboard's marker grid). Lines are 1px, in a quiet tint of the ground, on a regular step. Photo textures, handwriting fonts, glossy gradients, and glass stay out of every look.
 
-Correct: `[data-theme="triplicate"] [data-skin="page"] { background-image: repeating-linear-gradient(to bottom, transparent 0 27px, var(--tp-paper-rule) 27px 28px); }`
+Correct: `[data-theme="whiteboard"] [data-skin="page"] { background-image: linear-gradient(to right, var(--wb-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--wb-grid) 1px, transparent 1px); background-size: 24px 24px; }`
 
 Wrong: `[data-theme="whiteboard"] [data-skin="page"] { background: url(board-photo.jpg), linear-gradient(135deg, #fff, #dfe6ec); }` (a photo texture and a glossy sheen), or `backdrop-filter: blur(12px)` on a dialog.
 
@@ -651,7 +648,6 @@ Motion answers what a person did; it never decorates and never makes them wait. 
 | ---------- | ------------------ | ----------------------------------------------------- |
 | Slate      | 140 / 220 / 360ms  | none                                                  |
 | Whiteboard | 110 / 180 / 320ms  | the page-title marker underline draws from the left   |
-| Triplicate | 120 / 200 / 340ms  | the page-title rule is written in one even stroke     |
 | Stockroom  | 160 / 260 / 420ms  | the stencilled page title is sprayed on from the left |
 
 ### Navigation
@@ -708,7 +704,7 @@ Quiet and direct. A button is text first, with a 16px icon when it helps.
 - **Height:** 44px below 1280px and 32px from 1280px, on every page and at every page density. Buttons, icon buttons, inputs, and selects share it: `--control-height` in `globals.css` owns the two values and the `ui/` parts read it, so a screen sets no height, and the lint rule `slateops/control-height` refuses one. A button that is a list row is sized by its content (`h-auto`). A button inside a line, a grid row, or a card can be smaller, with the reason beside its `eslint-disable` comment.
 - **Hover / Focus:** the primary and destructive fills drop to 90% opacity; secondary, outline and ghost take the hover tint (`--tint-hover`) over their own fill. Focus is a 2px `--focus` outline with a 2px offset in every look. In the Sandbox, a press adds a 10% action wash and a 1px inner outline, and color changes take 120ms.
 - **Secondary / Outline / Ghost / Destructive:** secondary on the sunken fill (the hover surface in dark, where sunken is darker than the ground); outline on the card surface with a `--button-edge` border and `--button-ink` text; ghost with no fill; destructive on `--danger`. Disabled is 50% opacity with no pointer events.
-- **Looks:** Whiteboard sets every button at weight 700 and the outline edge at 2px. Triplicate sets weight 650 with 0.01em tracking and draws the outline button as a 1.5px pen rule in `--action`. Stockroom condenses buttons to 88% width at weight 700, with a `--ink-muted` outline edge.
+- **Looks:** Whiteboard sets every button at weight 700 and the outline edge at 2px. Stockroom condenses buttons to 88% width at weight 700, with a `--ink-muted` outline edge.
 
 **The Primary Button Rules** (Human Owner, 2026-11-14). Every primary and destructive button:
 
@@ -739,7 +735,6 @@ Wrong: title "Are you sure?", body "This cannot be undone.", buttons "DELETE", "
 
 - **Style:** 12px weight 500, 2px by 8px, medium radius. Variants: default (hover fill), secondary, success (flow), warning (warn), destructive (danger), and outline (rule border, muted ink).
 - **Whiteboard:** bold marker lettering (700) with a 4px corner.
-- **Triplicate:** a rubber stamp. The fill is transparent, with a square 1.5px `currentColor` frame and a second inner line (a double frame), 80% width, weight 800, 0.05em tracking. Status stamps (success, warning, destructive) sit askew at -2deg.
 - **Stockroom:** label-maker tape. The code face at 75% width, weight 600, 0.04em tracking, a 1px corner, no border, and a 1px inner shade on the bottom edge. Default, secondary, and outline chips are dark tape (`--sr-tape` with `--sr-tape-ink`); the signal variants keep their tint, so the signal still reads.
 
 ### Cards / Containers
@@ -747,16 +742,16 @@ Wrong: title "Are you sure?", body "This cannot be undone.", buttons "DELETE", "
 - **Corner Style:** large radius.
 - **Background:** `--surface` with `--ink`.
 - **Shadow Strategy:** `--card-lift`, per The Card Material Rule.
-- **Border:** `--card-edge` (unset in Slate, which falls back to `--border` where Card reads it, none in Whiteboard, strong rule in Triplicate and Stockroom). Card header (`data-slot="card-header"`) and footer divide with `--border`.
-- **Card header by look:** Triplicate perforates it (a dashed `--tp-perforation` rule); Stockroom sets it on a 3px `--sr-steel` shelf beam (steel, not ink, so it never outshines the titles in dark). Slate and Whiteboard keep the hairline.
+- **Border:** `--card-edge` (unset in Slate, which falls back to `--border` where Card reads it, none in Whiteboard, strong rule in Stockroom). Card header (`data-slot="card-header"`) and footer divide with `--border`.
+- **Card header by look:** Stockroom sets it on a 3px `--sr-steel` shelf beam (steel, not ink, so it never outshines the titles in dark). Slate and Whiteboard keep the hairline.
 - **Internal Padding:** 20px.
 
 ### Inputs / Fields
 
-- **Style:** `--surface` fill, `--control-edge` border, large radius, the same height as a button (Buttons, Height), 12px sides, 14px text. Typed text is `--data-ink` (ballpoint blue in Triplicate, ink elsewhere). The caret is `--action`; placeholders are muted ink at 80%.
+- **Style:** `--surface` fill, `--control-edge` border, large radius, the same height as a button (Buttons, Height), 12px sides, 14px text. Typed text is `--data-ink` (ink in every look). The caret is `--action`; placeholders are muted ink at 80%.
 - **Focus:** the border turns `--action` and a 2px `--focus` outline sits 1px outside, for keyboard focus only. After a pointer press a field shows no focus mark; Tab shows it again (`lib/focus-source.ts`; owner, 2026-11-13). Forced colors keep the system outline.
 - **Labels:** FieldLabel is 14px weight 500 (`data-slot="field-label"`); each look restyles it per the type skin places.
-- **Looks:** Whiteboard draws inputs, selects, and text areas with a 2px marker edge. Triplicate keeps a 1px form box on `--surface`.
+- **Looks:** Whiteboard draws inputs, selects, and text areas with a 2px marker edge.
 - **Access and Sandbox:** inside `slim-ui`, fields follow the slim controls below.
 
 ### Slim controls
@@ -765,7 +760,7 @@ Access tested a slimmer, quieter control set before any other page (owner, 2026-
 
 - **Sizes, every look, from 1280px:** fields, selects, search, and input groups are 32px tall with 10px sides; buttons are 32px with 12px sides, icon buttons 32×32; tabs, segmented items, and every other pill option 28px; checkboxes 14px; switches 28×16; field labels 12px weight 500. Text stays 14px. The primary button differs by its fill, not its height. Below 1280px nothing changes and the 44px floor holds.
 - **Slate skin (no `data-theme`):** a field is a sunken well (`--surface-sunken`) with clear sides and top and a 1px bottom rule, small top corners and a square bottom. The rule is the field's 3:1 edge: `--control-edge` in dark, `--ink-muted` in light (where `--control-edge` reaches only 2.98:1 against the well). Hover shows the full edge and keeps the rule. Keyboard focus draws a 2px `--action` rule (the rule plus an inset line) and the standard focus outline; after a pointer press the field keeps its resting look. An error draws the rule in `--danger`, with the message under the field. Disabled fields drop the fill and dash the rule. Read-only values are plain text, never a disabled field. Outline buttons become quiet buttons: no border, the sunken fill, the hover fill on hover.
-- **Other looks:** Whiteboard, Triplicate, and Stockroom keep their own field and button skins at the slim sizes.
+- **Other looks:** Whiteboard and Stockroom keep their own field and button skins at the slim sizes.
 - **On a sunken panel:** a field inside an inline panel on the sunken fill (for example Add to group) takes the surface as its well (`--slim-well: var(--surface)`, set by a data attribute on the panel), so the well still steps away from its ground. The bottom rule stays the 3:1 edge.
 - **Advanced in a sheet:** the closed Advanced header names what is inside instead of a set count when the block holds actions, not settings: "Advanced · Disable, Delete", "Advanced · Delete group".
 - **Layout:** in a sheet, Details uses label-left rows: a 128px muted label column and the field on the right, about 40px per row, so the tab reads as facts until someone edits it. Dialogs and toolbars keep the label above, except the dialogs whose sections say label-left (the Access policy dialog from 768px; Review & Publish and Add from a template from 640px). Phones stack the label above the field. Every label is a real `<label for>`.
@@ -792,12 +787,11 @@ The open-tab mark is one element, `data-slot="tabs-indicator"` (Base UI's tab in
 
 - **Slate:** a sunken rail (`--surface-sunken`, 4px pad, inset `--rule` hairline); the indicator is the lifted `--surface-raised` pill with an inset `--rule` hairline, and the open tab takes `--action-text`.
 - **Whiteboard:** no rail (transparent, no pad, 4px gaps). Tabs have a 6px top-only corner; the indicator is a 4px inset `--action` marker stroke, and the open tab is weight 700.
-- **Triplicate:** form sections. The list has no fill and a 1px `--ink` rule under it; tabs are square; the indicator is a 3px `--ink` rule, and the open tab is weight 700.
 - **Stockroom:** a steel rail (`--sr-steel-lite`, 2px corner, 2px `--sr-steel` inset at the bottom). The indicator is a surface tab with a 3px `--action` edge on a 1px steel lip, and the open tab is weight 700.
 
 ### Notices (Alert)
 
-A tinted band per signal: warning, destructive, and success use the signal's `-tint` fill and `-rule` border with `--ink` text; default uses the card surface. 16px padding, 14px text, `role="status"` for ordinary notices and `role="alert"` for failures. Whiteboard draws a 2px border with a 6px corner. Triplicate draws a square 3px double border, like a stamped box. Stockroom keeps a 1px border with a 2px corner and adds a 3px inset band in the text color along the top.
+A tinted band per signal: warning, destructive, and success use the signal's `-tint` fill and `-rule` border with `--ink` text; default uses the card surface. 16px padding, 14px text, `role="status"` for ordinary notices and `role="alert"` for failures. Whiteboard draws a 2px border with a 6px corner. Stockroom keeps a 1px border with a 2px corner and adds a 3px inset band in the text color along the top.
 
 **A failed read** has one owner, `ReadError` (`components/ui/read-error.tsx`): the destructive notice, a message that names what did not load, one "Try again" button, and the error code under the message. Its `reference` is required: pass `apiErrorReference(error)`, which gives none for a refusal (403) or a conflict (409, 412). The button that reads again always says "Try again", also where the space is too small for the notice; there its accessible name adds the object ("Try again: Inventory"). A button that repeats an action keeps its verb and object ("Retry message", "Retry cleanup").
 
@@ -831,9 +825,9 @@ Show safe, actionable error text based on known status and error codes. Network 
 
 ### Tables
 
-Hairline rows with 14px cells. Cells stay `--ink` in every look, so stored data never reads as a link. Whiteboard puts a 2px `--wb-tape` rule under bold heads. Triplicate makes a ruled ledger: a 1.5px `--ink` rule under the heads and a line number on each record row: a CSS counter in a `::before` with empty alternative text (`content: counter(tp-line) / ""`), placed in the first cell's left padding, with the same padding on the first head cell. Rows with a spanning cell (empty states, expanded details) and rows led by a checkbox get no number. Stockroom sets the heads on a steel band (`--sr-steel-lite`) with a 2px `--sr-steel` rule.
+Hairline rows with 14px cells. Cells stay `--ink` in every look, so stored data never reads as a link. Whiteboard puts a 2px `--wb-tape` rule under bold heads. Stockroom sets the heads on a steel band (`--sr-steel-lite`) with a 2px `--sr-steel` rule.
 
-**Access rows.** People, Groups, and Sessions share one row grammar. From 1280px a row is 40px and one line: a 24px avatar with the presence dot, the name at weight 500 and the email in muted ink on the same line (truncated, full text available), then words, dots, chips, and marks instead of sentences: Role as a word (Administrator as the action-tint chip), Status as a dot and a word ("Ends in 5 days" for an expiring guest), groups as chips with "+n", departments as marks with a count, two-step as "On" with a shield in flow ink, "Off", or "Unknown", and last activity as relative time in tabular figures. The whole row is one open target (`RowOpenButton`, named "Manage <name>"); the name is not a hover card. Hover takes the 6% ink tint and the open row the 14% tint. The head is sticky inside the scrolling table; a look's head band still applies. From 768 to 1279px a row keeps Person, Role, Status, and Last active, and the sheet holds the rest; phones show two-line rows of at least 56px. Row chips render through `Badge`, so each look's chip skin (Triplicate stamps, Stockroom tape) applies, and the row and the sheet read the same.
+**Access rows.** People, Groups, and Sessions share one row grammar. From 1280px a row is 40px and one line: a 24px person circle colored by account ID with an optional status dot, the name at weight 500 and the email in muted ink on the same line (truncated, full text available), then words, dots, chips, and marks instead of sentences: Role as a word (Administrator as the action-tint chip), Status as a dot and a word ("Ends in 5 days" for an expiring guest), groups as chips with "+n", departments as marks with a count, two-step as "On" with a shield in flow ink, "Off", or "Unknown", and last activity as relative time in tabular figures. The whole row is one open target (`RowOpenButton`, named "Manage <name>"); the name is not a hover card. Hover takes the 6% ink tint and the open row the 14% tint. The head is sticky inside the scrolling table; a look's head band still applies. From 768 to 1279px a row keeps Person, Role, Status, and Last active, and the sheet holds the rest; phones show two-line rows of at least 56px. Row chips render through `Badge`, so each look's chip skin (Stockroom tape) applies, and the row and the sheet read the same.
 
 **Shared table parts.** `components/ui/data-table.tsx` owns the parts that the list tables of Access and Manage have in common: the card frame (`DataTableCard`), the header cell, and the desktop table of People, Groups, and Sessions (`DataTable`, 40px rows). `TablePagination` owns the footer of all of them. Each screen keeps its phone rows, its empty state, the place of its read error, and the width where its list becomes a table. From 1280px the header row stays in view while the list scrolls.
 
@@ -853,7 +847,7 @@ Wrong: a 145px row with two avatars, the username under the name, and an underli
 
 ### Dialogs, sheets, and menus
 
-Card surface for dialogs, sheets, and toasts (the popover surface, `--surface-raised`, for menus), a `--border` edge, and the overlay lift (`--lift-overlay`) for dialogs, sheets, and toasts (`--lift-raised` for menus). Dialogs, sheets, and toasts take `--radius-overlay`; a sheet rounds only its inner edge. Menus take `--radius-container`, and their items are concentric with it. The veil behind is `--scrim`. Whiteboard frames dialogs and sheets in 3px aluminium (`--wb-frame`) with a 1px highlight and the raised lift. Triplicate makes them carbon slips: an `--ink` edge, a 2px dashed `--ink` top (the perforation), and square corners; its dropdown menus take a square 1px `--ink` edge. Stockroom gives dialogs and sheets a 5px inset steel band on top and the raised lift.
+Card surface for dialogs, sheets, and toasts (the popover surface, `--surface-raised`, for menus), a `--border` edge, and the overlay lift (`--lift-overlay`) for dialogs, sheets, and toasts (`--lift-raised` for menus). Dialogs, sheets, and toasts take `--radius-overlay`; a sheet rounds only its inner edge. Menus take `--radius-container`, and their items are concentric with it. The veil behind is `--scrim`. Whiteboard frames dialogs and sheets in 3px aluminium (`--wb-frame`) with a 1px highlight and the raised lift. Stockroom gives dialogs and sheets a 5px inset steel band on top and the raised lift.
 
 **Menu rows.** A row in a dropdown or context menu is 44px tall below 1280px and 32px from 1280px; a row with two lines grows. `components/ui/menu-item.ts` owns the height, and the menu parts apply it, so a screen sets no height on a row (a lint rule refuses it).
 
@@ -923,7 +917,7 @@ Correct: at 1440px the Access row is 32px and one line, and its tooltip reads "W
 
 Wrong: a two-line 44px row at 1440px with the description cut under the name, or a 32px drawer row on a phone.
 
-The top bar (`data-skin="topbar"`) and sidebar carry the look's frame. Whiteboard puts a 1px frame rule under the top bar. Triplicate prints the top bar as a form header with a double `--ink` rule and rules the sidebar edge in `--ink`. Stockroom paints the sidebar steel through the `--sidebar` token (so the pinned OpenComms block matches) with a 1px `--sr-steel` edge on `sidebar-container`, and sets the top bar on a 3px `--sr-steel` rail.
+The top bar (`data-skin="topbar"`) and sidebar carry the look's frame. Whiteboard puts a 1px frame rule under the top bar. Stockroom paints the sidebar steel through the `--sidebar` token (so the pinned OpenComms block matches) with a 1px `--sr-steel` edge on `sidebar-container`, and sets the top bar on a 3px `--sr-steel` rail.
 
 ### Counts
 
@@ -1068,7 +1062,7 @@ Wrong: a split sign-in page whose left half is ground on ground and holds the on
 
 ### Organization look picker
 
-A radio group of four compact rows: one across in a settings panel narrower than 30rem (a phone), else two across. Each row shows a 44×40px chip drawn with that look's own tokens (`data-theme-preview`): a table card on the look's canvas with the department band and "Aa" in the look's type, then the name and a check. The checked row takes an `--action` border and ring. The full canvas swatch (a department head with its identity mark, and a table card with a header and two field rows) closes the Preview pane, drawn in the chosen look with no name beside it, so a look never changes the page's words; a reader's Look group shows the chip and name as text. Do not nest a second size container inside the settings container: with one nested, the look radios sometimes had no layout box (0px wide) for seconds after load in parallel test runs; without it, 63 repeated runs passed. The look is saved for the workspace; each person keeps their own color mode.
+A radio group of three compact rows: one across in a settings panel narrower than 30rem (a phone), else two across. Each row shows a 44×40px chip drawn with that look's own tokens (`data-theme-preview`): a table card on the look's canvas with the department band and "Aa" in the look's type, then the name and a check. The checked row takes an `--action` border and ring. The full canvas swatch (a department head with its identity mark, and a table card with a header and two field rows) closes the Preview pane, drawn in the chosen look with no name beside it, so a look never changes the page's words; a reader's Look group shows the chip and name as text. Do not nest a second size container inside the settings container: with one nested, the look radios sometimes had no layout box (0px wide) for seconds after load in parallel test runs; without it, 63 repeated runs passed. The look is saved for the workspace; each person keeps their own color mode.
 
 **Organization settings columns.** The settings body is a size container (`@container/org`). Organization profile comes first and is always open: the logo, its buttons and the mark at the left, then Name in larger text, Legal name and Description, then Contact with one line that says what people see in Help. From 36rem of its own width the logo has its own column; from 46rem Contact has one too. Between 46rem and 62rem the profile labels sit above their fields, so a long name shows in full; from 62rem they sit at the left. Below the profile, from 46rem, Region is at the left, Look and New departments at the right, with a `--rule` line between them and a 7.5rem label column. A narrower body stacks the groups in the same order. At 1920×1080 every group and Save show without scrolling; at 1440×900 New departments scrolls in the panel. In the Preview, the profile field in use lights up its place with `--action-tint`.
 Correct: at 1440×900 the panel shows Organization profile, Region, Look, and Save, and the page itself does not scroll.
@@ -1106,7 +1100,7 @@ Wrong: a disabled select for every setting, or a save error at the top of a dial
 
 ### Sandbox canvas (signature)
 
-An ERD-style canvas of the owner's own structure, drawn in the same materials as the website and the film. Departments are named frames on their own sheet (`--dept-n-sheet`) with a head band (`--dept-n-band`), a 3px top edge in the department color (the frame's own shape, clipped), an identity mark, and the name in `--font-display`. Modules are compact 232px table cards on `--dept-n-module`: a 34px header (`--dept-n-card`) with a table glyph and the table name, then 26px field rows with the name on the left in `--canvas-field-ink` and the type label on the right in `--font-code` and `--canvas-type-ink`, on `--dept-n-stripe` for alternate rows. A filled dot marks a required field; a hollow dot marks an optional one. Lines join tables at 1.6px and end in an arrowhead: a relationship is dashed in `--action`, a handoff is solid in `--canvas-edge` (the Dash Means Link Rule). Each line has a label chip (`--canvas-label-*`; `--action-text` ink on relationships) at the middle of the line, or at the first stop along it (35%, 65%, 20%, 80%) that no other line crosses, no table covers, and no other label overlaps. Hovering a module or line traces its connections in `--flow`, and only traced lines drift (2.4s per cycle) in Slate and Triplicate; Whiteboard and Stockroom turn the drift off. The Key (closed by default, opens upward) names relationship, handoff, required field, and optional field, and says in one line what a module and a line are. The minimap hides text and lines and shows frames and tables. When department frames or module tables cover each other, the canvas notice bar says "Some departments or modules overlap." with Auto-arrange and Dismiss; Dismiss holds until the layout changes, and Auto-arrange spaces rows by the drawn table height, so it never makes an overlap itself. Under reduced motion, the drift and the trace fade stop.
+An ERD-style canvas of the owner's own structure, drawn in the same materials as the website and the film. Departments are named frames on their own sheet (`--dept-n-sheet`) with a head band (`--dept-n-band`), a 3px top edge in the department color (the frame's own shape, clipped), an identity mark, and the name in `--font-display`. Modules are compact 232px table cards on `--dept-n-module`: a 34px header (`--dept-n-card`) with a table glyph and the table name, then 26px field rows with the name on the left in `--canvas-field-ink` and the type label on the right in `--font-code` and `--canvas-type-ink`, on `--dept-n-stripe` for alternate rows. A filled dot marks a required field; a hollow dot marks an optional one. Lines join tables at 1.6px and end in an arrowhead: a relationship is dashed in `--action`, a handoff is solid in `--canvas-edge` (the Dash Means Link Rule). Each line has a label chip (`--canvas-label-*`; `--action-text` ink on relationships) at the middle of the line, or at the first stop along it (35%, 65%, 20%, 80%) that no other line crosses, no table covers, and no other label overlaps. Hovering a module or line traces its connections in `--flow`, and only traced lines drift (2.4s per cycle) in Slate; Whiteboard and Stockroom turn the drift off. The Key (closed by default, opens upward) names relationship, handoff, required field, and optional field, and says in one line what a module and a line are. The minimap hides text and lines and shows frames and tables. When department frames or module tables cover each other, the canvas notice bar says "Some departments or modules overlap." with Auto-arrange and Dismiss; Dismiss holds until the layout changes, and Auto-arrange spaces rows by the drawn table height, so it never makes an overlap itself. Under reduced motion, the drift and the trace fade stop.
 
 The **element bar** holds an element's create controls. It is not canvas content: it is drawn at screen scale over the canvas, so it reads the same at every zoom, and it keeps the slim sizes and the 44px floor. It is a `--surface-raised` bar with a 1px inset `--rule` edge, `--lift-raised`, the `rounded-md` corner, and 3px padding. Its ghost buttons carry an icon and one word (`+ Module`, `+ Field`, `Connect`) at 13px weight 500, 28px tall from 1280px and 44px below; the button whose popover is open takes the 14% ink tint. Accessible names name the result and the parent ("Add module to Sales", "Add field to Orders", "Connect Orders to another module"), and the bar is a group named "Orders actions". A department's bar never covers the name or the module count. It tries three places in order: in its head band after the name; 6px above the frame when it would reach the count; and, when that space is outside the canvas pane, 6px under the head band inside the frame, its right edge under the count's right edge and never left of the identity mark (a frame narrower than the bar lets it hang past the right edge). A department focused from the Structure tree or a link opens with its frame top at the bar's height plus 12px under the pane top (at least 24px), so a bar too wide for the band sits above the frame; the inside place shows only after a pan, and there it can cover the right end of a module header until the canvas moves. A module's bar sits 6px under its card, aligned left, where the next field appears; it moves above the header when the card bottom is out of view, and to 6px under the header, over the first field rows, when the space above is outside the pane too. A selected field shows its module's bar. The selected element's bar always shows. Another element's bar shows after the pointer rests on it for 120ms or when its Structure row takes focus, stays 300ms after the pointer leaves, and hides while the canvas pans, zooms, or drags. Below 768px only the selected element's bar shows, pinned to the bottom of the canvas pane with an 8px inset: the department mark and the element name, then 44px controls. Connect with fewer than two modules is disabled with "Add a second module first.".
 
@@ -1150,13 +1144,13 @@ A conversation is a header, a timeline, and a composer between the conversation 
 
 ### Don't:
 
-- **Don't** add, remove, or reword DOM for one look. Correct: a CSS rule on `[data-slot="badge"]`. Wrong: a Triplicate-only "Stamped" label.
+- **Don't** add, remove, or reword DOM for one look. Correct: a CSS rule on `[data-slot="badge"]`. Wrong: a Stockroom-only "Labelled" text.
 - **Don't** transform case anywhere except page titles; labels, chips, table heads, and card titles can show names people typed.
 - **Don't** let a look erase the difference between a relationship line and a handoff line; the Key must match the canvas.
 - **Don't** override Card, Badge, or the canvas cells with a per-look class; set `--card-edge`, `--card-lift`, and the canvas skin tokens instead.
 - **Don't** set a color, fill, radius, edge, or lift in an unlayered skin rule when an instance may override it; read a token in the base class instead (`--button-edge`, `--button-ink`, `--data-ink`).
 - **Don't** use photo textures, handwriting fonts, glossy gradients, or glass; a flat 1px CSS-gradient pattern from the look's own material is allowed on the page ground and the canvas only.
-- **Don't** read a look-private token (`--wb-*`, `--tp-*`, `--sr-*`) in a component.
+- **Don't** read a look-private token (`--wb-*`, `--sr-*`) in a component.
 - **Don't** use a sideways or solid block shadow; a zero-blur lift is a vertical ledge of at most 2px.
 - **Don't** use warn and danger hues closer than 30°, or an action color that reads like body ink.
 - **Don't** copy token values into other documents; point to `globals.css`, `themes/*.css`, and this file.

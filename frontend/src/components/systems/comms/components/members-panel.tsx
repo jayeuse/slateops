@@ -98,7 +98,8 @@ export function MembersPanel({
                       )}
                     >
                       <Avatar
-                        size="sm"
+                        id={person.id}
+                        size={24}
                         name={person.name}
                         presence={presenceLabel(presence, person.id)}
                       />

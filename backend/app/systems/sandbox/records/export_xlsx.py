@@ -31,7 +31,6 @@ MAX_RAW_CONTENT_BYTES = 16 * export_rules.MAX_BYTES
 THEME_ACCENTS = {
     "slate": "#2563eb",
     "whiteboard": "#1d5fb8",
-    "triplicate": "#1f4fbf",
     "stockroom": "#1d5ac4",
 }
 

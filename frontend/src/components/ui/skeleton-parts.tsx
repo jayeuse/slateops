@@ -96,10 +96,15 @@ const AVATAR = {
   32: "size-8",
   40: "size-10",
   64: "size-16",
+} as const;
+
+const MARK = {
+  ...AVATAR,
   96: "size-24",
 } as const;
 
 export type SkeletonAvatarSize = keyof typeof AVATAR;
+export type SkeletonMarkSize = keyof typeof MARK;
 
 /** A round avatar at one of the system's sizes. */
 export function SkeletonAvatar({
@@ -120,13 +125,13 @@ export function SkeletonAvatar({
   );
 }
 
-/** A department mark: a rounded square that follows the look's radius. */
+/** A department or organization mark: a rounded square that follows the look's radius. */
 export function SkeletonMark({
   size = 32,
   className,
   well,
 }: {
-  size?: SkeletonAvatarSize;
+  size?: SkeletonMarkSize;
   className?: string;
   well?: boolean;
 }) {
@@ -135,7 +140,7 @@ export function SkeletonMark({
       well={well}
       className={cn(
         "shrink-0 rounded-[var(--radius-sm)]",
-        AVATAR[size],
+        MARK[size],
         className,
       )}
     />

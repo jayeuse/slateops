@@ -1,3 +1,4 @@
+import { personColorIndex } from "../../src/lib/person-color";
 import {
   defaultOrganization,
   expect,
@@ -146,6 +147,17 @@ test("people on the sheet show in the header, each cell they are on is outlined,
   await expect(
     here.getByRole("button", { name: "Bernard Ocampo", exact: true }),
   ).toBeVisible();
+  const bernardColor = String(personColorIndex(people[0].id));
+  await expect(
+    here
+      .getByRole("button", { name: "Bernard Ocampo", exact: true })
+      .locator('[data-slot="avatar"]'),
+  ).toHaveAttribute("data-person-color", bernardColor);
+  await expect(
+    here
+      .getByRole("button", { name: "Bernard Ocampo", exact: true })
+      .locator('[data-slot="avatar-fallback"]'),
+  ).toHaveText("BO");
   await expect(
     here.getByRole("button", { name: "2 more: Felix Tan, Gina Lopez" }),
   ).toHaveText("+2");
@@ -155,6 +167,15 @@ test("people on the sheet show in the header, each cell they are on is outlined,
   );
 
   await expect.poll(() => outline(page, 1, "c2")).toBe("outlined");
+  const cellShadow = await cell(page, 1, "c2").evaluate((element, color) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(--person-${color}-line)`;
+    document.body.appendChild(probe);
+    const expected = getComputedStyle(probe).color;
+    probe.remove();
+    return { actual: getComputedStyle(element).boxShadow, expected };
+  }, bernardColor);
+  expect(cellShadow.actual).toContain(cellShadow.expected);
   // Each ring names its person: initials in a flag, the full name on hover.
   // Two people on one cell show two flags.
   await expect(flags(page, 1, "c2")).toHaveText(["BO", "CR"]);

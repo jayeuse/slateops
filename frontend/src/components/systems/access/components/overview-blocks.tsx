@@ -19,7 +19,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldQuestion,
-  UserRound,
   UserRoundCog,
   UserRoundX,
   UsersRound,
@@ -468,7 +467,13 @@ function Presence({ data }: { data: Presence }) {
                     href={`/access?view=people&user=${person.id}` as Route}
                     className="hover:bg-tint-hover flex h-11 items-center gap-2 rounded-full border pr-3 pl-1 text-sm whitespace-nowrap xl:h-8"
                   >
-                    <OnlineAvatar name={person.name} url={person.avatarUrl} />
+                    <PersonAvatar
+                      id={person.id}
+                      name={person.name}
+                      avatarUrl={person.avatarUrl}
+                      size={24}
+                      status="online"
+                    />
                     <span className="max-w-32 truncate">{person.label}</span>
                   </GuardedWorkspaceLink>
                 </li>
@@ -548,19 +553,6 @@ function Presence({ data }: { data: Presence }) {
   );
 }
 
-/** A 24px avatar with the presence dot. */
-function OnlineAvatar({ name, url }: { name: string; url: string | null }) {
-  return (
-    <span className="relative inline-flex shrink-0">
-      <PersonAvatar name={name} avatarUrl={url} size="sm" />
-      <span
-        aria-hidden="true"
-        className="ring-card absolute -right-px -bottom-px size-2 rounded-full bg-[var(--flow)] ring-2"
-      />
-    </span>
-  );
-}
-
 // Recent sign-ins
 
 export type FeedRow = {
@@ -573,8 +565,8 @@ export type FeedRow = {
   label: string;
   /** The person's own name, for the avatar. */
   name: string;
-  /** A known person: their avatar and whether they are signed in now. */
-  person: { avatarUrl: string | null; online: boolean } | null;
+  /** A known person: their id, avatar and whether they are signed in now. */
+  person: { id: string; avatarUrl: string | null; online: boolean } | null;
   address: string | null;
   result: SignInResult;
 };
@@ -761,18 +753,15 @@ function SignInLine({ row }: { row: FeedRow }) {
       </time>
       <span className="flex min-w-0 items-center gap-2">
         {row.person ? (
-          row.person.online ? (
-            <OnlineAvatar name={row.name} url={row.person.avatarUrl} />
-          ) : (
-            <PersonAvatar name={row.name} avatarUrl={row.person.avatarUrl} />
-          )
+          <PersonAvatar
+            id={row.person.id}
+            name={row.name}
+            avatarUrl={row.person.avatarUrl}
+            size={24}
+            status={row.person.online ? "online" : undefined}
+          />
         ) : (
-          <span
-            aria-hidden="true"
-            className="bg-muted text-muted-foreground inline-grid size-6 shrink-0 place-items-center rounded-full"
-          >
-            <UserRound className="size-3.5" />
-          </span>
+          <PersonAvatar id={null} name="" avatarUrl={null} size={24} />
         )}
         <span className="truncate font-medium">{row.label}</span>
       </span>

@@ -9,6 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { PersonAvatar } from "@/components/person-avatar";
+import { AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
@@ -125,10 +126,12 @@ export function KanbanToolbar({
         <PhoneFilters filters={filters} onFilters={onFilters} labels={labels} />
       ) : null}
       {!phone && people.length > 0 ? (
-        <div
+        <AvatarGroup
+          size={32}
+          interactive
           role="group"
           aria-label="Filter by person"
-          className="flex items-center pl-1"
+          className="[--avatar-ring:var(--background)]"
         >
           {shown.map((person) => {
             const on = filters.assignee === person.id;
@@ -140,15 +143,17 @@ export function KanbanToolbar({
                 aria-label={person.name}
                 title={person.name}
                 className={cn(
-                  "-ml-2 grid size-11 place-items-center rounded-full first:ml-0 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] xl:size-8",
+                  "relative grid size-11 shrink-0 place-items-center rounded-full hover:z-10 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] aria-pressed:z-10 xl:size-8",
                 )}
                 onClick={() => togglePerson(person.id)}
               >
                 <PersonAvatar
+                  id={person.id}
                   name={person.name}
                   avatarUrl={person.avatarUrl}
+                  size={32}
                   className={cn(
-                    "size-7 text-xs ring-2 ring-[var(--background)]",
+                    "ring-2 ring-[var(--background)]",
                     on &&
                       "ring-2 ring-[var(--action)] ring-offset-2 ring-offset-[var(--background)]",
                   )}
@@ -160,15 +165,14 @@ export function KanbanToolbar({
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <Button
+                  <button
                     type="button"
-                    variant="ghost"
-                    className="text-muted-foreground px-2 text-xs"
                     aria-label={`${rest.length} more people`}
+                    className="relative grid size-11 shrink-0 place-items-center rounded-full hover:z-10 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] xl:size-8"
                   />
                 }
               >
-                +{rest.length}
+                <AvatarGroupCount size={32}>+{rest.length}</AvatarGroupCount>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="slim-ui min-w-48">
                 {rest.map((person) => (
@@ -190,7 +194,7 @@ export function KanbanToolbar({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
-        </div>
+        </AvatarGroup>
       ) : null}
       {!phone ? (
         <>

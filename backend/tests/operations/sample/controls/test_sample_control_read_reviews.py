@@ -420,7 +420,7 @@ def test_workspace_review_stops_at_the_invalid_dto_or_identity_boundary(tmp_path
         if problem == "public_theme":
             appearance["theme"] = "unrecognized"
         if problem == "theme_mismatch":
-            profile["theme"] = "triplicate"
+            profile["theme"] = "whiteboard"
         if problem == "profile_identity":
             profile["display_name"] = "Other workspace"
         if problem == "caller_ip":

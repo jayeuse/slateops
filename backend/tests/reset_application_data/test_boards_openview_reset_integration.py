@@ -304,8 +304,8 @@ def test_reset_removes_board_report_dashboard_hierarchy_and_preserves_administra
             (org_id, "week_start", "sunday", "monday"),
             (org_id, "business_hours", "10:00–16:00", "08:00–17:00"),
             (org_id, "mark", "ACME", "CHANGED"),
-            (org_id, "theme", "stockroom", "triplicate"),
-            (second.org_id, "theme", "whiteboard", "triplicate"),
+            (org_id, "theme", "stockroom", "slate"),
+            (second.org_id, "theme", "whiteboard", "slate"),
         ):
             with database.cursor() as cursor:
                 cursor.execute(
@@ -339,7 +339,7 @@ def test_reset_removes_board_report_dashboard_hierarchy_and_preserves_administra
         def change_theme_during_provider_cleanup(_account_ids):
             with database.cursor() as cursor:
                 cursor.execute(
-                    "UPDATE public.organizations SET theme = 'triplicate' WHERE id = %s",
+                    "UPDATE public.organizations SET theme = 'slate' WHERE id = %s",
                     (second.org_id,),
                 )
             database.commit()

@@ -2581,7 +2581,7 @@ test("a line to another department is drawn as a handoff", async ({ page }) => {
   );
 
   // Every look keeps the two line kinds apart, on the canvas and in the key.
-  for (const theme of ["slate", "whiteboard", "triplicate", "stockroom"]) {
+  for (const theme of ["slate", "whiteboard", "stockroom"]) {
     const dashes = await page.evaluate((id) => {
       if (id === "slate") delete document.documentElement.dataset.theme;
       else document.documentElement.dataset.theme = id;

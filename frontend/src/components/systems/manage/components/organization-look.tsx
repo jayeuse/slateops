@@ -15,10 +15,6 @@ const LOOKS: Record<OrganizationTheme, { name: string; description: string }> =
       name: "Whiteboard",
       description: "Marker ink on a planning board.",
     },
-    triplicate: {
-      name: "Triplicate",
-      description: "Carbon-copy business forms.",
-    },
     stockroom: {
       name: "Stockroom",
       description: "Steel shelves and kraft boxes.",
@@ -68,7 +64,7 @@ export function LookSwatch({ theme }: { theme: OrganizationTheme }) {
 /**
  * The look at chip size, for the picker rows: a table card on the look's
  * canvas, with the department band and "Aa" in the look's own type. Large
- * enough to tell the four looks apart; the preview pane shows the full swatch.
+ * enough to tell the three looks apart; the preview pane shows the full swatch.
  */
 function LookChip({ theme }: { theme: OrganizationTheme }) {
   return (
@@ -99,7 +95,7 @@ function LookName({ theme }: { theme: OrganizationTheme }) {
 }
 
 /**
- * The organization look picker (MD4): four compact rows, a chip and the name,
+ * The organization look picker (MD4): three compact rows, a chip and the name,
  * one across on a phone and two from a 30rem settings panel (container `org`;
  * the two-column settings give it the right column).
  * Choosing one previews the look at once, and the preview pane draws it on
@@ -159,7 +155,7 @@ export function OrganizationLook({
 }
 
 /**
- * The saved look for a reader (MD5): its chip and name as text, not four
+ * The saved look for a reader (MD5): its chip and name as text, not three
  * disabled choices (The Read-Only Is Text Rule).
  */
 export function OrganizationLookTile({ theme }: { theme: OrganizationTheme }) {

@@ -376,6 +376,7 @@ export function OverviewView() {
           name,
           person: row.personId
             ? {
+                id: row.personId,
                 avatarUrl: user?.avatar_url ?? null,
                 online: online.has(row.personId),
               }

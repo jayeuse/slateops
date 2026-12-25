@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path) =>
   readFileSync(new URL(`../src/app/${path}`, import.meta.url), "utf8");
-const THEMES = ["whiteboard", "triplicate", "stockroom"];
+const THEMES = ["whiteboard", "stockroom"];
 
 // Text pairs need 4.5:1; focus rings and control borders need 3:1.
 const PAIRS = [
@@ -29,7 +29,6 @@ const PAIRS = [
   ["action-text", "action-tint", 4.5],
   ["flow-text", "flow-tint", 4.5],
   ["warn-text", "warn-tint", 4.5],
-  // Triplicate draws chips without a tint, so warning ink sits on the card.
   ["warn-text", "card", 4.5],
   ["warn-text", "background", 4.5],
   ["danger-text", "danger-tint", 4.5],
@@ -74,10 +73,17 @@ const PAIRS = [
     ["canvas-field-ink", `dept-${n}-stripe`, 4.5],
     ["canvas-type-ink", `dept-${n}-stripe`, 4.5],
   ]),
+  // Person icon colors (N23): letters on fill (>= 4.5), rings/outlines on
+  // the page and cards (>= 3).
+  ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [
+    [`person-${n}-ink`, `person-${n}`, 4.5],
+    [`person-${n}-line`, "background", 3],
+    [`person-${n}-line`, "card", 3],
+  ]),
 ];
 
 // Each block ends its selector list with the preview selector, for example
-// `.dark [data-theme-preview="triplicate"] {`.
+// `.dark [data-theme-preview="stockroom"] {`.
 function block(css, file, selector) {
   const line = `${selector} {`;
   const start = css.split("\n").findIndex((text) => text === line);

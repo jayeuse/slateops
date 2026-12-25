@@ -27,11 +27,8 @@ import {
   PopoverContent,
   PopoverTitle,
 } from "@/components/ui/popover";
-import {
-  Avatar as AvatarRoot,
-  AvatarFallback,
-  AvatarBadge,
-} from "@/components/ui/avatar";
+import { PersonAvatar } from "@/components/person-avatar";
+import type { AvatarSize } from "@/components/ui/avatar";
 import {
   MoreHorizontal,
   Smile,
@@ -67,45 +64,26 @@ export function ProfilePopoverProvider({ children }: { children: ReactNode }) {
 }
 
 export function Avatar({
+  id,
   name,
   large = false,
-  size = "default",
+  size = 32,
   presence,
 }: {
+  id: string | null | undefined;
   name: string;
   large?: boolean;
-  size?: "sm" | "default" | "lg";
+  size?: AvatarSize;
   presence?: string;
 }) {
   return (
-    <AvatarRoot
-      size={large ? "lg" : size}
-      className={large ? "size-16" : undefined}
-    >
-      <AvatarFallback
-        aria-hidden="true"
-        className={large ? "text-xl" : undefined}
-      >
-        {name
-          .split(" ")
-          .map((part) => part[0])
-          .slice(0, 2)
-          .join("")}
-      </AvatarFallback>
-      {presence && (
-        <AvatarBadge
-          role="img"
-          aria-label={presence}
-          className={cn(
-            presence === "Offline"
-              ? "bg-muted-foreground"
-              : presence === "Busy"
-                ? "bg-warn"
-                : "bg-flow",
-          )}
-        />
-      )}
-    </AvatarRoot>
+    <PersonAvatar
+      id={id}
+      name={name}
+      avatarUrl={null}
+      size={large ? 64 : size}
+      presence={presence}
+    />
   );
 }
 
@@ -307,7 +285,9 @@ export function ProfilePopover({
           setOpen(true);
         }}
       >
-        {children ?? <Avatar name={person.name} presence={presence} />}
+        {children ?? (
+          <Avatar id={person.id} name={person.name} presence={presence} />
+        )}
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -321,8 +301,13 @@ export function ProfilePopover({
       >
         <div className="bg-muted shadow-well h-14 border-b" />
         <div className="flex flex-col gap-3 px-4 pb-4">
-          <div className="border-popover -mt-8 w-fit rounded-full border-4">
-            <Avatar name={person.name} large presence={presence} />
+          <div className="border-popover -mt-8 w-fit rounded-full border-4 [--avatar-ring:var(--popover)]">
+            <Avatar
+              id={person.id}
+              name={person.name}
+              large
+              presence={presence}
+            />
           </div>
           <div>
             <PopoverTitle className="font-semibold">{person.name}</PopoverTitle>

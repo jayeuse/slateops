@@ -113,8 +113,8 @@ export function LastActive({
   );
 }
 
-// Row chips go through Badge, so each look's chip skin (Triplicate stamps,
-// Stockroom tape) applies in the row as it does in the sheet.
+// Row chips go through Badge, so each look's chip skin (Stockroom tape)
+// applies in the row as it does in the sheet.
 const chipClassName =
   "block h-5 max-w-40 min-w-0 shrink truncate py-0 leading-5";
 

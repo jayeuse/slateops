@@ -648,7 +648,7 @@ test("the People Sort select has the field edge of the other selects", async ({
           };
         }),
     );
-  for (const look of ["slate", "whiteboard", "triplicate", "stockroom"]) {
+  for (const look of ["slate", "whiteboard", "stockroom"]) {
     await page.evaluate((theme) => {
       if (theme === "slate") delete document.documentElement.dataset.theme;
       else document.documentElement.dataset.theme = theme;

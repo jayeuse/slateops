@@ -1,3 +1,4 @@
+import { personColorIndex } from "../../src/lib/person-color";
 import {
   answeredHeaders,
   expect,
@@ -173,6 +174,35 @@ test("the owner shares with a group, changes a person's level and removes them",
   await expect(
     people.getByRole("listitem").filter({ hasText: "CCS Faculty" }),
   ).toContainText("Group · 12 people");
+  const diegoItem = people
+    .getByRole("listitem")
+    .filter({ hasText: "Diego Navarro" });
+  const groupItem = people
+    .getByRole("listitem")
+    .filter({ hasText: "CCS Faculty" });
+  await expect(diegoItem.locator('[data-slot="avatar"]')).toHaveAttribute(
+    "data-avatar-shape",
+    "circle",
+  );
+  await expect(diegoItem.locator('[data-slot="avatar"]')).toHaveAttribute(
+    "data-person-color",
+    String(personColorIndex(diego.id)),
+  );
+  await expect(diegoItem.locator('[data-slot="avatar-fallback"]')).toHaveText(
+    "DN",
+  );
+  await expect(groupItem.locator('[data-slot="avatar"]')).toHaveAttribute(
+    "data-avatar-shape",
+    "square",
+  );
+  await expect(diegoItem.locator('[data-slot="avatar"]')).toHaveClass(
+    /(^|\s)rounded-full(\s|$)/,
+  );
+  // 22% of the box: a rounded square at every size.
+  await expect(groupItem.locator('[data-slot="avatar"]')).toHaveCSS(
+    "border-top-left-radius",
+    "22%",
+  );
 
   await people
     .getByRole("combobox", { name: "Level for Diego Navarro" })

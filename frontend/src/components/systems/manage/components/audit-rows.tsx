@@ -214,10 +214,10 @@ export function AuditRows({
                   <TableCell className="h-10 px-3 py-0">
                     <span className="flex min-w-0 items-center gap-2">
                       <PersonAvatar
-                        name={text.person}
+                        id={log.performed_by}
+                        name={log.actor_name?.trim() ?? ""}
                         avatarUrl={null}
-                        size="sm"
-                        className="size-6 text-[10px]"
+                        size={24}
                       />
                       <span className="truncate">{text.person}</span>
                     </span>

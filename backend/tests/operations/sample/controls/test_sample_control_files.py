@@ -28,7 +28,7 @@ from operations.sample.scenario import build_dataset
 
 OPERATIONS = ("generic_record_file", "generic_library_file", "workspace_logo_files")
 ADMIN_ID = str(uuid5(NAMESPACE_URL, "sample-file-admin"))
-ORIGINAL_THEME = "triplicate"
+ORIGINAL_THEME = "whiteboard"
 ORIGINAL_REVISION = 17
 STAMP = "2026-10-07T00:00:00Z"
 

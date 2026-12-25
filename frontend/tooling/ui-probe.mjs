@@ -13,7 +13,7 @@ const PASSWORD_FILE =
 const ADMIN_EMAIL = "admin@harbor.test";
 const ORG_NAME = "Harbor Operations Group";
 const DEFAULT_ORIGIN = "http://127.0.0.1:3000";
-const VALID_LOOKS = new Set(["slate", "whiteboard", "triplicate", "stockroom"]);
+const VALID_LOOKS = new Set(["slate", "whiteboard", "stockroom"]);
 const VALID_MODES = new Set(["light", "dark"]);
 
 function fail(message) {

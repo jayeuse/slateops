@@ -1,3 +1,4 @@
+import { personColorIndex } from "../../src/lib/person-color";
 import {
   expect,
   expectNoHorizontalScroll,
@@ -123,6 +124,11 @@ test("the whole row opens a person, and the name reads as body text, not a link"
   const row = page
     .getByRole("table", { name: "People" })
     .getByRole("row", { name: /Ben Cruz/ });
+  await expect(row.locator('[data-slot="avatar"]')).toHaveAttribute(
+    "data-person-color",
+    String(personColorIndex(ids.ben)),
+  );
+  await expect(row.locator('[data-slot="avatar-fallback"]')).toHaveText("BC");
   const name = row.getByText("Ben Cruz", { exact: true });
   await name.hover();
   const ink = await name.evaluate((element) => {
