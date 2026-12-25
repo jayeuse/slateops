@@ -217,7 +217,9 @@ test("a slow Board list shows its skeleton only after 300ms, and for at least 30
       { intervals: [50] },
     )
     .toBe(1);
-  await expect(notice).toBeVisible();
+  await expect(
+    region.getByText("Posts unavailable. Check your access or try again."),
+  ).toBeVisible();
   await expect(label).toHaveCount(0);
 });
 
