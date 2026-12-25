@@ -712,10 +712,10 @@ export const WORKSHEET_HISTORY_PAGE = 50;
 /** A page of a sheet's row changes, newest first (route 15, H3). */
 export function listWorksheetHistory(
   id: string,
-  options: { offset: number; signal?: AbortSignal },
+  options: { offset: number; limit?: number; signal?: AbortSignal },
 ): Promise<{ items: WorksheetRevision[]; hasMore: boolean }> {
   const query = new URLSearchParams({
-    limit: String(WORKSHEET_HISTORY_PAGE),
+    limit: String(options.limit ?? WORKSHEET_HISTORY_PAGE),
     offset: String(options.offset),
     sort_order: "desc",
   });
