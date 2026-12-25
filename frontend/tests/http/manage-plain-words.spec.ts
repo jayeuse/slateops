@@ -166,7 +166,9 @@ test("no Manage state shows an internal glossary word", async ({ page }) => {
   await mockJobs(page);
 
   await page.goto("/manage?view=organization");
-  await expect(page.getByText("Identity", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Organization profile", { exact: true }),
+  ).toBeVisible();
   await expectCustomerWords(page, "Organization");
 
   // Backup: a service waiting for the owner, then each detail.

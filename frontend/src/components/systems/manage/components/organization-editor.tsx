@@ -3,7 +3,6 @@
 import { TriangleAlert } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
-import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
@@ -17,6 +16,7 @@ import { SkeletonMark } from "@/components/ui/skeleton-parts";
 import { Textarea } from "@/components/ui/textarea";
 import type { OrganizationTheme } from "@/lib/appearance-preferences";
 import { timezoneCatalog, timezoneOption } from "@/lib/timezone-options";
+import { cn } from "@/lib/utils";
 
 import { SETUP_ITEMS } from "../../sandbox/domain/department-setup";
 
@@ -31,10 +31,12 @@ import {
 } from "../adapters/workspace-api";
 import { activeCurrencies } from "../state/currency-options";
 import type { ManageSettings } from "../state/model";
-import { PROFILE_FIELDS, profileSummary } from "../state/organization-profile";
 import { OrganizationLook } from "./organization-look";
 import { SettingsColumns, SettingsGroup } from "./organization-rows";
-import type { OrganizationLogoProps } from "./organization-panel";
+import type {
+  OrganizationLogoProps,
+  OrganizationPreviewField,
+} from "./organization-panel";
 
 /** The row label names the field; the control keeps its full name. */
 const hiddenFieldLabel = "[&_[data-slot=field-label]]:sr-only";
@@ -48,10 +50,17 @@ const describedBy = (...ids: (string | false | undefined)[]) =>
   ids.filter(Boolean).join(" ") || undefined;
 
 /**
- * The administrator's settings (MD4): Identity and Region, then Look and New
- * departments, as label-left rows in two columns when the panel is wide
- * enough to show them all without scrolling, then the optional Profile in one
- * closed block, last. The pinned footer that saves them belongs to the panel.
+ * Beside the logo, a label-left row leaves too little room for a long name:
+ * the labels sit above their fields until the panel is 62rem wide.
+ */
+const STACKED_ROWS =
+  "@min-[46rem]/org:@max-[62rem]/org:[&_label]:min-h-0 @min-[46rem]/org:@max-[62rem]/org:[&>div]:grid-cols-1 @min-[46rem]/org:@max-[62rem]/org:[&>div]:gap-y-1";
+
+/**
+ * The administrator's settings (MD4): an open Organization profile block at
+ * the top (logo, actions, and mark; name, legal name, and description; contact
+ * details when visible), followed by Region beside Look and New departments.
+ * The pinned footer that saves them belongs to the panel.
  */
 export function OrganizationEditor({
   current,
@@ -70,6 +79,8 @@ export function OrganizationEditor({
   organizationName,
   setupDefaults,
   onSetupDefaultChange,
+  onFieldFocus,
+  onFieldBlur,
 }: {
   current: ManageSettings;
   errors: Partial<Record<keyof ManageSettings, string>>;
@@ -91,6 +102,8 @@ export function OrganizationEditor({
     item: keyof DepartmentSetupDefaults,
     on: boolean,
   ) => void;
+  onFieldFocus?: (field: OrganizationPreviewField) => void;
+  onFieldBlur?: (field: OrganizationPreviewField) => void;
 }) {
   const localeOptions: string[] = [...organizationLocaleTags];
   if (current.locale && !localeOptions.includes(current.locale))
@@ -123,120 +136,132 @@ export function OrganizationEditor({
       label: currencyLabel(current.currency),
     });
   const ready = workspace !== undefined;
-  const profileFields = PROFILE_FIELDS.filter(
-    (field) => contactsVisible || !field.contact,
-  );
-  const profileHasError = profileFields.some(({ key }) =>
-    Boolean(profileErrors[key]),
-  );
+  const showContacts = ready && Boolean(profile) && contactsVisible;
+  const focusHandlers = (field: OrganizationPreviewField) => ({
+    onFocus: () => onFieldFocus?.(field),
+    onBlur: () => onFieldBlur?.(field),
+  });
+  const hasLogoNotices =
+    logo.selection.kind === "removed" ||
+    logo.waiting ||
+    Boolean(logo.error) ||
+    Boolean(logo.notice) ||
+    logo.cleanupPending;
 
   return (
     <fieldset
       disabled={editDisabled}
       className="min-w-0 @min-[46rem]/org:[--row-label:7.5rem]"
     >
-      <SettingsColumns
-        ruled={Boolean(profile)}
-        left={
-          <>
-            <SettingsGroup title="Identity">
+      <SettingsGroup title="Organization profile" className="pb-6">
+        <div
+          className={cn(
+            "grid min-w-0 gap-y-4",
+            "@min-[36rem]/org:grid-cols-[8.25rem_minmax(0,1fr)] @min-[36rem]/org:gap-x-4",
+            showContacts &&
+              "@min-[46rem]/org:grid-cols-[8.25rem_minmax(0,1.25fr)_minmax(0,1fr)]",
+          )}
+        >
+          <div className="grid min-w-0 grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2 @min-[36rem]/org:flex @min-[36rem]/org:flex-col @min-[36rem]/org:items-stretch">
+            {/* The preview names the logo; this copy is only visual. */}
+            <span
+              aria-hidden="true"
+              className="row-span-2 self-start @min-[36rem]/org:row-span-1"
+            >
               {ready ? (
-                <>
-                  <SettingsRow label="Name" htmlFor="organization-name">
-                    <Input
-                      id="organization-name"
-                      aria-label="Organization name"
-                      required
-                      maxLength={200}
-                      value={current.name}
-                      aria-invalid={Boolean(errors.name)}
-                      aria-describedby={describedBy(
-                        errors.name && "organization-name-error",
-                      )}
-                      onChange={(event) =>
-                        changeSetting("name", event.target.value)
-                      }
-                    />
-                    <RowError id="organization-name-error">
-                      {errors.name}
-                    </RowError>
-                  </SettingsRow>
-                  <SettingsRow label="Mark" htmlFor="organization-logo">
-                    <Input
-                      id="organization-logo"
-                      aria-label="Organization mark"
-                      maxLength={3}
-                      value={current.logo}
-                      aria-invalid={Boolean(errors.logo)}
-                      aria-describedby={describedBy(
-                        "organization-logo-description",
-                        errors.logo && "organization-logo-error",
-                      )}
-                      onChange={(event) =>
-                        changeSetting("logo", event.target.value)
-                      }
-                      className="md:max-w-28"
-                    />
-                    <RowNote id="organization-logo-description">
-                      Up to 3 letters or numbers.
-                    </RowNote>
-                    <RowError id="organization-logo-error">
-                      {errors.logo}
-                    </RowError>
-                  </SettingsRow>
-                  <SettingsRow label="Logo" htmlFor="organization-logo-file">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      {/* The preview names the logo; this copy is only visual. */}
-                      <span aria-hidden="true" className="contents">
-                        <WorkspaceLogo
-                          blob={logo.blob}
-                          name={organizationName}
-                          mark={current.logo}
-                          hidden={logo.concealed}
-                          className="size-8 rounded-[var(--radius)]"
-                        />
-                      </span>
-                      <FilePickerButton
-                        id="organization-logo-file"
-                        aria-label="Organization logo"
-                        accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-                        selectedName={
-                          logo.selection.kind === "selected"
-                            ? logo.selection.name
-                            : null
-                        }
-                        aria-describedby={describedBy(
-                          logo.error && "organization-logo-error-file",
-                        )}
-                        aria-invalid={Boolean(logo.error)}
-                        onFiles={(files, event) => {
-                          const file = files[0];
-                          if (file) logo.onSelect(file);
-                          event.currentTarget.value = "";
-                        }}
-                      >
-                        Choose logo
-                      </FilePickerButton>
-                      {workspace.logo_file_id ||
-                      logo.selection.kind === "selected" ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={logo.onRemove}
-                        >
-                          Remove logo
-                        </Button>
-                      ) : null}
-                      {logo.onCheckUpload ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={logo.onCheckUpload}
-                        >
-                          Check upload
-                        </Button>
-                      ) : null}
-                    </div>
+                <WorkspaceLogo
+                  blob={logo.blob}
+                  name={organizationName}
+                  mark={current.logo}
+                  hidden={logo.concealed}
+                  className="size-[5.5rem] rounded-[var(--radius-container)] text-[1.625rem] @min-[36rem]/org:size-28 @min-[36rem]/org:text-[2rem]"
+                />
+              ) : (
+                <SkeletonMark
+                  size={96}
+                  className="size-[5.5rem] rounded-[var(--radius-container)] @min-[36rem]/org:size-28"
+                />
+              )}
+            </span>
+
+            {ready ? (
+              <>
+                <div className="flex min-w-0 flex-wrap items-center gap-2 @min-[36rem]/org:flex-col @min-[36rem]/org:items-stretch">
+                  <FilePickerButton
+                    id="organization-logo-file"
+                    aria-label="Organization logo"
+                    accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                    selectedName={
+                      logo.selection.kind === "selected"
+                        ? logo.selection.name
+                        : null
+                    }
+                    aria-describedby={describedBy(
+                      logo.error && "organization-logo-error-file",
+                    )}
+                    aria-invalid={Boolean(logo.error)}
+                    className="@min-[36rem]/org:w-full [&>button]:px-2 [&>button]:whitespace-nowrap @min-[36rem]/org:[&>button]:w-full"
+                    onFiles={(files, event) => {
+                      const file = files[0];
+                      if (file) logo.onSelect(file);
+                      event.currentTarget.value = "";
+                    }}
+                  >
+                    Choose logo
+                  </FilePickerButton>
+                  {workspace.logo_file_id ||
+                  logo.selection.kind === "selected" ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={logo.onRemove}
+                      className="@min-[36rem]/org:w-full"
+                    >
+                      Remove logo
+                    </Button>
+                  ) : null}
+                  {logo.onCheckUpload ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={logo.onCheckUpload}
+                      className="@min-[36rem]/org:w-full"
+                    >
+                      Check upload
+                    </Button>
+                  ) : null}
+                </div>
+                <div className="grid min-w-0 gap-1 @min-[36rem]/org:mt-1">
+                  <label
+                    htmlFor="organization-logo"
+                    className="text-muted-foreground text-xs font-medium"
+                  >
+                    Mark
+                  </label>
+                  <Input
+                    id="organization-logo"
+                    aria-label="Organization mark"
+                    maxLength={3}
+                    value={current.logo}
+                    aria-invalid={Boolean(errors.logo)}
+                    aria-describedby={describedBy(
+                      "organization-logo-description",
+                      errors.logo && "organization-logo-error",
+                    )}
+                    onChange={(event) =>
+                      changeSetting("logo", event.target.value)
+                    }
+                    {...focusHandlers("mark")}
+                  />
+                  <RowNote id="organization-logo-description">
+                    Up to 3 letters or numbers.
+                  </RowNote>
+                  <RowError id="organization-logo-error">
+                    {errors.logo}
+                  </RowError>
+                </div>
+                {hasLogoNotices ? (
+                  <div className="col-span-2 grid min-w-0 gap-2 @min-[36rem]/org:col-span-1">
                     {logo.selection.kind === "removed" ? (
                       <p
                         role="status"
@@ -283,235 +308,416 @@ export function OrganizationEditor({
                         ) : null}
                       </div>
                     ) : null}
-                  </SettingsRow>
-                </>
-              ) : (
-                <>
-                  <PlaceholderRow
-                    id="organization-name"
-                    label="Name"
-                    loading={workspaceLoading}
-                    control={<LoadingInput id="organization-name" />}
-                  />
-                  <PlaceholderRow
-                    id="organization-logo"
-                    label="Mark"
-                    loading={workspaceLoading}
-                    control={<LoadingInput id="organization-logo" />}
-                  />
-                  <PlaceholderRow
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <LoadingRegion
+                  loading={workspaceLoading}
+                  label="Loading logo…"
+                  skeleton={
+                    <FilePickerButton
+                      id="organization-logo-file"
+                      aria-label="Organization logo, loading"
+                      accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                      disabled
+                      className="@min-[36rem]/org:w-full [&>button]:px-2 [&>button]:whitespace-nowrap @min-[36rem]/org:[&>button]:w-full"
+                      onFiles={() => undefined}
+                    >
+                      Choose logo
+                    </FilePickerButton>
+                  }
+                >
+                  <p
                     id="organization-logo-file"
-                    label="Logo"
+                    role="status"
+                    className="text-muted-foreground flex min-h-10 items-center text-sm"
+                  >
+                    Unavailable
+                  </p>
+                </LoadingRegion>
+                <div className="grid min-w-0 gap-1 @min-[36rem]/org:mt-1">
+                  <label
+                    htmlFor="organization-logo"
+                    className="text-muted-foreground text-xs font-medium"
+                  >
+                    Mark
+                  </label>
+                  <LoadingRegion
                     loading={workspaceLoading}
-                    control={
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <SkeletonMark size={32} />
-                        <FilePickerButton
-                          id="organization-logo-file"
-                          aria-label="Organization logo, loading"
-                          accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-                          disabled
-                          onFiles={() => undefined}
-                        >
-                          Choose logo
-                        </FilePickerButton>
-                      </div>
-                    }
-                  />
-                </>
-              )}
-            </SettingsGroup>
+                    label="Loading mark…"
+                    skeleton={<LoadingInput id="organization-logo" />}
+                  >
+                    <p
+                      id="organization-logo"
+                      role="status"
+                      className="text-muted-foreground flex min-h-10 items-center text-sm"
+                    >
+                      Unavailable
+                    </p>
+                  </LoadingRegion>
+                </div>
+              </>
+            )}
+          </div>
 
-            <SettingsGroup title="Region">
-              {ready ? (
-                <>
-                  <SettingsRow label="Format" htmlFor="locale">
+          <div
+            className={cn(
+              "grid min-w-0 content-start @min-[62rem]/org:[--row-label:5.25rem]",
+              STACKED_ROWS,
+            )}
+          >
+            {ready ? (
+              <SettingsRow label="Name" htmlFor="organization-name">
+                <Input
+                  id="organization-name"
+                  aria-label="Organization name"
+                  required
+                  maxLength={200}
+                  value={current.name}
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={describedBy(
+                    errors.name && "organization-name-error",
+                  )}
+                  onChange={(event) =>
+                    changeSetting("name", event.target.value)
+                  }
+                  className="text-xl font-semibold tracking-tight md:text-[1.375rem]"
+                  {...focusHandlers("name")}
+                />
+                <RowError id="organization-name-error">{errors.name}</RowError>
+              </SettingsRow>
+            ) : (
+              <PlaceholderRow
+                id="organization-name"
+                label="Name"
+                loading={workspaceLoading}
+                control={<LoadingInput id="organization-name" />}
+              />
+            )}
+            {ready && profile ? (
+              <>
+                <SettingsRow
+                  label="Legal name"
+                  htmlFor="organization-legal-name"
+                >
+                  <Input
+                    id="organization-legal-name"
+                    value={profile.legalName ?? ""}
+                    maxLength={profileLimits.legalName}
+                    aria-invalid={Boolean(profileErrors.legalName)}
+                    aria-describedby={describedBy(
+                      profileErrors.legalName &&
+                        "organization-legal-name-error",
+                    )}
+                    onChange={(event) =>
+                      onProfileChange("legalName", event.target.value)
+                    }
+                    {...focusHandlers("legalName")}
+                  />
+                  <RowError id="organization-legal-name-error">
+                    {profileErrors.legalName}
+                  </RowError>
+                </SettingsRow>
+                <SettingsRow
+                  label="Description"
+                  htmlFor="organization-description"
+                >
+                  <Textarea
+                    id="organization-description"
+                    value={profile.description ?? ""}
+                    maxLength={profileLimits.description}
+                    aria-invalid={Boolean(profileErrors.description)}
+                    aria-describedby={describedBy(
+                      profileErrors.description &&
+                        "organization-description-error",
+                    )}
+                    onChange={(event) =>
+                      onProfileChange("description", event.target.value)
+                    }
+                    {...focusHandlers("description")}
+                  />
+                  <RowError id="organization-description-error">
+                    {profileErrors.description}
+                  </RowError>
+                </SettingsRow>
+              </>
+            ) : null}
+          </div>
+
+          {showContacts && profile ? (
+            <div
+              className={cn(
+                "border-border mt-2 grid min-w-0 content-start border-t pt-4 @min-[36rem]/org:col-start-2 @min-[46rem]/org:col-start-3 @min-[46rem]/org:mt-0 @min-[46rem]/org:border-t-0 @min-[46rem]/org:border-l @min-[46rem]/org:pt-0 @min-[46rem]/org:pl-4 @min-[62rem]/org:[--row-label:6.25rem]",
+                STACKED_ROWS,
+              )}
+            >
+              <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <h3 className="text-sm font-semibold">Contact</h3>
+                <p className="text-muted-foreground text-xs">
+                  People see the email and phone in Help.
+                </p>
+              </div>
+              <SettingsRow
+                label="Contact email"
+                htmlFor="organization-contact-email"
+              >
+                <Input
+                  id="organization-contact-email"
+                  value={profile.contactEmail ?? ""}
+                  maxLength={profileLimits.contactEmail}
+                  aria-invalid={Boolean(profileErrors.contactEmail)}
+                  aria-describedby={describedBy(
+                    profileErrors.contactEmail &&
+                      "organization-contact-email-error",
+                  )}
+                  onChange={(event) =>
+                    onProfileChange("contactEmail", event.target.value)
+                  }
+                  {...focusHandlers("contactEmail")}
+                />
+                <RowError id="organization-contact-email-error">
+                  {profileErrors.contactEmail}
+                </RowError>
+              </SettingsRow>
+              <SettingsRow
+                label="Contact phone"
+                htmlFor="organization-contact-phone"
+              >
+                <Input
+                  id="organization-contact-phone"
+                  value={profile.contactPhone ?? ""}
+                  maxLength={profileLimits.contactPhone}
+                  aria-invalid={Boolean(profileErrors.contactPhone)}
+                  aria-describedby={describedBy(
+                    profileErrors.contactPhone &&
+                      "organization-contact-phone-error",
+                  )}
+                  onChange={(event) =>
+                    onProfileChange("contactPhone", event.target.value)
+                  }
+                  {...focusHandlers("contactPhone")}
+                />
+                <RowError id="organization-contact-phone-error">
+                  {profileErrors.contactPhone}
+                </RowError>
+              </SettingsRow>
+              <SettingsRow
+                label="Postal address"
+                htmlFor="organization-postal-address"
+              >
+                <Textarea
+                  id="organization-postal-address"
+                  value={profile.postalAddress ?? ""}
+                  maxLength={profileLimits.postalAddress}
+                  aria-invalid={Boolean(profileErrors.postalAddress)}
+                  aria-describedby={describedBy(
+                    profileErrors.postalAddress &&
+                      "organization-postal-address-error",
+                  )}
+                  onChange={(event) =>
+                    onProfileChange("postalAddress", event.target.value)
+                  }
+                  {...focusHandlers("postalAddress")}
+                />
+                <RowError id="organization-postal-address-error">
+                  {profileErrors.postalAddress}
+                </RowError>
+              </SettingsRow>
+            </div>
+          ) : null}
+        </div>
+      </SettingsGroup>
+
+      <SettingsColumns
+        ruled={false}
+        left={
+          <SettingsGroup title="Region">
+            {ready ? (
+              <>
+                <SettingsRow label="Format" htmlFor="locale">
+                  <div className={hiddenFieldLabel}>
+                    <SearchSelect
+                      id="locale"
+                      popupClassName="slim-ui"
+                      label="Regional format"
+                      value={current.locale}
+                      disabled={editDisabled}
+                      options={localeOptions.map((tag) => ({
+                        value: tag,
+                        label: organizationLocaleLabel(tag),
+                      }))}
+                      onValueChange={(value) => changeSetting("locale", value)}
+                    />
+                  </div>
+                </SettingsRow>
+                <SettingsRow label="Timezone" htmlFor="timezone">
+                  <div className={hiddenFieldLabel}>
+                    <SearchSelect
+                      id="timezone"
+                      popupClassName="slim-ui"
+                      label="Timezone"
+                      value={current.timezone}
+                      disabled={editDisabled}
+                      options={timezoneOptions}
+                      onValueChange={(value) =>
+                        changeSetting("timezone", value)
+                      }
+                    />
+                  </div>
+                </SettingsRow>
+                <SettingsRow label="Currency" htmlFor="currency">
+                  <div className={hiddenFieldLabel}>
+                    <SearchSelect
+                      id="currency"
+                      popupClassName="slim-ui"
+                      label="Currency"
+                      value={current.currency}
+                      disabled={editDisabled}
+                      options={currencyOptions}
+                      onValueChange={(value) =>
+                        changeSetting("currency", value)
+                      }
+                    />
+                  </div>
+                </SettingsRow>
+                <SettingsRow label="Week starts" htmlFor="week-start">
+                  <div className="min-w-0 md:max-w-48">
+                    <Select
+                      id="week-start"
+                      aria-label="Week starts on"
+                      value={
+                        current.week === "Monday" || current.week === "Sunday"
+                          ? current.week
+                          : ""
+                      }
+                      placeholder={
+                        current.week === "Monday" || current.week === "Sunday"
+                          ? undefined
+                          : "Choose a valid option"
+                      }
+                      aria-invalid={Boolean(errors.week)}
+                      aria-describedby={describedBy(
+                        errors.week && "week-start-error",
+                      )}
+                      onValueChange={(value) => changeSetting("week", value)}
+                    >
+                      <SelectItem value="Monday">Monday</SelectItem>
+                      <SelectItem value="Sunday">Sunday</SelectItem>
+                    </Select>
+                  </div>
+                  <RowError id="week-start-error">{errors.week}</RowError>
+                </SettingsRow>
+                <SettingsRow label="Business hours" htmlFor="business-hours">
+                  <Input
+                    id="business-hours"
+                    maxLength={200}
+                    value={current.hours}
+                    aria-invalid={Boolean(errors.hours)}
+                    aria-describedby={describedBy(
+                      "business-hours-description",
+                      errors.hours && "business-hours-error",
+                    )}
+                    onChange={(event) =>
+                      changeSetting("hours", event.target.value)
+                    }
+                    className="md:max-w-48"
+                  />
+                  <RowNote id="business-hours-description">
+                    Use 24-hour time and a dash, for example 09:00–18:00.
+                  </RowNote>
+                  <RowError id="business-hours-error">{errors.hours}</RowError>
+                </SettingsRow>
+              </>
+            ) : (
+              <>
+                <PlaceholderRow
+                  id="locale"
+                  label="Format"
+                  loading={workspaceLoading}
+                  control={
                     <div className={hiddenFieldLabel}>
                       <SearchSelect
                         id="locale"
                         popupClassName="slim-ui"
                         label="Regional format"
-                        value={current.locale}
-                        disabled={editDisabled}
+                        value=""
+                        disabled
                         options={localeOptions.map((tag) => ({
                           value: tag,
                           label: organizationLocaleLabel(tag),
                         }))}
-                        onValueChange={(value) =>
-                          changeSetting("locale", value)
-                        }
+                        onValueChange={() => undefined}
                       />
                     </div>
-                  </SettingsRow>
-                  <SettingsRow label="Timezone" htmlFor="timezone">
+                  }
+                />
+                <PlaceholderRow
+                  id="timezone"
+                  label="Timezone"
+                  loading={workspaceLoading}
+                  control={
                     <div className={hiddenFieldLabel}>
                       <SearchSelect
                         id="timezone"
                         popupClassName="slim-ui"
                         label="Timezone"
-                        value={current.timezone}
-                        disabled={editDisabled}
+                        value=""
+                        disabled
                         options={timezoneOptions}
-                        onValueChange={(value) =>
-                          changeSetting("timezone", value)
-                        }
+                        onValueChange={() => undefined}
                       />
                     </div>
-                  </SettingsRow>
-                  <SettingsRow label="Currency" htmlFor="currency">
+                  }
+                />
+                <PlaceholderRow
+                  id="currency"
+                  label="Currency"
+                  loading={workspaceLoading}
+                  control={
                     <div className={hiddenFieldLabel}>
                       <SearchSelect
                         id="currency"
                         popupClassName="slim-ui"
                         label="Currency"
-                        value={current.currency}
-                        disabled={editDisabled}
+                        value=""
+                        disabled
                         options={currencyOptions}
-                        onValueChange={(value) =>
-                          changeSetting("currency", value)
-                        }
+                        onValueChange={() => undefined}
                       />
                     </div>
-                  </SettingsRow>
-                  <SettingsRow label="Week starts" htmlFor="week-start">
+                  }
+                />
+                <PlaceholderRow
+                  id="week-start"
+                  label="Week starts"
+                  loading={workspaceLoading}
+                  control={
                     <div className="min-w-0 md:max-w-48">
                       <Select
                         id="week-start"
                         aria-label="Week starts on"
-                        value={
-                          current.week === "Monday" || current.week === "Sunday"
-                            ? current.week
-                            : ""
-                        }
-                        placeholder={
-                          current.week === "Monday" || current.week === "Sunday"
-                            ? undefined
-                            : "Choose a valid option"
-                        }
-                        aria-invalid={Boolean(errors.week)}
-                        aria-describedby={describedBy(
-                          errors.week && "week-start-error",
-                        )}
-                        onValueChange={(value) => changeSetting("week", value)}
+                        value=""
+                        placeholder="Choose a valid option"
+                        disabled
+                        onValueChange={() => undefined}
                       >
                         <SelectItem value="Monday">Monday</SelectItem>
                         <SelectItem value="Sunday">Sunday</SelectItem>
                       </Select>
                     </div>
-                    <RowError id="week-start-error">{errors.week}</RowError>
-                  </SettingsRow>
-                  <SettingsRow label="Business hours" htmlFor="business-hours">
-                    <Input
-                      id="business-hours"
-                      maxLength={200}
-                      value={current.hours}
-                      aria-invalid={Boolean(errors.hours)}
-                      aria-describedby={describedBy(
-                        "business-hours-description",
-                        errors.hours && "business-hours-error",
-                      )}
-                      onChange={(event) =>
-                        changeSetting("hours", event.target.value)
-                      }
-                      className="md:max-w-48"
-                    />
-                    <RowNote id="business-hours-description">
-                      Use 24-hour time and a dash, for example 09:00–18:00.
-                    </RowNote>
-                    <RowError id="business-hours-error">
-                      {errors.hours}
-                    </RowError>
-                  </SettingsRow>
-                </>
-              ) : (
-                <>
-                  <PlaceholderRow
-                    id="locale"
-                    label="Format"
-                    loading={workspaceLoading}
-                    control={
-                      <div className={hiddenFieldLabel}>
-                        <SearchSelect
-                          id="locale"
-                          popupClassName="slim-ui"
-                          label="Regional format"
-                          value=""
-                          disabled
-                          options={localeOptions.map((tag) => ({
-                            value: tag,
-                            label: organizationLocaleLabel(tag),
-                          }))}
-                          onValueChange={() => undefined}
-                        />
-                      </div>
-                    }
-                  />
-                  <PlaceholderRow
-                    id="timezone"
-                    label="Timezone"
-                    loading={workspaceLoading}
-                    control={
-                      <div className={hiddenFieldLabel}>
-                        <SearchSelect
-                          id="timezone"
-                          popupClassName="slim-ui"
-                          label="Timezone"
-                          value=""
-                          disabled
-                          options={timezoneOptions}
-                          onValueChange={() => undefined}
-                        />
-                      </div>
-                    }
-                  />
-                  <PlaceholderRow
-                    id="currency"
-                    label="Currency"
-                    loading={workspaceLoading}
-                    control={
-                      <div className={hiddenFieldLabel}>
-                        <SearchSelect
-                          id="currency"
-                          popupClassName="slim-ui"
-                          label="Currency"
-                          value=""
-                          disabled
-                          options={currencyOptions}
-                          onValueChange={() => undefined}
-                        />
-                      </div>
-                    }
-                  />
-                  <PlaceholderRow
-                    id="week-start"
-                    label="Week starts"
-                    loading={workspaceLoading}
-                    control={
-                      <div className="min-w-0 md:max-w-48">
-                        <Select
-                          id="week-start"
-                          aria-label="Week starts on"
-                          value=""
-                          placeholder="Choose a valid option"
-                          disabled
-                          onValueChange={() => undefined}
-                        >
-                          <SelectItem value="Monday">Monday</SelectItem>
-                          <SelectItem value="Sunday">Sunday</SelectItem>
-                        </Select>
-                      </div>
-                    }
-                  />
-                  <PlaceholderRow
-                    id="business-hours"
-                    label="Business hours"
-                    loading={workspaceLoading}
-                    control={<LoadingInput id="business-hours" />}
-                  />
-                </>
-              )}
-            </SettingsGroup>
-          </>
+                  }
+                />
+                <PlaceholderRow
+                  id="business-hours"
+                  label="Business hours"
+                  loading={workspaceLoading}
+                  control={<LoadingInput id="business-hours" />}
+                />
+              </>
+            )}
+          </SettingsGroup>
         }
         right={
           <>
@@ -529,7 +735,7 @@ export function OrganizationEditor({
             <SettingsGroup
               title="New departments"
               hint="Each department added in the Sandbox from now on starts with these."
-              className={profile ? undefined : "border-b-0"}
+              className="border-b-0"
             >
               {ready && setupDefaults ? (
                 <SetupDefaultsRow
@@ -546,63 +752,9 @@ export function OrganizationEditor({
           </>
         }
       />
-
-      {profile ? (
-        <AdvancedSection
-          storageKey="manage.organization.profile"
-          title="Profile"
-          summary={profileSummary(profile, contactsVisible)}
-          forceOpen={profileHasError}
-          className="border-t-0 py-3"
-        >
-          <div role="group" aria-label="Organization profile">
-            {profileFields.map(({ key, label }) => {
-              const id = profileFieldIds[key];
-              const error = profileErrors[key];
-              const multiline =
-                key === "description" || key === "postalAddress";
-              const control = {
-                id,
-                value: profile[key] ?? "",
-                maxLength: profileLimits[key],
-                "aria-invalid": Boolean(error),
-                "aria-describedby": describedBy(error && `${id}-error`),
-              };
-              return (
-                <SettingsRow key={key} label={label} htmlFor={id}>
-                  {multiline ? (
-                    <Textarea
-                      {...control}
-                      onChange={(event) =>
-                        onProfileChange(key, event.target.value)
-                      }
-                    />
-                  ) : (
-                    <Input
-                      {...control}
-                      onChange={(event) =>
-                        onProfileChange(key, event.target.value)
-                      }
-                    />
-                  )}
-                  <RowError id={`${id}-error`}>{error}</RowError>
-                </SettingsRow>
-              );
-            })}
-          </div>
-        </AdvancedSection>
-      ) : null}
     </fieldset>
   );
 }
-
-const profileFieldIds: Record<WorkspaceProfileField, string> = {
-  legalName: "organization-legal-name",
-  description: "organization-description",
-  contactEmail: "organization-contact-email",
-  contactPhone: "organization-contact-phone",
-  postalAddress: "organization-postal-address",
-};
 
 /** The "New departments" boxes before the read: real labels, no choice yet. */
 const NO_SETUP_DEFAULTS: DepartmentSetupDefaults = {

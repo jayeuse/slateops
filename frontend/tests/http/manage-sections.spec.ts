@@ -161,7 +161,11 @@ async function installEverySection(page: Page) {
 }
 
 const sections = [
-  { view: "organization", title: "Organization", ready: "Identity" },
+  {
+    view: "organization",
+    title: "Organization",
+    ready: "Organization profile",
+  },
   { view: "backup", title: "Backup", ready: "Back up now" },
   { view: "audit", title: "Audit", ready: "Quote Q-1000" },
   { view: "jobs", title: "Jobs", ready: "Weekly report 1" },
@@ -408,10 +412,10 @@ test("no Manage section scrolls the page at 1280 by 720", async ({ page }) => {
   ).toBeInViewport();
 });
 
-test("the Organization settings fit their panel at 1440 by 900, with every group and Save in view", async ({
+test("the Organization settings fit their panel at 1920 by 1080, and at 1440 by 900 the profile, Region, Look and Save are in view", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await installEverySection(page);
   await openSection(page, sections[0]);
   const settings = page.getByRole("region", {
@@ -431,16 +435,35 @@ test("the Organization settings fit their panel at 1440 by 900, with every group
       ),
     );
   await expect.poll(overflow).toBe(0);
-  for (const group of ["Identity", "Region", "Look", "New departments"])
+  for (const group of [
+    "Organization profile",
+    "Region",
+    "Look",
+    "New departments",
+  ])
     await expect(
       settings.getByRole("group", { name: group, exact: true }),
     ).toBeInViewport({ ratio: 1 });
   await expect(
-    settings.getByRole("button", { name: /^Profile/ }),
+    settings.getByRole("textbox", { name: "Postal address" }),
   ).toBeInViewport();
   await expect(
     settings.getByRole("button", { name: "Save settings" }),
   ).toBeInViewport();
+  await expectNoPageScroll(page);
+
+  // The open profile takes more height, so New departments scrolls in the panel.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const group of ["Organization profile", "Look"])
+    await expect(
+      settings.getByRole("group", { name: group, exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+  await expect(
+    settings.getByRole("textbox", { name: "Business hours" }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    settings.getByRole("button", { name: "Save settings" }),
+  ).toBeInViewport({ ratio: 1 });
   await expectNoPageScroll(page);
 });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Layers, UserRound } from "lucide-react";
+import { useState } from "react";
 
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Alert } from "@/components/ui/alert";
@@ -9,6 +10,7 @@ import { SaveFooter } from "@/components/ui/save-footer";
 import { Button } from "@/components/ui/button";
 import { SkeletonText } from "@/components/ui/skeleton-parts";
 import type { OrganizationTheme } from "@/lib/appearance-preferences";
+import { cn } from "@/lib/utils";
 import { WorkspaceLogo } from "../../shared/runtime/workspace-logo";
 import {
   organizationLocaleLabel,
@@ -22,6 +24,8 @@ import { OrganizationEditor } from "./organization-editor";
 import { LookSwatch } from "./organization-look";
 import { OrganizationReader } from "./organization-reader";
 import type { SettingsPanelForm } from "./panel-ui";
+
+export type OrganizationPreviewField = "name" | "mark" | WorkspaceProfileField;
 
 export type OrganizationLogoProps = {
   blob: Blob | null | undefined;
@@ -118,6 +122,8 @@ export function OrganizationPanel({
   onSetupDefaultChange,
 }: OrganizationPanelProps) {
   const { saveSection, current, changeSetting, errors, clearDraft } = form;
+  const [focusedField, setFocusedField] =
+    useState<OrganizationPreviewField | null>(null);
   const organizationName =
     !logo.concealed && workspace
       ? current.name.trim() || "Unnamed organization"
@@ -193,6 +199,12 @@ export function OrganizationPanel({
                   organizationName={organizationName}
                   setupDefaults={setupDefaults}
                   onSetupDefaultChange={onSetupDefaultChange}
+                  onFieldFocus={setFocusedField}
+                  onFieldBlur={(field) =>
+                    setFocusedField((active) =>
+                      active === field ? null : active,
+                    )
+                  }
                 />
               </div>
               {workspaceLoading && !workspace ? (
@@ -244,6 +256,9 @@ export function OrganizationPanel({
             relatedAreasVisible={relatedAreasVisible}
             live={!readOnly}
             theme={theme}
+            profile={readOnly ? undefined : profile}
+            contactsVisible={readOnly ? false : contactsVisible}
+            focusedField={readOnly ? null : focusedField}
           />
         </aside>
       </div>
@@ -251,7 +266,14 @@ export function OrganizationPanel({
   );
 }
 
-/** The live preview: the mark, the name, and the region as it will read. */
+function previewHighlight(active: boolean) {
+  return cn(
+    "rounded-[var(--radius-min)] transition-[background-color,box-shadow] duration-(--motion-fast) ease-(--ease-out) motion-reduce:transition-none",
+    active && "bg-action-tint shadow-[0_0_0_4px_var(--action-tint)]",
+  );
+}
+
+/** The live preview: the mark, the name, profile details, and Help contacts. */
 function OrganizationPreview({
   workspace,
   loading,
@@ -263,6 +285,9 @@ function OrganizationPreview({
   relatedAreasVisible,
   live,
   theme,
+  profile,
+  contactsVisible,
+  focusedField,
 }: {
   workspace: ManageWorkspaceProfile | undefined;
   /** The settings read is running and nothing is cached yet. */
@@ -277,7 +302,28 @@ function OrganizationPreview({
   live: boolean;
   /** The look, drawn on a piece of the Sandbox canvas. */
   theme: OrganizationTheme;
+  profile: WorkspaceProfileFormFields | undefined;
+  contactsVisible: boolean;
+  focusedField: OrganizationPreviewField | null;
 }) {
+  const legalName = live && profile ? (profile.legalName?.trim() ?? "") : "";
+  const description =
+    live && profile ? (profile.description?.trim() ?? "") : "";
+  const postalAddress =
+    live && profile && contactsVisible
+      ? (profile.postalAddress?.trim() ?? "")
+      : "";
+  const hasProfileText = Boolean(legalName || description || postalAddress);
+  const contactEmail =
+    live && profile && contactsVisible
+      ? (profile.contactEmail?.trim() ?? "")
+      : "";
+  const contactPhone =
+    live && profile && contactsVisible
+      ? (profile.contactPhone?.trim() ?? "")
+      : "";
+  const hasContacts = Boolean(contactEmail || contactPhone);
+
   return (
     <div
       role="region"
@@ -297,13 +343,22 @@ function OrganizationPreview({
       </div>
       <div className="grid gap-3 p-4">
         <div className="flex min-w-0 items-center gap-3">
-          <WorkspaceLogo
-            blob={logo.blob}
-            name={organizationName}
-            mark={current.logo}
-            hidden={logo.concealed}
-            className="size-11 rounded-[var(--radius)] text-sm"
-          />
+          <span
+            data-preview-field="mark"
+            data-highlighted={focusedField === "mark" || undefined}
+            className={cn(
+              "shrink-0",
+              previewHighlight(focusedField === "mark"),
+            )}
+          >
+            <WorkspaceLogo
+              blob={logo.blob}
+              name={organizationName}
+              mark={current.logo}
+              hidden={logo.concealed}
+              className="size-10 rounded-[var(--radius)] text-sm"
+            />
+          </span>
           <div className="min-w-0">
             {loading && !workspace ? (
               <>
@@ -312,7 +367,14 @@ function OrganizationPreview({
               </>
             ) : (
               <>
-                <h3 className="font-semibold break-words">
+                <h3
+                  data-preview-field="name"
+                  data-highlighted={focusedField === "name" || undefined}
+                  className={cn(
+                    "font-semibold break-words",
+                    previewHighlight(focusedField === "name"),
+                  )}
+                >
                   {workspace
                     ? organizationName
                     : "Organization details unavailable"}
@@ -326,6 +388,46 @@ function OrganizationPreview({
             )}
           </div>
         </div>
+        {workspace && hasProfileText ? (
+          <div className="grid min-w-0 gap-2 break-words">
+            {legalName ? (
+              <p
+                data-preview-field="legalName"
+                data-highlighted={focusedField === "legalName" || undefined}
+                className={cn(
+                  "text-muted-foreground text-sm break-words",
+                  previewHighlight(focusedField === "legalName"),
+                )}
+              >
+                {legalName}
+              </p>
+            ) : null}
+            {description ? (
+              <p
+                data-preview-field="description"
+                data-highlighted={focusedField === "description" || undefined}
+                className={cn(
+                  "text-foreground/90 text-sm break-words whitespace-pre-line",
+                  previewHighlight(focusedField === "description"),
+                )}
+              >
+                {description}
+              </p>
+            ) : null}
+            {postalAddress ? (
+              <p
+                data-preview-field="postalAddress"
+                data-highlighted={focusedField === "postalAddress" || undefined}
+                className={cn(
+                  "text-muted-foreground text-sm break-words whitespace-pre-line",
+                  previewHighlight(focusedField === "postalAddress"),
+                )}
+              >
+                {postalAddress}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {logo.onRetryImage ? (
           <Button
             type="button"
@@ -370,6 +472,53 @@ function OrganizationPreview({
             it, and a look never changes the page's words. */}
         <LookSwatch theme={theme} />
       </div>
+      {live && workspace && profile && contactsVisible ? (
+        <section
+          aria-label="Help preview"
+          className="border-border border-t px-4 py-3"
+        >
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h3 className="text-sm font-semibold">
+              Contact your administrator
+            </h3>
+            <span className="text-muted-foreground text-xs">In Help</span>
+          </div>
+          {hasContacts ? (
+            <dl className="grid gap-2 text-sm">
+              <div
+                data-preview-field="contactEmail"
+                data-highlighted={focusedField === "contactEmail" || undefined}
+                className={cn(
+                  "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2",
+                  previewHighlight(focusedField === "contactEmail"),
+                )}
+              >
+                <dt className="text-muted-foreground">Email</dt>
+                <dd className="min-w-0 break-words">
+                  {contactEmail || "Not provided"}
+                </dd>
+              </div>
+              <div
+                data-preview-field="contactPhone"
+                data-highlighted={focusedField === "contactPhone" || undefined}
+                className={cn(
+                  "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-2",
+                  previewHighlight(focusedField === "contactPhone"),
+                )}
+              >
+                <dt className="text-muted-foreground">Phone</dt>
+                <dd className="min-w-0 break-words">
+                  {contactPhone || "Not provided"}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              Administrator contacts have not been configured.
+            </p>
+          )}
+        </section>
+      ) : null}
       {relatedAreasVisible ? (
         <nav
           aria-label="Related workspace areas"
