@@ -178,7 +178,15 @@ export type PostViewer = {
 };
 
 export type PostMenuAction =
-  "copy-link" | "history" | "unpublish" | "archive" | "restore" | "delete";
+  | "edit"
+  | "pin"
+  | "unpin"
+  | "copy-link"
+  | "history"
+  | "unpublish"
+  | "archive"
+  | "restore"
+  | "delete";
 
 /** The author or a manager changes a post; the server decides at last. */
 function mayChange(post: BoardPost, viewer: PostViewer): boolean {
@@ -219,6 +227,9 @@ export function postMenuActions(
 ): PostMenuAction[] {
   const actions: PostMenuAction[] = [];
   const published = post.status === "published" && post.postRevision === null;
+  if (canEditPost(post, viewer)) actions.push("edit");
+  if (viewer.boardActive && viewer.canManage && post.status !== "archived")
+    actions.push(post.pinned ? "unpin" : "pin");
   if (published) actions.push("copy-link");
   if (published && post.edited) actions.push("history");
   if (!mayChange(post, viewer)) return actions;

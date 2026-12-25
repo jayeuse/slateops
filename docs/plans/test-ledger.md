@@ -2336,3 +2336,5 @@ The D13 fresh root removes the former 20-revision upgrade lineage, not current s
 | frontend/tests/http/comms-sidebar.spec.ts | 2 | frontend/tests/http/comms-sidebar.spec.ts | PR 17 shows the search scope in the Where select; the same two tests check its value |
 | frontend/tests/http/comms-details.spec.ts | 7 | frontend/tests/http/comms-details.spec.ts | PR 16 moves Follow/Unfollow, Resolve/Reopen, Copy thread link, and Thread settings into the Thread actions menu, moves Locked/Archived to the 48px header, and removes per-row departments from MembersPanel |
 | frontend/tests/http/comms-live-api-helper.spec.ts | 2 | frontend/tests/http/comms-live-api-helper.spec.ts | PR 16 moves Follow/Unfollow thread into the Thread actions menu |
+| frontend/tests/isolated/boards/post-list-rules.spec.ts | 4 | frontend/tests/isolated/boards/post-list-rules.spec.ts | D2: Edit and, for a manager, Pin moved into the one post menu (N16) |
+| frontend/tests/http/boards-live-posts.spec.ts | 4 | frontend/tests/http/boards-live-posts.spec.ts | D2: the Edit button became an item of the one post menu (N16) |

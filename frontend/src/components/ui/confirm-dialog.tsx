@@ -25,6 +25,8 @@ type ConfirmDialogProps = {
   /** Says what happens: "Delete group", never "OK". */
   confirmLabel: string;
   cancelLabel?: string;
+  /** A second answer, between Cancel and the main one. */
+  otherAnswer?: { label: string; onSelect: () => void };
   /** Danger marks only destruction (One Meaning Rule). */
   tone: "destructive" | "neutral";
   onConfirm: () => void;
@@ -67,6 +69,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   cancelLabel = "Cancel",
+  otherAnswer,
   tone,
   onConfirm,
   onCancel,
@@ -126,6 +129,16 @@ export function ConfirmDialog({
           >
             {cancelLabel}
           </Button>
+          {otherAnswer ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={locked}
+              onClick={otherAnswer.onSelect}
+            >
+              {otherAnswer.label}
+            </Button>
+          ) : null}
           <DisabledReason stable reason={reason}>
             <Button
               type="button"

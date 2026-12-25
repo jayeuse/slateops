@@ -274,7 +274,8 @@ async function openDraftAttachments(page: Page) {
   await page.goto(`/boards?board=${boardId}&section=posts&show=drafts`);
   const draft = page.getByRole("article", { name: title, exact: true });
   await draft.getByRole("button", { name: new RegExp(`^${title}`) }).click();
-  await draft.getByRole("button", { name: "Edit", exact: true }).click();
+  await draft.getByRole("button", { name: "More post actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Edit post", exact: true });
   const panel = editor.getByRole("region", { name: "Post attachments" });
   await expect(panel.getByText("No attachments yet.")).toBeVisible();

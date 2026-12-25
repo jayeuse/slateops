@@ -62,6 +62,17 @@ class PostRevisionWrite(BaseModel):
     post_revision: int = Field(ge=1)
 
 
+class PostPin(PostRevisionWrite):
+    pinned: StrictBool
+    replace_pinned: StrictBool = False
+
+    @model_validator(mode="after")
+    def replace_only_when_pinning(self) -> Self:
+        if self.replace_pinned and not self.pinned:
+            raise ValueError("replace_pinned requires pinned to be true")
+        return self
+
+
 class PostSchedule(PostRevisionWrite):
     publish_at: datetime
 

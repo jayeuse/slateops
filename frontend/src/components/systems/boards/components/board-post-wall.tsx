@@ -17,7 +17,6 @@ import {
   Image as ImageIcon,
   Pin,
   Search,
-  SquarePen,
 } from "lucide-react";
 import { PersonCardPopover } from "@/components/person-card";
 import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
@@ -27,6 +26,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -43,7 +43,6 @@ import type { BoardManagementBoard } from "../adapters/board-management-api";
 import type { BoardPost, BoardPostPage } from "../adapters/board-posts-api";
 import {
   authorInitials,
-  canEditPost,
   groupPostsByDate,
   highlightMatches,
   POST_STATE_LABELS,
@@ -60,6 +59,9 @@ import { HydratedBoardAttachments } from "./server-backed-board-attachments";
 import { HydratedBoardRecordLinks } from "./hydrated-board-record-links";
 
 const MENU_LABELS: Record<PostMenuAction, string> = {
+  edit: "Edit",
+  pin: "Pin to top",
+  unpin: "Unpin",
   "copy-link": "Copy link",
   history: "Edit history",
   unpublish: "Unpublish",
@@ -67,6 +69,14 @@ const MENU_LABELS: Record<PostMenuAction, string> = {
   restore: "Restore",
   delete: "Delete draft",
 };
+
+const PRIMARY_ACTIONS = new Set<PostMenuAction>([
+  "edit",
+  "pin",
+  "unpin",
+  "copy-link",
+  "history",
+]);
 
 function shortDate(timestamp: string, region: WorkspaceRegion): string {
   return formatWorkspaceDateTime(timestamp, region, {
@@ -289,77 +299,71 @@ type PostActionsProps = {
   /** The editor is opening or saving a post, so no other change may start. */
   editorBusy: boolean;
   busyPostId: string | null;
-  onEdit: (post: BoardPost) => void;
   onAction: (post: BoardPost, action: PostMenuAction) => void;
   onMenuOpen: (post: BoardPost) => void;
 };
 
 function PostActionButtons({
   post,
-  showEdit,
   actions,
 }: {
   post: BoardPost;
-  showEdit: boolean;
   actions: PostActionsProps;
 }) {
-  const canEdit =
-    showEdit && canEditPost(post, actions.viewer) && actions.canEditPosts;
   const menu = postMenuActions(
     post,
     actions.viewer,
     actions.publishedBeforeFor(post.id),
-  );
+  ).filter((action) => action !== "edit" || actions.canEditPosts);
   const busy = actions.editorBusy || actions.busyPostId === post.id;
-  if (!canEdit && menu.length === 0) return null;
+  if (menu.length === 0) return null;
+  const primary = menu.filter((action) => PRIMARY_ACTIONS.has(action));
+  const lifecycle = menu.filter((action) => !PRIMARY_ACTIONS.has(action));
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
-      {canEdit ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="shrink-0"
-          disabled={busy}
-          onClick={() => actions.onEdit(post)}
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (open && readsPostManageState(post, actions.viewer))
+            actions.onMenuOpen(post);
+        }}
+      >
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
+              aria-label="More post actions"
+              disabled={busy}
+            />
+          }
         >
-          <SquarePen aria-hidden="true" />
-          Edit
-        </Button>
-      ) : null}
-      {menu.length > 0 ? (
-        <DropdownMenu
-          onOpenChange={(open) => {
-            if (open && readsPostManageState(post, actions.viewer))
-              actions.onMenuOpen(post);
-          }}
-        >
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="shrink-0"
-                aria-label="More post actions"
-                disabled={busy}
-              />
-            }
-          >
-            <Ellipsis aria-hidden="true" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="slim-ui min-w-44">
-            {menu.map((action) => (
-              <DropdownMenuItem
-                key={action}
-                className={action === "delete" ? "text-danger-text" : undefined}
-                onClick={() => actions.onAction(post, action)}
-              >
-                {MENU_LABELS[action]}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+          <Ellipsis aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="slim-ui min-w-44">
+          {primary.map((action) => (
+            <DropdownMenuItem
+              key={action}
+              onClick={() => actions.onAction(post, action)}
+            >
+              {MENU_LABELS[action]}
+            </DropdownMenuItem>
+          ))}
+          {primary.length > 0 && lifecycle.length > 0 ? (
+            <DropdownMenuSeparator />
+          ) : null}
+          {lifecycle.map((action) => (
+            <DropdownMenuItem
+              key={action}
+              className={action === "delete" ? "text-danger-text" : undefined}
+              onClick={() => actions.onAction(post, action)}
+            >
+              {MENU_LABELS[action]}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
@@ -491,7 +495,7 @@ function LeadNotice({
           onHistory={() => actions.onAction(post, "history")}
         />
         <PostExpiry post={post} region={region} now={now} />
-        <PostActionButtons post={post} showEdit actions={actions} />
+        <PostActionButtons post={post} actions={actions} />
       </div>
     </article>
   );
@@ -610,7 +614,7 @@ function RecentStory({
           ) : null}
           <AttachmentMarks post={post} />
         </div>
-        <PostActionButtons post={post} showEdit={open} actions={actions} />
+        <PostActionButtons post={post} actions={actions} />
       </div>
     </article>
   );
@@ -648,74 +652,79 @@ function HeadlineRow({
       aria-labelledby={titleId}
       className="border-border border-t first:border-t-0"
     >
-      <h3 className="m-0 text-base font-normal">
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={panelId}
-          onClick={onToggle}
-          className="focus-visible:outline-ring hover:bg-tint-hover -ml-3 grid min-h-11 w-[calc(100%+0.75rem)] grid-cols-[minmax(0,1fr)_auto] items-start gap-4 rounded-lg px-3 py-3 text-left outline-offset-[-2px] focus-visible:outline-2 max-md:pt-2 max-md:pb-3"
-        >
-          <span className="block min-w-0 lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-6">
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base leading-[22px] font-semibold">
-              <span id={titleId} className="break-words">
-                <HighlightedText text={post.title} query={query} />
+      <div className="flex items-start gap-1">
+        <h3 className="m-0 min-w-0 flex-1 text-base font-normal">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            onClick={onToggle}
+            className="focus-visible:outline-ring hover:bg-tint-hover -ml-3 grid min-h-11 w-[calc(100%+0.75rem)] grid-cols-[minmax(0,1fr)_auto] items-start gap-4 rounded-lg px-3 py-3 text-left outline-offset-[-2px] focus-visible:outline-2 max-md:pt-2 max-md:pb-3"
+          >
+            <span className="block min-w-0 lg:grid lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-6">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base leading-[22px] font-semibold">
+                <span id={titleId} className="break-words">
+                  <HighlightedText text={post.title} query={query} />
+                </span>
+                {post.pinned ? <PinnedMark /> : null}
+                {post.important ? <ImportantBadge /> : null}
+                {!expanded &&
+                post.expiresAt &&
+                Date.parse(post.expiresAt) <= now ? (
+                  <span className="text-muted-foreground text-xs font-medium">
+                    Expired
+                  </span>
+                ) : null}
+                {post.status === "draft" ? (
+                  <span className="text-muted-foreground text-xs font-medium">
+                    Draft
+                  </span>
+                ) : null}
+                {post.status === "archived" ? (
+                  <span className="text-muted-foreground text-xs font-medium">
+                    Archived
+                  </span>
+                ) : null}
+                {post.status === "scheduled" && post.publishAt && region ? (
+                  <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">
+                    Publishes{" "}
+                    {formatWorkspaceDateTime(post.publishAt, region, {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                ) : null}
               </span>
-              {post.pinned ? <PinnedMark /> : null}
-              {post.important ? <ImportantBadge /> : null}
-              {!expanded &&
-              post.expiresAt &&
-              Date.parse(post.expiresAt) <= now ? (
-                <span className="text-muted-foreground text-xs font-medium">
-                  Expired
-                </span>
-              ) : null}
-              {post.status === "draft" ? (
-                <span className="text-muted-foreground text-xs font-medium">
-                  Draft
-                </span>
-              ) : null}
-              {post.status === "archived" ? (
-                <span className="text-muted-foreground text-xs font-medium">
-                  Archived
-                </span>
-              ) : null}
-              {post.status === "scheduled" && post.publishAt && region ? (
-                <span className="text-muted-foreground text-xs font-medium whitespace-nowrap">
-                  Publishes{" "}
-                  {formatWorkspaceDateTime(post.publishAt, region, {
-                    weekday: "short",
-                    month: "short",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
+              {!expanded ? (
+                <span className="text-muted-foreground mt-px line-clamp-1 text-sm leading-[22px] lg:mt-0">
+                  <HighlightedText text={post.body} query={query} />
                 </span>
               ) : null}
             </span>
-            {!expanded ? (
-              <span className="text-muted-foreground mt-px line-clamp-1 text-sm leading-[22px] lg:mt-0">
-                <HighlightedText text={post.body} query={query} />
-              </span>
-            ) : null}
-          </span>
-          <span className="text-muted-foreground flex shrink-0 items-center gap-2 text-sm leading-[22px]">
-            <AttachmentMarks post={post} />
-            {!expanded ? (
-              <span className="max-md:hidden lg:w-28 lg:truncate">
-                <HighlightedText text={authorLabel} query={query} />
-              </span>
-            ) : null}
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                "size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none",
-                expanded && "rotate-180",
-              )}
-            />
-          </span>
-        </button>
-      </h3>
+            <span className="text-muted-foreground flex shrink-0 items-center gap-2 text-sm leading-[22px]">
+              <AttachmentMarks post={post} />
+              {!expanded ? (
+                <span className="max-md:hidden lg:w-28 lg:truncate">
+                  <HighlightedText text={authorLabel} query={query} />
+                </span>
+              ) : null}
+              <ChevronDown
+                aria-hidden="true"
+                className={cn(
+                  "size-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none",
+                  expanded && "rotate-180",
+                )}
+              />
+            </span>
+          </button>
+        </h3>
+        <div className="flex shrink-0 items-center pt-1 empty:hidden max-md:pt-0 xl:pt-2">
+          <PostActionButtons post={post} actions={actions} />
+        </div>
+      </div>
       <div
         id={panelId}
         className={cn(
@@ -766,9 +775,6 @@ function HeadlineRow({
                 <HighlightedText text={post.body} query={query} />
               </p>
               <PostLinksAndFiles post={post} />
-              <div className="flex items-center gap-1 pt-1">
-                <PostActionButtons post={post} showEdit actions={actions} />
-              </div>
             </div>
           ) : null}
         </div>
