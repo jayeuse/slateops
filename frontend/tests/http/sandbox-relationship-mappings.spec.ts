@@ -4351,7 +4351,10 @@ test("History deletion failure retains its target and successful deletion select
     inspector.getByRole("button", { name: "Delete version", exact: true }),
   ).toBeDisabled();
   await expect(
-    page.getByRole("heading", { level: 2, name: "Versions", exact: true }),
+    page.getByRole("button", {
+      name: "View Published structure",
+      exact: true,
+    }),
   ).toBeFocused();
 });
 
@@ -4768,10 +4771,10 @@ test("registered shortcuts preserve native text editing modal guards and standar
   expect(sandbox.documentWrites()).toBe(writes);
 });
 
-test("History pages and server-searches later versions while retaining inspection and comparison targets", async ({
+test("History loads later versions on scroll and server-searches while retaining inspection and comparison targets", async ({
   page,
 }) => {
-  const versions = Array.from({ length: 28 }, (_, index) => ({
+  const versions = Array.from({ length: 55 }, (_, index) => ({
     ...historyVersionFixture(index + 1, `Saved checkpoint ${index + 1}`),
     createdAt: "2026-09-23T10:00:00Z",
   }));
@@ -4800,15 +4803,18 @@ test("History pages and server-searches later versions while retaining inspectio
   const { timeline, inspector } = historyRegions(page);
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 28",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
   expect(requests.length).toBeGreaterThan(0);
   expect(
-    requests.every(
+    requests.every((query) => new URLSearchParams(query).get("offset") === "0"),
+  ).toBe(true);
+  expect(
+    requests.some(
       (query) =>
-        new URLSearchParams(query).get("limit") === "25" &&
+        new URLSearchParams(query).get("limit") === "50" &&
         new URLSearchParams(query).get("offset") === "0",
     ),
   ).toBe(true);
@@ -4816,7 +4822,34 @@ test("History pages and server-searches later versions while retaining inspectio
     .getByRole("button", { name: "View Saved checkpoint 27", exact: true })
     .click();
   await page.getByLabel("Older", { exact: true }).selectOption(versions[26].id);
-  await timeline.getByRole("button", { name: "Next page" }).click();
+  const scroller = timeline.locator('[data-slot="version-list-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect
+    .poll(() =>
+      requests.some(
+        (query) => new URLSearchParams(query).get("offset") === "45",
+      ),
+    )
+    .toBe(true);
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Older imported migration",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    inspector.getByRole("heading", {
+      name: "Saved checkpoint 27",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Older", { exact: true })).toHaveValue(
+    versions[26].id,
+  );
+  await expect(timeline).not.toContainText("Private history canary");
+  await timeline.getByLabel("Find a version").fill("Migration recovery");
   await expect(
     timeline.getByRole("button", {
       name: "Try again",
@@ -4932,8 +4965,8 @@ test("History pages and server-searches later versions while retaining inspectio
 test("History clears a missing compared version after a transient lookup and never redisplays its old snapshot", async ({
   page,
 }) => {
-  const versions = Array.from({ length: 28 }, (_, index) => ({
-    ...historyVersionFixture(28 - index, `Saved checkpoint ${28 - index}`),
+  const versions = Array.from({ length: 55 }, (_, index) => ({
+    ...historyVersionFixture(55 - index, `Saved checkpoint ${55 - index}`),
     createdAt: "2026-09-23T10:00:00Z",
   }));
   const unavailableVersion = versions[1];
@@ -4954,11 +4987,11 @@ test("History clears a missing compared version after a transient lookup and nev
   const savedComparison = comparison.getByRole("table");
   // The result table names the compared pair.
   const unavailableHeading = comparison.getByRole("table", {
-    name: /v27 · Saved checkpoint 27 to/,
+    name: /v54 · Saved checkpoint 54 to/,
   });
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 28",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
@@ -4973,7 +5006,7 @@ test("History clears a missing compared version after a transient lookup and nev
   await expect(unavailableHeading).toBeVisible();
 
   detailUnavailable = true;
-  await timeline.getByRole("button", { name: "Next page" }).click();
+  await timeline.getByLabel("Find a version").fill("Saved checkpoint 2");
   await expect(
     timeline.getByRole("button", {
       name: "Try again",
@@ -5013,7 +5046,7 @@ test("History clears a missing compared version after a transient lookup and nev
     unavailableVersion.id,
   );
 
-  await page.getByLabel("Older", { exact: true }).selectOption(versions[26].id);
+  await page.getByLabel("Older", { exact: true }).selectOption(versions[53].id);
   await expect(savedComparison).toHaveCount(0);
   await expect(unavailableHeading).toHaveCount(0);
   await page
@@ -5075,7 +5108,7 @@ for (const status of [401, 403, 404]) {
     const { timeline, inspector, comparison } = historyRegions(page);
     await expect(
       timeline.getByRole("button", {
-        name: "View Saved checkpoint 28",
+        name: "View Saved checkpoint 55",
         exact: true,
       }),
     ).toBeVisible();
@@ -5091,19 +5124,24 @@ for (const status of [401, 403, 404]) {
     await expect(comparison.getByRole("table")).toBeVisible();
     const authorizedBeforeRefusal = authorizedLists;
     refusal = status;
+    const loadMore = timeline.getByRole("button", {
+      name: "Load more",
+      exact: true,
+    });
+    await loadMore.focus();
     const [refused] = await Promise.all([
       page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname === "/api/sandbox/versions" &&
           response.status() === status,
       ),
-      timeline.getByRole("button", { name: "Next page" }).click(),
+      page.keyboard.press("Enter"),
     ]);
     expect(refused.status()).toBe(status);
     if (status === 401) {
       await expect(page).toHaveURL(/\/login(?:\?|$)/);
       await expect(
-        page.getByRole("heading", { name: "Saved checkpoint 28", exact: true }),
+        page.getByRole("heading", { name: "Saved checkpoint 55", exact: true }),
       ).toHaveCount(0);
       await expect(
         page.getByRole("region", { name: "Version timeline", exact: true }),
@@ -5125,13 +5163,13 @@ for (const status of [401, 403, 404]) {
     await timeline.getByLabel("Find a version").fill("");
     await expect(
       timeline.getByRole("button", {
-        name: "View Saved checkpoint 28",
+        name: "View Saved checkpoint 55",
         exact: true,
       }),
     ).toHaveCount(0);
     await expect(
       inspector.getByRole("heading", {
-        name: "Saved checkpoint 28",
+        name: "Saved checkpoint 55",
         exact: true,
       }),
     ).toHaveCount(0);
@@ -5156,7 +5194,7 @@ for (const status of [401, 403, 404]) {
     expect(allowed.status()).toBe(200);
     await expect(
       timeline.getByRole("button", {
-        name: "View Saved checkpoint 28",
+        name: "View Saved checkpoint 55",
         exact: true,
       }),
     ).toBeVisible();
@@ -5201,7 +5239,7 @@ test("History detail 403 cannot be removed by a cached-page transition", async (
   const { timeline, inspector } = historyRegions(page);
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 28",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
@@ -5215,7 +5253,7 @@ test("History detail 403 cannot be removed by a cached-page transition", async (
           `/versions/${versions[1].id}`,
         ) && response.status() === 403,
     ),
-    timeline.getByRole("button", { name: "Next page" }).click(),
+    timeline.getByLabel("Find a version").fill("Saved checkpoint 2"),
   ]);
   expect(response.status()).toBe(403);
   await expect(
@@ -5229,13 +5267,13 @@ test("History detail 403 cannot be removed by a cached-page transition", async (
   await timeline.getByLabel("Find a version").fill("");
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 28",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toHaveCount(0);
   await expect(
     inspector.getByRole("heading", {
-      name: "Saved checkpoint 28",
+      name: "Saved checkpoint 55",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -5250,7 +5288,7 @@ test("History detail 403 cannot be removed by a cached-page transition", async (
     .click();
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 28",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
@@ -5278,7 +5316,7 @@ test("History keeps the authorized page and range on new-page 503 but never borr
         json: { detail: "Private page canary" },
       });
     }
-    if (pageUnavailable && url.searchParams.get("offset") === "25")
+    if (pageUnavailable && url.searchParams.get("offset") === "45")
       return route.fulfill({
         status: 503,
         json: { detail: "Private page canary" },
@@ -5289,32 +5327,35 @@ test("History keeps the authorized page and range on new-page 503 but never borr
   const { timeline, inspector } = historyRegions(page);
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 28",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
-  await timeline.getByRole("button", { name: "Next page" }).click();
+  const loadMore = timeline.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  const alert = timeline.getByRole("alert").filter({
+    hasText: "More versions could not be loaded.",
+  });
+  await expect(alert).toBeVisible();
   await expect(
     timeline.getByRole("button", {
-      name: "Try again",
+      name: "View Saved checkpoint 55",
       exact: true,
-      description: /^(Versions|History)/,
     }),
   ).toBeVisible();
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 28",
+      name: "View Saved checkpoint 6",
       exact: true,
     }),
   ).toBeVisible();
-  await expect(
-    timeline
-      .getByRole("navigation", { name: "History pages", exact: true })
-      .getByRole("button", { name: "previous page" }),
-  ).toBeDisabled();
   await expect(
     inspector.getByRole("heading", {
-      name: "Saved checkpoint 28",
+      name: "Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
@@ -5322,16 +5363,13 @@ test("History keeps the authorized page and range on new-page 503 but never borr
     timeline.getByText("No saved versions yet", { exact: true }),
   ).toHaveCount(0);
   pageUnavailable = false;
-  await timeline
-    .getByRole("button", {
-      name: "Try again",
-      exact: true,
-      description: /^(Versions|History)/,
-    })
-    .click();
+  const retry = alert.getByRole("button", { name: "Try again", exact: true });
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(alert).toHaveCount(0);
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 3",
+      name: "View Saved checkpoint 1",
       exact: true,
     }),
   ).toBeVisible();
@@ -5343,7 +5381,13 @@ test("History keeps the authorized page and range on new-page 503 but never borr
   await timeline.getByLabel("Find a version").fill("No matching version");
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 3",
+      name: "View Saved checkpoint 1",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -5358,18 +5402,18 @@ test("History keeps the authorized page and range on new-page 503 but never borr
   ).toBeVisible();
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 3",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toHaveCount(0);
   await expect(page.getByText("Private page canary")).toHaveCount(0);
 });
 
-test("History deletion of the sole last-page row selects an available version and resets the displayed range", async ({
+test("History deletion of the last-row version selects an available version and keeps the loaded rows", async ({
   page,
 }) => {
-  const versions = historyPagingVersions(26);
-  const last = versions[25];
+  const versions = historyPagingVersions();
+  const last = versions[54];
   await openAuthenticatedSandbox(page, configuredSandboxDesign, { versions });
   await page.route(`**/api/sandbox/versions/${last.id}`, (route) => {
     if (route.request().method() !== "DELETE") return route.fallback();
@@ -5383,11 +5427,16 @@ test("History deletion of the sole last-page row selects an available version an
   const { timeline, inspector } = historyRegions(page);
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 26",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
-  await timeline.getByRole("button", { name: "Next page" }).click();
+  const loadMore = timeline.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
   await timeline
     .getByRole("button", { name: "View Saved checkpoint 1", exact: true })
     .click();
@@ -5401,18 +5450,22 @@ test("History deletion of the sole last-page row selects an available version an
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(
     inspector.getByRole("heading", {
-      name: "Saved checkpoint 26",
+      name: "Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 26",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
-  // Back on the first page: the 25 left fit one page, so paging is gone
-  // (it stays while the range is past the first page).
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 2",
+      exact: true,
+    }),
+  ).toBeFocused();
   await expect(
     timeline.getByRole("navigation", { name: "History pages", exact: true }),
   ).toHaveCount(0);
@@ -5446,7 +5499,7 @@ test("History success from an imperative read started before refusal cannot rest
   });
   await page.route("**/api/sandbox/versions?*", async (route) => {
     const url = new URL(route.request().url());
-    if (refuseNext && url.searchParams.get("offset") === "25") {
+    if (refuseNext && url.searchParams.get("offset") === "45") {
       await listReply;
       refusing = true;
       return route.fulfill({
@@ -5486,7 +5539,7 @@ test("History success from an imperative read started before refusal cannot rest
   const { timeline, comparison } = historyRegions(page);
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 28",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
@@ -5495,9 +5548,14 @@ test("History success from an imperative read started before refusal cannot rest
   const pendingList = page.waitForRequest(
     (request) =>
       new URL(request.url()).pathname === "/api/sandbox/versions" &&
-      new URL(request.url()).searchParams.get("offset") === "25",
+      new URL(request.url()).searchParams.get("offset") === "45",
   );
-  await timeline.getByRole("button", { name: "Next page" }).click();
+  const loadMore = timeline.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
   await pendingList;
   await comparison
     .getByRole("button", { name: "Compare versions", exact: true })
@@ -5541,7 +5599,7 @@ test("History success from an imperative read started before refusal cannot rest
   await timeline.getByLabel("Find a version").fill("");
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 28",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toHaveCount(0);
@@ -5557,7 +5615,7 @@ test("History success from an imperative read started before refusal cannot rest
     .click();
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 28",
+      name: "View Saved checkpoint 55",
       exact: true,
     }),
   ).toBeVisible();
@@ -5609,12 +5667,12 @@ test("History older off-page metadata cannot restore a target marked missing by 
   const firstChoice = page.getByLabel("Older", { exact: true });
   const secondChoice = page.getByLabel("Newer", { exact: true });
   const missingHeading = inspector.getByRole("heading", {
-    name: "Saved checkpoint 27",
+    name: "Saved checkpoint 54",
     exact: true,
   });
-  const missingOption = { name: /Saved checkpoint 27/ };
+  const missingOption = { name: /Saved checkpoint 54/ };
   await timeline
-    .getByRole("button", { name: "View Saved checkpoint 27", exact: true })
+    .getByRole("button", { name: "View Saved checkpoint 54", exact: true })
     .click();
   await firstChoice.selectOption(unavailableVersion.id);
   await secondChoice.selectOption(versions[0].id);
@@ -5625,10 +5683,10 @@ test("History older off-page metadata cannot restore a target marked missing by 
   await expect(missingHeading).toBeVisible();
 
   holdMetadata = true;
-  await timeline.getByRole("button", { name: "Next page" }).click();
+  await timeline.getByLabel("Find a version").fill("Saved checkpoint 2");
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 3",
+      name: "View Saved checkpoint 29",
       exact: true,
     }),
   ).toBeVisible();
@@ -5663,12 +5721,12 @@ test("History older off-page metadata cannot restore a target marked missing by 
   expect(requests).toHaveLength(requestCountAtRefusal);
   await expect(
     timeline.getByRole("button", {
-      name: "View Saved checkpoint 3",
+      name: "View Saved checkpoint 29",
       exact: true,
     }),
   ).toBeVisible();
   await expect(
-    firstChoice.getByRole("option", { name: /Saved checkpoint 28/ }),
+    firstChoice.getByRole("option", { name: /Saved checkpoint 55/ }),
   ).toHaveCount(1);
   await expect(comparison.getByRole("table")).toHaveCount(0);
   await expect.soft(missingHeading).toHaveCount(0);

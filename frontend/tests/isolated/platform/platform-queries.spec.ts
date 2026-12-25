@@ -690,7 +690,7 @@ const libraryKey = (departmentId: string) => [
     sortBy: "created_at",
     sortOrder: "desc",
     deleted: "exclude",
-    limit: 25,
+    limit: 50,
     offset: 0,
   },
 ];
@@ -709,7 +709,7 @@ const prefetches: {
   {
     name: "Notifications prefetches the first inbox page",
     href: "/platform?section=notifications",
-    keys: [["platform", "notifications", "pages", "all", 25, 0]],
+    keys: [["platform", "notifications", "pages", "all", 50, 0]],
   },
   {
     name: "Account prefetches the account's sessions",

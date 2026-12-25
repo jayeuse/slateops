@@ -489,7 +489,7 @@ export function capacityVersions(count: number) {
   ];
 }
 
-export function historyPagingVersions(count = 28) {
+export function historyPagingVersions(count = 55) {
   return Array.from({ length: count }, (_, index) => ({
     ...historyVersionFixture(
       count - index,

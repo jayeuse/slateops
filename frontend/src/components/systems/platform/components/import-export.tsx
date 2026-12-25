@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 import { requestSessionRecheck } from "@/lib/auth-api";
@@ -25,7 +25,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { PaginationControls } from "@/components/ui/pagination-controls";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { FULL_PAGE_SIZE, type InfinitePage } from "@/lib/infinite-list-state";
 import { Action, Choice, Panel, Toggle } from "../../shared/components/ui";
 import {
   ExportPreviewTableSkeleton,
@@ -56,6 +61,7 @@ import {
 import {
   formatImportRowIssue,
   prepareRecordCsv,
+  type ImportResultRow,
   type RecordCsv,
 } from "../adapters/record-import-api";
 import { useRecordImport } from "../hooks/use-record-import";
@@ -93,7 +99,6 @@ export default function ImportExport({
   );
   const [defaultValues, setDefaultValues] = useState<RecordFormValues>({});
   const [defaultErrors, setDefaultErrors] = useState<RecordFormErrors>({});
-  const [validationPage, setValidationPage] = useState(0);
   const [exportRows, setExportRows] = useState<RecordCsv | null>(null);
   const [exportFailure, setExportError] = useErrorText();
   const exportError = exportFailure?.message ?? "";
@@ -118,8 +123,74 @@ export default function ImportExport({
   const unmapped = importFields.filter(
     (field) => !Object.values(mapping).includes(field.id),
   );
-  const invalid =
-    importer.preview?.rows.filter((row) => row.status === "invalid") ?? [];
+  const validation = useMemo(() => {
+    const rows =
+      importer.preview?.rows.filter((row) => row.status === "invalid") ?? [];
+    const first = rows.slice(0, FULL_PAGE_SIZE);
+    const firstPage: InfinitePage<ImportResultRow> | null = importer.preview
+      ? {
+          items: first,
+          hasMore: rows.length > first.length,
+          nextOffset: first.length,
+          total: rows.length,
+        }
+      : null;
+    return { rows, firstPage };
+  }, [importer.preview]);
+  const invalid = validation.rows;
+  const validationResetKey = importer.preview
+    ? `${importer.preview.digest}:${invalid.length}:${invalid[0]?.row_number ?? 0}:${invalid.at(-1)?.row_number ?? 0}`
+    : "none";
+  const validationHeadingRef = useRef<HTMLHeadingElement>(null);
+  const validationBoxRef = useRef<HTMLDivElement>(null);
+  const [pendingValidationRow, setPendingValidationRow] = useState<
+    number | null
+  >(null);
+  const handleValidationFocus = useCallback((id: string) => {
+    setPendingValidationRow(Number(id));
+  }, []);
+  const validationList = useInfiniteList<ImportResultRow>({
+    resetKey: validationResetKey,
+    firstPage: validation.firstPage,
+    firstPageError: null,
+    readAt: 1,
+    getId: (row) => String(row.row_number),
+    loadPage: async ({ offset }) => {
+      const rows = validation.rows;
+      const items = rows.slice(offset, offset + FULL_PAGE_SIZE);
+      return {
+        items,
+        hasMore: offset + items.length < rows.length,
+        nextOffset: offset + items.length,
+        total: rows.length,
+      };
+    },
+    onAccessLost: () => {},
+    scrollElement: null,
+    enabled: Boolean(importer.preview),
+    onFocusItem: handleValidationFocus,
+    focusTopRef: validationHeadingRef,
+  });
+  useEffect(() => {
+    if (pendingValidationRow === null) return;
+    let frame = 0;
+    const attempt = (remaining: number) => {
+      const row = validationBoxRef.current?.querySelector<HTMLElement>(
+        `[data-import-row="${pendingValidationRow}"]`,
+      );
+      if (row) {
+        row.focus();
+        setPendingValidationRow(null);
+        return;
+      }
+      if (remaining > 0)
+        frame = window.requestAnimationFrame(() => attempt(remaining - 1));
+    };
+    attempt(2);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [pendingValidationRow, validationList.items]);
   const previewColumns = importFields.filter(
     (field) =>
       Object.values(mapping).includes(field.id) || defaultFields[field.id],
@@ -387,7 +458,6 @@ export default function ImportExport({
               setDefaultFields({});
               setDefaultValues({});
               setDefaultErrors({});
-              setValidationPage(0);
             }}
           >
             <option value="">Choose a module</option>
@@ -409,7 +479,6 @@ export default function ImportExport({
                 setDefaultFields({});
                 setDefaultValues({});
                 setDefaultErrors({});
-                setValidationPage(0);
                 void importer.readFile(chosen[0]);
               }}
             >
@@ -548,7 +617,6 @@ export default function ImportExport({
             onClick={() => {
               const config = configuration();
               if (config) {
-                setValidationPage(0);
                 void importer.previewImport(config);
               }
             }}
@@ -572,7 +640,13 @@ export default function ImportExport({
           ) : null}
           {importer.preview && !denied ? (
             <div className="space-y-4">
-              <h3 className="font-medium">Import validation</h3>
+              <h3
+                ref={validationHeadingRef}
+                tabIndex={-1}
+                className="font-medium outline-none"
+              >
+                Import validation
+              </h3>
               <p className="text-sm">
                 {previewValid} valid rows · {invalid.length} invalid{" "}
                 {invalid.length === 1 ? "row" : "rows"}
@@ -614,13 +688,14 @@ export default function ImportExport({
                   </TableBody>
                 </Table>
               </div>
-              <div className="space-y-2">
-                {invalid
-                  .slice(validationPage * 25, (validationPage + 1) * 25)
-                  .map((row) => (
+              {invalid.length ? (
+                <div ref={validationBoxRef} className="space-y-2">
+                  {validationList.items.map((row) => (
                     <div
                       key={row.row_number}
-                      className="bg-popover text-destructive rounded-lg border p-3 text-sm shadow-xs"
+                      data-import-row={row.row_number}
+                      tabIndex={-1}
+                      className="bg-popover text-destructive focus-visible:outline-ring rounded-lg border p-3 text-sm shadow-xs outline-none focus-visible:outline-2"
                     >
                       {row.errors.map((error, index) => (
                         <p key={index}>
@@ -629,14 +704,33 @@ export default function ImportExport({
                       ))}
                     </div>
                   ))}
-              </div>
-              {invalid.length > 25 ? (
-                <PaginationControls
-                  ariaLabel="Import validation error pages"
-                  pageCount={Math.ceil(invalid.length / 25)}
-                  pageIndex={validationPage}
-                  onPageIndexChange={setValidationPage}
-                />
+                  <InfiniteListEnd
+                    hasMore={validationList.hasMore}
+                    loadingMore={validationList.loadingMore}
+                    error={validationList.error}
+                    loadedPages={validationList.loadedPages}
+                    itemCount={validationList.items.length}
+                    stalled={validationList.stalled}
+                    hasUpdates={validationList.hasUpdates}
+                    sentinelRef={validationList.sentinelRef}
+                    loadMoreButtonRef={validationList.loadMoreButtonRef}
+                    containerRef={validationList.endContainerRef}
+                    statusRef={validationList.statusRef}
+                    endRef={validationList.endRef}
+                    retryTargetRef={validationList.retryTargetRef}
+                    onLoadMore={() => void validationList.loadMore()}
+                    onRetry={() => void validationList.retry()}
+                    onRefresh={() => void validationList.refresh()}
+                  />
+                  <InfiniteListFooter
+                    total={validationList.total}
+                    totalIsCapped={validationList.totalIsCapped}
+                    one="invalid row"
+                    many="invalid rows"
+                    showBackToTop={validationList.showBackToTop}
+                    onBackToTop={validationList.backToTop}
+                  />
+                </div>
               ) : null}
               <div className="flex flex-wrap gap-2">
                 <Action

@@ -4,6 +4,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import { ApiContractError, ApiError, apiContractError } from "@/lib/api";
+import { FULL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { currentOrganizationId } from "@/lib/organization-context";
 import { getConversation } from "../../comms/adapters/structure-api";
 import {
@@ -51,7 +52,12 @@ export const platformKeys = {
       "platform",
       "library-files",
       departmentId,
-      { ...criteria, search: criteria.search.trim(), limit: 25, offset: 0 },
+      {
+        ...criteria,
+        search: criteria.search.trim(),
+        limit: FULL_PAGE_SIZE,
+        offset: 0,
+      },
     ] as const,
 };
 
@@ -149,7 +155,7 @@ export const libraryFilesOptions = (
       trackLibraryRead(client, departmentId, () =>
         listLibraryFiles(departmentId, {
           ...criteria,
-          limit: 25,
+          limit: FULL_PAGE_SIZE,
           offset: 0,
           signal,
         }),
@@ -183,7 +189,7 @@ export function prefetchPlatformSection(
   const url = new URL(href, "http://platform.invalid");
   if (url.pathname !== "/platform" || !accountId) return;
   if (url.searchParams.get("section") === "notifications") {
-    void client.prefetchQuery(notificationPageOptions("all", 25));
+    void client.prefetchQuery(notificationPageOptions("all", FULL_PAGE_SIZE));
     return;
   }
   if (url.searchParams.get("section") === "account") {
@@ -331,6 +337,23 @@ export const notificationCountOptions = () =>
         signal,
       ),
   });
+export function readNotificationPage(
+  client: QueryClient,
+  status: "all" | "unread",
+  limit: number,
+  offset: number,
+  signal: AbortSignal,
+) {
+  return trackNotificationRead(
+    client,
+    () =>
+      listNotifications(
+        { limit, offset, ...(status === "unread" ? { status } : {}) },
+        signal,
+      ),
+    signal,
+  );
+}
 export const notificationPageOptions = (
   status: "all" | "unread",
   limit: number,
@@ -339,15 +362,7 @@ export const notificationPageOptions = (
   queryOptions({
     queryKey: notificationKeys.page(status, limit, offset),
     queryFn: ({ client, signal }) =>
-      trackNotificationRead(
-        client,
-        () =>
-          listNotifications(
-            { limit, offset, ...(status === "unread" ? { status } : {}) },
-            signal,
-          ),
-        signal,
-      ),
+      readNotificationPage(client, status, limit, offset, signal),
     // Opening an observed inbox/popover rechecks current visibility while
     // retaining this account's last good page during transient failures.
     staleTime: 0,
@@ -361,7 +376,7 @@ export async function refreshNotificationReads(
     .findAll({ queryKey, fetchStatus: "fetching" })
     .filter((query) => query.state.data === undefined);
   await Promise.all(cold.map((query) => query.cancel({ revert: true })));
-  await client.invalidateQueries({ queryKey });
+  await client.invalidateQueries({ queryKey }, { cancelRefetch: false });
 }
 export async function resetNotificationPages(
   client: QueryClient,

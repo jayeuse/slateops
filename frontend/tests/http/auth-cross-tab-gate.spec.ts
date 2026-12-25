@@ -401,9 +401,15 @@ test("a returning tab checks in the background and ignores delayed old-account r
             },
           ]
         : [];
+    const parameters = new URL(route.request().url()).searchParams;
     await route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify(pageOf(items, { limit: 25 })),
+      body: JSON.stringify(
+        pageOf(items, {
+          limit: Number(parameters.get("limit") ?? 50),
+          offset: Number(parameters.get("offset") ?? 0),
+        }),
+      ),
     });
   });
 

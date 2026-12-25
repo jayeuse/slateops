@@ -247,7 +247,7 @@ test("Person card result with no Open destination is still read-only and cannot 
               },
             ]
           : [],
-        10,
+        Number(new URL(route.request().url()).searchParams.get("limit") ?? 100),
       ),
     }),
   );

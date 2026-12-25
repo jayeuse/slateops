@@ -7,6 +7,7 @@ import {
   defaultOrganization,
   defaultSignedInIdentity,
   expect,
+  heldResponse,
   settleReact,
   test,
 } from "./helpers/test";
@@ -597,7 +598,7 @@ test("UF-C4.5 Messages and Files cards list their rows with totals, open their p
     "href",
     `/platform?section=files&department=${DEPARTMENT}&search=harbor-rate-card-2026.pdf`,
   );
-  await expect(files).toContainText("1 result · showing 1");
+  await expect(files).toContainText("1 result");
   const messages = card(page, "Messages");
   await expect(messages.getByRole("alert")).toContainText(
     "Messages could not be searched.",
@@ -623,7 +624,7 @@ test("UF-C4.5 Messages and Files cards list their rows with totals, open their p
       (url) =>
         url.pathname === "/api/comms/search" &&
         url.searchParams.get("q") === "harbor" &&
-        url.searchParams.get("limit") === "10",
+        url.searchParams.get("limit") === "25",
     ),
   ).toBe(true);
   await expect(pageField(page)).toHaveAttribute(
@@ -1142,6 +1143,290 @@ test("FX-SR-8 after an organization change the Search page drops the previous or
   );
   expect(otherReads).toEqual([]);
   expect(reads.length).toBeGreaterThan(0);
+});
+
+async function makeLongSearch(page: Page) {
+  await installSearch(page, (kind) => harbor(kind));
+  await page.route(
+    (url) => url.pathname === "/api/search",
+    (route) => {
+      const url = new URL(route.request().url());
+      const kind = url.searchParams.get("kind") ?? "";
+      if (kind !== "record") return route.fallback();
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? 25);
+      const total = 40;
+      const count = Math.max(0, Math.min(limit, total - offset));
+      const items = Array.from({ length: count }, (_, index) => {
+        const n = offset + index + 1;
+        return item("record", 50 + n, {
+          title: `Harbor record ${n}`,
+          context_label: "Customers · Sales",
+          module_id: MODULE,
+        });
+      });
+      return route.fulfill({
+        headers: answeredHeaders,
+        json: {
+          items,
+          pagination: {
+            limit,
+            offset,
+            count: items.length,
+            total,
+            has_more: offset + items.length < total,
+            total_is_capped: false,
+          },
+        },
+      });
+    },
+  );
+}
+
+async function searchListStorageKeys(page: Page) {
+  return page.evaluate(() => [
+    ...Object.keys(sessionStorage).filter((key) =>
+      key.includes("platform-search-list"),
+    ),
+    ...Object.keys(localStorage).filter((key) =>
+      key.includes("platform-search-list"),
+    ),
+  ]);
+}
+
+async function loadAndScrollRecords(page: Page) {
+  const records = card(page, "Records");
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 1\b/ }),
+  ).toBeVisible();
+  const scroller = records.locator('[data-slot="search-section-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 40\b/ }),
+  ).toBeVisible();
+  await scroller.evaluate((element) => {
+    element.scrollTop = 320;
+  });
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  return scroller;
+}
+
+test("FX-SR-8 a saved Search list stays out of web storage and clears on sign-out even with a pending scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const session = await controlledSession(page, {
+    id: defaultSignedInIdentity.id,
+    role: "admin",
+  });
+  await page.route("**/api/auth/logout", (route) => {
+    session.signedIn = false;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/auth/refresh", (route) =>
+    route.fulfill({ status: 401, json: { detail: "Unauthenticated" } }),
+  );
+  await page.route("**/api/auth/login", (route) => {
+    session.signedIn = true;
+    return route.fulfill({
+      json: { authenticated: true, setup_required: false },
+    });
+  });
+  await makeLongSearch(page);
+  await page.goto("/platform?section=search&q=harbor");
+  const scroller = await loadAndScrollRecords(page);
+  expect(await searchListStorageKeys(page)).toEqual([]);
+
+  // Open the Account menu first, then fire a scroll right before Sign out so
+  // any late animation frame races with clearing the in-memory map.
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  const signOut = page.getByRole("menuitem", { name: "Sign out", exact: true });
+  await expect(signOut).toBeVisible();
+  await scroller.evaluate((element) => {
+    element.scrollTop = 500;
+    element.dispatchEvent(new Event("scroll"));
+  });
+  await signOut.click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(await searchListStorageKeys(page)).toEqual([]);
+
+  // Sign back in inside the same tab without reloading the JS module.
+  await page
+    .getByLabel("Email or username", { exact: true })
+    .fill("owner@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("password-12345");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(searchButton(page)).toBeVisible();
+  await searchButton(page).click();
+  await field(page).fill("harbor");
+  await panel(page)
+    .getByRole("link", { name: /^Show all results for/ })
+    .click();
+  const records = card(page, "Records");
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 1\b/ }),
+  ).toBeVisible();
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 40\b/ }),
+  ).toHaveCount(0);
+  expect(
+    await records
+      .locator('[data-slot="search-section-scroll"]')
+      .evaluate((element) => element.scrollTop),
+  ).toBe(0);
+  expect(await searchListStorageKeys(page)).toEqual([]);
+});
+
+test("FX-SR-8 another account in the same tab never gets the previous account's saved Search list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const session = await controlledSession(page, {
+    id: defaultSignedInIdentity.id,
+    role: "admin",
+  });
+  await makeLongSearch(page);
+  await page.goto("/platform?section=search&q=harbor");
+  await loadAndScrollRecords(page);
+  expect(await searchListStorageKeys(page)).toEqual([]);
+
+  session.identity = {
+    id: "00000000-0000-4000-8000-000000000301",
+    role: "admin",
+  };
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("slateops:session-recheck")),
+  );
+  await expect(page).toHaveURL("/platform?section=search");
+  await expect(pageField(page)).toHaveValue("");
+  await pageField(page).fill("harbor");
+  const records = card(page, "Records");
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 1\b/ }),
+  ).toBeVisible();
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 40\b/ }),
+  ).toHaveCount(0);
+  expect(
+    await records
+      .locator('[data-slot="search-section-scroll"]')
+      .evaluate((element) => element.scrollTop),
+  ).toBe(0);
+
+  // Switch back to the first account without a reload: its saved entry was
+  // cleared when the first account changed away.
+  session.identity = {
+    id: defaultSignedInIdentity.id,
+    role: "admin",
+  };
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("slateops:session-recheck")),
+  );
+  await expect(pageField(page)).toHaveValue("");
+  await pageField(page).fill("harbor");
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 1\b/ }),
+  ).toBeVisible();
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 40\b/ }),
+  ).toHaveCount(0);
+  expect(await searchListStorageKeys(page)).toEqual([]);
+});
+
+test("FX-SR-8 another organization in the same tab never gets the previous organization's saved Search list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installTwoOrganizations(page);
+  await makeLongSearch(page);
+  await page.goto("/platform?section=search&q=harbor");
+  await loadAndScrollRecords(page);
+  expect(await searchListStorageKeys(page)).toEqual([]);
+
+  await switchOrganization(page);
+  await searchButton(page).click();
+  await field(page).fill("harbor");
+  await panel(page)
+    .getByRole("link", { name: /^Show all results for/ })
+    .click();
+  const records = card(page, "Records");
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 1\b/ }),
+  ).toBeVisible();
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 40\b/ }),
+  ).toHaveCount(0);
+  expect(
+    await records
+      .locator('[data-slot="search-section-scroll"]')
+      .evaluate((element) => element.scrollTop),
+  ).toBe(0);
+  expect(await searchListStorageKeys(page)).toEqual([]);
+});
+
+test("Search panel drops cached message hits after full Search messages is refused", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let refuseMessages = false;
+  let holdPanelMessages: ReturnType<typeof heldResponse> | null = null;
+  await installSearch(page, (kind) => harbor(kind));
+  await page.route(
+    (url) => url.pathname === "/api/comms/search",
+    async (route) => {
+      const limit = Number(
+        new URL(route.request().url()).searchParams.get("limit") ?? 0,
+      );
+      if (holdPanelMessages && limit === 5) {
+        holdPanelMessages.enter();
+        await holdPanelMessages.released;
+      }
+      if (refuseMessages)
+        return route.fulfill({
+          status: 403,
+          headers: answeredHeaders,
+          json: { detail: "Forbidden" },
+        });
+      return route.fallback();
+    },
+  );
+  await openStart(page);
+  await searchButton(page).click();
+  await field(page).fill("harbor");
+  await expect(
+    panel(page).getByRole("option", { name: /Harbor delivery/ }),
+  ).toBeVisible();
+  refuseMessages = true;
+  await panel(page)
+    .getByRole("link", { name: /^Show all results for/ })
+    .click();
+  await expect(card(page, "Messages").getByRole("alert")).toContainText(
+    "Messages could not be searched.",
+  );
+
+  // Reopening the header panel while the message reread is held must show no
+  // cached message hit from before the refusal.
+  holdPanelMessages = heldResponse();
+  await searchButton(page).click();
+  await field(page).fill("harbor");
+  await holdPanelMessages.entered;
+  await expect(
+    panel(page).getByRole("option", { name: /Harbor delivery/ }),
+  ).toHaveCount(0);
+  holdPanelMessages.release();
+  await expect(
+    panel(page).getByText("Messages could not be searched.", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel(page).getByRole("option", { name: /Harbor delivery/ }),
+  ).toHaveCount(0);
 });
 
 test("S6-AC5 an earlier word of the previous account never fills the next account's Search page", async ({

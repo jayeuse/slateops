@@ -1,6 +1,7 @@
 import { expect, test, defaultSignedInIdentity } from "./helpers/test";
 import {
   expectBelowAppBar,
+  historyPagingVersions,
   historyRegions,
   historyVersionFixture,
   openAuthenticatedSandbox,
@@ -555,6 +556,379 @@ test("after a delete, Compare preselects the opened version's own pair", async (
 
 // Critique D7 (S26): a label that already begins with its kind word does
 // not repeat it; the icon marks the kind, and the description keeps it.
+test("History does not load more while a version is open on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/sandbox/versions") requests.push(url.search);
+  });
+  await openAuthenticatedSandbox(page, configuredSandboxDesign, {
+    versions: historyPagingVersions(60),
+  });
+  await page.goto("/sandbox?section=history");
+  const { timeline, inspector } = historyRegions(page);
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 60",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await timeline
+    .getByRole("button", { name: "View Saved checkpoint 60", exact: true })
+    .click();
+  await expect(
+    inspector.getByRole("heading", {
+      level: 2,
+      name: "Saved checkpoint 60",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(timeline).toBeHidden();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  expect(
+    requests.some((query) => new URLSearchParams(query).get("offset") === "45"),
+  ).toBe(false);
+});
+
+test("History keeps loaded rows and scroll when a checkpoint label changes on a later page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() =>
+    window.localStorage.setItem("slateops:advanced:sandbox.version", "open"),
+  );
+  const versions = historyPagingVersions(60);
+  const target = versions[57]!;
+  await openAuthenticatedSandbox(page, configuredSandboxDesign, { versions });
+  let patches = 0;
+  await page.route(`**/api/sandbox/versions/${target.id}`, (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    patches += 1;
+    const body = route.request().postDataJSON() as { label?: string };
+    const updated = {
+      ...target,
+      label: body.label ?? target.label,
+      metadataRevision: target.metadataRevision + 1,
+    };
+    target.label = updated.label;
+    target.metadataRevision = updated.metadataRevision;
+    return route.fulfill({
+      json: {
+        ...updated,
+        document: sandboxDocumentFromDesign(configuredSandboxDesign),
+      },
+    });
+  });
+  await page.goto("/sandbox?section=history");
+  const { timeline, inspector } = historyRegions(page);
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 60",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const loadMore = timeline.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await timeline
+    .getByRole("button", { name: "View Saved checkpoint 3", exact: true })
+    .click();
+  const scroller = timeline.locator('[data-slot="version-list-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect
+    .poll(() => scroller.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(100);
+  const scrollBefore = await scroller.evaluate((element) => element.scrollTop);
+  await inspector
+    .getByRole("button", { name: "Edit checkpoint label", exact: true })
+    .click();
+  const label = inspector.getByLabel("Checkpoint label", { exact: true });
+  await label.fill("Renamed on page two");
+  await label.press("Enter");
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Renamed on page two",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(patches).toBe(1);
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 1",
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(
+    scrollBefore,
+  );
+});
+
+test("History refuses cached filters after a cold first-page refusal and waits for Try again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const versions = historyPagingVersions(55);
+  let refuse = false;
+  let allReadsAfterRefusal = 0;
+  await openAuthenticatedSandbox(page, configuredSandboxDesign, { versions });
+  await page.route("**/api/sandbox/versions?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind");
+    const offset = Number(parameters.get("offset") ?? 0);
+    const limit = Number(parameters.get("limit") ?? 50);
+    if (refuse) {
+      if (!kind) allReadsAfterRefusal += 1;
+      return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
+    }
+    const items = versions.slice(offset, offset + limit);
+    return route.fulfill({
+      json: {
+        items,
+        limit,
+        offset,
+        count: items.length,
+        total: versions.length,
+        hasMore: offset + items.length < versions.length,
+        mutableCount: 0,
+        versionCap: 50,
+      },
+    });
+  });
+  await page.goto("/sandbox?section=history");
+  const { timeline } = historyRegions(page);
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 55",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const filters = timeline.getByRole("group", {
+    name: "Filter versions",
+    exact: true,
+  });
+  refuse = true;
+  await filters.getByRole("button", { name: "Published", exact: true }).click();
+  const historyAlert = timeline
+    .getByRole("alert")
+    .filter({ hasText: "History unavailable. Check your access or retry." });
+  await expect(historyAlert).toBeVisible();
+
+  const readsBefore = allReadsAfterRefusal;
+  await filters.getByRole("button", { name: "All", exact: true }).click();
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 55",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(historyAlert).toBeVisible();
+  let checkpointReads = 0;
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname === "/api/sandbox/versions" &&
+      url.searchParams.get("kind") === "checkpoint"
+    )
+      checkpointReads += 1;
+  });
+  await filters
+    .getByRole("button", { name: "Checkpoints", exact: true })
+    .click();
+  await expect(historyAlert).toBeVisible();
+  expect(allReadsAfterRefusal).toBe(readsBefore);
+  expect(checkpointReads).toBe(0);
+
+  refuse = false;
+  await timeline
+    .getByRole("button", { name: "Try again", description: /History/i })
+    .click();
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 55",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(historyAlert).toHaveCount(0);
+});
+
+test("History refuses all cached filters when a later page loses access", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const versions = historyPagingVersions(60).map((version) => ({
+    ...version,
+    kind: "published" as const,
+  }));
+  let refuse = false;
+  let allRefusedReads = 0;
+  await openAuthenticatedSandbox(page, configuredSandboxDesign, { versions });
+  await page.route("**/api/sandbox/versions?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind");
+    const offset = Number(parameters.get("offset") ?? 0);
+    const limit = Number(parameters.get("limit") ?? 50);
+    if (kind === "published" && offset === 45) refuse = true;
+    if (refuse) {
+      if (!kind) allRefusedReads += 1;
+      return route.fulfill({
+        status: 403,
+        json: { detail: "Forbidden" },
+      });
+    }
+    const items = versions.slice(offset, offset + limit);
+    return route.fulfill({
+      json: {
+        items,
+        limit,
+        offset,
+        count: items.length,
+        total: versions.length,
+        hasMore: offset + items.length < versions.length,
+        mutableCount: 0,
+        versionCap: 50,
+      },
+    });
+  });
+  await page.goto("/sandbox?section=history");
+  const { timeline } = historyRegions(page);
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 60",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const filters = timeline.getByRole("group", {
+    name: "Filter versions",
+    exact: true,
+  });
+  await filters.getByRole("button", { name: "Published", exact: true }).click();
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 60",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await timeline
+    .locator('[data-slot="version-list-scroll"]')
+    .evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+  const historyAlert = timeline
+    .getByRole("alert")
+    .filter({ hasText: /History unavailable|Versions could not be loaded/ });
+  await expect(historyAlert).toBeVisible();
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 60",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+
+  // Returning to the earlier cached All filter while latched must show no
+  // cached rows and send no unauthorized read until Retry.
+  const readsBefore = allRefusedReads;
+  await filters.getByRole("button", { name: "All", exact: true }).click();
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 60",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(historyAlert).toBeVisible();
+  expect(allRefusedReads).toBe(readsBefore);
+  await timeline
+    .getByRole("button", { name: "Try again", description: /History/i })
+    .click();
+  await expect.poll(() => allRefusedReads).toBeGreaterThan(readsBefore);
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 60",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(historyAlert).toBeVisible();
+});
+
+test("History versions load more on scroll with no page buttons", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/sandbox/versions") requests.push(url.search);
+  });
+  const versions = historyPagingVersions(60);
+  await openAuthenticatedSandbox(page, configuredSandboxDesign, { versions });
+  await page.goto("/sandbox?section=history");
+  const { timeline } = historyRegions(page);
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 60",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 11",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 10",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  const scroller = timeline.locator('[data-slot="version-list-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect
+    .poll(() =>
+      requests.some(
+        (query) => new URLSearchParams(query).get("offset") === "45",
+      ),
+    )
+    .toBe(true);
+  const page2 = requests.find(
+    (query) => new URLSearchParams(query).get("offset") === "45",
+  );
+  expect(new URLSearchParams(page2).get("limit")).toBe("50");
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 1",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    timeline.getByText("60 saved versions", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    timeline.getByText("End of list", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    timeline.getByRole("navigation", { name: "History pages" }),
+  ).toHaveCount(0);
+  await expect(timeline.getByRole("button", { name: "Next page" })).toHaveCount(
+    0,
+  );
+});
+
 test("a History row does not repeat a kind word its label begins with", async ({
   page,
 }) => {

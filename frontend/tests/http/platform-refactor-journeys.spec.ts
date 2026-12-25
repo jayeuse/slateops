@@ -181,23 +181,28 @@ test("UF-C4.5 Search queries six kinds, pages within cards and uses typed destin
     requests.push(p);
     const kind = p.get("kind");
     const offset = Number(p.get("offset"));
-    // Records fill a first page of ten; People hold one result that cannot
-    // open and one that can.
-    const length =
-      kind === "record" && offset === 0 ? 10 : kind === "person" ? 2 : 1;
-    const items = Array.from({ length }, (_, i) => ({
-      kind,
-      id: uuid(offset + i + 1),
-      title: `${kind} match ${offset + i + 1}`,
-      context_label: kind === "person" ? "reader" : "Maintenance",
-      module_id: kind === "record" ? MODULE : null,
-      board_id: kind === "post" || kind === "event" ? BOARD : null,
-      department_id: kind === "file" ? BOARD : null,
-      can_open: kind !== "person" || i === 1,
-    }));
-    return r.fulfill({
-      json: list(items, kind === "record" ? 11 : length, offset, 10),
+    const limit = Number(p.get("limit"));
+    // Records hold forty hits; People hold one result that cannot open and
+    // one that can.
+    const total = kind === "record" ? 40 : kind === "person" ? 2 : 1;
+    const count =
+      kind === "person" && offset > 0
+        ? 0
+        : Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, i) => {
+      const n = offset + i + 1;
+      return {
+        kind,
+        id: uuid(n),
+        title: `${kind} match ${n}`,
+        context_label: kind === "person" ? "reader" : "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: kind === "post" || kind === "event" ? BOARD : null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: kind !== "person" || n === 2,
+      };
     });
+    return r.fulfill({ json: list(items, total, offset, limit) });
   });
   const messages: URLSearchParams[] = [];
   await page.route("**/api/comms/search?*", (r) => {
@@ -222,7 +227,7 @@ test("UF-C4.5 Search queries six kinds, pages within cards and uses typed destin
         ],
         1,
         0,
-        10,
+        Number(p.get("limit")),
       ),
     });
   });
@@ -266,7 +271,7 @@ test("UF-C4.5 Search queries six kinds, pages within cards and uses typed destin
     `/comms?conversation=${uuid(42)}&message=${uuid(41)}`,
   );
   expect(
-    messages.some((p) => p.get("q") === "pump" && p.get("limit") === "10"),
+    messages.some((p) => p.get("q") === "pump" && p.get("limit") === "25"),
   ).toBe(true);
   for (const kind of ["record", "person", "post", "event", "file"])
     expect(
@@ -274,14 +279,19 @@ test("UF-C4.5 Search queries six kinds, pages within cards and uses typed destin
         (p) =>
           p.get("kind") === kind &&
           p.get("search") === "pump" &&
-          p.get("limit") === "10",
+          p.get("limit") === "25",
       ),
     ).toBe(true);
   const records = page.getByRole("region", { name: "Records search results" });
-  await records.getByRole("button", { name: "Go to next page" }).click();
   await expect(
-    records.getByRole("link", { name: /record match 11/ }),
+    records.getByRole("button", { name: "Load more", exact: true }),
   ).toBeVisible();
+  await records.getByRole("button", { name: "Load more", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    records.getByRole("link", { name: /record match 40/ }),
+  ).toBeVisible();
+  await expect(records.getByText("40 results", { exact: true })).toBeVisible();
   // The six cards are the six kinds; there is no Conversations card.
   await expect(
     page.getByRole("region", { name: /search results$/ }),
@@ -294,7 +304,8 @@ test("Administrator people results open the existing People destination and empt
   page,
 }) => {
   await page.route("**/api/search?*", (route) => {
-    const kind = new URL(route.request().url()).searchParams.get("kind");
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind");
     return route.fulfill({
       json: list(
         kind === "person"
@@ -313,7 +324,7 @@ test("Administrator people results open the existing People destination and empt
           : [],
         kind === "person" ? 1 : 0,
         0,
-        10,
+        Number(parameters.get("limit")),
       ),
     });
   });
@@ -327,6 +338,947 @@ test("Administrator people results open the existing People destination and empt
   await expect(
     page.getByRole("region", { name: "Records search results" }),
   ).toContainText("No matching records.");
+});
+
+test("Search loads each result group on its own and restores loaded rows and scroll on Back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedInAs(page, {
+    id: "00000000-0000-4000-8000-000000000001",
+    role: "admin",
+  });
+  const held = heldResponse();
+  const reads: {
+    kind: string;
+    offset: number;
+    limit: number;
+    search: string;
+  }[] = [];
+  await page.route("**/api/search?*", async (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const search = parameters.get("search") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    reads.push({ kind, offset, limit, search });
+    if (kind === "record" && search === "alpha" && offset === 20) {
+      held.enter();
+      await held.released;
+    }
+    const total =
+      (kind === "record" || kind === "file") &&
+      (search === "alpha" || search === "beta")
+        ? 40
+        : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid((kind === "record" ? 0 : 800) + n),
+        title: `${search} ${kind} hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: true,
+      };
+    });
+    await route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: list([], 0, 0, Number(parameters.get("limit"))),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  const files = page.getByRole("region", { name: "Files search results" });
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  await expect(
+    files.getByRole("link", { name: /alpha file hit 1 / }),
+  ).toBeVisible();
+  const scroller = records.locator('[data-slot="search-section-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await held.entered;
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 26 / }),
+  ).toHaveCount(0);
+  await expect(
+    files.getByRole("link", { name: /alpha file hit 1 / }),
+  ).toBeVisible();
+  expect(
+    reads
+      .filter((read) => read.kind === "file")
+      .every((read) => read.offset === 0),
+  ).toBe(true);
+  held.release();
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 40 / }),
+  ).toBeVisible();
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 26 / }),
+  ).toBeVisible();
+  expect(reads).toContainEqual({
+    kind: "record",
+    offset: 20,
+    limit: 25,
+    search: "alpha",
+  });
+  const savedScroll = await scroller.evaluate((element) => element.scrollTop);
+  expect(savedScroll).toBeGreaterThan(0);
+  await files.getByRole("link", { name: /alpha file hit 1 / }).click();
+  await expect(page).toHaveURL(/section=files/);
+  await page.goBack();
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 40 / }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      records
+        .locator('[data-slot="search-section-scroll"]')
+        .evaluate((element) => element.scrollTop),
+    )
+    .toBe(savedScroll);
+  // New words reset the group to the top and drop the earlier rows.
+  await page.getByRole("searchbox", { name: "Search workspace" }).fill("beta");
+  await expect
+    .poll(() =>
+      reads.some(
+        (read) =>
+          read.search === "beta" && read.kind === "record" && read.offset === 0,
+      ),
+    )
+    .toBe(true);
+  await expect(
+    records.getByRole("link", { name: /beta record hit 1 / }),
+  ).toBeVisible();
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 40 / }),
+  ).toHaveCount(0);
+  await expect
+    .poll(() =>
+      records
+        .locator('[data-slot="search-section-scroll"]')
+        .evaluate((element) => element.scrollTop),
+    )
+    .toBe(0);
+});
+
+test("Search keeps loaded rows on a failed continuation and Try again appends the next page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let fail = true;
+  await page.route("**/api/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    if (kind === "record" && offset === 20 && fail)
+      return route.fulfill({
+        status: 503,
+        json: { detail: "Backend unavailable" },
+      });
+    const total = kind === "record" ? 40 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid(900 + n),
+        title: `alpha record hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: null,
+        can_open: true,
+      };
+    });
+    return route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: list([], 0, 0, Number(parameters.get("limit"))),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  const scroller = records.locator('[data-slot="search-section-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const alert = records.getByRole("alert").filter({
+    hasText: "More results could not be loaded.",
+  });
+  await expect(alert).toBeVisible();
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  fail = false;
+  const retry = alert.getByRole("button", { name: "Try again", exact: true });
+  await retry.focus();
+  await page.keyboard.press("Enter");
+  await expect(alert).toHaveCount(0);
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 40 / }),
+  ).toBeVisible();
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 26 / }),
+  ).toBeFocused();
+});
+
+test("Search clears cached rows when another search's cold first page returns 403", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let refuse = false;
+  let holdAlphaReturn: ReturnType<typeof heldResponse> | null = null;
+  await page.route("**/api/search?*", async (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const word = parameters.get("search") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    if (holdAlphaReturn && kind === "record" && word === "alpha") {
+      holdAlphaReturn.enter();
+      await holdAlphaReturn.released;
+    }
+    if (kind === "record" && refuse)
+      return route.fulfill({
+        status: 403,
+        json: { detail: "Forbidden" },
+      });
+    const total = kind === "record" ? 10 : kind === "file" ? 1 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid(
+          (word === "beta" ? 500 : 0) + (kind === "record" ? 0 : 950) + n,
+        ),
+        title: `${word} ${kind} hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: true,
+      };
+    });
+    return route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: list([], 0, 0, Number(parameters.get("limit"))),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  const field = page.getByRole("searchbox", { name: "Search workspace" });
+  refuse = true;
+  await field.fill("beta");
+  await expect(records.getByRole("alert")).toContainText(
+    "Records could not be searched.",
+  );
+  holdAlphaReturn = heldResponse();
+  await field.fill("alpha");
+  await holdAlphaReturn.entered;
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("region", { name: "Files search results" })
+      .getByRole("link", { name: /alpha file hit 1 / }),
+  ).toBeVisible();
+  holdAlphaReturn.release();
+});
+
+test("Search clears cached rows when another search's cold first page returns 401", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedInAs(page, {
+    id: "00000000-0000-4000-8000-000000000001",
+    role: "admin",
+  });
+  let refuse = false;
+  await page.route("**/api/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const word = parameters.get("search") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    if (kind === "record" && refuse)
+      return route.fulfill({
+        status: 401,
+        json: { detail: "Unauthorized" },
+      });
+    const total = kind === "record" ? 10 : kind === "file" ? 1 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid(
+          (word === "beta" ? 500 : 0) + (kind === "record" ? 0 : 950) + n,
+        ),
+        title: `${word} ${kind} hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: true,
+      };
+    });
+    return route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: list([], 0, 0, Number(parameters.get("limit"))),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  const field = page.getByRole("searchbox", { name: "Search workspace" });
+  refuse = true;
+  await field.fill("beta");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toHaveCount(0);
+});
+
+test("Search clears every loaded row when a later result page loses access", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let refuse = false;
+  const alphaRecordReads: number[] = [];
+  await page.route("**/api/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const word = parameters.get("search") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    if (kind === "record" && word === "alpha") alphaRecordReads.push(offset);
+    if (kind === "record" && refuse)
+      return route.fulfill({
+        status: 403,
+        json: { detail: "Private denial canary" },
+      });
+    const total = kind === "record" ? 40 : kind === "file" ? 1 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid(
+          (word === "beta" ? 500 : 0) + (kind === "record" ? 0 : 950) + n,
+        ),
+        title: `${word} ${kind} hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: true,
+      };
+    });
+    return route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: list([], 0, 0, Number(parameters.get("limit"))),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  const field = page.getByRole("searchbox", { name: "Search workspace" });
+  await field.fill("beta");
+  await expect(
+    records.getByRole("link", { name: /beta record hit 1 / }),
+  ).toBeVisible();
+  refuse = true;
+  const scroller = records.locator('[data-slot="search-section-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(records.getByRole("alert")).toContainText(
+    "Records could not be searched.",
+  );
+  await expect(
+    records.getByRole("link", { name: /beta record hit 1 / }),
+  ).toHaveCount(0);
+  await expect(records).not.toContainText("Private denial canary");
+  await expect(
+    page
+      .getByRole("region", { name: "Files search results" })
+      .getByRole("link", { name: /beta file hit 1 / }),
+  ).toBeVisible();
+
+  // Switching back to the earlier cached word must not show old rows and must
+  // send a fresh read for that kind.
+  const alphaReadsBefore = alphaRecordReads.length;
+  await field.fill("alpha");
+  await expect
+    .poll(() => alphaRecordReads.length)
+    .toBeGreaterThan(alphaReadsBefore);
+  await expect(records.getByRole("alert")).toContainText(
+    "Records could not be searched.",
+  );
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("region", { name: "Files search results" })
+      .getByRole("link", { name: /alpha file hit 1 / }),
+  ).toBeVisible();
+
+  refuse = false;
+  await records.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  await expect(records.getByRole("alert")).toHaveCount(0);
+});
+
+test("Search 401 leaves for sign-in and clears every cached search kind across words", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedInAs(page, {
+    id: "00000000-0000-4000-8000-000000000001",
+    role: "admin",
+  });
+  let refuse = false;
+  await page.route("**/api/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const word = parameters.get("search") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    if (refuse)
+      return route.fulfill({
+        status: 401,
+        json: { detail: "Unauthorized" },
+      });
+    const total = kind === "record" ? 40 : kind === "file" ? 1 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid(
+          (word === "beta" ? 500 : 0) + (kind === "record" ? 0 : 950) + n,
+        ),
+        title: `${word} ${kind} hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: true,
+      };
+    });
+    return route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const word = parameters.get("q") ?? "";
+    if (refuse)
+      return route.fulfill({
+        status: 401,
+        json: { detail: "Unauthorized" },
+      });
+    return route.fulfill({
+      json: list(
+        [
+          {
+            message_id: uuid(991),
+            conversation_id: uuid(992),
+            conversation_name: "sales",
+            seq: 1,
+            author_id: uuid(993),
+            author_name: "Ana",
+            avatar_url: null,
+            created_at: "2026-11-10T09:00:00Z",
+            excerpt: `${word} message hit 1`,
+            matches: [],
+            parent_id: null,
+          },
+        ],
+        1,
+        0,
+        Number(parameters.get("limit")),
+      ),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  const files = page.getByRole("region", { name: "Files search results" });
+  const messages = page.getByRole("region", {
+    name: "Messages search results",
+  });
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  await expect(
+    files.getByRole("link", { name: /alpha file hit 1 / }),
+  ).toBeVisible();
+  await expect(
+    messages.getByRole("link", { name: /alpha message hit 1/ }),
+  ).toBeVisible();
+
+  const field = page.getByRole("searchbox", { name: "Search workspace" });
+  await field.fill("beta");
+  await expect(
+    records.getByRole("link", { name: /beta record hit 1 / }),
+  ).toBeVisible();
+  refuse = true;
+  await records
+    .locator('[data-slot="search-section-scroll"]')
+    .evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toHaveCount(0);
+  await expect(
+    files.getByRole("link", { name: /alpha file hit 1 / }),
+  ).toHaveCount(0);
+  await expect(
+    messages.getByRole("link", { name: /alpha message hit 1/ }),
+  ).toHaveCount(0);
+});
+
+test("Search on a phone keeps a Load more button for each result group", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const reads: { kind: string; offset: number }[] = [];
+  await page.route("**/api/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    reads.push({ kind, offset });
+    const total = kind === "record" || kind === "file" ? 40 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid((kind === "record" ? 0 : 700) + n),
+        title: `alpha ${kind} hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: true,
+      };
+    });
+    return route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: list([], 0, 0, Number(parameters.get("limit"))),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => resolve(null))),
+  );
+  expect(reads.some((read) => read.offset === 20)).toBe(false);
+  const loadMore = records.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await expect(loadMore).toBeVisible();
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 40 / }),
+  ).toBeVisible();
+  expect(reads).toContainEqual({ kind: "record", offset: 20 });
+});
+
+test("Search on a phone restores loaded rows and scroll position on Back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedInAs(page, {
+    id: "00000000-0000-4000-8000-000000000001",
+    role: "admin",
+  });
+  await page.route("**/api/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    const total = kind === "record" ? 40 : kind === "file" ? 1 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid((kind === "record" ? 0 : 800) + n),
+        title: `alpha ${kind} hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: true,
+      };
+    });
+    return route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: list([], 0, 0, Number(parameters.get("limit"))),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  const loadMore = records.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 40 / }),
+  ).toBeVisible();
+  const fileLink = page
+    .getByRole("region", { name: "Files search results" })
+    .getByRole("link", { name: /alpha file hit 1 / });
+  await fileLink.scrollIntoViewIfNeeded();
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  const savedScroll = await page.evaluate(() => window.scrollY);
+  expect(savedScroll).toBeGreaterThan(100);
+  expect(
+    await page.evaluate(() => [
+      ...Object.keys(sessionStorage).filter((key) =>
+        key.includes("platform-search-list"),
+      ),
+      ...Object.keys(localStorage).filter((key) =>
+        key.includes("platform-search-list"),
+      ),
+    ]),
+  ).toEqual([]);
+  await fileLink.click();
+  await expect(page).toHaveURL(/section=files/);
+  await page.goBack();
+  await expect(page).toHaveURL(/section=search&q=alpha/);
+  const restored = page.getByRole("region", {
+    name: "Records search results",
+  });
+  await expect(
+    restored.getByRole("link", { name: /alpha record hit 40 / }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate((target) => Math.abs(window.scrollY - target), savedScroll),
+    )
+    .toBeLessThanOrEqual(1);
+});
+
+test("Search restores loaded rows and scroll on Back without query cache", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.clock.install();
+  await signedInAs(page, {
+    id: "00000000-0000-4000-8000-000000000001",
+    role: "admin",
+  });
+  let recordReads = 0;
+  await page.route("**/api/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    if (kind === "record") recordReads += 1;
+    const total = kind === "record" ? 40 : kind === "file" ? 1 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid((kind === "record" ? 0 : 800) + n),
+        title: `alpha ${kind} hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: true,
+      };
+    });
+    return route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: list([], 0, 0, Number(parameters.get("limit"))),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  const loadMore = records.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 40 / }),
+  ).toBeVisible();
+  const fileLink = page
+    .getByRole("region", { name: "Files search results" })
+    .getByRole("link", { name: /alpha file hit 1 / });
+  await fileLink.scrollIntoViewIfNeeded();
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  const savedScroll = await page.evaluate(() => window.scrollY);
+  expect(savedScroll).toBeGreaterThan(100);
+  expect(
+    await page.evaluate(() => [
+      ...Object.keys(sessionStorage).filter((key) =>
+        key.includes("platform-search-list"),
+      ),
+      ...Object.keys(localStorage).filter((key) =>
+        key.includes("platform-search-list"),
+      ),
+    ]),
+  ).toEqual([]);
+  await fileLink.click();
+  await expect(page).toHaveURL(/section=files/);
+  // Past gcTime (5 min), the query cache has dropped page 1 while the
+  // in-memory Back map still keeps the saved count and scroll position.
+  await page.clock.runFor(6 * 60 * 1000);
+  const readsBeforeBack = recordReads;
+  await page.goBack();
+  await expect(page).toHaveURL(/section=search&q=alpha/);
+  const restored = page.getByRole("region", {
+    name: "Records search results",
+  });
+  await expect(
+    restored.getByRole("link", { name: /alpha record hit 40 / }),
+  ).toBeVisible();
+  expect(recordReads).toBeGreaterThanOrEqual(readsBeforeBack + 2);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBe(savedScroll);
+});
+
+test("Search saves Load more in one group before a link in another group", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedInAs(page, {
+    id: "00000000-0000-4000-8000-000000000001",
+    role: "admin",
+  });
+  await page.route("**/api/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    const total = kind === "record" ? 40 : kind === "file" ? 1 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid((kind === "record" ? 0 : 800) + n),
+        title: `alpha ${kind} hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: true,
+      };
+    });
+    return route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: list([], 0, 0, Number(parameters.get("limit"))),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 1 / }),
+  ).toBeVisible();
+  const held = heldResponse();
+  await page.unroute("**/api/search?*");
+  await page.route("**/api/search?*", async (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    if (kind === "record" && offset === 20) {
+      held.enter();
+      await held.released;
+    }
+    const total = kind === "record" ? 40 : kind === "file" ? 1 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid((kind === "record" ? 0 : 800) + n),
+        title: `alpha ${kind} hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: kind === "file" ? BOARD : null,
+        can_open: true,
+      };
+    });
+    await route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  const scroller = records.locator('[data-slot="search-section-scroll"]');
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await held.entered;
+  await scroller.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  held.release();
+  await expect(
+    records.getByRole("link", { name: /alpha record hit 40 / }),
+  ).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  await page
+    .getByRole("region", { name: "Files search results" })
+    .getByRole("link", { name: /alpha file hit 1 / })
+    .click();
+  await expect(page).toHaveURL(/section=files/);
+  await page.goBack();
+  await expect(
+    page
+      .getByRole("region", { name: "Records search results" })
+      .getByRole("link", { name: /alpha record hit 40 / }),
+  ).toBeVisible();
+});
+
+test("Search result totals line up with the rows and have no empty end strip", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedInAs(page, {
+    id: "00000000-0000-4000-8000-000000000001",
+    role: "admin",
+  });
+  await page.route("**/api/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    const kind = parameters.get("kind") ?? "";
+    const offset = Number(parameters.get("offset"));
+    const limit = Number(parameters.get("limit"));
+    const total = kind === "record" ? 5 : 0;
+    const count = Math.max(0, Math.min(limit, total - offset));
+    const items = Array.from({ length: count }, (_, index) => {
+      const n = offset + index + 1;
+      return {
+        kind,
+        id: uuid(n),
+        title: `alpha record hit ${n}`,
+        context_label: "Maintenance",
+        module_id: kind === "record" ? MODULE : null,
+        board_id: null,
+        department_id: null,
+        can_open: true,
+      };
+    });
+    return route.fulfill({ json: list(items, total, offset, limit) });
+  });
+  await page.route("**/api/comms/search?*", (route) => {
+    const parameters = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: list([], 0, 0, Number(parameters.get("limit"))),
+    });
+  });
+  await page.goto("/platform?section=search&q=alpha");
+  const records = page.getByRole("region", { name: "Records search results" });
+  const firstRow = records.getByRole("link", {
+    name: /alpha record hit 1 /,
+  });
+  await expect(firstRow).toBeVisible();
+  const total = records.getByText("5 results", { exact: true });
+  await expect(total).toBeVisible();
+  const rowBox = await firstRow.boundingBox();
+  const totalBox = await total.boundingBox();
+  expect(Math.abs(totalBox!.x - rowBox!.x)).toBeLessThanOrEqual(1);
+  const lastRow = records.locator("[data-search-row-id]").last();
+  const lastBox = await lastRow.boundingBox();
+  const footerBox = await records
+    .locator('[data-slot="infinite-list-footer"]')
+    .boundingBox();
+  expect(footerBox!.y - (lastBox!.y + lastBox!.height)).toBeLessThanOrEqual(1);
+  await expect(records.locator('[data-slot="infinite-list-end"]')).toBeHidden();
 });
 
 test("CSV preview and import use sequential complete batches, typed defaults and row errors", async ({
@@ -405,6 +1357,57 @@ test("CSV preview and import use sequential complete batches, typed defaults and
     page.getByRole("button", { name: /^Import \d+ valid rows$/ }),
   ).toBeDisabled();
 });
+test("Import validation loads its invalid rows in memory as you scroll", async ({
+  page,
+}) => {
+  await catalog(page);
+  await page.route("**/api/records/import", (route) => {
+    const body = route.request().postDataJSON() as ImportRequest;
+    return route.fulfill({ json: importResult(body) });
+  });
+  await upload(
+    page,
+    `Title,Quantity\r\n${Array.from({ length: 60 }, (_, index) => `Job ${index + 1},bad`).join("\r\n")}\r\n`,
+  );
+  await page
+    .getByRole("button", { name: "Preview import", exact: true })
+    .click();
+  await expect(
+    page.getByText("0 valid rows · 60 invalid rows", { exact: true }),
+  ).toBeVisible();
+  const issues = page.getByText(/^Row \d+: Integer must be/);
+  await expect(issues).toHaveCount(50);
+  await expect(
+    page.getByText("60 invalid rows", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Import validation error pages" }),
+  ).toHaveCount(0);
+  const loadMore = page.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(issues).toHaveCount(60);
+  await expect(page.getByText(/^Row 61:/)).toBeVisible();
+  await expect(page.locator('[data-import-row="52"]')).toBeFocused();
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("navigation", { name: "Import validation error pages" }),
+  ).toHaveCount(0);
+  const backToTop = page.getByRole("button", {
+    name: "Back to top",
+    exact: true,
+  });
+  await expect(backToTop).toBeVisible();
+  await backToTop.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Import validation", exact: true }),
+  ).toBeFocused();
+});
+
 test("Cancel stops future import batches while awaiting the committed current batch", async ({
   page,
 }) => {
@@ -834,12 +1837,13 @@ test("Search ignores old replies, hides denial and recovers with explicit retry"
   let denied = true;
   await page.route("**/api/search?*", async (route) => {
     const params = new URL(route.request().url()).searchParams;
+    const limit = Number(params.get("limit"));
     if (params.get("search") === "old") {
       oldSearch.enter();
       await oldSearch.released;
     }
     if (params.get("kind") !== "record")
-      return route.fulfill({ json: list([], 0, 0, 10) });
+      return route.fulfill({ json: list([], 0, 0, limit) });
     if (params.get("search") === "fresh" && denied)
       return route.fulfill({
         status: 403,
@@ -861,7 +1865,7 @@ test("Search ignores old replies, hides denial and recovers with explicit retry"
         ],
         1,
         0,
-        10,
+        limit,
       ),
     });
   });
