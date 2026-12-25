@@ -72,7 +72,7 @@ class WorkspaceProfile(BaseModel):
         ),
         CheckConstraint("mark = btrim(mark)", name="ck_workspace_profiles_mark_trimmed"),
         CheckConstraint(
-            "theme IN ('slate', 'whiteboard', 'triplicate', 'stockroom')",
+            "theme IN ('slate', 'whiteboard', 'stockroom')",
             name="ck_workspace_profiles_theme",
         ),
         CheckConstraint(

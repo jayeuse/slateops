@@ -103,7 +103,6 @@ async function snapshot(page: Page) {
 
 const THEMES = [
   { name: "Whiteboard", id: "whiteboard", font: /Atkinson/ },
-  { name: "Triplicate", id: "triplicate", font: /Archivo/ },
   { name: "Stockroom", id: "stockroom", font: /Archivo/ },
 ] as const;
 

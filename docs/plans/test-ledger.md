@@ -2346,3 +2346,5 @@ The D13 fresh root removes the former 20-revision upgrade lineage, not current s
 | frontend/tests/http/manage-plain-words.spec.ts | 1 | frontend/tests/http/manage-plain-words.spec.ts | D1: the page is ready when Organization profile shows, in place of Identity (N21) |
 | frontend/tests/isolated/boards/post-list-rules.spec.ts | 4 | frontend/tests/isolated/boards/post-list-rules.spec.ts | D2: Edit and, for a manager, Pin moved into the one post menu (N16) |
 | frontend/tests/http/boards-live-posts.spec.ts | 4 | frontend/tests/http/boards-live-posts.spec.ts | D2: the Edit button became an item of the one post menu (N16) |
+| backend/tests/runtime/test_system_diagnostics_integration.py | 1 | backend/tests/runtime/test_system_diagnostics_integration.py::test_s6_c2_i17_the_installation_owner_downloads_the_whole_installation | D2: the schema revision moves to the migration that removes the Triplicate look (N22) |
+| frontend/tests/http/organization-theme.spec.ts | 2 | frontend/tests/http/organization-theme.spec.ts | D2: the draft look is Whiteboard in place of the removed Triplicate (N22) |

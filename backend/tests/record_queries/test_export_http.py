@@ -391,7 +391,7 @@ def test_export_view_metadata_is_scoped_and_current(export_world: ExportWorld, s
                 db.commit()
 
 
-@pytest.mark.parametrize("theme", ["slate", "whiteboard", "triplicate", "stockroom"])
+@pytest.mark.parametrize("theme", ["slate", "whiteboard", "stockroom"])
 def test_xlsx_theme_header_matches_the_light_css(export_world: ExportWorld, theme: str) -> None:
     css_root = REPOSITORY_ROOT / "frontend/src/app"
     css = css_root / ("globals.css" if theme == "slate" else f"themes/{theme}.css")

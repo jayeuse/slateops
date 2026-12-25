@@ -59,7 +59,6 @@ try {
   const theme = preference("slateops-org-theme", "slate", [
     "slate",
     "whiteboard",
-    "triplicate",
     "stockroom",
   ]);
   if (theme !== "slate") root.dataset.theme = theme;

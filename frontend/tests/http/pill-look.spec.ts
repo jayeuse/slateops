@@ -138,7 +138,7 @@ test("a segmented filter and the tabs on its page share one look and height, in 
   expect(await height(tabs)).toBe(36);
 
   // Each look restyles the filter as it restyles its tabs.
-  for (const look of ["whiteboard", "triplicate", "stockroom"]) {
+  for (const look of ["whiteboard", "stockroom"]) {
     await page.evaluate((name) => {
       document.documentElement.dataset.theme = name;
     }, look);

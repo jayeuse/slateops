@@ -157,7 +157,6 @@ export function persistDeviceAppearancePreferences(
 export const ORGANIZATION_THEMES = [
   "slate",
   "whiteboard",
-  "triplicate",
   "stockroom",
 ] as const;
 

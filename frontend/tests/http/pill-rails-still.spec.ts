@@ -24,7 +24,6 @@ test("the rail and its words stay still while the pill moves, in every look", as
   for (const { look, width } of [
     { look: "slate", width: 1440 },
     { look: "whiteboard", width: 1440 },
-    { look: "triplicate", width: 1440 },
     { look: "stockroom", width: 1440 },
     // The link tabs fill a phone, with no room to spare.
     { look: "slate", width: 390 },
