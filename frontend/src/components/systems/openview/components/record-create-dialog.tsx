@@ -53,6 +53,8 @@ type RecordCreateDialogProps = {
   identityId: string | null;
   /** A record's name, as the list shows it ("" or "—" when it has none). */
   titleOf: (record: OpenViewRecord) => string;
+  /** Starts one create; its result ends it (the page's own live event). */
+  onOwnActionStart?: () => () => void;
   onOpenChange: (open: boolean) => void;
   /**
    * The dialog is done with records made in it (SI-3.4), in the order they
@@ -82,6 +84,7 @@ function CreateForm({
   definition,
   identityId,
   titleOf,
+  onOwnActionStart,
   onCancel,
   onCreated,
   onCreatedAnother,
@@ -133,6 +136,7 @@ function CreateForm({
       return;
     }
     setPending(another ? "another" : "create");
+    const endOwn = onOwnActionStart?.();
     setError("");
     try {
       const record = await createOpenViewRecord({
@@ -168,6 +172,7 @@ function CreateForm({
           referenceableSaveError(caught),
         );
     } finally {
+      endOwn?.();
       setPending(null);
     }
   };
@@ -285,6 +290,7 @@ export function RecordCreateDialog({
   definition,
   identityId,
   titleOf,
+  onOwnActionStart,
   onOpenChange,
   onCreated,
 }: RecordCreateDialogProps) {
@@ -335,6 +341,7 @@ export function RecordCreateDialog({
             definition={definition}
             identityId={identityId}
             titleOf={titleOf}
+            onOwnActionStart={onOwnActionStart}
             onCancel={() => changeOpen(false)}
             onDirty={() => setDirty(true)}
             onCreated={(record) => finish([...made, record], record)}

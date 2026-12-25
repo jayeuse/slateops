@@ -396,6 +396,7 @@ export type OpenViewGroupedRecordsRequest = {
   groupLimit?: number;
   groupOffset?: number;
   selectedGroup?: OpenViewGroupSelector | null;
+  signal?: AbortSignal;
 };
 type OpenViewAggregateRequestBase = {
   moduleId: string;
@@ -642,7 +643,8 @@ function aggregateSnapshotResponseSchema(
 export async function queryOpenViewGroupedRecords(
   raw: OpenViewGroupedRecordsRequest,
 ): Promise<OpenViewGroupedRecordsResult> {
-  const request = groupedRequestSchema.parse(raw);
+  const { signal, ...requestInput } = raw;
+  const request = groupedRequestSchema.parse(requestInput);
   const definition = serializeOpenViewQueryDefinition(request.definition);
   const allowedFieldIds = new Set(
     definition.columns.map(({ field_id }) => field_id),
@@ -665,6 +667,7 @@ export async function queryOpenViewGroupedRecords(
     {
       method: "POST",
       body: JSON.stringify(body),
+      signal,
     },
   );
 }

@@ -111,6 +111,11 @@ export type RecordInPlaceOptions = {
   ) => ReactNode;
 };
 
+/** Starts a write; its result ends it, with a lifecycle change if any. */
+export type RecordActionStart = () => (
+  outcome?: "deleted" | "restored" | "purged",
+) => void;
+
 type RecordDetailsControlsProps = {
   record: OpenViewRecord;
   moduleId: string;
@@ -128,6 +133,11 @@ type RecordDetailsControlsProps = {
    * the page shows its values at once, before its reread lands (D6).
    */
   onSaved?: (record: OpenViewRecord) => void;
+  /**
+   * Starts one write of this record; call the result once with its outcome,
+   * so the page's lists know the live event it sends as their own.
+   */
+  onOwnActionStart?: RecordActionStart;
   /** Reports whether the edit form is open, so the dialog can guard it. */
   onEditingChange?: (editing: boolean) => void;
   /** The sheet header's place for Edit and the record menu (OD7). */
@@ -183,6 +193,7 @@ export function RecordDetailsControls({
   children,
   onChanged,
   onSaved,
+  onOwnActionStart,
   onEditingChange,
   actionsSlot,
   menuItems,
@@ -414,6 +425,7 @@ export function RecordDetailsControls({
       return;
     }
     setPending("save");
+    const endOwn = onOwnActionStart?.();
     setError("");
     try {
       const saved = await updateOpenViewRecord({
@@ -441,6 +453,7 @@ export function RecordDetailsControls({
           );
       }
     } finally {
+      endOwn?.();
       setPending(null);
     }
   };
@@ -472,6 +485,7 @@ export function RecordDetailsControls({
     setDeleteNotice(null);
     dispatchInPlace({ type: "start", fieldId: field.id, value, undo: isUndo });
     setPending("in-place");
+    const endOwn = onOwnActionStart?.();
     setError("");
     try {
       // A list row holds only the view's columns; a PATCH replaces every
@@ -513,6 +527,7 @@ export function RecordDetailsControls({
       }
       dispatchInPlace({ type: "refused", failure, record: reread });
     } finally {
+      endOwn?.();
       inPlaceLock.current = false;
       setPending(null);
       setInPlaceSettled((count) => count + 1);
@@ -531,6 +546,7 @@ export function RecordDetailsControls({
   const remove = async () => {
     if (busy) return;
     setPending("delete");
+    const endOwn = onOwnActionStart?.();
     setError("");
     // The delete is the next change: the last change's Undo goes (G8).
     if (undoDeleteMode) {
@@ -539,6 +555,7 @@ export function RecordDetailsControls({
     }
     try {
       await deleteOpenViewRecord(record.id);
+      endOwn?.("deleted");
       setConfirmDelete(false);
       if (undoDeleteMode) {
         // DR-SI-9.2: the header says it with Undo; the page adds no notice.
@@ -552,6 +569,7 @@ export function RecordDetailsControls({
         caught,
       );
     } finally {
+      endOwn?.();
       setPending(null);
     }
   };
@@ -565,9 +583,11 @@ export function RecordDetailsControls({
     moreActionsRef.current?.focus();
     setDeleteNotice({ kind: "restoring" });
     setPending("restore");
+    const endOwn = onOwnActionStart?.();
     setError("");
     try {
       await restoreOpenViewRecord(record.id);
+      endOwn?.("restored");
       setDeleteNotice({ kind: "settled", message: DELETE_UNDO_WORDS.restored });
       onChanged("");
     } catch (caught) {
@@ -591,6 +611,7 @@ export function RecordDetailsControls({
           reference: failure.kind === "failed" ? failure.reference : undefined,
         });
     } finally {
+      endOwn?.();
       setPending(null);
     }
   };
@@ -602,9 +623,11 @@ export function RecordDetailsControls({
     // Restore ends a delete's Undo (DR-SI-9.4).
     setDeleteNotice(null);
     setPending("restore");
+    const endOwn = onOwnActionStart?.();
     setError("");
     try {
       await restoreOpenViewRecord(record.id);
+      endOwn?.("restored");
       onChanged("Record restored.");
     } catch (caught) {
       setError(
@@ -612,6 +635,7 @@ export function RecordDetailsControls({
         caught,
       );
     } finally {
+      endOwn?.();
       setPending(null);
     }
   };
@@ -660,6 +684,7 @@ export function RecordDetailsControls({
       return;
     const password = purgePassword;
     setPending("purge");
+    const endOwn = onOwnActionStart?.();
     setError("");
     try {
       await purgeRecord(record.id, {
@@ -667,6 +692,7 @@ export function RecordDetailsControls({
         confirmationName: purgePreview.confirmation_name,
         password,
       });
+      endOwn?.("purged");
       clearPurgeReview();
       onChanged("Record deleted forever.");
     } catch (caught) {
@@ -680,6 +706,7 @@ export function RecordDetailsControls({
       clearPurgeReview();
       setPurgeReviewAgain(true);
     } finally {
+      endOwn?.();
       setPurgePassword("");
       setPending(null);
     }
