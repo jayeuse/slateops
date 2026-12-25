@@ -373,8 +373,10 @@ test("SI-C3.3: records made in the dialog list as New rows when they match; the 
   await expect(rows.nth(2)).toContainText("Ben Ortiz");
   await expect(rows.nth(3)).toContainText("Eli Park");
   await expect(page.getByRole("table")).not.toContainText("Omar Diaz");
-  // DR-6.4: the pager keeps the server total of the filtered list.
-  await expect(page.getByText(/^Showing 1–4 of 4/)).toBeVisible();
+  // DR-6.4: the footer keeps the server total of the filtered list.
+  await expect(
+    page.locator('[data-slot="infinite-list-footer"]'),
+  ).toContainText("4 records");
   expect(api.matchReads).toHaveLength(3);
 });
 

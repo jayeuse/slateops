@@ -1,13 +1,10 @@
 "use client";
 
-import type {
-  OpenViewAnalyticsPagination,
-  OpenViewGroupSelector,
-} from "../adapters/analytics-api";
+import type { ReactNode } from "react";
+import type { OpenViewGroupSelector } from "../adapters/analytics-api";
 import { ReadError } from "@/components/ui/read-error";
 import { Card } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { TablePagination } from "@/components/ui/table-pagination";
 import { GroupButtonsSkeleton } from "./openview-skeletons";
 
 type GroupOption = {
@@ -33,15 +30,15 @@ type LiveGroupedResultsProps = {
   errorReference?: string;
   hasPage: boolean;
   groups: readonly GroupOption[];
-  pagination: Pick<
-    OpenViewAnalyticsPagination,
-    "offset" | "hasMore" | "limit" | "total"
-  > | null;
   pending: boolean;
+  /** Live updates notice for the group directory. */
+  updates?: ReactNode;
+  /** The shared end control inside the group scroller. */
+  end?: ReactNode;
+  /** The group list's own scroll box (50 groups per page). */
+  scrollRef?: (element: HTMLDivElement | null) => void;
   onRetry: () => void;
   onSelectGroup: (group: OpenViewGroupSelector) => void;
-  onPreviousPage: () => void;
-  onNextPage: () => void;
 };
 
 export function LiveGroupedResults({
@@ -52,12 +49,12 @@ export function LiveGroupedResults({
   errorReference,
   hasPage,
   groups,
-  pagination,
   pending,
+  updates,
+  end,
+  scrollRef,
   onRetry,
   onSelectGroup,
-  onPreviousPage,
-  onNextPage,
 }: LiveGroupedResultsProps) {
   return (
     <Card
@@ -78,6 +75,8 @@ export function LiveGroupedResults({
         </p>
       </div>
 
+      {updates}
+
       {error ? (
         <ReadError
           message={error}
@@ -97,46 +96,36 @@ export function LiveGroupedResults({
           skeleton={<GroupButtonsSkeleton />}
         />
       ) : groups.length ? (
-        <ul aria-label="View groups" className={GROUP_GRID}>
-          {groups.map((group) => (
-            <li key={group.key} className="min-w-0">
-              <button
-                type="button"
-                aria-pressed={group.selected}
-                aria-label={`${group.label}, ${group.count} records`}
-                className={`${GROUP_BUTTON_BASE} focus-visible:ring-ring focus-visible:ring-2 ${group.selected ? "border-primary bg-action-tint text-action-text" : "bg-popover hover:over-tint-hover"}`}
-                disabled={pending}
-                onClick={() => onSelectGroup(group.selector)}
-              >
-                <span className="truncate font-medium">{group.label}</span>
-                <span className="text-muted-foreground shrink-0 text-sm">
-                  {group.count}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div
+          ref={scrollRef}
+          data-slot="group-scroll"
+          className="max-h-56 overflow-y-auto"
+        >
+          <ul aria-label="View groups" className={GROUP_GRID}>
+            {groups.map((group) => (
+              <li key={group.key} className="min-w-0">
+                <button
+                  type="button"
+                  aria-pressed={group.selected}
+                  aria-label={`${group.label}, ${group.count} records`}
+                  className={`${GROUP_BUTTON_BASE} focus-visible:ring-ring focus-visible:ring-2 ${group.selected ? "border-primary bg-action-tint text-action-text" : "bg-popover hover:over-tint-hover"}`}
+                  disabled={pending}
+                  onClick={() => onSelectGroup(group.selector)}
+                >
+                  <span className="truncate font-medium">{group.label}</span>
+                  <span className="text-muted-foreground shrink-0 text-sm">
+                    {group.count}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {end}
+        </div>
       ) : hasPage ? (
         <p className="text-muted-foreground px-4 py-8 text-center">
           No groups match this view.
         </p>
-      ) : null}
-
-      {pagination ? (
-        <TablePagination
-          ariaLabel="Group result pages"
-          total={pagination.total}
-          offset={pagination.offset}
-          rowCount={groups.length}
-          pageSize={pagination.limit}
-          onPageIndexChange={(nextPage) => {
-            const pageIndex = Math.floor(pagination.offset / pagination.limit);
-            if (loading || error || pending) return;
-            if (nextPage < pageIndex) onPreviousPage();
-            else if (nextPage > pageIndex) onNextPage();
-          }}
-          disabled={loading || Boolean(error) || pending}
-        />
       ) : null}
     </Card>
   );

@@ -197,7 +197,7 @@ export async function installListApi(
         [listIds.paid]: false,
         [listIds.owner]: listIds.person,
       },
-      updated_at: `2026-11-13T08:${String(index).padStart(2, "0")}:00Z`,
+      updated_at: `2026-11-13T${String(8 + Math.floor(index / 60)).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}:00Z`,
       is_deleted: false,
     });
   const state = {
@@ -431,6 +431,24 @@ export async function installListApi(
       return stored
         ? route.fulfill({ json: wire(single[1], stored) })
         : route.fulfill({ status: 404, json: { detail: "Not found" } });
+    }
+    if (single && (method === "PATCH" || method === "DELETE")) {
+      const stored = records.get(single[1]);
+      if (!stored)
+        return route.fulfill({ status: 404, json: { detail: "Not found" } });
+      const body =
+        method === "PATCH"
+          ? (request.postDataJSON() as { data: Record<string, unknown> })
+          : null;
+      const next: Stored = {
+        data: body ? body.data : stored.data,
+        updated_at: nextRevision(),
+        is_deleted: method === "DELETE",
+      };
+      records.set(single[1], next);
+      return body
+        ? route.fulfill({ json: wire(single[1], next) })
+        : route.fulfill({ status: 204, body: "" });
     }
     if (path === "/api/records/batch-update" && method === "POST") {
       const body = request.postDataJSON() as {

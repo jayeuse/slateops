@@ -11,9 +11,11 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -71,9 +73,24 @@ import {
 import {
   allFieldsOptions,
   authMeOptions,
+  invalidatesRecords,
   moduleFieldKeys,
   openViewKeys,
+  readStamp,
+  recordListDenial,
 } from "../adapters/openview-queries";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import {
+  DEFAULT_OVERLAP,
+  FULL_PAGE_SIZE,
+  isAccessLossStatus,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
 import {
   departmentModulesOptions,
   moduleGuardsOptions,
@@ -156,6 +173,10 @@ import {
   upsertSavedView,
 } from "../domain/server-view-draft";
 import type { SavedDraft } from "../domain/server-view-draft";
+import {
+  recordStaysInGroup,
+  recordStaysInList,
+} from "../domain/record-list-match";
 import {
   decodeTemporaryView,
   encodeTemporaryView,
@@ -285,10 +306,51 @@ type SaveConflict = {
 };
 /** Table and Grid (BR77, N7); each can group its records. */
 type SavedViewLayout = OpenViewSavedView["presentation"]["layout"];
-const GROUP_PAGE_SIZE = 12;
+const GROUP_PAGE_SIZE = FULL_PAGE_SIZE;
+const RECORD_PAGE_SIZE = FULL_PAGE_SIZE;
 /** The module page's search, where focus returns when nothing else fits. */
 const SEARCH_ID = "openview-search";
-const DEFAULT_RECORD_PAGE_SIZE = 25;
+const RECORDS_QUERY_ROOT = ["views-records"] as const;
+const recordsModuleKey = (moduleId: string) =>
+  [...RECORDS_QUERY_ROOT, moduleId] as const;
+const recordListKey = (moduleId: string, definition: OpenViewQueryDefinition) =>
+  [...recordsModuleKey(moduleId), "list", definition] as const;
+const recordLookupKey = (moduleId: string, recordId: string) =>
+  [...recordsModuleKey(moduleId), "lookup", recordId] as const;
+const groupedGroupsKey = (
+  moduleId: string,
+  definition: OpenViewQueryDefinition,
+  groupBy: string,
+) => [...recordsModuleKey(moduleId), "groups", groupBy, definition] as const;
+const groupedMembersKey = (
+  moduleId: string,
+  definition: OpenViewQueryDefinition,
+  groupBy: string,
+  selectedGroup: OpenViewGroupSelector,
+) =>
+  [
+    ...recordsModuleKey(moduleId),
+    "members",
+    groupBy,
+    groupSelectorKey(selectedGroup),
+    definition,
+  ] as const;
+type GroupedGroup = OpenViewGroupedRecordsResult["groups"][number];
+type RecordList = ReturnType<typeof useInfiniteList<OpenViewRecord>>;
+type GroupsList = ReturnType<typeof useInfiniteList<GroupedGroup>>;
+const WIDE_QUERY = "(min-width: 80rem)";
+function subscribeWide(onChange: () => void) {
+  const query = window.matchMedia(WIDE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+function useWideScreen(): boolean {
+  return useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE_QUERY).matches,
+    () => true,
+  );
+}
 
 // The record panel's Appears in, apart from OpenView's first load (F8).
 const RecordAppearsIn = lazy(() => import("./sheet-appears-in"));
@@ -299,31 +361,6 @@ const SAVING_VIEW = "Saving saved view…";
 const ARCHIVING_VIEW = "Archiving saved view…";
 // A view action blocks every other view button until it ends.
 const WAIT_FOR_ACTION = "Wait for the current action to finish.";
-
-type RecordPageState = {
-  moduleId: string;
-  queryKey: string;
-  rows: OpenViewRecord[];
-  /** The query that produced `rows`; a reload keeps the previous rows. */
-  rowsQueryKey: string;
-  limit: number;
-  offset: number;
-  total: number;
-  hasMore: boolean;
-  loading: boolean;
-  error: string;
-  /** The failed read's request ID, shown as its error reference. */
-  reference?: string;
-};
-
-type GroupedRecordSnapshot = {
-  key: string;
-  page: OpenViewGroupedRecordsResult | null;
-  loading: boolean;
-  error: string;
-  /** The failed read's request ID, shown as its error reference. */
-  reference?: string;
-};
 
 type PendingNavigation = {
   href: string;
@@ -370,10 +407,6 @@ function quickSortLabel(
         ? "Z to A"
         : "A to Z";
   return `${field.name} · ${order}`;
-}
-
-function isAuthorizationDenied(error: unknown): boolean {
-  return error instanceof ApiError && [401, 403].includes(error.status);
 }
 
 /** Replace the temporary View changes without a navigation or history entry. */
@@ -542,22 +575,33 @@ export default function ServerBackedViewsWorkspace({
     );
     return () => window.cancelAnimationFrame(frame);
   }, [deleteUndoShown]);
-  const [recordPage, setRecordPage] = useState<RecordPageState | null>(null);
-  const [recordPageSize, setRecordPageSize] = useState(
-    DEFAULT_RECORD_PAGE_SIZE,
-  );
-  const [recordRetry, setRecordRetry] = useState(0);
+  // A module that refuses its records stays refused until Try again; another
+  // module still reads its own.
+  const [refusedRecords, setRefusedRecords] = useState<{
+    moduleId: string | undefined;
+    error: ApiError;
+  } | null>(null);
+  const recordsRefusal =
+    refusedRecords !== null && refusedRecords.moduleId === moduleId
+      ? refusedRecords.error
+      : null;
+  const [recordsScrollElement, setRecordsScrollElement] =
+    useState<HTMLElement | null>(null);
+  const [groupsScrollElement, setGroupsScrollElement] =
+    useState<HTMLElement | null>(null);
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  const searchFocusRef = useRef<HTMLElement | null>(null);
+  const previewNextRef = useRef<{
+    direction: 1 | -1;
+    key: string;
+  } | null>(null);
   const [inspectionContext, setInspectionContext] =
     useState<RecordInspectionContext | null>(null);
   const [inspectionLoading, setInspectionLoading] = useState(false);
   const [inspectionError, setInspectionError] = useErrorText();
   const inspectionRequest = useRef(0);
-  const [generalGroupOffset, setGeneralGroupOffset] = useState(0);
   const [generalSelectedGroup, setGeneralSelectedGroup] =
     useState<OpenViewGroupSelector | null>(null);
-  const [generalGroupRetry, setGeneralGroupRetry] = useState(0);
-  const [generalGroupSnapshot, setGeneralGroupSnapshot] =
-    useState<GroupedRecordSnapshot | null>(null);
   const [draftState, setDraftState] = useState<{
     key: string;
     value: SavedDraft;
@@ -610,8 +654,6 @@ export default function ServerBackedViewsWorkspace({
     keys: Map<object, string>;
   } | null>(null);
   const nextFilterRowKey = useRef(0);
-  const recordRequest = useRef(0);
-  const generalGroupRequest = useRef(0);
   const deepLinkRequest = useRef(0);
   const deepLinkStatusRef = useRef<{
     id: string;
@@ -727,6 +769,7 @@ export default function ServerBackedViewsWorkspace({
   const identity = useQuery(authMeOptions());
   // The selection bar opens its Change panel as a bottom sheet on a phone.
   const narrowList = useNarrowScreen();
+  const wideRecords = useWideScreen();
   const workspaceCalendar = useQuery(workspaceCalendarQueryOptions());
   const displayRegion = useDisplayRegion(workspaceCalendar.data);
   const queryClient = useQueryClient();
@@ -839,26 +882,6 @@ export default function ServerBackedViewsWorkspace({
         : defaultViewId) ??
     "";
   const draftKey = `${moduleId ?? ""}:${selectedViewId}`;
-  const [recordPagePosition, setRecordPagePosition] = useState(() => ({
-    key: draftKey,
-    offset: 0,
-  }));
-  const recordOffset =
-    recordPagePosition.key === draftKey ? recordPagePosition.offset : 0;
-  const setRecordOffset = (offset: number) =>
-    setRecordPagePosition({ key: draftKey, offset });
-  const changeRecordPageSize = (pageSize: number) => {
-    if (pageSize === recordPageSize) return;
-    setRecordPage(null);
-    setGeneralGroupSnapshot(null);
-    setRecordPageSize(pageSize);
-    setRecordOffset(0);
-  };
-  useEffect(() => {
-    setRecordPagePosition((current) =>
-      current.key === draftKey ? current : { key: draftKey, offset: 0 },
-    );
-  }, [draftKey]);
   const listedActiveView = moduleViews.find(
     (view) => view.id === selectedViewId && !view.isDeleted,
   );
@@ -1016,24 +1039,13 @@ export default function ServerBackedViewsWorkspace({
   });
   useEffect(() => {
     inspectionRequest.current += 1;
+    previewNextRef.current = null;
     setInspectionLoading(false);
     setInspectionError(null);
     return () => {
       inspectionRequest.current += 1;
     };
   }, [inspectionKey]);
-  const requestDefinition = useMemo<OpenViewQueryDefinition>(() => {
-    if (!isUuid(requestedRecord)) return appliedDraftDefinition;
-    return {
-      ...appliedDraftDefinition,
-      filters: [],
-      search: requestedRecord,
-      searchFields: [],
-      deleted: "include",
-    };
-    // The compiler cannot prove the stability of search-param values; this
-    // memoization keeps record reads anchored to the actual address value.
-  }, [appliedDraftDefinition, requestedRecord]);
   const presentationLayout = draft.presentation.layout;
   const queryFieldIds = new Set(
     draft.definition.columns.map(({ fieldId }) => fieldId),
@@ -1056,240 +1068,563 @@ export default function ServerBackedViewsWorkspace({
   const unsafeFilters = draft.definition.filters.some(
     (filter) => hasUnsafeIntegerFilter(filter) || hasInvalidRangeFilter(filter),
   );
-  const generalGroupedView = Boolean(
-    moduleId && groupByField && !isUuid(requestedRecord),
-  );
-  const generalGroupRequestKey =
-    generalGroupedView && moduleId && groupByFieldId && groupByFieldType
-      ? JSON.stringify({
-          moduleId,
-          definition: appliedDraftDefinition,
-          groupByFieldId,
-          groupByFieldType,
-          groupOffset: generalGroupOffset,
-          selectedGroup: generalSelectedGroup,
-          recordPageSize,
-          recordOffset,
-          retry: generalGroupRetry,
-        })
-      : "";
+  const generalGroupedView = Boolean(moduleId && groupByField);
+  const groupBySpec =
+    groupByFieldId && groupByFieldType
+      ? { fieldId: groupByFieldId, expectedType: groupByFieldType }
+      : null;
+  const groupByKey = groupByFieldId ?? "";
   useEffect(() => {
-    setGeneralGroupOffset(0);
     setGeneralSelectedGroup(null);
   }, [draftKey]);
-  const queryKey = useMemo(
-    () =>
-      JSON.stringify({
-        moduleId,
-        definition: requestDefinition,
-        limit: recordPageSize,
-        offset: recordOffset,
-      }),
-    [moduleId, recordOffset, recordPageSize, requestDefinition],
+  const recordsHidden =
+    reportsTab || sheetsTab || (automationsTab && canManageCalculated);
+  const recordsEnabled = Boolean(
+    moduleId &&
+    currentWorkspace &&
+    currentWorkspace.fields.length > 0 &&
+    !interactionSuspended &&
+    !recordsHidden &&
+    !exportAccessDenied &&
+    !recordsRefusal,
   );
-
-  // Runs after the new rows are on the page: before that, focus is still on
-  // the removed row's button.
-  useEffect(() => {
-    const follow = pendingRemovedFocus.current;
-    if (!follow || !recordPage || recordPage.loading) return;
-    pendingRemovedFocus.current = null;
-    if (recordPage.error) return;
-    if (recordPage.rows.some((record) => record.id === follow.recordId)) return;
-    const active = document.activeElement;
-    const inMenu =
-      active instanceof Element && active.closest('[role="menu"]') !== null;
-    if (active && active !== document.body && !inMenu) return;
-    const nextButton =
-      follow.nextId &&
-      recordPage.rows.some((record) => record.id === follow.nextId)
-        ? document.querySelector<HTMLElement>(
-            `[data-record-id="${follow.nextId}"] [data-record-actions]`,
-          )
-        : null;
-    (nextButton ?? document.getElementById(SEARCH_ID))?.focus();
-  }, [recordPage]);
-  useEffect(() => {
-    if (generalGroupedView) {
-      recordRequest.current += 1;
-      setRecordPage(null);
-      return;
-    }
-    if (
-      !moduleId ||
-      !currentWorkspace ||
-      currentWorkspace.fields.length === 0
-    ) {
-      setRecordPage(null);
-      return;
-    }
-    const request = ++recordRequest.current;
-    setRecordPage((previous) => ({
-      moduleId,
-      queryKey,
-      rows: previous?.moduleId === moduleId ? previous.rows : [],
-      rowsQueryKey:
-        previous?.moduleId === moduleId ? previous.rowsQueryKey : queryKey,
-      limit: recordPageSize,
-      offset: previous?.moduleId === moduleId ? previous.offset : 0,
-      total: previous?.moduleId === moduleId ? previous.total : 0,
-      hasMore: previous?.moduleId === moduleId ? previous.hasMore : false,
-      loading: true,
-      error: "",
-    }));
-    void queryOpenViewRecords({
-      moduleId,
-      definition: requestDefinition,
-      limit: recordPageSize,
-      offset: isUuid(requestedRecord) ? 0 : recordOffset,
-    })
-      .then((result) => {
-        if (request !== recordRequest.current) return;
-        setRecordPage({
-          moduleId,
-          queryKey,
-          rows: result.items,
-          rowsQueryKey: queryKey,
-          limit: result.pagination.limit,
-          offset: result.pagination.offset,
-          total: result.pagination.total,
-          hasMore: result.pagination.hasMore,
-          loading: false,
-          error: "",
-        });
-      })
-      .catch((error: unknown) => {
-        if (request !== recordRequest.current) return;
-        if (isAuthorizationDenied(error)) {
-          inspectionRequest.current += 1;
-          setInspectionContext(null);
-          setInspectionError(
-            "This record is no longer available with your current access.",
-          );
-          setRecordPage({
-            moduleId,
-            queryKey,
-            rows: [],
-            rowsQueryKey: queryKey,
-            limit: recordPageSize,
-            offset: 0,
-            total: 0,
-            hasMore: false,
-            loading: false,
-            error:
-              "You no longer have access to these records. Sign in or ask for access, then retry.",
-          });
-          return;
-        }
-        setRecordPage((previous) => ({
-          moduleId,
-          queryKey,
-          rows: previous?.moduleId === moduleId ? previous.rows : [],
-          rowsQueryKey:
-            previous?.moduleId === moduleId ? previous.rowsQueryKey : queryKey,
-          limit: recordPageSize,
-          offset: previous?.moduleId === moduleId ? previous.offset : 0,
-          total: previous?.moduleId === moduleId ? previous.total : 0,
-          hasMore: previous?.moduleId === moduleId ? previous.hasMore : false,
-          loading: false,
-          error: apiErrorMessage(error, "Records could not be loaded."),
-          reference: apiErrorReference(error),
-        }));
-      });
-    return () => {
-      recordRequest.current += 1;
-    };
-  }, [
-    currentWorkspace,
-    generalGroupedView,
-    moduleId,
-    presentationLayout,
-    queryKey,
-    recordOffset,
-    recordInvalidation,
-    recordRetry,
-    recordPageSize,
-    requestDefinition,
+  const lookupDefinition: OpenViewQueryDefinition | null = isUuid(
     requestedRecord,
-  ]);
-
-  useEffect(() => {
-    if (
-      !generalGroupedView ||
-      !moduleId ||
-      !currentWorkspace ||
-      !groupByFieldId ||
-      !groupByFieldType
-    ) {
-      generalGroupRequest.current += 1;
-      setGeneralGroupSnapshot(null);
-      return;
-    }
-    const request = ++generalGroupRequest.current;
-    setGeneralGroupSnapshot({
-      key: generalGroupRequestKey,
-      page: null,
-      loading: true,
-      error: "",
-    });
-    void queryOpenViewGroupedRecords({
+  )
+    ? {
+        ...appliedDraftDefinition,
+        filters: [],
+        search: requestedRecord,
+        searchFields: [],
+        deleted: "include",
+      }
+    : null;
+  const recordFirstPageQuery = useQuery({
+    queryKey: recordListKey(moduleId ?? "", appliedDraftDefinition),
+    queryFn: () =>
+      queryOpenViewRecords({
+        moduleId: moduleId ?? "",
+        definition: appliedDraftDefinition,
+        limit: RECORD_PAGE_SIZE,
+        offset: 0,
+      }),
+    enabled: recordsEnabled && !generalGroupedView,
+    staleTime: 0,
+  });
+  const recordLookupQuery = useQuery({
+    queryKey: recordLookupKey(moduleId ?? "", requestedRecord ?? ""),
+    queryFn: () =>
+      queryOpenViewRecords({
+        moduleId: moduleId ?? "",
+        definition: lookupDefinition!,
+        limit: 1,
+        offset: 0,
+      }),
+    enabled: Boolean(
+      lookupDefinition &&
+      moduleId &&
+      currentWorkspace &&
+      currentWorkspace.fields.length > 0 &&
+      !interactionSuspended &&
+      !recordsHidden &&
+      !exportAccessDenied,
+    ),
+    staleTime: 0,
+  });
+  const groupsFirstPageQuery = useQuery({
+    queryKey: groupedGroupsKey(
+      moduleId ?? "",
+      appliedDraftDefinition,
+      groupByKey,
+    ),
+    queryFn: ({ signal }) =>
+      queryOpenViewGroupedRecords({
+        moduleId: moduleId ?? "",
+        definition: appliedDraftDefinition,
+        groupBy: {
+          fieldId: groupByFieldId!,
+          expectedType: groupByFieldType!,
+        },
+        limit: RECORD_PAGE_SIZE,
+        offset: 0,
+        groupLimit: GROUP_PAGE_SIZE,
+        groupOffset: 0,
+        selectedGroup: null,
+        signal,
+      }),
+    enabled: Boolean(
+      generalGroupedView && moduleId && groupBySpec && recordsEnabled,
+    ),
+    staleTime: 0,
+  });
+  const membersFirstPageQuery = useQuery({
+    queryKey: groupedMembersKey(
+      moduleId ?? "",
+      appliedDraftDefinition,
+      groupByKey,
+      generalSelectedGroup ?? { kind: "unspecified" },
+    ),
+    queryFn: ({ signal }) =>
+      queryOpenViewGroupedRecords({
+        moduleId: moduleId ?? "",
+        definition: appliedDraftDefinition,
+        groupBy: {
+          fieldId: groupByFieldId!,
+          expectedType: groupByFieldType!,
+        },
+        limit: RECORD_PAGE_SIZE,
+        offset: 0,
+        groupLimit: GROUP_PAGE_SIZE,
+        groupOffset: 0,
+        selectedGroup: generalSelectedGroup,
+        signal,
+      }),
+    enabled: Boolean(
+      generalGroupedView &&
+      moduleId &&
+      groupBySpec &&
+      generalSelectedGroup &&
+      recordsEnabled,
+    ),
+    staleTime: 0,
+  });
+  const recordFirstPage = useMemo<InfinitePage<OpenViewRecord> | null>(() => {
+    const data = recordFirstPageQuery.data;
+    if (!data) return null;
+    const pagination = data.pagination;
+    return {
+      items: data.items,
+      hasMore: pagination.hasMore,
+      nextOffset: pagination.offset + pagination.count,
+      total: pagination.total,
+      totalIsCapped: pagination.totalIsCapped,
+    };
+  }, [recordFirstPageQuery.data]);
+  const membersFirstPage = useMemo<InfinitePage<OpenViewRecord> | null>(() => {
+    const data = membersFirstPageQuery.data;
+    if (!data?.pagination) return null;
+    const pagination = data.pagination;
+    return {
+      items: data.items,
+      hasMore: pagination.hasMore,
+      nextOffset: pagination.offset + pagination.count,
+      total: pagination.total,
+      totalIsCapped: pagination.totalIsCapped,
+    };
+  }, [membersFirstPageQuery.data]);
+  const groupsFirstPage = useMemo<InfinitePage<GroupedGroup> | null>(() => {
+    const data = groupsFirstPageQuery.data;
+    const pagination = data?.groupPagination;
+    if (!data || !pagination) return null;
+    return {
+      items: data.groups,
+      hasMore: pagination.hasMore,
+      nextOffset: pagination.offset + pagination.count,
+      total: pagination.total,
+      totalIsCapped: pagination.totalIsCapped,
+    };
+  }, [groupsFirstPageQuery.data]);
+  const loadRecordPage = useCallback(
+    async ({
+      offset,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<OpenViewRecord>> => {
+      if (!moduleId) throw new Error("No module selected.");
+      const page = await queryOpenViewRecords({
+        moduleId,
+        definition: appliedDraftDefinition,
+        limit: RECORD_PAGE_SIZE,
+        offset,
+      });
+      const pagination = page.pagination;
+      return {
+        items: page.items,
+        hasMore: pagination.hasMore,
+        nextOffset: pagination.offset + pagination.count,
+        total: pagination.total,
+        totalIsCapped: pagination.totalIsCapped,
+      };
+    },
+    [moduleId, appliedDraftDefinition],
+  );
+  const loadGroupsPage = async ({
+    offset,
+    signal,
+  }: {
+    offset: number;
+    cursor: string | null;
+    signal: AbortSignal;
+  }): Promise<InfinitePage<GroupedGroup>> => {
+    if (!moduleId || !groupByFieldId || !groupByFieldType)
+      throw new Error("No group field.");
+    const page = await queryOpenViewGroupedRecords({
       moduleId,
       definition: appliedDraftDefinition,
-      groupBy: {
-        fieldId: groupByFieldId,
-        expectedType: groupByFieldType,
-      },
-      limit: recordPageSize,
-      offset: recordOffset,
+      groupBy: { fieldId: groupByFieldId, expectedType: groupByFieldType },
+      limit: RECORD_PAGE_SIZE,
+      offset: 0,
       groupLimit: GROUP_PAGE_SIZE,
-      groupOffset: generalGroupOffset,
-      selectedGroup: generalSelectedGroup,
-    })
-      .then((page) => {
-        if (request !== generalGroupRequest.current) return;
-        setGeneralGroupSnapshot({
-          key: generalGroupRequestKey,
-          page,
-          loading: false,
-          error: "",
-        });
-      })
-      .catch((error: unknown) => {
-        if (request !== generalGroupRequest.current) return;
-        setGeneralGroupSnapshot({
-          key: generalGroupRequestKey,
-          page: null,
-          loading: false,
-          error: apiErrorMessage(error, "Grouped records could not be loaded."),
-          reference: apiErrorReference(error),
-        });
-      });
-    return () => {
-      generalGroupRequest.current += 1;
+      groupOffset: offset,
+      selectedGroup: null,
+      signal,
+    });
+    const pagination = page.groupPagination;
+    if (!pagination) return { items: [], hasMore: false, nextOffset: offset };
+    return {
+      items: page.groups,
+      hasMore: pagination.hasMore,
+      nextOffset: pagination.offset + pagination.count,
+      total: pagination.total,
+      totalIsCapped: pagination.totalIsCapped,
     };
+  };
+  const loadMembersPage = async ({
+    offset,
+    signal,
+  }: {
+    offset: number;
+    cursor: string | null;
+    signal: AbortSignal;
+  }): Promise<InfinitePage<OpenViewRecord>> => {
+    if (
+      !moduleId ||
+      !groupByFieldId ||
+      !groupByFieldType ||
+      !generalSelectedGroup
+    )
+      throw new Error("No group selected.");
+    const page = await queryOpenViewGroupedRecords({
+      moduleId,
+      definition: appliedDraftDefinition,
+      groupBy: { fieldId: groupByFieldId, expectedType: groupByFieldType },
+      limit: RECORD_PAGE_SIZE,
+      offset,
+      groupLimit: GROUP_PAGE_SIZE,
+      groupOffset: 0,
+      selectedGroup: generalSelectedGroup,
+      signal,
+    });
+    const pagination = page.pagination;
+    if (!pagination)
+      return { items: page.items, hasMore: false, nextOffset: offset };
+    return {
+      items: page.items,
+      hasMore: pagination.hasMore,
+      nextOffset: pagination.offset + pagination.count,
+      total: pagination.total,
+      totalIsCapped: pagination.totalIsCapped,
+    };
+  };
+  const refreshRecordFirstPage = useCallback(async () => {
+    const result = await recordFirstPageQuery.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [recordFirstPageQuery]);
+  const refreshGroupsFirstPage = useCallback(async () => {
+    const result = await groupsFirstPageQuery.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [groupsFirstPageQuery]);
+  const refreshMembersFirstPage = useCallback(async () => {
+    const result = await membersFirstPageQuery.refetch({
+      cancelRefetch: false,
+    });
+    if (result.isError) throw result.error;
+  }, [membersFirstPageQuery]);
+  const handleRecordsAccessLost = useCallback(
+    (error: ApiError) => {
+      if (error.status === 404) setRefusedRecords({ moduleId, error });
+      inspectionRequest.current += 1;
+      setInspectionLoading(false);
+      setInspectionContext(null);
+      setInspectionError(
+        "This record is no longer available with your current access.",
+      );
+      if (error.status === 404)
+        recordListDenial(
+          queryClient,
+          [recordsModuleKey(moduleId ?? "")],
+          error,
+        );
+      else recordListDenial(queryClient, [RECORDS_QUERY_ROOT], error);
+    },
+    [moduleId, queryClient],
+  );
+  useEffect(() => {
+    const error = recordLookupQuery.error;
+    if (
+      error instanceof ApiError &&
+      isAccessLossStatus(error.status) &&
+      error.status !== 404
+    )
+      handleRecordsAccessLost(error);
+  }, [recordLookupQuery.error, handleRecordsAccessLost]);
+  const retryRecordLists = useCallback(() => {
+    setRefusedRecords(null);
+    if (generalGroupedView) {
+      if (generalSelectedGroup) void membersFirstPageQuery.refetch();
+      void groupsFirstPageQuery.refetch();
+    } else void recordFirstPageQuery.refetch();
   }, [
-    currentWorkspace,
-    generalGroupOffset,
-    generalGroupRequestKey,
     generalGroupedView,
     generalSelectedGroup,
-    groupByFieldId,
-    groupByFieldType,
-    moduleId,
-    appliedDraftDefinition,
-    recordPageSize,
-    recordOffset,
-    recordInvalidation,
+    groupsFirstPageQuery,
+    membersFirstPageQuery,
+    recordFirstPageQuery,
+    setRefusedRecords,
   ]);
-
+  const handleFocusRecord = useCallback(
+    (id: string) => {
+      setPendingFocusId(id);
+    },
+    [setPendingFocusId],
+  );
+  const recordResetKey = JSON.stringify({
+    moduleId: moduleId ?? "",
+    draftKey,
+    definition: appliedDraftKey,
+  });
+  const membersResetKey = JSON.stringify({
+    moduleId: moduleId ?? "",
+    draftKey,
+    definition: appliedDraftKey,
+    groupBy: groupByKey,
+    selectedGroup: groupSelectorKey(generalSelectedGroup),
+  });
+  const groupsResetKey = JSON.stringify({
+    moduleId: moduleId ?? "",
+    definition: appliedDraftKey,
+    groupBy: groupByKey,
+  });
+  const activeResetKey = generalGroupedView ? membersResetKey : recordResetKey;
+  const recordList = useInfiniteList<OpenViewRecord>({
+    resetKey: recordResetKey,
+    firstPage: generalGroupedView ? null : recordFirstPage,
+    firstPageError: generalGroupedView ? null : recordFirstPageQuery.error,
+    readAt: readStamp(recordFirstPageQuery),
+    getId: (record) => record.id,
+    loadPage: loadRecordPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More records could not be loaded.",
+    onRefresh: refreshRecordFirstPage,
+    onAccessLost: handleRecordsAccessLost,
+    scrollElement: recordsScrollElement,
+    enabled: recordsEnabled && !generalGroupedView,
+    onFocusItem: handleFocusRecord,
+    focusTopRef: searchFocusRef,
+  });
+  const membersList = useInfiniteList<OpenViewRecord>({
+    resetKey: membersResetKey,
+    firstPage: generalGroupedView ? membersFirstPage : null,
+    firstPageError: generalGroupedView ? membersFirstPageQuery.error : null,
+    readAt: readStamp(membersFirstPageQuery),
+    getId: (record) => record.id,
+    loadPage: loadMembersPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More records could not be loaded.",
+    onRefresh: refreshMembersFirstPage,
+    onAccessLost: handleRecordsAccessLost,
+    scrollElement: recordsScrollElement,
+    enabled: Boolean(
+      recordsEnabled && generalGroupedView && generalSelectedGroup,
+    ),
+    onFocusItem: handleFocusRecord,
+    focusTopRef: searchFocusRef,
+  });
+  const groupIdOf = useCallback(
+    (group: GroupedGroup) => JSON.stringify(group.value),
+    [],
+  );
+  const groupsList = useInfiniteList<GroupedGroup>({
+    resetKey: groupsResetKey,
+    firstPage: generalGroupedView ? groupsFirstPage : null,
+    firstPageError: generalGroupedView ? groupsFirstPageQuery.error : null,
+    readAt: readStamp(groupsFirstPageQuery),
+    getId: groupIdOf,
+    loadPage: loadGroupsPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More groups could not be loaded.",
+    onRefresh: refreshGroupsFirstPage,
+    onAccessLost: handleRecordsAccessLost,
+    scrollElement: groupsScrollElement,
+    enabled: recordsEnabled && generalGroupedView,
+    onFocusItem: (_id, index) =>
+      groupsScrollElement
+        ?.querySelectorAll<HTMLElement>("ul button")
+        [index]?.focus(),
+    focusTopRef: searchFocusRef,
+  });
+  const activeList: RecordList = generalGroupedView ? membersList : recordList;
+  const pageRows = activeList.items;
+  const firstPageError = generalGroupedView
+    ? generalSelectedGroup
+      ? membersFirstPageQuery.error
+      : groupsFirstPageQuery.error
+    : recordFirstPageQuery.error;
+  const firstPageAccessError =
+    firstPageError instanceof ApiError &&
+    isAccessLossStatus(firstPageError.status)
+      ? firstPageError
+      : null;
+  const firstPageErrorMessage =
+    firstPageError && !firstPageAccessError
+      ? apiErrorMessage(firstPageError, "Records could not be loaded.")
+      : "";
+  const firstPageErrorReference =
+    firstPageError && !firstPageAccessError
+      ? apiErrorReference(firstPageError)
+      : undefined;
+  const listRefused =
+    activeList.accessLost ?? recordsRefusal ?? firstPageAccessError;
+  const activeListRef = useRef<RecordList>(activeList);
+  const groupsListRef = useRef<GroupsList>(groupsList);
+  useLayoutEffect(() => {
+    activeListRef.current = activeList;
+    groupsListRef.current = groupsList;
+  });
+  useEffect(() => {
+    const list = activeListRef.current;
+    if (!isUuid(requestedRecord) || list.accessLost) return;
+    const data = recordLookupQuery.data;
+    if (!data) return;
+    const fresh = data.items.find((row) => row.id === requestedRecord);
+    if (!fresh) {
+      list.removeItem(requestedRecord, activeResetKey);
+      return;
+    }
+    if (recordStaysInList(fresh, appliedDraftDefinition))
+      list.patchItem(fresh.id, () => fresh, activeResetKey);
+    else list.removeItem(requestedRecord, activeResetKey);
+  }, [
+    activeResetKey,
+    appliedDraftDefinition,
+    recordLookupQuery.dataUpdatedAt,
+    requestedRecord,
+  ]);
+  useEffect(() => {
+    searchFocusRef.current = document.getElementById(SEARCH_ID);
+  }, [moduleId, currentWorkspace, catalogLoading, recordsHidden]);
+  // A change that arrives while another tab of the page is open.
+  const missedChange = useRef(false);
+  useEffect(() => {
+    if (!recordsEnabled || !missedChange.current) return;
+    missedChange.current = false;
+    for (const list of [activeListRef.current, groupsListRef.current])
+      if (list.items.length > 0) void list.notifyUpdate({ ownable: false });
+  }, [recordsEnabled]);
+  useEffect(() => {
+    let subscribing = true;
+    const notify = (ownable: boolean) => {
+      if (!recordsEnabled) {
+        missedChange.current = true;
+        return;
+      }
+      if (generalGroupedView) {
+        if (generalSelectedGroup)
+          void activeListRef.current.notifyUpdate({ ownable });
+        void groupsListRef.current.notifyUpdate({ ownable });
+      } else {
+        void activeListRef.current.notifyUpdate({ ownable });
+      }
+    };
+    const refreshOpenRecord = () => {
+      if (!isUuid(requestedRecord)) return;
+      void queryClient.invalidateQueries({
+        queryKey: recordLookupKey(moduleId ?? "", requestedRecord),
+        exact: true,
+      });
+    };
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (
+          event.type === "resync" ||
+          (event.type === "invalidate" && invalidatesRecords(event.entity))
+        ) {
+          notify(event.type === "invalidate");
+          refreshOpenRecord();
+        }
+      },
+      () => {
+        if (!subscribing) {
+          notify(false);
+          refreshOpenRecord();
+        }
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, [
+    generalGroupedView,
+    generalSelectedGroup,
+    moduleId,
+    queryClient,
+    recordsEnabled,
+    requestedRecord,
+  ]);
+  useEffect(
+    () => () => {
+      void queryClient.invalidateQueries({
+        queryKey: RECORDS_QUERY_ROOT,
+        refetchType: "none",
+      });
+    },
+    [queryClient],
+  );
+  const generalGroupLoading = Boolean(
+    generalGroupedView &&
+    groupsFirstPageQuery.data === undefined &&
+    (groupsFirstPageQuery.isPending || groupsFirstPageQuery.isFetching),
+  );
+  const generalGroupError =
+    generalGroupedView &&
+    groupsFirstPageQuery.error &&
+    !groupsFirstPageQuery.data
+      ? apiErrorMessage(
+          groupsFirstPageQuery.error,
+          "Grouped records could not be loaded.",
+        )
+      : "";
+  const groupsErrorReference =
+    generalGroupedView &&
+    groupsFirstPageQuery.error &&
+    !groupsFirstPageQuery.data
+      ? apiErrorReference(groupsFirstPageQuery.error)
+      : undefined;
+  const groupTotal = groupsList.total;
+  const groupRange =
+    groupTotal === null
+      ? generalGroupLoading
+        ? "Loading groups…"
+        : "Groups unavailable"
+      : groupTotal === 0
+        ? "No groups"
+        : `Groups 1–${groupsList.items.length} of ${groupTotal}`;
+  const groupOptions = groupsList.items.map((group) => {
+    const selector = groupSelectorForValue(group.value);
+    const key = groupSelectorKey(selector);
+    return {
+      key,
+      label: groupName(group.value, group.label),
+      count: group.count,
+      selected: key === groupSelectorKey(generalSelectedGroup),
+      selector,
+    };
+  });
+  const rowPageLoading =
+    (generalGroupedView
+      ? membersFirstPageQuery.isFetching || groupsFirstPageQuery.isFetching
+      : recordFirstPageQuery.isFetching) ||
+    activeList.loadingMore ||
+    groupsList.loadingMore;
   // Item 6: the record this page just created. Its list (DR-6.6) is the
-  // applied conditions, sort, search, page, and view.
+  // applied conditions, sort, search, and view.
   const createdRecord = useCreatedRecord({
     listKey: JSON.stringify({
       draftKey,
       definition: appliedDraftDefinition,
-      offset: recordOffset,
-      limit: recordPageSize,
     }),
     moduleId,
     definition: appliedDraftDefinition,
@@ -1297,90 +1632,10 @@ export default function ServerBackedViewsWorkspace({
     sheetRecordId: isUuid(requestedRecord) ? requestedRecord : null,
     invalidation: recordInvalidation,
   });
-
-  const ordinaryRecordPage =
-    recordPage &&
-    recordPage.moduleId === moduleId &&
-    recordPage.queryKey === queryKey
-      ? recordPage
-      : null;
-  const currentGeneralGroupSnapshot =
-    generalGroupSnapshot?.key === generalGroupRequestKey
-      ? generalGroupSnapshot
-      : null;
-  const currentGeneralGroupPage = currentGeneralGroupSnapshot?.page ?? null;
-  const generalGroupError = currentGeneralGroupSnapshot?.error ?? "";
-  const generalGroupLoading = Boolean(
-    generalGroupedView &&
-    (currentGeneralGroupSnapshot === null ||
-      currentGeneralGroupSnapshot.loading),
-  );
-  const groupPagination = currentGeneralGroupPage?.groupPagination;
-  const groupStart =
-    groupPagination && groupPagination.count > 0
-      ? groupPagination.offset + 1
-      : 0;
-  const groupEnd = groupPagination
-    ? groupPagination.offset + groupPagination.count
-    : 0;
-  const groupRange = groupPagination
-    ? groupPagination.total === 0
-      ? "No groups"
-      : `Groups ${groupStart}–${groupEnd} of ${groupPagination.total}`
-    : generalGroupLoading
-      ? "Loading groups…"
-      : "Groups unavailable";
-  const groupOptions =
-    currentGeneralGroupPage?.groups.map((group) => {
-      const selector = groupSelectorForValue(group.value);
-      const key = groupSelectorKey(selector);
-      return {
-        key,
-        label: groupName(group.value, group.label),
-        count: group.count,
-        selected: key === groupSelectorKey(generalSelectedGroup),
-        selector,
-      };
-    }) ?? [];
-  const selectedGeneralGroupPage =
-    currentGeneralGroupPage &&
-    groupSelectorKey(currentGeneralGroupPage.selectedGroup) ===
-      groupSelectorKey(generalSelectedGroup) &&
-    currentGeneralGroupPage.pagination?.offset === recordOffset
-      ? currentGeneralGroupPage
-      : null;
-  const selectedGeneralGroupDetails = currentGeneralGroupPage?.groups.find(
-    (group) =>
-      groupSelectorKey(groupSelectorForValue(group.value)) ===
-      groupSelectorKey(generalSelectedGroup),
-  );
-  const currentRecordPage: RecordPageState | null = generalGroupedView
-    ? generalSelectedGroup && moduleId
-      ? {
-          moduleId,
-          queryKey: generalGroupRequestKey,
-          rows: selectedGeneralGroupPage?.items ?? [],
-          rowsQueryKey: generalGroupRequestKey,
-          limit: selectedGeneralGroupPage?.pagination?.limit ?? recordPageSize,
-          offset: selectedGeneralGroupPage?.pagination?.offset ?? 0,
-          total:
-            selectedGeneralGroupPage?.pagination?.total ??
-            selectedGeneralGroupDetails?.count ??
-            0,
-          hasMore: selectedGeneralGroupPage?.pagination?.hasMore ?? false,
-          loading: generalGroupLoading,
-          error: generalGroupError,
-        }
-      : null
-    : ordinaryRecordPage;
-  const pageRows = currentRecordPage?.rows ?? [];
   const listActionsKey = JSON.stringify({
     draftKey,
     definition: appliedDraftDefinition,
-    offset: recordOffset,
-    limit: recordPageSize,
     group: generalSelectedGroup,
-    groupOffset: generalGroupOffset,
     layout: presentationLayout,
   });
   const currentListChange =
@@ -1399,6 +1654,95 @@ export default function ServerBackedViewsWorkspace({
         })
       : pageRows;
   const listRowIds = listRows.map((row) => row.id);
+  // A change made here sends one record event to every open list. Its own
+  // lists settle at once and pass that event over; another person's event
+  // still reaches them.
+  const beginOwnRecordChange = () => {
+    const endActive = activeList.beginOwnChange();
+    const endGroups = generalGroupedView ? groupsList.beginOwnChange() : null;
+    return () => {
+      endActive();
+      endGroups?.();
+    };
+  };
+  const settleOwnGroups = (countsChanged: boolean) => {
+    if (!generalGroupedView) return;
+    if (countsChanged) void groupsList.refresh({ own: true });
+    else groupsList.patchItem("", (group) => group);
+  };
+  const staysInOwnList = (
+    record: OpenViewRecord,
+    definition: OpenViewQueryDefinition,
+  ) =>
+    recordStaysInList(record, definition) &&
+    (!groupBySpec ||
+      !generalSelectedGroup ||
+      recordStaysInGroup(
+        record,
+        activeList.items.find((row) => row.id === record.id),
+        groupBySpec,
+        generalSelectedGroup,
+      ));
+  /**
+   * The records of one own change, in place. `reread` reads page 1 again when
+   * a record belongs to the list but has no row in it.
+   */
+  const settleOwnRecords = (
+    records: readonly OpenViewRecord[],
+    key: string,
+    definition: OpenViewQueryDefinition,
+    { reread = false, endOwn }: { reread?: boolean; endOwn?: () => void } = {},
+  ) => {
+    const settled = records.map((record) => ({
+      record,
+      stays: staysInOwnList(record, definition),
+      loaded: activeList.items.some((row) => row.id === record.id),
+    }));
+    const settle = ({ record, stays }: (typeof settled)[number]) =>
+      stays
+        ? activeList.patchItem(record.id, () => record, key)
+        : activeList.removeItem(record.id, key);
+    settleOwnGroups(settled.some((item) => !item.stays || !item.loaded));
+    if (reread && settled.some((item) => item.stays && !item.loaded)) {
+      void activeList.refresh({ own: true });
+      return;
+    }
+    // One event for the whole change: only the first row counts as own.
+    const [first, ...others] = settled;
+    if (first) settle(first);
+    if (others.length === 0) return;
+    endOwn?.();
+    others.forEach(settle);
+  };
+  /** One write of the record sheet, from its request to its answer. */
+  const beginSheetChange = () => {
+    const recordId = requestedRecord;
+    const key = activeResetKey;
+    const definition = appliedDraftDefinition;
+    const endOwn = beginOwnRecordChange();
+    return (outcome?: "deleted" | "restored" | "purged") => {
+      const row = activeList.items.find((item) => item.id === recordId);
+      if (recordId && outcome === "purged") {
+        settleOwnGroups(true);
+        activeList.removeItem(recordId, key);
+      } else if (recordId && outcome) {
+        const isDeleted = outcome === "deleted";
+        const shown = isDeleted
+          ? definition.deleted !== "exclude"
+          : definition.deleted !== "only";
+        settleOwnGroups(definition.deleted !== "include");
+        if (!shown) activeList.removeItem(recordId, key);
+        else if (row)
+          activeList.patchItem(
+            recordId,
+            (item) => ({ ...item, isDeleted }),
+            key,
+          );
+        else void activeList.refresh({ own: true });
+      }
+      endOwn();
+    };
+  };
   // A record write's response shows at once, in the list and the open sheet,
   // until the reread lands (DR-SI-1.7); the key is the list it belongs to.
   const applySavedRecord = (saved: OpenViewRecord) => {
@@ -1407,31 +1751,50 @@ export default function ServerBackedViewsWorkspace({
       rows.set(saved.id, saved);
       return { key: listActionsKey, rows };
     });
+    settleOwnRecords([saved], activeResetKey, appliedDraftDefinition);
   };
   const listSelection =
     rowSelection?.key === listActionsKey ? rowSelection.value : emptySelection;
   const selectedIds = selectedOnPage(listSelection, listRowIds);
-  const renderedRecordOffset = currentRecordPage?.offset ?? 0;
+  useEffect(() => {
+    const follow = pendingRemovedFocus.current;
+    if (!follow || activeList.loadingMore) return;
+    pendingRemovedFocus.current = null;
+    if (activeList.error || activeList.accessLost || recordsRefusal) return;
+    if (listRows.some((record) => record.id === follow.recordId)) return;
+    const active = document.activeElement;
+    const inMenu =
+      active instanceof Element && active.closest('[role="menu"]') !== null;
+    if (active && active !== document.body && !inMenu) return;
+    const nextButton =
+      follow.nextId && listRows.some((record) => record.id === follow.nextId)
+        ? document.querySelector<HTMLElement>(
+            `[data-record-id="${follow.nextId}"] [data-record-actions]`,
+          )
+        : null;
+    (nextButton ?? document.getElementById(SEARCH_ID))?.focus();
+  }, [
+    activeList.accessLost,
+    activeList.error,
+    activeList.loadingMore,
+    listRows,
+    recordsRefusal,
+  ]);
   const activeInspectionContext =
     inspectionContext?.key === inspectionKey &&
     inspectionContext.recordId === requestedRecord
       ? inspectionContext
       : null;
-  const inspectedIndex =
-    activeInspectionContext?.rows.findIndex(
-      (row) => row.id === requestedRecord,
-    ) ?? -1;
+  const inspectedIndex = activeInspectionContext
+    ? listRows.findIndex((row) => row.id === requestedRecord)
+    : -1;
   const hasPreviousInspectedRecord = Boolean(
-    activeInspectionContext &&
-    inspectedIndex >= 0 &&
-    (inspectedIndex > 0 || activeInspectionContext.offset > 0),
+    activeInspectionContext && inspectedIndex > 0,
   );
   const hasNextInspectedRecord = Boolean(
     activeInspectionContext &&
     inspectedIndex >= 0 &&
-    (inspectedIndex < activeInspectionContext.rows.length - 1 ||
-      activeInspectionContext.offset + activeInspectionContext.rows.length <
-        activeInspectionContext.total),
+    (inspectedIndex < listRows.length - 1 || activeList.hasMore),
   );
   const displayFields = resolveDisplayFields(
     fields,
@@ -1603,6 +1966,7 @@ export default function ServerBackedViewsWorkspace({
       });
     },
     // This callback's identity tracks the current address and temporary draft.
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- dependencies are listed explicitly
     [moduleId, requestedRecord, router, selectedViewId, temporaryChanges],
   );
 
@@ -1613,34 +1977,29 @@ export default function ServerBackedViewsWorkspace({
   ) => {
     if (fromList) createdRecord.openedFromList(recordId);
     endListChange();
-    const sourcePage = pageContext ?? currentRecordPage;
+    const rows = pageContext?.rows ?? listRows;
     if (
       moduleId &&
-      sourcePage &&
-      (pageContext ||
-        (!currentRecordPage?.loading && !currentRecordPage?.error)) &&
-      sourcePage.rows.some((row) => row.id === recordId)
+      (pageContext || !listRefused) &&
+      rows.some((row) => row.id === recordId)
     ) {
       setInspectionContext({
         key: inspectionKey,
         recordId,
-        rows: [...sourcePage.rows],
-        offset: sourcePage.offset,
-        total: sourcePage.total,
+        rows: [...rows],
+        offset: 0,
+        total: pageContext?.total ?? activeList.total ?? rows.length,
         definition: appliedDraftDefinition,
         source: pageContext?.source ?? {
           kind: "records",
-          limit: currentRecordPage?.limit ?? recordPageSize,
+          limit: RECORD_PAGE_SIZE,
           group:
-            generalGroupedView &&
-            groupByFieldId &&
-            groupByFieldType &&
-            generalSelectedGroup
+            generalGroupedView && groupBySpec && generalSelectedGroup
               ? {
-                  fieldId: groupByFieldId,
-                  fieldType: groupByFieldType,
+                  fieldId: groupBySpec.fieldId,
+                  fieldType: groupBySpec.expectedType,
                   selected: generalSelectedGroup,
-                  offset: generalGroupOffset,
+                  offset: 0,
                 }
               : null,
         },
@@ -1651,86 +2010,86 @@ export default function ServerBackedViewsWorkspace({
     setRoute({ record: recordId });
   };
 
-  const navigateInspectedRecord = async (direction: -1 | 1) => {
+  const navigateInspectedRecord = (direction: -1 | 1) => {
     const context = activeInspectionContext;
     if (!context || !moduleId || inspectedIndex < 0 || inspectionLoading)
       return;
-    const adjacent = context.rows[inspectedIndex + direction];
+    const adjacent = listRows[inspectedIndex + direction];
     if (adjacent) {
-      setInspectionContext({ ...context, recordId: adjacent.id });
-      setRoute({ record: adjacent.id });
-      return;
-    }
-    if (
-      (direction < 0 && context.offset === 0) ||
-      (direction > 0 && context.offset + context.rows.length >= context.total)
-    )
-      return;
-
-    const request = ++inspectionRequest.current;
-    const stillInspecting = () => {
-      const location = new URL(window.location.href);
-      return (
-        location.searchParams.get("module") === moduleId &&
-        location.searchParams.get("view") === (selectedViewId || null) &&
-        location.searchParams.get("record") === context.recordId
-      );
-    };
-    const pageSize = context.source.limit ?? DEFAULT_RECORD_PAGE_SIZE;
-    const offset =
-      direction > 0
-        ? context.offset + pageSize
-        : Math.max(0, context.offset - pageSize);
-    setInspectionLoading(true);
-    setInspectionError(null);
-    try {
-      const page = context.source.group
-        ? await queryOpenViewGroupedRecords({
-            moduleId,
-            definition: context.definition,
-            groupBy: {
-              fieldId: context.source.group.fieldId,
-              expectedType: context.source.group.fieldType,
-            },
-            selectedGroup: context.source.group.selected,
-            groupLimit: GROUP_PAGE_SIZE,
-            groupOffset: context.source.group.offset,
-            limit: pageSize,
-            offset,
-          })
-        : await queryOpenViewRecords({
-            moduleId,
-            definition: context.definition,
-            limit: pageSize,
-            offset,
-          });
-      if (request !== inspectionRequest.current || !stillInspecting()) return;
-      const rows = page.items;
-      const adjacent = rows[direction > 0 ? 0 : rows.length - 1];
-      if (!adjacent || !page.pagination) {
-        setInspectionError(
-          "The adjacent record is unavailable. Return to results and try again.",
-        );
-        return;
-      }
       setInspectionContext({
         ...context,
         recordId: adjacent.id,
-        rows,
-        offset: page.pagination.offset,
-        total: page.pagination.total,
+        rows: [...listRows],
+        offset: 0,
+        total: activeList.total ?? context.total,
       });
       setRoute({ record: adjacent.id });
-    } catch (error) {
-      if (request === inspectionRequest.current && stillInspecting())
-        setInspectionError(
-          "Adjacent records could not be loaded. Try again.",
-          error,
-        );
-    } finally {
-      if (request === inspectionRequest.current) setInspectionLoading(false);
+      return;
     }
+    if (direction > 0 && activeList.hasMore) {
+      previewNextRef.current = { direction, key: inspectionKey };
+      setInspectionLoading(true);
+      setInspectionError(null);
+      void activeList.loadMore();
+      return;
+    }
+    if (direction < 0 && inspectedIndex === 0) return;
+    setInspectionError(
+      activeList.error
+        ? "Adjacent records could not be loaded. Try again."
+        : "The adjacent record is unavailable. Return to results and try again.",
+    );
   };
+
+  useEffect(() => {
+    const pending = previewNextRef.current;
+    if (!pending || pending.key !== inspectionKey || !activeInspectionContext)
+      return;
+    if (listRefused) {
+      previewNextRef.current = null;
+      setInspectionLoading(false);
+      return;
+    }
+    const index = listRows.findIndex((row) => row.id === requestedRecord);
+    if (index < 0) {
+      previewNextRef.current = null;
+      setInspectionLoading(false);
+      return;
+    }
+    const adjacent = listRows[index + pending.direction];
+    if (adjacent) {
+      previewNextRef.current = null;
+      setInspectionLoading(false);
+      setInspectionError(null);
+      setInspectionContext({
+        ...activeInspectionContext,
+        recordId: adjacent.id,
+        rows: [...listRows],
+        offset: 0,
+        total: activeList.total ?? activeInspectionContext.total,
+      });
+      setRoute({ record: adjacent.id });
+      return;
+    }
+    if (!activeList.loadingMore) {
+      previewNextRef.current = null;
+      setInspectionLoading(false);
+      if (activeList.error || !activeList.hasMore || activeList.stalled)
+        setInspectionError("Adjacent records could not be loaded. Try again.");
+    }
+  }, [
+    activeInspectionContext,
+    activeList.error,
+    activeList.hasMore,
+    activeList.loadingMore,
+    activeList.stalled,
+    activeList.total,
+    inspectionKey,
+    listRefused,
+    listRows,
+    requestedRecord,
+    setRoute,
+  ]);
 
   const copyInspectedRecordLink = async () => {
     if (!moduleId || !isUuid(requestedRecord)) return;
@@ -1752,13 +2111,8 @@ export default function ServerBackedViewsWorkspace({
 
   const returnToResults = () => {
     inspectionRequest.current += 1;
+    previewNextRef.current = null;
     setInspectionLoading(false);
-    if (activeInspectionContext) {
-      setRecordOffset(activeInspectionContext.offset);
-      activeInspectionContext.source.returnToPage?.(
-        activeInspectionContext.offset,
-      );
-    }
     setInspectionContext(null);
     setInspectionError(null);
     setRoute({ record: undefined });
@@ -1919,6 +2273,7 @@ export default function ServerBackedViewsWorkspace({
       return false;
     },
     [
+      // eslint-disable-next-line react-hooks/preserve-manual-memoization -- dependencies are listed explicitly
       canManageViews,
       dirty,
       pendingAction,
@@ -1947,8 +2302,6 @@ export default function ServerBackedViewsWorkspace({
       JSON.stringify(next.definition) !== JSON.stringify(draft.definition) ||
       next.presentation.groupByFieldId !== draft.presentation.groupByFieldId
     ) {
-      setRecordOffset(0);
-      setGeneralGroupOffset(0);
       setGeneralSelectedGroup(null);
     }
     editRevision.current += 1;
@@ -2074,6 +2427,39 @@ export default function ServerBackedViewsWorkspace({
     if (condition) applyFilterCondition(field.id, condition);
   };
 
+  const reconcileRecordIds = async (
+    ids: readonly string[],
+    key: string,
+    definition: OpenViewQueryDefinition,
+  ) => {
+    if (!moduleId) return;
+    for (const id of ids) {
+      try {
+        const page = await queryOpenViewRecords({
+          moduleId,
+          definition: {
+            ...definition,
+            filters: [],
+            search: id,
+            searchFields: [],
+            deleted: "include",
+          },
+          limit: 1,
+          offset: 0,
+        });
+        const fresh = page.items.find((row) => row.id === id);
+        if (!fresh) activeList.removeItem(id, key);
+        else if (recordStaysInList(fresh, definition)) {
+          if (activeList.items.some((row) => row.id === id))
+            activeList.patchItem(id, () => fresh, key);
+          else void activeList.refresh({ own: true });
+        } else activeList.removeItem(id, key);
+      } catch {
+        // The next read settles it.
+      }
+    }
+  };
+
   // One list change at a time: one `batch-update`, then the page status
   // and its Undo (DR-SI-1.6 to DR-SI-1.9, DR-SI-5.7 to DR-SI-5.10).
   const startListChange = ({
@@ -2099,6 +2485,8 @@ export default function ServerBackedViewsWorkspace({
   }) => {
     if (!moduleId || listBusy || items.length === 0) return;
     const key = listActionsKey;
+    const resetKey = activeResetKey;
+    const definition = appliedDraftDefinition;
     const run = ++listChangeRun.current;
     const offered = listNotice?.undo ?? null;
     pendingRemovedFocus.current = null;
@@ -2112,48 +2500,64 @@ export default function ServerBackedViewsWorkspace({
       // An Undo keeps the change's words until it settles.
       notice: undo ? listNotice : null,
     });
-    void runListChange({
-      field,
-      fields,
-      sent,
-      items,
-      scope,
-      undo,
-      send: (batch) => batchUpdateOpenViewRecords({ moduleId, items: batch }),
-    }).then((outcome) => {
-      if (run !== listChangeRun.current) return;
-      setListChange({
-        key,
-        busy: null,
-        notice: outcome.keepUndo
-          ? { ...outcome.notice, undo: offered }
-          : outcome.notice,
-      });
-      if (outcome.updated.length > 0)
-        setListRowUpdates((current) => {
-          const rows = new Map(current?.key === key ? current.rows : []);
-          for (const record of outcome.updated) rows.set(record.id, record);
-          return { key, rows };
+    const endOwn = beginOwnRecordChange();
+    void (async () => {
+      try {
+        const outcome = await runListChange({
+          field,
+          fields,
+          sent,
+          items,
+          scope,
+          undo,
+          send: (batch) =>
+            batchUpdateOpenViewRecords({ moduleId, items: batch }),
         });
-      if (
-        scope === "selection" &&
-        !undo &&
-        !keepSelection &&
-        outcome.updated.length > 0
-      ) {
-        setRowSelection(null);
-        focusToolbarAfterBar(false);
+        if (run !== listChangeRun.current) return;
+        setListChange({
+          key,
+          busy: null,
+          notice: outcome.keepUndo
+            ? { ...outcome.notice, undo: offered }
+            : outcome.notice,
+        });
+        if (outcome.updated.length > 0) {
+          setListRowUpdates((current) => {
+            const rows = new Map(current?.key === key ? current.rows : []);
+            for (const record of outcome.updated) rows.set(record.id, record);
+            return { key, rows };
+          });
+          settleOwnRecords(outcome.updated, resetKey, definition, {
+            reread: true,
+            endOwn,
+          });
+        }
+        if (
+          scope === "selection" &&
+          !undo &&
+          !keepSelection &&
+          outcome.updated.length > 0
+        ) {
+          setRowSelection(null);
+          focusToolbarAfterBar(false);
+        }
+        if (outcome.readAgain)
+          void reconcileRecordIds(
+            sent.map((item) => item.recordId),
+            resetKey,
+            definition,
+          );
+        if (outcome.updated.length > 0 || outcome.readAgain)
+          setRecordChanges((value) => value + 1);
+        if (
+          followRemoved &&
+          outcome.updated.some((record) => record.id === followRemoved.recordId)
+        )
+          pendingRemovedFocus.current = followRemoved;
+      } finally {
+        endOwn();
       }
-      // The list reads again: the stored values, the counts, and whether
-      // each record still matches.
-      if (outcome.updated.length > 0 || outcome.readAgain)
-        setRecordChanges((value) => value + 1);
-      if (
-        followRemoved &&
-        outcome.updated.some((record) => record.id === followRemoved.recordId)
-      )
-        pendingRemovedFocus.current = followRemoved;
-    });
+    })();
   };
   const changeRows = (
     rows: readonly OpenViewRecord[],
@@ -2228,20 +2632,32 @@ export default function ServerBackedViewsWorkspace({
     record: OpenViewRecord,
     recordFields: readonly OpenViewDataSourceField[],
   ) => {
+    const key = activeResetKey;
+    const endOwn = beginOwnRecordChange();
     try {
       await restoreOpenViewRecord(record.id);
+      settleOwnGroups(true);
       reportDone(DELETE_UNDO_WORDS.restored);
+      // The toast outlives the render that deleted: read the rows of now.
+      if (!activeListRef.current.items.some((row) => row.id === record.id))
+        void activeList.refresh({ own: true });
       setRecordChanges((value) => value + 1);
     } catch (error) {
       const failure = deleteUndoFailure(error, recordFields);
       if (failure.kind === "already-restored") {
+        settleOwnGroups(true);
         reportError(DELETE_UNDO_WORDS.alreadyRestored);
+        void activeList.refresh({ own: true });
         setRecordChanges((value) => value + 1);
       } else if (failure.kind === "deleted-forever") {
+        activeList.removeItem(record.id, key);
+        settleOwnGroups(true);
         reportError(DELETE_UNDO_WORDS.deletedForever);
         setRecordChanges((value) => value + 1);
       } else if (failure.kind === "refused") reportError(failure.message);
       else reportError(failure.message, failure.reference);
+    } finally {
+      endOwn();
     }
   };
   const deleteRecordFromList = async (
@@ -2249,20 +2665,26 @@ export default function ServerBackedViewsWorkspace({
   ): Promise<boolean> => {
     if (!moduleId || listBusy || pendingAction) return false;
     endListChange();
+    const key = activeResetKey;
+    const endOwn = beginOwnRecordChange();
     try {
       await deleteOpenViewRecord(record.id);
     } catch (error) {
+      endOwn();
       reportError(
         apiErrorMessage(error, "The record could not be deleted."),
         apiErrorReference(error),
       );
       return false;
     }
+    settleOwnGroups(true);
+    activeList.removeItem(record.id, key);
     const recordFields = fields;
     reportUndoable("Record deleted.", () => {
       void restoreDeletedRecord(record, recordFields);
     });
     setRecordChanges((value) => value + 1);
+    endOwn();
     return true;
   };
   const choiceCell: ChoiceCellRenderer = (row, field, variant) => {
@@ -2741,7 +3163,6 @@ export default function ServerBackedViewsWorkspace({
     draftRef.current = restoredDraft;
     dirtyRef.current = false;
     setDraftState(null);
-    setGeneralGroupOffset(0);
     setGeneralSelectedGroup(null);
     setActionError("");
     setNotice("View changes were reset.");
@@ -3126,6 +3547,7 @@ export default function ServerBackedViewsWorkspace({
     return [...ids];
   }, [
     moduleId,
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- dependencies are listed explicitly
     canManageCalculated,
     automationsActive,
     calculatedEditor,
@@ -3431,6 +3853,7 @@ export default function ServerBackedViewsWorkspace({
         focusHeader: !otherViewActive,
       });
     } else {
+      void activeListRef.current.refresh({ own: true });
       setRecordChanges((value) => value + 1);
     }
   };
@@ -3557,27 +3980,17 @@ export default function ServerBackedViewsWorkspace({
     );
   }
 
-  const recordPageRequestPending = Boolean(
-    !generalGroupedView &&
-    moduleId &&
-    currentWorkspace &&
-    currentWorkspace.fields.length > 0 &&
-    (!recordPage ||
-      recordPage.moduleId !== moduleId ||
-      recordPage.queryKey !== queryKey),
-  );
-  const rowPageLoading = currentRecordPage?.loading ?? recordPageRequestPending;
-  const rowError = currentRecordPage?.error ?? "";
-  // A refresh keeps showing the record its own lookup already returned, so an
-  // open edit form is not discarded while results reload. A row from another
-  // query (such as the list) never shows before the lookup authorizes it.
+  // The open record's own authorized lookup. It is separate from the list so
+  // a link to a record outside the loaded rows still opens, while the list
+  // stays mounted with its scroll and loaded rows.
   const linkedRecordRow =
     isUuid(requestedRecord) &&
-    ordinaryRecordPage &&
-    !ordinaryRecordPage.error &&
-    ordinaryRecordPage.rowsQueryKey === queryKey
-      ? (ordinaryRecordPage.rows.find((row) => row.id === requestedRecord) ??
-        null)
+    recordLookupQuery.data &&
+    !recordLookupQuery.error &&
+    !listRefused
+      ? (recordLookupQuery.data.items.find(
+          (row) => row.id === requestedRecord,
+        ) ?? null)
       : null;
   // A write's response shows in the open sheet too, until the reread lands
   // (D6); the authorized row must exist first, and only a newer answer wins.
@@ -3594,23 +4007,29 @@ export default function ServerBackedViewsWorkspace({
       : linkedRecordRow;
   const linkedRecordLoading = Boolean(
     isUuid(requestedRecord) &&
-    (!ordinaryRecordPage || ordinaryRecordPage.loading) &&
+    (recordLookupQuery.isPending || recordLookupQuery.isFetching) &&
     !linkedRecordRow,
   );
+  const linkedRecordErrorMessage = recordLookupQuery.error
+    ? apiErrorMessage(recordLookupQuery.error, "Records could not be loaded.")
+    : "";
+  const linkedRecordErrorReference = recordLookupQuery.error
+    ? apiErrorReference(recordLookupQuery.error)
+    : undefined;
   const copyRecordLinkItem = (
     <DropdownMenuItem onClick={() => void copyInspectedRecordLink()}>
       Copy link
     </DropdownMenuItem>
   );
-  // While a record is open the list reads that record only, so its count
-  // would read "1 record"; the count waits for the list.
+  // While a record is open the list stays mounted behind the sheet; the count
+  // still waits for a loaded first page.
   const recordTotal =
-    currentRecordPage &&
+    activeList.total !== null &&
     !generalGroupedView &&
     !isUuid(requestedRecord) &&
-    // The first read has no rows yet: its zero is not a count.
-    !(currentRecordPage.loading && pageRows.length === 0)
-      ? currentRecordPage.total
+    !(recordFirstPageQuery.isPending && pageRows.length === 0) &&
+    !listRefused
+      ? activeList.total
       : null;
   // Refreshes report here, in the meta line, so the page never shifts.
   const status = metadataLoadingMore
@@ -4269,6 +4688,7 @@ export default function ServerBackedViewsWorkspace({
               ),
             );
           }
+          void activeListRef.current.refresh({ own: true });
           setRecordChanges((value) => value + 1);
           announce(statusMessage);
         }}
@@ -4527,20 +4947,6 @@ export default function ServerBackedViewsWorkspace({
                 onRetry={refreshModule}
               />
             ) : null}
-            {rowError ? (
-              <ReadError
-                message={
-                  <>
-                    {rowError}{" "}
-                    {pageRows.length
-                      ? "The last successful record page remains visible."
-                      : "No record rows remain displayed."}
-                  </>
-                }
-                reference={currentRecordPage?.reference}
-                onRetry={() => setRecordRetry((value) => value + 1)}
-              />
-            ) : null}
             {invalidLink ? (
               <Alert
                 role="alert"
@@ -4766,34 +5172,41 @@ export default function ServerBackedViewsWorkspace({
                         range={groupRange}
                         loading={generalGroupLoading}
                         error={generalGroupError}
-                        errorReference={currentGeneralGroupSnapshot?.reference}
-                        hasPage={currentGeneralGroupPage !== null}
+                        errorReference={groupsErrorReference}
+                        hasPage={groupsFirstPage !== null}
                         groups={groupOptions}
-                        pagination={groupPagination ?? null}
                         pending={Boolean(pendingAction)}
-                        onRetry={() =>
-                          setGeneralGroupRetry((retry) => retry + 1)
+                        scrollRef={setGroupsScrollElement}
+                        updates={
+                          groupsList.hasUpdates ? (
+                            <InfiniteListUpdates
+                              onRefresh={() => void groupsList.refresh()}
+                            />
+                          ) : null
                         }
+                        end={
+                          <InfiniteListEnd
+                            hasMore={groupsList.hasMore}
+                            loadingMore={groupsList.loadingMore}
+                            error={groupsList.error}
+                            loadedPages={groupsList.loadedPages}
+                            itemCount={groupsList.items.length}
+                            stalled={groupsList.stalled}
+                            hasUpdates={groupsList.hasUpdates}
+                            sentinelRef={groupsList.sentinelRef}
+                            loadMoreButtonRef={groupsList.loadMoreButtonRef}
+                            containerRef={groupsList.endContainerRef}
+                            statusRef={groupsList.statusRef}
+                            endRef={groupsList.endRef}
+                            retryTargetRef={groupsList.retryTargetRef}
+                            onLoadMore={() => void groupsList.loadMore()}
+                            onRetry={() => void groupsList.retry()}
+                            onRefresh={() => void groupsList.refresh()}
+                          />
+                        }
+                        onRetry={retryRecordLists}
                         onSelectGroup={(group) => {
                           setGeneralSelectedGroup(group);
-                          setRecordOffset(0);
-                        }}
-                        onPreviousPage={() => {
-                          setGeneralGroupOffset(
-                            Math.max(
-                              0,
-                              (groupPagination?.offset ?? 0) - GROUP_PAGE_SIZE,
-                            ),
-                          );
-                          setGeneralSelectedGroup(null);
-                          setRecordOffset(0);
-                        }}
-                        onNextPage={() => {
-                          setGeneralGroupOffset(
-                            (groupPagination?.offset ?? 0) + GROUP_PAGE_SIZE,
-                          );
-                          setGeneralSelectedGroup(null);
-                          setRecordOffset(0);
                         }}
                       />
                     ) : null}
@@ -4802,7 +5215,7 @@ export default function ServerBackedViewsWorkspace({
                       <Alert
                         role="alert"
                         variant="destructive"
-                        reference={currentGeneralGroupSnapshot?.reference}
+                        reference={groupsErrorReference}
                       >
                         Grouped results are unavailable. Use the retry action
                         above.
@@ -4811,20 +5224,43 @@ export default function ServerBackedViewsWorkspace({
                       <Alert role="note">
                         Choose a group to see its records.
                       </Alert>
-                    ) : rowError && pageRows.length === 0 ? (
+                    ) : listRefused ? (
                       <Empty>
                         <EmptyHeader>
                           <EmptyTitle>Records could not be loaded</EmptyTitle>
                           <EmptyDescription>
-                            {rowError}
-                            <ErrorReference id={currentRecordPage?.reference} />
+                            You no longer have access to these records. Sign in
+                            or ask for access, then retry.
+                            <ErrorReference
+                              id={apiErrorReference(listRefused)}
+                            />
                           </EmptyDescription>
                         </EmptyHeader>
                         <EmptyContent>
                           <Button
                             type="button"
                             variant="outline"
-                            onClick={() => setRecordRetry((value) => value + 1)}
+                            onClick={retryRecordLists}
+                            aria-label="Try again: records"
+                          >
+                            Try again
+                          </Button>
+                        </EmptyContent>
+                      </Empty>
+                    ) : firstPageErrorMessage && pageRows.length === 0 ? (
+                      <Empty>
+                        <EmptyHeader>
+                          <EmptyTitle>Records could not be loaded</EmptyTitle>
+                          <EmptyDescription>
+                            {firstPageErrorMessage}
+                            <ErrorReference id={firstPageErrorReference} />
+                          </EmptyDescription>
+                        </EmptyHeader>
+                        <EmptyContent>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={retryRecordLists}
                             aria-label="Try again: records"
                           >
                             Try again
@@ -4844,14 +5280,11 @@ export default function ServerBackedViewsWorkspace({
                           isCardPresentation ? (
                             <RecordCardsSkeleton
                               cardSize={draft.presentation.cardSize}
-                              count={
-                                isUuid(requestedRecord) ? 1 : recordPageSize
-                              }
+                              count={isUuid(requestedRecord) ? 1 : 25}
                               pairs={Math.max(
                                 1,
                                 Math.min(6, cardFields.length - 2),
                               )}
-                              pageSize={recordPageSize}
                             />
                           ) : (
                             <RecordTableSkeleton
@@ -4860,10 +5293,7 @@ export default function ServerBackedViewsWorkspace({
                               compact={draft.presentation.density === "compact"}
                               showChip={Boolean(quickField)}
                               wrap={draft.presentation.wrap}
-                              rows={
-                                isUuid(requestedRecord) ? 1 : recordPageSize
-                              }
-                              pageSize={recordPageSize}
+                              rows={isUuid(requestedRecord) ? 1 : 25}
                             />
                           )
                         }
@@ -4896,9 +5326,11 @@ export default function ServerBackedViewsWorkspace({
                         }
                         page={{
                           rows: listRows,
-                          offset: renderedRecordOffset,
-                          total: currentRecordPage?.total ?? pageRows.length,
-                          hasMore: currentRecordPage?.hasMore ?? false,
+                          offset: 0,
+                          total: activeList.totalIsCapped
+                            ? null
+                            : (activeList.total ?? pageRows.length),
+                          hasMore: activeList.hasMore,
                           loading: rowPageLoading,
                         }}
                         cardLayout={
@@ -4908,8 +5340,50 @@ export default function ServerBackedViewsWorkspace({
                         tableFields={tableFields}
                         pinnedFieldId={pinnedField?.id ?? null}
                         presentation={draft.presentation}
-                        pending={Boolean(pendingAction)}
-                        pageSize={currentRecordPage?.limit ?? recordPageSize}
+                        scrollElement={
+                          wideRecords ? recordsScrollElement : null
+                        }
+                        internalScroll={wideRecords}
+                        onScrollElement={setRecordsScrollElement}
+                        updates={
+                          activeList.hasUpdates ? (
+                            <InfiniteListUpdates
+                              onRefresh={() => void activeList.refresh()}
+                            />
+                          ) : null
+                        }
+                        end={
+                          <InfiniteListEnd
+                            hasMore={activeList.hasMore}
+                            loadingMore={activeList.loadingMore}
+                            error={activeList.error}
+                            loadedPages={activeList.loadedPages}
+                            itemCount={activeList.items.length}
+                            stalled={activeList.stalled}
+                            hasUpdates={activeList.hasUpdates}
+                            sentinelRef={activeList.sentinelRef}
+                            loadMoreButtonRef={activeList.loadMoreButtonRef}
+                            containerRef={activeList.endContainerRef}
+                            statusRef={activeList.statusRef}
+                            endRef={activeList.endRef}
+                            retryTargetRef={activeList.retryTargetRef}
+                            onLoadMore={() => void activeList.loadMore()}
+                            onRetry={() => void activeList.retry()}
+                            onRefresh={() => void activeList.refresh()}
+                          />
+                        }
+                        footer={
+                          <InfiniteListFooter
+                            total={activeList.total}
+                            totalIsCapped={activeList.totalIsCapped}
+                            one="record"
+                            many="records"
+                            showBackToTop={activeList.showBackToTop}
+                            onBackToTop={activeList.backToTop}
+                          />
+                        }
+                        pendingFocusId={pendingFocusId}
+                        onFocusHandled={() => setPendingFocusId(null)}
                         newRecords={createdRecord.pinned}
                         choiceCell={choiceCell}
                         chipFieldId={quickField?.id ?? null}
@@ -4990,13 +5464,6 @@ export default function ServerBackedViewsWorkspace({
                         onDeleteCalculated={
                           canManageCalculated ? openDeleteCalculated : null
                         }
-                        onPageIndexChange={(pageIndex) => {
-                          if (rowPageLoading || pendingAction) return;
-                          const pageSize =
-                            currentRecordPage?.limit ?? recordPageSize;
-                          setRecordOffset(pageIndex * pageSize);
-                        }}
-                        onPageSizeChange={changeRecordPageSize}
                       />
                     )}
                   </div>
@@ -5287,14 +5754,16 @@ export default function ServerBackedViewsWorkspace({
                         menuItems={copyRecordLinkItem}
                         record={linkedRecord}
                         recordLoading={linkedRecordLoading}
-                        recordError={ordinaryRecordPage?.error ?? ""}
-                        recordErrorReference={ordinaryRecordPage?.reference}
+                        recordError={linkedRecordErrorMessage}
+                        recordErrorReference={linkedRecordErrorReference}
                         inspectionLoading={inspectionLoading}
                         inspectionError={inspectionError?.message ?? ""}
                         inspectionErrorReference={inspectionError?.reference}
                         fields={queriedFields}
                         onRetryRecord={() =>
-                          setRecordRetry((value) => value + 1)
+                          void recordLookupQuery.refetch({
+                            cancelRefetch: false,
+                          })
                         }
                         trailingTab={
                           linkedRecord && moduleId && moduleName
@@ -5352,10 +5821,14 @@ export default function ServerBackedViewsWorkspace({
                                 onChanged: (message) => {
                                   if (message) setNotice(message);
                                   setRecordChanges((value) => value + 1);
+                                  void recordLookupQuery.refetch({
+                                    cancelRefetch: false,
+                                  });
                                 },
                                 // The write response shows at once, before
                                 // the reread lands (D6).
                                 onSaved: applySavedRecord,
+                                onOwnActionStart: beginSheetChange,
                                 onEditingChange: setRecordEditing,
                                 inPlace: { onStatus: onRecordStatus },
                                 // SI-9.1: Delete record deletes at once,
@@ -5399,6 +5872,7 @@ export default function ServerBackedViewsWorkspace({
                           : null
                       }
                       titleOf={listTitle}
+                      onOwnActionStart={beginOwnRecordChange}
                       onOpenChange={setCreateRecordOpen}
                       onCreated={(made, opened) => {
                         setCreateRecordOpen(false);
@@ -5409,6 +5883,8 @@ export default function ServerBackedViewsWorkspace({
                           made.map((record) => record.id),
                           opened?.id ?? null,
                         );
+                        void activeList.refresh({ own: true });
+                        settleOwnGroups(true);
                         setRecordChanges((value) => value + 1);
                         if (opened) {
                           setInspectionContext(null);

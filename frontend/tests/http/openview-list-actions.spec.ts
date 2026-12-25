@@ -362,7 +362,9 @@ test("SI-C5.1: a writer selects ten rows by Shift-click and by keyboard; the bar
   ).toBeFocused();
 
   // The keyboard path: the header box selects the page, Space each row.
-  await page.getByRole("checkbox", { name: "Select all on this page" }).focus();
+  await page
+    .getByRole("checkbox", { name: "Select all loaded records" })
+    .focus();
   await page.keyboard.press("Space");
   await expect(selectionBar(page)).toContainText("12 selected");
   await box(page, "Kai Lund").focus();
@@ -519,29 +521,71 @@ test("SI-C5.5: Undo after someone changed one record puts back the others and na
     expect(api.stored(index)?.[listIds.paid]).toBe(false);
 });
 
-test("SI-C5.7: the selection clears on another page and after a filter change", async ({
+test("SI-C5.7: the selection keeps loaded rows across more and clears after a filter change", async ({
   page,
 }) => {
-  await installListApi(page, { count: 30 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page, { count: 60 });
   await openContacts(page);
   await box(page, "Ana Cruz").click();
   await box(page, "Ben Ortiz").click();
   await expect(selectionBar(page)).toContainText("2 selected");
 
-  await page.getByRole("button", { name: "Go to next page" }).click();
+  const loadMore = page.getByRole("button", { name: "Load more", exact: true });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    table(page).getByRole("row").filter({ hasText: "Contact 51" }),
+  ).toHaveCount(1);
+  await expect(selectionBar(page)).toContainText("2 selected");
 
-  await expect(selectionBar(page)).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
-  const onPageTwo = table(page).getByRole("row").nth(1);
-  await onPageTwo.getByRole("checkbox").click();
-  await expect(selectionBar(page)).toContainText("1 selected");
-
-  const value = onPageTwo.getByRole("button", { name: /^Status: / });
+  const value = row(page, "Chen Wu").getByRole("button", {
+    name: /^Status: /,
+  });
   await value.click();
   await page.getByRole("menuitem", { name: /^Show only / }).click();
 
   await expect(selectionBar(page)).toHaveCount(0);
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+});
+
+test("N19-AC13: Select all loaded records picks all loaded rows and the batch stops at 100", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page, { count: 120 });
+  await openContacts(page);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(
+    table(page).getByRole("row").filter({ hasText: "Contact 51" }),
+  ).toHaveCount(1);
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(
+    table(page).getByRole("row").filter({ hasText: "Contact 101" }),
+  ).toHaveCount(1);
+  expect(await table(page).getByRole("row").count()).toBeLessThan(40);
+
+  await page
+    .getByRole("checkbox", { name: "Select all loaded records" })
+    .click();
+  await expect(selectionBar(page)).toContainText("120 selected");
+  await selectionBar(page).getByRole("button", { name: "Change" }).click();
+  await page.getByRole("menuitem", { name: "Status" }).click();
+  const final = page.getByRole("button", {
+    name: "Change records",
+    exact: true,
+  });
+  await expect(final).toHaveAttribute("aria-disabled", "true");
+  await expect(final).toHaveAccessibleDescription(
+    "Select at most 100 records.",
+  );
 });
 
 for (const reader of [
@@ -2085,4 +2129,70 @@ test.describe("on a touch screen", () => {
     });
     await expect(actions).toHaveCSS("opacity", "1");
   });
+});
+
+test("a change and a delete in the record sheet keep every loaded row, with no updates notice for their own events", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installListApi(page, { count: 60 });
+  await openContacts(page);
+  const scroller = page
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true });
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const rows = table(page).getByRole("row");
+  await expect(rows).toHaveCount(61);
+  await row(page, "Contact 55")
+    .getByRole("button", { name: "Contact 55", exact: true })
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Record details" });
+  await openedSheet(sheet);
+
+  await sheet.getByRole("combobox", { name: "Status" }).selectOption("former");
+  await expect(sheet.getByRole("status").first()).toContainText("Former");
+  await sendOpenViewEvent(page, "invalidate", { entity: "records" });
+
+  await sheet.getByRole("button", { name: "More record actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete record" }).click();
+  await expect(sheet.getByRole("status").first()).toHaveText("Record deleted.");
+  await sendOpenViewEvent(page, "invalidate", { entity: "records" });
+  await sheet.getByRole("button", { name: "Close" }).click();
+
+  await expect(rows).toHaveCount(60);
+  await expect(row(page, "Contact 55")).toHaveCount(0);
+  await expect(page.getByText("59 records", { exact: true })).toBeVisible();
+  await expect(page.getByText("New updates available")).toHaveCount(0);
+
+  // Someone else's change still shows the notice.
+  await sendOpenViewEvent(page, "invalidate", { entity: "records" });
+  await expect(page.getByText("New updates available")).toBeVisible();
+  await expect(rows).toHaveCount(60);
+});
+
+test("on a phone more than 100 rows follow each other in the page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installListApi(page, { count: 150 });
+  await page.goto(contacts);
+  const list = page.getByRole("list", { name: "Records", exact: true });
+  await expect(list.getByRole("listitem")).toHaveCount(50);
+  const more = page.getByRole("button", { name: "Load more", exact: true });
+  for (const name of ["Contact 51", "Contact 96"]) {
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(list.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await expect(list).toHaveCSS("position", "relative");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const first = list.getByRole("listitem").filter({ hasText: "Ana Cruz" });
+  await expect(first).toBeVisible();
+  const [listBox, rowBox] = await Promise.all([
+    list.boundingBox(),
+    first.boundingBox(),
+  ]);
+  expect(Math.abs((rowBox?.y ?? 0) - (listBox?.y ?? 0))).toBeLessThanOrEqual(2);
 });
