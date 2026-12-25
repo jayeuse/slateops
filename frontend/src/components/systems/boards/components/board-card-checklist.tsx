@@ -1,7 +1,15 @@
 "use client";
 
-import { useId, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
@@ -14,10 +22,30 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import {
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { ApiError } from "@/lib/api";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
+import {
+  isAccessLossStatus,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
 import { cn } from "@/lib/utils";
 import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
-import { listCardActivity } from "../adapters/board-card-sheet-api";
+import {
+  readStamp,
+  recordListDenial,
+} from "../../openview/adapters/openview-queries";
+import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
+import {
+  listCardActivity,
+  type CardActivity,
+} from "../adapters/board-card-sheet-api";
 import { kanbanKeys } from "../adapters/board-kanban-queries";
 import type { ChecklistItem } from "../adapters/board-kanban-schemas";
 import {
@@ -255,6 +283,8 @@ function ItemMenu({
   );
 }
 
+const getCardActivityId = (row: CardActivity) => row.id;
+
 /** The card's activity from the audit log (BR81), newest first. */
 export function CardActivityList({
   boardId,
@@ -265,18 +295,143 @@ export function CardActivityList({
   cardId: string;
   region: WorkspaceRegion;
 }) {
-  const activity = useInfiniteQuery({
-    queryKey: [...kanbanKeys.card(boardId, cardId), "activity"],
-    queryFn: ({ pageParam, signal }) =>
-      listCardActivity(boardId, cardId, pageParam, signal),
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) =>
-      last.hasMore
-        ? pages.reduce((sum, page) => sum + page.items.length, 0)
-        : undefined,
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
+  // State, not a ref: the list mounts only after page 1 loads.
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const topRef = useRef<HTMLSpanElement | null>(null);
+  const focusRowRef = useRef<HTMLLIElement | null>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [deniedError, setDeniedError] = useState<ApiError | null>(null);
+  const resetKey = `${boardId}:${cardId}`;
+
+  useLayoutEffect(() => {
+    setScrollElement(root?.closest<HTMLElement>('[role="tabpanel"]') ?? null);
+  }, [root]);
+
+  useEffect(() => {
+    if (focusId) focusRowRef.current?.focus();
+  }, [focusId]);
+
+  const queryKey = kanbanKeys.cardActivity(boardId, cardId);
+  const activity = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => listCardActivity(boardId, cardId, 0, signal),
+    enabled: !suspended && deniedError === null,
     staleTime: 0,
   });
-  if (activity.isPending)
+
+  const firstPage = useMemo<InfinitePage<CardActivity> | null>(() => {
+    if (!activity.data) return null;
+    return {
+      items: activity.data.items,
+      hasMore: activity.data.hasMore,
+      nextOffset: activity.data.offset + activity.data.items.length,
+      total: activity.data.total,
+      totalIsCapped: activity.data.totalIsCapped,
+    };
+  }, [activity.data]);
+
+  const loadMorePage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<CardActivity>> => {
+      const next = await listCardActivity(boardId, cardId, offset, signal);
+      return {
+        items: next.items,
+        hasMore: next.hasMore,
+        nextOffset: next.offset + next.items.length,
+        total: next.total,
+        totalIsCapped: next.totalIsCapped,
+      };
+    },
+    [boardId, cardId],
+  );
+
+  const handleRefresh = useCallback(async () => {
+    const result = await activity.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [activity]);
+
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      setDeniedError(error);
+      recordListDenial(
+        client,
+        [
+          error.status === 404
+            ? kanbanKeys.cardActivity(boardId, cardId)
+            : kanbanKeys.cardActivityAll,
+        ],
+        error,
+      );
+    },
+    [boardId, cardId, client],
+  );
+
+  const list = useInfiniteList<CardActivity>({
+    resetKey,
+    firstPage,
+    firstPageError: activity.error ?? deniedError,
+    readAt: readStamp(activity),
+    getId: getCardActivityId,
+    loadPage: loadMorePage,
+    loadErrorMessage: "More activity could not be loaded.",
+    onRefresh: handleRefresh,
+    onAccessLost: handleAccessLost,
+    scrollElement,
+    enabled: !suspended && deniedError === null,
+    onFocusItem: (id) => setFocusId(id),
+    focusTopRef: topRef,
+  });
+
+  const notifyRef = useRef(list.notifyUpdate);
+  useLayoutEffect(() => {
+    notifyRef.current = list.notifyUpdate;
+  });
+  useEffect(() => {
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (
+          event.type === "resync" ||
+          (event.type === "invalidate" &&
+            event.boardId === boardId &&
+            (event.entity === "board_cards" ||
+              event.entity === "board_events" ||
+              event.entity === "boards"))
+        ) {
+          void notifyRef.current({ ownable: event.type === "invalidate" });
+        }
+      },
+      () => {
+        if (!subscribing) void notifyRef.current({ ownable: false });
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, [boardId]);
+
+  const handleRetryInitial = () => {
+    setDeniedError(null);
+    void activity.refetch();
+  };
+
+  const activeError = deniedError ?? activity.error;
+  const denied =
+    deniedError !== null ||
+    list.accessLost !== null ||
+    (activeError instanceof ApiError && isAccessLossStatus(activeError.status));
+
+  if (!denied && !firstPage && activity.isPending)
     return (
       <div className="flex flex-col gap-2" aria-hidden="true">
         {[0, 1, 2].map((row) => (
@@ -295,24 +450,32 @@ export function CardActivityList({
         ))}
       </div>
     );
-  if (activity.isError)
+  if (denied || (!firstPage && activity.isError))
     return (
       <ReadError
         message="The activity could not be loaded."
-        reference={apiErrorReference(activity.error)}
-        onRetry={() => void activity.refetch()}
+        reference={apiErrorReference(list.accessLost ?? activeError)}
+        onRetry={handleRetryInitial}
       />
     );
-  const rows = activity.data.pages.flatMap((page) => page.items);
+  const rows = list.items;
   if (rows.length === 0)
     return <p className="text-muted-foreground text-sm">No activity yet.</p>;
   return (
-    <div className="flex flex-col gap-2">
-      <ul className="divide-y text-sm">
+    <div ref={setRoot} className="flex flex-col gap-2">
+      <span ref={topRef} tabIndex={-1} className="sr-only outline-none">
+        Card activity
+      </span>
+      {list.hasUpdates ? (
+        <InfiniteListUpdates onRefresh={() => void list.refresh()} />
+      ) : null}
+      <ul aria-label="Card activity" className="divide-y text-sm">
         {rows.map((row) => (
           <li
             key={row.id}
-            className="flex flex-wrap items-baseline gap-x-2 py-2"
+            ref={row.id === focusId ? focusRowRef : undefined}
+            tabIndex={row.id === focusId ? -1 : undefined}
+            className="focus:ring-ring flex flex-wrap items-baseline gap-x-2 py-2 outline-none focus:ring-2 focus:ring-inset"
           >
             <span className="font-medium">{row.summary}</span>
             <span className="text-muted-foreground text-xs">
@@ -323,17 +486,33 @@ export function CardActivityList({
           </li>
         ))}
       </ul>
-      {activity.hasNextPage ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          disabled={activity.isFetchingNextPage}
-          onClick={() => void activity.fetchNextPage()}
-        >
-          Show more activity
-        </Button>
-      ) : null}
+      <InfiniteListEnd
+        hasMore={list.hasMore}
+        loadingMore={list.loadingMore}
+        error={list.error}
+        loadedPages={list.loadedPages}
+        itemCount={rows.length}
+        stalled={list.stalled}
+        hasUpdates={list.hasUpdates}
+        sentinelRef={list.sentinelRef}
+        loadMoreButtonRef={list.loadMoreButtonRef}
+        containerRef={list.endContainerRef}
+        statusRef={list.statusRef}
+        endRef={list.endRef}
+        retryTargetRef={list.retryTargetRef}
+        onLoadMore={() => void list.loadMore()}
+        onRetry={() => void list.retry()}
+        onRefresh={() => void list.refresh()}
+      />
+      <InfiniteListFooter
+        total={list.total}
+        totalIsCapped={list.totalIsCapped}
+        one="entry"
+        many="entries"
+        showBackToTop={list.showBackToTop}
+        onBackToTop={list.backToTop}
+        className="sticky bottom-0 z-10 px-0"
+      />
     </div>
   );
 }

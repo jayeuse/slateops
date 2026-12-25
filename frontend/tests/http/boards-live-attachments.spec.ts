@@ -13,6 +13,10 @@ import {
   installBoardApi,
   userId,
 } from "./helpers/boards-api";
+import {
+  installOpenViewEventSource,
+  sendOpenViewEvent,
+} from "./helpers/openview-event-source";
 import { dummyFile, type DummyFile } from "../helpers/dummy-files";
 import { pageOf } from "../helpers/pagination";
 import { MAX_FILE_BYTES } from "../../src/components/systems/shared/adapters/files-api";
@@ -688,4 +692,123 @@ test("an upload stored as rejected is not attached", async ({ page }) => {
   );
   await expect(panel.getByText("No attachments yet.")).toBeVisible();
   expect(api.mutations.map(({ method }) => method)).toEqual(["POST", "PUT"]);
+});
+
+test("board attachments scroll 30 files with overlap, retry failures, freeze on live updates, and clear on access loss", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page);
+  await installBoardApi(page, () => true, authorAccess);
+  await page.route(`**/api/boards/${boardId}/posts?**`, (route) =>
+    route.fulfill({
+      json: listPage([postWire("draft", 1, 1)], { board_revision: 1 }),
+    }),
+  );
+  await page.route(`**/api/boards/${boardId}/posts/${postId}**`, (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/attachments")) return route.fallback();
+    return route.fulfill({ json: postWire("draft", 1, 1) });
+  });
+  const allFiles = Array.from({ length: 30 }, (_, index) =>
+    fileWire(
+      {
+        id: `00000000-0000-4000-8000-${String(index + 1100).padStart(12, "0")}`,
+        file: dummyFile(`Attachment-${String(index + 1).padStart(2, "0")}.pdf`),
+      },
+      "ready",
+      true,
+    ),
+  );
+  const reads: string[] = [];
+  let failMore = true;
+  let statusOverride: number | null = null;
+  await page.route(
+    `**/api/boards/${boardId}/posts/${postId}/attachments?**`,
+    (route) => {
+      const url = new URL(route.request().url());
+      const limit = Number(url.searchParams.get("limit"));
+      const offset = Number(url.searchParams.get("offset"));
+      reads.push(`${offset}:${limit}`);
+      if (statusOverride !== null) {
+        return route.fulfill({
+          status: statusOverride,
+          json: { detail: "Forbidden" },
+        });
+      }
+      if (offset > 0 && failMore) {
+        failMore = false;
+        return route.fulfill({
+          status: 503,
+          json: { detail: "Transient error" },
+        });
+      }
+      const items = allFiles.slice(offset, offset + limit);
+      return route.fulfill({
+        json: {
+          items,
+          limit,
+          offset,
+          has_more: offset + items.length < allFiles.length,
+        },
+      });
+    },
+  );
+  await page.goto(`/boards?board=${boardId}&section=posts&show=drafts`);
+  const draft = page.getByRole("article", { name: title, exact: true });
+  await draft.getByRole("button", { name: new RegExp(`^${title}`) }).click();
+  await draft.getByRole("button", { name: "More post actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit post", exact: true });
+  const panel = editor.getByRole("region", { name: "Post attachments" });
+  await expect(panel.getByText("Attachment-01.pdf").first()).toBeVisible();
+  expect(reads[0]).toBe("0:20");
+  await expect(
+    panel.getByRole("button", { name: "Load more attachments" }),
+  ).toHaveCount(0);
+
+  const loadMore = panel.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    panel.getByText("More attachments could not be loaded.", { exact: true }),
+  ).toBeVisible();
+  await expect(panel.getByText("Attachment-01.pdf").first()).toBeVisible();
+  await panel.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(panel.getByText("Attachment-30.pdf").first()).toBeVisible();
+  expect(reads.some((entry) => entry.startsWith("15:20"))).toBe(true);
+  await expect(panel.getByText("End of list", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("listitem").nth(20)).toBeFocused();
+
+  const beforeLive = reads.length;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "board_posts",
+    board_id: boardId,
+  });
+  await expect(
+    panel.getByText("New updates available", { exact: true }),
+  ).toBeVisible();
+  expect(reads.slice(beforeLive)).toEqual(["0:20"]);
+  const refreshed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+        `/api/boards/${boardId}/posts/${postId}/attachments` &&
+      response.request().method() === "GET",
+  );
+  await panel.getByRole("button", { name: "Refresh", exact: true }).click();
+  await refreshed;
+  await expect(panel.getByText("Attachment-20.pdf").first()).toBeVisible();
+  await expect(panel.getByText("Attachment-30.pdf")).toHaveCount(0);
+
+  statusOverride = 403;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "board_posts",
+    board_id: boardId,
+  });
+  await expect(panel.getByText("Attachment-01.pdf")).toHaveCount(0);
+  await expect(
+    panel.getByText("Attachments are unavailable for this content."),
+  ).toBeVisible();
 });

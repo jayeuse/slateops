@@ -1,11 +1,37 @@
 "use client";
 
-import { createElement, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiContractError, ApiError, apiContractError } from "@/lib/api";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FilePickerButton } from "@/components/ui/file-picker-button";
+import {
+  InfiniteListEnd,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import {
+  DEFAULT_OVERLAP,
+  PANEL_PAGE_SIZE,
+  isAccessLossStatus,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
+import {
+  readStamp,
+  recordListDenial,
+} from "../../openview/adapters/openview-queries";
+import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 import { fileErrorMessage, isFilesBusy } from "../../shared/adapters/files-api";
 import { FileList } from "../../shared/components/file-list";
 import {
@@ -20,6 +46,7 @@ import {
   type BoardAttachmentTarget,
   type BoardAttachmentVersions,
 } from "../adapters/board-files-api";
+import { boardsKeys } from "../adapters/boards-queries";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
 import { saveFile } from "@/lib/save-file";
@@ -128,20 +155,21 @@ function uploadFailure(file: BoardAttachmentFile): Error | null {
   return apiContractError(file);
 }
 
+const getAttachmentId = (file: BoardAttachmentFile) => file.id;
+
 export function ServerBoardAttachments(props: Props) {
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
   const paneSection = props.access === "read" && props.hideWhenEmpty === true;
   // A card's Files tab is the list itself, never a collapsed toggle.
   const [expanded, setExpanded] = useState(
     props.access === "edit" || paneSection || props.target.kind === "card",
   );
-  const [listStatus, setListStatus] = useState<
-    "idle" | "loading" | "ready" | "error"
-  >("idle");
-  const [listReference, setListReference] = useState<string>();
-  const [items, setItems] = useState<BoardAttachmentFile[]>([]);
-  const [offset, setOffset] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [listRevision, setListRevision] = useState(0);
+  const [deniedError, setDeniedError] = useState<ApiError | null>(null);
+  // State, not a ref: a read-only pane mounts only after page 1 loads.
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  const topRef = useRef<HTMLSpanElement | null>(null);
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
   const [operation, setOperation] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<PendingFile | null>(null);
   const [errorFailure, setError] = useErrorText();
@@ -173,6 +201,16 @@ export function ServerBoardAttachments(props: Props) {
   const boardRevision = editable?.versions.boardRevision ?? null;
   const contentRevision = editable?.versions.contentRevision ?? null;
 
+  useLayoutEffect(() => {
+    let scroller = root?.parentElement ?? null;
+    while (scroller) {
+      if (/(auto|scroll)/.test(window.getComputedStyle(scroller).overflowY))
+        break;
+      scroller = scroller.parentElement;
+    }
+    setScrollElement(scroller);
+  }, [root]);
+
   useEffect(() => {
     busyCallbackRef.current = busyCallback;
   }, [busyCallback]);
@@ -195,36 +233,133 @@ export function ServerBoardAttachments(props: Props) {
     [],
   );
 
+  const queryKey = boardsKeys.attachments(stableTarget);
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) =>
+      listBoardAttachments(stableTarget, {
+        limit: PANEL_PAGE_SIZE,
+        offset: 0,
+        signal,
+      }),
+    enabled: expanded && !suspended && deniedError === null,
+    staleTime: 0,
+  });
+
+  const firstPage = useMemo<InfinitePage<BoardAttachmentFile> | null>(() => {
+    if (!query.data) return null;
+    return {
+      items: query.data.items,
+      hasMore: query.data.hasMore,
+      nextOffset: query.data.offset + query.data.items.length,
+    };
+  }, [query.data]);
+
+  const loadMorePage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<BoardAttachmentFile>> => {
+      const page = await listBoardAttachments(stableTarget, {
+        limit: PANEL_PAGE_SIZE,
+        offset,
+        signal,
+      });
+      return {
+        items: page.items,
+        hasMore: page.hasMore,
+        nextOffset: page.offset + page.items.length,
+      };
+    },
+    [stableTarget],
+  );
+
+  const handleRefresh = useCallback(async () => {
+    const result = await query.refetch({ cancelRefetch: false });
+    if (result.isError) throw result.error;
+  }, [query]);
+
+  const handleAccessLost = useCallback(
+    (denial: ApiError) => {
+      setDeniedError(denial);
+      recordListDenial(
+        client,
+        [
+          denial.status === 404
+            ? boardsKeys.attachments(stableTarget)
+            : boardsKeys.attachmentsAll,
+        ],
+        denial,
+      );
+    },
+    [client, stableTarget],
+  );
+
+  const list = useInfiniteList<BoardAttachmentFile>({
+    resetKey: sourceKey,
+    firstPage,
+    firstPageError: query.error ?? deniedError,
+    readAt: readStamp(query),
+    getId: getAttachmentId,
+    loadPage: loadMorePage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More attachments could not be loaded.",
+    onRefresh: handleRefresh,
+    onAccessLost: handleAccessLost,
+    scrollElement,
+    enabled: expanded && !suspended && deniedError === null,
+    onFocusItem: (_id, index) =>
+      root?.querySelectorAll<HTMLElement>("ul > li")[index]?.focus(),
+    focusTopRef: topRef,
+  });
+
+  const notifyRef = useRef(list.notifyUpdate);
+  useLayoutEffect(() => {
+    notifyRef.current = list.notifyUpdate;
+  });
   useEffect(() => {
     if (!expanded) return;
-    const controller = new AbortController();
-    let active = true;
-    setListStatus("loading");
-    setItems([]);
-    setOffset(0);
-    setHasMore(false);
-    void listBoardAttachments(stableTarget, {
-      limit: 25,
-      offset: 0,
-      signal: controller.signal,
-    })
-      .then((page) => {
-        if (!active) return;
-        setItems(page.items);
-        setOffset(page.offset + page.items.length);
-        setHasMore(page.hasMore);
-        setListStatus("ready");
-      })
-      .catch((loadError: unknown) => {
-        if (!active || isAbort(loadError)) return;
-        setListStatus("error");
-        setListReference(apiErrorReference(loadError));
-      });
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [expanded, listRevision, stableTarget]);
+    const ownerEntity =
+      kind === "card"
+        ? "board_cards"
+        : kind === "post"
+          ? "board_posts"
+          : "board_events";
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (
+          event.type === "resync" ||
+          (event.type === "invalidate" &&
+            (event.entity === "files" ||
+              (event.boardId === boardId &&
+                (event.entity === "boards" || event.entity === ownerEntity))))
+        ) {
+          void notifyRef.current({ ownable: event.type === "invalidate" });
+        }
+      },
+      () => {
+        if (!subscribing) void notifyRef.current({ ownable: false });
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, [boardId, expanded, kind]);
+
+  const activeError = deniedError ?? query.error;
+  const denied =
+    deniedError !== null ||
+    list.accessLost !== null ||
+    (activeError instanceof ApiError && isAccessLossStatus(activeError.status));
+  const items = denied ? [] : list.items;
+  const initialLoading = expanded && !denied && !firstPage && query.isPending;
+  const initialError = expanded && (denied || (!firstPage && query.isError));
 
   async function refreshVersions(): Promise<BoardAttachmentVersions> {
     if (!editable) throw new ApiContractError();
@@ -235,7 +370,8 @@ export function ServerBoardAttachments(props: Props) {
 
   async function refreshList() {
     if (!expanded) return;
-    setListRevision((value) => value + 1);
+    setDeniedError(null);
+    await list.refresh({ own: true });
   }
 
   async function attachReadyFile(file: PendingFile) {
@@ -243,6 +379,7 @@ export function ServerBoardAttachments(props: Props) {
     setOperation(`Attaching ${file.filename}…`);
     setError(null);
     setNotice(null);
+    const endOwn = list.beginOwnChange();
     try {
       const versions = versionsRef.current ?? editable.versions;
       await attachBoardFile(stableTarget, file.id, versions);
@@ -273,6 +410,7 @@ export function ServerBoardAttachments(props: Props) {
       setPendingFile(file);
       setError(fileErrorMessage(attachError, "attach the file"), attachError);
     } finally {
+      endOwn();
       setOperation(null);
     }
   }
@@ -359,9 +497,12 @@ export function ServerBoardAttachments(props: Props) {
     setError(null);
     setNotice(null);
     setOperation(`Removing ${file.filename}…`);
+    const endOwn = list.beginOwnChange();
+    const startedKey = sourceKey;
     try {
       const versions = versionsRef.current ?? editable.versions;
       await detachBoardFile(stableTarget, file.id, versions);
+      list.removeItem(file.id, startedKey);
       try {
         await refreshVersions();
         setNotice(`${file.filename} removed.`);
@@ -370,7 +511,6 @@ export function ServerBoardAttachments(props: Props) {
           "The file was removed, but the editor could not refresh its versions. Reload the editor before saving more changes.",
         );
       }
-      await refreshList();
     } catch (detachError) {
       if (isAbort(detachError)) return;
       if (detachError instanceof ApiError && detachError.status === 409) {
@@ -387,31 +527,9 @@ export function ServerBoardAttachments(props: Props) {
       setError(fileErrorMessage(detachError, "remove the file"), detachError);
       await refreshList();
     } finally {
+      endOwn();
       operationController.current = null;
       setOperation(null);
-    }
-  }
-
-  async function loadMore() {
-    if (busy || listStatus === "loading") return;
-    const controller = new AbortController();
-    setListStatus("loading");
-    try {
-      const page = await listBoardAttachments(stableTarget, {
-        limit: 25,
-        offset,
-        signal: controller.signal,
-      });
-      setItems((current) => {
-        const seen = new Set(current.map((file) => file.id));
-        return [...current, ...page.items.filter((file) => !seen.has(file.id))];
-      });
-      setOffset(page.offset + page.items.length);
-      setHasMore(page.hasMore);
-      setListStatus("ready");
-    } catch (moreError) {
-      setListStatus("error");
-      setListReference(apiErrorReference(moreError));
     }
   }
 
@@ -465,16 +583,20 @@ export function ServerBoardAttachments(props: Props) {
 
   if (
     paneSection &&
-    (listStatus === "idle" ||
-      listStatus === "loading" ||
-      (listStatus === "ready" && items.length === 0))
+    (!expanded ||
+      initialLoading ||
+      (!denied && !initialError && firstPage !== null && items.length === 0))
   )
     return null;
   return (
     <section
+      ref={setRoot}
       aria-label={paneSection ? "Files" : title}
       className={paneSection ? "min-w-0" : "mt-3 min-w-0"}
     >
+      <span ref={topRef} tabIndex={-1} className="sr-only outline-none">
+        {paneSection ? "Files" : title}
+      </span>
       {paneSection ? (
         <h3 data-slot="section-title" className="text-sm font-medium">
           Files
@@ -495,47 +617,66 @@ export function ServerBoardAttachments(props: Props) {
       {expanded ? (
         <div className="mt-2 flex min-w-0 flex-col gap-3">
           {editable ? null : feedback}
-          {listStatus === "loading" ? (
+          {initialLoading ? (
             <p role="status" className="text-muted-foreground text-sm">
               Loading attachments…
             </p>
           ) : null}
-          {listStatus === "error" ? (
+          {initialError ? (
             <ReadError
               message="Attachments are unavailable for this content."
-              reference={listReference}
-              onRetry={() => setListRevision((value) => value + 1)}
+              reference={apiErrorReference(list.accessLost ?? activeError)}
+              onRetry={() => {
+                setDeniedError(null);
+                void query.refetch({ cancelRefetch: false });
+              }}
             />
           ) : null}
-          {listStatus === "ready" && items.length === 0 ? (
+          {!denied && !initialError && list.hasUpdates ? (
+            <InfiniteListUpdates onRefresh={() => void list.refresh()} />
+          ) : null}
+          {!denied &&
+          !initialError &&
+          firstPage !== null &&
+          items.length === 0 ? (
             <p className="text-muted-foreground text-sm">No attachments yet.</p>
           ) : null}
           {items.length > 0 ? (
-            <FileList
-              items={items}
-              adapter={{ download: (file) => void download(file) }}
-              downloadingId={downloadingId}
-              secondaryAction={
-                editable
-                  ? {
-                      label: "Remove",
-                      disabled: busy || editable.locked === true,
-                      run: (file) => void removeAttachment(file),
-                    }
-                  : undefined
-              }
-            />
-          ) : null}
-          {hasMore ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="self-start"
-              disabled={listStatus === "loading" || busy}
-              onClick={() => void loadMore()}
-            >
-              Load more attachments
-            </Button>
+            <>
+              <FileList
+                items={items}
+                adapter={{ download: (file) => void download(file) }}
+                downloadingId={downloadingId}
+                secondaryAction={
+                  editable
+                    ? {
+                        label: "Remove",
+                        disabled: busy || editable.locked === true,
+                        run: (file) => void removeAttachment(file),
+                      }
+                    : undefined
+                }
+              />
+              <InfiniteListEnd
+                hasMore={list.hasMore}
+                loadingMore={list.loadingMore}
+                error={list.error}
+                loadedPages={list.loadedPages}
+                itemCount={items.length}
+                stalled={list.stalled}
+                hasUpdates={list.hasUpdates}
+                sentinelRef={list.sentinelRef}
+                loadMoreButtonRef={list.loadMoreButtonRef}
+                containerRef={list.endContainerRef}
+                statusRef={list.statusRef}
+                endRef={list.endRef}
+                retryTargetRef={list.retryTargetRef}
+                onLoadMore={() => void list.loadMore()}
+                onRetry={() => void list.retry()}
+                onRefresh={() => void list.refresh()}
+                className="px-0"
+              />
+            </>
           ) : null}
           {editable ? (
             <div className="border-border flex min-w-0 flex-col gap-2 border-t pt-3">
