@@ -190,6 +190,7 @@ test("cold Comms reads are deduplicated and configuration catalogs wait for inte
             seq: linked.seq,
             author_id: defaultSignedInIdentity.id,
             author_name: "HTTP fixture owner",
+            avatar_url: null,
             created_at: linked.created_at,
             excerpt: "Live message 59",
             matches: [],

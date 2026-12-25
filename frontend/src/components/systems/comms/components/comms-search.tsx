@@ -552,6 +552,11 @@ export default function CommsSearch({
               <CommsSearchResults
                 page={data}
                 refreshing={results.refreshing}
+                showAvatars={
+                  metadata?.configuration.preferences[
+                    binding.client?.context.user_id ?? ""
+                  ]?.avatars !== false
+                }
                 onOpen={openHit}
                 onPage={(offset) => setRequest({ ...activeRequest, offset })}
               />

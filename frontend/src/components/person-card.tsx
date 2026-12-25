@@ -61,6 +61,10 @@ type PersonCardPopoverProps = {
   variant?: "default" | "comms";
   /** Opener avatar size (32 in the message timeline, 24 elsewhere). */
   avatarSize?: 24 | 32;
+  /** The source's avatar address, shown until the person's own card answers. */
+  avatarUrl?: string | null;
+  /** False leaves the photo or initials out, so no photo is read. */
+  showAvatar?: boolean;
 };
 
 /** One read-only identity disclosure. The account QueryClient deduplicates known visible targets. */
@@ -96,6 +100,8 @@ function BoundPersonCard({
   onOpenChange,
   variant = "default",
   avatarSize = 24,
+  avatarUrl,
+  showAvatar = true,
   viewerId,
 }: PersonCardPopoverProps & { viewerId: string }) {
   const comms = variant === "comms";
@@ -249,13 +255,19 @@ function BoundPersonCard({
           className,
         )}
       >
-        <PersonAvatar
-          id={personId}
-          name={name}
-          avatarUrl={current?.data.avatar_url}
-          size={avatarSize}
-          presence={presence && admitted && !read.error ? presence : undefined}
-        />
+        {showAvatar ? (
+          <PersonAvatar
+            id={personId}
+            name={name}
+            avatarUrl={
+              read.error ? null : current ? current.data.avatar_url : avatarUrl
+            }
+            size={avatarSize}
+            presence={
+              presence && admitted && !read.error ? presence : undefined
+            }
+          />
+        ) : null}
         <span
           className={cn(
             "min-w-0",

@@ -15952,6 +15952,17 @@
       "MemberResponse": {
         "additionalProperties": false,
         "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
           "departments": {
             "items": {
               "$ref": "#/components/schemas/MemberDepartment"
@@ -15994,6 +16005,7 @@
         "required": [
           "user_id",
           "display_name",
+          "avatar_url",
           "member_role",
           "level",
           "joined_at",
@@ -23415,6 +23427,17 @@
             "title": "Author Name",
             "type": "string"
           },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
           "conversation_id": {
             "format": "uuid",
             "title": "Conversation Id",
@@ -23471,6 +23494,7 @@
           "seq",
           "author_id",
           "author_name",
+          "avatar_url",
           "created_at",
           "excerpt",
           "matches",

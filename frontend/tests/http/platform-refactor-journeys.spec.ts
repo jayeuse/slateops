@@ -213,6 +213,7 @@ test("UF-C4.5 Search queries six kinds, pages within cards and uses typed destin
             seq: 3,
             author_id: "00000000-0000-4000-8000-000000000001",
             author_name: "Pump author",
+            avatar_url: null,
             created_at: "2026-11-10T09:00:00Z",
             excerpt: "the pump is fixed",
             matches: [{ start: 4, end: 8 }],

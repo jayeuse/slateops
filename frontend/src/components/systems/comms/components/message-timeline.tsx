@@ -569,10 +569,8 @@ const TimelineRow = memo(function TimelineRow({
                     personId={message.authorId}
                     unavailableLabel="Unavailable person"
                     decoration="none"
-                    className={cn(
-                      "text-foreground text-sm font-semibold",
-                      !preferences.avatars && "[&>span:first-child]:hidden",
-                    )}
+                    showAvatar={preferences.avatars}
+                    className="text-foreground text-sm font-semibold"
                   />
                 ) : (
                   <strong className="min-w-0 truncate text-sm">

@@ -5,6 +5,8 @@ export interface MemoryPerson {
   user_id: string;
   org_id: string;
   display_name: string;
+  /** The account's public avatar address, or absent/null when it has no photo. */
+  avatar_url?: string | null;
   role: "admin" | "member" | "guest";
   active: boolean;
   group_ids: string[];

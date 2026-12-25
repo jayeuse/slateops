@@ -69,6 +69,7 @@ export const group = {
 export const member = {
   user_id: peer,
   display_name: "Peer",
+  avatar_url: null,
   member_role: "manager",
   level: "manage",
   joined_at: timestamp,

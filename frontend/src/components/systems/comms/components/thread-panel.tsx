@@ -119,6 +119,9 @@ export function ThreadPanel({
     (message?.author === "You"
       ? identity.people.find((person) => person.id === identity.viewerId)?.name
       : message?.author) ?? "";
+  const rootPerson = message
+    ? identity.people.find((person) => person.id === message.authorId)
+    : undefined;
   const canManage = identity.capabilities?.manageThreads.allowed ?? false;
   const canResolve =
     canManage ||
@@ -344,6 +347,7 @@ export function ThreadPanel({
                       <Avatar
                         id={message.authorId}
                         name={rootAuthor}
+                        avatarUrl={rootPerson?.avatarUrl}
                         size={32}
                       />
                     </div>

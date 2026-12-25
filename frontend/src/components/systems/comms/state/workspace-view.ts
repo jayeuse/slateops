@@ -1,7 +1,7 @@
 import type { CommsViewClient as CommsClient } from "../contract/client";
 import type * as C from "../contract/types";
-import type { Person } from "../../shared/data/sample-people";
 import type { SampleRecord } from "../../shared/data/sample-data";
+import type { PersonView } from "../domain/view-model";
 import { loadQuotes, messageView } from "./message-view";
 import { BURST, limited } from "./bounded";
 import type { ConversationDetail } from "../adapters/conversation-detail";
@@ -331,10 +331,12 @@ export function commsPerson(
   name: string,
   departments: readonly { name: string }[] = [],
   role = "conversation-member",
-): Person {
+  avatarUrl: string | null = null,
+): PersonView {
   return {
     id,
     name,
+    avatarUrl,
     email: "",
     active: true,
     role,
@@ -367,7 +369,7 @@ export function withDetails<T extends ReturnType<typeof withBootstrap>>(
     channels: { ...workspace.configuration.channels },
     resolved: { ...workspace.configuration.resolved },
   };
-  const people = new Map<string, Person>();
+  const people = new Map<string, PersonView>();
   const checks: Record<string, C.CapabilityCheck> = {};
   const members: Record<string, C.Member[]> = {};
   const effective: Record<string, C.Settings> = {};
@@ -399,6 +401,7 @@ export function withDetails<T extends ReturnType<typeof withBootstrap>>(
             member.user_id === viewerId && detail.check
               ? detail.check.membership_role
               : undefined,
+            member.avatar_url,
           ),
         );
     for (const message of detail.pins) raw.set(message.id, message);

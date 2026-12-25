@@ -14,6 +14,7 @@ const person = z.strictObject({
   user_id: uuid,
   org_id: uuid,
   display_name: z.string(),
+  avatar_url: z.string().nullable().optional(),
   role: z.enum(["admin", "member", "guest"]),
   active: z.boolean(),
   group_ids: ids,

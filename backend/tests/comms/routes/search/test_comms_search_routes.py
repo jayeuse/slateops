@@ -18,6 +18,7 @@ HIT_KEYS = {
     "seq",
     "author_id",
     "author_name",
+    "avatar_url",
     "created_at",
     "excerpt",
     "matches",

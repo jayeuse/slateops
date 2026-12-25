@@ -241,7 +241,7 @@ def list_members(
 ) -> Any:
     require_conversation_access(db, actor, conversation_id, "read")
     service.private(response)
-    return reads.member_page(db, conversation_id, query)
+    return reads.member_page(db, actor, conversation_id, query)
 
 
 @router.put("/conversations/{conversation_id}/members/{user_id}", response_model=MemberResponse)
@@ -261,7 +261,7 @@ def set_member_role(
         revoke_stale(db)
         membership_event(db, row, user_id)
         db.flush()
-        result = reads.member_response(db, row, user_id)
+        result = reads.member_response(db, actor, row, user_id)
         service.private(response)
     return result
 
