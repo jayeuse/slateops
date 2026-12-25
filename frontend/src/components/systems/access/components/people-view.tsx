@@ -1,8 +1,19 @@
 "use client";
 
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Settings2, UserRoundPlus, UsersRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -16,19 +27,38 @@ import {
 } from "@/components/ui/empty";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
-  DataTable,
   DataTableCard,
+  DataTableHeader,
   type DataTableColumn,
 } from "@/components/ui/data-table";
+import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import {
-  DEFAULT_TABLE_PAGE_SIZE,
-  TablePagination,
-} from "@/components/ui/table-pagination";
+  InfiniteListEnd,
+  InfiniteListFooter,
+  InfiniteListUpdates,
+} from "@/components/ui/infinite-list";
+import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
+import {
+  DEFAULT_OVERLAP,
+  FULL_PAGE_SIZE,
+  isAccessLossStatus,
+  type InfinitePage,
+} from "@/lib/infinite-list-state";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  useVerifiedWorkspaceUserId,
+  useWorkspaceInteractionSuspended,
+} from "@/components/systems/shared/runtime/workspace-identity";
+import {
+  readStamp,
+  recordListDenial,
+} from "../../openview/adapters/openview-queries";
+import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 
 import {
+  accessKeys,
   directoryPageOptions,
   statusCountOptions,
   userListOptions,
@@ -45,7 +75,11 @@ import {
   type DirectoryFilters,
   type DirectorySort,
 } from "../helpers/people";
-import type { AccessDirectoryUser } from "../state/api";
+import {
+  listAccessUsers,
+  type AccessDirectoryUser,
+  type AccessUser,
+} from "../state/api";
 import { AccessHeaderActions } from "./access-header-actions";
 import {
   FilterBar,
@@ -110,7 +144,6 @@ function replaceUserParam(userId: string | null) {
   url.searchParams.set("view", "people");
   if (userId) url.searchParams.set("user", userId);
   else url.searchParams.delete("user");
-  // Next syncs useSearchParams only for calls without its own history state.
   window.history.replaceState(
     null,
     "",
@@ -142,9 +175,25 @@ function replaceDirectoryParams(filters: DirectoryFilters) {
   );
 }
 
-// From 1440px the table shows every column; from 1280px it leaves out
-// Departments so names keep their room; from 768px it keeps Person, Role,
-// Status and Last active. The person sheet holds the rest.
+function matchesDirectoryRoleStatus(
+  user: AccessUser,
+  filters: DirectoryFilters,
+): boolean {
+  if (filters.role !== "all" && user.role !== filters.role) return false;
+  if (filters.status === "deleted") return user.is_deleted;
+  if (filters.status === "all") return true;
+  if (user.is_deleted) return false;
+  if (
+    filters.status === "active" ||
+    filters.status === "disabled" ||
+    filters.status === "pending"
+  ) {
+    return user.status === filters.status;
+  }
+  return true;
+}
+
+const mdQuery = "(min-width: 48rem)";
 const fullQuery = "(min-width: 80rem)";
 const wideQuery = "(min-width: 90rem)";
 function subscribeQuery(media: string) {
@@ -154,6 +203,7 @@ function subscribeQuery(media: string) {
     return () => query.removeEventListener("change", notify);
   };
 }
+const subscribeMd = subscribeQuery(mdQuery);
 const subscribeFull = subscribeQuery(fullQuery);
 const subscribeWide = subscribeQuery(wideQuery);
 
@@ -162,6 +212,8 @@ type Column = DataTableColumn<PeopleRow> & {
   /** Shown only from 1440px. */
   wide?: boolean;
 };
+
+const getUserId = (user: AccessDirectoryUser) => user.id;
 
 function OpenPerson({
   row,
@@ -173,43 +225,238 @@ function OpenPerson({
   onOpen: (id: string) => void;
 }) {
   return (
-    <RowOpenButton
-      title={row.name}
-      subtitle={row.user.email}
-      label={`Manage ${row.name}`}
-      inline={inline}
-      leading={
-        <PersonAvatar
-          id={row.user.id}
-          name={row.name}
-          avatarUrl={row.user.avatar_url}
-          size={inline ? 24 : 32}
-        />
+    <span data-person-id={row.user.id} className="contents">
+      <RowOpenButton
+        title={row.name}
+        subtitle={row.user.email}
+        label={`Manage ${row.name}`}
+        inline={inline}
+        leading={
+          <PersonAvatar
+            id={row.user.id}
+            name={row.name}
+            avatarUrl={row.user.avatar_url}
+            size={inline ? 24 : 32}
+          />
+        }
+        onOpen={() => onOpen(row.user.id)}
+      />
+    </span>
+  );
+}
+
+const getRowId = (row: PeopleRow) => row.user.id;
+
+function PeopleDesktopTable({
+  columns,
+  rows,
+  total,
+  totalIsCapped,
+  selectedId,
+  pendingFocusId,
+  scrollElement,
+  scrollToIndexRef,
+  onRenderedIdsChange,
+}: {
+  columns: readonly Column[];
+  rows: readonly PeopleRow[];
+  total: number | null;
+  totalIsCapped: boolean;
+  selectedId: string | null;
+  pendingFocusId: string | null;
+  scrollElement: HTMLElement | null;
+  scrollToIndexRef: RefObject<((index: number) => void) | null>;
+  onRenderedIdsChange: (ids: string[]) => void;
+}) {
+  "use no memo"; // TanStack's mutable virtualizer must be read on every range update.
+  const tableRef = useRef<HTMLTableElement>(null);
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const windowRows = useInfiniteRows({
+    items: rows,
+    getId: getRowId,
+    scrollElement,
+    containerRef: bodyRef,
+    rowSelector: "tr[data-index]",
+    initialEstimate: 40,
+    retainedIds: [selectedId, pendingFocusId],
+    scrollToIndexRef,
+    onRenderedIdsChange,
+  });
+
+  return (
+    <table
+      ref={tableRef}
+      data-slot="table"
+      aria-label="People"
+      aria-rowcount={
+        windowRows.virtualized
+          ? totalIsCapped
+            ? -1
+            : (total ?? rows.length) + 1
+          : undefined
       }
-      onOpen={() => onOpen(row.user.id)}
-    />
+      className="w-full table-fixed caption-bottom text-sm"
+      {...windowRows.focusProps}
+    >
+      <DataTableHeader columns={columns} />
+      <TableBody ref={bodyRef}>
+        {windowRows.virtualItems.map((item, position) => {
+          const gap = windowRows.gapBefore(position);
+          const row = rows[item.index]!;
+          return (
+            <Fragment key={item.key}>
+              {gap > 0 ? (
+                <tr
+                  aria-hidden="true"
+                  role="presentation"
+                  data-spacer="true"
+                  className="border-0"
+                >
+                  <td
+                    colSpan={columns.length}
+                    className="p-0"
+                    style={{ height: gap }}
+                  />
+                </tr>
+              ) : null}
+              <TableRow
+                ref={windowRows.measureElement}
+                data-index={item.index}
+                aria-rowindex={
+                  windowRows.virtualized ? item.index + 2 : undefined
+                }
+                data-state={row.user.id === selectedId ? "selected" : undefined}
+                className={cn(
+                  openRowClassName,
+                  tintRowClassName,
+                  "h-10 scroll-mb-16 xl:scroll-mb-0",
+                )}
+              >
+                {columns.map((column) => (
+                  <TableCell
+                    key={column.id}
+                    className="h-10 overflow-hidden px-3 py-0 align-middle whitespace-nowrap"
+                  >
+                    {column.cell(row)}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </Fragment>
+          );
+        })}
+        {windowRows.trailing > 0 ? (
+          <tr
+            aria-hidden="true"
+            role="presentation"
+            data-spacer="true"
+            className="border-0"
+          >
+            <td
+              colSpan={columns.length}
+              className="p-0"
+              style={{ height: windowRows.trailing }}
+            />
+          </tr>
+        ) : null}
+      </TableBody>
+    </table>
+  );
+}
+
+function PeopleMobileList({
+  rows,
+  selectedId,
+  pendingFocusId,
+  now,
+  scrollElement,
+  scrollToIndexRef,
+  onOpen,
+  onRenderedIdsChange,
+}: {
+  rows: readonly PeopleRow[];
+  selectedId: string | null;
+  pendingFocusId: string | null;
+  now: number;
+  scrollElement: HTMLElement | null;
+  scrollToIndexRef: RefObject<((index: number) => void) | null>;
+  onOpen: (id: string) => void;
+  onRenderedIdsChange: (ids: string[]) => void;
+}) {
+  "use no memo"; // TanStack's mutable virtualizer must be read on every range update.
+  const listRef = useRef<HTMLUListElement>(null);
+  const windowRows = useInfiniteRows({
+    items: rows,
+    getId: getRowId,
+    scrollElement,
+    containerRef: listRef,
+    rowSelector: "li[data-index]",
+    initialEstimate: 56,
+    retainedIds: [selectedId, pendingFocusId],
+    scrollToIndexRef,
+    onRenderedIdsChange,
+  });
+
+  return (
+    <ul
+      ref={listRef}
+      aria-label="People"
+      className={cn(
+        "min-w-0",
+        windowRows.virtualized ? "relative" : "divide-border divide-y",
+      )}
+      style={
+        windowRows.virtualized ? { height: windowRows.totalSize } : undefined
+      }
+      {...windowRows.focusProps}
+    >
+      {windowRows.virtualItems.map((item) => {
+        const row = rows[item.index]!;
+        return (
+          <li
+            key={item.key}
+            ref={windowRows.measureElement}
+            data-index={item.index}
+            data-state={row.user.id === selectedId ? "selected" : undefined}
+            style={
+              windowRows.virtualized
+                ? {
+                    transform: `translateY(${item.start - windowRows.margin}px)`,
+                  }
+                : undefined
+            }
+            className={cn(
+              openRowClassName,
+              tintRowClassName,
+              "flex min-h-14 w-full min-w-0 scroll-mb-16 items-center justify-between gap-3 px-3 py-2 xl:scroll-mb-0",
+              windowRows.virtualized &&
+                "border-border absolute top-0 left-0 border-b",
+            )}
+          >
+            <OpenPerson row={row} inline={false} onOpen={onOpen} />
+            <span className="shrink-0 text-sm">
+              <StatusWord row={row} now={now} />
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
 export function PeopleView() {
   const searchId = useId();
   const searchParams = useSearchParams();
-  // An Overview link, a reload or a shared link opens the directory filtered.
+  const client = useQueryClient();
+  const suspended = useWorkspaceInteractionSuspended();
   const [filters, setFilters] = useState<DirectoryFilters>(() =>
     directoryFiltersFromParams(searchParams),
   );
   const [openFilter, setOpenFilter] = useState<FilterKey | null>(null);
   const filterWide = useFilterBarWideScreen();
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState<number>(DEFAULT_TABLE_PAGE_SIZE);
   const signedInId = useVerifiedWorkspaceUserId();
-  // An unsent invitation in the journal opens again on return, unless the
-  // link opens a person.
   const [inviteOpen, setInviteOpen] = useState(
     () => !searchParams.get("user") && hasKeptInvitation(signedInId),
   );
-  // Unsaved invitation settings open again on return too, unless the link
-  // opens a person or an invitation is waiting first.
   const [settingsOpen, setSettingsOpen] = useState(
     () =>
       !searchParams.get("user") &&
@@ -217,6 +464,11 @@ export function PeopleView() {
       hasKeptInvitationSettings(signedInId),
   );
   const [now] = useState(() => Date.now());
+  const md = useSyncExternalStore(
+    subscribeMd,
+    () => window.matchMedia(mdQuery).matches,
+    () => true,
+  );
   const full = useSyncExternalStore(
     subscribeFull,
     () => window.matchMedia(fullQuery).matches,
@@ -229,8 +481,142 @@ export function PeopleView() {
   );
   const position = useDepartmentOrder();
   const selectedId = searchParams.get("user");
-  const request = directoryRequest(filters, pageSize, pageIndex * pageSize);
-  const users = useQuery(directoryPageOptions(request));
+  const request = useMemo(
+    () => directoryRequest(filters, FULL_PAGE_SIZE, 0),
+    [filters],
+  );
+  const resetKey = useMemo(
+    () => JSON.stringify({ ...request, limit: undefined, offset: undefined }),
+    [request],
+  );
+  const users = useQuery({
+    ...directoryPageOptions(request),
+    enabled: !suspended,
+  });
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLElement | null>(null);
+  const scrollToIndexRef = useRef<((index: number) => void) | null>(null);
+  const deletedNextIdRef = useRef<string | null>(null);
+  const closingIdRef = useRef<string | null>(null);
+  const resetKeyRef = useRef(resetKey);
+  const selectedIdRef = useRef(selectedId);
+  useLayoutEffect(() => {
+    resetKeyRef.current = resetKey;
+    selectedIdRef.current = selectedId;
+  });
+  const [desktopContainer, setDesktopContainer] = useState<HTMLElement | null>(
+    null,
+  );
+  const [frameScrollElement, setFrameScrollElement] =
+    useState<HTMLElement | null>(null);
+  const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
+  const [renderedIds, setRenderedIds] = useState<string[]>([]);
+
+  useLayoutEffect(() => {
+    searchInputRef.current = document.getElementById(searchId);
+    const frame = rootRef.current?.closest<HTMLElement>(".access-ui") ?? null;
+    setFrameScrollElement(frame);
+  }, [searchId]);
+
+  const scrollElement = full ? desktopContainer : frameScrollElement;
+
+  const firstPage = useMemo<InfinitePage<AccessDirectoryUser> | null>(() => {
+    if (!users.data) return null;
+    return {
+      items: users.data.items,
+      hasMore: users.data.pagination.has_more,
+      nextOffset: users.data.pagination.offset + users.data.pagination.count,
+      total: users.data.pagination.total,
+      totalIsCapped: users.data.pagination.total_is_capped,
+    };
+  }, [users.data]);
+  const readAt = readStamp(users);
+
+  const loadNextPage = useCallback(
+    async ({
+      offset,
+      signal,
+    }: {
+      offset: number;
+      cursor: string | null;
+      signal: AbortSignal;
+    }): Promise<InfinitePage<AccessDirectoryUser>> => {
+      const next = await listAccessUsers({ ...request, offset, signal });
+      return {
+        items: next.items,
+        hasMore: next.pagination.has_more,
+        nextOffset: next.pagination.offset + next.pagination.count,
+        total: next.pagination.total,
+        totalIsCapped: next.pagination.total_is_capped,
+      };
+    },
+    [request],
+  );
+
+  const refreshFirstPage = useCallback(async () => {
+    const result = await users.refetch();
+    if (result.isError) throw result.error;
+  }, [users]);
+
+  const handleAccessLost = useCallback(
+    (error: ApiError) => {
+      recordListDenial(client, [accessKeys.users], error);
+    },
+    [client],
+  );
+
+  const handleFocusItem = useCallback((id: string, index: number) => {
+    scrollToIndexRef.current?.(index);
+    setPendingFocusId(id);
+  }, []);
+
+  const list = useInfiniteList({
+    resetKey,
+    firstPage,
+    firstPageError: users.error,
+    readAt,
+    getId: getUserId,
+    loadPage: loadNextPage,
+    overlap: DEFAULT_OVERLAP,
+    loadErrorMessage: "More people could not be loaded.",
+    onRefresh: refreshFirstPage,
+    onAccessLost: handleAccessLost,
+    scrollElement,
+    enabled: !suspended,
+    onFocusItem: handleFocusItem,
+    focusTopRef: searchInputRef,
+  });
+
+  // Subscribe to live `users` and `memberships` updates, plus reconnects.
+  const notifyUpdateRef = useRef(list.notifyUpdate);
+  useLayoutEffect(() => {
+    notifyUpdateRef.current = list.notifyUpdate;
+  });
+  useEffect(() => {
+    let subscribing = true;
+    const unsubscribe = subscribeWorkspaceInvalidations(
+      (event) => {
+        if (
+          event.type === "resync" ||
+          (event.type === "invalidate" &&
+            (event.entity === "users" || event.entity === "memberships"))
+        ) {
+          void notifyUpdateRef.current({
+            ownable: event.type === "invalidate",
+          });
+        }
+      },
+      () => {
+        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
+      },
+    );
+    queueMicrotask(() => {
+      subscribing = false;
+    });
+    return unsubscribe;
+  }, []);
+
   // The status quick filters show totals that do not follow the search.
   const counts = {
     current: useQuery(statusCountOptions(undefined)),
@@ -239,8 +625,6 @@ export function PeopleView() {
     ending: useQuery(statusCountOptions("ending")),
     disabled: useQuery(statusCountOptions("disabled")),
   };
-  // Existing person/invitation editors need the complete sponsor catalog.
-  // The closed directory never loads this collection to mask server paging.
   const catalogRequested = Boolean(selectedId);
   const catalog = useQuery({
     ...userListOptions("include", {
@@ -251,21 +635,30 @@ export function PeopleView() {
     enabled: Boolean(selectedId),
   });
 
+  const catalogDenial =
+    catalogRequested &&
+    catalog.error instanceof ApiError &&
+    isAccessLossStatus(catalog.error.status)
+      ? catalog.error
+      : null;
   useEffect(() => {
-    const pagination = users.data?.pagination;
-    if (!pagination) return;
-    // A confirmed edit can shrink the matching population. Keep a valid page;
-    // move only an out-of-range page, without changing the selected person.
-    // A capped total is a lower bound and moves no page (U8).
-    if (pagination.total_is_capped) return;
-    const lastPage = Math.max(0, Math.ceil(pagination.total / pageSize) - 1);
-    setPageIndex((current) => Math.min(current, lastPage));
-  }, [pageSize, users.data?.pagination]);
+    if (catalogDenial)
+      recordListDenial(client, [accessKeys.users], catalogDenial);
+  }, [catalogDenial, client]);
 
-  const memberships = usePeopleMemberships([
-    ...(users.data?.items ?? []),
-    ...(catalog.data?.items ?? []),
-  ]);
+  const accessLossError = list.accessLost ?? catalogDenial;
+  const denied = Boolean(accessLossError);
+  const deniedStatus = accessLossError?.status ?? null;
+
+  // Request group memberships only for rendered rows and the open person.
+  const renderedSet = useMemo(() => new Set(renderedIds), [renderedIds]);
+  const membershipPeople = useMemo(() => {
+    if (denied) return [];
+    const active = list.items.filter((item) => renderedSet.has(item.id));
+    return [...active, ...(catalog.data?.items ?? [])];
+  }, [catalog.data?.items, denied, list.items, renderedSet]);
+
+  const memberships = usePeopleMemberships(membershipPeople);
   const prepareRows = (items: readonly AccessDirectoryUser[]): PeopleRow[] =>
     directoryRows(items, [], [], now).map((row) => {
       const membership = memberships.get(row.user.id);
@@ -276,12 +669,34 @@ export function PeopleView() {
         membership,
       };
     });
-  const rows = users.data ? prepareRows(users.data.items) : null;
-  const catalogRows = catalog.data ? prepareRows(catalog.data.items) : null;
-  // The include-deleted catalog also preserves offpage Restore: singular
-  // detail GET intentionally returns 404 for deleted users. Loading never removes the URL.
+  const rows = !denied && firstPage !== null ? prepareRows(list.items) : null;
+  const catalogRows =
+    !denied && catalog.data ? prepareRows(catalog.data.items) : null;
   const selected =
     catalogRows?.find((row) => row.user.id === selectedId) ?? null;
+
+  // Recorded activity uses whichever read completed most recently.
+  const page1User = users.data?.items.find((item) => item.id === selectedId);
+  const catalogUser = catalog.data?.items.find(
+    (item) => item.id === selectedId,
+  );
+  const recorded =
+    page1User && catalogUser
+      ? users.dataUpdatedAt >= catalog.dataUpdatedAt
+        ? page1User
+        : catalogUser
+      : (catalogUser ?? page1User);
+
+  // Move focus only after React renders the target row.
+  useEffect(() => {
+    if (!pendingFocusId || !rows || selectedId !== null) return;
+    const button = rootRef.current?.querySelector<HTMLElement>(
+      `[data-person-id="${CSS.escape(pendingFocusId)}"] button`,
+    );
+    if (!button) return;
+    button.focus();
+    setPendingFocusId(null);
+  }, [pendingFocusId, rows, selectedId]);
 
   const sponsorNames = usePeopleSearch({
     selectedIds: selected?.user.sponsor_user_id
@@ -306,26 +721,101 @@ export function PeopleView() {
     ),
   ];
 
-  const denied = [users.error, catalogRequested ? catalog.error : null].some(
-    (error) => error instanceof ApiError && error.status === 403,
-  );
-  const failed = users.isError || (catalogRequested && catalog.isError);
-  const loading = !failed && rows === null;
+  const failed =
+    !denied &&
+    ((users.isError && list.items.length === 0) ||
+      (catalogRequested && catalog.isError));
+  const loading = !denied && !failed && rows === null;
 
   function applyFilters(next: DirectoryFilters) {
     setFilters(next);
-    setPageIndex(0);
     replaceDirectoryParams(next);
   }
   function changeFilters(patch: Partial<DirectoryFilters>) {
     applyFilters({ ...filters, ...patch });
   }
 
-  const page = {
-    items: rows ?? [],
-    total: users.data?.pagination.total ?? 0,
-    offset: users.data?.pagination.offset ?? request.offset ?? 0,
-  };
+  const handleUserChanged = useCallback(
+    (updated: AccessUser) => {
+      const key = resetKeyRef.current;
+      if (matchesDirectoryRoleStatus(updated, filters)) {
+        list.patchItem(
+          updated.id,
+          (current) => ({ ...current, ...updated }),
+          key,
+        );
+      } else {
+        list.removeItem(updated.id, key);
+      }
+    },
+    [filters, list],
+  );
+
+  const handleFactsChanged = useCallback(
+    (userId: string) => {
+      const startedKey = resetKeyRef.current;
+      void client
+        .fetchQuery({
+          ...userListOptions("include", {
+            ids: [userId],
+            limit: 1,
+            offset: 0,
+          }),
+          staleTime: 0,
+        })
+        .then((page) => {
+          const fresh = page.items.find((item) => item.id === userId);
+          if (fresh) {
+            list.patchItem(userId, () => fresh, startedKey);
+          }
+        })
+        .catch((error) => {
+          if (error instanceof ApiError && isAccessLossStatus(error.status)) {
+            recordListDenial(client, [accessKeys.users], error);
+          }
+        });
+    },
+    [client, list],
+  );
+
+  const handleUserDeleted = useCallback(
+    (userId: string) => {
+      const index = list.items.findIndex((item) => item.id === userId);
+      const nextId =
+        index >= 0
+          ? (list.items[index + 1]?.id ?? list.items[index - 1]?.id ?? null)
+          : null;
+      deletedNextIdRef.current = nextId;
+      if (nextId) setPendingFocusId(nextId);
+      list.removeItem(userId, resetKeyRef.current);
+    },
+    [list],
+  );
+
+  const handleClose = useCallback(() => {
+    closingIdRef.current = selectedIdRef.current;
+    replaceUserParam(null);
+  }, []);
+
+  const getCloseFocusTarget = useCallback(
+    (wasDeleted: boolean): HTMLElement | true => {
+      const targetId = wasDeleted
+        ? deletedNextIdRef.current
+        : closingIdRef.current;
+      deletedNextIdRef.current = null;
+      closingIdRef.current = null;
+      if (targetId) {
+        const button = rootRef.current?.querySelector<HTMLElement>(
+          `[data-person-id="${CSS.escape(targetId)}"] button`,
+        );
+        if (button) return button;
+      }
+      return document.getElementById(searchId) ?? true;
+    },
+    [searchId],
+  );
+
+  const visibleRows = rows ?? [];
   const chips = directoryFilterChips(filters, {
     group: catalogGroups(groupFilter.combined).find(
       (group) => group.id === filters.groupId,
@@ -515,9 +1005,19 @@ export function PeopleView() {
     return (
       <Empty className="border">
         <EmptyHeader>
-          <EmptyTitle>Only administrators can see people</EmptyTitle>
+          <EmptyTitle>
+            {deniedStatus === 401
+              ? "Sign in again to see people"
+              : deniedStatus === 404
+                ? "People are not available"
+                : "Only administrators can see people"}
+          </EmptyTitle>
           <EmptyDescription>
-            Ask an administrator if you need to invite or change someone.
+            {deniedStatus === 401
+              ? "Your session ended. Sign in again to continue."
+              : deniedStatus === 404
+                ? "Ask an administrator if you need access to this directory."
+                : "Ask an administrator if you need to invite or change someone."}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -538,13 +1038,33 @@ export function PeopleView() {
       />
     );
 
+  const listEnd = (
+    <InfiniteListEnd
+      hasMore={list.hasMore}
+      loadingMore={list.loadingMore}
+      error={list.error}
+      loadedPages={list.loadedPages}
+      itemCount={visibleRows.length}
+      stalled={list.stalled}
+      hasUpdates={list.hasUpdates}
+      sentinelRef={list.sentinelRef}
+      loadMoreButtonRef={list.loadMoreButtonRef}
+      containerRef={list.endContainerRef}
+      statusRef={list.statusRef}
+      endRef={list.endRef}
+      retryTargetRef={list.retryTargetRef}
+      onLoadMore={() => void list.loadMore()}
+      onRetry={() => void list.retry()}
+      onRefresh={() => void list.refresh()}
+    />
+  );
+
   return (
-    <div className="access-fill flex min-w-0 flex-col gap-3">
+    <div ref={rootRef} className="access-fill flex min-w-0 flex-col gap-3">
       <h2 id="people-directory" className="sr-only">
         People directory
       </h2>
       <AccessHeaderActions>
-        {/* Actions appear with the people: a loading header holds data bars only. */}
         {rows === null ? null : (
           <>
             <Button variant="outline" onClick={() => setSettingsOpen(true)}>
@@ -567,7 +1087,6 @@ export function PeopleView() {
           value: filters.query,
           onChange: (query) => {
             setFilters((current) => ({ ...current, query }));
-            setPageIndex(0);
           },
         }}
         addFilter={addItems.length > 0 ? { items: addItems } : null}
@@ -597,7 +1116,7 @@ export function PeopleView() {
         skeleton={<PeopleTableSkeleton columns={columns} />}
         className="access-fill"
       >
-        {page.items.length === 0 ? (
+        {visibleRows.length === 0 ? (
           <Empty className="min-h-64 border">
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -629,61 +1148,53 @@ export function PeopleView() {
             </EmptyContent>
           </Empty>
         ) : (
-          <DataTableCard className="access-fill">
-            <div className="access-fill access-scroll-table hidden md:block">
-              <DataTable
-                label="People"
-                columns={columns}
-                rows={page.items}
-                rowKey={(row) => row.user.id}
-                rowProps={(row) => ({
-                  "data-state":
-                    row.user.id === selectedId ? "selected" : undefined,
-                  className: cn(openRowClassName, tintRowClassName),
-                })}
-              />
-            </div>
-            <ul
-              aria-label="People"
-              className="divide-border min-w-0 divide-y md:hidden"
-            >
-              {page.items.map((row) => (
-                <li
-                  key={row.user.id}
-                  data-state={
-                    row.user.id === selectedId ? "selected" : undefined
-                  }
-                  className={cn(
-                    openRowClassName,
-                    tintRowClassName,
-                    "flex min-h-14 min-w-0 items-center justify-between gap-3 px-3 py-2",
-                  )}
+          <DataTableCard className="access-fill overflow-clip">
+            {list.hasUpdates ? (
+              <InfiniteListUpdates onRefresh={() => void list.refresh()} />
+            ) : null}
+            {md ? (
+              <div className="access-fill access-scroll-table">
+                <div
+                  ref={setDesktopContainer}
+                  data-slot="table-container"
+                  className="relative w-full overflow-x-auto"
                 >
-                  <OpenPerson
-                    row={row}
-                    inline={false}
-                    onOpen={replaceUserParam}
+                  <PeopleDesktopTable
+                    columns={columns}
+                    rows={visibleRows}
+                    total={list.total}
+                    totalIsCapped={list.totalIsCapped}
+                    selectedId={selectedId}
+                    pendingFocusId={pendingFocusId}
+                    scrollElement={scrollElement}
+                    scrollToIndexRef={scrollToIndexRef}
+                    onRenderedIdsChange={setRenderedIds}
                   />
-                  <span className="shrink-0 text-sm">
-                    <StatusWord row={row} now={now} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <TablePagination
-              ariaLabel="People pages"
-              className="shrink-0 px-3 py-2 lg:py-2"
-              total={page.total}
-              totalIsCapped={users.data?.pagination.total_is_capped}
-              hasMore={users.data?.pagination.has_more}
-              offset={page.offset}
-              rowCount={page.items.length}
-              pageSize={pageSize}
-              onPageIndexChange={setPageIndex}
-              onPageSizeChange={(size) => {
-                setPageSize(size);
-                setPageIndex(0);
-              }}
+                  {listEnd}
+                </div>
+              </div>
+            ) : (
+              <>
+                <PeopleMobileList
+                  rows={visibleRows}
+                  selectedId={selectedId}
+                  pendingFocusId={pendingFocusId}
+                  now={now}
+                  scrollElement={scrollElement}
+                  scrollToIndexRef={scrollToIndexRef}
+                  onOpen={replaceUserParam}
+                  onRenderedIdsChange={setRenderedIds}
+                />
+                {listEnd}
+              </>
+            )}
+            <InfiniteListFooter
+              total={list.total}
+              totalIsCapped={list.totalIsCapped}
+              one="person"
+              many="people"
+              showBackToTop={list.showBackToTop}
+              onBackToTop={list.backToTop}
             />
           </DataTableCard>
         )}
@@ -700,18 +1211,26 @@ export function PeopleView() {
       <PersonPanel
         row={selected}
         membership={selected?.membership}
-        recorded={rows?.find((row) => row.user.id === selectedId)?.user}
+        recorded={recorded}
         people={people}
         listFresh={
           !catalog.isFetching && !catalog.isError && !catalog.isPending
         }
         searchId={searchId}
-        onClose={() => replaceUserParam(null)}
+        onOwnActionStart={list.beginOwnChange}
+        onChanged={handleUserChanged}
+        onFactsChanged={handleFactsChanged}
+        onRestored={() => void list.refresh({ own: true })}
+        onDeleted={handleUserDeleted}
+        getCloseFocusTarget={getCloseFocusTarget}
+        onClose={handleClose}
       />
       <InvitePersonDialog
         open={inviteOpen}
         onOpenChange={setInviteOpen}
         onFound={replaceUserParam}
+        onOwnActionStart={list.beginOwnChange}
+        onInvited={() => void list.refresh({ own: true })}
       />
       <InvitationSettingsDialog
         open={settingsOpen}

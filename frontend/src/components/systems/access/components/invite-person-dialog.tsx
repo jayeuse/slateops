@@ -147,11 +147,15 @@ export function InvitePersonDialog({
   open,
   onOpenChange,
   onFound,
+  onOwnActionStart,
+  onInvited,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Opens the person an invitation made when its answer was lost. */
   onFound: (userId: string) => void;
+  onOwnActionStart?: () => () => void;
+  onInvited?: () => void;
 }) {
   const id = useId();
   const region = useWorkspaceDisplayRegion();
@@ -316,6 +320,7 @@ export function InvitePersonDialog({
     };
     setPending(true);
     setSubmitError("");
+    const endOwnAction = onOwnActionStart?.();
     try {
       const response = await inviteAccessUser(request);
       if (response.invitation_url) {
@@ -326,6 +331,8 @@ export function InvitePersonDialog({
           username: response.user.username,
           url: response.invitation_url,
         });
+        onInvited?.();
+        endOwnAction?.();
         void afterAccessUserChange(client);
         return;
       }
@@ -340,8 +347,11 @@ export function InvitePersonDialog({
       inviteDraftJournal.discard(signedInId);
       reset();
       onOpenChange(false);
+      onInvited?.();
+      endOwnAction?.();
       void afterAccessUserChange(client);
     } catch (error) {
+      endOwnAction?.();
       if (isUnansweredRequest(error)) {
         setSubmitError(await findLostInvitation(request.email), error);
         return;

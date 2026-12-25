@@ -246,11 +246,19 @@ const focusAfter: Record<AccountAction, FocusTarget> = {
 export function PersonAccount({
   person,
   self,
+  onOwnActionStart,
+  onChanged,
+  onFactsChanged,
+  onRestored,
   onDeleted,
   children,
 }: {
   person: AccessUser;
   self: boolean;
+  onOwnActionStart?: () => () => void;
+  onChanged?: (user: AccessUser) => void;
+  onFactsChanged?: (userId: string) => void;
+  onRestored?: () => void;
   /** The person left the directory; the sheet closes. */
   onDeleted: () => void;
   children?: ReactNode;
@@ -311,15 +319,18 @@ export function PersonAccount({
   }
 
   async function undoDelete(name: string) {
+    const endOwnAction = onOwnActionStart?.();
     try {
       await restoreAccessUser(person.id);
       reportDone(`${name} is restored`);
+      onRestored?.();
     } catch (caught) {
       reportError(
         peopleErrorMessage(caught, `${name} could not be restored. Try again.`),
         apiErrorReference(caught),
       );
     } finally {
+      endOwnAction?.();
       void afterAccessUserChange(client);
     }
   }
@@ -338,6 +349,7 @@ export function PersonAccount({
     pendingRef.current = true;
     setPending(true);
     setError("");
+    const endOwnAction = onOwnActionStart?.();
     try {
       const result = await run(selected, person);
       if (
@@ -347,6 +359,9 @@ export function PersonAccount({
         "invitation_url" in result &&
         typeof result.invitation_url === "string"
       ) {
+        if ("user" in result && typeof result.user === "object" && result.user)
+          onChanged?.(result.user as AccessUser);
+        endOwnAction?.();
         await afterAccessUserChange(client);
         if (!mounted.current) return;
         // The dialog stays open on the link; Done puts focus back here.
@@ -359,12 +374,32 @@ export function PersonAccount({
         // notice carries Undo (the Four Moments Rule).
         const name = personName(person);
         reportUndoable(copy.done, () => void undoDelete(name));
+        onDeleted();
+        endOwnAction?.();
         void afterAccessUserChange(client);
         if (!mounted.current) return;
         setAction(null);
-        onDeleted();
         return;
       }
+      if (
+        typeof result === "object" &&
+        result !== null &&
+        "user" in result &&
+        typeof result.user === "object" &&
+        result.user !== null
+      ) {
+        onChanged?.(result.user as AccessUser);
+      } else if (
+        typeof result === "object" &&
+        result !== null &&
+        "id" in result &&
+        "status" in result
+      ) {
+        onChanged?.(result as AccessUser);
+      } else {
+        onFactsChanged?.(person.id);
+      }
+      endOwnAction?.();
       // The sheet shows the new state before the dialog closes, so focus
       // lands on the control that replaced this one.
       await afterAccessUserChange(client);
@@ -373,6 +408,7 @@ export function PersonAccount({
       focusTarget.current = focusAfter[selected];
       setAction(null);
     } catch (caught) {
+      endOwnAction?.();
       if (!mounted.current) return;
       setError(
         peopleErrorMessage(caught, "The change could not be made. Try again."),
@@ -381,6 +417,7 @@ export function PersonAccount({
       // A refused change may mean this person changed elsewhere.
       void afterAccessUserChange(client);
     } finally {
+      endOwnAction?.();
       pendingRef.current = false;
       if (mounted.current) setPending(false);
     }

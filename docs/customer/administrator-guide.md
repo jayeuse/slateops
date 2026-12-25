@@ -124,6 +124,8 @@ When the time ends, the guest cannot sign in. To let the guest sign in again, se
 
 ### 1.6 Change or stop a person's access
 
+**Access** → **People** shows 50 people at first. More people load as you scroll, or when you select **Load more**. **Back to top** takes you to the first person. If another administrator changes the list while you read further down, select **Refresh** next to **New updates available**.
+
 Open **Access** → **People**, then open the person. You can change the person's details, groups and security there ([page-guides.ts:42](../../frontend/src/components/help/page-guides.ts#L42)).
 
 | Action | What it does |

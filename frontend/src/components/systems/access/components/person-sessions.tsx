@@ -14,7 +14,11 @@ import { skeletonWidth } from "@/components/ui/skeleton-parts";
 import { toast } from "@/components/ui/toast";
 import { TablePagination } from "@/components/ui/table-pagination";
 
-import { accessKeys, userSessionsOptions } from "../adapters/access-queries";
+import {
+  accessKeys,
+  invalidateUserRows,
+  userSessionsOptions,
+} from "../adapters/access-queries";
 import {
   formatDateTime,
   peopleErrorMessage,
@@ -39,10 +43,12 @@ function deviceLabel(session: AccessSession): string {
 export function PersonSessions({
   person,
   self,
+  onSessionsChanged,
 }: {
   person: AccessUser;
   /** The signed-in administrator is looking at their own sessions. */
   self: boolean;
+  onSessionsChanged?: (userId: string) => void;
 }) {
   const client = useQueryClient();
   const region = useWorkspaceDisplayRegion();
@@ -83,7 +89,9 @@ export function PersonSessions({
       void client.invalidateQueries({
         queryKey: accessKeys.userSessions(person.id),
       });
+      void invalidateUserRows(client, person.id);
       void client.invalidateQueries({ queryKey: accessKeys.directory() });
+      onSessionsChanged?.(person.id);
     } catch (caught) {
       setError(
         peopleErrorMessage(

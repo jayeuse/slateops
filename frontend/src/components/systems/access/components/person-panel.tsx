@@ -51,6 +51,12 @@ export function PersonPanel({
   people,
   listFresh,
   searchId,
+  onOwnActionStart,
+  onChanged,
+  onFactsChanged,
+  onRestored,
+  onDeleted,
+  getCloseFocusTarget,
   onClose,
 }: {
   row: DirectoryRow<AccessDirectoryUser> | null;
@@ -62,8 +68,14 @@ export function PersonPanel({
   membership?: PersonMemberships;
   people: readonly AccessUser[];
   listFresh: boolean;
-  /** The directory search, where focus goes when the person is deleted. */
+  /** The directory search, where focus goes when no target row exists. */
   searchId: string;
+  onOwnActionStart?: () => () => void;
+  onChanged?: (user: AccessUser) => void;
+  onFactsChanged?: (userId: string) => void;
+  onRestored?: () => void;
+  onDeleted?: (userId: string) => void;
+  getCloseFocusTarget?: (deleted: boolean) => HTMLElement | true;
   onClose: () => void;
 }) {
   const signedInId = useVerifiedWorkspaceUserId();
@@ -105,8 +117,10 @@ export function PersonPanel({
         <SheetContent
           className="access-ui slim-ui flex w-full max-w-none flex-col gap-0 overflow-hidden p-0 sm:w-[min(92vw,42rem)]"
           finalFocus={() => {
-            if (!deleted.current) return true;
+            const wasDeleted = deleted.current;
             deleted.current = false;
+            if (getCloseFocusTarget) return getCloseFocusTarget(wasDeleted);
+            if (!wasDeleted) return true;
             return document.getElementById(searchId) ?? true;
           }}
         >
@@ -200,6 +214,8 @@ export function PersonPanel({
                       person={person}
                       people={people}
                       listFresh={listFresh}
+                      onOwnActionStart={onOwnActionStart}
+                      onChanged={onChanged}
                     />
                     <PersonGroups
                       key={`groups-${person.id}`}
@@ -210,10 +226,15 @@ export function PersonPanel({
                       key={`account-${person.id}`}
                       person={person}
                       self={person.id === signedInId}
+                      onOwnActionStart={onOwnActionStart}
+                      onChanged={onChanged}
+                      onFactsChanged={onFactsChanged}
+                      onRestored={onRestored}
                       onDeleted={() => {
                         // The person's unsaved details go with them.
                         discardUnsavedDrafts(personSheet);
                         deleted.current = true;
+                        onDeleted?.(person.id);
                         setTab("details");
                         onClose();
                       }}
@@ -238,6 +259,7 @@ export function PersonPanel({
                   <PersonSessions
                     person={person}
                     self={person.id === signedInId}
+                    onSessionsChanged={onFactsChanged}
                   />
                 </TabsContent>
                 <TabsContent
@@ -247,6 +269,8 @@ export function PersonPanel({
                   <PersonSecurity
                     key={`${signedInId}-${person.id}`}
                     person={person}
+                    onOwnActionStart={onOwnActionStart}
+                    onSecurityChanged={onFactsChanged}
                   />
                 </TabsContent>
               </Tabs>

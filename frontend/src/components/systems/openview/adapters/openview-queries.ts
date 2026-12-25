@@ -166,6 +166,20 @@ export function recordPageDenial(
       });
 }
 
+/**
+ * Cancels in-flight reads for `queryKeys` and records the refusal so a late
+ * answer or remount cannot restore old rows. Never call this from inside a
+ * `queryFn` that owns one of those keys; use `recordPageDenial` there instead.
+ */
+export function recordListDenial(
+  client: QueryClient,
+  queryKeys: readonly QueryKey[],
+  error: ApiError,
+): void {
+  for (const queryKey of queryKeys) void client.cancelQueries({ queryKey });
+  recordPageDenial(client, queryKeys, error);
+}
+
 export type ModuleWorkspace = {
   moduleId: string;
   fields: OpenViewDataSourceField[];

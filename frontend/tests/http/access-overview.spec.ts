@@ -863,9 +863,9 @@ test("the history windows count the full eligible population and drilldowns filt
     last_sign_in_at: knownAt,
     last_active_at: new Date(now).toISOString(),
   });
-  // Twelve eligible null histories exceed one page; they are not inactivity.
-  for (let index = 0; index < 12; index += 1) {
-    const id = fixtureId(950 + index);
+  // Fifty-two eligible null histories exceed one 50-row page; they are not inactivity.
+  for (let index = 0; index < 52; index += 1) {
+    const id = fixtureId(1500 + index);
     api.users.set(
       id,
       person({
@@ -916,7 +916,7 @@ test("the history windows count the full eligible population and drilldowns filt
     exact: true,
   });
   await expect(
-    legend.getByRole("link", { name: "Never signed in 12", exact: true }),
+    legend.getByRole("link", { name: "Never signed in 52", exact: true }),
   ).toBeVisible();
   await expect(
     legend.getByRole("link", { name: "Older 3", exact: true }),
@@ -930,44 +930,39 @@ test("the history windows count the full eligible population and drilldowns filt
   );
   await expect(block(page, "Who's here")).toContainText(`As of ${asOf}`);
   await legend
-    .getByRole("link", { name: "Never signed in 12", exact: true })
+    .getByRole("link", { name: "Never signed in 52", exact: true })
     .click();
   await expect(page).toHaveURL(/history=no-recorded-sign-in/);
   const people = page.getByRole("table", { name: "People", exact: true });
-  await expect(people.getByRole("row")).toHaveCount(11);
-  await expect(
-    page.getByText("Showing 1–10 of 12", { exact: true }),
-  ).toBeVisible();
+  await expect(people.getByRole("row")).toHaveCount(51);
+  await expect(page.getByText("52 people", { exact: true })).toBeVisible();
   await expect(people).not.toContainText(/Known inactive|excluded/);
   await page
-    .getByRole("navigation", { name: "People pages", exact: true })
-    .getByRole("button", { name: "Go to next page", exact: true })
-    .click();
-  await expect(
-    page.getByText("Showing 11–12 of 12", { exact: true }),
-  ).toBeVisible();
+    .locator('[data-slot="table-container"]')
+    .filter({ visible: true })
+    .evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+  await expect(people.getByRole("row")).toHaveCount(53);
+  await expect(page.getByText("End of list", { exact: true })).toBeVisible();
   await page
     .getByRole("searchbox", { name: "Search people", exact: true })
-    .fill("No history 11");
-  await expect(
-    page.getByText("Showing 1–1 of 1", { exact: true }),
-  ).toBeVisible();
+    .fill("No history 51");
+  await expect(page.getByText("1 person", { exact: true })).toBeVisible();
   await expect
     .poll(() => Object.fromEntries(api.listReads.at(-1) ?? []))
     .toMatchObject({
       history: "no-recorded-sign-in",
-      search: "No history 11",
+      search: "No history 51",
       offset: "0",
-      limit: "10",
+      limit: "50",
     });
 
   await page.goto("/access?view=overview");
   await legend.getByRole("link", { name: "Older 3", exact: true }).click();
   await expect(page).toHaveURL(/history=inactive/);
   await expect(page).toHaveURL(/inactive_days=30/);
-  await expect(
-    page.getByText("Showing 1–3 of 3", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("3 people", { exact: true })).toBeVisible();
   await expect(people).not.toContainText(/No history|excluded|rosa@example/);
   await expect
     .poll(() => Object.fromEntries(api.listReads.at(-1) ?? []))

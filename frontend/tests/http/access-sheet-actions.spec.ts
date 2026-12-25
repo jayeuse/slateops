@@ -105,13 +105,13 @@ test("deleting a person closes the sheet and Undo restores them", async ({
   deletion.release();
 
   await expect(ben).toBeHidden();
+  const people = page.getByRole("table", { name: "People", exact: true });
   await expect(
-    page.getByRole("searchbox", { name: "Search people", exact: true }),
+    people.getByRole("button", { name: "Manage cy", exact: true }),
   ).toBeFocused();
   await expect(
     page.getByText("Ben Cruz deleted", { exact: true }),
   ).toBeVisible();
-  const people = page.getByRole("table", { name: "People", exact: true });
   await expect(
     people.getByRole("button", { name: "Manage Ben Cruz", exact: true }),
   ).toHaveCount(0);

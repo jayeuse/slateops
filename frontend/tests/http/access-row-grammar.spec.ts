@@ -164,13 +164,9 @@ test("from 1280 px People, Groups and Security stay still and only the table scr
   addPeople(api, 30, 700);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/access?view=people");
-  await page
-    .getByRole("combobox", { name: "Rows per page", exact: true })
-    .first()
-    .selectOption("25");
   await expect(
     peopleTable(page).locator('[data-slot="table-body"] tr'),
-  ).toHaveCount(25);
+  ).toHaveCount(35);
   // At least 14 whole rows fit above the table footer at 1440×900.
   const fitting = await page.evaluate(() => {
     const table = document.querySelector('table[aria-label="People"]');
@@ -182,7 +178,7 @@ test("from 1280 px People, Groups and Security stay still and only the table scr
     ).length;
   });
   expect(fitting).toBeGreaterThanOrEqual(14);
-  expect(fitting).toBeLessThan(25);
+  expect(fitting).toBeLessThan(35);
   expect(await overflowingAncestors(page, "People")).toEqual([]);
   await expectNoPageScroll(page);
   await peopleRow(page, "Ben Cruz")
@@ -494,14 +490,11 @@ test("keyboard focus never hides under the sticky table head", async ({
   addPeople(api, 30, 700);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/access?view=people");
-  await page
-    .getByRole("combobox", { name: "Rows per page", exact: true })
-    .selectOption("25");
   const buttons = peopleTable(page).getByRole("button", { name: /^Manage / });
-  await expect(buttons).toHaveCount(25);
+  await expect(buttons).toHaveCount(35);
   await buttons.last().focus();
   const hidden: string[] = [];
-  for (let step = 0; step < 24; step += 1) {
+  for (let step = 0; step < 34; step += 1) {
     await page.keyboard.press("Shift+Tab");
     const state = await page.evaluate(() => {
       const focused = document.activeElement;
@@ -660,11 +653,10 @@ test("the People Sort select has the field edge of the other selects", async ({
   const sortWord = page.getByText("Sort:", { exact: true });
   await expect(sortWord).toBeVisible();
   expect((await sortWord.boundingBox())?.width ?? 0).toBeGreaterThan(8);
-  expect(await skin(sort)).toEqual(
-    await skin(
-      page.getByRole("combobox", { name: "Rows per page", exact: true }),
-    ),
-  );
+  const sortSkin = await skin(sort);
+  expect(sortSkin[1]).not.toBe("0px");
+  expect(sortSkin[3]).not.toBe("0px");
+  expect(sortSkin[4]).not.toBe("rgba(0, 0, 0, 0)");
   // Every select keeps room for its chevron in every look: the chevron
   // starts after the end of the select's text box.
   const crowded = () =>
@@ -702,7 +694,7 @@ test("the People Sort select has the field edge of the other selects", async ({
     expect(
       selects.map((select) => select.name),
       look,
-    ).toEqual(["Sort", "Rows per page"]);
+    ).toEqual(["Sort"]);
     expect(
       selects.filter((select) => select.crowded),
       look,
@@ -723,17 +715,13 @@ test("below 1280 px the page title scrolls away with the content", async ({
     await page.goto("/access?view=people");
     const title = page.getByRole("heading", { level: 1, name: "People" });
     await expect(title).toBeInViewport();
-    await page
-      .getByRole("combobox", { name: "Rows per page", exact: true })
-      .first()
-      .selectOption("25");
     const rows =
       size.width < 768
         ? page
             .getByRole("list", { name: "People", exact: true })
             .getByRole("listitem")
         : peopleTable(page).locator('[data-slot="table-body"] tr');
-    await expect(rows).toHaveCount(25);
+    await expect(rows).toHaveCount(35);
     await rows.last().scrollIntoViewIfNeeded();
     await expect(title).not.toBeInViewport();
     await expectNoPageScroll(page);
