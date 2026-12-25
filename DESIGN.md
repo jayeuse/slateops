@@ -852,6 +852,8 @@ Wrong: `<DropdownMenuItem className="min-h-9" onClick={rename}>Rename</DropdownM
 
 **Row menus.** Right-click, `Shift+F10`, the `Menu` key, and a row's `...` button open one menu from one list. A person sees only the actions they can use; an action that is off says why. Links, fields and selected text keep the browser's own menu. On a computer a row's `...` button shows on hover or focus; on a phone it always shows at 44px, and a long press opens nothing. An action that opens a dialog leaves focus to the dialog; every other way out returns it to the opener.
 
+On Boards, a Kanban card and a Gantt item share one menu: `Open`, `Move to >`, `Assign to >`, `Due date >`, `Labels >`, `Sync to >`, `Copy link`, then `Archive` or `Remove or delete…` after a line. `Move to >` shows only for a card on Kanban. An empty Kanban stage offers `New item in this stage`.
+
 Correct: a sheet row's `...` and right-click both open Insert row above, Insert row below, Copy row, then Delete row after a line; a viewer sees Copy row only.
 
 Wrong: a right-click menu that lists an action the `...` button does not.

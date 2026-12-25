@@ -2,7 +2,8 @@
 
 import {
   createContext,
-  useContext,
+  Fragment,
+  useId,
   type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
@@ -13,28 +14,28 @@ import { Check, FileText, Lock, MoreHorizontal } from "lucide-react";
 import { PersonAvatar } from "@/components/person-avatar";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+} from "@/components/ui/context-menu";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
-import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import type { CardTabs } from "../adapters/board-kanban-api";
 import type { KanbanCard, KanbanLabel } from "../adapters/board-kanban-schemas";
-import { EVENT_EDIT_REFUSAL, eventCardEditable } from "../domain/card-sheet";
+import type {
+  CardMenuDueOption,
+  CardMenuItem,
+  CardMenuSubmenu,
+} from "../domain/card-menu";
 import {
-  CARD_TAB_NAMES,
   cardLabel,
   cardName,
-  cardTabs,
   dueWords,
-  missingCardTabs,
   recordFieldTexts,
+  type CardTab,
 } from "../domain/kanban";
 
 /** The Kanban's way to sync a card from its menu, provided by the board tab. */
@@ -49,7 +50,11 @@ export type KanbanPerson = { name: string; avatarUrl: string | null };
 export const chartVar = (color: string | null) =>
   color ? `var(--${color})` : "var(--ink-muted)";
 
-export function LabelChip({ label }: { label: KanbanLabel }) {
+export function LabelChip({
+  label,
+}: {
+  label: Pick<KanbanLabel, "color" | "name">;
+}) {
   return (
     <span
       className="text-foreground inline-flex h-5 items-center gap-2 rounded-full px-2 text-xs font-medium whitespace-nowrap"
@@ -191,6 +196,292 @@ function LockedFace() {
   );
 }
 
+export type CardMenuHandlers = {
+  onOpen: () => void;
+  onMove: (stageId: string) => void;
+  onAssign: (assigneeId: string | null) => void;
+  onDue: (option: CardMenuDueOption) => void;
+  onToggleLabel: (labelId: string) => void;
+  onSync: (target: CardTab) => void;
+  onCopyLink: () => void;
+  onArchive: () => void;
+};
+
+function OptionText({
+  label,
+  reason,
+  reasonId,
+}: {
+  label: string;
+  reason: string | null;
+  reasonId?: string;
+}) {
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span>{label}</span>
+      {reason ? (
+        <span
+          id={reasonId}
+          className="text-muted-foreground text-xs font-normal"
+        >
+          {reason}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function CardSubmenu({
+  item,
+  handlers,
+  menuCardId,
+  onAssignOpen,
+  reasonId,
+}: {
+  item: CardMenuItem & { submenu: CardMenuSubmenu };
+  handlers: CardMenuHandlers;
+  menuCardId?: string;
+  onAssignOpen?: (open: boolean) => void;
+  reasonId?: string;
+}) {
+  const baseId = useId();
+  const { submenu } = item;
+  const listReason =
+    submenu.kind === "labels"
+      ? (submenu.options.find((option) => option.reason)?.reason ?? null)
+      : null;
+  const listReasonId = listReason ? `${baseId}-list-reason` : undefined;
+  return (
+    <ContextMenuSub
+      onOpenChange={(open) => {
+        if (submenu.kind === "assign") onAssignOpen?.(open);
+      }}
+    >
+      <ContextMenuSubTrigger
+        disabled={item.reason !== null}
+        aria-label={item.reason ? item.label : undefined}
+        aria-describedby={reasonId}
+        className={item.reason ? "data-disabled:opacity-100" : undefined}
+      >
+        {item.label}
+      </ContextMenuSubTrigger>
+      <ContextMenuSubContent
+        data-card-menu={menuCardId}
+        className="slim-ui min-w-44"
+      >
+        <ContextMenuGroup>
+          {submenu.kind === "move"
+            ? submenu.options.map((option, index) => {
+                const reason = option.reason ?? null;
+                const reasonId = reason
+                  ? `${baseId}-${index}-reason`
+                  : undefined;
+                return (
+                  <ContextMenuItem
+                    key={option.id}
+                    role="menuitemradio"
+                    aria-checked={option.current}
+                    aria-label={reason ? option.label : undefined}
+                    aria-describedby={reasonId}
+                    disabled={reason !== null}
+                    className={reason ? "data-disabled:opacity-100" : undefined}
+                    onClick={() => handlers.onMove(option.id)}
+                  >
+                    <Check
+                      aria-hidden="true"
+                      className={cn(!option.current && "invisible")}
+                    />
+                    <OptionText
+                      label={option.label}
+                      reason={reason}
+                      reasonId={reasonId}
+                    />
+                  </ContextMenuItem>
+                );
+              })
+            : null}
+          {submenu.kind === "assign"
+            ? submenu.options.map((option, index) => {
+                const reason = option.reason ?? null;
+                const disabled = reason !== null || option.disabled === true;
+                const reasonId = reason
+                  ? `${baseId}-${index}-reason`
+                  : undefined;
+                return (
+                  <ContextMenuItem
+                    key={option.id ?? index}
+                    aria-label={disabled ? option.label : undefined}
+                    aria-describedby={reasonId}
+                    disabled={disabled}
+                    className={
+                      disabled ? "data-disabled:opacity-100" : undefined
+                    }
+                    onClick={() => {
+                      if (option.action === "open-card") handlers.onOpen();
+                      else handlers.onAssign(option.id);
+                    }}
+                  >
+                    {option.action === "open-card" || option.disabled ? null : (
+                      <Check
+                        aria-hidden="true"
+                        className={cn(!option.current && "invisible")}
+                      />
+                    )}
+                    <OptionText
+                      label={option.label}
+                      reason={reason}
+                      reasonId={reasonId}
+                    />
+                  </ContextMenuItem>
+                );
+              })
+            : null}
+          {submenu.kind === "due"
+            ? submenu.options.map((option, index) => {
+                const reason = option.reason ?? null;
+                const reasonId = reason
+                  ? `${baseId}-${index}-reason`
+                  : undefined;
+                return (
+                  <ContextMenuItem
+                    key={option.id}
+                    aria-label={reason ? option.label : undefined}
+                    aria-describedby={reasonId}
+                    disabled={reason !== null}
+                    className={reason ? "data-disabled:opacity-100" : undefined}
+                    onClick={() => handlers.onDue(option)}
+                  >
+                    <OptionText
+                      label={option.label}
+                      reason={reason}
+                      reasonId={reasonId}
+                    />
+                  </ContextMenuItem>
+                );
+              })
+            : null}
+          {submenu.kind === "labels"
+            ? submenu.options.map((option) => {
+                const reason = option.reason ?? null;
+                return (
+                  <ContextMenuItem
+                    key={option.id}
+                    role="menuitemcheckbox"
+                    aria-checked={option.checked}
+                    aria-label={reason ? option.label : undefined}
+                    aria-describedby={reason ? listReasonId : undefined}
+                    disabled={reason !== null}
+                    className={reason ? "data-disabled:opacity-100" : undefined}
+                    closeOnClick={false}
+                    onClick={() => handlers.onToggleLabel(option.id)}
+                  >
+                    <Check
+                      aria-hidden="true"
+                      className={cn(!option.checked && "invisible")}
+                    />
+                    <LabelChip
+                      label={{ name: option.label, color: option.color }}
+                    />
+                  </ContextMenuItem>
+                );
+              })
+            : null}
+          {submenu.kind === "sync"
+            ? submenu.options.map((option, index) => {
+                const reason = option.reason;
+                const reasonId = reason
+                  ? `${baseId}-${index}-reason`
+                  : undefined;
+                return (
+                  <ContextMenuItem
+                    key={option.id}
+                    aria-label={option.label}
+                    aria-describedby={reasonId}
+                    disabled={reason !== null}
+                    className={reason ? "data-disabled:opacity-100" : undefined}
+                    onClick={() => handlers.onSync(option.id)}
+                  >
+                    <OptionText
+                      label={option.label}
+                      reason={reason}
+                      reasonId={reasonId}
+                    />
+                  </ContextMenuItem>
+                );
+              })
+            : null}
+        </ContextMenuGroup>
+        {submenu.kind === "labels" && listReason ? (
+          <p
+            id={listReasonId}
+            className="text-muted-foreground px-2 py-1 text-xs font-normal"
+          >
+            {listReason}
+          </p>
+        ) : null}
+      </ContextMenuSubContent>
+    </ContextMenuSub>
+  );
+}
+
+/** The items of one card menu, from the shared list (N17 menu 2 and 3). */
+export function CardMenuItems({
+  items,
+  handlers,
+  menuCardId,
+  onAssignOpen,
+}: {
+  items: readonly CardMenuItem[];
+  handlers: CardMenuHandlers;
+  menuCardId?: string;
+  onAssignOpen?: (open: boolean) => void;
+}) {
+  const baseId = useId();
+  const listReason = items.find((item) => item.reason)?.reason ?? null;
+  const listReasonId = listReason ? `${baseId}-list-reason` : undefined;
+  const run = (id: CardMenuItem["id"]) => {
+    if (id === "open") handlers.onOpen();
+    else if (id === "copy-link") handlers.onCopyLink();
+    else if (id === "archive") handlers.onArchive();
+  };
+  return (
+    <>
+      {items.map((item) => (
+        <Fragment key={item.id}>
+          {item.separated ? <ContextMenuSeparator /> : null}
+          {item.submenu ? (
+            <CardSubmenu
+              item={item as CardMenuItem & { submenu: CardMenuSubmenu }}
+              handlers={handlers}
+              menuCardId={menuCardId}
+              onAssignOpen={onAssignOpen}
+              reasonId={item.reason ? listReasonId : undefined}
+            />
+          ) : (
+            <ContextMenuItem
+              disabled={item.reason !== null}
+              aria-label={item.reason ? item.label : undefined}
+              aria-describedby={item.reason ? listReasonId : undefined}
+              className={item.reason ? "data-disabled:opacity-100" : undefined}
+              onClick={() => run(item.id)}
+            >
+              {item.label}
+            </ContextMenuItem>
+          )}
+        </Fragment>
+      ))}
+      {listReason ? (
+        <p
+          id={listReasonId}
+          className="text-muted-foreground px-2 py-1 text-xs font-normal"
+        >
+          {listReason}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export type KanbanCardProps = {
   card: KanbanCard;
   labels: readonly KanbanLabel[];
@@ -206,13 +497,13 @@ export type KanbanCardProps = {
   /** "lifted" by the keyboard; "source" while the pointer drags it. */
   drag: CardDragState;
   describedBy: string;
+  /** This card's menu is open. */
+  menuOpen: boolean;
   onOpen: (card: KanbanCard) => void;
   onKey: (card: KanbanCard, event: KeyboardEvent<HTMLElement>) => void;
   /** Focus left a lifted card: the move is cancelled. */
   onLiftLost: (card: KanbanCard) => void;
-  onMoveTo: (card: KanbanCard, stageId: string) => void;
-  onToggleLabel: (card: KanbanCard, labelId: string) => void;
-  onArchive: (card: KanbanCard) => void;
+  onMenu: (card: KanbanCard, opener: HTMLElement) => void;
 };
 
 /**
@@ -256,7 +547,28 @@ export function KanbanCardNote(props: KanbanCardProps) {
   const onKeyUp = (event: KeyboardEvent<HTMLElement>) => {
     if (canWrite && event.key === " ") event.preventDefault();
   };
-  const menu = canWrite ? <CardMenu {...props} name={name} /> : null;
+  // Readers see the button on an unlocked card; a locked card's writer
+  // still has Move to and Archive.
+  const showMenu = !locked || canWrite;
+  const menuButton = showMenu ? (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={`Card actions for ${name}`}
+      aria-haspopup="menu"
+      aria-expanded={props.menuOpen}
+      data-card-menu-opener={card.id}
+      data-menu-open={props.menuOpen ? "" : undefined}
+      // Hidden at rest only where a pointer can hover (wide screens);
+      // tablets and phones always show it at 44px.
+      className="absolute top-1 right-1 pointer-coarse:opacity-100 xl:[@media(hover:hover)]:[[data-card-note]:not(:hover)_&:not(:focus-visible):not([data-menu-open])]:opacity-0"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => props.onMenu(card, event.currentTarget)}
+    >
+      <MoreHorizontal aria-hidden="true" />
+    </Button>
+  ) : null;
   return (
     <div
       ref={setNodeRef}
@@ -276,7 +588,7 @@ export function KanbanCardNote(props: KanbanCardProps) {
           aria-describedby={canWrite ? props.describedBy : undefined}
           className={cn(
             frame,
-            "cursor-default border-dashed bg-[color-mix(in_oklab,var(--surface-sunken)_60%,var(--card))] pr-9 outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)]",
+            "cursor-default border-dashed bg-[color-mix(in_oklab,var(--surface-sunken)_60%,var(--card))] pr-12 outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] xl:pr-9",
             canDrag && "cursor-grab",
           )}
           onKeyDown={onKeyDown}
@@ -284,7 +596,7 @@ export function KanbanCardNote(props: KanbanCardProps) {
           {...listeners}
         >
           <LockedFace />
-          {menu}
+          {menuButton}
         </div>
       ) : (
         <>
@@ -304,7 +616,7 @@ export function KanbanCardNote(props: KanbanCardProps) {
             className={cn(
               frame,
               "w-full outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)]",
-              canWrite && "pr-9",
+              showMenu && "pr-12 xl:pr-9",
               canDrag ? "cursor-grab" : "cursor-pointer",
             )}
             onClick={() => props.onOpen(card)}
@@ -319,169 +631,10 @@ export function KanbanCardNote(props: KanbanCardProps) {
               today={props.today}
             />
           </button>
-          {menu}
+          {menuButton}
         </>
       )}
     </div>
-  );
-}
-
-/** Move to stage, sync, labels, and Archive or Remove (writers). */
-function CardMenu({
-  card,
-  name,
-  labels,
-  stages,
-  canManage,
-  pending,
-  onMoveTo,
-  onToggleLabel,
-  onArchive,
-}: KanbanCardProps & { name: string }) {
-  const locked = card.record?.locked === true;
-  const viewerId = useVerifiedWorkspaceUserId();
-  const onSync = useContext(KanbanCardSyncContext);
-  const eventCard = card.kind === "event";
-  const eventEditable = eventCardEditable(card, viewerId, canManage);
-  const missing = missingCardTabs(card);
-  const hideSingleTabArchive =
-    eventCard && !eventEditable && cardTabs(card).length <= 1;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Card actions for ${name}`}
-            disabled={pending}
-            // Hidden at rest only where a pointer can hover (wide screens);
-            // tablets and phones always show it at 44px.
-            className="absolute top-1 right-1 xl:[@media(hover:hover)]:[[data-card-note]:not(:hover)_&:not(:focus-visible):not([data-popup-open])]:opacity-0"
-            onPointerDown={(event) => event.stopPropagation()}
-          />
-        }
-      >
-        <MoreHorizontal aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="slim-ui min-w-48"
-        data-card-menu={card.id}
-      >
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-muted-foreground px-2 py-2 text-xs font-medium">
-            Move to stage
-          </DropdownMenuLabel>
-          {stages.map((stage) => (
-            <DropdownMenuItem
-              key={stage.id}
-              role="menuitemradio"
-              aria-checked={stage.id === card.stageId}
-              onClick={() => {
-                if (stage.id !== card.stageId) onMoveTo(card, stage.id);
-              }}
-            >
-              <Check
-                aria-hidden="true"
-                className={cn(stage.id !== card.stageId && "invisible")}
-              />
-              {stage.name}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-        {onSync && missing.length > 0 ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-muted-foreground px-2 py-2 text-xs font-medium">
-                Sync
-              </DropdownMenuLabel>
-              {missing.map((target) => {
-                const undated =
-                  target === "calendar" && !card.startOn && !card.dueOn;
-                const eventCalendarBlocked =
-                  target === "calendar" && eventCard && !eventEditable;
-                return (
-                  <DropdownMenuItem
-                    key={target}
-                    disabled={locked || undated || eventCalendarBlocked}
-                    onClick={() =>
-                      onSync(
-                        card,
-                        target === "kanban"
-                          ? { inKanban: true }
-                          : target === "gantt"
-                            ? { inGantt: true }
-                            : { inCalendar: true },
-                      )
-                    }
-                  >
-                    Sync to {CARD_TAB_NAMES[target]}
-                  </DropdownMenuItem>
-                );
-              })}
-              {!locked &&
-              missing.includes("calendar") &&
-              !card.startOn &&
-              !card.dueOn ? (
-                <p className="text-muted-foreground max-w-60 px-2 py-1 text-xs">
-                  Add a start or due date before syncing to Calendar.
-                </p>
-              ) : null}
-              {!locked &&
-              missing.includes("calendar") &&
-              eventCard &&
-              !eventEditable ? (
-                <p className="text-muted-foreground max-w-60 px-2 py-1 text-xs">
-                  {EVENT_EDIT_REFUSAL}
-                </p>
-              ) : null}
-            </DropdownMenuGroup>
-          </>
-        ) : null}
-        {!locked && labels.length > 0 ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-muted-foreground px-2 py-2 text-xs font-medium">
-                Labels
-              </DropdownMenuLabel>
-              {labels.map((label) => (
-                <DropdownMenuItem
-                  key={label.id}
-                  role="menuitemcheckbox"
-                  aria-checked={card.labelIds.includes(label.id)}
-                  closeOnClick={false}
-                  onClick={() => onToggleLabel(card, label.id)}
-                >
-                  <Check
-                    aria-hidden="true"
-                    className={cn(
-                      !card.labelIds.includes(label.id) && "invisible",
-                    )}
-                  />
-                  <LabelChip label={label} />
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-          </>
-        ) : null}
-        {hideSingleTabArchive ? null : (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onArchive(card)}>
-              {cardTabs(card).length > 1
-                ? "Remove or delete…"
-                : card.kind === "event"
-                  ? "Archive event"
-                  : "Archive card"}
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { ApiError } from "../../../src/lib/api";
+import { kanbanErrorMessage } from "../../../src/components/systems/boards/adapters/board-kanban-api";
 import type {
   KanbanCard,
   KanbanLabel,
@@ -19,6 +21,12 @@ import {
   stagePage,
   swimlanes,
 } from "../../../src/components/systems/boards/domain/kanban";
+import {
+  cardMenu,
+  dueDateChoices,
+  emptyStageMenu,
+  shortMenuTitle,
+} from "../../../src/components/systems/boards/domain/card-menu";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const todo = "00000000-0000-4000-8000-0000000000a1";
@@ -510,4 +518,333 @@ test("a record card's dates come from the record's first date and datetime field
     due: "valid",
   });
   expect(defaultCardDates([])).toEqual({ start: null, due: null });
+});
+
+const menuStages = [
+  { id: todo, name: "To do" },
+  { id: doing, name: "Doing" },
+];
+const menuAssignees = [
+  { id: ana, name: "Ana Santos" },
+  { id: ben, name: "Ben Reyes" },
+];
+const menuToday = "2026-09-25";
+
+function menuFor(
+  cardValue: KanbanCard,
+  overrides: Partial<Parameters<typeof cardMenu>[0]> = {},
+) {
+  return cardMenu({
+    card: cardValue,
+    canWrite: true,
+    canManage: false,
+    viewerId: ben,
+    stages: menuStages,
+    labels,
+    assignees: menuAssignees,
+    today: menuToday,
+    ...overrides,
+  });
+}
+
+test("a card menu lists its read and write items in order, with one submenu for each choice", () => {
+  const subject = card("menu", {
+    labelIds: [expo],
+    dueOn: "2026-10-02",
+    assigneeId: ana,
+    inGantt: false,
+  });
+  const menu = menuFor(subject);
+  expect(menu.map((item) => [item.id, item.label, item.separated])).toEqual([
+    ["open", "Open", false],
+    ["move", "Move to", false],
+    ["assign", "Assign to", false],
+    ["due", "Due date", false],
+    ["labels", "Labels", false],
+    ["sync", "Sync to", false],
+    ["copy-link", "Copy link", false],
+    ["archive", "Archive card", true],
+  ]);
+  expect(menu.find((item) => item.id === "move")?.submenu).toEqual({
+    kind: "move",
+    options: [
+      { id: todo, label: "To do", current: true },
+      { id: doing, label: "Doing", current: false },
+    ],
+  });
+  expect(menu.find((item) => item.id === "assign")?.submenu).toEqual({
+    kind: "assign",
+    options: [
+      { id: null, label: "No one", current: false },
+      { id: ana, label: "Ana Santos", current: true },
+      { id: ben, label: "Ben Reyes", current: false },
+    ],
+  });
+  expect(menu.find((item) => item.id === "due")?.submenu).toEqual({
+    kind: "due",
+    options: [
+      { id: "today", label: "Today", date: "2026-09-25" },
+      { id: "tomorrow", label: "Tomorrow", date: "2026-09-26" },
+      { id: "next-week", label: "Next week", date: "2026-10-02" },
+      { id: "pick", label: "Pick a date", date: null },
+      { id: "clear", label: "Clear", date: null },
+    ],
+  });
+  expect(menu.find((item) => item.id === "labels")?.submenu).toEqual({
+    kind: "labels",
+    options: [
+      { id: expo, label: "Expo", color: "chart-4", checked: true },
+      { id: pricing, label: "Pricing", color: "chart-2", checked: false },
+    ],
+  });
+  expect(menu.find((item) => item.id === "sync")?.submenu).toEqual({
+    kind: "sync",
+    options: [
+      { id: "gantt", label: "Gantt", reason: null },
+      { id: "calendar", label: "Calendar", reason: null },
+    ],
+  });
+});
+
+test("due date choices count from the workspace day, with Next week seven days on", () => {
+  expect(dueDateChoices(menuToday)).toEqual([
+    { id: "today", label: "Today", date: "2026-09-25" },
+    { id: "tomorrow", label: "Tomorrow", date: "2026-09-26" },
+    { id: "next-week", label: "Next week", date: "2026-10-02" },
+    { id: "pick", label: "Pick a date", date: null },
+    { id: "clear", label: "Clear", date: null },
+  ]);
+});
+
+test("a reader sees only Open and Copy link, and writers and managers see the write actions", () => {
+  const ids = (overrides: Partial<Parameters<typeof cardMenu>[0]>) =>
+    menuFor(card("permission", { inGantt: false }), overrides).map(
+      (item) => item.id,
+    );
+  expect(ids({ canWrite: false })).toEqual(["open", "copy-link"]);
+  expect(ids({ canWrite: true })).toEqual([
+    "open",
+    "move",
+    "assign",
+    "due",
+    "labels",
+    "sync",
+    "copy-link",
+    "archive",
+  ]);
+  expect(ids({ canWrite: true, canManage: true })).toEqual([
+    "open",
+    "move",
+    "assign",
+    "due",
+    "labels",
+    "sync",
+    "copy-link",
+    "archive",
+  ]);
+});
+
+test("a locked card hides read and personal actions from a writer and offers nothing to a reader", () => {
+  const lockedCard = card("locked-menu", {
+    kind: "record",
+    title: null,
+    record: { locked: true },
+    inGantt: false,
+  });
+  expect(
+    menuFor(lockedCard).map((item) => [item.id, item.label, item.separated]),
+  ).toEqual([
+    ["move", "Move to", false],
+    ["archive", "Archive card", true],
+  ]);
+  expect(menuFor(lockedCard, { canWrite: false })).toEqual([]);
+  const sharedLocked = card("locked-shared", {
+    kind: "record",
+    title: null,
+    record: { locked: true },
+  });
+  expect(menuFor(sharedLocked).map((item) => item.label)).toEqual([
+    "Move to",
+    "Remove or delete…",
+  ]);
+});
+
+test("a Gantt-only card leaves out Move to", () => {
+  const subject = card("gantt-only", {
+    inKanban: false,
+    inGantt: true,
+    startOn: "2026-09-14",
+    dueOn: "2026-09-18",
+  });
+  expect(menuFor(subject).map((item) => item.id)).toEqual([
+    "open",
+    "assign",
+    "due",
+    "labels",
+    "sync",
+    "copy-link",
+    "archive",
+  ]);
+});
+
+test("a non-author writer's event menu leaves out Due date and Archive event and explains Calendar sync", () => {
+  const eventCard = card("event-menu", {
+    kind: "event",
+    title: "Planning session",
+    inGantt: false,
+    dueOn: "2026-09-20",
+    event: {
+      eventId: "00000000-0000-4000-8000-0000000000e1",
+      authorId: ana,
+      allDay: true,
+      startAt: null,
+      endAt: null,
+      timezoneName: "UTC",
+      location: "",
+      revision: 1,
+      boardRevision: 1,
+    },
+  });
+  const menu = menuFor(eventCard, { viewerId: ben });
+  expect(menu.map((item) => item.id)).toEqual([
+    "open",
+    "move",
+    "assign",
+    "labels",
+    "sync",
+    "copy-link",
+  ]);
+  expect(menu.find((item) => item.id === "sync")?.submenu).toEqual({
+    kind: "sync",
+    options: [
+      { id: "gantt", label: "Gantt", reason: null },
+      {
+        id: "calendar",
+        label: "Calendar",
+        reason:
+          "Only the event author or a board manager can edit event details and dates.",
+      },
+    ],
+  });
+  const managed = menuFor(eventCard, { viewerId: ben, canManage: true });
+  expect(managed.map((item) => item.id)).toEqual([
+    "open",
+    "move",
+    "assign",
+    "due",
+    "labels",
+    "sync",
+    "copy-link",
+    "archive",
+  ]);
+  expect(managed.find((item) => item.id === "archive")?.label).toBe(
+    "Archive event",
+  );
+});
+
+test("an event's Due date submenu leaves out Clear", () => {
+  const eventCard = card("event-due", {
+    kind: "event",
+    title: "Planning session",
+    inGantt: false,
+    event: {
+      eventId: "00000000-0000-4000-8000-0000000000e1",
+      authorId: ana,
+      allDay: true,
+      startAt: null,
+      endAt: null,
+      timezoneName: "UTC",
+      location: "",
+      revision: 1,
+      boardRevision: 1,
+    },
+  });
+  const due = menuFor(eventCard, { viewerId: ana }).find(
+    (item) => item.id === "due",
+  )?.submenu;
+  expect(due?.kind).toBe("due");
+  if (due?.kind === "due")
+    expect(due.options.map((option) => option.id)).toEqual([
+      "today",
+      "tomorrow",
+      "next-week",
+      "pick",
+    ]);
+});
+
+test("while moved dates wait to be saved, write items are off with a short reason", () => {
+  const menu = menuFor(
+    card("staged-dates", {
+      inGantt: true,
+      startOn: "2026-09-14",
+      dueOn: "2026-09-18",
+    }),
+    { stagedDates: true },
+  );
+  const reason = "Save or discard the moved dates first.";
+  for (const id of [
+    "move",
+    "assign",
+    "due",
+    "labels",
+    "sync",
+    "archive",
+  ] as const) {
+    const item = menu.find((entry) => entry.id === id);
+    expect(item?.reason).toBe(reason);
+    if (item?.submenu)
+      for (const option of item.submenu.options)
+        expect(option.reason).toBe(reason);
+  }
+  expect(menu.find((entry) => entry.id === "open")?.reason).toBeNull();
+  expect(menu.find((entry) => entry.id === "copy-link")?.reason).toBeNull();
+});
+
+test("the event_invalid refusal has its own plain words", () => {
+  expect(
+    kanbanErrorMessage(
+      new ApiError(409, "x", { code: "event_invalid" }, "event_invalid"),
+    ),
+  ).toBe("The due date must not be before the event starts.");
+});
+
+test("an empty Kanban stage offers New item in this stage to a writer only", () => {
+  expect(emptyStageMenu(true)).toEqual([
+    { id: "new-item", label: "New item in this stage" },
+  ]);
+  expect(emptyStageMenu(false)).toEqual([]);
+});
+
+test("while a card is saving, its write actions and choices are off with a short reason", () => {
+  const menu = menuFor(card("saving", { inGantt: false }), {
+    pending: true,
+  });
+  const reason = "Wait for the card to finish saving.";
+  for (const id of [
+    "move",
+    "assign",
+    "due",
+    "labels",
+    "sync",
+    "archive",
+  ] as const) {
+    const item = menu.find((entry) => entry.id === id);
+    expect(item?.reason).toBe(reason);
+    if (item?.submenu)
+      for (const option of item.submenu.options)
+        expect(option.reason).toBe(reason);
+  }
+  expect(menu.find((entry) => entry.id === "open")?.reason).toBeNull();
+  expect(menu.find((entry) => entry.id === "copy-link")?.reason).toBeNull();
+});
+
+test("a long title in a menu label ends with an ellipsis, while a short one stays whole", () => {
+  const long =
+    "Book the expo booth crew, order the badges and confirm the loading bay";
+  expect(shortMenuTitle(long)).toHaveLength(40);
+  expect(shortMenuTitle(long).endsWith("…")).toBe(true);
+  expect(shortMenuTitle(long).startsWith("Book the expo booth crew")).toBe(
+    true,
+  );
+  expect(shortMenuTitle("Book booth")).toBe("Book booth");
 });

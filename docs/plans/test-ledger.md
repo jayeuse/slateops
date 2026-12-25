@@ -2361,3 +2361,4 @@ The D13 fresh root removes the former 20-revision upgrade lineage, not current s
 | frontend/tests/http/openview-views-api.spec.ts | 11 | frontend/tests/http/openview-views-api.spec.ts | D2: the same filter steps use the new controls and field words (At least, Contains, More options, Match); "and" is no longer drawn, only "or" (N16) |
 | frontend/tests/http/theme-parity.spec.ts | 2 | frontend/tests/http/theme-parity.spec.ts | D2: the Kanban board has no look frame any more; the test now checks that there is none (N22) |
 | frontend/tests/http/access-row-grammar.spec.ts | 2 | frontend/tests/http/access-row-grammar.spec.ts | D2: the Stockroom table-head band is gone; the head keeps the card fill in every look (N22) |
+| frontend/tests/http/boards-kanban.spec.ts | 1 | frontend/tests/http/boards-kanban.spec.ts | D2: a reader now has a card menu with Open and Copy link only; the test checks these two items (N17) |

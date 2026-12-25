@@ -1,4 +1,10 @@
-import { expect, test, type Page, modalStatus } from "./helpers/test";
+import {
+  expect,
+  settleReact,
+  test,
+  type Page,
+  modalStatus,
+} from "./helpers/test";
 import {
   installOpenViewEventSource,
   sendOpenViewEvent,
@@ -16,6 +22,7 @@ import {
   wireCard,
   type WireCard,
 } from "./helpers/board-kanban-api";
+import { openedSheet } from "./helpers/settled";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -64,6 +71,48 @@ function boardCards() {
     due_on: "2026-09-12",
   };
   return { booth, price, quote, callback, plan, locked };
+}
+
+/** Holds matching writes until released, as a real server takes time. */
+async function holdWrites(page: Page, method: string, path: RegExp) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/boards/**", async (route) => {
+    const request = route.request();
+    if (
+      request.method() === method &&
+      path.test(new URL(request.url()).pathname)
+    )
+      await held;
+    await route.fallback();
+  });
+  return release;
+}
+
+/** The same hold, and resolves `started` once the held request arrives. */
+async function holdWritesStarted(page: Page, method: string, path: RegExp) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let began = () => {};
+  const started = new Promise<void>((resolve) => {
+    began = resolve;
+  });
+  await page.route("**/api/boards/**", async (route) => {
+    const request = route.request();
+    if (
+      request.method() === method &&
+      path.test(new URL(request.url()).pathname)
+    ) {
+      began();
+      await held;
+    }
+    await route.fallback();
+  });
+  return { release, started };
 }
 
 /** A pointer drag along the axis: down, past the 4px start, then up. */
@@ -1257,5 +1306,579 @@ test("the Gantt dialog requires a date when Calendar sync is checked", async ({
       in_calendar: true,
       start_on: "2026-09-14",
     },
+  });
+});
+
+test("a Gantt-only card's menu leaves out Move to, and Pick a date opens its dates", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const item = wireCard("Gantt only item", null, null, {
+    in_kanban: false,
+    in_gantt: true,
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [item] });
+  await page.goto(ganttHref("zoom=month"));
+  const actions = gantt(page).getByRole("button", {
+    name: "Card actions for Gantt only item",
+  });
+  await actions.click();
+  const menu = page.getByRole("menu", {
+    name: "Card actions for Gantt only item",
+  });
+  await expect(menu).toBeVisible();
+  for (const name of [
+    "Open",
+    "Assign to",
+    "Due date",
+    "Labels",
+    "Sync to",
+    "Copy link",
+    "Archive card",
+  ])
+    await expect(
+      menu.getByRole("menuitem", { name, exact: true }),
+    ).toBeVisible();
+  await expect(
+    menu.getByRole("menuitem", { name: "Move to", exact: true }),
+  ).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "Due date", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Tomorrow", exact: true }).click();
+  await expect
+    .poll(() => api.writes.filter((write) => write.method === "PATCH"))
+    .toEqual([
+      {
+        method: "PATCH",
+        path: `/cards/${item.id}`,
+        body: { revision: 1, due_on: "2026-09-26" },
+      },
+    ]);
+  await expect(actions).toBeFocused();
+
+  await actions.click();
+  await menu.getByRole("menuitem", { name: "Due date", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "Pick a date", exact: true })
+    .click();
+  const sheet = await openedSheet(
+    page.getByRole("dialog", { name: "Gantt only item", exact: true }),
+  );
+  await expect(sheet.getByLabel("Start", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+
+  const itemBar = bar(page, /^Gantt only item, Sep 14 to Sep 26$/);
+  await itemBar.click({ button: "right" });
+  await expect(menu).toBeVisible();
+  await expect(
+    menu.getByRole("menuitem", { name: "Move to", exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(itemBar).toBeFocused();
+
+  await itemBar.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(itemBar).toBeFocused();
+});
+
+test("a Gantt reader sees Open and Copy link only on an item's menu", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const item = wireCard("Reader gantt item", null, null, {
+    in_kanban: false,
+    in_gantt: true,
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  await installKanbanApi(page, { level: "read", cards: [item] });
+  await page.goto(ganttHref("zoom=month"));
+  await page
+    .getByRole("button", { name: "Card actions for Reader gantt item" })
+    .click();
+  await expect(
+    page
+      .getByRole("menu", { name: "Card actions for Reader gantt item" })
+      .getByRole("menuitem"),
+  ).toHaveText(["Open", "Copy link"]);
+});
+
+test("a Gantt-only item archives from its menu and Undo restores it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const item = wireCard("Archive gantt item", null, null, {
+    in_kanban: false,
+    in_gantt: true,
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [item] });
+  await page.goto(ganttHref("zoom=month"));
+  await page
+    .getByRole("button", { name: "Card actions for Archive gantt item" })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Archive card", exact: true })
+    .click();
+  await expect(page.getByText("Archive gantt item archived")).toBeVisible();
+  expect(api.writes.at(-1)).toEqual({
+    method: "POST",
+    path: `/cards/${item.id}/archive`,
+    body: { revision: 1 },
+  });
+  await expect(gantt(page).getByText("No items yet")).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => api.cards[0]?.archived_at).toBeNull();
+  expect(api.writes.at(-1)?.path).toBe(`/cards/${item.id}/restore`);
+});
+
+test("a shared Gantt item moves stage from its menu with Undo", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Shared gantt item", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  await page
+    .getByRole("button", { name: "Card actions for Shared gantt item" })
+    .click();
+  await page.getByRole("menuitem", { name: "Move to", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Doing", exact: true }).click();
+  await expect(page.getByText("Moved to Doing")).toBeVisible();
+  expect(api.writes.at(-1)).toEqual({
+    method: "PATCH",
+    path: `/cards/${card.id}`,
+    body: { revision: 1, stage_id: stageIds.doing },
+  });
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect
+    .poll(() => api.writes.at(-1))
+    .toEqual({
+      method: "PATCH",
+      path: `/cards/${card.id}`,
+      body: { revision: 2, stage_id: stageIds.todo, position: 0 },
+    });
+});
+
+test("the Gantt Assign to submenu loads readers only when opened, and a touch contextmenu opens nothing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Lazy gantt card", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  await page
+    .getByRole("button", { name: "Card actions for Lazy gantt card" })
+    .click();
+  const menu = page.getByRole("menu", {
+    name: "Card actions for Lazy gantt card",
+  });
+  await expect(menu).toBeVisible();
+  expect(api.peopleRequests).toEqual([]);
+  await menu.getByRole("menuitem", { name: "Assign to", exact: true }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Ana Santos", exact: true }),
+  ).toBeVisible();
+  expect(api.peopleRequests.length).toBe(1);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await page.evaluate((cardId) => {
+    const control = document.querySelector<HTMLElement>(
+      `[data-kanban-focus="${cardId}"]`,
+    );
+    control?.dispatchEvent(
+      new PointerEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        pointerType: "touch",
+      }),
+    );
+  }, card.id);
+  await expect(menu).toHaveCount(0);
+});
+
+test("a live removal closes an open Gantt item menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installOpenViewEventSource(page);
+  const card = wireCard("Removed gantt card", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  await sendOpenViewEvent(page, "resync");
+  await page
+    .getByRole("button", { name: "Card actions for Removed gantt card" })
+    .click();
+  const menu = page.getByRole("menu", {
+    name: "Card actions for Removed gantt card",
+  });
+  await expect(menu).toBeVisible();
+  const stored = api.cards.find((item) => item.id === card.id);
+  if (!stored) throw new Error("No removed gantt card");
+  stored.archived_at = "2026-09-20T00:00:00Z";
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "board_cards",
+    board_id: boardId,
+  });
+  await expect(menu).toHaveCount(0);
+});
+
+test("while a Gantt card change is saving, its menu turns write actions off with a reason", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Saving gantt card", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  const release = await holdWrites(page, "PATCH", /\/cards\/[^/]+$/);
+  await page
+    .getByRole("button", { name: "Card actions for Saving gantt card" })
+    .click();
+  await page.getByRole("menuitem", { name: "Move to", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Doing", exact: true }).click();
+  const menu = page.getByRole("menu", {
+    name: "Card actions for Saving gantt card",
+  });
+  await expect(menu).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Card actions for Saving gantt card" })
+    .click();
+  await expect(menu).toBeVisible();
+  const move = menu.getByRole("menuitem", { name: "Move to", exact: true });
+  await expect(move).toHaveAttribute("aria-disabled", "true");
+  await expect(move).toHaveAccessibleDescription(
+    "Wait for the card to finish saving.",
+  );
+  await expect(
+    menu.getByText("Wait for the card to finish saving.").first(),
+  ).toBeVisible();
+  await expect(
+    menu.getByRole("menuitem", { name: "Open", exact: true }),
+  ).not.toHaveAttribute("aria-disabled", "true");
+  release();
+  await expect
+    .poll(() => api.writes.some((write) => write.method === "PATCH"))
+    .toBe(true);
+  await expect(
+    menu.getByRole("menuitem", { name: "Move to", exact: true }),
+  ).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("at 390 the Gantt item's ... button is 44px, always shows, and the page does not scroll sideways", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installKanbanApi(page, {
+    level: "write",
+    cards: [
+      wireCard("Book the expo booth crew", stageIds.todo, 1024, {
+        start_on: "2026-09-14",
+        due_on: "2026-09-18",
+      }),
+    ],
+  });
+  await page.goto(ganttHref());
+  const actions = gantt(page).getByRole("button", {
+    name: "Card actions for Book the expo booth crew",
+  });
+  await expect(actions).toBeVisible();
+  await expect(actions).toHaveCSS("opacity", "1");
+  const box = await actions.boundingBox();
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect((await documentScrolls(page)).across).toBe(false);
+});
+
+test("a card with moved dates keeps its menu write actions off until Save or Discard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Moved dates card", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  const moved = bar(page, /^Moved dates card, Sep 14 to Sep 18$/);
+  const box = await moved.boundingBox();
+  if (!box) throw new Error("No bar box");
+  await dragBy(
+    page,
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    2 * (box.width / 5),
+  );
+  await expect(bar(page, /^Moved dates card, Sep 16 to Sep 20/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Card actions for Moved dates card" })
+    .click();
+  const menu = page.getByRole("menu", {
+    name: "Card actions for Moved dates card",
+  });
+  await expect(menu).toBeVisible();
+  for (const name of [
+    "Move to",
+    "Assign to",
+    "Due date",
+    "Labels",
+    "Sync to",
+    "Remove or delete…",
+  ]) {
+    const item = menu.getByRole("menuitem", { name, exact: true });
+    await expect(item).toHaveAttribute("aria-disabled", "true");
+    await expect(item).toHaveAccessibleDescription(
+      "Save or discard the moved dates first.",
+    );
+  }
+  await expect(
+    menu.getByRole("menuitem", { name: "Open", exact: true }),
+  ).not.toHaveAttribute("aria-disabled", "true");
+  await expect(
+    menu.getByRole("menuitem", { name: "Copy link", exact: true }),
+  ).not.toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect
+    .poll(() => batches(api))
+    .toEqual([
+      {
+        items: [
+          {
+            card_id: card.id,
+            revision: 1,
+            start_on: "2026-09-16",
+            due_on: "2026-09-20",
+          },
+        ],
+      },
+    ]);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Dates saved." }),
+  ).toBeVisible();
+});
+
+test("a finished menu save does not take focus from another Gantt control", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Focus gantt card", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  const { release, started } = await holdWritesStarted(
+    page,
+    "PATCH",
+    /\/cards\/[^/]+$/,
+  );
+  await page
+    .getByRole("button", { name: "Card actions for Focus gantt card" })
+    .click();
+  await page.getByRole("menuitem", { name: "Assign to", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Ana Santos", exact: true }).click();
+  await started;
+  const today = page.getByRole("button", { name: "Today", exact: true });
+  await today.focus();
+  release();
+  await expect
+    .poll(() => api.writes.some((write) => write.method === "PATCH"))
+    .toBe(true);
+  await settleReact(page);
+  await expect(today).toBeFocused();
+});
+
+test("the Gantt Assign to list shows loading and error rows, retries on reopen, and More people opens the card", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Assign gantt card", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  await installKanbanApi(page, { level: "write", cards: [card] });
+  const people = Array.from({ length: 100 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${(0x20000 + index).toString(16).padStart(12, "0")}`,
+    display_name: `Person ${index + 1}`,
+    avatar_url: null,
+  }));
+  let calls = 0;
+  let releaseFirst = () => {};
+  const firstGate = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  let startedFirst = () => {};
+  const firstStarted = new Promise<void>((resolve) => {
+    startedFirst = resolve;
+  });
+  await page.route(`**/api/boards/${boardId}/people**`, async (route) => {
+    calls += 1;
+    if (calls === 1) {
+      startedFirst();
+      await firstGate;
+      return route.fulfill({ status: 500, json: { detail: "Internal error" } });
+    }
+    return route.fulfill({
+      json: {
+        items: people,
+        pagination: {
+          limit: 100,
+          offset: 0,
+          count: people.length,
+          total: 101,
+          has_more: true,
+          total_is_capped: false,
+        },
+      },
+    });
+  });
+  await page.goto(ganttHref("zoom=month"));
+  const openAssign = async () => {
+    await page
+      .getByRole("button", { name: "Card actions for Assign gantt card" })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Assign to", exact: true })
+      .click();
+  };
+  const closeMenu = async () => {
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  };
+  await openAssign();
+  await firstStarted;
+  await expect(
+    page.getByText("Loading people…", { exact: true }),
+  ).toBeVisible();
+  releaseFirst();
+  await expect(
+    page.getByText("People could not be loaded.", { exact: true }),
+  ).toBeVisible();
+  await closeMenu();
+  await openAssign();
+  await expect(
+    page.getByRole("menuitem", { name: "Person 1", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("menuitem", { name: "More people…", exact: true }),
+  ).toBeVisible();
+  expect(calls).toBe(2);
+  await page
+    .getByRole("menuitem", { name: "More people…", exact: true })
+    .click();
+  const sheet = await openedSheet(
+    page.getByRole("dialog", { name: "Assign gantt card", exact: true }),
+  );
+  await expect(sheet).toBeVisible();
+});
+
+test("Gantt names and dates keep text selection", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Select gantt card", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  await expect(gantt(page)).toHaveCSS("user-select", "text");
+});
+
+test("hovering a Gantt row shows its ... button without rerendering the chart", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Hover gantt card", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  const actions = gantt(page).getByRole("button", {
+    name: "Card actions for Hover gantt card",
+  });
+  await expect(actions).toHaveCSS("opacity", "0");
+  await page.evaluate(() => {
+    const root = document.querySelector('[aria-label="Gantt"]');
+    const seen = window as unknown as { ganttHoverMutations?: number };
+    seen.ganttHoverMutations = 0;
+    if (!root) return;
+    new MutationObserver((list) => {
+      seen.ganttHoverMutations = (seen.ganttHoverMutations ?? 0) + list.length;
+    }).observe(root, { attributes: true, subtree: true, childList: true });
+  });
+  await gantt(page).getByText("Hover gantt card", { exact: true }).hover();
+  await expect(actions).toHaveCSS("opacity", "1");
+  await settleReact(page);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { ganttHoverMutations?: number })
+          .ganttHoverMutations,
+    ),
+  ).toBe(0);
+});
+
+test("a Ctrl drag on a Gantt bar moves nothing", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = wireCard("Ctrl gantt card", stageIds.todo, 1024, {
+    start_on: "2026-09-14",
+    due_on: "2026-09-18",
+  });
+  const api = await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(ganttHref("zoom=month"));
+  const moved = bar(page, /^Ctrl gantt card, Sep 14 to Sep 18$/);
+  const box = await moved.boundingBox();
+  if (!box) throw new Error("No bar box");
+  await page.keyboard.down("Control");
+  await dragBy(
+    page,
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    2 * (box.width / 5),
+  );
+  await page.keyboard.up("Control");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("gantt-was")).toHaveCount(0);
+  await expect(page.getByText(/unsaved change/)).toHaveCount(0);
+  expect(api.writes).toEqual([]);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
+
+  test("at 1024 the Gantt item's ... button stays visible", async ({
+    page,
+  }) => {
+    const card = wireCard("Touch gantt card", stageIds.todo, 1024, {
+      start_on: "2026-09-14",
+      due_on: "2026-09-18",
+    });
+    await installKanbanApi(page, { level: "write", cards: [card] });
+    await page.goto(ganttHref("zoom=month"));
+    const actions = gantt(page).getByRole("button", {
+      name: "Card actions for Touch gantt card",
+    });
+    await expect(actions).toHaveCSS("opacity", "1");
+    await expect(actions).toHaveCSS("pointer-events", "auto");
+    const box = await actions.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
   });
 });

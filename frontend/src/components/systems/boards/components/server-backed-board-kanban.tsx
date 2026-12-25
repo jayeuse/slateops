@@ -296,9 +296,13 @@ export function ServerBackedBoardKanban({
     if (selectedCardId === removingId) onParams({ card: null });
   }, [removingId, removing, selectedCardId, onParams]);
   const [editingLabels, setEditingLabels] = useState(false);
-  const requestArchive = (card: KanbanCard) => {
-    if (cardTabs(card).length > 1) setRemovingId(card.id);
-    else void commands.archive(card, cardName(card));
+  const [datesFor, setDatesFor] = useState<string | null>(null);
+  const requestArchive = (card: KanbanCard): Promise<boolean> => {
+    if (cardTabs(card).length > 1) {
+      setRemovingId(card.id);
+      return Promise.resolve(false);
+    }
+    return commands.archive(card, cardName(card));
   };
   const describedBy = useId();
   const setFilters = (changes: Partial<KanbanFilters>) => {
@@ -307,7 +311,10 @@ export function ServerBackedBoardKanban({
   };
   // A locked card never opens (BR63); any other opens its sheet (BR64).
   const openCard = (card: KanbanCard) => {
-    if (!card.record?.locked) onParams({ card: card.id });
+    if (!card.record?.locked) {
+      setDatesFor(null);
+      onParams({ card: card.id });
+    }
   };
   const moveStage = (stage: KanbanStage, offset: -1 | 1) => {
     const ids = stages.map((item) => item.id);
@@ -420,6 +427,8 @@ export function ServerBackedBoardKanban({
                 value={(card, changes) => void commands.setTabs(card, changes)}
               >
                 <KanbanBoard
+                  boardId={boardId}
+                  viewerId={viewerId}
                   stages={shownStages}
                   allStages={stages}
                   counts={counts}
@@ -470,7 +479,15 @@ export function ServerBackedBoardKanban({
                   onLiftLost={onLiftLost}
                   onMoveTo={(card, stageId) => {
                     const stage = stages.find((item) => item.id === stageId);
-                    if (stage) void commands.move(card, stage, null);
+                    return stage ? commands.move(card, stage, null) : undefined;
+                  }}
+                  onAssign={(card, assigneeId) =>
+                    commands.saveFields(card, { assigneeId })
+                  }
+                  onDue={(card, dueOn) => commands.saveFields(card, { dueOn })}
+                  onPickDate={(card) => {
+                    setDatesFor(card.id);
+                    onParams({ card: card.id });
                   }}
                   onToggleLabel={(card, labelId) =>
                     void commands.setLabels(
@@ -535,12 +552,16 @@ export function ServerBackedBoardKanban({
         today={today}
         tab="kanban"
         kanbanHref={kanbanHref}
+        focusDates={datesFor !== null && datesFor === selectedCardId}
         onMove={(card, stage) =>
           commands.move(card, stage, null, { quiet: true })
         }
         onSync={commands.setTabs}
         onArchive={requestArchive}
-        onClose={() => onParams({ card: null })}
+        onClose={() => {
+          setDatesFor(null);
+          onParams({ card: null });
+        }}
         onCreateLabels={manage ? () => setEditingLabels(true) : undefined}
       />
       <BoardRemoveItemDialog
