@@ -601,14 +601,13 @@ def test_me_and_new_operators_agree_across_every_query_path(
     from app.systems.sandbox.records.query_schemas import AggregateSnapshotsRequest
 
     engine = query_db.get_bind().engine
-    monkeypatch.setattr(
-        "app.systems.sandbox.records.query.utc_now",
-        lambda: datetime.fromisoformat("2026-12-27T09:00:00+08:00"),
-    )
+    for reader_module in ("query", "grouping"):
+        monkeypatch.setattr(
+            f"app.systems.sandbox.records.{reader_module}.utc_now",
+            lambda: datetime.fromisoformat("2026-12-27T09:00:00+08:00"),
+        )
     with AuditSession(engine) as setup:
         org = organization(setup)
-        original_timezone = org.timezone
-        original_week_start = org.week_start
         org.timezone = "Asia/Manila"
         org.week_start = "sunday"
         user_a, membership_a = create_member(
@@ -957,10 +956,6 @@ def test_me_and_new_operators_agree_across_every_query_path(
         assert {row[0] for row in scheduled.rows} == expected_op
     finally:
         with AuditSession(engine) as cleanup:
-            org_row = cleanup.get(WorkspaceProfile, ids["org"])
-            if org_row is not None:
-                org_row.timezone = original_timezone
-                org_row.week_start = original_week_start
             for model, model_ids in (
                 (Report, [ids["report"]]),
                 (Record, [ids["rec_a"], ids["rec_b"], ids["rec_out"]]),
@@ -981,4 +976,8 @@ def test_me_and_new_operators_agree_across_every_query_path(
 
             cleanup.execute(
                 text("DELETE FROM public.audit_logs WHERE org_id = :id"), {"id": ids["org"]}
+            )
+            # This test committed its own organization; later tests count them.
+            cleanup.execute(
+                text("DELETE FROM public.organizations WHERE id = :id"), {"id": ids["org"]}
             )
