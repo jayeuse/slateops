@@ -10,17 +10,14 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, Plus, Search, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ErrorReference } from "@/components/ui/error-reference";
 import {
   Field,
   FieldDescription,
@@ -28,18 +25,22 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Select } from "@/components/ui/select";
+import { ErrorReference } from "@/components/ui/error-reference";
 import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
+import {
+  ChoiceFilterList,
+  DateRangeFilterBody,
+  FilterBar,
+  FilterChip,
+  SearchableFilterList,
+  filterChipActiveClass,
+  filterChipBaseClass,
+  filterChipRemoveClass,
+  useFilterBarWideScreen,
+  type FilterBarAddItem,
+} from "../../shared/components/filter-bar";
 import { assignableUsersOptions } from "../adapters/openview-queries";
 import type {
   OpenViewAssignableUser,
@@ -50,37 +51,47 @@ import { openViewEffectiveFieldType } from "../domain/record-display";
 import { selectOptions } from "../domain/record-form";
 import {
   EMPTY_OPERATORS,
+  RELATIVE_DATE_LABELS,
+  defaultFilterForField,
   filterInputValue,
   filterValueForType,
+  formatFilterValueText,
+  hasInvalidBoundFilter,
+  hasInvalidRangeFilter,
   hasUnsafeIntegerFilter,
+  isBasicFilterOperator,
   isFilterApplied,
   isFilterOperator,
   isFilterReady,
+  isRangeValue,
   membershipFilterValues,
   operatorChoices,
   operatorLabel,
 } from "../domain/server-view-draft";
+import { MoreOptions } from "./builder-blocks";
 import { useQuickFilterCounts } from "./quick-filter";
 
 type SavedFilter = OpenViewQueryDefinition["filters"][number];
 
 const UNSAFE_INTEGER_FILTER_ERROR =
   "Enter a whole number from -9007199254740991 to 9007199254740991.";
+const INVALID_DATE_RANGE_ERROR = "From must be on or before To.";
+const INVALID_DATE_ERROR = "Enter a full date.";
+const INVALID_NUMBER_ERROR = "Enter a plain number, such as 1250.50.";
+const INVALID_NUMBER_RANGE_ERROR = "At least must be no greater than At most.";
 export const MAX_VIEW_FILTERS = 10;
 const FILTER_LIMIT_REASON = "A view can hold 10 filters. Remove one first.";
+const ME_VALUE = "me";
+const ME_LABEL = "Me";
 
-const CHIP_BASE_CLASS =
-  "focus-visible:outline-ring inline-flex min-h-11 max-w-[300px] items-center gap-1 text-sm outline-none focus-visible:outline-2 xl:min-h-8";
-const INACTIVE_CHIP_CLASS =
-  "border-input text-muted-foreground hover:bg-tint-hover rounded-lg border bg-transparent px-3";
-const ACTIVE_CHIP_CLASS =
-  "border-primary/45 bg-action-tint text-foreground hover:bg-primary/15 rounded-l-lg rounded-r-none border pl-3 pr-2";
-const ERROR_CHIP_CLASS =
-  "border-destructive bg-destructive/10 text-destructive hover:bg-destructive/15 rounded-l-lg rounded-r-none border pl-3 pr-2";
-const REMOVE_BUTTON_CLASS =
-  "border-primary/45 bg-action-tint text-action-text hover:bg-primary/20 focus-visible:outline-ring -ml-px inline-grid min-h-11 w-11 shrink-0 place-items-center rounded-l-none rounded-r-lg border border-l-0 outline-none focus-visible:outline-2 xl:min-h-8 xl:w-[30px]";
-const ERROR_REMOVE_BUTTON_CLASS =
-  "border-destructive bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:outline-ring -ml-px inline-grid min-h-11 w-11 shrink-0 place-items-center rounded-l-none rounded-r-lg border border-l-0 outline-none focus-visible:outline-2 xl:min-h-8 xl:w-[30px]";
+const RELATIVE_DATE_PRESETS: readonly {
+  id: "today" | "this_week" | "this_month";
+  label: string;
+}[] = [
+  { id: "today", label: RELATIVE_DATE_LABELS.today },
+  { id: "this_week", label: RELATIVE_DATE_LABELS.this_week },
+  { id: "this_month", label: RELATIVE_DATE_LABELS.this_month },
+];
 
 function choiceLabel(
   field: OpenViewDataSourceField | undefined,
@@ -105,26 +116,57 @@ function summarizeValues(labels: readonly string[]): {
   };
 }
 
+function userLabel(
+  id: string,
+  userNames: ReadonlyMap<string, string>,
+  unknownUserLabel: string,
+): string {
+  if (id === ME_VALUE) return ME_LABEL;
+  return userNames.get(id) ?? unknownUserLabel;
+}
+
 function filterSummary(
   filter: SavedFilter | null,
   field: OpenViewDataSourceField | undefined,
   userNames: ReadonlyMap<string, string>,
   userListComplete: boolean,
-): { active: boolean; display: string; aria: string } {
+): { active: boolean; invalid: boolean; display: string; aria: string } {
   const unknownUserLabel = userListComplete ? "Unavailable person" : "Person";
-  if (!filter || (!isFilterReady(filter) && !hasUnsafeIntegerFilter(filter))) {
-    return { active: false, display: "Any", aria: "any" };
+  if (
+    !filter ||
+    (!isFilterReady(filter) &&
+      !hasUnsafeIntegerFilter(filter) &&
+      !hasInvalidRangeFilter(filter))
+  ) {
+    return { active: false, invalid: false, display: "Any", aria: "any" };
   }
   if (hasUnsafeIntegerFilter(filter)) {
+    const text = isRangeValue(filter.value)
+      ? formatFilterValueText(filter)
+      : String(filter.value ?? "");
     return {
       active: true,
-      display: String(filter.value ?? ""),
-      aria: `${String(filter.value ?? "")}, invalid number`,
+      invalid: true,
+      display: text,
+      aria: `${text}, invalid number`,
+    };
+  }
+  if (hasInvalidRangeFilter(filter)) {
+    const text = formatFilterValueText(filter);
+    return {
+      active: true,
+      invalid: true,
+      display: text,
+      aria: `${text}, invalid range`,
     };
   }
   if (EMPTY_OPERATORS.has(filter.operator)) {
     const label = operatorLabel(filter.operator, filter.expectedType);
-    return { active: true, display: label, aria: label };
+    return { active: true, invalid: false, display: label, aria: label };
+  }
+  if (filter.operator === "relative_date" || filter.operator === "between") {
+    const text = formatFilterValueText(filter);
+    return { active: true, invalid: false, display: text, aria: text };
   }
   if (
     filter.expectedType === "select" &&
@@ -139,7 +181,12 @@ function filterSummary(
     const summary = summarizeValues(
       values.map((item) => choiceLabel(field, item)),
     );
-    return { active: true, display: summary.display, aria: summary.aria };
+    return {
+      active: true,
+      invalid: false,
+      display: summary.display,
+      aria: summary.aria,
+    };
   }
   if (
     filter.expectedType === "user" &&
@@ -152,32 +199,38 @@ function filterSummary(
           ? [filter.value]
           : [];
     const summary = summarizeValues(
-      values.map((item) => userNames.get(item) ?? unknownUserLabel),
+      values.map((item) => userLabel(item, userNames, unknownUserLabel)),
     );
-    return { active: true, display: summary.display, aria: summary.aria };
+    return {
+      active: true,
+      invalid: false,
+      display: summary.display,
+      aria: summary.aria,
+    };
   }
   const op = operatorLabel(filter.operator, filter.expectedType);
   if (filter.expectedType === "boolean") {
-    const text = `${op} ${filter.value === true ? "True" : "False"}`;
-    return { active: true, display: text, aria: text };
+    const word = filter.value === true ? "Yes" : "No";
+    const text = filter.operator === "eq" ? word : `${op} ${word}`;
+    return { active: true, invalid: false, display: text, aria: text };
   }
   if (filter.expectedType === "select") {
     const text = `${op} ${choiceLabel(field, filter.value)}`;
-    return { active: true, display: text, aria: text };
+    return { active: true, invalid: false, display: text, aria: text };
   }
   if (filter.expectedType === "user") {
     const name =
       typeof filter.value === "string"
-        ? (userNames.get(filter.value) ?? unknownUserLabel)
+        ? userLabel(filter.value, userNames, unknownUserLabel)
         : unknownUserLabel;
     const text = `${op} ${name}`;
-    return { active: true, display: text, aria: text };
+    return { active: true, invalid: false, display: text, aria: text };
   }
   const raw = Array.isArray(filter.value)
     ? filter.value.join(", ")
     : String(filter.value ?? "");
   const text = raw ? `${op} ${raw}` : op;
-  return { active: true, display: text, aria: text };
+  return { active: true, invalid: false, display: text, aria: text };
 }
 
 function selectedMembershipIds(filter: SavedFilter | null): string[] {
@@ -186,6 +239,39 @@ function selectedMembershipIds(filter: SavedFilter | null): string[] {
   return typeof filter.value === "string" && filter.value !== ""
     ? [filter.value]
     : [];
+}
+
+function rangeBoundText(
+  value: SavedFilter["value"],
+  bound: "min" | "max",
+): string {
+  if (!isRangeValue(value)) return "";
+  const item = value[bound];
+  return item === null || item === undefined ? "" : String(item);
+}
+
+/**
+ * The first active choice, person, and date/datetime field by position, using
+ * each field's effective type so calculated fields pin like stored ones (N15).
+ */
+export function pinnedFilterFields(
+  fields: readonly OpenViewDataSourceField[],
+  preferredSelectField?: OpenViewDataSourceField,
+): OpenViewDataSourceField[] {
+  const ordered = [...fields].sort((a, b) => a.position - b.position);
+  const firstSelect =
+    preferredSelectField ??
+    ordered.find((field) => openViewEffectiveFieldType(field) === "select");
+  const firstUser = ordered.find(
+    (field) => openViewEffectiveFieldType(field) === "user",
+  );
+  const firstDate = ordered.find((field) => {
+    const type = openViewEffectiveFieldType(field);
+    return type === "date" || type === "datetime";
+  });
+  return [firstSelect, firstUser, firstDate].filter(
+    (field): field is OpenViewDataSourceField => field !== undefined,
+  );
 }
 
 function ChoiceFilterBody({
@@ -213,7 +299,6 @@ function ChoiceFilterBody({
 }) {
   const options = selectOptions(field);
   const selectedIds = selectedMembershipIds(filter);
-  const selectedSet = new Set(selectedIds);
   const definitionWithoutSelf = useMemo<OpenViewQueryDefinition>(
     () => ({
       ...definition,
@@ -270,77 +355,54 @@ function ChoiceFilterBody({
   };
   const showCounts = logic === "and";
   return (
-    <div className="flex flex-col gap-1">
-      <div className="max-h-56 overflow-y-auto">
-        {options.length === 0 ? (
-          <p className="text-muted-foreground px-2 py-1 text-xs">
-            No options available.
-          </p>
-        ) : null}
-        {options.map((option) => {
-          const checked = selectedSet.has(option.id);
-          const count = showCounts ? countById.get(option.id) : undefined;
-          const checkboxId = `openview-choice-${field.id}-${pinned ? "pinned" : (filterIndex ?? "new")}-${option.id}`;
-          return (
-            <label
-              key={option.id}
-              htmlFor={checkboxId}
-              className="hover:bg-tint-hover rounded-concentric flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm [--r-inset:4px] [--r-parent:var(--radius-container)] xl:min-h-8"
+    <ChoiceFilterList
+      idPrefix={`openview-choice-${field.id}-${pinned ? "pinned" : (filterIndex ?? "new")}`}
+      options={options.map((option) => ({
+        id: option.id,
+        label: option.label,
+        count: showCounts ? countById.get(option.id) : undefined,
+      }))}
+      selectedIds={selectedIds}
+      maxSelected={100}
+      onToggle={toggleChoice}
+      footer={
+        unavailableIds.length > 0 ? (
+          <div className="flex flex-col items-start gap-1 px-2 pt-1">
+            <FieldErrorText>
+              {unavailableIds.length === 1
+                ? "One selected option is unavailable."
+                : "Some selected options are unavailable."}
+            </FieldErrorText>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                const kept = selectedIds.filter((id) =>
+                  options.some((option) => option.id === id),
+                );
+                if (kept.length === 0) onChangeFilter(null);
+                else if (kept.length === 1)
+                  onChangeFilter({
+                    fieldId: field.id,
+                    expectedType: "select",
+                    operator: "eq",
+                    value: kept[0],
+                  });
+                else
+                  onChangeFilter({
+                    fieldId: field.id,
+                    expectedType: "select",
+                    operator: "in",
+                    value: kept,
+                  });
+              }}
             >
-              <Checkbox
-                id={checkboxId}
-                checked={checked}
-                disabled={!checked && selectedIds.length >= 100}
-                onCheckedChange={(nextChecked) =>
-                  toggleChoice(option.id, nextChecked === true)
-                }
-              />
-              <span className="min-w-0 flex-1 truncate">{option.label}</span>
-              {count !== undefined ? (
-                <span className="text-muted-foreground pl-2 text-xs tabular-nums">
-                  {count}
-                </span>
-              ) : null}
-            </label>
-          );
-        })}
-      </div>
-      {unavailableIds.length > 0 ? (
-        <div className="flex flex-col items-start gap-1 px-2 pt-1">
-          <FieldErrorText>
-            {unavailableIds.length === 1
-              ? "One selected option is unavailable."
-              : "Some selected options are unavailable."}
-          </FieldErrorText>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              const kept = selectedIds.filter((id) =>
-                options.some((option) => option.id === id),
-              );
-              if (kept.length === 0) onChangeFilter(null);
-              else if (kept.length === 1)
-                onChangeFilter({
-                  fieldId: field.id,
-                  expectedType: "select",
-                  operator: "eq",
-                  value: kept[0],
-                });
-              else
-                onChangeFilter({
-                  fieldId: field.id,
-                  expectedType: "select",
-                  operator: "in",
-                  value: kept,
-                });
-            }}
-          >
-            Remove unavailable options
-          </Button>
-        </div>
-      ) : null}
-    </div>
+              Remove unavailable options
+            </Button>
+          </div>
+        ) : null
+      }
+    />
   );
 }
 
@@ -364,7 +426,6 @@ function UserFilterBody({
   onChangeFilter: (next: SavedFilter | null) => void;
 }) {
   const [userSearch, setUserSearch] = useState("");
-  const searchInputId = useId();
   const assignableUsers = useQuery(
     assignableUsersOptions(moduleId, userSearch, open),
   );
@@ -399,7 +460,8 @@ function UserFilterBody({
     !assignableUsers.data.pagination.hasMore;
   const unavailableIds = listComplete
     ? selectedIds.filter(
-        (id) => !eligiblePeople.some((person) => person.id === id),
+        (id) =>
+          id !== ME_VALUE && !eligiblePeople.some((person) => person.id === id),
       )
     : [];
   const shownPeople = useMemo(() => {
@@ -410,7 +472,7 @@ function UserFilterBody({
     if (!listComplete) {
       const present = new Set(rows.map((person) => person.id));
       for (const id of [...selectedIds].reverse()) {
-        if (present.has(id)) continue;
+        if (id === ME_VALUE || present.has(id)) continue;
         const knownName = userNames.get(id);
         if (knownName) rows.unshift({ id, label: knownName });
       }
@@ -418,6 +480,10 @@ function UserFilterBody({
     return rows;
   }, [eligiblePeople, listComplete, selectedIds, userNames]);
   const isChecklist = filter.operator === "eq" || filter.operator === "in";
+  const showMe =
+    trimmedSearch === "" ||
+    ME_LABEL.toLowerCase().includes(trimmedSearch.toLowerCase()) ||
+    selectedSet.has(ME_VALUE);
   const togglePerson = (personId: string, checked: boolean) => {
     const nextIds = checked
       ? selectedIds.includes(personId)
@@ -450,12 +516,84 @@ function UserFilterBody({
     });
   };
   const singleValue = filterInputValue(filter);
+  if (isChecklist) {
+    return (
+      <SearchableFilterList
+        idPrefix={`openview-user-${field.id}-${filterIndex ?? "new"}`}
+        searchLabel="Search people"
+        searchValue={userSearch}
+        onSearchChange={setUserSearch}
+        searchDescription="Only people who can read these records can be chosen."
+        pinnedOptions={showMe ? [{ id: ME_VALUE, label: ME_LABEL }] : []}
+        options={shownPeople}
+        selectedIds={selectedIds}
+        maxSelected={100}
+        loading={assignableUsers.isFetching}
+        loadingText="Loading people…"
+        errorText={
+          assignableUsers.isError ? "People could not be loaded." : undefined
+        }
+        errorReference={
+          assignableUsers.isError
+            ? apiErrorReference(assignableUsers.error)
+            : undefined
+        }
+        onRetry={() => void assignableUsers.refetch()}
+        retryLabel="Try again: people"
+        hasMore={Boolean(assignableUsers.data?.pagination.hasMore)}
+        hasMoreText="Showing the first 100 people. Search to narrow the list."
+        emptyText="No one matches this search."
+        onToggle={togglePerson}
+        footer={
+          unavailableIds.length > 0 ? (
+            <div className="flex flex-col items-start gap-1 px-2 pt-1">
+              <FieldErrorText>
+                {unavailableIds.length === 1
+                  ? "One selected person is unavailable."
+                  : "Some selected people are unavailable."}
+              </FieldErrorText>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  const kept = selectedIds.filter(
+                    (id) =>
+                      id === ME_VALUE ||
+                      eligiblePeople.some((person) => person.id === id),
+                  );
+                  if (kept.length === 0) onChangeFilter(null);
+                  else if (kept.length === 1)
+                    onChangeFilter({
+                      fieldId: field.id,
+                      expectedType: "user",
+                      operator: "eq",
+                      value: kept[0],
+                    });
+                  else
+                    onChangeFilter({
+                      fieldId: field.id,
+                      expectedType: "user",
+                      operator: "in",
+                      value: kept,
+                    });
+                }}
+              >
+                Remove unavailable people
+              </Button>
+            </div>
+          ) : null
+        }
+      />
+    );
+  }
   return (
     <div className="flex flex-col gap-2">
       <Field>
-        <FieldLabel htmlFor={searchInputId}>Search people</FieldLabel>
+        <FieldLabel htmlFor={`openview-user-search-${filterIndex ?? "new"}`}>
+          Search people
+        </FieldLabel>
         <Input
-          id={searchInputId}
+          id={`openview-user-search-${filterIndex ?? "new"}`}
           type="search"
           maxLength={100}
           value={userSearch}
@@ -486,109 +624,150 @@ function UserFilterBody({
           </Button>
         </div>
       ) : null}
-      {!assignableUsers.isFetching &&
-      !assignableUsers.isError &&
-      assignableUsers.data?.pagination.hasMore ? (
-        <p className="text-muted-foreground text-xs">
-          Showing the first 100 people. Search to narrow the list.
-        </p>
+      {assignableUsers.isSuccess && !assignableUsers.isFetching ? (
+        assignableUsers.data.items.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            No one matches this search.
+          </p>
+        ) : assignableUsers.data.pagination.hasMore ? (
+          <p className="text-muted-foreground text-xs">
+            Showing the first 100 people. Search to narrow the list.
+          </p>
+        ) : null
       ) : null}
-      {!assignableUsers.isFetching &&
-      !assignableUsers.isError &&
-      assignableUsers.data?.items.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          No one matches this search.
-        </p>
-      ) : null}
-      {isChecklist ? (
-        <div className="max-h-48 overflow-y-auto">
-          {shownPeople.map((person) => {
-            const checked = selectedSet.has(person.id);
-            const checkboxId = `openview-user-${field.id}-${filterIndex ?? "new"}-${person.id}`;
-            return (
-              <label
-                key={person.id}
-                htmlFor={checkboxId}
-                className="hover:bg-tint-hover rounded-concentric flex min-h-11 cursor-pointer items-center gap-2 px-2 text-sm [--r-inset:4px] [--r-parent:var(--radius-container)] xl:min-h-8"
-              >
-                <Checkbox
-                  id={checkboxId}
-                  checked={checked}
-                  disabled={!checked && selectedIds.length >= 100}
-                  onCheckedChange={(nextChecked) =>
-                    togglePerson(person.id, nextChecked === true)
-                  }
-                />
-                <span className="min-w-0 flex-1 truncate">{person.label}</span>
-              </label>
-            );
-          })}
-          {unavailableIds.length > 0 ? (
-            <div className="flex flex-col items-start gap-1 px-2 pt-1">
-              <FieldErrorText>
-                {unavailableIds.length === 1
-                  ? "One selected person is unavailable."
-                  : "Some selected people are unavailable."}
-              </FieldErrorText>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  const kept = selectedIds.filter((id) =>
-                    eligiblePeople.some((person) => person.id === id),
-                  );
-                  if (kept.length === 0) onChangeFilter(null);
-                  else if (kept.length === 1)
-                    onChangeFilter({
-                      fieldId: field.id,
-                      expectedType: "user",
-                      operator: "eq",
-                      value: kept[0],
-                    });
-                  else
-                    onChangeFilter({
-                      fieldId: field.id,
-                      expectedType: "user",
-                      operator: "in",
-                      value: kept,
-                    });
-                }}
-              >
-                Remove unavailable people
-              </Button>
-            </div>
+      <Field>
+        <FieldLabel htmlFor={`openview-filter-value-${filterIndex ?? "new"}`}>
+          Value
+        </FieldLabel>
+        <Select
+          id={`openview-filter-value-${filterIndex ?? "new"}`}
+          value={singleValue}
+          disabled={assignableUsers.isFetching || assignableUsers.isError}
+          onValueChange={(value) => onChangeFilter({ ...filter, value })}
+        >
+          <option value="">Choose a person</option>
+          <option value={ME_VALUE}>{ME_LABEL}</option>
+          {singleValue &&
+          singleValue !== ME_VALUE &&
+          unavailableIds.includes(singleValue) ? (
+            <option value={singleValue} disabled>
+              One selected person is unavailable.
+            </option>
+          ) : singleValue &&
+            singleValue !== ME_VALUE &&
+            !shownPeople.some((user) => user.id === singleValue) ? (
+            <option value={singleValue} disabled>
+              Person
+            </option>
           ) : null}
-        </div>
-      ) : (
-        <Field>
-          <FieldLabel htmlFor={`openview-filter-value-${filterIndex ?? "new"}`}>
-            Value
-          </FieldLabel>
-          <Select
-            id={`openview-filter-value-${filterIndex ?? "new"}`}
-            value={singleValue}
-            disabled={assignableUsers.isFetching || assignableUsers.isError}
-            onValueChange={(value) => onChangeFilter({ ...filter, value })}
-          >
-            <option value="">Choose a person</option>
-            {singleValue && unavailableIds.includes(singleValue) ? (
-              <option value={singleValue} disabled>
-                One selected person is unavailable.
-              </option>
-            ) : singleValue &&
-              !shownPeople.some((user) => user.id === singleValue) ? (
-              <option value={singleValue} disabled>
-                Person
-              </option>
-            ) : null}
-            {shownPeople.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      )}
+          {shownPeople.map((user) => (
+            <option key={user.id} value={user.id}>
+              {user.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </div>
+  );
+}
+
+/** A decimal is kept as text, in the form the server takes: 0.5, not .5 or 00.5. */
+function rangeBoundValue(type: SavedFilter["expectedType"], raw: string) {
+  if (raw === "") return null;
+  const text =
+    type === "decimal"
+      ? raw.replace(/^(-?)0*(?=\d)/, "$1").replace(/^-?(?=\.)/, "$&0")
+      : raw;
+  return filterValueForType(type, text);
+}
+
+function NumberRangeFilterBody({
+  idPrefix,
+  filter,
+  valueErrorId,
+  unsafeInteger,
+  invalidRange,
+  onChangeFilter,
+}: {
+  idPrefix: string;
+  filter: SavedFilter;
+  valueErrorId: string;
+  unsafeInteger: boolean;
+  invalidRange: boolean;
+  onChangeFilter: (next: SavedFilter) => void;
+}) {
+  const minId = `${idPrefix}-min`;
+  const maxId = `${idPrefix}-max`;
+  const rangeErrorId = `${idPrefix}-range-error`;
+  const minText = rangeBoundText(filter.value, "min");
+  const maxText = rangeBoundText(filter.value, "max");
+  const currentMin = isRangeValue(filter.value) ? filter.value.min : null;
+  const currentMax = isRangeValue(filter.value) ? filter.value.max : null;
+  const describedBy = unsafeInteger
+    ? valueErrorId
+    : invalidRange
+      ? rangeErrorId
+      : undefined;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Field className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
+        <FieldLabel htmlFor={minId} className="text-muted-foreground text-xs">
+          At least
+        </FieldLabel>
+        <Input
+          id={minId}
+          type="number"
+          aria-invalid={unsafeInteger || invalidRange || undefined}
+          aria-describedby={describedBy}
+          value={minText}
+          onChange={(event) => {
+            const nextMin = rangeBoundValue(
+              filter.expectedType,
+              event.target.value,
+            );
+            onChangeFilter({
+              ...filter,
+              operator: "between",
+              value: { min: nextMin, max: currentMax },
+            });
+          }}
+        />
+      </Field>
+      <Field className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
+        <FieldLabel htmlFor={maxId} className="text-muted-foreground text-xs">
+          At most
+        </FieldLabel>
+        <Input
+          id={maxId}
+          type="number"
+          aria-invalid={unsafeInteger || invalidRange || undefined}
+          aria-describedby={describedBy}
+          value={maxText}
+          onChange={(event) => {
+            const nextMax = rangeBoundValue(
+              filter.expectedType,
+              event.target.value,
+            );
+            onChangeFilter({
+              ...filter,
+              operator: "between",
+              value: { min: currentMin, max: nextMax },
+            });
+          }}
+        />
+      </Field>
+      {unsafeInteger ? (
+        <FieldErrorText id={valueErrorId}>
+          {UNSAFE_INTEGER_FILTER_ERROR}
+        </FieldErrorText>
+      ) : invalidRange ? (
+        <FieldErrorText id={rangeErrorId}>
+          {hasInvalidBoundFilter(filter)
+            ? INVALID_NUMBER_ERROR
+            : INVALID_NUMBER_RANGE_ERROR}
+        </FieldErrorText>
+      ) : null}
     </div>
   );
 }
@@ -613,6 +792,7 @@ function FilterChipPopover({
   onOpenChange,
   onCloseDirect,
   onRememberUsers,
+  onLogicChange,
   onChangeFilter,
   onRemove,
   returnFocusOnClose,
@@ -636,6 +816,7 @@ function FilterChipPopover({
   onOpenChange: (open: boolean) => void;
   onCloseDirect: () => void;
   onRememberUsers: (items: readonly OpenViewAssignableUser[]) => void;
+  onLogicChange: (logic: OpenViewQueryDefinition["logic"]) => void;
   onChangeFilter: (next: SavedFilter | null) => void;
   onRemove: () => void;
   returnFocusOnClose: () => void;
@@ -643,28 +824,40 @@ function FilterChipPopover({
   const effectiveType = field
     ? openViewEffectiveFieldType(field)
     : (filter?.expectedType ?? "text");
-  const currentFilter: SavedFilter = filter ?? {
-    fieldId: field?.id ?? "",
-    expectedType: effectiveType,
-    operator: "eq",
-    value: "",
-  };
+  const currentFilter: SavedFilter =
+    filter ?? defaultFilterForField(field?.id ?? "", effectiveType);
   const summary = filterSummary(filter, field, userNames, userListComplete);
   const unsafeInteger = filter ? hasUnsafeIntegerFilter(filter) : false;
+  const invalidRange = filter ? hasInvalidRangeFilter(filter) : false;
   const operators = operatorChoices(effectiveType, currentFilter.operator);
   const needsValue = !EMPTY_OPERATORS.has(currentFilter.operator);
-  const conditionId = `openview-filter-operator-${filterIndex ?? "pinned"}`;
-  const valueId = `openview-filter-value-${filterIndex ?? "pinned"}`;
+  const conditionId = `openview-filter-operator-${filterIndex ?? field?.id ?? "pinned"}`;
+  const matchId = `openview-filter-match-${filterIndex ?? field?.id ?? "pinned"}`;
+  const valueId = `openview-filter-value-${filterIndex ?? field?.id ?? "pinned"}`;
   const valueErrorId = `openview-filter-value-error-${filterIndex ?? "pinned"}`;
   const valueText = filterInputValue(currentFilter);
   const isChoiceChecklist =
     effectiveType === "select" &&
     (currentFilter.operator === "eq" || currentFilter.operator === "in");
   const isUserField = effectiveType === "user" && needsValue;
+  const isDateBasic =
+    (effectiveType === "date" || effectiveType === "datetime") &&
+    (currentFilter.operator === "relative_date" ||
+      currentFilter.operator === "between");
+  const isNumberRange =
+    (effectiveType === "number" ||
+      effectiveType === "decimal" ||
+      effectiveType === "int") &&
+    currentFilter.operator === "between";
+  const isBooleanRows = effectiveType === "boolean" && needsValue;
   const selectChoices = field ? selectOptions(field) : [];
   const selectChoiceSelected = selectChoices.some(
     (option) => option.id === valueText,
   );
+  const autoOpenMore = Boolean(
+    filter && !isBasicFilterOperator(filter.operator, effectiveType),
+  );
+  const forceOpenMore = Boolean(filter && refused && !isFilterApplied(filter));
   const removeAndReturnFocus = () => {
     onCloseDirect();
     onRemove();
@@ -676,187 +869,208 @@ function FilterChipPopover({
   };
   const handleOpenChange = (nextOpen: boolean) => {
     onOpenChange(nextOpen);
+    if (!nextOpen && !filter) returnFocusOnClose();
     if (!nextOpen && filter) {
-      if (!isFilterReady(filter) && !hasUnsafeIntegerFilter(filter)) {
+      if (
+        !isFilterReady(filter) &&
+        !hasUnsafeIntegerFilter(filter) &&
+        !hasInvalidRangeFilter(filter)
+      ) {
         onRemove();
         returnFocusOnClose();
       }
     }
   };
-  const chipLabel = `${label}: ${summary.aria}`;
   return (
-    <span className="inline-flex min-w-0 shrink-0 items-center">
-      <Popover open={open} onOpenChange={handleOpenChange}>
-        <PopoverTrigger
-          disabled={disabled}
-          render={
-            <button
-              type="button"
-              aria-label={chipLabel}
-              aria-describedby={disabled ? disabledReasonId : undefined}
-              title={disabledReason}
-              className={cn(
-                CHIP_BASE_CLASS,
-                unsafeInteger
-                  ? ERROR_CHIP_CLASS
-                  : summary.active
-                    ? ACTIVE_CHIP_CLASS
-                    : INACTIVE_CHIP_CLASS,
-              )}
-            />
+    <FilterChip
+      label={label}
+      summary={summary.display}
+      ariaSummary={summary.aria}
+      active={summary.active}
+      error={summary.invalid}
+      open={open}
+      onOpenChange={handleOpenChange}
+      onRemove={removeAndReturnFocus}
+      disabled={disabled}
+      disabledReason={disabledReason}
+      disabledReasonId={disabledReasonId}
+    >
+      {!field ? (
+        <FieldErrorText quiet>
+          This saved filter refers to an unavailable field. Remove it before
+          saving.
+        </FieldErrorText>
+      ) : isChoiceChecklist ? (
+        <ChoiceFilterBody
+          moduleId={moduleId}
+          field={field}
+          filter={currentFilter}
+          filterIndex={filterIndex}
+          pinned={pinned}
+          definition={definition}
+          logic={logic}
+          refreshKey={refreshKey}
+          open={open}
+          onChangeFilter={handleBodyChange}
+        />
+      ) : isUserField ? (
+        <UserFilterBody
+          moduleId={moduleId}
+          field={field}
+          filter={currentFilter}
+          filterIndex={filterIndex}
+          userNames={userNames}
+          open={open}
+          onRememberUsers={onRememberUsers}
+          onChangeFilter={handleBodyChange}
+        />
+      ) : isDateBasic ? (
+        <DateRangeFilterBody
+          idPrefix={`openview-date-${field.id}-${filterIndex ?? "pinned"}`}
+          presets={RELATIVE_DATE_PRESETS.map((preset) => ({
+            id: preset.id,
+            label: preset.label,
+            active:
+              currentFilter.operator === "relative_date" &&
+              currentFilter.value === preset.id,
+            onSelect: () =>
+              onChangeFilter({
+                fieldId: field.id,
+                expectedType: effectiveType,
+                operator: "relative_date",
+                value: preset.id,
+              }),
+          }))}
+          from={
+            currentFilter.operator === "between"
+              ? rangeBoundText(currentFilter.value, "min")
+              : ""
           }
-        >
-          <span
-            className={cn(
-              "shrink-0",
-              unsafeInteger
-                ? "text-destructive"
-                : summary.active
-                  ? "text-foreground/85"
-                  : "text-muted-foreground",
-            )}
-          >
-            {label}
-          </span>
-          <span
-            className={cn(
-              "truncate font-semibold",
-              unsafeInteger
-                ? "text-destructive"
-                : summary.active
-                  ? "text-action-text"
-                  : "text-foreground",
-            )}
-          >
-            {summary.display}
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "size-3.5 shrink-0",
-              unsafeInteger
-                ? "text-destructive"
-                : summary.active
-                  ? "text-action-text"
-                  : "text-muted-foreground",
-            )}
-          />
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          collisionPadding={16}
-          aria-label={`${label} filter`}
-          className="slim-ui w-72 max-w-[calc(100vw-2rem)] gap-2 p-2"
-        >
-          {!field ? (
-            <FieldErrorText quiet>
-              This saved filter refers to an unavailable field. Remove it before
-              saving.
-            </FieldErrorText>
-          ) : isChoiceChecklist ? (
-            <ChoiceFilterBody
-              moduleId={moduleId}
-              field={field}
-              filter={currentFilter}
-              filterIndex={filterIndex}
-              pinned={pinned}
-              definition={definition}
-              logic={logic}
-              refreshKey={refreshKey}
-              open={open}
-              onChangeFilter={handleBodyChange}
-            />
-          ) : isUserField ? (
-            <UserFilterBody
-              moduleId={moduleId}
-              field={field}
-              filter={currentFilter}
-              filterIndex={filterIndex}
-              userNames={userNames}
-              open={open}
-              onRememberUsers={onRememberUsers}
-              onChangeFilter={handleBodyChange}
-            />
-          ) : needsValue ? (
-            <Field>
-              <FieldLabel htmlFor={valueId}>Value</FieldLabel>
-              {currentFilter.expectedType === "boolean" ? (
-                <Select
-                  id={valueId}
-                  value={String(currentFilter.value ?? "")}
-                  onValueChange={(value) =>
-                    onChangeFilter({
-                      ...currentFilter,
-                      value: value === "" ? "" : value === "true",
-                    })
-                  }
-                >
-                  <option value="">Choose…</option>
-                  <option value="true">True</option>
-                  <option value="false">False</option>
-                </Select>
-              ) : currentFilter.expectedType === "select" ? (
-                <Select
-                  id={valueId}
-                  value={valueText}
-                  onValueChange={(value) =>
-                    onChangeFilter({ ...currentFilter, value })
-                  }
-                >
-                  <option value="">Choose a value</option>
-                  {valueText && !selectChoiceSelected ? (
-                    <option value={valueText} disabled>
-                      Unavailable option
-                    </option>
-                  ) : null}
-                  {selectChoices.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              ) : (
-                <>
-                  <Input
-                    id={valueId}
-                    aria-invalid={unsafeInteger || undefined}
-                    aria-describedby={unsafeInteger ? valueErrorId : undefined}
-                    type={
-                      currentFilter.expectedType === "date"
-                        ? "date"
-                        : ["number", "decimal", "int"].includes(
-                              currentFilter.expectedType,
-                            )
-                          ? "number"
-                          : "text"
-                    }
-                    value={valueText}
-                    onChange={(event) =>
-                      onChangeFilter({
-                        ...currentFilter,
-                        value: filterValueForType(
-                          currentFilter.expectedType,
-                          event.target.value,
-                        ),
-                      })
-                    }
-                  />
-                  {unsafeInteger ? (
-                    <FieldErrorText id={valueErrorId}>
-                      {UNSAFE_INTEGER_FILTER_ERROR}
-                    </FieldErrorText>
-                  ) : null}
-                </>
-              )}
-            </Field>
-          ) : null}
-          {field ? (
-            <Field
-              className={cn(
-                (isChoiceChecklist || isUserField || needsValue) &&
-                  "border-border border-t pt-2",
-              )}
+          to={
+            currentFilter.operator === "between"
+              ? rangeBoundText(currentFilter.value, "max")
+              : ""
+          }
+          onChange={({ from, to }) =>
+            onChangeFilter({
+              fieldId: field.id,
+              expectedType: effectiveType,
+              operator: "between",
+              value: { min: from || null, max: to || null },
+            })
+          }
+          error={
+            !invalidRange
+              ? undefined
+              : hasInvalidBoundFilter(currentFilter)
+                ? INVALID_DATE_ERROR
+                : INVALID_DATE_RANGE_ERROR
+          }
+        />
+      ) : isNumberRange ? (
+        <NumberRangeFilterBody
+          idPrefix={`openview-range-${field.id}-${filterIndex ?? "pinned"}`}
+          filter={currentFilter}
+          valueErrorId={valueErrorId}
+          unsafeInteger={unsafeInteger}
+          invalidRange={invalidRange}
+          onChangeFilter={onChangeFilter}
+        />
+      ) : isBooleanRows ? (
+        <ChoiceFilterList
+          idPrefix={`openview-bool-${field.id}-${filterIndex ?? "pinned"}`}
+          mode="single"
+          ariaLabel={label}
+          options={[
+            { id: "true", label: "Yes" },
+            { id: "false", label: "No" },
+          ]}
+          selectedIds={
+            typeof currentFilter.value === "boolean"
+              ? [String(currentFilter.value)]
+              : []
+          }
+          onSelect={(selected) =>
+            onChangeFilter({ ...currentFilter, value: selected === "true" })
+          }
+        />
+      ) : needsValue ? (
+        <Field>
+          <FieldLabel htmlFor={valueId}>
+            {currentFilter.operator === "contains" &&
+            ["text", "long_text", "email", "url"].includes(effectiveType)
+              ? "Contains"
+              : "Value"}
+          </FieldLabel>
+          {currentFilter.expectedType === "select" ? (
+            <Select
+              id={valueId}
+              value={valueText}
+              onValueChange={(value) =>
+                onChangeFilter({ ...currentFilter, value })
+              }
             >
+              <option value="">Choose a value</option>
+              {valueText && !selectChoiceSelected ? (
+                <option value={valueText} disabled>
+                  Unavailable option
+                </option>
+              ) : null}
+              {selectChoices.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <>
+              <Input
+                id={valueId}
+                aria-invalid={unsafeInteger || undefined}
+                aria-describedby={unsafeInteger ? valueErrorId : undefined}
+                type={
+                  currentFilter.expectedType === "date"
+                    ? "date"
+                    : ["number", "decimal", "int"].includes(
+                          currentFilter.expectedType,
+                        )
+                      ? "number"
+                      : "text"
+                }
+                value={valueText}
+                onChange={(event) =>
+                  onChangeFilter({
+                    ...currentFilter,
+                    value: filterValueForType(
+                      currentFilter.expectedType,
+                      event.target.value,
+                    ),
+                  })
+                }
+              />
+              {unsafeInteger ? (
+                <FieldErrorText id={valueErrorId}>
+                  {UNSAFE_INTEGER_FILTER_ERROR}
+                </FieldErrorText>
+              ) : null}
+            </>
+          )}
+        </Field>
+      ) : null}
+      {field ? (
+        <div
+          className={cn(
+            (isChoiceChecklist ||
+              isUserField ||
+              isDateBasic ||
+              isNumberRange ||
+              isBooleanRows ||
+              needsValue) &&
+              "border-border border-t pt-1",
+          )}
+        >
+          <MoreOptions defaultOpen={autoOpenMore} forceOpen={forceOpenMore}>
+            <Field>
               <FieldLabel
                 htmlFor={conditionId}
                 className="text-muted-foreground text-xs"
@@ -868,18 +1082,25 @@ function FilterChipPopover({
                 value={currentFilter.operator}
                 onValueChange={(operator) => {
                   if (!isFilterOperator(operator, effectiveType)) return;
+                  const nextValue = EMPTY_OPERATORS.has(operator)
+                    ? null
+                    : operator === "in"
+                      ? []
+                      : operator === "between"
+                        ? { min: null, max: null }
+                        : operator === "relative_date"
+                          ? ""
+                          : currentFilter.operator === "in" ||
+                              currentFilter.operator === "between" ||
+                              currentFilter.operator === "relative_date"
+                            ? ""
+                            : (currentFilter.value ?? "");
                   onChangeFilter({
                     ...currentFilter,
                     fieldId: field.id,
                     expectedType: effectiveType,
                     operator,
-                    value: EMPTY_OPERATORS.has(operator)
-                      ? null
-                      : operator === "in"
-                        ? []
-                        : currentFilter.operator === "in"
-                          ? ""
-                          : (currentFilter.value ?? ""),
+                    value: nextValue,
                   });
                 }}
               >
@@ -890,43 +1111,47 @@ function FilterChipPopover({
                 ))}
               </Select>
             </Field>
-          ) : null}
-          {filter && refused && !isFilterReady(filter) ? (
-            <FieldErrorText>
-              Choose a value or remove this condition.
-            </FieldErrorText>
-          ) : filter && !isFilterReady(filter) ? (
-            <p className="text-muted-foreground text-xs">
-              Not applied yet: choose a value.
-            </p>
-          ) : null}
-          {filter && (!pinned || summary.active) ? (
-            <div className="border-border flex items-center justify-end border-t pt-1">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={removeAndReturnFocus}
+            <Field>
+              <FieldLabel
+                htmlFor={matchId}
+                className="text-muted-foreground text-xs"
               >
-                Remove filter
-              </Button>
-            </div>
-          ) : null}
-        </PopoverContent>
-      </Popover>
-      {summary.active ? (
-        <button
-          type="button"
-          disabled={disabled}
-          aria-label={`Remove filter: ${label}`}
-          className={
-            unsafeInteger ? ERROR_REMOVE_BUTTON_CLASS : REMOVE_BUTTON_CLASS
-          }
-          onClick={removeAndReturnFocus}
-        >
-          <X aria-hidden="true" className="size-3.5" />
-        </button>
+                Match
+              </FieldLabel>
+              <Select
+                id={matchId}
+                value={logic}
+                onValueChange={(value) => {
+                  if (value === "and" || value === "or") onLogicChange(value);
+                }}
+              >
+                <option value="and">All filters (and)</option>
+                <option value="or">Any filter (or)</option>
+              </Select>
+              <FieldDescription className="text-xs">
+                Applies to all filters in this list.
+              </FieldDescription>
+            </Field>
+          </MoreOptions>
+        </div>
       ) : null}
-    </span>
+      {filter && refused && !isFilterReady(filter) ? (
+        <FieldErrorText>
+          Choose a value or remove this condition.
+        </FieldErrorText>
+      ) : filter && !isFilterReady(filter) ? (
+        <p className="text-muted-foreground text-xs">
+          Not applied yet: choose a value.
+        </p>
+      ) : null}
+      {filter && (!pinned || summary.active) ? (
+        <div className="border-border flex items-center justify-end border-t pt-1">
+          <Button type="button" variant="ghost" onClick={removeAndReturnFocus}>
+            Remove filter
+          </Button>
+        </div>
+      ) : null}
+    </FilterChip>
   );
 }
 
@@ -956,7 +1181,7 @@ function DeletedFilterChip({
             <button
               type="button"
               aria-label={`Deleted records: ${label}`}
-              className={cn(CHIP_BASE_CLASS, ACTIVE_CHIP_CLASS)}
+              className={cn(filterChipBaseClass, filterChipActiveClass)}
             />
           }
         >
@@ -1003,7 +1228,7 @@ function DeletedFilterChip({
         type="button"
         disabled={disabled}
         aria-label="Remove filter: Deleted records"
-        className={REMOVE_BUTTON_CLASS}
+        className={filterChipRemoveClass}
         onClick={() => {
           onOpenChange(false);
           onChange("exclude");
@@ -1017,10 +1242,10 @@ function DeletedFilterChip({
 }
 
 /**
- * The OpenView module page's single filter row (N6): search, a pinned filter
- * for the module's first choice field (if any), active filter chips joined by
- * clickable `and`/`or`, an independent Deleted records chip, `+ Filter`, and
- * Clear all, with Sort and view actions on the right.
+ * The OpenView module page's filter row built on the shared `FilterBar`
+ * (N15, N20): search, up to three pinned chips (choice, person, date), active
+ * overflow chips (joined by `or` only when `logic === "or"`), an independent
+ * Deleted records chip, `+ Filter`, Clear all, and Sort with view actions.
  */
 export function RecordFilterBar<T extends string>({
   moduleId,
@@ -1081,9 +1306,9 @@ export function RecordFilterBar<T extends string>({
   onClearAll: () => void;
   actions?: ReactNode;
 }) {
-  const sortId = useId();
   const filterLimitReasonId = useId();
-  const addTriggerRef = useRef<HTMLButtonElement>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const wide = useFilterBarWideScreen();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [deletedMenuOpen, setDeletedMenuOpen] = useState(false);
   const [knownUserNamesByModule, setKnownUserNamesByModule] = useState<
@@ -1112,7 +1337,7 @@ export function RecordFilterBar<T extends string>({
   );
 
   const hasUserFilter = definition.filters.some(
-    (filter) => filter.expectedType === "user",
+    (filter) => filter.expectedType === "user" && filter.value !== ME_VALUE,
   );
   const userList = useQuery(
     assignableUsersOptions(moduleId, "", hasUserFilter),
@@ -1141,18 +1366,40 @@ export function RecordFilterBar<T extends string>({
     ? completeUserNames
     : knownUserNames;
 
-  // First filter on `quickField` owns the pinned Status slot; additional
-  // filters on `quickField` render as their own chips so saved views with 10
-  // filters and two on the same field display every one (N6-5).
-  const pinnedIndex = quickField
-    ? definition.filters.findIndex((filter) => filter.fieldId === quickField.id)
-    : -1;
-  const pinnedFilter =
-    pinnedIndex >= 0 ? definition.filters[pinnedIndex] : null;
-  const pinnedKey =
-    pinnedIndex >= 0 && pinnedFilter
-      ? rowKeyFor(pinnedFilter, pinnedIndex)
-      : "pinned-status";
+  const isEntryActive = (filter: SavedFilter | null) =>
+    Boolean(
+      filter &&
+      (isFilterApplied(filter) ||
+        hasUnsafeIntegerFilter(filter) ||
+        hasInvalidRangeFilter(filter)),
+    );
+
+  // First filter on each pinned field owns that pinned slot; extra filters on
+  // the same field render as their own chips so saved views with 10 filters
+  // display every one (N6-5, N15).
+  const pinnedList = useMemo(
+    () => pinnedFilterFields(fields, quickField),
+    [fields, quickField],
+  );
+  const usedPinnedIndices = new Set<number>();
+  const pinnedSlots = pinnedList.map((field) => {
+    const pinnedIndex = definition.filters.findIndex(
+      (filter) => filter.fieldId === field.id,
+    );
+    if (pinnedIndex >= 0) usedPinnedIndices.add(pinnedIndex);
+    const filter = pinnedIndex >= 0 ? definition.filters[pinnedIndex] : null;
+    const slotKey = `pinned-${field.id}`;
+    const openKeyForSlot =
+      pinnedIndex >= 0 && filter ? rowKeyFor(filter, pinnedIndex) : slotKey;
+    return {
+      field,
+      slotKey,
+      pinnedIndex,
+      filter,
+      openKey: openKeyForSlot,
+      active: isEntryActive(filter),
+    };
+  });
 
   const otherEntries = definition.filters
     .map((filter, index) => ({
@@ -1160,13 +1407,13 @@ export function RecordFilterBar<T extends string>({
       index,
       key: rowKeyFor(filter, index),
     }))
-    .filter(({ index }) => index !== pinnedIndex);
+    .filter(({ index }) => !usedPinnedIndices.has(index));
 
   useEffect(() => {
     if (!focusRefusedRow) return;
     const refusedIndex = definition.filters.findIndex(
       (filter, index) =>
-        !isFilterReady(filter) &&
+        !isFilterApplied(filter) &&
         Boolean(refusedRowKeys?.has(rowKeyFor(filter, index))),
     );
     if (refusedIndex >= 0) {
@@ -1184,20 +1431,17 @@ export function RecordFilterBar<T extends string>({
 
   useEffect(() => {
     if (!openRequest) return;
-    addTriggerRef.current?.click();
+    addButtonRef.current?.click();
     onOpenRequestHandled?.();
   }, [onOpenRequestHandled, openRequest]);
 
-  const pinnedActive = Boolean(
-    pinnedFilter &&
-    (isFilterApplied(pinnedFilter) || hasUnsafeIntegerFilter(pinnedFilter)),
-  );
-  const hasAnyActiveFilter =
-    pinnedActive ||
-    otherEntries.some(
-      ({ filter }) => isFilterApplied(filter) || hasUnsafeIntegerFilter(filter),
-    ) ||
-    definition.deleted !== "exclude";
+  // One filter has its own remove button; a second thing to clear earns
+  // "Clear all", so the first choice never pushes the row onto a new line.
+  const clearableCount =
+    pinnedSlots.filter((slot) => slot.active).length +
+    otherEntries.filter(({ filter }) => isEntryActive(filter)).length +
+    (definition.deleted !== "exclude" ? 1 : 0) +
+    (query ? 1 : 0);
 
   const returnFocus = () => {
     window.requestAnimationFrame(() => {
@@ -1205,285 +1449,254 @@ export function RecordFilterBar<T extends string>({
         document.activeElement === document.body ||
         document.activeElement === null
       ) {
-        (addTriggerRef.current ?? document.getElementById(searchId))?.focus();
+        (addButtonRef.current ?? document.getElementById(searchId))?.focus();
       }
     });
   };
 
+  const firstInactivePinnedKey =
+    pinnedSlots.find((slot) => !slot.active)?.slotKey ?? null;
+  const visiblePinnedSlots = wide
+    ? pinnedSlots
+    : pinnedSlots.filter(
+        (slot) =>
+          slot.active ||
+          slot.slotKey === firstInactivePinnedKey ||
+          openKey === slot.openKey,
+      );
+  const phoneOverflowPinnedSlots = wide
+    ? []
+    : pinnedSlots.filter(
+        (slot) =>
+          !slot.active &&
+          slot.slotKey !== firstInactivePinnedKey &&
+          openKey !== slot.openKey,
+      );
+
   const pinnedLimitReached =
-    pinnedIndex === -1 && definition.filters.length >= MAX_VIEW_FILTERS;
+    pinnedSlots.some((slot) => slot.pinnedIndex === -1) &&
+    definition.filters.length >= MAX_VIEW_FILTERS;
+  const emptyPinnedFieldIds = new Set(
+    pinnedSlots
+      .filter((slot) => slot.pinnedIndex === -1)
+      .map((slot) => slot.field.id),
+  );
   const addableFields =
     definition.filters.length >= MAX_VIEW_FILTERS
       ? []
-      : fields.filter((field) =>
-          pinnedIndex === -1 && quickField ? field.id !== quickField.id : true,
-        );
+      : fields.filter((field) => !emptyPinnedFieldIds.has(field.id));
   const showDeletedInAdd = definition.deleted === "exclude";
 
-  const isEntryActive = (filter: SavedFilter) =>
-    isFilterApplied(filter) || hasUnsafeIntegerFilter(filter);
+  const addItems: FilterBarAddItem[] = [
+    ...(definition.filters.length < MAX_VIEW_FILTERS
+      ? phoneOverflowPinnedSlots.map((slot) => ({
+          key: `pinned-overflow-${slot.field.id}`,
+          label: slot.field.name,
+          onSelect: () => setOpenKey(slot.openKey),
+        }))
+      : []),
+    ...addableFields.map((field) => ({
+      key: field.id,
+      label: field.name,
+      onSelect: () => {
+        const expectedType = openViewEffectiveFieldType(field);
+        const nextKey = onAddFilter(
+          defaultFilterForField(field.id, expectedType),
+        );
+        if (nextKey) setOpenKey(nextKey);
+      },
+    })),
+    ...(showDeletedInAdd
+      ? [
+          {
+            key: "show-deleted-records",
+            label: "Show deleted records",
+            separatorBefore:
+              addableFields.length > 0 ||
+              (definition.filters.length < MAX_VIEW_FILTERS &&
+                phoneOverflowPinnedSlots.length > 0),
+            onSelect: () => {
+              onDeletedChange("include");
+              setDeletedMenuOpen(true);
+            },
+          },
+        ]
+      : []),
+  ];
 
-  const renderJoiner = (beforeKey: string) => (
-    <button
-      key={`join-${beforeKey}`}
-      type="button"
-      disabled={filtersDisabled}
-      aria-label={
-        definition.logic === "and"
-          ? "Filters are joined by and. Change to or"
-          : "Filters are joined by or. Change to and"
-      }
-      title={
-        definition.logic === "and"
-          ? "A record must match every filter. Click to match any."
-          : "A record can match any filter. Click to match every."
-      }
-      className="text-foreground hover:text-action-text decoration-muted-foreground focus-visible:outline-ring inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sm px-1 text-sm font-medium underline decoration-dotted underline-offset-4 outline-none focus-visible:outline-2 xl:min-h-8 xl:min-w-0"
-      onClick={() => onLogicChange(definition.logic === "and" ? "or" : "and")}
-    >
-      {definition.logic}
-    </button>
-  );
+  const renderOrJoiner = (beforeKey: string) =>
+    definition.logic === "or" ? (
+      <button
+        key={`join-${beforeKey}`}
+        type="button"
+        disabled={filtersDisabled}
+        aria-label="Filters are joined by or. Change to and"
+        title="A record can match any filter. Click to match every."
+        className="text-foreground hover:text-action-text decoration-muted-foreground focus-visible:outline-ring inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sm px-1 text-sm font-medium underline decoration-dotted underline-offset-4 outline-none focus-visible:outline-2 xl:min-h-8 xl:min-w-0"
+        onClick={() => onLogicChange("and")}
+      >
+        or
+      </button>
+    ) : null;
+
+  const hasActivePinned = visiblePinnedSlots.some((slot) => slot.active);
 
   return (
-    <section
-      aria-label={`Search ${moduleName} controls`}
-      className="flex min-w-0 shrink-0 flex-col gap-2"
+    <FilterBar
+      label={`Search ${moduleName} controls`}
+      search={{
+        id: searchId,
+        label: `Search ${moduleName}`,
+        placeholder: `Search ${moduleName.toLowerCase()}`,
+        maxLength: 240,
+        value: query,
+        onChange: onQueryChange,
+      }}
+      addFilter={{
+        items: addItems,
+        ariaLabel: "Add filter",
+        disabled: filtersDisabled,
+      }}
+      addButtonRef={addButtonRef}
+      onClearAll={
+        clearableCount > 1
+          ? () => {
+              setOpenKey(null);
+              setDeletedMenuOpen(false);
+              onClearAll();
+              window.requestAnimationFrame(() =>
+                document.getElementById(searchId)?.focus(),
+              );
+            }
+          : null
+      }
+      clearAllDisabled={filtersDisabled}
+      sort={{
+        value: sort,
+        label: "Sort",
+        options: sortOptions,
+        onChange: onSortChange,
+        disabled: sortDisabled,
+      }}
+      actions={actions}
+      afterRow={
+        pinnedLimitReached ? (
+          <p id={filterLimitReasonId} className="text-muted-foreground text-xs">
+            {FILTER_LIMIT_REASON}
+          </p>
+        ) : null
+      }
     >
-      <div className="flex min-w-0 flex-wrap items-start gap-2 xl:flex-nowrap">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <div data-search-row="" className="relative w-full shrink-0 md:w-60">
-            <Search
-              aria-hidden="true"
-              className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-            />
-            <Input
-              id={searchId}
-              aria-label={`Search ${moduleName}`}
-              type="search"
-              maxLength={240}
-              className="pl-9"
-              placeholder={`Search ${moduleName.toLowerCase()}`}
-              value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
-            />
-          </div>
-
-          {quickField ? (
+      {visiblePinnedSlots.map((slot, slotIndex) => {
+        const hasPriorActive = visiblePinnedSlots
+          .slice(0, slotIndex)
+          .some((prior) => prior.active);
+        const joiner =
+          slot.active && hasPriorActive ? renderOrJoiner(slot.openKey) : null;
+        const limitDisabled =
+          slot.pinnedIndex === -1 &&
+          definition.filters.length >= MAX_VIEW_FILTERS;
+        return (
+          <span key={slot.slotKey} className="contents">
+            {joiner}
             <FilterChipPopover
-              key="pinned-status"
               moduleId={moduleId}
-              label={quickField.name}
-              field={quickField}
-              filter={pinnedFilter}
-              filterIndex={pinnedIndex >= 0 ? pinnedIndex : null}
+              label={slot.field.name}
+              field={slot.field}
+              filter={slot.filter}
+              filterIndex={slot.pinnedIndex >= 0 ? slot.pinnedIndex : null}
               definition={definition}
               logic={definition.logic}
               refreshKey={refreshKey}
               userNames={displayUserNames}
               userListComplete={userListComplete}
-              open={openKey === pinnedKey}
+              open={openKey === slot.openKey}
               refused={
-                pinnedIndex >= 0 && Boolean(refusedRowKeys?.has(pinnedKey))
+                slot.pinnedIndex >= 0 &&
+                Boolean(refusedRowKeys?.has(slot.openKey))
               }
-              disabled={filtersDisabled || pinnedLimitReached}
-              disabledReason={
-                pinnedLimitReached ? FILTER_LIMIT_REASON : undefined
-              }
-              disabledReasonId={
-                pinnedLimitReached ? filterLimitReasonId : undefined
-              }
+              disabled={filtersDisabled || limitDisabled}
+              disabledReason={limitDisabled ? FILTER_LIMIT_REASON : undefined}
+              disabledReasonId={limitDisabled ? filterLimitReasonId : undefined}
               pinned
               onOpenChange={(nextOpen) =>
-                setOpenKey(nextOpen ? pinnedKey : null)
+                setOpenKey(nextOpen ? slot.openKey : null)
               }
               onCloseDirect={() => setOpenKey(null)}
               onRememberUsers={rememberUsers}
+              onLogicChange={onLogicChange}
               onChangeFilter={(next) => {
                 if (next === null) {
-                  if (pinnedIndex >= 0) onRemoveFilter(pinnedIndex);
+                  if (slot.pinnedIndex >= 0) onRemoveFilter(slot.pinnedIndex);
                   return;
                 }
-                if (pinnedIndex >= 0) onUpdateFilter(pinnedIndex, next);
+                if (slot.pinnedIndex >= 0)
+                  onUpdateFilter(slot.pinnedIndex, next);
                 else {
                   const nextKey = onAddFilter(next);
                   if (nextKey) setOpenKey(nextKey);
                 }
               }}
               onRemove={() => {
-                if (pinnedIndex >= 0) onRemoveFilter(pinnedIndex);
+                if (slot.pinnedIndex >= 0) onRemoveFilter(slot.pinnedIndex);
               }}
               returnFocusOnClose={returnFocus}
             />
-          ) : null}
+          </span>
+        );
+      })}
 
-          {otherEntries.map(({ filter, index, key }, entryIndex) => {
-            const field = activeFields.get(filter.fieldId);
-            const label = field?.name ?? "Unavailable field";
-            const isActive = isEntryActive(filter);
-            const hasPriorActive =
-              pinnedActive ||
-              otherEntries
-                .slice(0, entryIndex)
-                .some((entry) => isEntryActive(entry.filter));
-            const joiner =
-              isActive && hasPriorActive ? renderJoiner(key) : null;
-            return (
-              <span key={key} className="contents">
-                {joiner}
-                <FilterChipPopover
-                  moduleId={moduleId}
-                  label={label}
-                  field={field}
-                  filter={filter}
-                  filterIndex={index}
-                  definition={definition}
-                  logic={definition.logic}
-                  refreshKey={refreshKey}
-                  userNames={displayUserNames}
-                  userListComplete={userListComplete}
-                  open={openKey === key}
-                  refused={Boolean(refusedRowKeys?.has(key))}
-                  disabled={filtersDisabled}
-                  pinned={false}
-                  onOpenChange={(nextOpen) => setOpenKey(nextOpen ? key : null)}
-                  onCloseDirect={() => setOpenKey(null)}
-                  onRememberUsers={rememberUsers}
-                  onChangeFilter={(next) => {
-                    if (next === null) onRemoveFilter(index);
-                    else onUpdateFilter(index, next);
-                  }}
-                  onRemove={() => onRemoveFilter(index)}
-                  returnFocusOnClose={returnFocus}
-                />
-              </span>
-            );
-          })}
-
-          <DeletedFilterChip
-            value={definition.deleted}
-            open={deletedMenuOpen}
-            disabled={filtersDisabled}
-            onOpenChange={setDeletedMenuOpen}
-            onChange={onDeletedChange}
-            returnFocusOnClose={returnFocus}
-          />
-
-          {addableFields.length > 0 || showDeletedInAdd ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                disabled={filtersDisabled}
-                render={
-                  <Button
-                    ref={addTriggerRef}
-                    type="button"
-                    variant="ghost"
-                    className="shrink-0 gap-1 px-2"
-                  />
-                }
-              >
-                <Plus aria-hidden="true" className="size-4" />
-                Filter
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="start"
-                aria-label="Add filter"
-                className="slim-ui min-w-52"
-              >
-                {addableFields.map((field) => (
-                  <DropdownMenuItem
-                    key={field.id}
-                    onClick={() => {
-                      const expectedType = openViewEffectiveFieldType(field);
-                      const nextKey = onAddFilter({
-                        fieldId: field.id,
-                        expectedType,
-                        operator: "eq",
-                        value: "",
-                      });
-                      if (nextKey) setOpenKey(nextKey);
-                    }}
-                  >
-                    {field.name}
-                  </DropdownMenuItem>
-                ))}
-                {addableFields.length > 0 && showDeletedInAdd ? (
-                  <DropdownMenuSeparator />
-                ) : null}
-                {showDeletedInAdd ? (
-                  <DropdownMenuItem
-                    onClick={() => {
-                      onDeletedChange("include");
-                      setDeletedMenuOpen(true);
-                    }}
-                  >
-                    Show deleted records
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-
-          {hasAnyActiveFilter || query ? (
-            <Button
-              type="button"
-              variant="ghost"
+      {otherEntries.map(({ filter, index, key }, entryIndex) => {
+        const field = activeFields.get(filter.fieldId);
+        const label = field?.name ?? "Unavailable field";
+        const isActive = isEntryActive(filter);
+        const hasPriorActive =
+          hasActivePinned ||
+          otherEntries
+            .slice(0, entryIndex)
+            .some((entry) => isEntryActive(entry.filter));
+        const joiner = isActive && hasPriorActive ? renderOrJoiner(key) : null;
+        return (
+          <span key={key} className="contents">
+            {joiner}
+            <FilterChipPopover
+              moduleId={moduleId}
+              label={label}
+              field={field}
+              filter={filter}
+              filterIndex={index}
+              definition={definition}
+              logic={definition.logic}
+              refreshKey={refreshKey}
+              userNames={displayUserNames}
+              userListComplete={userListComplete}
+              open={openKey === key}
+              refused={Boolean(refusedRowKeys?.has(key))}
               disabled={filtersDisabled}
-              className="text-muted-foreground shrink-0 px-2"
-              onClick={() => {
-                setOpenKey(null);
-                setDeletedMenuOpen(false);
-                onClearAll();
-                window.requestAnimationFrame(() =>
-                  document.getElementById(searchId)?.focus(),
-                );
+              pinned={false}
+              onOpenChange={(nextOpen) => setOpenKey(nextOpen ? key : null)}
+              onCloseDirect={() => setOpenKey(null)}
+              onRememberUsers={rememberUsers}
+              onLogicChange={onLogicChange}
+              onChangeFilter={(next) => {
+                if (next === null) onRemoveFilter(index);
+                else onUpdateFilter(index, next);
               }}
-            >
-              Clear all
-            </Button>
-          ) : null}
-        </div>
+              onRemove={() => onRemoveFilter(index)}
+              returnFocusOnClose={returnFocus}
+            />
+          </span>
+        );
+      })}
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:w-full max-md:justify-between">
-          <div className="flex min-w-0 items-center gap-2">
-            <label
-              htmlFor={sortId}
-              className="text-muted-foreground text-sm whitespace-nowrap max-sm:sr-only"
-            >
-              Sort:
-            </label>
-            <NativeSelect
-              id={sortId}
-              aria-label="Sort"
-              className="max-w-full [&_select]:field-sizing-content [&_select]:font-medium"
-              value={sort}
-              disabled={sortDisabled}
-              onChange={(event) => {
-                const option = sortOptions.find(
-                  (item) => item.value === event.target.value,
-                );
-                if (option) onSortChange(option.value);
-              }}
-            >
-              {sortOptions.map((option) => (
-                <NativeSelectOption
-                  key={option.value}
-                  value={option.value}
-                  disabled={option.disabled}
-                >
-                  {option.label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </div>
-          {actions}
-        </div>
-      </div>
-      {pinnedLimitReached ? (
-        <p id={filterLimitReasonId} className="text-muted-foreground text-xs">
-          {FILTER_LIMIT_REASON}
-        </p>
-      ) : null}
-    </section>
+      <DeletedFilterChip
+        value={definition.deleted}
+        open={deletedMenuOpen}
+        disabled={filtersDisabled}
+        onOpenChange={setDeletedMenuOpen}
+        onChange={onDeletedChange}
+        returnFocusOnClose={returnFocus}
+      />
+    </FilterBar>
   );
 }

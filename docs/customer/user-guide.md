@@ -264,8 +264,9 @@ Use the bar above the list.
 
 1. Type a word in **Search**. The list shows the records that match.
 2. To sort, choose an order in the sort list.
-3. To filter, use the pinned choice filter (such as **Status**) or select **Filter** and choose a field. When two or more filters are active, select **and** or **or** between them to switch how they combine.
-4. To remove one filter, select its remove button. To clear search and all filters, select **Clear all**.
+3. To filter, use the pinned filters above the list (the first choice, person, and date fields on wider screens) or select **Filter** and choose a field. On phones, extra inactive pinned filters appear at the top of **Filter**. Each filter opens simple controls: choices with counts, **Me** and people search, **Today** / **This week** / **This month** and **From** / **To** for dates, **At least** / **At most** for numbers, **Yes** / **No** for checkboxes, and **Contains** for text.
+4. Select **More options** inside a filter to change its **Condition** (such as **before** or **after** for dates, **less than** or **greater than** for numbers, or **is empty**) or to change **Match** between **All filters (and)** and **Any filter (or)** for all filters in the list. When **Any filter (or)** is on, **or** appears between active filters. **More options** opens automatically for a saved filter that uses an advanced condition.
+5. To remove one filter, select its remove button. When there are two or more things to clear, **Clear all** clears the search and all filters.
 
 To change how the list looks, choose **Table** or **Grid** in the layout menu. To choose which fields show, select **Columns**.
 

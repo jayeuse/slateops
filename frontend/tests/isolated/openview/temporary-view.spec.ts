@@ -76,6 +76,12 @@ test("a draft equal to its View, or with only unfinished filters, keeps no addre
       ...base.definition,
       filters: [
         { fieldId: stockField, expectedType: "int", operator: "lt", value: "" },
+        {
+          fieldId: stockField,
+          expectedType: "int",
+          operator: "between",
+          value: { min: 50, max: 10 },
+        },
       ],
     },
   };
