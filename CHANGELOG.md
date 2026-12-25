@@ -36,6 +36,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- The Whiteboard and Stockroom looks now use the same sizes, lines and weights as Slate, with their own colors and fonts. (#220)
 - Filters on record lists take one or two clicks, with the exact conditions under More options. (#218)
 - Each person has the same letters and the same soft color on every page, and the gray silhouettes are gone. (#217)
 - Pill buttons slide to the chosen option on every page, show no numbers, and sit under the page header in System health and Audit too. (#215)
