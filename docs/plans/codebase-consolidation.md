@@ -38,8 +38,8 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 8 | R4 Live updates of lists | Merged: #253 |
 | 9 | R5 Refresh helper | Merged: #254 |
 | 10 | R6 Focus after Load more | Merged: #255 |
-| 11 | R7a Access-lost check | PR open: #256 |
-| 12 | R7b Sign-in-refused check | Not started; after R7a |
+| 11 | R7a Access-lost check | Merged: #256 |
+| 12 | R7b Sign-in-refused check | PR open: #257 |
 | 13 | R7c Group errors and stale revision | Not started; after R7b |
 | | **Stop.** The owner checks the result and decides on Part 2 | |
 
