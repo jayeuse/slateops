@@ -1,6 +1,6 @@
 # Codebase consolidation
 
-> **Status: in progress (2026-12-26). Part 1 is done. Part 6 and card R17a are approved.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
+> **Status: in progress (2026-12-26). Part 1, card R17a and Part 6 are done, except X8 and the Sandbox dialog of X14, which wait for the owner.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
 
 ## Problem
 
@@ -56,7 +56,7 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 26 | R17a Boards error texts (X13 needs it) | Merged: #269 |
 | 27 | X13 Failed reads | Merged: #270 |
 | 28 | X14 Dialogs | Merged: #271. The Sandbox discard dialog waits for the owner: tests in `sandbox-sweep.spec.ts` and `sandbox-relationship-mappings.spec.ts` expect the old dialog |
-| 29 | X15 Sandbox dates and limits | PR open: #272 |
+| 29 | X15 Sandbox dates and limits | Merged: #272 |
 | | **Stop.** The owner checks the result and decides on the other parts | |
 
 ## Rules
