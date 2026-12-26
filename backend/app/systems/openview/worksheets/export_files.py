@@ -26,6 +26,7 @@ from fastapi import HTTPException
 from xlsxwriter import Workbook
 from xlsxwriter.exceptions import FileCreateError
 
+from app.common.spreadsheet_text import FORMULA_LIKE, safe_text
 from app.systems.openview.worksheets.schemas import (
     Cell,
     SheetErrorCell,
@@ -105,14 +106,7 @@ def _value(cell: Cell) -> Any:
 
 
 _NUMBERS = frozenset({FieldType.INTEGER, FieldType.NUMBER, FieldType.DECIMAL})
-# ``escapable(t)``: exactly what ``records/export.py: safe_text`` treats as formula-like. A
-# tab, carriage return or line feed first, or a formula character after any whitespace that
-# ``str.lstrip`` removes (listed, so the browser can use the same class).
-FORMULA_LIKE = (
-    r"(?:[\t\r\n]|[\t\n\x0b\x0c\r\x1c-\x1f \x85\xa0\u1680\u2000-\u200a\u2028\u2029"
-    r"\u202f\u205f\u3000]*[=+\-@])"
-)
-# ``needs_mark(t) = escapable(t) or (t starts with "'" and needs_mark(t[1:]))``.
+# ``needs_mark(t) = FORMULA_LIKE matches t, or (t starts with "'" and needs_mark(t[1:]))``.
 NEEDS_MARK = re.compile(r"'*" + FORMULA_LIKE)
 
 
@@ -182,7 +176,7 @@ def encode_csv(
             raise record_export.limit_exceeded()
         result.extend(encoded)
 
-    append([record_export.safe_text(column.name) for column in columns])
+    append([safe_text(column.name) for column in columns])
     count = 0
     for cells in rows:
         count += 1

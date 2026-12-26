@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import Engine, literal, select
 from sqlalchemy.orm import Session
 
+from app.common.spreadsheet_text import safe_text
 from app.core.database.organization_scope import apply_connection_scope
 from app.systems.access.policy.checks import forbidden
 from app.systems.access.users.models import User
@@ -25,7 +26,6 @@ from app.systems.sandbox.records.export import (
     MAX_ROWS,
     format_cell,
     limit_exceeded,
-    safe_text,
 )
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.query import (

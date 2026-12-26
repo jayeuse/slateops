@@ -1,6 +1,9 @@
 import Papa from "papaparse";
+import { FORMULA_LIKE } from "@/lib/spreadsheet-text";
 
 export type CsvValue = string | number | boolean | null | undefined;
+
+const FORMULA_START = new RegExp(`^${FORMULA_LIKE}`);
 
 /** Keep exported text inert when opened by spreadsheet applications. */
 export function serializeCsv(rows: readonly (readonly CsvValue[])[]): string {
@@ -9,7 +12,7 @@ export function serializeCsv(rows: readonly (readonly CsvValue[])[]): string {
     {
       quotes: true,
       newline: "\r\n",
-      escapeFormulae: /^\s*[=+\-@]/,
+      escapeFormulae: FORMULA_START,
     },
   );
 }
