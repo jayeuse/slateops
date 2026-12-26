@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: a plan for merging repeated code into shared parts, with the first part approved. (#240)
 - Internal: the old page buttons are deleted, and a lint rule keeps them out. (#238)
 - OpenView record lists, groups, and records widgets load more rows as you scroll. (#237)
 - Boards lists and OpenComms search results load more as you scroll, and their page buttons are gone. (#236)
