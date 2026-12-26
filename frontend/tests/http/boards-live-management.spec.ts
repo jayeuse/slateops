@@ -1,4 +1,3 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   installOpenViewEventSource,
   sendOpenViewEvent,
@@ -9,7 +8,15 @@ import type {
 } from "../../src/components/systems/boards/adapters/board-management-api";
 
 import { group as accessGroupFixture } from "../isolated/access/fixtures";
-import { authMeBody, defaultOrganization, isEventStream } from "./helpers/test";
+import {
+  authMeBody,
+  defaultOrganization,
+  expect,
+  isEventStream,
+  test,
+  type Locator,
+  type Page,
+} from "./helpers/test";
 import { pageOf } from "../helpers/pagination";
 import { wireBoard, wireWorkspace } from "../helpers/wire";
 import { openedSheet } from "./helpers/settled";
