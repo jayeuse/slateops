@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from sqlalchemy import event, select, text
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
@@ -26,7 +26,7 @@ import app.systems.access.users.account_operations as account_operations
 import app.systems.openview.dashboards.router as dashboards_router
 import app.systems.openview.reports.router as reports_router
 import app.systems.openview.reports.schedule_router as schedule_router
-from app.common.dependencies.auth import require_fresh_exact_admin
+from app.common.dependencies.auth import CurrentIdentity, require_fresh_exact_admin
 from app.core.database.organization_scope import scope_session
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.policy import transaction_access
@@ -40,6 +40,7 @@ from app.systems.access.users.schemas import UserUpdate
 from app.systems.comms.access import fresh_membership
 from app.systems.openview.dashboards.models import Dashboard
 from app.systems.openview.reports.models import Report
+from app.systems.openview.reports.schedule_schemas import ScheduleCreate
 from app.systems.platform.files.access import fresh_user
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.publications.executor import _apply_modules
@@ -251,7 +252,18 @@ def _locked_dashboard(db: Session, user: User, _report: Report, dashboard: Dashb
 
 
 def _schedule_manager(db: Session, user: User, report: Report, _dashboard: Dashboard) -> object:
-    return schedule_router._fresh_manager(db, user.id, report)
+    session = IdentitySession(
+        user_id=user.id, refresh_token_digest=uuid7().hex * 2,
+        csrf_token_digest=uuid7().hex * 2, expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    db.add(session)
+    db.flush()
+    schedule = ScheduleCreate(
+        enabled=False, cadence="daily", timezone_name="UTC", local_time="06:00"
+    )
+    return schedule_router.create_report_schedule(
+        report.id, schedule, user, CurrentIdentity(user, session.id, False, False), db, Response()
+    )
 
 
 @pytest.mark.parametrize(

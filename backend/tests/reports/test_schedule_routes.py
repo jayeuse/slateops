@@ -17,9 +17,10 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.common.dependencies.auth import get_current_user
+from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
 from app.core.database import get_db
 from app.core.database.session import AuditSession
+from app.systems.access.identity.models import IdentitySession
 from app.systems.access.policy.models import AccessLevel, Group, GroupAccess, GroupMember
 from app.systems.access.users.models import User
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext, set_audit_actor
@@ -35,6 +36,7 @@ from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from tests.conftest import guarded_create_engine
+from tests.live_session_support import with_live_session
 from tests.organization_scope_support import scoped_override
 from tests.rbac.support import add_user, make_group_access, organization
 
@@ -92,12 +94,11 @@ def _report(db: Session, owner: User) -> tuple[Report, Module]:
     return report, module
 
 
-def _client(db: Session, user: User) -> TestClient:
+def _client(db: Session, user: User, *, session: IdentitySession | None = None) -> TestClient:
     app = FastAPI()
     app.include_router(router, prefix="/api")
     app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[get_current_user] = scoped_override(lambda: user)
-    return TestClient(app)
+    return with_live_session(TestClient(app), db, user, session=session)
 
 
 def _daily(*, enabled: bool = True) -> dict[str, object]:
@@ -310,6 +311,39 @@ def test_schedule_manager_level_source_and_archive_boundaries(
         assert client.patch(path, json={"revision": 1, "enabled": False}).status_code == 409
 
 
+def test_a_revoked_session_cannot_create_or_change_a_schedule(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    owner = _actor(db, {"records.read": True, "records.write": True})
+    report, _module = _report(db, owner)
+    set_audit_actor(db, owner.id)
+    path = f"/api/reports/{report.id}/schedule"
+    statement = select(ReportSchedule).where(ReportSchedule.report_id == report.id)
+    now = datetime.now(UTC)
+
+    def revoked() -> IdentitySession:
+        return IdentitySession(
+            user_id=owner.id,
+            refresh_token_digest=uuid7().hex * 2,
+            csrf_token_digest=uuid7().hex * 2,
+            expires_at=now + timedelta(hours=1),
+            revoked_at=now,
+        )
+
+    with _client(db, owner, session=revoked()) as client:
+        assert client.post(path, json=_daily()).status_code == 403
+    assert db.scalar(statement) is None
+
+    with _client(db, owner) as client:
+        assert client.post(path, json=_daily()).status_code == 201
+    with _client(db, owner, session=revoked()) as client:
+        refused = client.patch(path, json={"revision": 1, "enabled": False})
+        assert refused.status_code == 403
+    policy = db.scalar(statement.execution_options(populate_existing=True))
+    assert policy is not None and policy.enabled and policy.revision == 1
+
+
 def test_run_committed_before_disable_remains_successful_under_report_lock(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -361,7 +395,13 @@ def test_run_committed_before_disable_remains_successful_under_report_lock(
                 csv_bytes=b"Status\r\n",
                 csv_sha256=hashlib.sha256(b"Status\r\n").hexdigest(),
             )
-            setup.add(run)
+            session = IdentitySession(
+                user_id=owner.id,
+                refresh_token_digest=uuid7().hex * 2,
+                csrf_token_digest=uuid7().hex * 2,
+                expires_at=now + timedelta(hours=1),
+            )
+            setup.add_all([run, session])
             setup.commit()
             ids = {
                 "owner": owner.id, "group": group_id, "report": report.id,
@@ -369,6 +409,7 @@ def test_run_committed_before_disable_remains_successful_under_report_lock(
                 "field": field.id, "work": work.id, "run": run.id,
                 "lease": work.lease_token,
                 "organization": report.org_id,
+                "session": session.id,
             }
 
         def request_db() -> Generator[Session, None, None]:
@@ -382,10 +423,14 @@ def test_run_committed_before_disable_remains_successful_under_report_lock(
             assert user is not None
             return user
 
+        def request_identity(db: Annotated[Session, Depends(get_db)]) -> CurrentIdentity:
+            return CurrentIdentity(request_user(db), ids["session"], False, False)
+
         app = FastAPI()
         app.include_router(router, prefix="/api")
         app.dependency_overrides[get_db] = request_db
         app.dependency_overrides[get_current_user] = scoped_override(request_user)
+        app.dependency_overrides[get_current_identity] = scoped_override(request_identity)
         path = f"/api/reports/{ids['report']}/schedule"
         attempted = Event()
         original_report = schedule_router._report
