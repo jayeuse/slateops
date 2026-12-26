@@ -29,8 +29,8 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | Order | Card | State |
 |---|---|---|
 | 1 | Private items | Four of five merged: #241 to #245. The last one comes after R2e |
-| 2 | R1 Test sign-in helper | PR open: #246 |
-| 3 | R2a Fake calendar server | Not started |
+| 2 | R1 Test sign-in helper | Merged: #246 |
+| 3 | R2a Fake calendar server | PR open: #247 |
 | 4 | R2b Calculated-field survival test | Not started |
 | 5 | R2c Workspace replies | Not started |
 | 6 | R2d Sign-in replies | Not started |
