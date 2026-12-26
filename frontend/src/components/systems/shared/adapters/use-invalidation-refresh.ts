@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  subscribeWorkspaceInvalidations,
+  subscribeWorkspaceUpdates,
   type WorkspaceInvalidation,
 } from "./invalidation-events";
 
@@ -19,25 +19,12 @@ export function useInvalidationRefresh(
     const refresh = () => {
       if (active) setKey((value) => value + 1);
     };
-    // A stream that is already live admits this listener in the microtask it
-    // queued while subscribing, before the one below. Reads of this scope
-    // start in the same commit, after the stream was live, so they are
-    // covered and are not read again (BF-7). A stream that connects later
-    // may have missed a change since those reads: they read again.
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (event.type !== "resync" && !accepts(event)) return;
-        clearTimeout(timer);
-        timer = setTimeout(refresh, 300);
-      },
-      () => {
-        if (!subscribing) refresh();
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
+    // Reads of this scope start in the same commit as this subscription.
+    const unsubscribe = subscribeWorkspaceUpdates((event) => {
+      if (event.type !== "resync" && !accepts(event)) return;
+      clearTimeout(timer);
+      timer = setTimeout(refresh, 300);
+    }, refresh);
     return () => {
       active = false;
       clearTimeout(timer);
