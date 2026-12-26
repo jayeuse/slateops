@@ -12,10 +12,10 @@ from app.common.dependencies import get_current_user
 from app.common.listing import ListQuerySpec, execute_standard_list
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel, Group
+from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.policy.scope import includes
-from app.systems.access.users.eligibility import established_user_clause
 from app.systems.access.users.membership import bound_membership_join
-from app.systems.access.users.models import Membership, User, UserStatus
+from app.systems.access.users.models import Membership, User
 from app.systems.boards.access import board_level
 from app.systems.boards.activity_schemas import (
     BoardActivityGroup,
@@ -91,13 +91,7 @@ def _active_actor_labels(db: Session, rows: list[AuditLog]) -> dict[UUID, str]:
     actors = db.execute(
         select(User.id, User.username)
         .join(Membership, bound_membership_join())
-        .where(
-            User.id.in_(actor_ids),
-            User.status == UserStatus.ACTIVE.value,
-            User.is_deleted.is_(False),
-            User.deleted_at.is_(None),
-            established_user_clause(),
-        )
+        .where(User.id.in_(actor_ids), active_account_clause())
     ).all()
     return {actor_id: username for actor_id, username in actors}
 

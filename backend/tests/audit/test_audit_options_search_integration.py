@@ -9,7 +9,7 @@ from uuid6 import uuid7
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import UserStatus
 from app.systems.manage.audit.models import AuditAction, AuditLog
-from tests.conftest import membership_of
+from tests.conftest import end_membership, membership_of
 from tests.rbac.support import _client, add_department, add_user, make_group_access, organization
 
 pytestmark = pytest.mark.integration
@@ -86,7 +86,9 @@ def test_option_search_precedes_caps_and_matches_current_or_latest_historical_na
     assert obsolete.json() == {"entity_types": [], "actors": []}
 
 
-@pytest.mark.parametrize("actor_state", ["disabled", "unaccepted"])
+@pytest.mark.parametrize("actor_state", [
+    "disabled", "unaccepted", "membership disabled", "membership removed", "membership expired",
+])
 def test_option_search_preserves_department_scope_and_inactive_name_redaction(
     integration_db: Session, actor_state: str,
 ) -> None:
@@ -102,8 +104,10 @@ def test_option_search_preserves_department_scope_and_inactive_name_redaction(
     inactive_actor.display_name = "Inactive needle"
     if actor_state == "disabled":
         inactive_actor.status = UserStatus.DISABLED.value
-    else:
+    elif actor_state == "unaccepted":
         membership_of(db, inactive_actor.id).invitation_sent_at = inactive_actor.created_at
+    else:
+        end_membership(db, inactive_actor.id, actor_state)
     _seed(
         db,
         [

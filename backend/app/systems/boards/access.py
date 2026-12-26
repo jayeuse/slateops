@@ -20,13 +20,12 @@ from sqlalchemy import Select, and_, false, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.policy.models import AccessLevel, Group, GroupAccess, GroupMember
+from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.policy.scope import effective_levels, includes, rank
-from app.systems.access.users.eligibility import established_user_clause
 from app.systems.access.users.membership import bound_membership_join, current_membership
-from app.systems.access.users.models import Membership, User, UserRole, UserStatus
+from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.boards.models import Board, BoardGroup, BoardScope
 
 
@@ -178,16 +177,8 @@ def managed_board_clause(db: Session, user: User) -> ColumnElement[bool]:
 
 
 def _active_accounts() -> Select[UUID]:
-    timestamp = utc_now()
     return select(User.id).join(Membership, bound_membership_join()).where(
-        User.status == UserStatus.ACTIVE.value,
-        User.is_deleted.is_(False),
-        User.deleted_at.is_(None),
-        Membership.org_id == bound_organization_column(),
-        Membership.status == UserStatus.ACTIVE.value,
-        Membership.is_deleted.is_(False),
-        or_(Membership.expires_at.is_(None), Membership.expires_at > timestamp),
-        established_user_clause(),
+        active_account_clause()
     )
 
 

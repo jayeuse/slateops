@@ -28,13 +28,13 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 
 | Order | Card | State |
 |---|---|---|
-| 1 | Private items | Four of five merged: #241 to #245. The last one comes after R2e |
+| 1 | Private items | Four of five merged: #241 to #245. PR open: #252 |
 | 2 | R1 Test sign-in helper | Merged: #246 |
 | 3 | R2a Fake calendar server | Merged: #247 |
 | 4 | R2b Calculated-field survival test | Merged: #248 |
 | 5 | R2c Workspace replies | Merged: #249 |
 | 6 | R2d Sign-in replies | Merged: #250 |
-| 7 | R2e Shared test base | PR open: #251 |
+| 7 | R2e Shared test base | Merged: #251 |
 | 8 | R4 Live updates of lists | Not started |
 | 9 | R5 Refresh helper | Not started; after R4 |
 | 10 | R6 Focus after Load more | Not started; after R5 |

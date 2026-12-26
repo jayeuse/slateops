@@ -19,10 +19,17 @@ from app.systems.sandbox.modules.models import Module
 
 
 def active_account_clause(now: datetime | None = None) -> ColumnElement[bool]:
+    """An active account with a live, accepted membership in the bound organization.
+
+    The one SQL rule for who counts as a member now, and so whose name others see.
+    Use it with :func:`bound_membership_join`.
+    """
+
     timestamp = now or utc_now()
     return and_(
         User.status == UserStatus.ACTIVE.value,
         User.is_deleted.is_(False),
+        User.deleted_at.is_(None),
         Membership.org_id == bound_organization_column(),
         Membership.status == UserStatus.ACTIVE.value,
         Membership.is_deleted.is_(False),

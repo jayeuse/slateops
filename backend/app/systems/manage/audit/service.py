@@ -19,12 +19,12 @@ from app.common.listing import (
     execute_standard_list,
 )
 from app.core.database.organization_scope import bound_organization_column
-from app.systems.access.users.eligibility import established_user_clause
+from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.users.membership import (
     bound_membership_join,
     require_current_membership,
 )
-from app.systems.access.users.models import Membership, User, UserRole, UserStatus
+from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.manage.audit.models import (
     AuditAction,
     AuditLog,
@@ -259,11 +259,7 @@ def active_actor_names(db: Session, performed_by_ids: Iterable[UUID | None]) -> 
     actors = db.execute(
         select(User.id, User.display_name, User.username)
         .join(Membership, bound_membership_join()).where(
-            User.id.in_(actor_ids),
-            User.status == UserStatus.ACTIVE.value,
-            User.is_deleted.is_(False),
-            User.deleted_at.is_(None),
-            established_user_clause(),
+            User.id.in_(actor_ids), active_account_clause(),
         )
     ).all()
     return {actor_id: display_name or username for actor_id, display_name, username in actors}
@@ -323,10 +319,7 @@ def list_audit_log_options(
         current_name_matches = exists(
             select(User.id).join(Membership, bound_membership_join()).where(
                 User.id == recent_actor_rows.c.performed_by,
-                User.status == UserStatus.ACTIVE.value,
-                User.is_deleted.is_(False),
-                User.deleted_at.is_(None),
-                established_user_clause(),
+                active_account_clause(),
                 or_(
                     User.display_name.ilike(pattern, escape="\\"),
                     User.username.ilike(pattern, escape="\\"),
