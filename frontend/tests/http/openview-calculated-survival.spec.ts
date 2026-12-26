@@ -1,18 +1,11 @@
+import { expect, test, type Page, type Route } from "./helpers/test";
 import {
-  authMeBody,
-  defaultOrganization,
-  expect,
-  isEventStream,
-  isSystemStatusRead,
-  test,
-  type Page,
-  type Route,
-} from "./helpers/test";
-import { installOpenViewEventSource } from "./helpers/openview-event-source";
+  calculatedFieldIds,
+  installCalculatedFieldsApi,
+} from "./helpers/openview-calculated-fields-api";
 import { openedSheet } from "./helpers/settled";
-import { keysetPageOf, pageOf } from "../helpers/pagination";
-import { emptyWireQuery } from "../helpers/query-definitions";
-import { wireField, wireRecord, wireView } from "../helpers/wire";
+import { pageOf } from "../helpers/pagination";
+import { wireRecord } from "../helpers/wire";
 
 // A module that gains a calculated field (D6, AC-3) keeps its screens: the
 // Paylist table shows Take-home pay as a read-only column, the create dialog
@@ -20,56 +13,19 @@ import { wireField, wireRecord, wireView } from "../helpers/wire";
 // values. The response's `calculated` values update the row without another
 // read of the list.
 
-const userId = "00000000-0000-4000-8000-000000000e01";
-const departmentId = "00000000-0000-4000-8000-000000000e02";
-const moduleId = "00000000-0000-4000-8000-000000000e03";
-const viewId = "00000000-0000-4000-8000-000000000e04";
-const recordId = "00000000-0000-4000-8000-000000000e05";
-const employeeId = "00000000-0000-4000-8000-000000000e11";
-const salaryId = "00000000-0000-4000-8000-000000000e12";
-const taxId = "00000000-0000-4000-8000-000000000e13";
-const takeHomeId = "00000000-0000-4000-8000-000000000e14";
-const createdId = "00000000-0000-4000-8000-000000000e15";
+const {
+  user: userId,
+  module: moduleId,
+  view: viewId,
+  record: recordId,
+  employee: employeeId,
+  salary: salaryId,
+  tax: taxId,
+  takeHome: takeHomeId,
+  created: createdId,
+} = calculatedFieldIds;
 
-const fields = [
-  wireField({
-    id: employeeId,
-    module_id: moduleId,
-    name: "Employee",
-    type: "text",
-    required: true,
-    position: 0,
-  }),
-  wireField({
-    id: salaryId,
-    module_id: moduleId,
-    name: "Salary",
-    type: "number",
-    position: 1,
-  }),
-  wireField({
-    id: taxId,
-    module_id: moduleId,
-    name: "Tax",
-    type: "number",
-    position: 2,
-  }),
-  wireField({
-    id: takeHomeId,
-    module_id: moduleId,
-    name: "Take-home pay",
-    type: "calculated",
-    position: 3,
-    config: {
-      expression: "{Salary} - {Tax}",
-      kind: "formula",
-      result_type: "decimal",
-      repair: null,
-    },
-    added_by_department_id: departmentId,
-  }),
-];
-const columnIds = [employeeId, salaryId, taxId, takeHomeId];
+const columnIds: string[] = [employeeId, salaryId, taxId, takeHomeId];
 
 type Stored = {
   data: Record<string, unknown>;
@@ -101,8 +57,11 @@ function wire(id: string, stored: Stored, keys?: readonly string[]) {
 
 type Write = { data: Record<string, unknown> };
 
-async function installCalculatedApi(page: Page) {
-  await installOpenViewEventSource(page);
+/** The shared Paylist module, with records that this journey can change. */
+async function installPaylist(page: Page) {
+  await installCalculatedFieldsApi(page, {
+    calculated: [{ id: takeHomeId, name: "Take-home pay", position: 3 }],
+  });
   let revision = 0;
   const nextRevision = () => {
     revision += 1;
@@ -130,115 +89,12 @@ async function installCalculatedApi(page: Page) {
     hold: null as Promise<void> | null,
   };
 
-  const view = wireView({
-    id: viewId,
-    module_id: moduleId,
-    name: "All paylists",
-    is_default: true,
-    definition: emptyWireQuery({
-      columns: [
-        { field_id: employeeId, expected_type: "text" },
-        { field_id: salaryId, expected_type: "number" },
-        { field_id: taxId, expected_type: "number" },
-        { field_id: takeHomeId, expected_type: "calculated" },
-      ],
-    }),
-    presentation: {
-      version: 1,
-      layout: "table",
-      column_field_ids: columnIds,
-      pinned_field_ids: [],
-      density: "comfortable",
-      wrap: false,
-      card_size: "comfortable",
-      primary_field_id: employeeId,
-      secondary_field_id: null,
-      group_by_field_id: null,
-    },
-    created_at: "2026-12-06T08:00:00Z",
-    updated_at: "2026-12-06T08:00:00Z",
-  });
-
-  await page.route("**/api/**", async (route: Route) => {
-    if (isEventStream(route) || isSystemStatusRead(route))
-      return route.fallback();
+  await page.route("**/api/records**", async (route: Route) => {
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
-    if (url.pathname === "/api/auth/session")
-      return route.fulfill({
-        json: {
-          authenticated: true,
-          user_id: userId,
-          organization_id: defaultOrganization.org_id,
-          setup_required: false,
-          default_organization_blocked: null,
-        },
-      });
-    if (url.pathname === "/api/auth/me")
-      return route.fulfill({
-        json: authMeBody({
-          id: userId,
-          role: "admin",
-          access: [],
-          default_organization_blocked: null,
-        }),
-      });
-    if (url.pathname === "/api/departments")
-      return route.fulfill({
-        json: pageOf(
-          [
-            {
-              id: departmentId,
-              department_name: "Payroll",
-              created_at: "2026-12-06T08:00:00Z",
-              updated_at: "2026-12-06T08:00:00Z",
-              deleted_at: null,
-              is_deleted: false,
-              performed_by: userId,
-            },
-          ],
-          { limit: 100 },
-        ),
-      });
-    if (url.pathname === `/api/modules/${moduleId}`)
-      return route.fulfill({
-        json: {
-          id: moduleId,
-          module_name: "Paylist",
-          department_id: departmentId,
-          title_field_id: employeeId,
-          is_deleted: false,
-        },
-      });
-    if (url.pathname === "/api/views/data-sources")
-      return route.fulfill({
-        json: pageOf(
-          [
-            {
-              id: moduleId,
-              name: "Paylist",
-              department_id: departmentId,
-              title_field_id: employeeId,
-            },
-          ],
-          { limit: 100 },
-        ),
-      });
-    if (url.pathname === `/api/views/data-sources/${moduleId}/fields`)
-      return route.fulfill({ json: pageOf(fields, { limit: 100 }) });
-    if (url.pathname === "/api/views" && method === "GET")
-      return route.fulfill({ json: pageOf([view], { limit: 100 }) });
-    if (url.pathname === `/api/views/${viewId}` && method === "GET")
-      return route.fulfill({ json: view });
-    if (url.pathname === "/api/fields")
-      return route.fulfill({ json: pageOf([], { limit: 100 }) });
-    if (url.pathname === "/api/relationships" && method === "GET")
-      return route.fulfill({
-        json: keysetPageOf([], { limit: 100, offset: 0, total: 0 }),
-      });
-    if (url.pathname === "/api/records/aggregate-query" && method === "POST")
-      return route.fulfill({ json: pageOf([], { limit: 100 }) });
+    if (url.pathname === "/api/records/aggregate-query")
+      return route.fallback();
     if (url.pathname === "/api/records/query" && method === "POST") {
       state.queries += 1;
       if (state.hold) {
@@ -302,6 +158,8 @@ async function installCalculatedApi(page: Page) {
         });
       }
     }
+    // The explanation read stays unanswered: this journey proves the value that
+    // the record itself carries.
     return route.fulfill({ status: 404, json: { detail: "Not found" } });
   });
 
@@ -334,7 +192,7 @@ const recordRow = (page: Page) =>
 test("AC-3/D6 a calculated column shows its value read-only, and New record offers no input for it", async ({
   page,
 }) => {
-  const api = await installCalculatedApi(page);
+  const api = await installPaylist(page);
   await page.goto(listUrl);
   await expect(recordRow(page)).toBeVisible();
 
@@ -372,7 +230,7 @@ test("AC-3/D6 a calculated column shows its value read-only, and New record offe
 test("AC-3/D6 Details shows Take-home pay as a value, Edit offers no input for it, and a Salary save sends stored keys only and updates the cell from the write response", async ({
   page,
 }) => {
-  const api = await installCalculatedApi(page);
+  const api = await installPaylist(page);
   await page.goto(recordUrl);
   const sheet = await openedSheet(
     page.getByRole("dialog", { name: "Record details" }),
