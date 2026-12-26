@@ -71,7 +71,8 @@ export function authMeBody(
       id: string;
       expires_at: string;
     })[];
-    current_organization?: (MembershipBody & { access: unknown[] }) | null;
+    current_organization?:
+      (MembershipBody & { access: unknown[]; owner?: boolean }) | null;
   } & Record<string, unknown>,
 ) {
   const {
@@ -85,15 +86,15 @@ export function authMeBody(
     ...account
   } = identity;
   const organization = role ? { ...defaultOrganization, role } : null;
-  const current =
+  const open =
     current_organization !== undefined
       ? current_organization
-      : organization && {
-          ...organization,
-          access: [...access],
-          // A journey's administrator installed Slate Operations: it owns both levels.
-          owner: role === "admin",
-        };
+      : organization && { ...organization, access: [...access] };
+  const current = open && {
+    // A journey's administrator installed Slate Operations: it owns both levels.
+    owner: open.role === "admin",
+    ...open,
+  };
   return {
     username: "signed_in_person",
     operator: role === "admin",

@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   appearanceUrl,
   authMeBody,
   expect,
@@ -70,6 +71,9 @@ async function installApi(page: Page): Promise<State> {
           json: {
             authenticated: state.authenticated,
             user_id: state.authenticated ? state.userId : null,
+            organization_id: state.authenticated
+              ? defaultOrganization.org_id
+              : null,
             default_organization_blocked: null,
             setup_required: false,
           },

@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   authMeBody,
   expect,
   heldResponse,
@@ -59,6 +60,7 @@ async function installDestination(
           ? {
               authenticated: true,
               user_id: identity.id,
+              organization_id: defaultOrganization.org_id,
               default_organization_blocked: null,
               setup_required: setupRequired,
             }
@@ -469,6 +471,7 @@ for (const entry of ["/", "/login"] as const) {
         json: {
           authenticated: true,
           user_id: userId,
+          organization_id: defaultOrganization.org_id,
           setup_required: false,
           default_organization_blocked: null,
         },

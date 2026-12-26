@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   authMeBody,
   expect,
   heldResponse,
@@ -51,6 +52,7 @@ async function workspaceSession(page: Page, baseURL: string | undefined) {
           ? {
               authenticated: true,
               user_id: state.userId,
+              organization_id: defaultOrganization.org_id,
               default_organization_blocked: null,
               setup_required: false,
             }
@@ -283,6 +285,7 @@ test("an API request sharing a pending activity probe still refreshes a live ses
           ? {
               authenticated: true,
               user_id: userA,
+              organization_id: defaultOrganization.org_id,
               setup_required: false,
               default_organization_blocked: null,
             }

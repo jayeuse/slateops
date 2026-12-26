@@ -1,4 +1,9 @@
-import { expect, heldResponse, test } from "./helpers/test";
+import {
+  defaultOrganization,
+  expect,
+  heldResponse,
+  test,
+} from "./helpers/test";
 import {
   avatarFileId,
   avatarPng,
@@ -499,6 +504,7 @@ test("Profile avatar refusal rechecks once and stays usable until explicit Retry
       json: {
         authenticated: true,
         user_id: profileUserA,
+        organization_id: defaultOrganization.org_id,
         default_organization_blocked: null,
         setup_required: false,
       },

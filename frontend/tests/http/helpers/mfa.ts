@@ -1,5 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { authMeBody, quietEventSource, type Page } from "./test";
+import {
+  defaultOrganization,
+  authMeBody,
+  quietEventSource,
+  type Page,
+} from "./test";
 import { addTestStylesheet } from "./test-styles";
 
 export const mfaUserA = "00000000-0000-4000-8000-000000000001";
@@ -137,6 +142,7 @@ export async function mockMfa(
             ? {
                 authenticated: true,
                 user_id: userId,
+                organization_id: defaultOrganization.org_id,
                 setup_required: false,
                 default_organization_blocked: null,
               }

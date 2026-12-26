@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   appearanceUrl,
   expect,
   heldResponse,
@@ -34,6 +35,7 @@ async function installIdentity(
       json: {
         authenticated: true,
         user_id: user,
+        organization_id: defaultOrganization.org_id,
         setup_required: false,
         default_organization_blocked: null,
       },

@@ -1,4 +1,10 @@
-import { expect, test, type Page, isEventStream } from "./helpers/test";
+import {
+  defaultOrganization,
+  expect,
+  test,
+  type Page,
+  isEventStream,
+} from "./helpers/test";
 
 import { accessDraftStorageKey } from "../../src/components/systems/access/state/draft-journal-storage";
 
@@ -23,6 +29,7 @@ async function mockSession(page: Page, verifiedUser: () => string) {
             : {
                 authenticated: true,
                 user_id: verifiedUser(),
+                organization_id: defaultOrganization.org_id,
                 default_organization_blocked: null,
                 setup_required: false,
               },
@@ -87,6 +94,7 @@ test("logout with a failed draft cleanup stays on a recovery screen", async ({
         : {
             authenticated: true,
             user_id: userA,
+            organization_id: defaultOrganization.org_id,
             default_organization_blocked: null,
             setup_required: false,
           },

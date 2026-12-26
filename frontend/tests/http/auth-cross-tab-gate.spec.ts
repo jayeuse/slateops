@@ -307,6 +307,7 @@ test("blurring during the first session check does not strand an unverified work
         body: JSON.stringify({
           authenticated: true,
           user_id: userA,
+          organization_id: defaultOrganization.org_id,
           default_organization_blocked: null,
           setup_required: false,
         }),
@@ -356,6 +357,7 @@ test("a returning tab checks in the background and ignores delayed old-account r
       body: JSON.stringify({
         authenticated: true,
         user_id: requestedUser,
+        organization_id: defaultOrganization.org_id,
         default_organization_blocked: null,
         setup_required: false,
       }),
@@ -455,6 +457,7 @@ test("a returning tab with a revoked session goes to sign-in", async ({
           ? {
               authenticated: true,
               user_id: userA,
+              organization_id: defaultOrganization.org_id,
               setup_required: false,
               default_organization_blocked: null,
             }
@@ -487,6 +490,7 @@ test("an unavailable returning-tab check keeps the page and the next return reco
         ? JSON.stringify({
             authenticated: true,
             user_id: userA,
+            organization_id: defaultOrganization.org_id,
             default_organization_blocked: null,
             setup_required: false,
           })
@@ -535,6 +539,7 @@ test("a returning tab starts a new identity check while an old refresh remains p
           : {
               authenticated: true,
               user_id: activeUser,
+              organization_id: defaultOrganization.org_id,
               default_organization_blocked: null,
               setup_required: false,
             },
@@ -613,6 +618,7 @@ test("another tab's sign-in reloads this tab into the new account with no Leave 
       body: JSON.stringify({
         authenticated: true,
         user_id: activeUser,
+        organization_id: defaultOrganization.org_id,
         default_organization_blocked: null,
         setup_required: false,
       }),
@@ -668,6 +674,7 @@ test("a new return replaces a session check that never settles", async ({
         body: JSON.stringify({
           authenticated: true,
           user_id: userA,
+          organization_id: defaultOrganization.org_id,
           default_organization_blocked: null,
           setup_required: false,
         }),

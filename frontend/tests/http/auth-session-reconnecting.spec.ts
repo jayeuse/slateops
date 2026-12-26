@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   authMeBody,
   expect,
   quietEventSource,
@@ -30,6 +31,7 @@ async function workspaceWithAuthOutage(page: Page, baseURL?: string) {
         : {
             authenticated: true,
             user_id: userId,
+            organization_id: defaultOrganization.org_id,
             default_organization_blocked: null,
             setup_required: false,
           },

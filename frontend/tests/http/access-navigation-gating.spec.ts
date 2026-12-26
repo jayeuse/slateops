@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   authMeBody,
   expect,
   test,
@@ -23,6 +24,7 @@ async function signIn(page: Page, identity: Identity) {
         json: {
           authenticated: true,
           user_id: userId,
+          organization_id: defaultOrganization.org_id,
           setup_required: false,
           default_organization_blocked: null,
         },

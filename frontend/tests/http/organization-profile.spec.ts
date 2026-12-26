@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   expect,
   heldResponse,
   test,
@@ -79,6 +80,7 @@ async function installProfile(page: Page): Promise<Api> {
           json: {
             authenticated: true,
             user_id: api.userId,
+            organization_id: defaultOrganization.org_id,
             default_organization_blocked: null,
             setup_required: false,
           },

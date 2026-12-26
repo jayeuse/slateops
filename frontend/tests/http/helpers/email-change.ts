@@ -1,4 +1,4 @@
-import { expect, type Page } from "./test";
+import { defaultOrganization, expect, type Page } from "./test";
 import { profileGate, profileUserA } from "./profile-api";
 
 export const currentEmailProof = "c".repeat(56);
@@ -54,6 +54,7 @@ export async function installEmailChangeApi(
           ? {
               authenticated: true,
               user_id: profileUserA,
+              organization_id: defaultOrganization.org_id,
               default_organization_blocked: null,
               setup_required: false,
             }
