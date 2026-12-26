@@ -51,8 +51,8 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 21 | X8 Invitation errors | Waits for the owner: a test in `test_mfa_observations_integration.py` expects the old 409 |
 | 22 | X9 Quiet hours | Dropped: a test shows that a restore already refuses a half-set quiet period (422) and that history shows it as it was; `minuteIn` cannot return `NaN` in a browser |
 | 23 | X10 Sandbox and live field checks | Merged: #266 |
-| 24 | X11 Notifications of expired posts | PR open: #267 |
-| 25 | X12 Comms thread title | Not started |
+| 24 | X11 Notifications of expired posts | Merged: #267 |
+| 25 | X12 Comms thread title | PR open: #268 |
 | 26 | R17a Boards error texts (X13 needs it) | Not started |
 | 27 | X13 Failed reads | Not started |
 | 28 | X14 Dialogs | Not started |
