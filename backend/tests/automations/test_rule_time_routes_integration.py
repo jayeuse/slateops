@@ -14,7 +14,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.common.dependencies.auth import get_current_user
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
@@ -22,7 +21,6 @@ from app.systems.boards.kanban_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation, CommsMember
 from app.systems.comms.settings.models import CommsSettings
-from app.systems.manage.audit.context import set_audit_actor
 from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
 from app.systems.manage.licensing.models import InstallationLicense
@@ -36,7 +34,6 @@ from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 from tests.licensing.support import development_public_key, install, license_text
 from tests.live_session_support import with_live_session
-from tests.organization_scope_support import scoped_override
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 
 pytestmark = pytest.mark.integration
@@ -66,14 +63,7 @@ class _RuleTimeWorld:
         app = FastAPI()
         app.include_router(automation_rules_router, prefix="/api")
         app.dependency_overrides[get_db] = lambda: self.db
-        client = with_live_session(TestClient(app), self.db, user)
-
-        def bound_user() -> User:
-            set_audit_actor(self.db, user.id)
-            return user
-
-        app.dependency_overrides[get_current_user] = scoped_override(bound_user)
-        return client
+        return with_live_session(TestClient(app), self.db, user)
 
 
 @pytest.fixture

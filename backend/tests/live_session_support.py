@@ -47,12 +47,18 @@ def with_live_session(
     db.commit()
     session_id = session.id
 
+    # Several clients share one test session, so each request names its own person, as
+    # the real identity dependency does.
+    def user() -> User:
+        set_audit_actor(db, actor.id)
+        return actor
+
     def identity() -> CurrentIdentity:
         set_audit_actor(db, actor.id)
         return CurrentIdentity(actor, session_id, False, False)
 
     app = client.app
     assert isinstance(app, FastAPI)
-    app.dependency_overrides[get_current_user] = scoped_override(lambda: actor)
+    app.dependency_overrides[get_current_user] = scoped_override(user)
     app.dependency_overrides[get_current_identity] = scoped_override(identity)
     return client

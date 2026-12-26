@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.common.dependencies import auth as auth_dep
-from app.common.dependencies.auth import get_current_user
 from app.core.database import get_db
 from app.core.integrations.supabase_auth import (
     ProviderAccessIdentity,
@@ -47,7 +46,6 @@ from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
 from app.systems.sandbox.relationships.router import router as relationships_router
 from tests.licensing.support import development_public_key, install, license_text
 from tests.live_session_support import with_live_session
-from tests.organization_scope_support import scoped_override
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 from tests.record_versions import record_version
 from tests.sandbox_record_events.support import option_id
@@ -84,16 +82,7 @@ class _WritePathsWorld:
         ):
             app.include_router(r, prefix="/api")
         app.dependency_overrides[get_db] = lambda: self.db
-        client = with_live_session(TestClient(app), self.db, user)
-
-        # The shared test session keeps the last person, so bind this one per request,
-        # as get_current_identity does on a real request's own session.
-        def bound_user() -> User:
-            set_audit_actor(self.db, user.id)
-            return user
-
-        app.dependency_overrides[get_current_user] = scoped_override(bound_user)
-        return client
+        return with_live_session(TestClient(app), self.db, user)
 
 
 @pytest.fixture
