@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isTransientApiError } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
 import { listBoardEventOccurrences } from "../adapters/board-events-api";
 import type { BoardEventOccurrencePage } from "../adapters/board-events-api";
@@ -104,10 +104,19 @@ export function mergeCalendarOccurrencePages(
   };
 }
 
-export function retainOnFailure(error: unknown): boolean {
-  if (error instanceof ApiError)
-    return error.status >= 500 || error.status === 408 || error.status === 429;
-  return error instanceof TypeError;
+export const retainOnFailure = isTransientApiError;
+
+/** The words, the reference, and whether the shown events stay (D1.6). */
+export function calendarReadFailure(error: unknown) {
+  const retain = retainOnFailure(error);
+  return {
+    error:
+      error instanceof ApiError && !retain
+        ? "Calendar unavailable. Ask a board manager to check your access, or retry."
+        : "Could not refresh this calendar. Try again.",
+    reference: apiErrorReference(error),
+    retain,
+  };
 }
 
 const initialState: CalendarState = {
@@ -131,12 +140,15 @@ export function useServerBoardEvents(
   const loadMoreError = loadMoreFailure?.message ?? null;
   const sequence = useRef(0);
   const loadingMore = useRef(false);
+  /** Later pages stop with the first page's read: same window, same search. */
+  const readSignal = useRef<AbortSignal>(undefined);
   const normalizedSearch = search.trim();
   const key = `${boardId}:${window?.start ?? "workspace-date-pending"}:${window?.end ?? ""}:${normalizedSearch}`;
 
   useEffect(() => {
     const request = ++sequence.current;
     const controller = new AbortController();
+    readSignal.current = controller.signal;
     setLoadMoreFailure("");
     setIsLoadingMore(false);
     loadingMore.current = false;
@@ -180,12 +192,7 @@ export function useServerBoardEvents(
             type: "reject",
             key,
             sequence: request,
-            error:
-              error instanceof ApiError && error.status < 500
-                ? "Calendar unavailable. Ask a board manager to check your access, or retry."
-                : "Could not refresh this calendar. Try again.",
-            reference: apiErrorReference(error),
-            retain: retainOnFailure(error),
+            ...calendarReadFailure(error),
           }),
         );
       });
@@ -216,6 +223,7 @@ export function useServerBoardEvents(
         windowEnd: window.end,
         limit: 100,
         offset: current.items.length,
+        signal: readSignal.current,
         ...(normalizedSearch ? { search: normalizedSearch } : {}),
       });
       if (request !== sequence.current) return;
@@ -253,7 +261,7 @@ export function useServerBoardEvents(
             : latest,
         );
       setLoadMoreFailure(
-        error instanceof ApiError && error.status < 500
+        error instanceof ApiError && !retain
           ? "Calendar access changed or the results are unavailable. Refresh and retry."
           : "Could not load more events. Your current calendar is still available; try again.",
         error,

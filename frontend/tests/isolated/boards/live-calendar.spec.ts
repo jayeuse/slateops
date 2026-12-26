@@ -30,6 +30,7 @@ import {
 } from "../../../src/components/systems/boards/components/server-backed-board-event-editor";
 import { ApiError } from "../../../src/lib/api";
 import {
+  calendarReadFailure,
   retainOnFailure,
   transitionCalendarState,
   type CalendarState,
@@ -758,6 +759,22 @@ test("calendar keeps shown occurrences after timeout, rate limit, server or netw
   for (const status of [400, 401, 403, 404, 409, 422])
     expect(retainOnFailure(new ApiError(status, "Denied"))).toBe(false);
   expect(retainOnFailure(new Error("Invalid response"))).toBe(false);
+});
+
+test("a timeout or a rate limit keeps the events and never blames the access; a refusal clears them", () => {
+  for (const status of [408, 429, 503])
+    expect(calendarReadFailure(new ApiError(status, "Unavailable"))).toEqual({
+      error: "Could not refresh this calendar. Try again.",
+      reference: undefined,
+      retain: true,
+    });
+  for (const status of [401, 403, 404])
+    expect(calendarReadFailure(new ApiError(status, "Denied"))).toEqual({
+      error:
+        "Calendar unavailable. Ask a board manager to check your access, or retry.",
+      reference: undefined,
+      retain: false,
+    });
 });
 
 test("denied latest-version check clears cached occurrences even when retry fails", () => {

@@ -3269,3 +3269,45 @@ test("a refused cold Archived events read stays refused until Try again", async 
     page.getByText("No archived events.", { exact: true }),
   ).toBeVisible();
 });
+
+test("leaving a busy month stops the read of its later events", async ({
+  page,
+}) => {
+  await installCalendarApi(page);
+  const later = page.waitForRequest(
+    (request) =>
+      request.url().includes("/events/occurrences?") &&
+      new URL(request.url()).searchParams.get("offset") === "1",
+  );
+  await page.route(
+    `**/api/boards/${calendarBoardId}/events/occurrences?**`,
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      // The later page of the first month never answers.
+      if (query.get("offset") === "1") return;
+      if ((query.get("window_start") ?? "") > "2026-11-15")
+        return route.fallback();
+      const event = wireEvent({
+        id: "00000000-0000-4000-8000-000000000e93",
+        title: "Busy month",
+        author: viewerId,
+        allDay: true,
+        start: "2026-11-18",
+        end: "2026-11-18",
+      });
+      return route.fulfill({
+        json: {
+          ...pageOf(
+            [wireOccurrence(event, "2026-11-18", "2026-11-18", "2026-11-18")],
+            { limit: 100, total: 2, hasMore: true },
+          ),
+          board_revision: 1,
+        },
+      });
+    },
+  );
+  await page.goto(calendarHref());
+  const request = await later;
+  await page.getByRole("button", { name: "Next month" }).click();
+  await expect.poll(() => request.failure()).not.toBeNull();
+});

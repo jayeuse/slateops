@@ -1,4 +1,5 @@
 import { ApiContractError, ApiError } from "@/lib/api";
+import { isAccessLossStatus } from "@/lib/infinite-list-state";
 
 const EDITION_CODES = new Set([
   "edition_required",
@@ -17,6 +18,19 @@ export function isEditionRefusal(error: unknown): boolean {
     error.status === 403 &&
     EDITION_CODES.has(String(error.code))
   );
+}
+
+/** A 401, 403, or 404: what the person saw is no longer theirs to see. */
+export function isApiAccessLoss(error: unknown): error is ApiError {
+  return error instanceof ApiError && isAccessLossStatus(error.status);
+}
+
+/** The read may work again soon, so what is on screen can stay: no connection,
+ * a server error, a timeout (408), or a rate limit (429). */
+export function isTransientApiError(error: unknown): boolean {
+  if (error instanceof ApiError)
+    return error.status >= 500 || error.status === 408 || error.status === 429;
+  return error instanceof TypeError;
 }
 
 /** Present authored action copy, never untrusted response messages or details. The
