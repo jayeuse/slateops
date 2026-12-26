@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api";
 import {
   apiErrorMessage,
   apiErrorReference,
+  isAdmissionRefusal,
   type ApiErrorText,
 } from "@/lib/api-errors";
 import { requestSessionRecheck } from "@/lib/auth-api";
@@ -222,11 +223,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
           message: `Jobs could not be loaded. ${apiErrorMessage(error, "Try again.")}`,
           reference: apiErrorReference(error),
         });
-        if (
-          error instanceof ApiError &&
-          ["mfa_required", "ip_not_allowed"].includes(error.code ?? "")
-        )
-          requestSessionRecheck();
+        if (isAdmissionRefusal(error)) requestSessionRecheck();
       }
       return false;
     } finally {
@@ -428,11 +425,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
         });
         setRequiresRead(true);
       }
-      if (
-        error instanceof ApiError &&
-        ["mfa_required", "ip_not_allowed"].includes(error.code ?? "")
-      )
-        requestSessionRecheck();
+      if (isAdmissionRefusal(error)) requestSessionRecheck();
       if (!refusal) {
         const ok = await freshRead();
         if (ok && list.loadedPages > 1) await list.refresh({ own: true });

@@ -65,7 +65,11 @@ import {
   type RecordCsv,
 } from "../adapters/record-import-api";
 import { useRecordImport } from "../hooks/use-record-import";
-import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
+import {
+  apiErrorMessage,
+  apiErrorReference,
+  isAdmissionRefusal,
+} from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
 import { saveFile } from "@/lib/save-file";
 import { ErrorReference } from "@/components/ui/error-reference";
@@ -345,14 +349,9 @@ export default function ImportExport({
         setExportRows(csv);
     } catch (error) {
       if (!abort.signal.aborted && started === exportGeneration.current) {
-        if (
-          error instanceof ApiError &&
-          (error.code === "mfa_required" || error.code === "ip_not_allowed")
-        )
-          requestSessionRecheck();
+        if (isAdmissionRefusal(error)) requestSessionRecheck();
         setExportError(
-          error instanceof ApiError &&
-            (error.code === "mfa_required" || error.code === "ip_not_allowed")
+          isAdmissionRefusal(error)
             ? "Session access needs to be checked before continuing."
             : error instanceof ApiError && error.status === 403
               ? "Administrator permission is required to export records."

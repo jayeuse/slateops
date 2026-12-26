@@ -6,6 +6,7 @@ import {
   apiRequest,
   keepRequestId,
 } from "@/lib/api";
+import { isAdmissionRefusalCode } from "@/lib/api-errors";
 import { requestSessionRecheck } from "@/lib/auth-api";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 import { openViewReadFetch } from "./openview-access";
@@ -935,7 +936,7 @@ export async function exportWorksheet(
         : undefined;
     // A session that now needs a second step or another network is checked
     // again, as the record export does.
-    if (["mfa_required", "ip_not_allowed"].includes(code ?? ""))
+    if (isAdmissionRefusalCode(code))
       queueMicrotask(() => {
         if (!signal?.aborted) requestSessionRecheck();
       });

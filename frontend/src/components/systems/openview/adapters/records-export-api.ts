@@ -5,6 +5,7 @@ import {
   keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import { isAdmissionRefusalCode } from "@/lib/api-errors";
 import { requestSessionRecheck } from "@/lib/auth-api";
 import { trackOpenViewRead } from "./openview-access";
 import type { OpenViewQueryDefinition } from "./views-api";
@@ -70,7 +71,7 @@ export function exportOpenViewRecords(
         parsed.success && typeof parsed.data.detail !== "string"
           ? parsed.data.detail.code
           : undefined;
-      if (["mfa_required", "ip_not_allowed"].includes(code ?? ""))
+      if (isAdmissionRefusalCode(code))
         queueMicrotask(() => {
           if (!signal.aborted) requestSessionRecheck();
         });

@@ -9,7 +9,11 @@ import {
 } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { ApiError } from "@/lib/api";
-import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
+import {
+  apiErrorReference,
+  isAdmissionRefusalCode,
+  type ApiErrorText,
+} from "@/lib/api-errors";
 import { requestSessionRecheck } from "@/lib/auth-api";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -67,7 +71,7 @@ type ExportDialogProps = {
 
 function failureMessage(error: unknown): ApiErrorText {
   if (error instanceof ApiError) {
-    if (["mfa_required", "ip_not_allowed"].includes(error.code ?? "")) {
+    if (isAdmissionRefusalCode(error.code)) {
       return {
         message: "Session access needs to be checked before continuing.",
         reference: undefined,

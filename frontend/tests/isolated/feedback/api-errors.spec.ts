@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { ApiContractError, ApiError } from "../../../src/lib/api";
-import { apiErrorMessage } from "../../../src/lib/api-errors";
+import {
+  apiErrorMessage,
+  isAdmissionRefusal,
+} from "../../../src/lib/api-errors";
 const fallback = "This action could not finish. Try again.";
 for (const [status, code, text] of [
   [401, undefined, "Your session expired. Sign in again."],
@@ -49,3 +52,35 @@ test("network, contract and unknown errors never expose raw details", () => {
   ])
     expect(apiErrorMessage(error, fallback)).toBe(fallback);
 });
+
+for (const { name, error, refused } of [
+  {
+    name: "a missing second step",
+    error: new ApiError(403, "Private detail", undefined, "mfa_required"),
+    refused: true,
+  },
+  {
+    name: "a network that is not allowed",
+    error: new ApiError(403, "Private detail", undefined, "ip_not_allowed"),
+    refused: true,
+  },
+  {
+    name: "the code on another status",
+    error: new ApiError(401, "Private detail", undefined, "mfa_required"),
+    refused: true,
+  },
+  {
+    name: "another code",
+    error: new ApiError(403, "Private detail", undefined, "edition_required"),
+    refused: false,
+  },
+  { name: "a plain 403", error: new ApiError(403, "Denied"), refused: false },
+  {
+    name: "an object that only looks like an API error",
+    error: { status: 403, code: "mfa_required" },
+    refused: false,
+  },
+])
+  test(`${name} ${refused ? "is" : "is not"} a refused sign-in`, () => {
+    expect(isAdmissionRefusal(error)).toBe(refused);
+  });

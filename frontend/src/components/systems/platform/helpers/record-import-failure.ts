@@ -1,5 +1,9 @@
 import { ApiError } from "@/lib/api";
-import { apiErrorMessage, isEditionRefusal } from "@/lib/api-errors";
+import {
+  apiErrorMessage,
+  isAdmissionRefusalCode,
+  isEditionRefusal,
+} from "@/lib/api-errors";
 
 export type ImportFailure = { message: string; recheckSession: boolean };
 
@@ -7,7 +11,7 @@ export type ImportFailure = { message: string; recheckSession: boolean };
  * refusal or a 401 also asks the shell to check the session. */
 export function importFailure(error: unknown, fallback: string): ImportFailure {
   if (error instanceof ApiError) {
-    if (error.code === "mfa_required" || error.code === "ip_not_allowed")
+    if (isAdmissionRefusalCode(error.code))
       return {
         message: "Session access needs to be checked before continuing.",
         recheckSession: true,
