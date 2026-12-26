@@ -66,6 +66,11 @@ test("a failed first load of Comms is one error block with its code and Try agai
         })
       : route.fallback(),
   );
+  // The live connection reads again when it starts, and that read can clear the
+  // block before the click. Refuse it, so only the click reads again.
+  await page.route("**/api/realtime/token", (route) =>
+    route.fulfill({ status: 403, json: { detail: "Not allowed" } }),
+  );
   try {
     await page.goto("/comms");
     const failure = page
