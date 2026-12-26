@@ -2,7 +2,6 @@
 
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -13,6 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogCloseButton,
 } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
@@ -218,17 +218,7 @@ export function CreateGroupDialog({
         <DialogContent className="access-ui slim-ui max-w-2xl">
           {/* The × stays named for the dialog, like Close account policy;
               a phone reaches Cancel in the sticky footer too. */}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="absolute top-3 right-3 z-10"
-            aria-label="Close new group"
-            disabled={pending}
-            onClick={requestClose}
-          >
-            <X aria-hidden="true" />
-          </Button>
+          <DialogCloseButton label="Close new group" disabled={pending} />
           <DialogHeader className="pr-12">
             <DialogTitle>Create a group</DialogTitle>
             <DialogDescription>You choose its access next.</DialogDescription>

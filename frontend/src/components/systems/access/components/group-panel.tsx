@@ -1,19 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { X } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DialogCloseButton } from "@/components/ui/dialog";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 
 import type { AccessGroup } from "../state/api";
@@ -124,19 +122,7 @@ export function GroupPanel({
                   </Badge>
                 </div>
               </SheetHeader>
-              <SheetClose
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute top-3 right-3"
-                    aria-label="Close"
-                  />
-                }
-              >
-                <X aria-hidden="true" />
-              </SheetClose>
+              <DialogCloseButton />
               {blocked && hasPendingOperation ? (
                 <Alert className="m-5 mb-0 shrink-0">
                   Finish the current change before closing.

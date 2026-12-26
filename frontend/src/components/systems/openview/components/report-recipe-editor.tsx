@@ -99,6 +99,7 @@ import {
 } from "@/lib/infinite-list-state";
 import { ApiError } from "@/lib/api";
 import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
+import { useDiscardGuard } from "../../shared/hooks/use-discard-guard";
 
 type FilterOperator = ReportFilterDraft["operator"];
 const VALUELESS = new Set<FilterOperator>([
@@ -514,12 +515,12 @@ export function ReportRecipeEditor({
   }
 
   // Leaving with changes asks first (Keep editing, Discard).
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
-  function close(): void {
-    if (pending) return;
-    if (dirty) setConfirmDiscard(true);
-    else onClose();
-  }
+  const {
+    discardOpen,
+    requestClose: close,
+    cancelDiscard,
+    confirmDiscard,
+  } = useDiscardGuard({ dirty, pending, onClose });
 
   const title = baselineReport ? "Edit report" : "New report";
   // A save that cannot run says why (the Four Moments Rule).
@@ -1443,14 +1444,11 @@ export function ReportRecipeEditor({
         </DialogContent>
       </Dialog>
       <DiscardChangesDialog
-        open={confirmDiscard}
+        open={discardOpen}
         title="Discard report changes?"
         description="The report stays as it was saved."
-        onKeep={() => setConfirmDiscard(false)}
-        onDiscard={() => {
-          setConfirmDiscard(false);
-          onClose();
-        }}
+        onKeep={cancelDiscard}
+        onDiscard={confirmDiscard}
       />
       <ConfirmDialog
         open={confirmReload}
