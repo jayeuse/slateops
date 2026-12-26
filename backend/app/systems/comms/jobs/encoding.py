@@ -9,8 +9,8 @@ from pathlib import Path
 
 from xlsxwriter import Workbook
 
+from app.common.spreadsheet_text import safe_text
 from app.core.base_model import utc_now
-from app.systems.sandbox.records.export import safe_text
 
 MAX_BYTES = 8 * 1024 * 1024
 # Same finite raw-content budget as the existing record XLSX encoder, not a row entitlement.

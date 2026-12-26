@@ -2,7 +2,6 @@
 
 import csv
 import io
-import re
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -11,6 +10,7 @@ import httpx
 from pydantic import ValidationError
 
 from app.common.listing import PaginationMetadata
+from app.common.spreadsheet_text import safe_text
 from operations.sample.blueprint import SampleDataset
 from operations.sample.packs.phase_types import PhaseAction
 from operations.sample.phases.actions import (
@@ -200,10 +200,6 @@ def _audit_page(
     return cast(list[dict[str, Any]], rows), pagination
 
 
-def _csv_cell(value: str) -> str:
-    return "'" + value if re.match(r"^[\s\ufeff]*[=+\-@]", value) else value
-
-
 def _audit_csv(
     response: httpx.Response, preview: list[dict[str, Any]], total: int, label: str
 ) -> int:
@@ -232,7 +228,7 @@ def _audit_csv(
         or count != total
         or len(parsed) - 1 != total
         or any(
-            len(row) != 7 or row[2] != "Modules" or row[4] != _csv_cell(label) for row in parsed[1:]
+            len(row) != 7 or row[2] != "Modules" or row[4] != safe_text(label) for row in parsed[1:]
         )
     ):
         raise SamplePhaseActionError("Audit CSV columns, count or targets differ", step=step)
@@ -250,7 +246,7 @@ def _audit_csv(
             same_date = False
         if (
             not same_date
-            or row[1] != _csv_cell(str(source.get("actor_name") or "").strip() or "Unknown person")
+            or row[1] != safe_text(str(source.get("actor_name") or "").strip() or "Unknown person")
             or row[3] != str(source.get("action", "")).capitalize()
             or any(
                 isinstance(snapshot := source.get(key), Mapping)

@@ -20,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.common.spreadsheet_text import safe_text
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import apply_connection_scope
 from app.systems.access.policy.checks import module_hidden
@@ -99,12 +100,6 @@ def limit_exceeded() -> HTTPException:
             "message": "Export exceeds 10,000 rows or 8 MiB; narrow the filters",
         },
     )
-
-
-def safe_text(value: str) -> str:
-    if value and (value[0] in "\t\r\n" or value.lstrip().startswith(("=", "+", "-", "@"))):
-        return "'" + value
-    return value
 
 
 def format_cell(

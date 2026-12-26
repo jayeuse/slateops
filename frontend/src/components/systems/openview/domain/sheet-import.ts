@@ -1,3 +1,4 @@
+import { FORMULA_LIKE, SPACES } from "@/lib/spreadsheet-text";
 import {
   datetimeValue,
   type GridColumn,
@@ -241,19 +242,13 @@ function cellText(cell: ImportCell): string {
   return cell === null ? "" : String(cell).trim();
 }
 
-// Python's `str.lstrip` whitespace, character by character (not `\s`).
-const SPACES =
-  "\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
-const LEADING = `[${SPACES}]`;
 /**
- * The export marks text with one apostrophe when this matches at its start
- * (`safe_text`, records/export.py, as the backend states it for every first
- * character of the Basic Multilingual Plane): apostrophes, then a tab, CR
- * or LF, or = + - @ after leading whitespace.
+ * The export marks text with one apostrophe when this matches at its start:
+ * apostrophes, then formula-like text.
  */
-const MARKED = new RegExp(`^'*(?:[\\t\\r\\n]|${LEADING}*[=+\\-@])`);
+const MARKED = new RegExp(`^'*${FORMULA_LIKE}`);
 /** The import drops the first character when this matches (X12). */
-const MARK = new RegExp(`^'(?='*(?:[\\t\\r\\n]|${LEADING}*[=+\\-@]))`);
+const MARK = new RegExp(`^'(?='*${FORMULA_LIKE})`);
 
 /** Whether the export puts its apostrophe before this text. */
 export function needsMark(text: string): boolean {

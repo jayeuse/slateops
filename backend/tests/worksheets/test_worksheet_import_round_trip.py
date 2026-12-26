@@ -50,7 +50,7 @@ ROWS = [
 # when the rest of the text still needs the mark.
 BROWSER_MARKED = re.compile(
     r"'(?='*(?:[\t\r\n]|[\t\n\x0b\x0c\r\x1c-\x1f \x85\xa0\u1680\u2000-\u200a\u2028\u2029"
-    r"\u202f\u205f\u3000]*[=+\-@]))"
+    r"\u202f\u205f\u3000\ufeff]*[=+\-@]))"
 )
 
 
