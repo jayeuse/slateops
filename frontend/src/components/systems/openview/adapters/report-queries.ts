@@ -2,6 +2,7 @@
 
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
+import { apiErrorReference, isTransientApiError } from "@/lib/api-errors";
 import { PANEL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { getOpenViewReportSchedule } from "./report-schedule-api";
 import { listOpenViewReportRuns, listOpenViewReports } from "./reports-api";
@@ -30,6 +31,17 @@ export const reportKeys = {
   copies: (reportId: string) =>
     ["openview", "reports", reportId, "copies"] as const,
 };
+
+/** Why a linked report or copy did not open: it is gone (or not theirs to
+ * see), or the read failed and can be tried again. */
+export type FailedLink =
+  { status: "missing" } | { status: "failed"; reference: string | undefined };
+
+export function failedLink(error: unknown): FailedLink {
+  return error instanceof ApiError && !isTransientApiError(error)
+    ? { status: "missing" }
+    : { status: "failed", reference: apiErrorReference(error) };
+}
 
 /** The module's reports, active or archived (archived is a list filter). */
 export const moduleReportListOptions = (

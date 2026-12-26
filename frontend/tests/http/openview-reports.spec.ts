@@ -1261,6 +1261,67 @@ test("a manager who is not an administrator may restore an archived report but n
   expect(api.state.purges).toBe(0);
 });
 
+test("a linked report or copy that fails to load can be tried again, and a gone copy is not available", async ({
+  page,
+}) => {
+  // Past the latest page, so the link reads this copy on its own.
+  const runs = Array.from({ length: 30 }, (_, index) =>
+    wireRun({
+      id: `00000000-0000-4000-8000-${String(700 + index).padStart(12, "0")}`,
+      created_at: `2026-09-${String(30 - index).padStart(2, "0")}T00:00:00Z`,
+    }),
+  );
+  await installModuleReportsApi(page, {
+    runs: { [ids.report]: runs },
+    reports: [
+      wireReport(),
+      wireReport({
+        id: ids.otherReport,
+        name: "Spare parts",
+        is_deleted: true,
+      }),
+    ],
+  });
+  let status = 500;
+  for (const path of [
+    `**/api/reports/${ids.otherReport}`,
+    `**/api/reports/${ids.report}/runs/${runs[29]!.id}`,
+  ])
+    await page.route(path, (route) =>
+      status === 200
+        ? route.fallback()
+        : route.fulfill({
+            status,
+            headers: answeredHeaders,
+            json: { detail: "private report database detail" },
+          }),
+    );
+
+  await page.goto(modulePage("reports", ids.otherReport));
+  const failure = main(page).getByRole("alert");
+  await expect(failure).toContainText(
+    "The report could not be opened. Try again.",
+  );
+  await expectAnsweredReference(failure);
+  await expect(page.getByText("This report is not available.")).toHaveCount(0);
+  status = 200;
+  await failure.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    main(page).getByRole("heading", { level: 2, name: "Spare parts" }),
+  ).toBeVisible();
+  await expect(failure).toHaveCount(0);
+
+  status = 500;
+  await page.goto(modulePage("reports", ids.report, runs[29]!.id));
+  await expect(failure).toContainText(
+    "The copy could not be opened. Try again.",
+  );
+  await expectAnsweredReference(failure);
+  status = 404;
+  await failure.getByRole("button", { name: "Try again" }).click();
+  await expect(failure).toHaveText("This copy is not available.");
+});
+
 test("a copy that cannot be read and a blocked print window each say what went wrong", async ({
   page,
 }) => {
