@@ -68,6 +68,7 @@ import {
   editorFieldReference,
   editorFilterValidation,
   isCategoricalField,
+  isNumericField,
   NUMERIC_TYPES,
   type Aggregation,
   type ChartEditorDraft,
@@ -804,7 +805,7 @@ function KindRows({
   const own = fields.filter((field) => field.moduleId === draft.moduleId);
   const categories = own.filter(isCategoricalField);
   const dates = own.filter((field) =>
-    ["date", "datetime"].includes(field.type),
+    ["date", "datetime"].includes(openViewEffectiveFieldType(field)),
   );
   const reference = (fieldId: string) => {
     const field = own.find((candidate) => candidate.id === fieldId);
@@ -828,9 +829,9 @@ function KindRows({
               ...old,
               ...row,
               expectedType:
-                row.fieldId === old.fieldId
+                row.fieldId === old.fieldId || !field
                   ? old.expectedType
-                  : (field?.type ?? old.expectedType),
+                  : openViewEffectiveFieldType(field),
             },
           ];
         }),
@@ -859,9 +860,7 @@ function KindRows({
     });
   const aggregate = draft.mode === "records" ? null : draft;
   const measures =
-    aggregate?.aggregation === "distinct"
-      ? own
-      : own.filter((field) => NUMERIC_TYPES.has(field.type));
+    aggregate?.aggregation === "distinct" ? own : own.filter(isNumericField);
   const aggregations =
     kind === "number"
       ? AGGREGATIONS.filter(

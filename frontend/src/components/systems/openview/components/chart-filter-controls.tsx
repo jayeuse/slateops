@@ -25,6 +25,8 @@ import {
   type FilterLogic,
   type FilterOperator,
 } from "../domain/chart-query";
+import { openViewEffectiveFieldType } from "../domain/record-display";
+import { selectOptions } from "../domain/record-form";
 
 type ChartFilterControlsProps = {
   moduleId: string;
@@ -37,21 +39,6 @@ type ChartFilterControlsProps = {
   setFilterLogic: (logic: FilterLogic) => void;
   addFilter: () => void;
 };
-
-function selectOptionsForField(
-  field: OpenViewDataSourceField | undefined,
-): Array<{ id: string; label: string }> {
-  if (!field || field.type !== "select" || !Array.isArray(field.config.options))
-    return [];
-  return field.config.options.flatMap((option) => {
-    if (typeof option !== "object" || option === null) return [];
-    const candidate = option as Record<string, unknown>;
-    return typeof candidate.id === "string" &&
-      typeof candidate.label === "string"
-      ? [{ id: candidate.id, label: candidate.label }]
-      : [];
-  });
-}
 
 export function ChartFilterControls({
   moduleId,
@@ -69,7 +56,11 @@ export function ChartFilterControls({
     const field = filterFields.find(
       (candidate) => candidate.id === filter.fieldId,
     );
-    return field?.type === "user" && !EMPTY_OPERATORS.has(filter.operator);
+    return (
+      field !== undefined &&
+      openViewEffectiveFieldType(field) === "user" &&
+      !EMPTY_OPERATORS.has(filter.operator)
+    );
   });
   const assignableUsers = useQuery(
     assignableUsersOptions(moduleId, userSearch, hasUserFilter),
@@ -159,7 +150,8 @@ export function ChartFilterControls({
         const fieldOperators = field
           ? operatorsFor(field, filter.operator)
           : COMMON_FILTER_OPERATORS;
-        const selectChoices = selectOptionsForField(field);
+        const type = field && openViewEffectiveFieldType(field);
+        const selectChoices = field ? selectOptions(field) : [];
         const selectedUser = eligiblePeople.some(
           (person) => person.id === filter.value,
         );
@@ -252,7 +244,7 @@ export function ChartFilterControls({
               >
                 {fieldOperators.map((operator) => (
                   <option key={operator} value={operator}>
-                    {operatorLabel(operator, field?.type)}
+                    {operatorLabel(operator, type)}
                   </option>
                 ))}
               </Select>
@@ -262,7 +254,7 @@ export function ChartFilterControls({
                 <FieldLabel htmlFor={`chart-filter-${filter.id}-value`}>
                   Filter {index + 1} value
                 </FieldLabel>
-                {field?.type === "select" ? (
+                {type === "select" ? (
                   <Select
                     id={`chart-filter-${filter.id}-value`}
                     value={filter.value}
@@ -287,7 +279,7 @@ export function ChartFilterControls({
                       </option>
                     ))}
                   </Select>
-                ) : field?.type === "user" ? (
+                ) : type === "user" ? (
                   <Select
                     id={`chart-filter-${filter.id}-value`}
                     value={filter.value}
@@ -319,7 +311,7 @@ export function ChartFilterControls({
                       </option>
                     ))}
                   </Select>
-                ) : field?.type === "boolean" ? (
+                ) : type === "boolean" ? (
                   <Select
                     id={`chart-filter-${filter.id}-value`}
                     value={filter.value}
@@ -342,27 +334,21 @@ export function ChartFilterControls({
                   <Input
                     id={`chart-filter-${filter.id}-value`}
                     type={
-                      field?.type === "decimal"
+                      type === "decimal"
                         ? "text"
-                        : field && NUMERIC_TYPES.has(field.type)
+                        : type && NUMERIC_TYPES.has(type)
                           ? "number"
-                          : field?.type === "date"
+                          : type === "date"
                             ? "date"
-                            : field?.type === "datetime"
+                            : type === "datetime"
                               ? "datetime-local"
                               : "text"
                     }
                     step={
-                      field?.type === "int"
-                        ? 1
-                        : field?.type === "number"
-                          ? "any"
-                          : undefined
+                      type === "int" ? 1 : type === "number" ? "any" : undefined
                     }
-                    inputMode={
-                      field?.type === "decimal" ? "decimal" : undefined
-                    }
-                    maxLength={field?.type === "decimal" ? 58 : undefined}
+                    inputMode={type === "decimal" ? "decimal" : undefined}
+                    maxLength={type === "decimal" ? 58 : undefined}
                     value={filter.value}
                     disabled={queryLoading}
                     onChange={(event) =>

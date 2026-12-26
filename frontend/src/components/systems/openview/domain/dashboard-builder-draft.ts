@@ -13,6 +13,7 @@ import {
   type ChartEditorDraft,
 } from "./chart-query";
 import type { WidgetKind } from "./dashboard-grid";
+import { openViewEffectiveFieldType } from "./record-display";
 
 export function draftKind(draft: ChartEditorDraft): WidgetKind {
   if (draft.widgetType === "summary") return "number";
@@ -25,7 +26,9 @@ export function draftKind(draft: ChartEditorDraft): WidgetKind {
 }
 
 function dateFields(fields: readonly OpenViewDataSourceField[]) {
-  return fields.filter((field) => ["date", "datetime"].includes(field.type));
+  return fields.filter((field) =>
+    ["date", "datetime"].includes(openViewEffectiveFieldType(field)),
+  );
 }
 
 /** Twelve weeks up to `today` (YYYY-MM-DD): a new line's first window. */

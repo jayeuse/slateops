@@ -68,11 +68,11 @@ export const COMMON_FILTER_OPERATORS: FilterOperator[] = [
 ];
 
 export function isNumericField(field: OpenViewDataSourceField): boolean {
-  return NUMERIC_TYPES.has(field.type);
+  return NUMERIC_TYPES.has(openViewEffectiveFieldType(field));
 }
 
 export function isCategoricalField(field: OpenViewDataSourceField): boolean {
-  return CATEGORICAL_TYPES.has(field.type);
+  return CATEGORICAL_TYPES.has(openViewEffectiveFieldType(field));
 }
 
 /**
@@ -84,7 +84,8 @@ export function defaultDimension(
   fields: readonly OpenViewDataSourceField[],
 ): OpenViewDataSourceField | undefined {
   for (const type of ["select", "user", "boolean"])
-    for (const field of fields) if (field.type === type) return field;
+    for (const field of fields)
+      if (openViewEffectiveFieldType(field) === type) return field;
   return undefined;
 }
 
@@ -93,19 +94,17 @@ export function operatorsFor(
   field: OpenViewDataSourceField,
   current?: FilterOperator,
 ): FilterOperator[] {
+  const type = openViewEffectiveFieldType(field);
   const common: FilterOperator[] =
     current === "empty" || current === "not_empty"
       ? [...COMMON_FILTER_OPERATORS, current]
       : COMMON_FILTER_OPERATORS;
-  if (["text", "long_text", "email", "url"].includes(field.type)) {
+  if (["text", "long_text", "email", "url"].includes(type)) {
     return [...common, "contains", "prefix", "suffix"];
   }
-  if (field.type === "select") return [...common, "contains"];
-  if (field.type === "user") return common;
-  if (
-    NUMERIC_TYPES.has(field.type) ||
-    ["date", "datetime"].includes(field.type)
-  ) {
+  if (type === "select") return [...common, "contains"];
+  if (type === "user") return common;
+  if (NUMERIC_TYPES.has(type) || ["date", "datetime"].includes(type)) {
     return [...common, "lt", "lte", "gt", "gte"];
   }
   return common;
@@ -163,9 +162,10 @@ export function scalarForFilter(
   field: OpenViewDataSourceField,
   value: string,
 ): string | number | boolean {
-  if (field.type === "decimal") return canonicalDecimal(value) ?? value;
-  if (NUMERIC_TYPES.has(field.type)) return Number(value);
-  if (field.type === "boolean") return value === "true";
+  const type = openViewEffectiveFieldType(field);
+  if (type === "decimal") return canonicalDecimal(value) ?? value;
+  if (NUMERIC_TYPES.has(type)) return Number(value);
+  if (type === "boolean") return value === "true";
   return value;
 }
 
@@ -399,12 +399,12 @@ function compileEditorFilter(
   }
   if (!operatorsFor(field).includes(row.operator) || !row.value.trim())
     return null;
-  if (field.type === "decimal" && canonicalDecimal(row.value) === null)
+  if (row.expectedType === "decimal" && canonicalDecimal(row.value) === null)
     return null;
-  if (field.type === "int" && !isValidInteger(row.value)) return null;
-  if (field.type === "number" && !Number.isFinite(Number(row.value)))
+  if (row.expectedType === "int" && !isValidInteger(row.value)) return null;
+  if (row.expectedType === "number" && !Number.isFinite(Number(row.value)))
     return null;
-  if (field.type === "boolean" && !["true", "false"].includes(row.value))
+  if (row.expectedType === "boolean" && !["true", "false"].includes(row.value))
     return null;
   return {
     ...reference,

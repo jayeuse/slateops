@@ -91,6 +91,7 @@ import {
 } from "@/components/systems/shared/runtime/workspace-identity";
 import { readsExact } from "../domain/server-view-draft";
 import { openViewEffectiveFieldType } from "../domain/record-display";
+import { selectOptions } from "../domain/record-form";
 import {
   DEFAULT_OVERLAP,
   PANEL_PAGE_SIZE,
@@ -133,21 +134,6 @@ function fieldReference(
     fieldId: field.id,
     expectedType: openViewEffectiveFieldType(field),
   };
-}
-
-function selectOptionsForField(
-  field: OpenViewDataSourceField | undefined,
-): Array<{ id: string; label: string }> {
-  if (!field || field.type !== "select" || !Array.isArray(field.config.options))
-    return [];
-  return field.config.options.flatMap((option) => {
-    if (typeof option !== "object" || option === null) return [];
-    const candidate = option as Record<string, unknown>;
-    return typeof candidate.id === "string" &&
-      typeof candidate.label === "string"
-      ? [{ id: candidate.id, label: candidate.label }]
-      : [];
-  });
 }
 
 function membershipIds(value: string): string[] {
@@ -874,12 +860,12 @@ export function ReportRecipeEditor({
                       const effectiveType = field
                         ? openViewEffectiveFieldType(field)
                         : filter.expectedType;
-                      const selectOptions = selectOptionsForField(field);
+                      const selectChoices = field ? selectOptions(field) : [];
                       const selectedChoiceIds = membershipIds(filter.value);
                       const selectedChoiceIdSet = new Set(selectedChoiceIds);
                       const unavailableChoiceCount = selectedChoiceIds.filter(
                         (selectedId) =>
-                          !selectOptions.some(
+                          !selectChoices.some(
                             (option) => option.id === selectedId,
                           ),
                       ).length;
@@ -1019,7 +1005,7 @@ export function ReportRecipeEditor({
                                     up to 100.
                                   </p>
                                   <div className="max-h-48 space-y-2 overflow-y-auto">
-                                    {selectOptions.map((option) => {
+                                    {selectChoices.map((option) => {
                                       const optionId = `report-filter-value-${filter.key}-${option.id}`;
                                       const optionLabelId = `${optionId}-label`;
                                       const checked = selectedChoiceIdSet.has(
@@ -1082,7 +1068,7 @@ export function ReportRecipeEditor({
                                           updateFilter(filter.key, {
                                             value: selectedChoiceIds
                                               .filter((selectedId) =>
-                                                selectOptions.some(
+                                                selectChoices.some(
                                                   (option) =>
                                                     option.id === selectedId,
                                                 ),
@@ -1107,14 +1093,14 @@ export function ReportRecipeEditor({
                                 >
                                   <option value="">Choose a value</option>
                                   {filter.value &&
-                                  !selectOptions.some(
+                                  !selectChoices.some(
                                     (option) => option.id === filter.value,
                                   ) ? (
                                     <option value={filter.value} disabled>
                                       Unavailable option
                                     </option>
                                   ) : null}
-                                  {selectOptions.map((option) => (
+                                  {selectChoices.map((option) => (
                                     <option key={option.id} value={option.id}>
                                       {option.label}
                                     </option>
