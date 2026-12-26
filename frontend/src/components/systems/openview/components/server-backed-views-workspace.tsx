@@ -110,7 +110,10 @@ import {
   type ModuleAutomation,
 } from "../adapters/rules-api";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import {
+  subscribeWorkspaceInvalidations,
+  subscribeWorkspaceUpdates,
+} from "../../shared/adapters/invalidation-events";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -1520,7 +1523,6 @@ export default function ServerBackedViewsWorkspace({
       if (list.items.length > 0) void list.notifyUpdate({ ownable: false });
   }, [recordsEnabled]);
   useEffect(() => {
-    let subscribing = true;
     const notify = (ownable: boolean) => {
       if (!recordsEnabled) {
         missedChange.current = true;
@@ -1541,7 +1543,7 @@ export default function ServerBackedViewsWorkspace({
         exact: true,
       });
     };
-    const unsubscribe = subscribeWorkspaceInvalidations(
+    return subscribeWorkspaceUpdates(
       (event) => {
         if (
           event.type === "resync" ||
@@ -1552,16 +1554,10 @@ export default function ServerBackedViewsWorkspace({
         }
       },
       () => {
-        if (!subscribing) {
-          notify(false);
-          refreshOpenRecord();
-        }
+        notify(false);
+        refreshOpenRecord();
       },
     );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
   }, [
     generalGroupedView,
     generalSelectedGroup,

@@ -89,7 +89,7 @@ import {
   useOpenViewSource,
 } from "../hooks/use-openview-catalog";
 import { LinksPanelSkeleton } from "./openview-skeletons";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 
 const SEARCHABLE = new Set(["text", "long_text", "email", "url", "select"]);
@@ -1664,46 +1664,17 @@ export function RecordLinksPanel({
     enabled: !suspended,
     onFocusItem: handleLinksFocus,
   });
-  const notifyRef = useRef({
-    fields: fieldsList.notifyUpdate,
-    links: linksList.notifyUpdate,
-  });
-  useLayoutEffect(() => {
-    notifyRef.current = {
-      fields: fieldsList.notifyUpdate,
-      links: linksList.notifyUpdate,
-    };
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (event.type === "resync") {
-          void notifyRef.current.fields({ ownable: false });
-          void notifyRef.current.links({ ownable: false });
-          return;
-        }
-        if (event.type !== "invalidate") return;
-        if (event.entity === "relationship_edges")
-          void notifyRef.current.links({ ownable: true });
-        else if (
-          event.entity === "fields" ||
-          event.entity === "modules" ||
-          event.entity === "departments"
-        )
-          void notifyRef.current.fields({ ownable: true });
-      },
-      () => {
-        if (subscribing) return;
-        void notifyRef.current.fields({ ownable: false });
-        void notifyRef.current.links({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  useInfiniteListLiveUpdates(
+    fieldsList.notifyUpdate,
+    (event) =>
+      event.entity === "fields" ||
+      event.entity === "modules" ||
+      event.entity === "departments",
+  );
+  useInfiniteListLiveUpdates(
+    linksList.notifyUpdate,
+    (event) => event.entity === "relationship_edges",
+  );
   const fieldsEndFocusRef = useRef(false);
   const fieldsPrevIdsRef = useRef<Set<string>>(new Set());
   const linksEndFocusRef = useRef(false);

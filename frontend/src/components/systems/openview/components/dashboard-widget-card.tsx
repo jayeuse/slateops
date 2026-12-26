@@ -67,7 +67,7 @@ import {
   readStamp,
   recordListDenial,
 } from "../adapters/openview-queries";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { subscribeWorkspaceUpdates } from "../../shared/adapters/invalidation-events";
 import type {
   OpenViewDataSource,
   OpenViewDataSourceField,
@@ -366,8 +366,7 @@ function RecordsWidgetCard(props: CardProps) {
       void listRef.current.notifyUpdate({ ownable: false });
   }, [visible]);
   useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
+    return subscribeWorkspaceUpdates(
       (event) => {
         if (!persisted || accessDenied) return;
         if (event.type === "invalidate") {
@@ -382,15 +381,11 @@ function RecordsWidgetCard(props: CardProps) {
         });
       },
       () => {
-        if (subscribing || !persisted || accessDenied) return;
+        if (!persisted || accessDenied) return;
         if (!visible) missedChange.current = true;
         void listRef.current.notifyUpdate({ ownable: false });
       },
     );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
   }, [accessDenied, persisted, visible, widgetModule]);
   const previousRefresh = useRef(props.refreshSignal);
   useEffect(() => {
