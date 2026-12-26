@@ -176,18 +176,36 @@ function Get-UtcStamp {
 
 $script:LogSecrets = New-Object System.Collections.Generic.List[string]
 
+function Get-SecretForm {
+    # The forms a value can take in a log, as the engine's redaction.py "forms": as written,
+    # base64 (standard and URL-safe, with and without padding), JSON-escaped, URL-encoded.
+    param([Parameter(Mandatory = $true)][string]$Value)
+    $base64 = [System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($Value))
+    $urlSafe = $base64.Replace('+', '-').Replace('/', '_')
+    $json = $Value.Replace('\', '\\').Replace('"', '\"')
+    # Go and ConvertTo-Json also escape these characters.
+    $html = $json.Replace('&', '\u0026').Replace('<', '\u003c').Replace('>', '\u003e')
+    # EscapeDataString leaves these characters as they are on some .NET versions.
+    $url = [System.Uri]::EscapeDataString($Value).Replace('!', '%21').Replace('*', '%2A').Replace("'", '%27').Replace('(', '%28').Replace(')', '%29')
+    return @($Value, $base64, $base64.TrimEnd('='), $urlSafe, $urlSafe.TrimEnd('='), $json, $html, $html.Replace("'", '\u0027'), $url, $url.Replace('%20', '+'))
+}
+
 function Register-LogSecret {
     # Adds a value that no log line may hold. Values shorter than 4 characters are refused:
     # masking them would hide ordinary text and still not protect them.
     param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Value)
     if ($Value.Length -lt 4) { throw 'A registered secret must have at least 4 characters.' }
-    if (-not $script:LogSecrets.Contains($Value)) { $script:LogSecrets.Add($Value) }
+    foreach ($form in @(Get-SecretForm -Value $Value)) {
+        if (-not $script:LogSecrets.Contains($form)) { $script:LogSecrets.Add($form) }
+    }
 }
 
 function Clear-LogSecret { $script:LogSecrets.Clear() }
 
 function Protect-LogText {
     # Replaces every registered secret value, then the secret patterns of plan 10.6 item 3.
+    # The server has its own copy (packaging/engine/redaction.py). Both must pass
+    # tests/fixtures/redaction-cases.json: add a line there when you add a pattern.
     param([AllowNull()][AllowEmptyString()][string]$Text)
     if ($null -eq $Text -or $Text.Length -eq 0) { return $Text }
     $out = $Text
@@ -199,17 +217,29 @@ function Protect-LogText {
     # Every pattern starts at a fixed left boundary and bounds its name parts, so a long line
     # (a base64 blob) costs linear time: an unanchored "[a-z]*" before "://" re-scans the rest
     # of the line from each position.
-    # A connection string with a password: scheme://user:password@host
+    # A connection string with a password: scheme://user:password@host. The password goes up to
+    # the last "@" in reach, because it can hold "@" and "/".
     # IgnoreCase with CultureInvariant (P3-9): a culture such as tr-TR folds "i" differently.
     $options = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
-    $out = [regex]::Replace($out, '(?<![a-z0-9+.-])([a-z][a-z0-9+.-]{0,31}://[^\s:/@]{1,256}:)[^\s@/]{1,256}@', '$1[secret]@', $options)
+    $out = [regex]::Replace($out, '(?<![a-z0-9+.-])([a-z][a-z0-9+.-]{0,31}://[^\s:/@]{0,256}:)\S{1,256}(?=@)', '$1[secret]', $options)
+    # Secret-like query values, before the KEY=value rule: that one takes the rest of the URL.
+    $out = [regex]::Replace($out, '([?&;][a-z0-9_.-]{0,64}(?:token|key|secret|signature|sig|password|passwd|code|jwt|auth)[a-z0-9_.-]{0,64}=)[^&#\s"''\\]+', '$1[secret]', $options)
     # KEY=value or "key": "value" lines of secret names (W8: PASS, as in the engine's SMTP_PASS).
-    $out = [regex]::Replace($out, '(?<![A-Z0-9_])([A-Z0-9_]{0,64}(PASSWORD|PASSWD|PASS|SECRET|TOKEN|PRIVATE_KEY|API_KEY|_KEY)[A-Z0-9_]{0,64})(\s*[=:]\s*)("[^"]*"|''[^'']*''|\S+)', '$1$3[secret]', $options)
-    $out = [regex]::Replace($out, '("[a-z0-9_]{0,64}(password|passwd|pass|secret|token|key)[a-z0-9_]{0,64}"\s*:\s*)"[^"]*"', '$1"[secret]"', $options)
+    $out = [regex]::Replace($out, '(?<![A-Z0-9_])([A-Z0-9_]{0,64}(PASSWORD|PASSWD|PASS|SECRET|TOKEN|[_.-]KEY)[A-Z0-9_]{0,64})(\s*[=:]\s*)("[^"]*"|''[^'']*''|\S+)', '$1$3[secret]', $options)
+    $out = [regex]::Replace($out, '("[a-z0-9_.-]{0,64}(password|passwd|pass|secret|token|key)[a-z0-9_.-]{0,64}"\s*:\s*)"(?:[^"\\]|\\.)*"', '$1"[secret]"', $options)
     # Bearer tokens.
     $out = [regex]::Replace($out, '\b(bearer\s+)[a-z0-9._~+/=-]{8,}', '$1[secret]', $options)
+    # Header values up to the end of the line or a quote, except a bearer token masked above.
+    $out = [regex]::Replace($out, '(\b(?:authorization|proxy-authorization|cookie|set-cookie)\\?["'']?\s*[:=]\s*(?:\[\s*)?\\?["'']?)(?!\s*bearer\s+\[secret\])[^"''\r\n\\]+', '$1[secret]', $options)
+    # Web tokens and provider keys without a name in front of them.
+    $out = [regex]::Replace($out, '(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{1,8192}\.[A-Za-z0-9_-]{1,8192}\.[A-Za-z0-9_-]{0,8192}', '[secret]')
+    $out = [regex]::Replace($out, '\bsb_(?:secret|publishable)_[A-Za-z0-9_-]+', '[secret]')
+    # Private members of a JSON web key (RFC 7518), also inside escaped JSON.
+    $out = [regex]::Replace($out, '(\\?"(?:d|p|q|dp|dq|qi|k)\\?"\s*:\s*\\?")[^"\\]+', '$1[secret]')
+    # A key body line without its header: a long base64 run with both cases and a digit.
+    $out = [regex]::Replace($out, '(?<![A-Za-z0-9+/=])(?=[A-Za-z0-9+/]*[A-Z])(?=[A-Za-z0-9+/]*[a-z])(?=[A-Za-z0-9+/]*[0-9])[A-Za-z0-9+/]{40,}={0,2}(?![A-Za-z0-9+/=])', '[secret]')
     # BitLocker recovery password: eight groups of six digits.
-    $out = [regex]::Replace($out, '\b[0-9]{6}(-[0-9]{6}){7}\b', '[recovery password]')
+    $out = [regex]::Replace($out, '(?<![0-9])[0-9]{6}(-[0-9]{6}){7}(?![0-9])', '[recovery password]')
     return $out
 }
 

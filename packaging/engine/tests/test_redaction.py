@@ -10,6 +10,7 @@ import json
 import re
 import time
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote, quote_plus
 
 import pytest
@@ -40,6 +41,12 @@ BODY_LINE = "".join(
         "AQC7Vx2K",
         "s9WqLm",
     ]
+)
+# The lines that the Windows scripts mask too (Logging.Tests.ps1 reads the same file).
+SHARED = json.loads(
+    (
+        Path(__file__).parents[3] / "infra/windows/installer/tests/fixtures/redaction-cases.json"
+    ).read_text(encoding="ascii")
 )
 
 
@@ -277,3 +284,19 @@ def test_s85_1_the_bounded_rules_mask_what_their_w5a_rules_mask(text: str) -> No
             return match.group(1) + "[M]" if grouped else "[M]"
 
         assert ours.sub(mask, text) == theirs.sub(mask, text)
+
+
+@pytest.mark.parametrize("case", SHARED["cases"], ids=lambda case: case["name"])
+def test_the_shared_lines_are_masked_as_on_windows(case: dict[str, Any]) -> None:
+    out = Redactor()(case["text"])
+
+    assert [value for value in case["gone"] if value in out] == []
+    assert [value for value in case["kept"] if value not in out] == []
+    assert (out == case["text"]) is (case["kind"] == "plain")
+
+
+@pytest.mark.parametrize("form", SHARED["held"]["forms"])
+def test_the_shared_held_forms_are_masked_as_on_windows(form: str) -> None:
+    out = Redactor(secrets=[SHARED["held"]["value"]])(f"x {form} y")
+
+    assert out == "x [REDACTED] y"
