@@ -1,12 +1,12 @@
 """Library list contracts use authorized PostgreSQL queries and HTTP serialization."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 
 from app.core.base_model import utc_now
 from app.systems.access.policy.models import AccessLevel
-from tests.conftest import membership_of
+from tests.conftest import end_membership, membership_of
 from tests.files.test_library_routes import library_file
 from tests.files.test_workspace_policy_integration import _client, _Store
 from tests.rbac.support import add_department, add_user, make_group_access
@@ -66,7 +66,10 @@ def test_library_list_preserves_its_envelope_scopes_creators_and_counts_confirme
             assert str(other_creator.id) not in page.json()["creator_labels"]
 
 
-@pytest.mark.parametrize("ineligible", ["pending", "expired", "deleted", "unaccepted"])
+@pytest.mark.parametrize("ineligible", [
+    "pending", "deleted", "unaccepted",
+    "membership disabled", "membership removed", "membership expired",
+])
 def test_library_creator_labels_omit_ineligible_accounts(guarded_db, actor, ineligible):
     db = guarded_db
     creator = add_user(db)
@@ -75,14 +78,14 @@ def test_library_creator_labels_omit_ineligible_accounts(guarded_db, actor, inel
     library_file(db, creator, department)
     if ineligible == "pending":
         creator.status = "pending"
-    elif ineligible == "expired":
-        membership.expires_at = datetime.now(UTC) - timedelta(seconds=1)
     elif ineligible == "deleted":
         creator.is_deleted = True
         creator.deleted_at = utc_now()
-    else:
+    elif ineligible == "unaccepted":
         membership.invitation_sent_at = datetime.now(UTC)
         membership.invitation_accepted_at = None
+    else:
+        end_membership(db, creator.id, ineligible)
     db.commit()
     with _client(db, actor, _Store(db)) as client:
         response = client.get(

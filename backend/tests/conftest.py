@@ -3,6 +3,7 @@ import os
 import re
 import time
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
 from secrets import token_urlsafe
@@ -64,6 +65,18 @@ def membership_of(db: Session, user_id) -> Membership:
     ).limit(2)).all()
     assert len(memberships) == 1, "fixture account must belong to exactly one organization"
     return memberships[0]
+
+
+def end_membership(db: Session, user_id, state: str) -> None:
+    """Disable, remove, or expire a membership; the account itself stays active."""
+    membership = membership_of(db, user_id)
+    if state == "membership disabled":
+        membership.status = "disabled"
+    elif state == "membership removed":
+        membership.is_deleted, membership.deleted_at = True, datetime.now(UTC)
+    else:
+        assert state == "membership expired"
+        membership.expires_at = datetime.now(UTC) - timedelta(seconds=1)
 
 
 def workspace_of(db: Session, user_id) -> WorkspaceProfile:

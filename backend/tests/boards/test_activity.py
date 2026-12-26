@@ -13,7 +13,7 @@ from app.systems.boards.group_router import router as group_router
 from app.systems.manage.audit.context import set_audit_actor
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from tests.boards.support import admin, board_group, client, member, project_board
-from tests.conftest import membership_of
+from tests.conftest import end_membership, membership_of
 
 pytestmark = pytest.mark.integration
 
@@ -87,7 +87,9 @@ def test_board_activity_lists_metadata_and_groups_without_content(
     assert ("group", "delete") in {(item["kind"], item["action"]) for item in after.json()["items"]}
 
 
-@pytest.mark.parametrize("actor_state", ["disabled", "unaccepted"])
+@pytest.mark.parametrize("actor_state", [
+    "disabled", "unaccepted", "membership disabled", "membership removed", "membership expired",
+])
 def test_board_activity_hides_the_labels_of_inactive_actors(
     integration_owner_db: Session, actor_state: str,
 ) -> None:
@@ -100,8 +102,10 @@ def test_board_activity_hides_the_labels_of_inactive_actors(
     db.commit()
     if actor_state == "disabled":
         author.status = "disabled"
-    else:
+    elif actor_state == "unaccepted":
         membership_of(db, author.id).invitation_sent_at = author.created_at
+    else:
+        end_membership(db, author.id, actor_state)
     db.commit()
 
     result = client(db, viewer, router).get(f"/api/boards/{board.id}/activity").json()

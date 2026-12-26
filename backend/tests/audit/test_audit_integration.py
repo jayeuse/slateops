@@ -20,7 +20,7 @@ from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
-from tests.conftest import membership_of
+from tests.conftest import end_membership, membership_of
 from tests.rbac.support import (
     _client,
     add_department,
@@ -255,6 +255,11 @@ def test_audit_actor_names_are_batched_and_consistent_for_list_detail_and_export
     membership_of(integration_db, unestablished_actor.id).invitation_sent_at = (
         datetime.now(UTC)
     )
+    former_members = []
+    for state in ("membership disabled", "membership removed", "membership expired"):
+        former = add_user(integration_db, f"audit-{state.replace(' ', '-')}-{token}")
+        end_membership(integration_db, former.id, state)
+        former_members.append(former)
     removed_actor = add_user(integration_db, f"audit-removed-{token}")
 
     entity_id = uuid7()
@@ -265,6 +270,7 @@ def test_audit_actor_names_are_batched_and_consistent_for_list_detail_and_export
         (disabled_actor, None),
         (deleted_actor, None),
         (unestablished_actor, None),
+        *((former, None) for former in former_members),
         (removed_actor, None),
         (None, None),
     ]

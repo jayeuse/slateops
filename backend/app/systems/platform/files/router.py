@@ -17,9 +17,8 @@ from app.common.dependencies.auth import (
 )
 from app.common.listing import ListQuerySpec, execute_standard_list
 from app.core.database import get_db
-from app.systems.access.identity.eligibility import identity_eligible_clause
-from app.systems.access.users.eligibility import established_user_clause
-from app.systems.access.users.membership import bound_organization
+from app.systems.access.policy.readers import active_account_clause
+from app.systems.access.users.membership import bound_membership_join
 from app.systems.access.users.models import Membership, User
 from app.systems.platform.files import service
 from app.systems.platform.files.access import authorize, error, load, parent
@@ -139,13 +138,8 @@ def list_files(
                 for creator_id, display_name, username in (
                     db.execute(
                         select(User.id, User.display_name, User.username)
-                        .join(Membership, Membership.user_id == User.id).where(
-                            User.id.in_(creator_ids),
-                            Membership.org_id == bound_organization(db),
-                            User.status == "active",
-                            established_user_clause(),
-                            identity_eligible_clause(),
-                        )
+                        .join(Membership, bound_membership_join())
+                        .where(User.id.in_(creator_ids), active_account_clause())
                     ).tuples()
                 )
             }
