@@ -109,11 +109,11 @@ import {
   updateModuleAutomation,
   type ModuleAutomation,
 } from "../adapters/rules-api";
-import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import {
-  subscribeWorkspaceInvalidations,
-  subscribeWorkspaceUpdates,
-} from "../../shared/adapters/invalidation-events";
+  subscribeWorkspaceCalendar,
+  workspaceCalendarQueryOptions,
+} from "../../manage/adapters/workspace-api";
+import { subscribeWorkspaceUpdates } from "../../shared/adapters/invalidation-events";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -776,26 +776,7 @@ export default function ServerBackedViewsWorkspace({
   const workspaceCalendar = useQuery(workspaceCalendarQueryOptions());
   const displayRegion = useDisplayRegion(workspaceCalendar.data);
   const queryClient = useQueryClient();
-  useEffect(() => {
-    const queryKey = workspaceCalendarQueryOptions().queryKey;
-    const refreshSettings = () => {
-      const cold = queryClient
-        .getQueryCache()
-        .findAll({ queryKey, fetchStatus: "fetching" })
-        .filter((query) => query.state.data === undefined);
-      void Promise.all(
-        cold.map((query) => query.cancel({ revert: true })),
-      ).then(() => queryClient.invalidateQueries({ queryKey }));
-    };
-    const unsubscribe = subscribeWorkspaceInvalidations((event) => {
-      if (event.type === "resync" || event.entity === "workspace_profiles")
-        refreshSettings();
-    }, refreshSettings);
-    return () => {
-      unsubscribe();
-      void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
-    };
-  }, [queryClient]);
+  useEffect(() => subscribeWorkspaceCalendar(queryClient), [queryClient]);
   // Only a manager of the module creates, changes or archives its views.
   const canManageViews = canManageOpenView(
     identity.data,

@@ -1,4 +1,6 @@
 "use client";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import { refreshQueriesAfterEvent } from "@/lib/query-refresh";
 import {
   subscribeSharedInvalidations,
   workspaceConnectionAvailable,
@@ -44,6 +46,30 @@ export function subscribeWorkspaceUpdates(
     subscribing = false;
   });
   return unsubscribe;
+}
+
+/**
+ * Keeps the cached queries under `queryKeys` current while subscribed: a change
+ * to one of `entities`, a resync, and the opening connection read them again.
+ * After it stops, no notice arrives, so the queries are marked stale.
+ */
+export function subscribeQueryRefresh(
+  client: QueryClient,
+  queryKeys: readonly QueryKey[],
+  entities: readonly string[],
+): () => void {
+  const refresh = () => {
+    for (const queryKey of queryKeys)
+      void refreshQueriesAfterEvent(client, queryKey);
+  };
+  const unsubscribe = subscribeWorkspaceInvalidations((event) => {
+    if (event.type === "resync" || entities.includes(event.entity)) refresh();
+  }, refresh);
+  return () => {
+    unsubscribe();
+    for (const queryKey of queryKeys)
+      void client.invalidateQueries({ queryKey, refetchType: "none" });
+  };
 }
 
 export function isWorkspaceStreamAvailable(): boolean {

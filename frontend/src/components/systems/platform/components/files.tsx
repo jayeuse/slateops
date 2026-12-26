@@ -26,6 +26,7 @@ import { ApiError, apiContractError } from "@/lib/api";
 import { reportDone, reportError } from "@/lib/feedback";
 import { apiErrorReference } from "@/lib/api-errors";
 import { formatWorkspaceDateTime } from "@/lib/date-time";
+import { refreshQueriesAfterEvent } from "@/lib/query-refresh";
 import { cn } from "@/lib/utils";
 import type { AccessLevel } from "@/lib/auth-api";
 import { Alert } from "@/components/ui/alert";
@@ -269,15 +270,8 @@ export default function Files() {
   }, [department, requested, router, searchParams]);
 
   useEffect(() => {
-    const refresh = (queryKey: QueryKey) => {
-      const cold = client
-        .getQueryCache()
-        .findAll({ queryKey, fetchStatus: "fetching" })
-        .filter((query) => query.state.data === undefined);
-      void Promise.all(
-        cold.map((query) => query.cancel({ revert: true })),
-      ).then(() => client.invalidateQueries({ queryKey }));
-    };
+    const refresh = (queryKey: QueryKey) =>
+      void refreshQueriesAfterEvent(client, queryKey);
     const everyRead = () => {
       refresh(platformKeys.libraryDepartments());
       refresh(authMeOptions().queryKey);
@@ -702,22 +696,6 @@ function LibraryContents({
       if (frame) window.cancelAnimationFrame(frame);
     };
   }, [items, pendingFocusId]);
-  const refreshLibraryQueries = useCallback(() => {
-    const cold = client
-      .getQueryCache()
-      .findAll({
-        queryKey: platformKeys.libraryFiles,
-        fetchStatus: "fetching",
-      })
-      .filter((query) => query.state.data === undefined);
-    void Promise.all(cold.map((query) => query.cancel({ revert: true }))).then(
-      () =>
-        client.invalidateQueries(
-          { queryKey: platformKeys.libraryFiles },
-          { cancelRefetch: false },
-        ),
-    );
-  }, [client]);
   useEffect(() => {
     const refreshList = (ownable: boolean) => {
       const current = listRef.current;
@@ -728,7 +706,10 @@ function LibraryContents({
           refetchType: "none",
         });
       } else {
-        refreshLibraryQueries();
+        // The list may already read its first page again: join that read.
+        void refreshQueriesAfterEvent(client, platformKeys.libraryFiles, {
+          cancelRefetch: false,
+        });
       }
     };
     return subscribeWorkspaceUpdates(
@@ -742,7 +723,7 @@ function LibraryContents({
       },
       () => refreshList(false),
     );
-  }, [client, refreshLibraryQueries]);
+  }, [client]);
 
   const applyUploadStatus = useCallback(
     async (check: UploadCheck, file: LibraryFile, owned: Operation) => {

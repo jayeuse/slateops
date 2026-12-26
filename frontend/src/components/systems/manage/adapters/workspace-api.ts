@@ -8,7 +8,7 @@ import {
   type OrganizationTheme,
 } from "@/lib/appearance-preferences";
 import { retryFilesBusy } from "../../shared/adapters/files-api";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { subscribeQueryRefresh } from "../../shared/adapters/invalidation-events";
 
 const organizationThemeSchema = z.enum(ORGANIZATION_THEMES);
 const workspaceAppearanceSchema = z
@@ -214,6 +214,15 @@ export function getWorkspaceLifecycleSettings(signal?: AbortSignal) {
   });
 }
 
+/** Keep the shared calendar settings current while a screen shows dates. */
+export function subscribeWorkspaceCalendar(client: QueryClient) {
+  return subscribeQueryRefresh(
+    client,
+    [workspaceCalendarQueryOptions().queryKey],
+    ["workspace_profiles"],
+  );
+}
+
 export function workspaceLifecycleQueryOptions() {
   return queryOptions({
     queryKey: ["workspace", "lifecycle"] as const,
@@ -225,24 +234,11 @@ export function workspaceLifecycleQueryOptions() {
 
 /** Refresh the shared flag after server reconnects and workspace invalidations. */
 export function subscribeWorkspaceLifecycleSettings(client: QueryClient) {
-  const queryKey = workspaceLifecycleQueryOptions().queryKey;
-  const refresh = () => {
-    const cold = client
-      .getQueryCache()
-      .findAll({ queryKey, fetchStatus: "fetching" })
-      .filter((query) => query.state.data === undefined);
-    void Promise.all(cold.map((query) => query.cancel({ revert: true }))).then(
-      () => client.invalidateQueries({ queryKey }),
-    );
-  };
-  const unsubscribe = subscribeWorkspaceInvalidations((event) => {
-    if (event.type === "resync" || event.entity === "workspace_profiles")
-      refresh();
-  }, refresh);
-  return () => {
-    unsubscribe();
-    void client.invalidateQueries({ queryKey, refetchType: "none" });
-  };
+  return subscribeQueryRefresh(
+    client,
+    [workspaceLifecycleQueryOptions().queryKey],
+    ["workspace_profiles"],
+  );
 }
 
 export type ManageWorkspaceSettingsPatch = z.output<

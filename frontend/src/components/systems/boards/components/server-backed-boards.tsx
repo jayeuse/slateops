@@ -22,11 +22,11 @@ import { ReadError } from "@/components/ui/read-error";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
-import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import {
-  subscribeWorkspaceInvalidations,
-  type WorkspaceInvalidation,
-} from "../../shared/adapters/invalidation-events";
+  subscribeWorkspaceCalendar,
+  workspaceCalendarQueryOptions,
+} from "../../manage/adapters/workspace-api";
+import { type WorkspaceInvalidation } from "../../shared/adapters/invalidation-events";
 import { useInvalidationRefresh } from "../../shared/adapters/use-invalidation-refresh";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StillPill } from "@/components/ui/moving-pill";
@@ -247,28 +247,9 @@ function ServerBackedBoardsContent() {
   });
   const queryClient = useQueryClient();
   const displayRegion = useDisplayRegion(workspaceCalendar.data);
-  const refreshWorkspaceCalendar = useCallback(() => {
-    const queryKey = workspaceCalendarQueryOptions().queryKey;
-    const cold = queryClient
-      .getQueryCache()
-      .findAll({ queryKey, fetchStatus: "fetching" })
-      .filter((query) => query.state.data === undefined);
-    void Promise.all(cold.map((query) => query.cancel({ revert: true }))).then(
-      () => queryClient.invalidateQueries({ queryKey }),
-    );
-  }, [queryClient]);
   useEffect(() => {
-    if (!regionActive) return;
-    const queryKey = workspaceCalendarQueryOptions().queryKey;
-    const unsubscribe = subscribeWorkspaceInvalidations((event) => {
-      if (event.type === "resync" || event.entity === "workspace_profiles")
-        refreshWorkspaceCalendar();
-    }, refreshWorkspaceCalendar);
-    return () => {
-      unsubscribe();
-      void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
-    };
-  }, [regionActive, queryClient, refreshWorkspaceCalendar]);
+    if (regionActive) return subscribeWorkspaceCalendar(queryClient);
+  }, [regionActive, queryClient]);
 
   // My calendar's event draft is the page's own, not one board's.
   const draftOwner = myCalendar ? MY_CALENDAR_DRAFT : (board?.id ?? null);

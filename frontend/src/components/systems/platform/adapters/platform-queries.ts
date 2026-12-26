@@ -6,6 +6,7 @@ import {
 import { ApiContractError, ApiError, apiContractError } from "@/lib/api";
 import { FULL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { currentOrganizationId } from "@/lib/organization-context";
+import { refreshQueriesAfterEvent } from "@/lib/query-refresh";
 import { getConversation } from "../../comms/adapters/structure-api";
 import {
   authMeOptions,
@@ -367,16 +368,12 @@ export const notificationPageOptions = (
     // retaining this account's last good page during transient failures.
     staleTime: 0,
   });
-export async function refreshNotificationReads(
+/** The bell and the notification list answer the same notice: they share one read. */
+export function refreshNotificationReads(
   client: QueryClient,
   queryKey: QueryKey = notificationKeys.all,
 ): Promise<void> {
-  const cold = client
-    .getQueryCache()
-    .findAll({ queryKey, fetchStatus: "fetching" })
-    .filter((query) => query.state.data === undefined);
-  await Promise.all(cold.map((query) => query.cancel({ revert: true })));
-  await client.invalidateQueries({ queryKey }, { cancelRefetch: false });
+  return refreshQueriesAfterEvent(client, queryKey, { cancelRefetch: false });
 }
 export async function resetNotificationPages(
   client: QueryClient,
