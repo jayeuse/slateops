@@ -6,6 +6,7 @@ import { CommsThreadList } from "./thread-list";
 import {
   messageAuthorId,
   messageSummary,
+  threadTitle,
   type Message,
   type Thread,
 } from "../domain/view-model";
@@ -77,13 +78,10 @@ export function ThreadsPopoverBody({
   return (
     <CommsThreadList
       items={threads.map((thread) => {
-        const root = allMessages.find(
-          (message) => message.id === thread.messageId,
-        );
         const count = thread.replyCount ?? thread.replies.length;
         return {
           id: thread.id,
-          title: (root && messageSummary(root)) || thread.name,
+          title: threadTitle(thread, allMessages),
           inactive: thread.resolved,
           metadata: `${count} ${count === 1 ? "reply" : "replies"} · ${thread.resolved ? "Resolved" : "Active"}`,
         };

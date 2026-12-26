@@ -653,7 +653,12 @@ test("Alt+F opens message search from every list view and phone list and returns
 test("phone Conversation menu opens this conversation's threads in a dialog and returns focus", async ({
   page,
 }) => {
-  const world = await installCommsWorld(page);
+  const world = await installCommsWorld(page, {
+    // Without a name, a thread's title is its first message.
+    mutate: (initial) => {
+      for (const thread of Object.values(initial.threads)) thread.name = "";
+    },
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/comms?conversation=${world.ids.room}`);
   const conversation = page.getByRole("region", {

@@ -131,6 +131,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- A thread in OpenComms has the same title in the header list as in the sidebar. (#268)
 - The author of a post and the managers of its board keep its notification after the post expires. (#267)
 - A required text of only spaces is refused everywhere, and the Sandbox refuses a web address that Publish would refuse. (#266)
 - Password boxes count characters as the server does, and a temporary password that is too long is refused before you send it. (#265)
