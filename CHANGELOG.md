@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: a calculated-field test uses the shared fake server, with the data format of the real one. (#248)
 - Internal: the calendar tests share one fake server, with the same card rules on the board calendar and My calendar. (#247)
 - Internal: backend tests name the person behind each request in one shared place. (#246)
 - Internal: a plan for merging repeated code into shared parts, with the first part approved. (#240)
