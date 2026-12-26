@@ -43,7 +43,11 @@ from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import validate_field_value
 from app.systems.sandbox.guards.service import record_warnings_for_query_rows
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.records.display import FieldDisplayResolver, displayed_record
+from app.systems.sandbox.records.display import (
+    FieldDisplayResolver,
+    displayed_record,
+    select_options_for,
+)
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.query_filters import (
     between_predicate,
@@ -137,11 +141,17 @@ def validate_fields(
         if field.is_deleted or effective_type(field) not in SEARCHABLE_FIELD_TYPES:
             raise invalid_view("Search fields must be active text or select fields")
     for predicate in definition.filters:
-        comparison_value(fields[predicate.field_id], predicate, reader=reader)
+        comparison_value(fields[predicate.field_id], predicate, db=db, reader=reader)
     return fields
 
 
-def comparison_value(field: Field, predicate: QueryFilter, *, reader: User | None = None) -> Any:
+def comparison_value(
+    field: Field,
+    predicate: QueryFilter,
+    *,
+    db: Session | None = None,
+    reader: User | None = None,
+) -> Any:
     kind = effective_type(field)
     if predicate.operator in {"empty", "not_empty", "blank", "not_blank"}:
         return None
@@ -154,12 +164,13 @@ def comparison_value(field: Field, predicate: QueryFilter, *, reader: User | Non
             raise HTTPException(422, detail="Filter value does not match the field type")
         return predicate.value
     # Filtering historical values must not enforce current input length/range/required rules.
-    # A calculated field validates as its result type; its config holds no input rules.
+    # A calculated field validates as its result type; its config holds no input rules,
+    # and a looked-up select reads the options of its source.
     validator = Field(
         id=field.id,
         type=kind,
         required=False,
-        config=field.config if field.type == FieldType.SELECT else {},
+        config={"options": select_options_for(db, field)} if kind == FieldType.SELECT else {},
     )
     values = predicate.value if isinstance(predicate.value, list) else [predicate.value]
     if kind == FieldType.USER and predicate.operator in {"eq", "neq", "in"}:
@@ -236,10 +247,10 @@ def compile_query(
         for reference in definition.search_fields:
             field = fields[reference.field_id]
             expression = field_expression(field)
-            if field.type == FieldType.SELECT:
+            if effective_type(field) == FieldType.SELECT:
                 matching_ids = [
                     option["id"]
-                    for option in field.config.get("options", [])
+                    for option in select_options_for(db, field)
                     if definition.search.casefold() in option["label"].casefold()
                 ]
                 search_conditions.append(expression.in_(matching_ids))
@@ -251,7 +262,7 @@ def compile_query(
     for predicate in definition.filters:
         field = fields[predicate.field_id]
         expression = field_expression(field)
-        value = comparison_value(field, predicate, reader=reader)
+        value = comparison_value(field, predicate, db=db, reader=reader)
         condition: ColumnElement[bool]
         match predicate.operator:
             case "empty":
@@ -261,17 +272,17 @@ def compile_query(
             case "blank":
                 condition = (
                     or_(expression.is_(None), func.btrim(expression) == "")
-                    if field.type in SEARCHABLE_FIELD_TYPES
+                    if effective_type(field) in SEARCHABLE_FIELD_TYPES
                     else expression.is_(None)
                 )
             case "not_blank":
                 condition = (
                     and_(expression.is_not(None), func.btrim(expression) != "")
-                    if field.type in SEARCHABLE_FIELD_TYPES
+                    if effective_type(field) in SEARCHABLE_FIELD_TYPES
                     else expression.is_not(None)
                 )
             case "contains" | "prefix" | "suffix":
-                condition = text_match_predicate(field, expression, predicate.operator, value)
+                condition = text_match_predicate(db, field, expression, predicate.operator, value)
             case "relative_date":
                 if reference_now is None:
                     reference_now = utc_now()

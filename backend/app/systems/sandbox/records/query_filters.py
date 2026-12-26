@@ -18,6 +18,7 @@ from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import validate_field_value
 from app.systems.sandbox.records.aggregate_buckets import bucket_start, next_bucket
+from app.systems.sandbox.records.display import select_options_for
 from app.systems.sandbox.records.query_schemas import (
     DATE_FIELD_TYPES,
     RangeValue,
@@ -53,15 +54,14 @@ def parse_between_bounds(
 
 
 def text_match_predicate(
-    field: Field, expression: ColumnElement[Any], operator: str, value: str
+    db: Session | None, field: Field, expression: ColumnElement[Any], operator: str, value: str
 ) -> ColumnElement[bool]:
-    if field.type == FieldType.SELECT:
-        selected_label = next(
-            option["label"] for option in field.config["options"] if option["id"] == value
-        )
+    if effective_type(field) == FieldType.SELECT:
+        options = select_options_for(db, field)
+        selected_label = next(option["label"] for option in options if option["id"] == value)
         matching_ids = [
             option["id"]
-            for option in field.config["options"]
+            for option in options
             if selected_label.casefold() in option["label"].casefold()
         ]
         return expression.in_(matching_ids)

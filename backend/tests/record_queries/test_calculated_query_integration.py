@@ -26,11 +26,12 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
+from app.systems.access.users.models import User
 from app.systems.openview.reports.models import Report
 from app.systems.openview.reports.run_service import capture_report_snapshot
 from app.systems.openview.worksheets.models import WorksheetRow, WorksheetRowLink
@@ -62,6 +63,9 @@ pytestmark = pytest.mark.integration
 
 BAND_A = "band-a"
 BAND_B = "band-b"
+STATUS_PAID = "0190f3a0-0000-7000-8000-000000000001"
+STATUS_PART_PAID = "0190f3a0-0000-7000-8000-000000000002"
+STATUS_OPEN = "0190f3a0-0000-7000-8000-000000000003"
 
 
 def calculated_config(result_type: str) -> dict[str, Any]:
@@ -283,6 +287,150 @@ def test_a_chart_sums_a_calculated_decimal(payable: Payable) -> None:
         ("North", 20750, 2),
         ("South", 20000, 2),
     ]
+
+
+def add_lookup(payable: Payable, source: Field, name: str, result_type: str) -> Field:
+    """A calculated lookup on Payable that copies ``source``, a Paylist field."""
+
+    field = _module_field(
+        payable.module,
+        name,
+        FieldType.CALCULATED,
+        6,
+        {
+            **calculated_config(result_type),
+            "kind": "lookup",
+            "source_field_id": str(source.id),
+        },
+    )
+    payable.db.add(field)
+    payable.db.flush()
+    return field
+
+
+@pytest.fixture
+def status(payable: Payable) -> Field:
+    """A lookup of a select in another module: only that module holds the options."""
+
+    source = _module_field(
+        payable.source_module,
+        "Status",
+        FieldType.SELECT,
+        1,
+        {
+            "options": [
+                {"id": STATUS_PAID, "label": "Paid"},
+                {"id": STATUS_PART_PAID, "label": "Partly paid"},
+                {"id": STATUS_OPEN, "label": "Open"},
+            ]
+        },
+    )
+    payable.db.add(source)
+    payable.db.flush()
+    field = add_lookup(payable, source, "Pay status", "select")
+    for record, option in zip(
+        payable.records, (STATUS_PAID, STATUS_PART_PAID, STATUS_OPEN), strict=False
+    ):
+        stored(payable.db, record, field, option)
+    return field
+
+
+def matching_names(payable: Payable, **definition: Any) -> list[str]:
+    result = query_records(
+        payable.db,
+        RecordQuery(
+            module_id=payable.module.id,
+            definition=QueryDefinition(
+                columns=[reference(payable.name, "text")],
+                sort=[{**reference(payable.name, "text"), "direction": "asc"}],
+                **definition,
+            ),
+        ),
+        reader=READER,
+    )
+    return [item.data[str(payable.name.id)] for item in result.items]
+
+
+@pytest.mark.parametrize(
+    ("operator", "value", "expected"),
+    [
+        ("eq", STATUS_PAID, ["Alpha"]),
+        ("neq", STATUS_PAID, ["Beta", "Gamma"]),
+        ("in", [STATUS_PAID, STATUS_OPEN], ["Alpha", "Gamma"]),
+        # "Contains" compares labels: "Paid" is also in "Partly paid".
+        ("contains", STATUS_PAID, ["Alpha", "Beta"]),
+    ],
+)
+def test_a_filter_on_a_looked_up_choice_uses_the_source_options(
+    payable: Payable, status: Field, operator: str, value: Any, expected: list[str]
+) -> None:
+    predicate = {**reference(status, "select"), "operator": operator, "value": value}
+
+    assert matching_names(payable, filters=[predicate]) == expected
+
+
+def test_a_filter_refuses_an_option_the_source_does_not_have(
+    payable: Payable, status: Field
+) -> None:
+    predicate = {**reference(status, "select"), "operator": "eq", "value": str(uuid7())}
+
+    with pytest.raises(HTTPException) as refused:
+        matching_names(payable, filters=[predicate])
+
+    assert refused.value.status_code == 409
+
+
+def test_search_reads_the_label_of_a_looked_up_choice(payable: Payable, status: Field) -> None:
+    fields = [reference(status, "select")]
+
+    assert matching_names(payable, search="paid", search_fields=fields) == ["Alpha", "Beta"]
+    # The stored option ID is not text that a person can see.
+    assert matching_names(payable, search=STATUS_OPEN, search_fields=fields) == []
+
+
+def test_blank_checks_treat_calculated_text_like_stored_text(payable: Payable) -> None:
+    source = _module_field(payable.source_module, "Note", FieldType.TEXT, 2)
+    payable.db.add(source)
+    payable.db.flush()
+    note = add_lookup(payable, source, "Pay note", "text")
+    for record, value in zip(payable.records, ("Checked", "", "   "), strict=False):
+        stored(payable.db, record, note, value)
+    ref = reference(note, "text")
+
+    assert matching_names(payable, filters=[{**ref, "operator": "blank"}]) == [
+        "Beta",
+        "Delta",
+        "Gamma",
+    ]
+    assert matching_names(payable, filters=[{**ref, "operator": "not_blank"}]) == ["Alpha"]
+
+
+def test_the_field_catalog_gives_the_choices_of_a_lookup_to_readers_of_its_source(
+    payable: Payable, status: Field
+) -> None:
+    """A screen can offer the choices, but a reader who cannot open the source module
+    does not learn the choices that no record they read uses."""
+
+    def options(actor: User) -> Any:
+        with route_client(payable.db, actor) as client:
+            response = client.get(f"/api/views/data-sources/{payable.module.id}/fields")
+        assert response.status_code == 200, response.text
+        found = {item["id"]: item for item in response.json()["items"]}
+        return found[str(status.id)]["config"].get("options")
+
+    outsider = route_actor(payable.db, records_read=False)
+    make_group_access(
+        payable.db, [outsider], payable.department, payable.module, level=AccessLevel.READ
+    )
+
+    assert options(READER) == [
+        {"id": STATUS_PAID, "label": "Paid"},
+        {"id": STATUS_PART_PAID, "label": "Partly paid"},
+        {"id": STATUS_OPEN, "label": "Open"},
+    ]
+    assert options(outsider) is None
+    # The answer is built for the reader; the stored configuration does not change.
+    assert "options" not in status.config
 
 
 def test_a_reader_of_the_record_sees_the_stored_value_d9(payable: Payable) -> None:

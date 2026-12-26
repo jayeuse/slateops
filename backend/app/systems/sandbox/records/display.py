@@ -31,6 +31,28 @@ def _lookup_source_id(field: Field) -> UUID | None:
         return None
 
 
+def _options(source: Field) -> list[dict[str, str]]:
+    return [
+        {"id": option["id"], "label": option["label"]}
+        for option in source.config.get("options", [])
+        if isinstance(option, dict)
+        and isinstance(option.get("id"), str)
+        and isinstance(option.get("label"), str)
+    ]
+
+
+def select_source(db: Session | None, field: Field) -> Field:
+    """The field that holds the options of a select: itself, or the source of a lookup."""
+
+    if db is None or (source_id := _lookup_source_id(field)) is None:
+        return field
+    return db.get(Field, source_id) or field
+
+
+def select_options_for(db: Session | None, field: Field) -> list[dict[str, str]]:
+    return _options(select_source(db, field))
+
+
 def label_readers(db: Session, module_id: UUID, fields: Iterable[Field]) -> frozenset[UUID] | None:
     """The module's readers when one of its fields holds a person, else ``None``.
 
@@ -79,13 +101,8 @@ class FieldDisplayResolver:
                 source = field
                 if (src_id := _lookup_source_id(field)) is not None and src_id in lookup_sources:
                     source = lookup_sources[src_id]
-                options = source.config.get("options", [])
                 self.options[field_id] = {
-                    option["id"]: option["label"]
-                    for option in options
-                    if isinstance(option, dict)
-                    and isinstance(option.get("id"), str)
-                    and isinstance(option.get("label"), str)
+                    option["id"]: option["label"] for option in _options(source)
                 }
         self.users: dict[str, str] = {}
         if FieldType.USER in self.types.values():

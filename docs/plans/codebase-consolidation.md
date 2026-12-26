@@ -1,6 +1,6 @@
 # Codebase consolidation
 
-> **Status: Part 1 is done (2026-12-26). Only Part 1 is approved.** Parts 2 to 8 record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
+> **Status: in progress (2026-12-26). Part 1 is done. Part 6 and card R17a are approved.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
 
 ## Problem
 
@@ -41,7 +41,23 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 11 | R7a Access-lost check | Merged: #256 |
 | 12 | R7b Sign-in-refused check | Merged: #257 |
 | 13 | R7c Group errors and stale revision | Merged: #258 |
-| | **Stop.** The owner checks the result and decides on Part 2 | |
+| 14 | X1 Calculated fields in filters and search | PR open: #259 |
+| 15 | X2 Calculated fields in sheets | Not started |
+| 16 | X3 Calculated fields in chart filters | Not started |
+| 17 | X4 Pending people in a group | Not started |
+| 18 | X5 Report links after a server error | Not started |
+| 19 | X6 Select boxes | Not started |
+| 20 | X7 Password length | Not started |
+| 21 | X8 Invitation errors | Not started |
+| 22 | X9 Quiet hours | Not started |
+| 23 | X10 Sandbox and live field checks | Not started |
+| 24 | X11 Notifications of expired posts | Not started |
+| 25 | X12 Comms thread title | Not started |
+| 26 | R17a Boards error texts (X13 needs it) | Not started |
+| 27 | X13 Failed reads | Not started |
+| 28 | X14 Dialogs | Not started |
+| 29 | X15 Sandbox dates and limits | Not started |
+| | **Stop.** The owner checks the result and decides on the other parts | |
 
 ## Rules
 
@@ -78,147 +94,15 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 
 In a terminal, write `|` in place of `\|`.
 
-## Part 1 (approved)
+## Part 1 (done)
 
-### Test setup
+The state table lists the PR of each card. Full text of the cards: `git show 2944357a:docs/plans/codebase-consolidation.md`.
 
-These cards change no product code.
+Two results differ from the plan. V6B7 was dropped, because Help already sent one request. Card F12 still has the `pendingFocusId` pattern of the Access and Manage tables.
 
-#### R1. The test sign-in helper sets the audit user
+## Parts 2 to 8
 
-- **Branch:** `test/live-session-audit-user`.
-- **Change:** in `backend/tests/live_session_support.py:49-56`, the replacement for `get_current_user` calls `set_audit_actor(db, actor.id)` before it returns the user. The real code does this for each request. Then delete the five local `bound_user` workarounds:
-  - `backend/tests/automations/test_rule_who_integration.py:89` (its name is `_bound_user`)
-  - `backend/tests/automations/test_rule_time_routes_integration.py:71`
-  - `backend/tests/automations/test_time_daily_check_integration.py:88`
-  - `backend/tests/guards/test_status_path_integration.py:72`
-  - `backend/tests/guards/test_status_path_write_paths_integration.py:91`
-- **Optional:** the same one-time call in `backend/tests/charts/chart_route_support.py:47`.
-- **Tests:** all are database tests, so CI runs them. Locally, run ruff and `pytest --collect-only` on the changed files.
-- **Done when:** R1-1: these five workarounds are gone. `backend/tests/comms/routes/test_realtime_grant_routes.py` has a different `bound_user` helper that stays. R1-2: no assertion changed. R1-3: the backend run in CI is green.
-- **Evidence:** V4#1
-
-#### R2a. One fake calendar server
-
-- **Branch:** `test/calendar-fake`.
-- **Change:** new `frontend/tests/http/helpers/board-calendar-shared.ts` with the event, the card, the card change, and the common routes. `board-calendar-api.ts` and `my-calendar-api.ts` use it. My Calendar then gets the four card rules that it skips today: `last_tab`, `calendar_date_required`, cleared stage and rank, and the new title.
-- **Keep:** repeating events stay available on the board calendar. Each helper keeps its own journey data.
-- **Tests:** `boards-calendar-*.spec.ts`, `boards-live-calendar.spec.ts`, `boards-my-calendar.spec.ts`.
-- **Done when:** R2a-1: both helpers refuse the same card changes. R2a-2: no spec assertion changed.
-- **Evidence:** V4#2
-
-#### R2b. The calculated-field survival test uses the existing fake
-
-- **Branch:** `test/calculated-survival-fake`.
-- **Change:** `frontend/tests/http/openview-calculated-survival.spec.ts` uses `installCalculatedFieldsApi`. Delete its local `installCalculatedApi`. Add a small hook to hold the next query, if the test needs one.
-- **Done when:** R2b-1: the test sees the real format: `{f:<id>}` expressions and the result type `decimal`. R2b-2: no assertion changed.
-- **Evidence:** V4#3
-
-#### R2c. Workspace replies come from `wireWorkspace`
-
-- **Branch:** `test/workspace-replies`.
-- **Change:** use `wireWorkspace` from `frontend/tests/helpers/wire.ts:123`. First commit, eight files: `sandbox-api.ts`, `access-api.ts`, `manage-security.ts`, `board-calendar-api.ts`, `my-calendar-api.ts`, `boards-api.ts`, `profile-regional.spec.ts`, and `boards-live-management.spec.ts`. Second commit: the other files of the 29 that have no `wireWorkspace`.
-- **Keep:** the values that a test checks, as overrides. Keep the two extra invitation fields only in `access-api.ts`. Keep a partial reply if the test is about a partial reply.
-- **Watch:** the shell now gets a valid brand. A test can then show a name or a logo that was missing before.
-- **Done when:** R2c-1: each workspace reply passes the real schemas, except where a test wants a bad reply. R2c-2: no assertion changed.
-- **Evidence:** V4#4
-
-#### R2d. Sign-in replies carry the organization and its owner
-
-- **Branch:** `test/session-replies`.
-- **Change:**
-  1. `authMeBody` in `frontend/tests/http/helpers/test.ts:61` sets `owner` to true for an administrator if the test gives no value.
-  2. New `installMultiOrgSession` in the same file for the six tests that switch organizations.
-  3. Add `organization_id` to the 34 session replies in 21 files.
-- **Check first:** `isolated/security/auth-api.spec.ts:150` and `:324` possibly test an old server on purpose. Search also for a test that needs an administrator who is not the owner.
-- **Done when:** R2d-1: only tests of an old server leave out `organization_id`. R2d-2: no assertion changed.
-- **Evidence:** V4#5
-
-#### R2e. Seven specs use the shared test base
-
-- **Branch:** `test/shared-base`.
-- **Change:** import `test` and `expect` from `./helpers/test` in `field-focus`, `light-fills`, `overlay-motion`, `openview-charts`, `openview-dashboards`, `openview-saved-charts`, and `boards-live-management` (all in `frontend/tests/http/`).
-- **Done when:** R2e-1: no HTTP spec imports the value `test` from `@playwright/test`. R2e-2: no assertion changed.
-- **Evidence:** V4#6
-
-### Shared parts
-
-#### R4. One hook for live updates of long lists
-
-- **Branch:** `refactor/list-live-updates`. Bugs: V1B8, V6B7.
-- **Shared part:** new `useInfiniteListLiveUpdates(notifyUpdate, accepts, options)` beside `frontend/src/components/systems/shared/adapters/use-invalidation-refresh.ts`. A small base part owns the subscription and its opening guard. `use-invalidation-refresh.ts` can use the same base part.
-- **Order:** write the shared part with an isolated test. Move the 14 simple lists. Then move `record-links-panel.tsx`, `server-backed-views-workspace.tsx`, and `files.tsx` to the base part. Then fix the two bugs, each as its own commit: `platform/components/files.tsx:731` and `frontend/src/components/help/help-panel.tsx:44`.
-- **Keep:**
-  - The `ownable` value of each list. `backup-history-list.tsx` always passes false. `report-copy-panel.tsx` listens only to `resync`. `server-backed-board-record-links.tsx` uses both values.
-  - The pause while hidden in `dashboard-widget-card.tsx`, and while off in `server-backed-views-workspace.tsx`. Both catch up later.
-  - The direct callers: Kanban drag, both calendars, `comms-attention.tsx`, and `server-backed-boards.tsx`.
-- **Users see:** nothing. Files sends one request less when it opens. V6B7 is dropped: Help already sends one request, because its second read joins the first.
-- **Tests:** a new isolated test for the opening guard. HTTP specs in CI: `openview-record-appears-in`, `openview-sheet-open`, `boards-live-attachments`, `access-paging`, `platform-library-files`, `platform-report-notifications`.
-- **Done when:** R4-1: `let subscribing = true` is in one file only. R4-2: Files reads once on open with a live event stream. R4-3: each kept difference is still in the diff.
-- **Evidence:** V1#1
-
-#### R5. One helper: cancel first reads, then refresh
-
-- **Branch:** `refactor/query-refresh`, after R4.
-- **Shared part:** new `frontend/src/lib/query-refresh.ts` with `refreshQueriesAfterEvent(client, queryKey, { predicate, cancelRefetch })`. It cancels reads that have no data yet, then marks the queries as old.
-- **Copies:** ten in nine files. The evidence lists them. Three of them subscribe to `workspace_profiles`; share that part only if it stays simple.
-- **Keep:** `cancelRefetch: false` in `platform-queries.ts:379` and `files.tsx:714`. Without it, each event sends two requests. The other eight keep the default.
-- **Users see:** nothing.
-- **Tests:** an isolated test for the helper with both values. HTTP specs in CI: `platform-report-notifications`, `platform-library-files`, `openview-views-api`, `boards-live-calendar`.
-- **Done when:** R5-1: `revert: true` for this purpose is only in the helper. R5-2: both `cancelRefetch: false` callers keep it.
-- **Evidence:** V1#3
-
-#### R6. Focus after Load more has one owner
-
-- **Branch:** `refactor/load-more-focus`, after R5. Bug: V1B7.
-- **Shared part:** `onFocusItem` of `useInfiniteList` (`frontend/src/components/ui/use-infinite-list.ts:512-580`). It exists already, and every list passes it.
-- **Test first:** delay page 2, press Load more, move to another control, then let page 2 arrive. Focus must stay. Use one list, for example `record-files-panel.tsx`.
-- **Change:** delete the 11 local copies in nine OpenView files.
-- **Special case:** the search list in `record-links-panel.tsx:492-506`. Its new rows show only after a second query. Keep the wanted ID in `pendingPickerFocusRef`, and focus the row when it appears. Clear it on a new search, on an error, and when the user moves focus.
-- **Keep:** `focusFirst` in `sheet-appears-in.tsx:425-432`. Do not change the hook to `useLayoutEffect`.
-- **Not in this card:** the `pendingFocusId` pattern in Access and Manage tables. Card F12 has it.
-- **Users see:** focus no longer jumps back after the user moves away. In a dialog, focus moves to the first new row one frame later.
-- **Tests:** HTTP specs in CI: `openview-record-appears-in`, `openview-sheet-open`, `openview-record-links-busy`, `openview-reports`, `openview-rules`, `openview-views-api`.
-- **Done when:** R6-1: the search command above finds nothing. R6-2: the new focus test passes. R6-3: the search list still focuses its first new row.
-- **Evidence:** V1#2
-
-#### R7a. One access-lost check
-
-- **Branch:** `refactor/access-loss-check`. Bug: V1B3.
-- **Shared part:** `isAccessLossStatus` in `frontend/src/lib/infinite-list-state.ts:189`. Add `isApiAccessLoss(error)` and `isTransientApiError(error)` to `frontend/src/lib/api-errors.ts`.
-- **Change:** 32 lines in 23 files, and five checks for a temporary error in four files.
-- **Fix, test first:** `boards/hooks/use-server-board-events.ts:182`. After a 408 or 429, the calendar keeps its events and says that the read failed. The same bug entry names two more gaps in `loadNextPage`: no `signal`, and no error reference.
-- **Keep:** `sandbox-history-access.ts:94`, `use-card-sheet.ts:53`, `use-record-import.ts:233`, and the two error shapes in `comms/state/runtime.ts:196`.
-- **Users see:** the right calendar message after a 408 or 429.
-- **Done when:** R7a-1: the search finds only the kept places. R7a-2: the calendar test passes for 408 and 429, and 403 still clears the events.
-- **Evidence:** V1#4
-
-#### R7b. One sign-in-refused check
-
-- **Branch:** `refactor/admission-refusal`, after R7a.
-- **Shared part:** `isAdmissionRefusal(error)` and `isAdmissionRefusalCode(status, code)` in `frontend/src/lib/api-errors.ts`, for `mfa_required` and `ip_not_allowed` with status 403.
-- **Change:** ten places in nine files.
-- **Check first:** seven places do not check the status today. Confirm in the server code that both codes come only with 403.
-- **Keep:** `app/auth/change-password/page.tsx:33` checks `mfa_required` alone.
-- **Users see:** nothing.
-- **Done when:** R7b-1: `ip_not_allowed` is only in the shared file, in types, and in texts. R7b-2: an isolated test covers both codes and a wrong status.
-- **Evidence:** V3#7
-
-#### R7c. Group errors and the stale-revision check
-
-- **Branch:** `fix/group-error-message`, after R7b. Bug: V3B4.
-- **Commit 1, test first:** `groupErrorMessage` in `frontend/src/components/systems/access/helpers/groups.ts:515` returns the license message when `isEditionRefusal(error)` is true.
-- **Commit 2:** new `isStaleRevision(error)` in `lib/api-errors.ts` for five places in four files. It reads the code from `error.code` and from `details.code`.
-- **Keep:** the two message helpers for people and for groups stay separate.
-- **Users see:** a group manager on an expired license reads that the workspace is read-only.
-- **Done when:** R7c-1: the new test passes. R7c-2: the five places use the shared check.
-- **Evidence:** V3#10
-
-**Stop after R7c.** Report the merged PRs, the dropped claims, the measured line change, and new findings.
-
-## Parts 2 to 8 (not approved)
-
-**Do not start these.** The order is a proposal, with high risk first. Line counts are estimates.
+**Only Part 6 and card R17a are approved. Do not start the others.** The order is a proposal, with high risk first. Line counts are estimates.
 
 ### Part 2: server, high risk (not approved)
 
@@ -329,7 +213,7 @@ These cards change no product code.
 - **Keep:** Profile-only fields stay in `profile-api.ts`. Decide .strict() once: today a new server field breaks Settings and Profile but not sign-in.
 - **Size:** S, about 25 lines. **Evidence:** V6#4
 
-#### R17a. Boards error texts have one table
+#### R17a. Boards error texts have one table (approved)
 
 - **Do:** New `boards/adapters/board-errors.ts` with a Map of common codes, the recurring-event refusals and `safeBoardError(...)`. Export the No stages sentence from `boards/domain/card-menu.ts:107`.
 - **Keep:** The `board_archived` words differ per adapter; keep the overrides (D9).
@@ -496,7 +380,7 @@ These cards change no product code.
 - **Keep:** Each route keeps its exact value: router tests check it.
 - **Size:** S, about 85 lines. **Evidence:** V2#4
 
-### Part 6: bugs and rules without a row (not approved)
+### Part 6: bugs and rules without a row (approved)
 
 #### X1. Calculated fields work in record filters and search
 
@@ -806,7 +690,7 @@ These cards change no product code.
 
 ## Bugs
 
-Only the bugs of the R4, R6 and R7 cards are in Part 1. Each other bug stays open until the owner approves its card.
+The bugs of the R4, R6 and R7 cards were in Part 1. The state table shows which cards are done.
 
 | Bug | What is wrong | Card |
 |---|---|---|
@@ -849,7 +733,7 @@ Only the bugs of the R4, R6 and R7 cards are in Part 1. Each other bug stays ope
 
 ## Open decisions
 
-None of these blocks a card of Part 1 in this file. The default applies if the owner says so.
+The owner accepted the defaults of D3, D4, D9, D10, D11 and D13 on 2026-12-26. The other defaults apply if the owner says so.
 
 | ID | Question | Default | Blocks |
 |---|---|---|---|
