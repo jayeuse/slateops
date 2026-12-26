@@ -51,7 +51,7 @@ import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
 } from "../../shared/runtime/workspace-identity";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import { recordListDenial } from "../../openview/adapters/openview-queries";
 
 // The list pane of Backup history (MD8, N20): the shared FilterBar (search,
@@ -334,29 +334,10 @@ export function BackupHistoryList({
 
   // The controller's page-1 query refetches on backup_runs events; this list
   // only announces the change and freezes the rows while scrolled down.
-  const notifyUpdateRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyUpdateRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" && event.entity === "backup_runs")
-        )
-          void notifyUpdateRef.current({ ownable: false });
-      },
-      () => {
-        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  useInfiniteListLiveUpdates(
+    list.notifyUpdate,
+    (event) => event.entity === "backup_runs" && { ownable: false },
+  );
 
   const order: BackupOrder =
     request.sort_by === "name"

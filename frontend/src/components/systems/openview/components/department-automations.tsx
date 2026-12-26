@@ -41,7 +41,7 @@ import {
   FULL_PAGE_SIZE,
   type InfinitePage,
 } from "@/lib/infinite-list-state";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import {
@@ -513,31 +513,10 @@ export default function DepartmentAutomations() {
     enabled: rulesEnabled,
     onFocusItem: handleFocusItem,
   });
-  const notifyUpdateRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyUpdateRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" && event.entity === "automations")
-        )
-          void notifyUpdateRef.current({
-            ownable: event.type === "invalidate",
-          });
-      },
-      () => {
-        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  useInfiniteListLiveUpdates(
+    list.notifyUpdate,
+    (event) => event.entity === "automations",
+  );
   const endFocusRef = useRef(false);
   const prevIdsRef = useRef<Set<string>>(new Set());
   useLayoutEffect(() => {

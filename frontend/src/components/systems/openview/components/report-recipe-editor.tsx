@@ -99,7 +99,7 @@ import {
   type InfinitePage,
 } from "@/lib/infinite-list-state";
 import { ApiError } from "@/lib/api";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 
 type FilterOperator = ReportFilterDraft["operator"];
 const VALUELESS = new Set<FilterOperator>([
@@ -370,35 +370,13 @@ export function ReportRecipeEditor({
     enabled: !suspended && Boolean(moduleId),
     onFocusItem: handleFieldsFocus,
   });
-  const notifyFieldsUpdateRef = useRef(fieldsList.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyFieldsUpdateRef.current = fieldsList.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" &&
-            (event.entity === "fields" ||
-              event.entity === "modules" ||
-              event.entity === "departments"))
-        )
-          void notifyFieldsUpdateRef.current({
-            ownable: event.type === "invalidate",
-          });
-      },
-      () => {
-        if (!subscribing)
-          void notifyFieldsUpdateRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  useInfiniteListLiveUpdates(
+    fieldsList.notifyUpdate,
+    (event) =>
+      event.entity === "fields" ||
+      event.entity === "modules" ||
+      event.entity === "departments",
+  );
   const endFocusRef = useRef(false);
   const prevIdsRef = useRef<Set<string>>(new Set());
   useLayoutEffect(() => {

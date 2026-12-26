@@ -44,7 +44,7 @@ import {
 import { SheetHistorySkeleton } from "./openview-sheet-skeletons";
 import { cellView, gridColumns } from "../domain/sheet-grid";
 import type { GridColumn, GridFormat } from "../domain/sheet-grid";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 
 // Sheet history (docs/specs/sheets.md H3, SH-46): every row change of the
@@ -292,33 +292,10 @@ export default function SheetHistoryPanel({
     enabled: !suspended,
     onFocusItem: handleFocusItem,
   });
-  const notifyUpdateRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyUpdateRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" &&
-            event.entity === "worksheets" &&
-            event.worksheetId === sheet.id)
-        )
-          void notifyUpdateRef.current({
-            ownable: event.type === "invalidate",
-          });
-      },
-      () => {
-        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, [sheet.id]);
+  useInfiniteListLiveUpdates(
+    list.notifyUpdate,
+    (event) => event.entity === "worksheets" && event.worksheetId === sheet.id,
+  );
   useLayoutEffect(() => {
     const ids = list.items.map(getRevisionId);
     const previous = prevIdsRef.current;

@@ -61,7 +61,7 @@ import {
   type GridFormat,
   type SheetColumnType,
 } from "../domain/sheet-grid";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 import { sheetHref } from "./sheet-display";
 
@@ -458,31 +458,10 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
     );
     void list.retry();
   };
-  const notifyUpdateRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyUpdateRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" && event.entity === "worksheets")
-        )
-          void notifyUpdateRef.current({
-            ownable: event.type === "invalidate",
-          });
-      },
-      () => {
-        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  useInfiniteListLiveUpdates(
+    list.notifyUpdate,
+    (event) => event.entity === "worksheets",
+  );
 
   // A record that left answers 404; the panel says so itself.
   const gone = first.error instanceof ApiError && first.error.status === 404;

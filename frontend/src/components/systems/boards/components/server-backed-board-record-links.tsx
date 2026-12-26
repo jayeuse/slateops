@@ -27,7 +27,7 @@ import {
   InfiniteListUpdates,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
-import { subscribeWorkspaceInvalidations } from "@/components/systems/shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "@/components/systems/shared/adapters/use-infinite-list-live-updates";
 import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
 import {
   invalidatesRecords,
@@ -334,48 +334,25 @@ export function ServerBoardRecordLinks(props: Props) {
     itemsRef.current = linksFirstPage ? linksList.items : null;
   }, [linksFirstPage, linksList.items]);
 
-  const notifyLinksRef = useRef(linksList.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyLinksRef.current = linksList.notifyUpdate;
+  const ownerEntity =
+    kind === "card"
+      ? "board_cards"
+      : kind === "post"
+        ? "board_posts"
+        : "board_events";
+  useInfiniteListLiveUpdates(linksList.notifyUpdate, (event) => {
+    if (
+      event.boardId === boardId &&
+      (event.entity === "boards" || event.entity === ownerEntity)
+    )
+      return true;
+    if (!invalidatesRecords(event.entity)) return false;
+    const listed =
+      event.moduleId === undefined ||
+      itemsRef.current === null ||
+      itemsRef.current.some((item) => item.moduleId === event.moduleId);
+    return listed && { ownable: false };
   });
-  useEffect(() => {
-    const ownerEntity =
-      kind === "card"
-        ? "board_cards"
-        : kind === "post"
-          ? "board_posts"
-          : "board_events";
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (event.type === "resync") {
-          void notifyLinksRef.current({ ownable: false });
-          return;
-        }
-        if (
-          event.boardId === boardId &&
-          (event.entity === "boards" || event.entity === ownerEntity)
-        ) {
-          void notifyLinksRef.current({ ownable: true });
-          return;
-        }
-        if (!invalidatesRecords(event.entity)) return;
-        if (
-          event.moduleId === undefined ||
-          itemsRef.current === null ||
-          itemsRef.current.some((item) => item.moduleId === event.moduleId)
-        )
-          void notifyLinksRef.current({ ownable: false });
-      },
-      () => {
-        if (!subscribing) void notifyLinksRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, [boardId, kind]);
 
   // 2) Linkable modules picker.
   const sourcesQuery = useQuery({

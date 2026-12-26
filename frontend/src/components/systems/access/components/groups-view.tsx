@@ -55,7 +55,7 @@ import {
   readStamp,
   recordListDenial,
 } from "../../openview/adapters/openview-queries";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 
 import { accessKeys, groupListOptions } from "../adapters/access-queries";
 import {
@@ -586,36 +586,14 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
   });
 
   // Subscribe to live group, membership, access, and department updates.
-  const notifyUpdateRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyUpdateRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" &&
-            (event.entity === "groups" ||
-              event.entity === "group_members" ||
-              event.entity === "group_access" ||
-              event.entity === "departments"))
-        ) {
-          void notifyUpdateRef.current({
-            ownable: event.type === "invalidate",
-          });
-        }
-      },
-      () => {
-        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  useInfiniteListLiveUpdates(
+    list.notifyUpdate,
+    (event) =>
+      event.entity === "groups" ||
+      event.entity === "group_members" ||
+      event.entity === "group_access" ||
+      event.entity === "departments",
+  );
 
   const rows = useMemo(
     () => (firstPage !== null ? groupRows(list.items) : null),

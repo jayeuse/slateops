@@ -61,7 +61,7 @@ import {
   markNotificationRead,
   type Notification,
 } from "../../shared/adapters/notifications-api";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
@@ -201,32 +201,9 @@ export default function ConnectedReportNotifications() {
   });
   // Freeze loaded rows on a live change and let the page-1 query read once;
   // the bell's invalidation and this refresh join the same in-flight read.
-  const notifyUpdateRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyUpdateRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" && NOTIFICATION_EVENTS.has(event.entity))
-        ) {
-          void notifyUpdateRef.current({
-            ownable: event.type === "invalidate",
-          });
-        }
-      },
-      () => {
-        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  useInfiniteListLiveUpdates(list.notifyUpdate, (event) =>
+    NOTIFICATION_EVENTS.has(event.entity),
+  );
   const loading = first.isFetching || list.loadingMore;
   const error = refused
     ? "Notifications are unavailable. Sign in or ask for access, then try again."
