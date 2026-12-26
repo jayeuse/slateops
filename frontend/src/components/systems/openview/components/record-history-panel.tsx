@@ -2,10 +2,8 @@
 
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -207,8 +205,6 @@ export function RecordHistoryPanel({
     (itemId: string) => focusHistory(itemId),
     [focusHistory],
   );
-  const endFocusRef = useRef(false);
-  const prevIdsRef = useRef<Set<string>>(new Set());
   const resetKey = useMemo(
     () =>
       JSON.stringify({
@@ -236,23 +232,6 @@ export function RecordHistoryPanel({
     enabled: !suspended,
     onFocusItem: handleFocusItem,
   });
-  useLayoutEffect(() => {
-    const ids = list.items.map(getHistoryId);
-    const previous = prevIdsRef.current;
-    prevIdsRef.current = new Set(ids);
-    if (!endFocusRef.current) return;
-    endFocusRef.current = false;
-    const newId = ids.find((itemId) => !previous.has(itemId));
-    if (newId) focusHistory(newId);
-  }, [focusHistory, list.items]);
-  useEffect(() => {
-    if (list.stalled || list.error) endFocusRef.current = false;
-  }, [list.error, list.stalled]);
-  const endFocus = () =>
-    Boolean(
-      document.activeElement &&
-      list.endContainerRef.current?.contains(document.activeElement),
-    );
   const itemsState =
     Boolean(list.accessLost) ||
     (history.isError && list.items.length === 0 && !history.data);
@@ -279,14 +258,8 @@ export function RecordHistoryPanel({
       statusRef={list.statusRef}
       endRef={list.endRef}
       retryTargetRef={list.retryTargetRef}
-      onLoadMore={() => {
-        endFocusRef.current = endFocus();
-        void list.loadMore();
-      }}
-      onRetry={() => {
-        endFocusRef.current = endFocus();
-        void list.retry();
-      }}
+      onLoadMore={() => void list.loadMore()}
+      onRetry={() => void list.retry()}
       onRefresh={() => void list.refresh()}
     />
   );

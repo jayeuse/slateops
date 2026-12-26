@@ -466,12 +466,19 @@ function LinkPicker({
         "tr[data-target-id]",
       ) ?? []),
     ].find((item) => item.dataset.targetId === id);
-    if (!row) return;
+    if (!row) return false;
     (row.querySelector<HTMLElement>("button, input") ?? row).focus();
+    return true;
   }, []);
+  // A new row shows only after its occupancy check: remember it until then.
+  const pendingPickerFocusRef = useRef<{ id: string; resetKey: string }>(null);
   const handleResultsFocus = useCallback(
-    (id: string) => focusPickerTarget(id),
-    [focusPickerTarget],
+    (id: string) => {
+      pendingPickerFocusRef.current = focusPickerTarget(id)
+        ? null
+        : { id, resetKey };
+    },
+    [focusPickerTarget, resetKey],
   );
   const searchList = useInfiniteList<OpenViewRecord>({
     resetKey,
@@ -489,21 +496,6 @@ function LinkPicker({
     onFocusItem: handleResultsFocus,
   });
   const candidates = searchList.items;
-  const pickerEndFocusRef = useRef(false);
-  const pickerPrevIdsRef = useRef<Set<string>>(new Set());
-  const pendingPickerFocusRef = useRef<string | null>(null);
-  useLayoutEffect(() => {
-    const ids = searchList.items.map((item) => item.id);
-    const previous = pickerPrevIdsRef.current;
-    pickerPrevIdsRef.current = new Set(ids);
-    if (!pickerEndFocusRef.current) return;
-    pickerEndFocusRef.current = false;
-    pendingPickerFocusRef.current = ids.find((id) => !previous.has(id)) ?? null;
-  }, [searchList.items]);
-  useEffect(() => {
-    if (searchList.stalled || searchList.error)
-      pickerEndFocusRef.current = false;
-  }, [searchList.error, searchList.stalled]);
   // Only the current candidate collection needs occupancy checks. Exact target
   // filters cannot miss an edge beyond an unrelated field-link page. Each
   // loaded page is checked once and its occupied ids are kept.
@@ -847,22 +839,20 @@ function LinkPicker({
     );
   };
   useLayoutEffect(() => {
-    const targetId = pendingPickerFocusRef.current;
-    if (!targetId) return;
-    const row = [
-      ...(pickerRef.current?.querySelectorAll<HTMLElement>(
-        "tr[data-target-id]",
-      ) ?? []),
-    ].find((item) => item.dataset.targetId === targetId);
-    if (!row) return;
-    pendingPickerFocusRef.current = null;
-    (row.querySelector<HTMLElement>("button, input") ?? row).focus();
-  }, [rows.length]);
-  const searchEndFocus = () =>
-    Boolean(
-      document.activeElement &&
-      searchList.endContainerRef.current?.contains(document.activeElement),
-    );
+    const pending = pendingPickerFocusRef.current;
+    if (!pending) return;
+    // The loading line had the focus and is gone: focus is on <body> or on the
+    // dialog. Anywhere else, the person moved it.
+    const active = document.activeElement;
+    const focusLost = !active || active.contains(pickerRef.current);
+    if (
+      pending.resetKey !== resetKey ||
+      searchError ||
+      !focusLost ||
+      focusPickerTarget(pending.id)
+    )
+      pendingPickerFocusRef.current = null;
+  }, [focusPickerTarget, resetKey, rows.length, searchError]);
   return (
     <div
       ref={pickerRef}
@@ -1102,14 +1092,8 @@ function LinkPicker({
         statusRef={searchList.statusRef}
         endRef={searchList.endRef}
         retryTargetRef={searchList.retryTargetRef}
-        onLoadMore={() => {
-          pickerEndFocusRef.current = searchEndFocus();
-          void searchList.loadMore();
-        }}
-        onRetry={() => {
-          pickerEndFocusRef.current = searchEndFocus();
-          void searchList.retry();
-        }}
+        onLoadMore={() => void searchList.loadMore()}
+        onRetry={() => void searchList.retry()}
         onRefresh={() => void searchList.refresh()}
       />
       {multi && picked.length > 0 ? (
@@ -1675,39 +1659,6 @@ export function RecordLinksPanel({
     linksList.notifyUpdate,
     (event) => event.entity === "relationship_edges",
   );
-  const fieldsEndFocusRef = useRef(false);
-  const fieldsPrevIdsRef = useRef<Set<string>>(new Set());
-  const linksEndFocusRef = useRef(false);
-  const linksPrevIdsRef = useRef<Set<string>>(new Set());
-  useLayoutEffect(() => {
-    const ids = fieldsList.items.map((field) => field.id);
-    const previous = fieldsPrevIdsRef.current;
-    fieldsPrevIdsRef.current = new Set(ids);
-    if (!fieldsEndFocusRef.current) return;
-    fieldsEndFocusRef.current = false;
-    const newId = ids.find((id) => !previous.has(id));
-    if (newId) focusFieldSection(newId);
-  }, [fieldsList.items, focusFieldSection]);
-  useLayoutEffect(() => {
-    const ids = linksList.items.map((link) => link.id);
-    const previous = linksPrevIdsRef.current;
-    linksPrevIdsRef.current = new Set(ids);
-    if (!linksEndFocusRef.current) return;
-    linksEndFocusRef.current = false;
-    const newId = ids.find((id) => !previous.has(id));
-    if (newId) focusLinkRow(newId);
-  }, [focusLinkRow, linksList.items]);
-  useEffect(() => {
-    if (fieldsList.stalled || fieldsList.error)
-      fieldsEndFocusRef.current = false;
-  }, [fieldsList.error, fieldsList.stalled]);
-  useEffect(() => {
-    if (linksList.stalled || linksList.error) linksEndFocusRef.current = false;
-  }, [linksList.error, linksList.stalled]);
-  const endFocusIn = (container: HTMLElement | null) =>
-    Boolean(
-      document.activeElement && container?.contains(document.activeElement),
-    );
   const writeCheckKey = linkKeys.writeCheck(record.id);
   const writeCheckQuery = useQuery<RelationshipWriteCheck | null>({
     queryKey: writeCheckKey,
@@ -1927,18 +1878,8 @@ export function RecordLinksPanel({
           statusRef={fieldsList.statusRef}
           endRef={fieldsList.endRef}
           retryTargetRef={fieldsList.retryTargetRef}
-          onLoadMore={() => {
-            fieldsEndFocusRef.current = endFocusIn(
-              fieldsList.endContainerRef.current,
-            );
-            void fieldsList.loadMore();
-          }}
-          onRetry={() => {
-            fieldsEndFocusRef.current = endFocusIn(
-              fieldsList.endContainerRef.current,
-            );
-            void fieldsList.retry();
-          }}
+          onLoadMore={() => void fieldsList.loadMore()}
+          onRetry={() => void fieldsList.retry()}
           onRefresh={() => void fieldsList.refresh()}
         />
       ) : null}
@@ -1982,18 +1923,8 @@ export function RecordLinksPanel({
           statusRef={linksList.statusRef}
           endRef={linksList.endRef}
           retryTargetRef={linksList.retryTargetRef}
-          onLoadMore={() => {
-            linksEndFocusRef.current = endFocusIn(
-              linksList.endContainerRef.current,
-            );
-            void linksList.loadMore();
-          }}
-          onRetry={() => {
-            linksEndFocusRef.current = endFocusIn(
-              linksList.endContainerRef.current,
-            );
-            void linksList.retry();
-          }}
+          onLoadMore={() => void linksList.loadMore()}
+          onRetry={() => void linksList.retry()}
           onRefresh={() => void linksList.refresh()}
         />
       ) : null}

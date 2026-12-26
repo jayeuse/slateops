@@ -1760,6 +1760,56 @@ test("LK-8 selecting all picks loaded rows only and stops at the cap", async ({
   ).toBeDisabled();
 });
 
+for (const moved of [false, true]) {
+  test(`Load more in the link search ${moved ? "leaves the focus on the control the person moved to" : "moves the focus to the first new record after its check"}`, async ({
+    page,
+  }) => {
+    // Without the observer only the button loads more, never the short list.
+    await page.addInitScript(() =>
+      Reflect.deleteProperty(window, "IntersectionObserver"),
+    );
+    await installLinksApi(page, { targetCount: 35, singleSource: true });
+    const followUp = await openPicker(page);
+    const dataRows = followUp
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell") });
+    await expect(dataRows).toHaveCount(25);
+    // A new record shows only after the read that says it is still free.
+    const checking = deferred();
+    const checked = deferred();
+    await page.route("**/api/relationships?*", async (route) => {
+      if (new URL(route.request().url()).searchParams.has("target_record_id")) {
+        checking.resolve();
+        await checked.promise;
+      }
+      return route.fallback();
+    });
+    const loadMore = followUp.getByRole("button", {
+      name: "Load more",
+      exact: true,
+    });
+    await loadMore.focus();
+    await loadMore.press("Enter");
+    await checking.promise;
+    await expect(dataRows).toHaveCount(25);
+    const first = followUp.getByRole("checkbox", {
+      name: "Select Visit 1",
+      exact: true,
+    });
+    if (moved) await first.focus();
+    checked.resolve();
+    await expect(dataRows).toHaveCount(35);
+    await expect(
+      moved
+        ? first
+        : followUp.getByRole("checkbox", {
+            name: "Select Visit 26",
+            exact: true,
+          }),
+    ).toBeFocused();
+  });
+}
+
 test("LK-9 at phone width the linking table stays inside the page", async ({
   page,
 }) => {

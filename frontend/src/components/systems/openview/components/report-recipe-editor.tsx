@@ -3,10 +3,8 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -377,25 +375,6 @@ export function ReportRecipeEditor({
       event.entity === "modules" ||
       event.entity === "departments",
   );
-  const endFocusRef = useRef(false);
-  const prevIdsRef = useRef<Set<string>>(new Set());
-  useLayoutEffect(() => {
-    const ids = fieldsList.items.map((field) => field.id);
-    const previous = prevIdsRef.current;
-    prevIdsRef.current = new Set(ids);
-    if (!endFocusRef.current) return;
-    endFocusRef.current = false;
-    const newId = ids.find((id) => !previous.has(id));
-    if (newId) focusField(newId);
-  }, [fieldsList.items, focusField]);
-  useEffect(() => {
-    if (fieldsList.stalled || fieldsList.error) endFocusRef.current = false;
-  }, [fieldsList.error, fieldsList.stalled]);
-  const endFocus = () =>
-    Boolean(
-      document.activeElement &&
-      fieldsList.endContainerRef.current?.contains(document.activeElement),
-    );
   const moduleFields: OpenViewDataSourceField[] = fieldsDenied
     ? []
     : fieldsList.items;
@@ -780,14 +759,8 @@ export function ReportRecipeEditor({
                     statusRef={fieldsList.statusRef}
                     endRef={fieldsList.endRef}
                     retryTargetRef={fieldsList.retryTargetRef}
-                    onLoadMore={() => {
-                      endFocusRef.current = endFocus();
-                      void fieldsList.loadMore();
-                    }}
-                    onRetry={() => {
-                      endFocusRef.current = endFocus();
-                      void fieldsList.retry();
-                    }}
+                    onLoadMore={() => void fieldsList.loadMore()}
+                    onRetry={() => void fieldsList.retry()}
                     onRefresh={() => void fieldsList.refresh()}
                   />
                 ) : null}

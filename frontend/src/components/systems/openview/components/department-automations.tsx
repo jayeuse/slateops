@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import Link from "next/link";
 import type { Route } from "next";
@@ -517,25 +509,6 @@ export default function DepartmentAutomations() {
     list.notifyUpdate,
     (event) => event.entity === "automations",
   );
-  const endFocusRef = useRef(false);
-  const prevIdsRef = useRef<Set<string>>(new Set());
-  useLayoutEffect(() => {
-    const ids = list.items.map((rule) => rule.id);
-    const previous = prevIdsRef.current;
-    prevIdsRef.current = new Set(ids);
-    if (!endFocusRef.current) return;
-    endFocusRef.current = false;
-    const newId = ids.find((id) => !previous.has(id));
-    if (newId) focusRule(newId);
-  }, [focusRule, list.items]);
-  useEffect(() => {
-    if (list.stalled || list.error) endFocusRef.current = false;
-  }, [list.error, list.stalled]);
-  const endFocus = () =>
-    Boolean(
-      document.activeElement &&
-      list.endContainerRef.current?.contains(document.activeElement),
-    );
   const rules = list.items;
 
   const moduleIds = useMemo(
@@ -606,14 +579,8 @@ export default function DepartmentAutomations() {
       statusRef={list.statusRef}
       endRef={list.endRef}
       retryTargetRef={list.retryTargetRef}
-      onLoadMore={() => {
-        endFocusRef.current = endFocus();
-        void list.loadMore();
-      }}
-      onRetry={() => {
-        endFocusRef.current = endFocus();
-        void list.retry();
-      }}
+      onLoadMore={() => void list.loadMore()}
+      onRetry={() => void list.retry()}
       onRefresh={reloadFirst}
     />
   );

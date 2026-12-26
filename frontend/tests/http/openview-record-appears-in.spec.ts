@@ -315,6 +315,35 @@ test("more rows load after the page's window, focus goes to the first new row, a
   expect(api.offsets.slice(atEvent)).toEqual([0]);
 });
 
+test("a later page leaves the focus on the control the person moved to", async ({
+  page,
+}) => {
+  const many = Array.from({ length: 30 }, (_, index) =>
+    appearance(class1a, "Class 1A", you, index + 1),
+  );
+  const { api, appears } = await openSheetsTab(page, many);
+  const entries = appears.getByRole("listitem");
+  await expect(entries).toHaveCount(20);
+  api.hold = 15;
+  const loadMore = appears.getByRole("button", {
+    name: "Load more",
+    exact: true,
+  });
+  await loadMore.focus();
+  await loadMore.press("Enter");
+  await expect.poll(() => api.held.length).toBe(1);
+
+  const first = entries.nth(0).getByRole("button");
+  await first.focus();
+  await api.held[0].release();
+  await expect(entries).toHaveCount(30);
+  // A late move of the focus would come one frame after the new rows.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => done(null))),
+  );
+  await expect(first).toBeFocused();
+});
+
 test("a later page answered after Refresh was pressed is dropped", async ({
   page,
 }) => {

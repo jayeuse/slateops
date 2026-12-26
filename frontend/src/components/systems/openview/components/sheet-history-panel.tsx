@@ -5,7 +5,6 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -271,8 +270,6 @@ export default function SheetHistoryPanel({
     (itemId: string) => focusRevision(itemId),
     [focusRevision],
   );
-  const endFocusRef = useRef(false);
-  const prevIdsRef = useRef<Set<string>>(new Set());
   const resetKey = useMemo(
     () => JSON.stringify({ sheetId: sheet.id, limit: PANEL_PAGE_SIZE }),
     [sheet.id],
@@ -296,23 +293,6 @@ export default function SheetHistoryPanel({
     list.notifyUpdate,
     (event) => event.entity === "worksheets" && event.worksheetId === sheet.id,
   );
-  useLayoutEffect(() => {
-    const ids = list.items.map(getRevisionId);
-    const previous = prevIdsRef.current;
-    prevIdsRef.current = new Set(ids);
-    if (!endFocusRef.current) return;
-    endFocusRef.current = false;
-    const newId = ids.find((itemId) => !previous.has(itemId));
-    if (newId) focusRevision(newId);
-  }, [focusRevision, list.items]);
-  useEffect(() => {
-    if (list.stalled || list.error) endFocusRef.current = false;
-  }, [list.error, list.stalled]);
-  const endFocus = () =>
-    Boolean(
-      document.activeElement &&
-      list.endContainerRef.current?.contains(document.activeElement),
-    );
   useEffect(() => {
     if (history.error instanceof ApiError && history.error.status === 404)
       onGone();
@@ -385,14 +365,8 @@ export default function SheetHistoryPanel({
             statusRef={list.statusRef}
             endRef={list.endRef}
             retryTargetRef={list.retryTargetRef}
-            onLoadMore={() => {
-              endFocusRef.current = endFocus();
-              void list.loadMore();
-            }}
-            onRetry={() => {
-              endFocusRef.current = endFocus();
-              void list.retry();
-            }}
+            onLoadMore={() => void list.loadMore()}
+            onRetry={() => void list.retry()}
             onRefresh={() => void list.refresh()}
           />
         </div>
