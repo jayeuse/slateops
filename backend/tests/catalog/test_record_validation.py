@@ -84,6 +84,29 @@ def test_required_text_record_values_reject_null_and_empty(value: object) -> Non
         validate_field_value(field, value)
 
 
+@pytest.mark.parametrize("field_type", [FieldType.TEXT, FieldType.LONG_TEXT])
+def test_required_text_of_only_spaces_is_missing_on_a_write_but_not_in_a_stored_record(
+    field_type: FieldType,
+) -> None:
+    field = make_field(uuid7(), field_type, required=True)
+    data = {str(field.id): " \n\t"}
+
+    with pytest.raises(RecordValidationError) as raised:
+        validate_record_mutation(data, {}, [field])
+    assert [issue.code for issue in raised.value.issues] == ["required_field"]
+    with pytest.raises(ValueError, match=f"^Field {field.id} is required$"):
+        validate_record_data(data, [field])
+    # A record saved before this rule does not block a reopen of its module.
+    validate_record_data(data, [field], stored=True)
+    with pytest.raises(ValueError, match=f"^Field {field.id} is required$"):
+        validate_record_data({str(field.id): ""}, [field], stored=True)
+
+    optional = make_field(uuid7(), field_type)
+    assert validate_record_mutation({str(optional.id): "  "}, {}, [optional]) == {
+        str(optional.id): "  "
+    }
+
+
 def test_field_config_validates_text_and_canonicalizes_decimal_bounds() -> None:
     assert field_config(FieldType.TEXT, {"minLength": 1, "maxLength": 4}) == {
         "minLength": 1,

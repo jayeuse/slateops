@@ -131,6 +131,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- A required text of only spaces is refused everywhere, and the Sandbox refuses a web address that Publish would refuse. (#266)
 - Password boxes count characters as the server does, and a temporary password that is too long is refused before you send it. (#265)
 - Select boxes no longer make an iPhone zoom in, and a select box with an error has a red border in every look. (#264)
 - A report link that hits a server problem now says so and lets you try again, instead of saying that the report is gone. (#263)

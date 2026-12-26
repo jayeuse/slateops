@@ -4,6 +4,7 @@ import {
   FieldSettings,
 } from "../../../src/components/systems/sandbox/components/designer-field-settings";
 import type { Field } from "../../../src/components/systems/sandbox/domain/model";
+import { fieldDefaultMatches } from "../../../src/components/systems/sandbox/domain/field-validation";
 import { staticMarkup } from "./static-markup";
 
 // Each field type renders its own settings branch. A branch that throws at
@@ -208,5 +209,29 @@ for (const row of [
 ]) {
   test(`Date/Time field settings: ${row.name}`, () => {
     expect(buildField(field, draft(row.bounds))).toEqual(row.expected);
+  });
+}
+
+// bug V2B5: the live record rule (`_valid_url` on the server) decides, so a
+// link that Publish would refuse is refused where it is typed.
+for (const [link, valid] of [
+  ["https://example.com/a?b=c", true],
+  ["https://example.com/a b", false],
+  ["https://.example.com", false],
+  ["ftp://example.com", false],
+] as const) {
+  test(`a URL default of ${link} is ${valid ? "saved" : "refused"} and ${valid ? "passes" : "fails"} the design check`, () => {
+    const url: Field = {
+      ...field,
+      type: "URL",
+      config: { kind: "url", defaultValue: link },
+    };
+    const built = buildField(url, {
+      ...draft({ defaultValue: link, earliest: "", latest: "" }),
+      type: "URL",
+    });
+    if (valid) expect(built).toMatchObject({ config: { defaultValue: link } });
+    else expect(built).toBe("Enter a valid HTTP or HTTPS URL.");
+    expect(fieldDefaultMatches(url)).toBe(valid);
   });
 }

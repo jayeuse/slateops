@@ -47,10 +47,10 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 17 | X4 Pending people in a group | Merged: #262 |
 | 18 | X5 Report links after a server error | Merged: #263 |
 | 19 | X6 Select boxes | Merged: #264 |
-| 20 | X7 Password length | PR open: #265 |
-| 21 | X8 Invitation errors | Not started |
-| 22 | X9 Quiet hours | Not started |
-| 23 | X10 Sandbox and live field checks | Not started |
+| 20 | X7 Password length | Merged: #265 |
+| 21 | X8 Invitation errors | Waits for the owner: a test in `test_mfa_observations_integration.py` expects the old 409 |
+| 22 | X9 Quiet hours | Dropped: a test shows that a restore already refuses a half-set quiet period (422) and that history shows it as it was; `minuteIn` cannot return `NaN` in a browser |
+| 23 | X10 Sandbox and live field checks | PR open: #266 |
 | 24 | X11 Notifications of expired posts | Not started |
 | 25 | X12 Comms thread title | Not started |
 | 26 | R17a Boards error texts (X13 needs it) | Not started |
@@ -446,7 +446,7 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 #### X10. Sandbox and live fields use the same checks
 
-- **Do:** Export `valid_url` from `sandbox/fields/validation.py` and use it in designs.
+- **Do:** The field settings and the design check use the live link rule (`lib/http-url.ts`). The document parsers stay wider: they also read saved designs, so a narrower rule there would lock a design that holds such a link.
 - **Keep:** Needs D3 for text of only spaces.
 - **Users see:** The Sandbox refuses bad links before publish.
 - **Size:** S-M, about 35 lines. **After:** D3. **Evidence:** V2#10, bug V2B5, bug V2B6

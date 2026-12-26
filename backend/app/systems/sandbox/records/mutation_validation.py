@@ -178,7 +178,8 @@ def validate_record_mutation(
         except ValueError as error:
             code = (
                 "required_field"
-                if field.required and (raw_value is None or raw_value == "")
+                if field.required
+                and (raw_value is None or (isinstance(raw_value, str) and not raw_value.strip()))
                 else "invalid_field_value"
             )
             message = "Field is required" if code == "required_field" else str(error)
