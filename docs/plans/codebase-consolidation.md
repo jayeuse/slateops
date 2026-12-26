@@ -55,8 +55,8 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 25 | X12 Comms thread title | Merged: #268 |
 | 26 | R17a Boards error texts (X13 needs it) | Merged: #269 |
 | 27 | X13 Failed reads | Merged: #270 |
-| 28 | X14 Dialogs | PR open: #271. The Sandbox discard dialog waits for the owner: tests in `sandbox-sweep.spec.ts` and `sandbox-relationship-mappings.spec.ts` expect the old dialog |
-| 29 | X15 Sandbox dates and limits | Not started |
+| 28 | X14 Dialogs | Merged: #271. The Sandbox discard dialog waits for the owner: tests in `sandbox-sweep.spec.ts` and `sandbox-relationship-mappings.spec.ts` expect the old dialog |
+| 29 | X15 Sandbox dates and limits | PR open: #272 |
 | | **Stop.** The owner checks the result and decides on the other parts | |
 
 ## Rules
