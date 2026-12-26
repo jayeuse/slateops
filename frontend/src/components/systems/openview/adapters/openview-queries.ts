@@ -6,6 +6,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
+import { isApiAccessLoss } from "@/lib/api-errors";
 import { getAuthMe } from "@/lib/auth-api";
 import { listOpenViewCharts } from "./charts-api";
 import {
@@ -356,7 +357,7 @@ export const recordFilesOptions = (recordId: string) =>
           signal,
         });
       } catch (error) {
-        if (error instanceof ApiError && [401, 403, 404].includes(error.status))
+        if (isApiAccessLoss(error))
           recordPageDenial(
             client,
             [

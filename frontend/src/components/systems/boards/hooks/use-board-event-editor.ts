@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apiContractError } from "@/lib/api";
-import { apiErrorMessage } from "@/lib/api-errors";
+import { apiErrorMessage, isApiAccessLoss } from "@/lib/api-errors";
 import { reportDone } from "@/lib/feedback";
 import { useErrorText } from "@/lib/use-error-text";
 import {
@@ -210,10 +210,7 @@ export function useBoardEventEditor({
           current.eventRevision !== selected.eventRevision
         )
           return;
-        if (
-          failure instanceof ApiError &&
-          [401, 403, 404].includes(failure.status)
-        ) {
+        if (isApiAccessLoss(failure)) {
           setDraft(null);
           setDraftBase(null);
           setConflict(null);
@@ -312,7 +309,7 @@ export function useBoardEventEditor({
       retry();
       onSaved(savedId);
     } catch (error) {
-      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      if (isApiAccessLoss(error)) {
         setDraft(null);
         setConflict(null);
         setEditorError(
@@ -400,7 +397,7 @@ export function useBoardEventEditor({
       retry();
       return versions;
     } catch (error) {
-      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      if (isApiAccessLoss(error)) {
         setDraft(null);
         setConflict(null);
         setEditorError(
@@ -457,7 +454,7 @@ export function useBoardEventEditor({
       );
       retry();
     } catch (error) {
-      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      if (isApiAccessLoss(error)) {
         setDraft(null);
         setConflict(null);
         setEditorError(

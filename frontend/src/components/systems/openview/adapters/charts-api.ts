@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, apiFetch, keepRequestId, apiContractError } from "@/lib/api";
+import { isApiAccessLoss } from "@/lib/api-errors";
 import { listSchema } from "./views-schemas";
 import { openViewReadFetch } from "./openview-access";
 import {
@@ -155,7 +156,7 @@ export async function readOpenViewChart(
     if (chart.id !== requested) throw apiContractError(chart);
     return chart;
   } catch (error) {
-    if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+    if (isApiAccessLoss(error)) {
       throw keepRequestId(
         new ApiError(
           error.status,

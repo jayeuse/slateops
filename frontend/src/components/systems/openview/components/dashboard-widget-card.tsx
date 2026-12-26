@@ -39,7 +39,11 @@ import { serializeCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 import { saveFile } from "@/lib/save-file";
 import { ApiError, ApiContractError } from "@/lib/api";
-import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
+import {
+  apiErrorMessage,
+  apiErrorReference,
+  isApiAccessLoss,
+} from "@/lib/api-errors";
 import { moduleHref } from "@/components/department-navigation-model";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import type { OpenViewAggregateSnapshotResult } from "../adapters/analytics-api";
@@ -217,16 +221,11 @@ function RecordsWidgetCard(props: CardProps) {
       Boolean(props.dashboard) &&
       visible &&
       !accessDenied &&
-      !(
-        candidate.state.error instanceof ApiError &&
-        [401, 403, 404].includes(candidate.state.error.status)
-      ),
+      !isApiAccessLoss(candidate.state.error),
   });
   const read = useMemo<WidgetRead>(() => {
     const error = query.error;
-    const refused =
-      error instanceof ApiContractError ||
-      (error instanceof ApiError && [401, 403, 404].includes(error.status));
+    const refused = error instanceof ApiContractError || isApiAccessLoss(error);
     const locked =
       error instanceof ApiError &&
       (error.status === 403 ||

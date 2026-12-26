@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ApiError } from "@/lib/api";
-import { apiErrorReference } from "@/lib/api-errors";
+import {
+  apiErrorReference,
+  isApiAccessLoss,
+  isTransientApiError,
+} from "@/lib/api-errors";
 import { listBoardActivity } from "../adapters/board-tools-api";
 import type {
   BoardActivity,
@@ -41,13 +44,8 @@ export function boardActivityFailure(error: unknown): {
   retain: boolean;
   denied: boolean;
 } {
-  const denied =
-    error instanceof ApiError &&
-    (error.status === 401 || error.status === 403 || error.status === 404);
-  const transient =
-    error instanceof TypeError ||
-    (error instanceof ApiError &&
-      (error.status >= 500 || error.status === 408 || error.status === 429));
+  const denied = isApiAccessLoss(error);
+  const transient = isTransientApiError(error);
   return transient
     ? {
         error: "Could not refresh activity. Try again.",

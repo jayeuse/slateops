@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isApiAccessLoss } from "@/lib/api-errors";
 import { ApiError } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import {
@@ -35,10 +35,6 @@ export type PostPinPrompt = {
   postRevision: number;
 };
 
-function isDenial(error: unknown): error is ApiError {
-  return error instanceof ApiError && [401, 403, 404].includes(error.status);
-}
-
 /**
  * The words a failed post action shows. A conflict asks for a refresh; a
  * denial hides the post; anything else is a generic retry.
@@ -48,7 +44,7 @@ export function postActionFailure(error: unknown): {
   denied: boolean;
   conflict: boolean;
 } {
-  if (isDenial(error))
+  if (isApiAccessLoss(error))
     return {
       message: "This post is not available.",
       denied: true,
@@ -76,7 +72,7 @@ export async function notifyIfBoardViewLost(
     await getMyBoardAccess(boardId);
     return false;
   } catch (error) {
-    if (!isDenial(error)) return false;
+    if (!isApiAccessLoss(error)) return false;
     onAccessDenied?.(boardId);
     return true;
   }

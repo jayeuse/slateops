@@ -6,6 +6,7 @@ import {
   keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import { isAccessLossStatus } from "@/lib/infinite-list-state";
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
@@ -315,7 +316,7 @@ export function fileErrorMessage(error: unknown, action: string): string {
       return "Too many uploads are still unfinished. Try again later.";
     if (error.status === 409)
       return "This content changed. Try again, or reload the editor.";
-    if ([401, 403, 404].includes(error.status))
+    if (isAccessLossStatus(error.status))
       return "This content or file is no longer available to you.";
     if (error.status === 413) return "This file is larger than 25 MB.";
     if (error.status === 422)

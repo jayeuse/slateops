@@ -9,7 +9,11 @@ import {
   type QueryKey,
   type UseQueryOptions,
 } from "@tanstack/react-query";
-import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
+import {
+  apiErrorMessage,
+  apiErrorReference,
+  isApiAccessLoss,
+} from "@/lib/api-errors";
 import { ApiContractError, ApiError } from "@/lib/api";
 import { isOpenViewAccessDenied } from "../adapters/openview-access";
 import {
@@ -28,10 +32,7 @@ import {
 import { chunks } from "../domain/dashboard-grid";
 
 function refused(error: unknown) {
-  return (
-    error instanceof ApiContractError ||
-    (error instanceof ApiError && [401, 403, 404].includes(error.status))
-  );
+  return error instanceof ApiContractError || isApiAccessLoss(error);
 }
 
 function cadenceInterval(dashboard: OpenViewDashboard | null): number {

@@ -24,7 +24,7 @@ import {
 } from "../../access/hooks/use-access-catalog";
 import { ApiError, apiContractError } from "@/lib/api";
 import { reportDone, reportError } from "@/lib/feedback";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isApiAccessLoss } from "@/lib/api-errors";
 import { formatWorkspaceDateTime } from "@/lib/date-time";
 import { refreshQueriesAfterEvent } from "@/lib/query-refresh";
 import { cn } from "@/lib/utils";
@@ -173,9 +173,7 @@ export default function Files() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const identity = useQuery(authMeOptions());
-  const identityRefused =
-    identity.error instanceof ApiError &&
-    [401, 403, 404].includes(identity.error.status);
+  const identityRefused = isApiAccessLoss(identity.error);
   const identityReady = identity.data !== undefined && !identityRefused;
   const requested = searchParams.get("department");
   // A picked file search result opens Files with its name in `search`; the

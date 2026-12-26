@@ -4,6 +4,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import { ApiContractError, ApiError, apiContractError } from "@/lib/api";
+import { isApiAccessLoss } from "@/lib/api-errors";
 import { FULL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { currentOrganizationId } from "@/lib/organization-context";
 import { refreshQueriesAfterEvent } from "@/lib/query-refresh";
@@ -122,11 +123,7 @@ export async function trackLibraryRead<Value>(
     }
     return result;
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      [401, 403, 404].includes(error.status) &&
-      state.latestSuccess <= startedAt
-    ) {
+    if (isApiAccessLoss(error) && state.latestSuccess <= startedAt) {
       state.deniedAt = Math.max(state.deniedAt ?? 0, startedAt);
       const deniedAt = state.deniedAt;
       const refusedState = state;
@@ -485,11 +482,7 @@ export function notificationTitleOptions(item: Notification, userId?: string) {
           throw new DOMException("Read cancelled", "AbortError");
         return { title };
       } catch (error) {
-        if (
-          !signal.aborted &&
-          error instanceof ApiError &&
-          [401, 403, 404].includes(error.status)
-        ) {
+        if (!signal.aborted && isApiAccessLoss(error)) {
           // A source refusal hides only this title. Reconcile recipient
           // visibility without treating OpenView's access latch as the inbox.
           void client.invalidateQueries({ queryKey: notificationKeys.pages });

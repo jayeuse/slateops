@@ -12,7 +12,7 @@ import {
 import type { Route } from "next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isApiAccessLoss } from "@/lib/api-errors";
 import { reportDone, reportError } from "@/lib/feedback";
 import {
   DEFAULT_OVERLAP,
@@ -487,9 +487,7 @@ function NotificationBody({
   });
   const title =
     !source.isFetching && !source.isError ? source.data?.title : undefined;
-  const refused =
-    source.error instanceof ApiError &&
-    [401, 403, 404].includes(source.error.status);
+  const refused = isApiAccessLoss(source.error);
   const { label, href, actionLabel, timeLabel } =
     notificationPresentation(item);
   const unread = item.status === "unread";

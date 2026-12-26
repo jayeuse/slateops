@@ -8,7 +8,7 @@ import { ApiError } from "@/lib/api";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Alert } from "@/components/ui/alert";
 import { reportDone, reportError } from "@/lib/feedback";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isApiAccessLoss } from "@/lib/api-errors";
 import {
   formatWorkspaceDateTime,
   type WorkspaceRegion,
@@ -134,9 +134,7 @@ function NotificationItem({
   });
   const title =
     !source.isFetching && !source.isError ? source.data?.title : undefined;
-  const refused =
-    source.error instanceof ApiError &&
-    [401, 403, 404].includes(source.error.status);
+  const refused = isApiAccessLoss(source.error);
   const { label, href, actionLabel, timeLabel } =
     notificationPresentation(item);
   const unread = item.status === "unread";
