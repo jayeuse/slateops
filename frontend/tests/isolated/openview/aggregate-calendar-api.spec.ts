@@ -6,7 +6,7 @@ import {
 } from "../../../src/components/systems/openview/adapters/openview-access";
 import { getOpenViewDashboard } from "../../../src/components/systems/openview/adapters/dashboards-api";
 import { wirePagination } from "../../helpers/pagination";
-import { wireBucket } from "../../helpers/wire";
+import { wireBucket, wireWorkspace } from "../../helpers/wire";
 
 const moduleId = "00000000-0000-4000-8000-000000000701";
 const fieldId = "00000000-0000-4000-8000-000000000702";
@@ -200,12 +200,14 @@ test("weekly batch reads one workspace anchor and rejects a changed or incomplet
   let keys = ["2026-10-04", "2026-10-11"];
   const mock = mockApi((path) =>
     path === "/api/workspace"
-      ? Response.json({
-          week_start: "sunday",
-          timezone: "Asia/Manila",
-          locale: "en-PH",
-          today: "2026-10-09",
-        })
+      ? Response.json(
+          wireWorkspace({
+            week_start: "sunday",
+            timezone: "Asia/Manila",
+            locale: "en-PH",
+            today: "2026-10-09",
+          }),
+        )
       : Response.json({ items: [snapshot(keys), snapshot(keys)] }),
   );
   const request = {

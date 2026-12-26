@@ -12,6 +12,7 @@ import {
   stageIds,
   wireCard,
 } from "./helpers/board-kanban-api";
+import { wireWorkspace } from "../helpers/wire";
 
 async function signIn(page: Page) {
   await signedInAs(page, {
@@ -39,29 +40,17 @@ async function signIn(page: Page) {
       revision += 1;
     }
     return route.fulfill({
-      json: {
+      json: wireWorkspace({
         id: "00000000-0000-4000-8000-000000000077",
         display_name: "Riverside Services",
-        legal_name: null,
-        description: null,
-        contact_email: null,
-        contact_phone: null,
-        postal_address: null,
-        logo_file_id: null,
         timezone: "Asia/Manila",
         locale: "en-PH",
         mark: "RS",
         currency: "PHP",
-        week_start: "monday",
-        business_hours: "09:00–18:00",
         theme,
-        invitation_expiry_days: 7,
-        guest_duration_days: 30,
         revision,
-        created_at: "2026-09-01T00:00:00Z",
-        updated_at: "2026-09-01T00:00:00Z",
         today: "2026-09-01",
-      },
+      }),
     });
   });
   return (value: string) => {
@@ -199,18 +188,11 @@ test("the board Kanban keeps its words and structure across looks at the person'
   );
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
-      json: {
-        display_name: "Slate Operations",
-        mark: "OS",
-        logo_file_id: null,
-        revision: 1,
+      json: wireWorkspace({
         today: "2026-09-25",
-        week_start: "monday",
-        locale: "en-US",
-        timezone: "UTC",
         purge_enabled: true,
         theme,
-      },
+      }),
     }),
   );
   // A person who reads at 125% keeps that size on the board (BR66).

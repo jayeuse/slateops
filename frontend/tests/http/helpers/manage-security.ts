@@ -1,5 +1,6 @@
 import type { Page } from "./test";
 import { pageOf } from "../../helpers/pagination";
+import { wireWorkspace } from "../../helpers/wire";
 
 export async function mockManageSecurity(page: Page) {
   const state = {
@@ -22,26 +23,14 @@ export async function mockManageSecurity(page: Page) {
       login_cooldown_minutes: 15,
       ip_allow_list: [] as string[],
     },
-    workspace: {
-      id: "00000000-0000-4000-8000-000000000090",
+    workspace: wireWorkspace({
       display_name: "Harbor School",
-      legal_name: null,
-      description: null,
-      contact_email: null,
-      contact_phone: null,
-      postal_address: null,
       locale: "en-PH",
       timezone: "Asia/Manila",
-      logo_file_id: null,
       mark: "HS",
       currency: "PHP",
-      week_start: "monday",
-      business_hours: "09:00–18:00",
-      theme: "slate",
-      // GET /workspace always returns today; without it the region read fails.
       today: "2026-10-06",
-      revision: 1,
-    },
+    }),
     sessions: [
       ["Mara", "Desktop", "Chrome"],
       ["Eli", "Mobile", "Chrome"],

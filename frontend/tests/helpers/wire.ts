@@ -121,7 +121,7 @@ export function wireRecord<Data extends Record<string, unknown>>({
  * contact details, a Monday week and the Slate theme by default.
  */
 export function wireWorkspace({
-  id,
+  id = "00000000-0000-4000-8000-000000000090",
   display_name = "Slate Operations",
   legal_name = null,
   description = null,
@@ -129,16 +129,16 @@ export function wireWorkspace({
   contact_phone = null,
   postal_address = null,
   logo_file_id = null,
-  locale,
-  timezone,
+  locale = "en-US",
+  timezone = "UTC",
   mark = "OS",
-  currency,
+  currency = "USD",
   week_start = "monday",
   business_hours = "09:00–18:00",
   theme = "slate",
   revision = 1,
   today,
-  purge_enabled,
+  purge_enabled = false,
   department_setup_defaults = {
     groups: true,
     dashboard: true,
@@ -146,7 +146,7 @@ export function wireWorkspace({
     channel: true,
   },
 }: {
-  id: string;
+  id?: string;
   display_name?: string;
   legal_name?: string | null;
   description?: string | null;
@@ -154,16 +154,16 @@ export function wireWorkspace({
   contact_phone?: string | null;
   postal_address?: string | null;
   logo_file_id?: string | null;
-  locale: string;
-  timezone: string;
+  locale?: string;
+  timezone?: string;
   mark?: string;
-  currency: string;
+  currency?: string;
   week_start?: "monday" | "sunday";
   business_hours?: string;
   theme?: string;
   revision?: number;
   today: string;
-  purge_enabled: boolean;
+  purge_enabled?: boolean;
   department_setup_defaults?: {
     groups: boolean;
     dashboard: boolean;

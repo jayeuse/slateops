@@ -24,7 +24,7 @@ import {
   wireRun,
   wireSchedule,
 } from "./helpers/openview-reports-api";
-import { wireField, wireView } from "../helpers/wire";
+import { wireField, wireView, wireWorkspace } from "../helpers/wire";
 
 // OpenView part C (docs/specs/openview-reports-in-modules.md): a module's
 // reports live on its module page. Records and Reports are the page's two
@@ -1148,17 +1148,10 @@ async function installArchivedReportPurge(
   });
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
-      json: {
-        display_name: "Slate Operations",
-        mark: "OS",
-        logo_file_id: null,
-        revision: 1,
+      json: wireWorkspace({
         today: "2026-09-25",
-        week_start: "monday",
-        locale: "en-US",
-        timezone: "UTC",
         purge_enabled: true,
-      },
+      }),
     }),
   );
   const impact = {

@@ -18,7 +18,12 @@ import { readFile } from "node:fs/promises";
 import { hideDevOverlay } from "./helpers/test-styles";
 import { keysetPageOf, pageOf, wirePagination } from "../helpers/pagination";
 import { gate } from "./helpers/gate";
-import { wireField, wireRecord, wireView } from "../helpers/wire";
+import {
+  wireField,
+  wireRecord,
+  wireView,
+  wireWorkspace,
+} from "../helpers/wire";
 import { openedSheet } from "./helpers/settled";
 import { rowContentOverHeads } from "./helpers/table-heads";
 import { wireSheetSummary } from "./helpers/openview-sheets-api";
@@ -1130,14 +1135,10 @@ async function installViewsApi(
       { kind: "value"; value: string } | { kind: "unspecified" } | null;
   }[] = [];
   const workspace = {
-    display_name: "Slate Operations",
-    mark: "OS",
-    logo_file_id: null,
-    revision: 1,
-    today: "2026-09-20",
-    week_start: options.weekStart ?? "monday",
-    locale: "en-US",
-    timezone: "UTC",
+    ...wireWorkspace({
+      today: "2026-09-20",
+      week_start: options.weekStart ?? "monday",
+    }),
     purge_enabled: true as boolean | undefined,
   };
   let workspaceFailure = false;

@@ -35,6 +35,7 @@ import {
   salesBoardId,
   viewerId as myViewerId,
 } from "./helpers/my-calendar-api";
+import { wireWorkspace } from "../helpers/wire";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -3047,16 +3048,10 @@ test.describe("Empty day menu uses the clicked day across views and zones", () =
     });
     await page.route("**/api/workspace", (route) =>
       route.fulfill({
-        json: {
-          display_name: "Slate Operations",
-          mark: "OS",
-          logo_file_id: null,
-          revision: 1,
+        json: wireWorkspace({
           today: "2026-10-15",
-          week_start: "monday",
-          locale: "en-US",
           timezone: "Asia/Manila",
-        },
+        }),
       }),
     );
     await page.goto(calendarHref());

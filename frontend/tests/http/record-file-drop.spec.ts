@@ -12,7 +12,12 @@ import {
 import { installOpenViewEventSource } from "./helpers/openview-event-source";
 import { keysetPageOf, pageOf } from "../helpers/pagination";
 import { emptyWireQuery } from "../helpers/query-definitions";
-import { wireField, wireRecord, wireView } from "../helpers/wire";
+import {
+  wireField,
+  wireRecord,
+  wireView,
+  wireWorkspace,
+} from "../helpers/wire";
 import { openedSheet } from "./helpers/settled";
 import {
   installKanbanApi,
@@ -560,24 +565,15 @@ async function installLibraryPage(page: Page, role: Role) {
   };
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
-      json: {
+      json: wireWorkspace({
         id: fileUuid(900),
         display_name: "Drop test workspace",
-        legal_name: null,
-        description: null,
-        contact_email: null,
-        contact_phone: null,
-        postal_address: null,
         locale: "en-GB",
         timezone: "Asia/Manila",
-        logo_file_id: null,
         mark: "DT",
         currency: "PHP",
-        week_start: "monday",
-        business_hours: "09:00–18:00",
-        theme: "slate",
-        revision: 1,
-      },
+        today: "2026-11-20",
+      }),
     }),
   );
   await page.route("**/api/departments?*", (route) => {

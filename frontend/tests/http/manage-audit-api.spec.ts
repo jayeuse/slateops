@@ -17,6 +17,7 @@ import { fixtureId } from "./helpers/access-api";
 import { mockMfa } from "./helpers/mfa";
 import { profilePreferences, profileSelf } from "./helpers/profile-api";
 import { keysetPageOf, keysetStart, pageOf } from "../helpers/pagination";
+import { wireWorkspace } from "../helpers/wire";
 
 const ACTOR_ID = "00000000-0000-4000-8000-000000000201";
 const NULL_LABEL_ACTOR_ID = "00000000-0000-4000-8000-000000000202";
@@ -376,30 +377,16 @@ test.beforeEach(async ({ page }) => {
   );
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
-      json: {
+      json: wireWorkspace({
         id: fixtureId(77),
         display_name: "Harbor workspace",
-        legal_name: null,
-        description: null,
-        contact_email: null,
-        contact_phone: null,
-        postal_address: null,
         locale: "fr-FR",
         timezone: "Asia/Manila",
-        logo_file_id: null,
         mark: "RS",
         currency: "PHP",
-        week_start: "monday",
-        business_hours: "09:00–18:00",
-        theme: "slate",
-        department_setup_defaults: {
-          groups: true,
-          dashboard: true,
-          category: true,
-          channel: true,
-        },
         revision: 4,
-      },
+        today: "2026-10-01",
+      }),
     }),
   );
 });
@@ -2480,30 +2467,16 @@ test("Audit shows server actor names, meaningful targets and workspace-local dat
   await page.route("**/api/workspace", (route) =>
     allowDateSettings
       ? route.fulfill({
-          json: {
+          json: wireWorkspace({
             id: fixtureId(77),
             display_name: "Harbor workspace",
-            legal_name: null,
-            description: null,
-            contact_email: null,
-            contact_phone: null,
-            postal_address: null,
             locale: "fr-FR",
             timezone: "Asia/Manila",
-            logo_file_id: null,
             mark: "RS",
             currency: "PHP",
-            week_start: "monday",
-            business_hours: "09:00–18:00",
-            theme: "slate",
-            department_setup_defaults: {
-              groups: true,
-              dashboard: true,
-              category: true,
-              channel: true,
-            },
             revision: 4,
-          },
+            today: "2026-09-12",
+          }),
         })
       : route.fulfill({ status: 503, json: { detail: "Unavailable" } }),
   );
@@ -2636,30 +2609,15 @@ for (const [personal, title] of [
     }
     await page.route("**/api/workspace", (route) =>
       route.fulfill({
-        json: {
+        json: wireWorkspace({
           id: fixtureId(77),
           display_name: "Harbor workspace",
-          legal_name: null,
-          description: null,
-          contact_email: null,
-          contact_phone: null,
-          postal_address: null,
-          locale: "en-US",
           timezone: "America/New_York",
-          logo_file_id: null,
           mark: "RS",
           currency: "PHP",
-          week_start: "monday",
-          business_hours: "09:00–18:00",
-          theme: "slate",
-          department_setup_defaults: {
-            groups: true,
-            dashboard: true,
-            category: true,
-            channel: true,
-          },
           revision: 4,
-        },
+          today: "2026-03-10",
+        }),
       }),
     );
     const logs = makeAuditLogs(5);

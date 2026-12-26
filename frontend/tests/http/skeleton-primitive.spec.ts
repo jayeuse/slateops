@@ -1,4 +1,5 @@
 import { expect, signedInSession, test, type Page } from "./helpers/test";
+import { wireWorkspace } from "../helpers/wire";
 
 // The shared Skeleton (react-loading-skeleton behind src/components/ui/skeleton.tsx)
 // must fix the library's two layout quirks (a zero-width bar in a flex row and
@@ -10,16 +11,11 @@ async function holdBoards(page: Page) {
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({
-        display_name: "Slate Operations",
-        mark: "OS",
-        logo_file_id: null,
-        revision: 1,
-        today: "2026-09-23",
-        week_start: "monday",
-        locale: "en-US",
-        timezone: "UTC",
-      }),
+      body: JSON.stringify(
+        wireWorkspace({
+          today: "2026-09-23",
+        }),
+      ),
     }),
   );
   await signedInSession(page, "00000000-0000-4000-8000-000000000022");

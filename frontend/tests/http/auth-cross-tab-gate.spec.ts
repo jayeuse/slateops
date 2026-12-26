@@ -17,7 +17,7 @@ import {
   mfaUserB,
 } from "./helpers/mfa";
 import { pageOf, wirePagination } from "../helpers/pagination";
-import { wireBoard } from "../helpers/wire";
+import { wireBoard, wireWorkspace } from "../helpers/wire";
 import { openedSheet } from "./helpers/settled";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -76,16 +76,9 @@ test("MFA gate stays accessible over an alert dialog and keeps it open without a
   const writes: string[] = [];
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
-      json: {
-        display_name: "Slate Operations",
-        mark: "OS",
-        logo_file_id: null,
-        revision: 1,
+      json: wireWorkspace({
         today: "2026-10-02",
-        week_start: "monday",
-        locale: "en-US",
-        timezone: "UTC",
-      },
+      }),
     }),
   );
   await page.route("**/api/boards**", (route) => {

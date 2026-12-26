@@ -6,6 +6,7 @@ import {
 } from "./helpers/profile-api";
 import { ids, mockAccessApi } from "./helpers/access-api";
 import { openedPanel } from "./helpers/settled";
+import { wireWorkspace } from "../helpers/wire";
 
 /** Choose a zone in the searchable Timezone select; each choice saves at once. */
 async function chooseTimezone(page: Page, search: string, option: RegExp) {
@@ -285,14 +286,13 @@ test("confirmed Profile Regional choices reach Access people and sessions withou
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
       json: {
-        display_name: "Northwind",
-        mark: "NW",
-        logo_file_id: null,
-        revision: 3,
-        today: "2026-12-28",
-        week_start: "monday",
-        locale: "en-US",
-        timezone: "Asia/Manila",
+        ...wireWorkspace({
+          display_name: "Northwind",
+          mark: "NW",
+          revision: 3,
+          today: "2026-12-28",
+          timezone: "Asia/Manila",
+        }),
         invitation_expiry_days: 7,
         guest_duration_days: 45,
       },

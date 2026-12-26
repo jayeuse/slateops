@@ -1,7 +1,7 @@
 import { expect, signedInSession, test, type Page } from "./helpers/test";
 import { installOpenViewEventSource } from "./helpers/openview-event-source";
 import { pageOf } from "../helpers/pagination";
-import { wireBucket } from "../helpers/wire";
+import { wireBucket, wireWorkspace } from "../helpers/wire";
 
 const moduleId = "00000000-0000-4000-8000-000000000701";
 const departmentId = "00000000-0000-4000-8000-000000000702";
@@ -184,16 +184,12 @@ test("saved weekly Dashboard uses Sunday workspace starts and hides retained dat
       refused
         ? { status: 403, json: { detail: "Forbidden" } }
         : {
-            json: {
-              display_name: "Slate Operations",
-              mark: "OS",
-              logo_file_id: null,
-              revision: 1,
+            json: wireWorkspace({
               week_start: "sunday",
               timezone: "Asia/Manila",
               locale: "en-PH",
               today: "2026-10-09",
-            },
+            }),
           },
     ),
   );

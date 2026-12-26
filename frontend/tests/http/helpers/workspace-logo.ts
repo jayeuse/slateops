@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { pageOf } from "../../helpers/pagination";
 import { appearanceUrl, authMeBody, defaultOrganization } from "./test";
+import { wireWorkspace } from "../../helpers/wire";
 
 export const logoActor = "11111111-1111-4111-8111-111111111111";
 export const oldLogoId = "22222222-2222-4222-8222-222222222222";
@@ -8,32 +9,21 @@ export const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGMoCDgARAwQCgAozgYBqU59jgAAAABJRU5ErkJggg==",
   "base64",
 );
-export const logoWorkspace = {
+export const logoWorkspace = wireWorkspace({
   id: "33333333-3333-4333-8333-333333333333",
   display_name: "Harbor Services",
-  legal_name: "Harbor Services Ltd" as string | null,
-  description: "Saved organization description" as string | null,
-  contact_email: "contact@example.test" as string | null,
-  contact_phone: "+63 555 0100" as string | null,
-  postal_address: "Test address" as string | null,
-  logo_file_id: null as string | null,
+  legal_name: "Harbor Services Ltd",
+  description: "Saved organization description",
+  contact_email: "contact@example.test",
+  contact_phone: "+63 555 0100",
+  postal_address: "Test address",
   locale: "en-PH",
   timezone: "Asia/Manila",
   mark: "HS",
   currency: "PHP",
-  week_start: "monday",
-  business_hours: "09:00–18:00",
-  theme: "slate",
   revision: 4,
   today: "2026-10-06",
-  purge_enabled: false,
-  department_setup_defaults: {
-    groups: true,
-    dashboard: true,
-    category: true,
-    channel: true,
-  },
-};
+});
 
 export function logoFile(
   id: string,
