@@ -16,11 +16,12 @@ from app.common.listing import (
     StandardListRequest,
     execute_standard_list,
 )
-from app.systems.access.identity.eligibility import identity_eligible_clause
 from app.systems.access.identity.models import IdentityMfaObservation, IdentitySession
 from app.systems.access.policy.models import Group, GroupAccess, GroupMember
-from app.systems.access.policy.readers import departments_without_manager_statement
-from app.systems.access.users.eligibility import established_user_clause
+from app.systems.access.policy.readers import (
+    active_account_clause,
+    departments_without_manager_statement,
+)
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.access.users.schemas import (
@@ -103,13 +104,6 @@ def membership_view(user: User, membership: Membership) -> UserResponse:
     return UserResponse.model_validate(values)
 
 
-def _active_account(now: datetime) -> ColumnElement[bool]:
-    return and_(
-        User.status == "active", Membership.status == "active",
-        identity_eligible_clause(now=now), established_user_clause()
-    )
-
-
 def _known_observation() -> ColumnElement[bool]:
     return and_(
         IdentityMfaObservation.user_id == User.id,
@@ -131,7 +125,7 @@ def _mfa_predicate(kind: str, now: datetime) -> ColumnElement[bool]:
         if kind == "without"
         else ~known
     )
-    return and_(Membership.role == "admin", _active_account(now), evidence)
+    return and_(Membership.role == "admin", active_account_clause(now), evidence)
 
 
 def _history_predicate(kind: str, now: datetime, inactive_days: int) -> ColumnElement[bool]:
@@ -143,7 +137,7 @@ def _history_predicate(kind: str, now: datetime, inactive_days: int) -> ColumnEl
             IdentityMfaObservation.last_active_at < now - timedelta(days=inactive_days)
         ).exists()
     )
-    return and_(_active_account(now), condition)
+    return and_(active_account_clause(now), condition)
 
 
 def _filtered_users(params: UserListRequest, now: datetime, org_id: UUID) -> Select[User]:
@@ -253,7 +247,7 @@ def directory_list(
         for row in db.execute(
             select(
                 User.id.label("user_id"),
-                case((_active_account(now), count), else_=0).label("active_session_count"),
+                case((active_account_clause(now), count), else_=0).label("active_session_count"),
                 case(
                     (_known_observation(), IdentityMfaObservation.verified_totp), else_=None
                 ).label("mfa_verified_totp"),

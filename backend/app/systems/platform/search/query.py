@@ -11,13 +11,12 @@ from sqlalchemy.sql.selectable import Subquery
 
 from app.common.listing import ListQuerySpec, build_standard_list_statements, capped_pagination
 from app.core.base_model import utc_now
-from app.systems.access.identity.eligibility import identity_eligible_clause
 from app.systems.access.policy.checks import module_filter
 from app.systems.access.policy.models import AccessLevel
+from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.policy.scope import module_reader_statement
-from app.systems.access.users.eligibility import established_user_clause
 from app.systems.access.users.membership import bound_membership_join, require_current_membership
-from app.systems.access.users.models import Membership, User, UserRole, UserStatus
+from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.boards.access import managed_board_clause, visible_board_clause
 from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.models import Board, BoardStatus
@@ -258,10 +257,7 @@ def _people(db: Session, actor: User) -> Subquery:
         literal(administrator).label("can_open"),
         func.concat_ws(" ", User.display_name, User.username).label("search_text"),
     ).join(Membership, bound_membership_join()).where(
-        User.status == UserStatus.ACTIVE.value,
-        Membership.status == UserStatus.ACTIVE.value,
-        established_user_clause(),
-        identity_eligible_clause(),
+        active_account_clause()
     )
     if not administrator:
         statement = statement.where(User.id.in_(module_reader_statement(_live_modules(db, actor))))
