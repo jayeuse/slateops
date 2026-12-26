@@ -131,6 +131,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- When the license has ended, a department manager who changes a group now reads that Slate Operations is read-only, instead of being told to check their access. (#258)
 - When a board calendar is busy for a moment, it keeps its events and says that the refresh failed, instead of asking you to check your access. (#256)
 - After Load more in OpenView, the keyboard stays where you moved it, and the list of records to link moves on to its first new record. (#255)
 - Board activity, the audit log and Library file lists now name only people who are still active members of the organization. (#252)
