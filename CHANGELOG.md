@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: backend tests name the person behind each request in one shared place. (#246)
 - Internal: a plan for merging repeated code into shared parts, with the first part approved. (#240)
 - Internal: the old page buttons are deleted, and a lint rule keeps them out. (#238)
 - OpenView record lists, groups, and records widgets load more rows as you scroll. (#237)
