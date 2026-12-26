@@ -4,7 +4,10 @@ import {
   FieldSettings,
 } from "../../../src/components/systems/sandbox/components/designer-field-settings";
 import type { Field } from "../../../src/components/systems/sandbox/domain/model";
-import { fieldDefaultMatches } from "../../../src/components/systems/sandbox/domain/field-validation";
+import {
+  fieldDefaultMatches,
+  validateFieldValue,
+} from "../../../src/components/systems/sandbox/domain/field-validation";
 import { staticMarkup } from "./static-markup";
 
 // Each field type renders its own settings branch. A branch that throws at
@@ -235,3 +238,28 @@ for (const [link, valid] of [
     expect(fieldDefaultMatches(url)).toBe(valid);
   });
 }
+
+test("a day that does not exist is refused at once, with a time too", () => {
+  const visit = (kind: "date" | "datetime"): Field => ({
+    id: "visit",
+    name: "Visit",
+    type: kind === "date" ? "Date" : "Date/Time",
+    required: false,
+    value: "",
+    options: "",
+    closed: false,
+    config: { kind, defaultValue: null },
+  });
+  expect(validateFieldValue(visit("date"), "2026-02-31")).toBe(
+    "Visit must be a valid date",
+  );
+  expect(validateFieldValue(visit("datetime"), "2026-02-31T10:00")).toBe(
+    "Visit must be a valid date",
+  );
+  for (const value of [
+    "2026-02-28T10:00",
+    "2026-02-28T10:00:30Z",
+    "2026-02-28T10:00:30.5+08:00",
+  ])
+    expect(validateFieldValue(visit("datetime"), value)).toBeNull();
+});
