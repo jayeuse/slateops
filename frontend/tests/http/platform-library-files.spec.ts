@@ -1,8 +1,6 @@
 import { readFile } from "node:fs/promises";
 import {
-  authMeBody,
   controlledSession,
-  defaultOrganization,
   expect,
   expectNoHorizontalScroll,
   heldResponse,
@@ -11,6 +9,7 @@ import {
   type Page,
   type Route,
   isSidebarDepartmentRead,
+  installMultiOrgSession,
 } from "./helpers/test";
 import {
   installOpenViewEventSource,
@@ -2815,30 +2814,14 @@ test("FX-SR-8 after an organization change Files drops the previous organization
   page,
 }) => {
   const fixture = await installLibrary(page);
-  const other = {
-    org_id: "00000000-0000-4000-8000-000000000202",
-    name: "Other organization",
-    slug: "other",
-    role: "admin" as const,
-  };
-  const home = { ...defaultOrganization, role: "admin" as const };
-  const identity = (current: typeof home | typeof other) =>
-    authMeBody({
-      id: LIBRARY_USER,
-      role: "admin",
-      memberships: [home, other],
-      current_organization: { ...current, access: [] },
-    });
-  await page.route("**/api/auth/me", (route) =>
-    route.fulfill({
-      json: identity(
-        route.request().headers()["x-org"] === other.org_id ? other : home,
-      ),
-    }),
-  );
-  await page.route("**/api/auth/session/organization", (route) =>
-    route.fulfill({ json: identity(other) }),
-  );
+  await installMultiOrgSession(page, {
+    userId: LIBRARY_USER,
+    other: {
+      org_id: "00000000-0000-4000-8000-000000000202",
+      name: "Other organization",
+      slug: "other",
+    },
+  });
   await page.goto(
     `/platform?section=files&department=${LIBRARY_DEPARTMENT}&search=Safety%20guide.pdf`,
   );

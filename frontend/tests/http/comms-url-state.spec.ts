@@ -1,9 +1,9 @@
 import {
-  authMeBody,
   defaultOrganization,
   expect,
   signedInAs,
   test,
+  installMultiOrgSession,
 } from "./helpers/test";
 import type { Page } from "@playwright/test";
 import { wireWorkspace } from "../helpers/wire";
@@ -216,44 +216,19 @@ test("Comms mobile Escape dismisses a reply-only deep link without reopening it 
 test("Comms does not substitute content for unknown or another organization's conversation link", async ({
   page,
 }) => {
-  const orgA = { ...defaultOrganization, role: "admin" as const };
-  const orgB = {
-    org_id: "00000000-0000-4000-8000-000000000202",
-    name: "Other organization",
-    slug: "other",
-    role: "admin" as const,
-  };
-  let current: typeof orgA | typeof orgB = orgA;
-  const identity = () =>
-    authMeBody({
-      id: userId,
-      role: "admin",
-      memberships: [orgA, orgB],
-      current_organization: { ...current, access: [] },
-    });
-  await page.route("**/api/auth/me", (route) =>
-    route.fulfill({ json: identity() }),
-  );
-  await page.route("**/api/auth/session", (route) =>
-    route.fulfill({
-      json: {
-        authenticated: true,
-        user_id: userId,
-        organization_id: current.org_id,
-        default_organization_blocked: null,
-        setup_required: false,
-      },
-    }),
-  );
-  await page.route("**/api/auth/session/organization", (route) => {
-    current = orgB;
-    return route.fulfill({ json: identity() });
+  const session = await installMultiOrgSession(page, {
+    userId,
+    other: {
+      org_id: "00000000-0000-4000-8000-000000000202",
+      name: "Other organization",
+      slug: "other",
+    },
   });
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
       json: wireWorkspace({
-        id: current.org_id,
-        display_name: current.name,
+        id: session.organization.org_id,
+        display_name: session.organization.name,
         locale: "en-US",
         timezone: "UTC",
         currency: "USD",
@@ -262,7 +237,7 @@ test("Comms does not substitute content for unknown or another organization's co
       }),
     }),
   );
-  const otherOwner = { user_id: userId, org_id: orgB.org_id };
+  const otherOwner = { user_id: userId, org_id: session.other.org_id };
   await installCommsLiveApi(page, {
     userId,
     organizationId: otherOwner.org_id,

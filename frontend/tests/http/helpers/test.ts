@@ -241,6 +241,71 @@ export async function controlledSession(
   return session;
 }
 
+/**
+ * Signs in an administrator of two organizations, `defaultOrganization` and
+ * `other`, for journeys that switch between them. The identity read answers
+ * for the organization the tab names, as the server does, and otherwise for
+ * the session's active one. The journey may change `userId` or `hold`.
+ */
+export async function installMultiOrgSession(
+  target: Page | BrowserContext,
+  options: {
+    other: Omit<MembershipBody, "role">;
+    userId?: string;
+  },
+) {
+  const home = { ...defaultOrganization, role: "admin" as const };
+  const other = { ...options.other, role: "admin" as const };
+  const session = {
+    userId: options.userId ?? defaultSignedInIdentity.id,
+    home,
+    other,
+    /** The session's active organization. */
+    organization: home as typeof home | typeof other,
+    /** The organizations picked, in order. */
+    selected: [] as unknown[],
+    /** While set, each session read waits for its release. */
+    hold: null as ReturnType<typeof heldResponse> | null,
+  };
+  const identity = (tab?: string) => ({
+    json: authMeBody({
+      id: session.userId,
+      role: "admin",
+      memberships: [home, other],
+      current_organization: {
+        ...([home, other].find(({ org_id }) => org_id === tab) ??
+          session.organization),
+        access: [],
+      },
+    }),
+  });
+  await target.route("**/api/auth/me", (route) =>
+    route.fulfill(identity(route.request().headers()["x-org"])),
+  );
+  await target.route("**/api/auth/session", async (route) => {
+    if (session.hold) {
+      session.hold.enter();
+      await session.hold.released;
+    }
+    await route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: session.userId,
+        organization_id: session.organization.org_id,
+        default_organization_blocked: null,
+        setup_required: false,
+      },
+    });
+  });
+  await target.route("**/api/auth/session/organization", (route) => {
+    const picked: unknown = route.request().postDataJSON().org_id;
+    session.selected.push(picked);
+    session.organization = picked === other.org_id ? other : home;
+    return route.fulfill(identity());
+  });
+  return session;
+}
+
 export const test = base.extend({
   context: async ({ context }, provide) => {
     // Registered first, so every other route wins: a request no route answers

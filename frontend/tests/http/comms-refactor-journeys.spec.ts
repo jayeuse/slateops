@@ -5,6 +5,7 @@ import {
   heldResponse,
   signedInAs,
   test,
+  installMultiOrgSession,
 } from "./helpers/test";
 import { wireWorkspace } from "../helpers/wire";
 import {
@@ -83,52 +84,26 @@ test("Comms binds drafts to the admitted organization while the next organizatio
   page,
 }) => {
   const userId = "00000000-0000-4000-8000-000000000101";
-  const orgA = { ...defaultOrganization, role: "admin" as const };
-  const orgB = {
-    org_id: "00000000-0000-4000-8000-000000000202",
-    name: "Second organization",
-    slug: "second",
-    role: "admin" as const,
-  };
-  let current: typeof orgA | typeof orgB = orgA;
-  const verification = heldResponse();
-  let holdVerification = false;
-  const identity = () =>
-    authMeBody({
-      id: userId,
-      role: "admin",
-      memberships: [orgA, orgB],
-      current_organization: { ...current, access: [] },
-    });
-  await page.route("**/api/auth/me", (route) =>
-    route.fulfill({ json: identity() }),
-  );
-  await page.route("**/api/auth/session", async (route) => {
-    if (holdVerification) {
-      verification.enter();
-      await verification.released;
-    }
-    await route.fulfill({
-      json: {
-        authenticated: true,
-        user_id: userId,
-        organization_id: current.org_id,
-        default_organization_blocked: null,
-        setup_required: false,
-      },
-    });
+  const session = await installMultiOrgSession(page, {
+    userId,
+    other: {
+      org_id: "00000000-0000-4000-8000-000000000202",
+      name: "Second organization",
+      slug: "second",
+    },
   });
+  const { home: orgA, other: orgB } = session;
+  const verification = heldResponse();
   await page.route("**/api/auth/session/organization", async (route) => {
     expect(route.request().postDataJSON()).toEqual({ org_id: orgB.org_id });
-    current = orgB;
-    holdVerification = true;
-    await route.fulfill({ json: identity() });
+    session.hold = verification;
+    await route.fallback();
   });
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
       json: wireWorkspace({
-        id: current.org_id,
-        display_name: current.name,
+        id: session.organization.org_id,
+        display_name: session.organization.name,
         locale: "en-US",
         timezone: "UTC",
         currency: "USD",
@@ -217,7 +192,7 @@ test("Comms binds drafts to the admitted organization while the next organizatio
         ),
       ).toBeNull();
     } finally {
-      holdVerification = false;
+      session.hold = null;
       verification.release();
     }
     await expect(

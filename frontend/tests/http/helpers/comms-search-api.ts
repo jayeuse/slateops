@@ -6,7 +6,7 @@ import { installCommsLiveApi } from "./comms-live-api";
 import {
   defaultOrganization,
   defaultSignedInIdentity,
-  authMeBody,
+  installMultiOrgSession,
 } from "./test";
 
 type SearchReply = { status?: number; items?: SearchHit[]; total?: number };
@@ -184,42 +184,11 @@ export async function searchIdentity(page: Page) {
       },
     });
   });
-  const primary = { ...defaultOrganization, role: "admin" as const };
-  const other = {
-    ...primary,
-    org_id: "7a000000-0000-4000-8000-000000000002",
-    name: "Search partner",
-    slug: "search-partner",
-  };
-  const state: { userId: string; organization: typeof other } = {
-    userId: defaultSignedInIdentity.id,
-    organization: primary,
-  };
-  const me = () =>
-    authMeBody({
-      id: state.userId,
-      role: "admin",
-      memberships: [primary, other],
-      current_organization: { ...state.organization, access: [] },
-    });
-  await page.route("**/api/auth/session", (route) =>
-    route.fulfill({
-      json: {
-        authenticated: true,
-        user_id: state.userId,
-        organization_id: state.organization.org_id,
-        setup_required: false,
-        default_organization_blocked: null,
-      },
-    }),
-  );
-  await page.route("**/api/auth/me", (route) => route.fulfill({ json: me() }));
-  await page.route("**/api/auth/session/organization", (route) => {
-    const selected: unknown = route.request().postDataJSON();
-    if (!selected || typeof selected !== "object" || !("org_id" in selected))
-      return route.fulfill({ status: 422 });
-    state.organization = selected.org_id === other.org_id ? other : primary;
-    return route.fulfill({ json: me() });
+  return installMultiOrgSession(page, {
+    other: {
+      org_id: "7a000000-0000-4000-8000-000000000002",
+      name: "Search partner",
+      slug: "search-partner",
+    },
   });
-  return { state, primary, other };
 }

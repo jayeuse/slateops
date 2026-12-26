@@ -1,6 +1,4 @@
 import {
-  authMeBody,
-  defaultOrganization,
   expect,
   heldResponse,
   settleReact,
@@ -8,6 +6,7 @@ import {
   test,
   type Page,
   answeredHeaders,
+  installMultiOrgSession,
 } from "./helpers/test";
 import { wireWorkspace } from "../helpers/wire";
 import {
@@ -293,16 +292,16 @@ test("source refusal and foreign Backup metadata expose no cached title or desti
 
 async function commsSetup(page: Page) {
   await installOpenViewEventSource(page);
-  const first = { ...defaultOrganization, role: "admin" as const };
-  const second = {
-    org_id: id(702),
-    name: "Second organization",
-    slug: "second",
-    role: "admin" as const,
-  };
+  const session = await installMultiOrgSession(page, {
+    userId,
+    other: {
+      org_id: id(702),
+      name: "Second organization",
+      slug: "second",
+    },
+  });
   const state = {
-    organization: first as typeof first | typeof second,
-    account: userId,
+    session,
     metadataStatus: 200,
     metadataOrg: null as string | null,
     title: "Current dispatch channel",
@@ -313,40 +312,13 @@ async function commsSetup(page: Page) {
       | null,
     foreignRow: false,
     sourceReads: [] as string[],
-    selectedOrganizations: [] as string[],
+    selectedOrganizations: session.selected,
   };
-  const identity = () =>
-    authMeBody({
-      id: state.account,
-      role: "admin",
-      memberships: [first, second],
-      current_organization: { ...state.organization, access: [] },
-    });
-  await page.route("**/api/auth/me", (route) =>
-    route.fulfill({ json: identity() }),
-  );
-  await page.route("**/api/auth/session", (route) =>
-    route.fulfill({
-      json: {
-        authenticated: true,
-        user_id: state.account,
-        organization_id: state.organization.org_id,
-        default_organization_blocked: null,
-        setup_required: false,
-      },
-    }),
-  );
-  await page.route("**/api/auth/session/organization", (route) => {
-    const selected = route.request().postDataJSON().org_id;
-    state.selectedOrganizations.push(selected);
-    state.organization = selected === first.org_id ? first : second;
-    return route.fulfill({ json: identity() });
-  });
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
       json: wireWorkspace({
-        id: state.organization.org_id,
-        display_name: state.organization.name,
+        id: session.organization.org_id,
+        display_name: session.organization.name,
         locale: "en-US",
         timezone: "UTC",
         currency: "USD",
@@ -367,7 +339,9 @@ async function commsSetup(page: Page) {
     ].map((kind, index) => ({
       id: id(710 + index),
       kind,
-      org_id: state.foreignRow ? second.org_id : state.organization.org_id,
+      org_id: state.foreignRow
+        ? session.other.org_id
+        : session.organization.org_id,
       subject_type: "comms_message",
       subject_id: id(720 + index),
       message_id: id(720 + index),
@@ -395,7 +369,7 @@ async function commsSetup(page: Page) {
       });
     const body = {
       id: id(730),
-      org_id: state.metadataOrg ?? state.organization.org_id,
+      org_id: state.metadataOrg ?? session.organization.org_id,
       kind: "channel",
       name: state.title,
       topic: "Private topic not notification content",
@@ -598,7 +572,7 @@ test("Comms metadata completed after organization and account changes cannot pop
   await sendOpenViewEvent(page, "resync");
   await oldAccountRead.entered;
   state.hold = null;
-  state.account = id(799);
+  state.session.userId = id(799);
   state.title = "New account channel";
   await page.evaluate(() => window.dispatchEvent(new FocusEvent("focus")));
   await page.getByRole("button", { name: "Notifications, 4 unread" }).click();
