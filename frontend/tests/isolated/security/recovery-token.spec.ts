@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 
 import {
   consumeRecoveryToken,
-  hasValidRecoveryPasswordLength,
   passwordsMatch,
   retainRecoveryToken,
 } from "../../../src/lib/recovery-token";
+import { hasValidPasswordLength as hasValidRecoveryPasswordLength } from "../../../src/lib/password-change";
 
 // Taking and rejecting recovery links is owned by the action-link table in
 // tests/isolated/auth/action-token.spec.ts.
@@ -43,4 +43,7 @@ test("blocks a recovery password longer than the backend maximum", () => {
   expect(hasValidRecoveryPasswordLength("a".repeat(12))).toBe(true);
   expect(hasValidRecoveryPasswordLength("a".repeat(128))).toBe(true);
   expect(hasValidRecoveryPasswordLength("a".repeat(129))).toBe(false);
+  // The server counts characters, not UTF-16 units.
+  expect(hasValidRecoveryPasswordLength("🔑".repeat(11))).toBe(false);
+  expect(hasValidRecoveryPasswordLength("🔑".repeat(128))).toBe(true);
 });

@@ -18,7 +18,10 @@ import {
   platformKeys,
 } from "@/components/systems/platform/adapters/platform-queries";
 import { useErrorText } from "@/lib/use-error-text";
-import { passwordChangeErrorMessage } from "@/lib/password-change";
+import {
+  hasValidPasswordLength,
+  passwordChangeErrorMessage,
+} from "@/lib/password-change";
 
 type AccountConfirmation =
   | { type: "session"; session: AccountSession }
@@ -118,9 +121,8 @@ export function useAccountSecurity() {
   async function submitPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!accountId || securityMutationPending) return;
-    const passwordLength = Array.from(newPassword).length;
     const missingCurrentPassword = !currentPassword;
-    const invalidNewPassword = passwordLength < 12 || passwordLength > 128;
+    const invalidNewPassword = !hasValidPasswordLength(newPassword);
     setPasswordFeedback("");
     setPasswordSessionNote("");
     setCurrentPasswordError(

@@ -20,7 +20,3 @@ export function passwordsMatch(
 ): boolean {
   return password === confirmation;
 }
-
-export function hasValidRecoveryPasswordLength(password: string): boolean {
-  return password.length >= 12 && password.length <= 128;
-}

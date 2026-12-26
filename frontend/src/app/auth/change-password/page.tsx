@@ -18,13 +18,13 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
-import { apiErrorReference } from "@/lib/api-errors";
 import { getAuthMe, signOut } from "@/lib/auth-api";
-import { passwordChangeErrorMessage } from "@/lib/password-change";
 import {
-  hasValidRecoveryPasswordLength,
-  passwordsMatch,
-} from "@/lib/recovery-token";
+  hasValidPasswordLength,
+  passwordChangeErrorMessage,
+} from "@/lib/password-change";
+import { passwordsMatch } from "@/lib/recovery-token";
+import { useErrorText } from "@/lib/use-error-text";
 
 // A person with two-step verification completes it first: the password
 // change needs a two-step session. Any workspace page runs the two-step gate,
@@ -54,10 +54,7 @@ export default function ChangePasswordPage() {
   const [lengthInvalid, setLengthInvalid] = useState(false);
   const [mismatch, setMismatch] = useState(false);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<{
-    message: string;
-    reference: string | undefined;
-  } | null>(null);
+  const [failure, setFailure] = useErrorText();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,7 +81,7 @@ export default function ChangePasswordPage() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const validLength = hasValidRecoveryPasswordLength(password);
+    const validLength = hasValidPasswordLength(password);
     setLengthInvalid(!validLength);
     if (!validLength) {
       document.getElementById("password")?.focus();
@@ -106,10 +103,7 @@ export default function ChangePasswordPage() {
         router.replace(MFA_GATE_ROUTE);
         return;
       }
-      setFailure({
-        message: passwordChangeErrorMessage(caught),
-        reference: apiErrorReference(caught),
-      });
+      setFailure(passwordChangeErrorMessage(caught), caught);
       setPending(false);
     }
   }
