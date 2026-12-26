@@ -25,7 +25,6 @@ from app.systems.access.users.models import User
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.openview.worksheets.cells import worksheet_limit
 from app.systems.openview.worksheets.expression import (
-    NUMERIC_TYPES,
     ExpressionError,
     check_expressions,
 )
@@ -40,6 +39,7 @@ from app.systems.openview.worksheets.serializers import worksheet_etag
 from app.systems.openview.worksheets.sheet_lookup_save import (
     check_sheet_graph,
     check_sources,
+    holds_numbers,
     kept_columns,
 )
 from app.systems.openview.worksheets.structure import (
@@ -123,7 +123,7 @@ def _with_stored_expressions(
     for column in columns:
         if isinstance(column, SheetLookupColumn):
             field = db.get(Field, column.lookup.fieldId)
-            if field is not None and field.type in NUMERIC_TYPES:
+            if holds_numbers(field):
                 numeric_lookups.add(column.key)
     unchanged = {
         column.key for column in columns

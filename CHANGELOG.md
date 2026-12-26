@@ -131,6 +131,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- Sheets can compute with calculated numbers of a linked record, and show and export its calculated choices by name. (#260)
 - Record filters, search and "Is empty" now work on calculated fields, also when the field shows a choice from a linked record. (#259)
 - When the license has ended, a department manager who changes a group now reads that Slate Operations is read-only, instead of being told to check their access. (#258)
 - When a board calendar is busy for a moment, it keeps its events and says that the refresh failed, instead of asking you to check your access. (#256)

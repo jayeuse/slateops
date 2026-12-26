@@ -41,8 +41,8 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 11 | R7a Access-lost check | Merged: #256 |
 | 12 | R7b Sign-in-refused check | Merged: #257 |
 | 13 | R7c Group errors and stale revision | Merged: #258 |
-| 14 | X1 Calculated fields in filters and search | PR open: #259 |
-| 15 | X2 Calculated fields in sheets | Not started |
+| 14 | X1 Calculated fields in filters and search | Merged: #259 |
+| 15 | X2 Calculated fields in sheets | PR open: #260 |
 | 16 | X3 Calculated fields in chart filters | Not started |
 | 17 | X4 Pending people in a group | Not started |
 | 18 | X5 Report links after a server error | Not started |

@@ -10,6 +10,7 @@ import type {
   WorksheetCell,
   WorksheetDetail,
 } from "../adapters/worksheets-api";
+import { openViewEffectiveFieldType } from "../domain/record-display";
 import {
   EXPRESSION_FUNCTIONS,
   cellOperand,
@@ -88,7 +89,9 @@ function useExpressionColumns(sheet: WorksheetDetail): ExpressionColumn[] {
   });
   const fieldType = new Map(
     fields.flatMap((query) =>
-      (query.data?.items ?? []).map((field) => [field.id, field.type] as const),
+      (query.data?.items ?? []).map(
+        (field) => [field.id, openViewEffectiveFieldType(field)] as const,
+      ),
     ),
   );
   const sourceType = new Map(
