@@ -56,7 +56,7 @@ import { listTotalText } from "@/lib/list-pagination";
 import { saveFile } from "@/lib/save-file";
 import { PANEL_PAGE_SIZE, type InfinitePage } from "@/lib/infinite-list-state";
 import { ApiError } from "@/lib/api";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 
 /** Rows a copy shows on the page; Print and CSV keep every row. */
@@ -410,26 +410,8 @@ export function ReportCopyPanel({
     enabled: !suspended,
     onFocusItem: handleFocusItem,
   });
-  const notifyUpdateRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyUpdateRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (event.type === "resync")
-          void notifyUpdateRef.current({ ownable: false });
-      },
-      () => {
-        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  // No single change refreshes the copies; only a resync does.
+  useInfiniteListLiveUpdates(list.notifyUpdate, () => false);
   const endFocusRef = useRef(false);
   const prevIdsRef = useRef<Set<string>>(new Set());
   useLayoutEffect(() => {

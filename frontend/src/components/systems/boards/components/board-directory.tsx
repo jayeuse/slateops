@@ -41,7 +41,7 @@ import {
   readStamp,
   recordListDenial,
 } from "../../openview/adapters/openview-queries";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import {
   registerWorkspaceSessionClear,
   useAdmittedWorkspaceScope,
@@ -426,30 +426,10 @@ export function BoardDirectory({
     });
   }, [organizationId, resetKey, scrollElement, userId]);
 
-  const notifyRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" && event.entity === "boards")
-        ) {
-          void notifyRef.current({ ownable: event.type === "invalidate" });
-        }
-      },
-      () => {
-        if (!subscribing) void notifyRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  useInfiniteListLiveUpdates(
+    list.notifyUpdate,
+    (event) => event.entity === "boards",
+  );
 
   const departments = useQuery({
     ...departmentNavigationOptions(),

@@ -63,7 +63,7 @@ import {
   useFileDropZone,
 } from "@/lib/file-drop";
 import { saveFile } from "@/lib/save-file";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 
 // A known reservation survives tab/record unmounts in this account's client.
@@ -317,32 +317,9 @@ export function RecordFilesPanel({
       document.activeElement &&
       list.endContainerRef.current?.contains(document.activeElement),
     );
-  const notifyUpdateRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyUpdateRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" &&
-            FILES_CHANGED_ENTITIES.has(event.entity))
-        )
-          void notifyUpdateRef.current({
-            ownable: event.type === "invalidate",
-          });
-      },
-      () => {
-        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  useInfiniteListLiveUpdates(list.notifyUpdate, (event) =>
+    FILES_CHANGED_ENTITIES.has(event.entity),
+  );
   const refreshList = useCallback(async (own = false) => {
     await listRef.current.refresh(own ? { own: true } : undefined);
   }, []);

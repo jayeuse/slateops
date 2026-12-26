@@ -55,7 +55,7 @@ import {
   readStamp,
   recordListDenial,
 } from "../../openview/adapters/openview-queries";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 
 import {
   accessKeys,
@@ -589,33 +589,10 @@ export function PeopleView() {
   });
 
   // Subscribe to live `users` and `memberships` updates, plus reconnects.
-  const notifyUpdateRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyUpdateRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" &&
-            (event.entity === "users" || event.entity === "memberships"))
-        ) {
-          void notifyUpdateRef.current({
-            ownable: event.type === "invalidate",
-          });
-        }
-      },
-      () => {
-        if (!subscribing) void notifyUpdateRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, []);
+  useInfiniteListLiveUpdates(
+    list.notifyUpdate,
+    (event) => event.entity === "users" || event.entity === "memberships",
+  );
 
   // The status quick filters show totals that do not follow the search.
   const counts = {

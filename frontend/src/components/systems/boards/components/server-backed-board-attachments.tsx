@@ -30,7 +30,7 @@ import {
   readStamp,
   recordListDenial,
 } from "../../openview/adapters/openview-queries";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 import { fileErrorMessage, isFilesBusy } from "../../shared/adapters/files-api";
 import { FileList } from "../../shared/components/file-list";
@@ -317,40 +317,20 @@ export function ServerBoardAttachments(props: Props) {
     focusTopRef: topRef,
   });
 
-  const notifyRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    if (!expanded) return;
-    const ownerEntity =
-      kind === "card"
-        ? "board_cards"
-        : kind === "post"
-          ? "board_posts"
-          : "board_events";
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" &&
-            (event.entity === "files" ||
-              (event.boardId === boardId &&
-                (event.entity === "boards" || event.entity === ownerEntity))))
-        ) {
-          void notifyRef.current({ ownable: event.type === "invalidate" });
-        }
-      },
-      () => {
-        if (!subscribing) void notifyRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, [boardId, expanded, kind]);
+  const ownerEntity =
+    kind === "card"
+      ? "board_cards"
+      : kind === "post"
+        ? "board_posts"
+        : "board_events";
+  useInfiniteListLiveUpdates(
+    list.notifyUpdate,
+    (event) =>
+      event.entity === "files" ||
+      (event.boardId === boardId &&
+        (event.entity === "boards" || event.entity === ownerEntity)),
+    { enabled: expanded },
+  );
 
   const activeError = deniedError ?? query.error;
   const denied =

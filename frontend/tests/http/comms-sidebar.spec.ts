@@ -1468,6 +1468,8 @@ test("Control+K focuses Find, opens submitted message search, and restores prior
   });
   await page.goto(`/comms?conversation=${ids.channel}`);
   const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  // The box is disabled, and takes no focus, until the access is loaded.
+  await expect(composer).toBeEnabled();
   await composer.focus();
   await page.keyboard.press("Control+k");
   const find = page.getByRole("textbox", {
@@ -1522,6 +1524,7 @@ test("Control+K focuses Find, opens submitted message search, and restores prior
     name: "Message",
     exact: true,
   });
+  await expect(phoneComposer).toBeEnabled();
   await phoneComposer.focus();
   await page.keyboard.press("Control+k");
   await expect(find).toBeFocused();
@@ -2183,6 +2186,9 @@ test("on a phone a pick or a view change ends Find and shows the conversation", 
   await page.setViewportSize({ width: 390, height: 844 });
   const ids = await seedSidebar(page, "member");
   await page.goto(`/comms?conversation=${ids.channel}`);
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
   await page.getByRole("textbox", { name: "Message", exact: true }).focus();
   await page.keyboard.press("Control+k");
   const list = page.getByRole("complementary", {
@@ -2205,6 +2211,9 @@ test("on a phone a pick or a view change ends Find and shows the conversation", 
   await expect(
     page.getByRole("button", { name: "Conversations", exact: true }),
   ).toBeFocused();
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
   await page.getByRole("textbox", { name: "Message", exact: true }).focus();
   await page.keyboard.press("Control+k");
   await expect(list).toBeVisible();
@@ -2227,6 +2236,9 @@ test("picking another conversation clears the Find return target and pending foc
   await page.setViewportSize({ width: 1440, height: 900 });
   const ids = await seedSidebar(page, "member");
   await page.goto(`/comms?conversation=${ids.channel}`);
+  await expect(
+    page.getByRole("textbox", { name: "Message", exact: true }),
+  ).toBeEnabled();
   await page.getByRole("textbox", { name: "Message", exact: true }).focus();
   await page.keyboard.press("Control+k");
   const find = page.getByRole("textbox", {

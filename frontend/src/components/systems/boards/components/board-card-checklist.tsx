@@ -40,7 +40,7 @@ import {
   readStamp,
   recordListDenial,
 } from "../../openview/adapters/openview-queries";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
 import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 import {
   listCardActivity,
@@ -391,34 +391,14 @@ export function CardActivityList({
     focusTopRef: topRef,
   });
 
-  const notifyRef = useRef(list.notifyUpdate);
-  useLayoutEffect(() => {
-    notifyRef.current = list.notifyUpdate;
-  });
-  useEffect(() => {
-    let subscribing = true;
-    const unsubscribe = subscribeWorkspaceInvalidations(
-      (event) => {
-        if (
-          event.type === "resync" ||
-          (event.type === "invalidate" &&
-            event.boardId === boardId &&
-            (event.entity === "board_cards" ||
-              event.entity === "board_events" ||
-              event.entity === "boards"))
-        ) {
-          void notifyRef.current({ ownable: event.type === "invalidate" });
-        }
-      },
-      () => {
-        if (!subscribing) void notifyRef.current({ ownable: false });
-      },
-    );
-    queueMicrotask(() => {
-      subscribing = false;
-    });
-    return unsubscribe;
-  }, [boardId]);
+  useInfiniteListLiveUpdates(
+    list.notifyUpdate,
+    (event) =>
+      event.boardId === boardId &&
+      (event.entity === "board_cards" ||
+        event.entity === "board_events" ||
+        event.entity === "boards"),
+  );
 
   const handleRetryInitial = () => {
     setDeniedError(null);

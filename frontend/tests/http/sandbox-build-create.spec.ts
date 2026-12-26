@@ -222,6 +222,8 @@ test("the reference structure can be built from the keyboard alone", async ({
   };
   // Focus enters Build on the Structure tab; no pointer from here on.
   const tab = page.getByRole("tab", { name: "Structure" });
+  // The loading placeholder has the same tab, disabled: it takes no focus.
+  await expect(tab).toBeEnabled();
   await tab.focus();
   await keys.press("Enter");
   const structure = page.getByRole("complementary", {
