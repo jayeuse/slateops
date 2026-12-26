@@ -289,7 +289,7 @@ def validate_module_schema(fields: Sequence[Field]) -> None:
 def _validate_text(value: Any, field: Field) -> str:
     if not isinstance(value, str):
         raise ValueError(f"Field {field.id} must be text")
-    if field.required and value == "":
+    if field.required and not value.strip():
         raise ValueError(f"Field {field.id} is required")
     minimum = field.config.get("minLength")
     maximum = field.config.get("maxLength")
@@ -474,7 +474,11 @@ def validate_field_value(field: Field, value: Any) -> Any:
     return FIELD_VALIDATORS[field_type](value, field)
 
 
-def validate_record_data(data: dict[str, Any], fields: list[Field]) -> None:
+def validate_record_data(
+    data: dict[str, Any], fields: list[Field], *, stored: bool = False
+) -> None:
+    """``stored`` data can hold a required text of only spaces, saved before it was refused."""
+
     fields_by_id = {str(field.id): field for field in fields}
     unknown = set(data).difference(fields_by_id)
     if unknown:
@@ -489,7 +493,10 @@ def validate_record_data(data: dict[str, Any], fields: list[Field]) -> None:
         if field.required and (key not in data or data[key] is None):
             raise ValueError(f"Field {field.id} is required")
         if key in data:
-            validate_field_value(field, data[key])
+            value = data[key]
+            if stored and isinstance(value, str) and value.isspace():
+                continue
+            validate_field_value(field, value)
 
 
 def parse_field_key(key: str) -> UUID:
