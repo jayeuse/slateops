@@ -255,6 +255,13 @@ test("a refused Kanban write says what happened in plain words", async () => {
   );
 });
 
+test("an unknown error code gets the general text", () => {
+  for (const code of ["not_a_known_code", "toString", "constructor"])
+    expect(kanbanErrorMessage(new ApiError(409, "x", { code }, code))).toBe(
+      "The change was not saved. Try again.",
+    );
+});
+
 test("an event card parses its event summary and refuses a missing one", async () => {
   const eventId = "00000000-0000-4000-8000-300000000020";
   const eventCard = wireCard(eventId, {

@@ -122,6 +122,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- A board change that fails for an unknown reason always shows a plain message. (#245)
 - The notice that a person accepted an invitation now follows only their membership in that organization. (#244)
 - Setup logs and support reports on Windows hide passwords, keys and personal data by the same rules as the server. (#243)
 - Changing a report schedule now checks your sign-in and your access again right before it saves. (#242)
