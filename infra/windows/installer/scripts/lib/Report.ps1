@@ -18,14 +18,16 @@ $SlateOpsReport = @{
 function Protect-ReportText {
     # The masking of 10.1 (registered values and secret patterns), then the patterns that only
     # the report needs: the recovery key format (8 groups of 4 base32 characters, engine
-    # drive.py) and personal data (10.6 item 4): email addresses and the names of Windows users.
+    # drive.py) and personal data (10.6 item 4): email addresses, the names of Windows users and
+    # client addresses. systemd unit instances (serial-getty@hvc0.service) are not addresses.
     param([AllowNull()][AllowEmptyString()][string]$Text, [string[]]$UserNames = @())
     if ($null -eq $Text -or $Text.Length -eq 0) { return $Text }
     $out = Protect-LogText $Text
     $out = [regex]::Replace($out, '\b[A-Z2-7]{4}(-[A-Z2-7]{4}){7}\b', '[recovery key]')
     $options = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
-    $out = [regex]::Replace($out, '(?<![a-z0-9._%+-])[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63}){0,8}\.[a-z]{2,63}', '[email]', $options)
-    $out = [regex]::Replace($out, '(\\Users\\)[^\\\s"]{1,64}', '$1[user]', $options)
+    $out = [regex]::Replace($out, '(?<![a-z0-9._%+-])[a-z0-9._%+-]{1,64}(?:@|%40)[a-z0-9.-]{1,253}\.(?!(?:service|socket|timer|mount|target|slice|scope|path|device|swap)\b)[a-z]{2,63}', '[email]', $options)
+    $out = [regex]::Replace($out, '([\\/]{1,4}Users[\\/]{1,4})[^\\/\s"]{1,256}', '$1[user]', $options)
+    $out = [regex]::Replace($out, '((?:remote_ip|client_ip|remote_addr|x_forwarded_for|x-forwarded-for|x-real-ip)(?:\\?["''])?\s*[:=]\s*(?:\[\s*)?\\?["'']?)[0-9a-f.:]+', '$1[client address]', $options)
     foreach ($name in @($UserNames | Where-Object { $_ -and $_.Length -ge 3 } | Sort-Object -Property Length -Descending)) {
         $out = [regex]::Replace($out, ('(?<![a-z0-9]){0}(?![a-z0-9])' -f [regex]::Escape($name)), '[user]', $options)
     }

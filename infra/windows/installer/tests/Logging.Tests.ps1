@@ -34,6 +34,30 @@ Test-Case 'AC-5 registered secrets and secret patterns never reach a log line' {
     Clear-LogSecret
 }
 
+Test-Case 'AC-5 the shared example lines are masked as the engine masks them' {
+    # packaging/engine/tests/test_redaction.py reads the same file.
+    Clear-LogSecret
+    $shared = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'fixtures\redaction-cases.json') -Raw | ConvertFrom-Json
+    Assert-True (@($shared.cases).Count -ge 30) 'the example lines were read'
+    $failed = New-Object System.Collections.Generic.List[string]
+    foreach ($case in $shared.cases) {
+        $outputs = @(Protect-ReportText $case.text)
+        if ($case.kind -ne 'personal') { $outputs += Protect-LogText $case.text }
+        foreach ($out in $outputs) {
+            foreach ($value in $case.gone) { if ($out.Contains($value)) { $failed.Add(('{0}: still holds {1}' -f $case.name, $value)) } }
+            foreach ($value in $case.kept) { if (-not $out.Contains($value)) { $failed.Add(('{0}: lost {1}' -f $case.name, $value)) } }
+            if (($out -ceq $case.text) -ne ($case.kind -eq 'plain')) { $failed.Add(('{0}: {1}' -f $case.name, $out)) }
+        }
+    }
+    Register-LogSecret $shared.held.value
+    foreach ($form in $shared.held.forms) {
+        $out = Protect-LogText ('x {0} y' -f $form)
+        if ($out -cne 'x [secret] y') { $failed.Add(('held form: {0}' -f $out)) }
+    }
+    Clear-LogSecret
+    Assert-Equal '' ($failed -join '; ')
+}
+
 Test-Case 'AC-5 a command is logged with its masked arguments, its exit code and its duration' {
     $dir = New-TestDirectory 'command-log'
     Clear-LogSecret

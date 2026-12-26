@@ -1,0 +1,50 @@
+{
+  "about": "Example lines for the text masking. packaging/engine/tests/test_redaction.py and infra/windows/installer/tests/Logging.Tests.ps1 both read this file. Every value is invented. secret: hidden in logs and reports. personal: hidden in reports. plain: never changed.",
+  "held": {
+    "value": "Held value/1+\"two\" & <3>?",
+    "forms": [
+      "Held value/1+\"two\" & <3>?",
+      "SGVsZCB2YWx1ZS8xKyJ0d28iICYgPDM+Pw==",
+      "SGVsZCB2YWx1ZS8xKyJ0d28iICYgPDM-Pw",
+      "Held value/1+\\\"two\\\" & <3>?",
+      "Held value/1+\\\"two\\\" \\u0026 \\u003c3\\u003e?",
+      "Held%20value%2F1%2B%22two%22%20%26%20%3C3%3E%3F",
+      "Held+value%2F1%2B%22two%22+%26+%3C3%3E%3F"
+    ]
+  },
+  "cases": [
+    { "name": "connection string", "kind": "secret", "text": "postgres://app_owner:db-example-one@db:5432/postgres", "kept": ["postgres://app_owner:", "@db:5432/postgres"], "gone": ["db-example-one"] },
+    { "name": "connection string, password with @ and /", "kind": "secret", "text": "open postgres://app_owner:left@mid/right@db:5432/postgres now", "kept": ["@db:5432/postgres now"], "gone": ["left", "mid", "right"] },
+    { "name": "connection string without a user", "kind": "secret", "text": "redis://:cache-example@cache:6379/0", "kept": ["@cache:6379/0"], "gone": ["cache-example"] },
+    { "name": "bare web token", "kind": "secret", "text": "session eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.c2ln ended", "kept": ["session ", " ended"], "gone": ["eyJhbGci", "eyJzdWIi", "c2ln"] },
+    { "name": "provider secret key", "kind": "secret", "text": "using sb_secret_example_value now", "kept": ["using ", " now"], "gone": ["example_value"] },
+    { "name": "provider publishable key", "kind": "secret", "text": "using sb_publishable_example_value now", "kept": ["using ", " now"], "gone": ["example_value"] },
+    { "name": "bearer header", "kind": "secret", "text": "Authorization: Bearer example-bearer-value", "kept": ["Authorization:"], "gone": ["example-bearer-value"] },
+    { "name": "basic header", "kind": "secret", "text": "Authorization: Basic ZXhhbXBsZTpvbmU=", "kept": ["Authorization:"], "gone": ["ZXhhbXBsZTpvbmU"] },
+    { "name": "basic header in JSON", "kind": "secret", "text": "{\"authorization\":\"Basic ZXhhbXBsZTpvbmU=\",\"status\":401}", "kept": ["\"status\":401"], "gone": ["ZXhhbXBsZTpvbmU"] },
+    { "name": "cookie header", "kind": "secret", "text": "Cookie: session=cookie-one; other=cookie-two", "kept": ["Cookie:"], "gone": ["cookie-one", "cookie-two"] },
+    { "name": "set-cookie header in JSON", "kind": "secret", "text": "{\"set-cookie\":[\"session=cookie-one; HttpOnly\"],\"status\":200}", "kept": ["\"status\":200"], "gone": ["cookie-one"] },
+    { "name": "secret query value", "kind": "secret", "text": "GET /callback?code=query-example&state=open HTTP/1.1", "kept": ["GET /callback?", "state=open HTTP/1.1"], "gone": ["query-example"] },
+    { "name": "key query value", "kind": "secret", "text": "/socket?apikey=query-example&vsn=1.0.0", "kept": ["/socket?", "vsn=1.0.0"], "gone": ["query-example"] },
+    { "name": "private member of a JSON web key", "kind": "secret", "text": "{\"kty\":\"EC\",\"crv\":\"P-256\",\"d\":\"jwk-example-one\"}", "kept": ["\"kty\":\"EC\"", "\"crv\":\"P-256\""], "gone": ["jwk-example-one"] },
+    { "name": "private member of an escaped JSON web key", "kind": "secret", "text": "{\\\"kty\\\":\\\"oct\\\",\\\"k\\\":\\\"jwk-example-two\\\"}", "kept": ["kty"], "gone": ["jwk-example-two"] },
+    { "name": "hyphenated secret name", "kind": "secret", "text": "{\"api-key\":\"name-example\",\"host\":\"smtp.example.test\"}", "kept": ["\"host\":\"smtp.example.test\""], "gone": ["name-example"] },
+    { "name": "dotted secret name", "kind": "secret", "text": "{\"smtp.password\":\"name-example\",\"port\":587}", "kept": ["\"port\":587"], "gone": ["name-example"] },
+    { "name": "hyphenated secret name without quotes", "kind": "secret", "text": "x-api-key: name-example", "kept": ["api-key:"], "gone": ["name-example"] },
+    { "name": "secret value with an escaped quote", "kind": "secret", "text": "{\"password\":\"left\\\"right\",\"port\":587}", "kept": ["\"port\":587"], "gone": ["left", "right"] },
+    { "name": "secret assignment", "kind": "secret", "text": "SMTP_PASS=assign-example", "kept": ["SMTP_PASS="], "gone": ["assign-example"] },
+    { "name": "key body line without its header", "kind": "secret", "text": "body AbCdEfGh1AbCdEfGh2AbCdEfGh3AbCdEfGh4AbCdEfGh5 end", "kept": ["body ", " end"], "gone": ["AbCdEfGh"] },
+    { "name": "BitLocker recovery password after an underscore", "kind": "secret", "text": "key_111111-222222-333333-444444-555555-666666-777777-888888_end", "kept": ["key_", "_end"], "gone": ["111111", "888888"] },
+    { "name": "email address", "kind": "personal", "text": "invited pat.example@mail.example.test today", "kept": ["invited ", " today"], "gone": ["pat.example"] },
+    { "name": "URL-encoded email address", "kind": "personal", "text": "/invite?to=pat.example%40mail.example.test&step=2", "kept": ["/invite?to=", "&step=2"], "gone": ["pat.example"] },
+    { "name": "Windows profile path", "kind": "personal", "text": "open C:\\Users\\PatExample\\Desktop\\x.log", "kept": ["Desktop\\x.log"], "gone": ["PatExample"] },
+    { "name": "Windows profile path with forward slashes", "kind": "personal", "text": "open C:/Users/PatExample/Desktop/x.log", "kept": ["Desktop/x.log"], "gone": ["PatExample"] },
+    { "name": "long Windows profile name", "kind": "personal", "text": "open C:\\Users\\PatPatPatPatPatPatPatPatPatPatPatPatPatPatPatPatPatPatPatPatPatPatPatPatPat\\x.log", "kept": ["x.log"], "gone": ["Pat"] },
+    { "name": "client address in an access log", "kind": "personal", "text": "{\"remote_ip\":\"192.0.2.44\",\"status\":200}", "kept": ["\"status\":200"], "gone": ["192.0.2.44"] },
+    { "name": "system unit", "kind": "plain", "text": "serial-getty@hvc0.service loaded failed failed", "kept": [], "gone": [] },
+    { "name": "image digest", "kind": "plain", "text": "image sha256:a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2", "kept": [], "gone": [] },
+    { "name": "run ID", "kind": "plain", "text": "run install-20261117T101500Z-ab12cd step prepare.04.time", "kept": [], "gone": [] },
+    { "name": "number groups", "kind": "plain", "text": "pid 123456 exited after 234567 ms", "kept": [], "gone": [] },
+    { "name": "Windows command", "kind": "plain", "text": "wsl.exe --import SlateOps D:\\SlateOps\\distro", "kept": [], "gone": [] }
+  ]
+}
