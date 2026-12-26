@@ -35,11 +35,18 @@ function liveWorkspace() {
     Object.assign(new EventTarget(), { visibilityState: "visible" }),
   );
   stub("window", new EventTarget());
-  stub("fetch", () =>
+  // Like a real fetch, an abort ends the stream. Without that the connection
+  // never finishes closing, and keeps its lock from the next test.
+  stub("fetch", (_url: string, { signal }: { signal: AbortSignal }) =>
     Promise.resolve(
       new Response(
         new ReadableStream<Uint8Array>({
-          start: (controller) => void streams.push(controller),
+          start: (controller) => {
+            streams.push(controller);
+            signal.addEventListener("abort", () =>
+              controller.error(signal.reason),
+            );
+          },
         }),
         { headers: { "Content-Type": "text/event-stream" } },
       ),
