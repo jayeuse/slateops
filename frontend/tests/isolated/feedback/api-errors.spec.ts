@@ -3,6 +3,7 @@ import { ApiContractError, ApiError } from "../../../src/lib/api";
 import {
   apiErrorMessage,
   isAdmissionRefusal,
+  isStaleRevision,
 } from "../../../src/lib/api-errors";
 const fallback = "This action could not finish. Try again.";
 for (const [status, code, text] of [
@@ -83,4 +84,45 @@ for (const { name, error, refused } of [
 ])
   test(`${name} ${refused ? "is" : "is not"} a refused sign-in`, () => {
     expect(isAdmissionRefusal(error)).toBe(refused);
+  });
+
+for (const { name, error, stale } of [
+  {
+    name: "a 409 with the code on the error",
+    error: new ApiError(409, "Private detail", undefined, "stale_revision"),
+    stale: true,
+  },
+  {
+    name: "a 409 with the code in the details",
+    error: new ApiError(409, "Private detail", { code: "stale_revision" }),
+    stale: true,
+  },
+  {
+    name: "a 409 with another code",
+    error: new ApiError(
+      409,
+      "Private detail",
+      { code: "version_limit" },
+      "version_limit",
+    ),
+    stale: false,
+  },
+  {
+    name: "a 409 with a text detail",
+    error: new ApiError(409, "Private detail", "stale_revision"),
+    stale: false,
+  },
+  {
+    name: "the code on another status",
+    error: new ApiError(403, "Private detail", undefined, "stale_revision"),
+    stale: false,
+  },
+  {
+    name: "an object that only looks like an API error",
+    error: { status: 409, code: "stale_revision" },
+    stale: false,
+  },
+])
+  test(`${name} ${stale ? "is" : "is not"} a stale revision`, () => {
+    expect(isStaleRevision(error)).toBe(stale);
   });

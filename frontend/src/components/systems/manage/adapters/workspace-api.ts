@@ -463,16 +463,7 @@ export function updateManageWorkspace(
   );
 }
 
-export function isStaleWorkspaceRevision(error: unknown): boolean {
-  if (!(error instanceof ApiError) || error.status !== 409) return false;
-  const details: unknown = error.details;
-  return (
-    typeof details === "object" &&
-    details !== null &&
-    "code" in details &&
-    details.code === "stale_revision"
-  );
-}
+export { isStaleRevision as isStaleWorkspaceRevision } from "@/lib/api-errors";
 
 export function isWorkspaceLogoCleanupPartial(error: unknown): boolean {
   if (!(error instanceof ApiError) || error.status !== 503) return false;

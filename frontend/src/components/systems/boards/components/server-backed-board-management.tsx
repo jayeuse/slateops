@@ -4,7 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
-import { apiErrorReference, isApiAccessLoss } from "@/lib/api-errors";
+import {
+  apiErrorReference,
+  isApiAccessLoss,
+  isStaleRevision,
+} from "@/lib/api-errors";
 import { lifecycleErrorMessage } from "@/lib/lifecycle";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { reportDone } from "@/lib/feedback";
@@ -744,11 +748,7 @@ function SettingsInstance(props: Props) {
     } catch (failure) {
       if (!stillCurrent(request)) return;
       if (handleDenied(failure)) return;
-      if (
-        failure instanceof ApiError &&
-        failure.status === 409 &&
-        failure.code === "stale_revision"
-      ) {
+      if (isStaleRevision(failure)) {
         setConflict(true);
         setLatestReady(false);
         setError(null);
@@ -854,11 +854,7 @@ function SettingsInstance(props: Props) {
       if (!stillCurrent(request)) return;
       setConfirmation(null);
       if (handleDenied(failure)) return;
-      if (
-        failure instanceof ApiError &&
-        failure.status === 409 &&
-        failure.code === "stale_revision"
-      ) {
+      if (isStaleRevision(failure)) {
         setConflict(true);
         setLatestReady(false);
       } else

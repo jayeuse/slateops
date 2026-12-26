@@ -35,6 +35,19 @@ export function isAdmissionRefusal(error: unknown): error is ApiError {
   return error instanceof ApiError && isAdmissionRefusalCode(error.code);
 }
 
+/** Someone else saved first: read the latest version before the next save. */
+export function isStaleRevision(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 409) return false;
+  const { code, details } = error;
+  return (
+    code === "stale_revision" ||
+    (typeof details === "object" &&
+      details !== null &&
+      "code" in details &&
+      details.code === "stale_revision")
+  );
+}
+
 /** The read may work again soon, so what is on screen can stay: no connection,
  * a server error, a timeout (408), or a rate limit (429). */
 export function isTransientApiError(error: unknown): boolean {
