@@ -130,6 +130,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- When a board calendar is busy for a moment, it keeps its events and says that the refresh failed, instead of asking you to check your access. (#256)
 - After Load more in OpenView, the keyboard stays where you moved it, and the list of records to link moves on to its first new record. (#255)
 - Board activity, the audit log and Library file lists now name only people who are still active members of the organization. (#252)
 - A board change that fails for an unknown reason always shows a plain message. (#245)
