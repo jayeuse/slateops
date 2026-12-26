@@ -27,10 +27,12 @@ import {
 import { useOpenViewAccessDenied } from "../adapters/openview-access";
 import { isAuthorizationDenied } from "../adapters/openview-queries";
 import {
+  failedLink,
   moduleReportListOptions,
   reportCopiesOptions,
   reportKeys,
   reportScheduleOptions,
+  type FailedLink,
   type ReportListFilter,
 } from "../adapters/report-queries";
 import {
@@ -105,7 +107,7 @@ export function MakeReportFromViewItem({
 
 type LinkedReport =
   | { id: string; status: "loading" }
-  | { id: string; status: "missing" }
+  | ({ id: string } & FailedLink)
   | { id: string; status: "ready"; report: OpenViewReport };
 
 function ReportListSkeleton() {
@@ -161,6 +163,7 @@ export function ModuleReports({
   // read once, so an old link opens it or says it is not available (DC8).
   const listed = reports.find((report) => report.id === reportId);
   const [linked, setLinked] = useState<LinkedReport | null>(null);
+  const [linkRetry, setLinkRetry] = useState(0);
   const listReady = list.isSuccess && !denied;
   useEffect(() => {
     if (!reportId || listed || !listReady) return;
@@ -170,13 +173,13 @@ export function ModuleReports({
       .then((report) => {
         if (current) setLinked({ id: reportId, status: "ready", report });
       })
-      .catch(() => {
-        if (current) setLinked({ id: reportId, status: "missing" });
+      .catch((reason: unknown) => {
+        if (current) setLinked({ id: reportId, ...failedLink(reason) });
       });
     return () => {
       current = false;
     };
-  }, [reportId, listed, listReady]);
+  }, [reportId, listed, listReady, linkRetry]);
   const link = !listed && linked?.id === reportId ? linked : null;
   const linkedReport = link?.status === "ready" ? link.report : null;
   // A report of another module opens on its own module page.
@@ -191,7 +194,9 @@ export function ModuleReports({
         true,
       );
   }, [linkedReport, moduleId, copyId, onRoute]);
-  const notAvailable = Boolean(reportId) && link?.status === "missing";
+  const notAvailable =
+    Boolean(reportId) &&
+    (link?.status === "missing" || link?.status === "failed");
   const selected: OpenViewReport | undefined =
     listed ??
     (linkedReport?.moduleId === moduleId ? linkedReport : undefined) ??
@@ -274,11 +279,18 @@ export function ModuleReports({
     listFilter === "exclude" &&
     !selected &&
     !linkLoading;
-  const notice = notAvailable ? (
+  const notice = !notAvailable ? null : link?.status === "failed" ? (
+    <ReadError
+      className="shrink-0"
+      message="The report could not be opened. Try again."
+      reference={link.reference}
+      onRetry={() => setLinkRetry((count) => count + 1)}
+    />
+  ) : (
     <Alert role="status" variant="warning" className="shrink-0">
       This report is not available.
     </Alert>
-  ) : null;
+  );
 
   if (empty)
     return (

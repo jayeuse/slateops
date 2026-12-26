@@ -131,6 +131,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- A report link that hits a server problem now says so and lets you try again, instead of saying that the report is gone. (#263)
 - A person who is invited to your organization and already works in another one can be added to a group before they accept. (#262)
 - Charts and reports can filter, measure and group by calculated fields, with the right conditions and choices. (#261)
 - Sheets can compute with calculated numbers of a linked record, and show and export its calculated choices by name. (#260)

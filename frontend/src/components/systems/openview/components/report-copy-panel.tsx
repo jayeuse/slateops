@@ -45,7 +45,12 @@ import {
   type OpenViewReport,
   type OpenViewReportRun,
 } from "../adapters/reports-api";
-import { reportCopiesOptions, reportKeys } from "../adapters/report-queries";
+import {
+  failedLink,
+  reportCopiesOptions,
+  reportKeys,
+  type FailedLink,
+} from "../adapters/report-queries";
 import type { OpenViewPage } from "../adapters/views-api";
 import { recordListDenial } from "../adapters/openview-queries";
 import { copyFromCsv, type ReportCopyTable } from "../domain/report-copy";
@@ -313,11 +318,12 @@ export function ReportCopyPanel({
   }, [menuList, olderOpen]);
   const [linked, setLinked] = useState<
     | { id: string; status: "loading" }
-    | { id: string; status: "missing" }
+    | ({ id: string } & FailedLink)
     | { id: string; status: "ready"; run: OpenViewReportRun }
     | null
   >(null);
   const [read, setRead] = useState<CopyRead | null>(null);
+  const [linkRetry, setLinkRetry] = useState(0);
   const [retry, setRetry] = useState(0);
   // A failed action keeps its request ID beside the message (D1.6).
   const [actionError, setActionError] = useState<ApiErrorText | null>(null);
@@ -425,13 +431,13 @@ export function ReportCopyPanel({
       .then((run) => {
         if (active) setLinked({ id: copyId, status: "ready", run });
       })
-      .catch(() => {
-        if (active) setLinked({ id: copyId, status: "missing" });
+      .catch((reason: unknown) => {
+        if (active) setLinked({ id: copyId, ...failedLink(reason) });
       });
     return () => {
       active = false;
     };
-  }, [copyId, listedMatch, copies, report.id]);
+  }, [copyId, listedMatch, copies, report.id, linkRetry]);
   const link = linked && copyId && linked.id === copyId ? linked : null;
   const linkedRun = link?.status === "ready" ? link.run : null;
   const copyMissing = !listedMatch && link?.status === "missing";
@@ -557,6 +563,16 @@ export function ReportCopyPanel({
               : copiesReference
           }
           onRetry={onRetryCopies}
+        />
+      </div>
+    );
+  if (!listedMatch && link?.status === "failed")
+    return (
+      <div className="border-t p-4">
+        <ReadError
+          message="The copy could not be opened. Try again."
+          reference={link.reference}
+          onRetry={() => setLinkRetry((count) => count + 1)}
         />
       </div>
     );
