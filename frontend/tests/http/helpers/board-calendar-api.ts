@@ -2,6 +2,14 @@ import type { Page, Route } from "@playwright/test";
 import { isEventStream, isSystemStatusRead, signedInAs } from "./test";
 import { wireBoard } from "../../helpers/wire";
 import { wirePagination } from "../../helpers/pagination";
+import {
+  answerBoardLists,
+  answerCard,
+  calendarStamp as stamp,
+  overlapsWindow,
+  wireBoardEvent,
+  wireDueCard,
+} from "./board-calendar-shared";
 
 /**
  * A board calendar backend for the Calendar tab journeys (P3a): one project
@@ -26,7 +34,6 @@ export const objectiveCardId = "00000000-0000-4000-8000-000000000c01";
 export const lockedCardId = "00000000-0000-4000-8000-000000000c02";
 export const ganttOnlyCardId = "00000000-0000-4000-8000-000000000c03";
 
-const stamp = "2026-10-01T00:00:00Z";
 export const calendarName = "Calendar board announcements";
 
 type EventShape = {
@@ -42,33 +49,7 @@ type EventShape = {
 };
 
 export function wireEvent(shape: EventShape) {
-  return {
-    id: shape.id,
-    board_id: calendarBoardId,
-    author_id: shape.author,
-    title: shape.title,
-    details: "",
-    location: shape.location ?? "",
-    links: [],
-    all_day: shape.allDay,
-    start_date: shape.allDay ? shape.start : null,
-    end_date: shape.allDay ? shape.end : null,
-    start_at: shape.allDay ? null : shape.start,
-    end_at: shape.allDay ? null : shape.end,
-    timezone_name: "UTC",
-    recurrence: shape.recurrence ?? "none",
-    repeat_until: shape.repeatUntil ?? null,
-    in_calendar: true,
-    in_kanban: false,
-    in_gantt: false,
-    card_id: null,
-    reminders: [],
-    archived: false,
-    revision: 1,
-    board_revision: 1,
-    created_at: stamp,
-    updated_at: stamp,
-  };
+  return wireBoardEvent({ ...shape, boardId: calendarBoardId });
 }
 
 export function wireOccurrence(
@@ -184,37 +165,18 @@ export function dueCard(
   patch: Record<string, unknown> = {},
 ) {
   return {
-    id,
-    board_id: calendarBoardId,
-    stage_id: stageId as string | null,
-    kind: "objective" as "objective" | "record",
-    title: "Update the price list" as string | null,
-    rank: 1 as number | null,
-    in_kanban: true,
-    in_gantt: true,
-    in_calendar: false,
-    assignee_id: null as string | null,
-    start_on: null as string | null,
-    due_on: dueOn,
-    label_ids: [] as string[],
-    checklist: { done: 0, total: 0 },
-    archived_at: null as string | null,
-    revision: 1,
-    created_at: stamp,
-    updated_at: stamp,
-    record: null as unknown,
-    event: null as unknown,
+    ...wireDueCard({
+      id,
+      boardId: calendarBoardId,
+      stageId,
+      title: "Update the price list",
+      dueOn,
+    }),
     ...patch,
   };
 }
 
 export type CalendarWireCard = ReturnType<typeof dueCard>;
-
-function overlapsWindow(card: CalendarWireCard, start: string, end: string) {
-  const from = card.start_on ?? card.due_on;
-  const to = card.due_on ?? card.start_on;
-  return from !== null && to !== null && from <= end && to >= start;
-}
 
 export type CalendarApiOptions = {
   level?: "read" | "write" | "manage";
@@ -461,10 +423,6 @@ export async function installCalendarApi(
             json: { detail: "Board event not found" },
           });
     }
-    if (path.endsWith("/attachments") || path.endsWith("/record-links"))
-      return route.fulfill({
-        json: { items: [], limit: 20, offset: 0, has_more: false },
-      });
     if (path === `${prefix}/calendar-sources`) {
       if (request.method() === "POST") {
         const body = request.postDataJSON() as Record<string, unknown>;
@@ -540,125 +498,22 @@ export async function installCalendarApi(
         },
       });
     }
-    const cardMatch = /^\/cards\/([0-9a-f-]{36})(\/archive|\/restore)?$/.exec(
-      path.replace(prefix, ""),
+    return (
+      answerCard(route, {
+        prefix,
+        level,
+        cards: state.cards,
+        writes: state.cardWrites,
+      }) ??
+      answerBoardLists(route, {
+        prefix,
+        id: calendarBoardId,
+        stageId,
+        cardCount: 2,
+        onStageRead: () => (state.stageReads += 1),
+      }) ??
+      route.fulfill({ status: 404, json: { detail: "Not in this test" } })
     );
-    if (cardMatch) {
-      const card = state.cards.find((entry) => entry.id === cardMatch[1]);
-      if (!card)
-        return route.fulfill({
-          status: 404,
-          json: { detail: "Card not found" },
-        });
-      const detail = () => ({
-        ...card,
-        description: null,
-        checklist_items: [],
-      });
-      if (request.method() === "GET") return route.fulfill({ json: detail() });
-      const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
-      state.cardWrites.push({ method: request.method(), path, body });
-      if (level === "read")
-        return route.fulfill({ status: 403, json: { detail: "Forbidden" } });
-      if (body.revision !== card.revision)
-        return route.fulfill({
-          status: 409,
-          json: {
-            detail: {
-              code: "stale_card_revision",
-              message: "Changed by someone else; reload before saving",
-              current_revision: card.revision,
-            },
-          },
-        });
-      if (cardMatch[2] === "/archive") card.archived_at = stamp;
-      else if (cardMatch[2] === "/restore") card.archived_at = null;
-      else {
-        const nextStart =
-          "start_on" in body ? (body.start_on as string | null) : card.start_on;
-        const nextDue =
-          "due_on" in body ? (body.due_on as string | null) : card.due_on;
-        const nextCalendar =
-          body.in_calendar === undefined
-            ? card.in_calendar
-            : Boolean(body.in_calendar);
-        const nextKanban =
-          body.in_kanban === undefined
-            ? card.in_kanban
-            : Boolean(body.in_kanban);
-        const nextGantt =
-          body.in_gantt === undefined ? card.in_gantt : Boolean(body.in_gantt);
-        if (!nextKanban && !nextGantt && !nextCalendar)
-          return route.fulfill({
-            status: 409,
-            json: { detail: { code: "last_tab", message: "Last tab" } },
-          });
-        if (nextCalendar && nextStart === null && nextDue === null)
-          return route.fulfill({
-            status: 409,
-            json: {
-              detail: {
-                code: "calendar_date_required",
-                message: card.in_calendar
-                  ? "Remove this item from Calendar before clearing its dates."
-                  : "Add a start or due date before syncing to Calendar.",
-              },
-            },
-          });
-        card.start_on = nextStart;
-        card.due_on = nextDue;
-        card.in_kanban = nextKanban;
-        card.in_gantt = nextGantt;
-        card.in_calendar = nextCalendar;
-        if (!nextKanban) {
-          card.stage_id = null;
-          card.rank = null;
-        }
-        if (body.title !== undefined) card.title = String(body.title);
-      }
-      card.revision += 1;
-      return route.fulfill({ json: detail() });
-    }
-    if (path === `${prefix}/labels`)
-      return route.fulfill({
-        json: {
-          items: [],
-          pagination: wirePagination({ limit: 100, count: 0, total: 0 }),
-        },
-      });
-    if (path === `${prefix}/people`)
-      return route.fulfill({
-        json: {
-          items: [],
-          pagination: wirePagination({ limit: 25, count: 0, total: 0 }),
-        },
-      });
-    if (path === `${prefix}/stages`) {
-      state.stageReads += 1;
-      return route.fulfill({
-        json: {
-          items: [
-            {
-              id: stageId,
-              board_id: calendarBoardId,
-              name: "Doing",
-              color: null,
-              wip_limit: null,
-              card_sort: "manual",
-              position: 0,
-              revision: 1,
-              archived_at: null,
-              card_count: 2,
-            },
-          ],
-          pagination: wirePagination({ limit: 100, count: 1, total: 1 }),
-        },
-      });
-    }
-    return route.fulfill({
-      status: 404,
-      json: { detail: "Not in this test" },
-    });
   });
   return state;
 }
