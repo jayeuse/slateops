@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
+import { refreshQueriesAfterEvent } from "@/lib/query-refresh";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import {
   afterManageBackupPolicyChange,
@@ -274,15 +275,8 @@ export function useManageMaintenance({
 
   useEffect(() => {
     if (!recoveryActive && !versionActive) return;
-    const refresh = (queryKey: QueryKey) => {
-      const cold = client
-        .getQueryCache()
-        .findAll({ queryKey, fetchStatus: "fetching" })
-        .filter((query) => query.state.data === undefined);
-      void Promise.all(
-        cold.map((query) => query.cancel({ revert: true })),
-      ).then(() => client.invalidateQueries({ queryKey }));
-    };
+    const refresh = (queryKey: QueryKey) =>
+      void refreshQueriesAfterEvent(client, queryKey);
     const unsubscribe = subscribeWorkspaceInvalidations(
       (event) => {
         if (event.type === "resync") {

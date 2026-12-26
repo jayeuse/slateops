@@ -1,11 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import {
-  useQueryClient,
-  type Query,
-  type QueryKey,
-} from "@tanstack/react-query";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { refreshQueriesAfterEvent } from "@/lib/query-refresh";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import {
   openViewKeys,
@@ -24,37 +21,22 @@ export function OpenViewQuerySync({ active }: { active: boolean }) {
   const client = useQueryClient();
   useEffect(() => {
     if (!active) return;
-    // Reads again every cached read under `queryKey` that `matches`. A read
-    // in flight with data is restarted by invalidation, but one with no data
-    // is not (TanStack reuses its request), and it may have read before the
-    // change: cancel it first so the refetch starts after the event.
-    const refresh = (
-      queryKey: QueryKey,
-      matches: (query: Query) => boolean,
-    ) => {
-      const cold = client
-        .getQueryCache()
-        .findAll({ queryKey, fetchStatus: "fetching" })
-        .filter((query) => matches(query) && query.state.data === undefined);
-      void Promise.all(
-        cold.map((query) => query.cancel({ revert: true })),
-      ).then(() => client.invalidateQueries({ queryKey, predicate: matches }));
-    };
-    const everyRead = () => true;
+    const refresh = (queryKey: QueryKey) =>
+      void refreshQueriesAfterEvent(client, queryKey);
     const unsubscribe = subscribeWorkspaceInvalidations(
       (event) => {
         if (event.type === "resync") {
-          refresh(openViewKeys.all, everyRead);
+          refresh(openViewKeys.all);
           return;
         }
         for (const queryKey of openViewKeysForEntity(event.entity))
-          refresh(queryKey, everyRead);
+          refresh(queryKey);
       },
       // Every read that exists now started before the stream connected (a
       // hover prefetch, an earlier visit, or a read that overlapped the
       // handshake), so it may have missed a change: read it again. Reads
       // that start after this moment are covered by the stream.
-      () => refresh(openViewKeys.all, everyRead),
+      () => refresh(openViewKeys.all),
     );
     return () => {
       unsubscribe();

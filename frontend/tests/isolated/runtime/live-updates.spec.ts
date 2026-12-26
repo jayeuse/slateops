@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 
-import { subscribeWorkspaceUpdates } from "@/components/systems/shared/adapters/invalidation-events";
+import {
+  subscribeQueryRefresh,
+  subscribeWorkspaceUpdates,
+} from "@/components/systems/shared/adapters/invalidation-events";
 import {
   bindWorkspaceConnections,
   pauseWorkspaceConnections,
@@ -111,4 +115,42 @@ test("a list update owns a change unless the list says otherwise, and a resync i
   expect(listUpdate({ type: "resync" }, () => false)).toEqual({
     ownable: false,
   });
+});
+
+test("shared settings are read again on the opening connection and on their own changes only, and are stale after the last screen closes", async () => {
+  const workspace = liveWorkspace();
+  const client = new QueryClient();
+  const queryKey = ["workspace", "calendar"];
+  let reads = 0;
+  const screen = new QueryObserver(client, {
+    queryKey,
+    queryFn: () => ++reads,
+    staleTime: Infinity,
+  });
+  const closeScreen = screen.subscribe(() => undefined);
+  try {
+    await expect.poll(() => screen.getCurrentResult().data).toBe(1);
+    const stop = subscribeQueryRefresh(
+      client,
+      [queryKey],
+      ["workspace_profiles"],
+    );
+    await expect.poll(() => workspace.streams.length).toBe(1);
+    workspace.send(0, "resync");
+    await expect.poll(() => reads).toBe(2);
+
+    // The stream keeps the order, so one more read proves that "files" sent none.
+    workspace.send(0, "invalidate", { entity: "files" });
+    workspace.send(0, "invalidate", { entity: "workspace_profiles" });
+    await expect.poll(() => screen.getCurrentResult().data).toBe(3);
+    expect(client.getQueryState(queryKey)?.isInvalidated).toBe(false);
+
+    stop();
+    expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
+    expect(reads).toBe(3);
+  } finally {
+    closeScreen();
+    client.clear();
+    workspace.close();
+  }
 });

@@ -8,6 +8,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { refreshQueriesAfterEvent } from "@/lib/query-refresh";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
 import {
   dashboardDetailOptions,
@@ -50,20 +51,8 @@ export function useDepartmentDashboards(
     let metadata = false;
     let everyModule = false;
     const modules = new Set<string>();
-    const refresh = (
-      key: QueryKey,
-      matches: (query: Query) => boolean = () => true,
-    ) => {
-      const cold = client
-        .getQueryCache()
-        .findAll({ queryKey: key, fetchStatus: "fetching" })
-        .filter((query) => matches(query) && query.state.data === undefined);
-      void Promise.all(
-        cold.map((query) => query.cancel({ revert: true })),
-      ).then(() =>
-        client.invalidateQueries({ queryKey: key, predicate: matches }),
-      );
-    };
+    const refresh = (key: QueryKey, predicate?: (query: Query) => boolean) =>
+      void refreshQueriesAfterEvent(client, key, { predicate });
     // A records widget's own list answers the same event.
     const refreshAll = () =>
       refresh(

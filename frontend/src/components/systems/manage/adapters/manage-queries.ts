@@ -19,7 +19,7 @@ import {
   getWorkspaceLogo,
   type WorkspaceLogoListInput,
 } from "./workspace-logo-api";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import { subscribeQueryRefresh } from "../../shared/adapters/invalidation-events";
 import { ApiContractError, ApiError } from "@/lib/api";
 import {
   listManageJobs,
@@ -251,33 +251,11 @@ export const workspaceLogoOptions = (id: string) =>
 
 /** Brand reads share the existing stream; an open settings draft is untouched. */
 export function subscribeWorkspaceBrand(client: QueryClient) {
-  const keys = [manageKeys.brand(), manageKeys.logos(), manageKeys.logoFiles()];
-  const refresh = () => {
-    const cold = keys
-      .flatMap((queryKey) =>
-        client.getQueryCache().findAll({ queryKey, fetchStatus: "fetching" }),
-      )
-      .filter((query) => query.state.data === undefined);
-    void Promise.all(cold.map((query) => query.cancel({ revert: true }))).then(
-      () =>
-        Promise.all(
-          keys.map((queryKey) => client.invalidateQueries({ queryKey })),
-        ),
-    );
-  };
-  const stop = subscribeWorkspaceInvalidations((event) => {
-    if (
-      event.type === "resync" ||
-      event.entity === "workspace_profiles" ||
-      event.entity === "files"
-    )
-      refresh();
-  }, refresh);
-  return () => {
-    stop();
-    for (const queryKey of keys)
-      void client.invalidateQueries({ queryKey, refetchType: "none" });
-  };
+  return subscribeQueryRefresh(
+    client,
+    [manageKeys.brand(), manageKeys.logos(), manageKeys.logoFiles()],
+    ["workspace_profiles", "files"],
+  );
 }
 
 export function afterManageWorkspaceChange(
