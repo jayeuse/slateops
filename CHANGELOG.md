@@ -40,6 +40,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 ### Changed
 
 - Internal: the browser tests build the organization reply in one place, complete as the real server sends it. (#249)
+- Internal: the browser tests sign people in with the same complete reply as the real server, including the organization. (#250)
 - Internal: a calculated-field test uses the shared fake server, with the data format of the real one. (#248)
 - Internal: the calendar tests share one fake server, with the same card rules on the board calendar and My calendar. (#247)
 - Internal: backend tests name the person behind each request in one shared place. (#246)

@@ -32,8 +32,8 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 2 | R1 Test sign-in helper | Merged: #246 |
 | 3 | R2a Fake calendar server | Merged: #247 |
 | 4 | R2b Calculated-field survival test | Merged: #248 |
-| 5 | R2c Workspace replies | PR open: #249 |
-| 6 | R2d Sign-in replies | Not started |
+| 5 | R2c Workspace replies | Merged: #249 |
+| 6 | R2d Sign-in replies | PR open: #250 |
 | 7 | R2e Shared test base | Not started |
 | 8 | R4 Live updates of lists | Not started |
 | 9 | R5 Refresh helper | Not started; after R4 |
