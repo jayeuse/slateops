@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/api";
+import { isEditionRefusal } from "@/lib/api-errors";
 
 import type {
   AccessDepartment,
@@ -513,6 +514,7 @@ export function resolveAccess(
  * reason ("Group has members"), which is written for people.
  */
 export function groupErrorMessage(error: unknown, fallback: string): string {
+  if (isEditionRefusal(error)) return (error as ApiError).message;
   if (error instanceof ApiError) {
     if (error.status === 403)
       return "You can no longer change this group. Reload the page to check your access.";
