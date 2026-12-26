@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Action } from "../../shared/components/ui";
 import {
   CommsComposerFrame,
@@ -236,13 +236,12 @@ export function CommsLayout({
         aria-label="OpenComms"
         className="slim-ui flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
       >
-        <Alert role="alert" variant="destructive">
-          {resource.error}
-        </Alert>
-        <Action type="button" variant="outline" onClick={resource.reload}>
-          Try again
-        </Action>
-        <ErrorReference id={resource.reference} />
+        <ReadError
+          className="text-left"
+          message={resource.error}
+          reference={resource.reference}
+          onRetry={resource.reload}
+        />
       </section>
     );
   return (
@@ -303,13 +302,11 @@ export function CommsLayout({
           {resource.hydrated && !resource.data && (
             <div className="bg-background absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-6">
               {resource.status === "error" ? (
-                <>
-                  <Alert role="alert" variant="destructive">
-                    {resource.error}
-                  </Alert>
-                  <Action onClick={resource.reload}>Try again</Action>
-                  <ErrorReference id={resource.reference} />
-                </>
+                <ReadError
+                  message={resource.error}
+                  reference={resource.reference}
+                  onRetry={resource.reload}
+                />
               ) : (
                 <p role="status">Verifying conversation access…</p>
               )}

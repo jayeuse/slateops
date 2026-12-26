@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
+import { apiErrorReference } from "@/lib/api-errors";
 import {
   addChecklistItem,
   deleteChecklistItem,
@@ -45,7 +46,7 @@ export type CardField = keyof typeof CARD_FIELD_WORDS;
 export type CardSheetState =
   | { kind: "loading" }
   | { kind: "unavailable" }
-  | { kind: "error"; retry: () => void }
+  | { kind: "error"; retry: () => void; reference: string | undefined }
   | { kind: "ready"; sheet: CardSheet };
 
 function refused(error: unknown): boolean {
@@ -93,7 +94,11 @@ export function useCardSheet({
         : sheet || (read.isError && refused(read.error))
           ? { kind: "unavailable" }
           : read.isError
-            ? { kind: "error", retry: () => void read.refetch() }
+            ? {
+                kind: "error",
+                retry: () => void read.refetch(),
+                reference: apiErrorReference(read.error),
+              }
             : { kind: "loading" };
 
   const [notice, setNotice] = useState("");
