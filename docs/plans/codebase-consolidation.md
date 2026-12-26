@@ -52,8 +52,8 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 22 | X9 Quiet hours | Dropped: a test shows that a restore already refuses a half-set quiet period (422) and that history shows it as it was; `minuteIn` cannot return `NaN` in a browser |
 | 23 | X10 Sandbox and live field checks | Merged: #266 |
 | 24 | X11 Notifications of expired posts | Merged: #267 |
-| 25 | X12 Comms thread title | PR open: #268 |
-| 26 | R17a Boards error texts (X13 needs it) | Not started |
+| 25 | X12 Comms thread title | Merged: #268 |
+| 26 | R17a Boards error texts (X13 needs it) | PR open: #269 |
 | 27 | X13 Failed reads | Not started |
 | 28 | X14 Dialogs | Not started |
 | 29 | X15 Sandbox dates and limits | Not started |

@@ -3,7 +3,6 @@ import {
   ApiError,
   apiFetch,
   type ApiRequestInit,
-  keepRequestId,
   apiContractError,
 } from "@/lib/api";
 import { isApiAccessLoss } from "@/lib/api-errors";
@@ -32,6 +31,14 @@ import {
   createInput,
   patchInput,
 } from "./board-events-schemas";
+import {
+  BOARD_CHANGED_WORDS,
+  EVENT_CARD_ERRORS,
+  RECURRING_EVENT_CODE,
+  recurringEventRefusal,
+  safeBoardError,
+  type BoardError,
+} from "./board-errors";
 import type {
   BoardEvent,
   BoardEventMutation,
@@ -55,139 +62,32 @@ export type {
   BoardEventReminderTiming,
 };
 
-const safeCodes = new Map<string, { status: number; message: string }>([
-  [
-    "stale_board_revision",
-    { status: 409, message: "Board changed; reload before saving" },
-  ],
-  [
-    "stale_event_revision",
-    { status: 409, message: "Event changed; reload before saving" },
-  ],
-  [
-    "board_archived",
-    { status: 409, message: "Restore the board before changing events" },
-  ],
-  [
-    "event_archived",
-    { status: 409, message: "Restore the event before editing it" },
-  ],
-  ["event_not_archived", { status: 409, message: "Archive the event first" }],
-  [
-    "event_limit_reached",
-    { status: 409, message: "The board has too many active events" },
-  ],
-  [
-    "event_candidate_limit",
-    { status: 409, message: "Too many visible event series" },
-  ],
-  [
-    "event_occurrence_limit",
-    { status: 409, message: "Narrow the event window" },
-  ],
-  ["event_conflict", { status: 409, message: "Unable to save the event" }],
-  ["event_invalid", { status: 409, message: "The saved event is not valid" }],
-  [
-    "event_edit_forbidden",
-    {
-      status: 403,
-      message:
-        "Only the event author or a board manager can edit event details and dates.",
-    },
-  ],
-  [
-    "last_tab",
-    {
-      status: 409,
-      message: "This item stays in at least one tab. Archive it instead.",
-    },
-  ],
-  [
-    "no_active_stage",
-    {
-      status: 409,
-      message: "No stages on Kanban yet. Add a stage on Kanban first.",
-    },
-  ],
-  [
-    "stage_unavailable",
-    { status: 409, message: "That stage was archived. Reload the board." },
-  ],
-  [
-    "stage_without_kanban",
-    { status: 422, message: "Only a card in Kanban takes a stage." },
-  ],
-  [
-    "card_not_synced",
-    { status: 409, message: "This event is not in Kanban or Gantt." },
-  ],
-  [
-    "event_unavailable",
-    { status: 409, message: "This event is no longer available." },
-  ],
-]);
+const EVENT_ERRORS: readonly BoardError[] = [
+  ["stale_board_revision", 409, BOARD_CHANGED_WORDS],
+  ["stale_event_revision", 409, "Event changed; reload before saving"],
+  ["board_archived", 409, "Restore the board before changing events"],
+  ["event_archived", 409, "Restore the event before editing it"],
+  ["event_not_archived", 409, "Archive the event first"],
+  ["event_limit_reached", 409, "The board has too many active events"],
+  ["event_candidate_limit", 409, "Too many visible event series"],
+  ["event_occurrence_limit", 409, "Narrow the event window"],
+  ["event_conflict", 409, "Unable to save the event"],
+  ["event_invalid", 409, "The saved event is not valid"],
+  ["event_invalid", 422, "Event fields are invalid"],
+  ...EVENT_CARD_ERRORS,
+];
 
-/** The two plain refusals for a repeating event that someone syncs. */
-const RECURRING_EVENT_REFUSALS = new Set([
-  "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
-  "Remove this event from Kanban and Gantt before making it repeat.",
-]);
-
-function throwSafeEventError(
-  status: number,
-  detail: unknown,
-  source: unknown,
-): never {
-  if (
-    status === 404 &&
-    (detail === "Board not found" || detail === "Board event not found")
-  )
-    throw keepRequestId(new ApiError(status, detail), source);
-  const parsed = z
-    .object({ code: z.string(), message: z.string().optional() })
-    .passthrough()
-    .safeParse(detail);
-  if (parsed.success) {
-    if (
-      status === 409 &&
-      parsed.data.code === "recurring_event_sync_unsupported" &&
-      parsed.data.message !== undefined &&
-      RECURRING_EVENT_REFUSALS.has(parsed.data.message)
-    )
-      throw keepRequestId(
-        new ApiError(
-          status,
-          parsed.data.message,
-          { code: parsed.data.code, message: parsed.data.message },
-          parsed.data.code,
-        ),
-        source,
-      );
-    const safe = safeCodes.get(parsed.data.code);
-    if (safe?.status === status)
-      throw keepRequestId(
-        new ApiError(
-          status,
-          safe.message,
-          { code: parsed.data.code, message: safe.message },
-          parsed.data.code,
-        ),
-        source,
-      );
-    if (status === 422 && parsed.data.code === "event_invalid")
-      throw keepRequestId(
-        new ApiError(
-          status,
-          "Event fields are invalid",
-          { code: "event_invalid", message: "Event fields are invalid" },
-          "event_invalid",
-        ),
-        source,
-      );
-  }
-  throw keepRequestId(
-    new ApiError(status, "Request could not be completed"),
-    source,
+function safeEventError(error: ApiError): ApiError {
+  const refusal = recurringEventRefusal(error.details);
+  return safeBoardError(
+    error,
+    refusal
+      ? [[RECURRING_EVENT_CODE, 409, refusal], ...EVENT_ERRORS]
+      : EVENT_ERRORS,
+    [
+      [404, "Board not found"],
+      [404, "Board event not found"],
+    ],
   );
 }
 
@@ -199,8 +99,7 @@ async function eventJson<Schema extends z.ZodType>(
   try {
     return await apiFetch(path, schema, { cache: "no-store", ...init });
   } catch (error) {
-    if (error instanceof ApiError)
-      return throwSafeEventError(error.status, error.details, error);
+    if (error instanceof ApiError) throw safeEventError(error);
     throw error;
   }
 }

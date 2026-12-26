@@ -3,9 +3,13 @@ import {
   ApiError,
   apiFetch,
   type ApiRequestInit,
-  keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import {
+  BOARD_CHANGED_WORDS,
+  safeBoardError,
+  type BoardError,
+} from "./board-errors";
 
 import {
   uuid,
@@ -60,89 +64,26 @@ export type {
   BoardPostPublishInput,
 };
 
-const safeCodes: Record<string, { status: number; message: string }> = {
-  stale_board_revision: {
-    status: 409,
-    message: "Board changed; reload before saving",
-  },
-  stale_post_revision: {
-    status: 409,
-    message: "Post changed; reload before saving",
-  },
-  board_archived: {
-    status: 409,
-    message: "Restore the board before editing it",
-  },
-  post_archived: {
-    status: 409,
-    message: "Restore the post before editing it",
-  },
-  post_not_archived: {
-    status: 409,
-    message: "Archive the post first",
-  },
-  post_not_published: {
-    status: 409,
-    message: "There is no published post",
-  },
-  post_unavailable: {
-    status: 409,
-    message: "Restore before publishing",
-  },
-  post_limit_reached: {
-    status: 409,
-    message: "The board has too many posts",
-  },
-  post_conflict: {
-    status: 409,
-    message: "Unable to save post",
-  },
-  publication_key_conflict: {
-    status: 409,
-    message: "Publication key was already used",
-  },
-  publication_invalid: {
-    status: 409,
-    message: "Published post is unavailable",
-  },
-  post_invalid: {
-    status: 422,
-    message: "Post fields are invalid",
-  },
-  post_schedule_invalid: {
-    status: 422,
-    message: "Choose a future publication before expiration",
-  },
-  post_expired: {
-    status: 422,
-    message: "Expiration must follow publication",
-  },
-};
-
-function throwSafePostError(
-  status: number,
-  detail: unknown,
-  source: unknown,
-): never {
-  const parsed = z.object({ code: z.string() }).passthrough().safeParse(detail);
-  if (parsed.success) {
-    const safe = safeCodes[parsed.data.code];
-    if (safe?.status === status)
-      throw keepRequestId(
-        new ApiError(
-          status,
-          safe.message,
-          { code: parsed.data.code, message: safe.message },
-          parsed.data.code,
-        ),
-        source,
-      );
-  }
-  throw keepRequestId(
-    new ApiError(status, "Request could not be completed"),
-    source,
-  );
-}
+const POST_ERRORS: readonly BoardError[] = [
+  ["stale_board_revision", 409, BOARD_CHANGED_WORDS],
+  ["stale_post_revision", 409, "Post changed; reload before saving"],
+  ["board_archived", 409, "Restore the board before editing it"],
+  ["post_archived", 409, "Restore the post before editing it"],
+  ["post_not_archived", 409, "Archive the post first"],
+  ["post_not_published", 409, "There is no published post"],
+  ["post_unavailable", 409, "Restore before publishing"],
+  ["post_limit_reached", 409, "The board has too many posts"],
+  ["post_conflict", 409, "Unable to save post"],
+  ["publication_key_conflict", 409, "Publication key was already used"],
+  ["publication_invalid", 409, "Published post is unavailable"],
+  ["post_invalid", 422, "Post fields are invalid"],
+  [
+    "post_schedule_invalid",
+    422,
+    "Choose a future publication before expiration",
+  ],
+  ["post_expired", 422, "Expiration must follow publication"],
+];
 
 async function postJson<Schema extends z.ZodType>(
   path: string,
@@ -152,8 +93,7 @@ async function postJson<Schema extends z.ZodType>(
   try {
     return await apiFetch(path, schema, { cache: "no-store", ...init });
   } catch (error) {
-    if (error instanceof ApiError)
-      return throwSafePostError(error.status, error.details, error);
+    if (error instanceof ApiError) throw safeBoardError(error, POST_ERRORS);
     throw error;
   }
 }

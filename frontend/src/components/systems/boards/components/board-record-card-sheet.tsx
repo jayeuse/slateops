@@ -48,6 +48,7 @@ import {
 } from "./board-card-fields";
 import type { KanbanPerson } from "./board-kanban-card";
 import { invalidateCardCalendarReads } from "../hooks/use-my-calendar-data";
+import { CARD_SYNC_NO_STAGES_REASON } from "../domain/card-menu";
 
 type LiveRecord = Extract<KanbanRecord, { locked: false }>;
 
@@ -194,7 +195,7 @@ export function RecordCardSheetBody({
           </div>
           {missing.includes("kanban") && stages.length === 0 ? (
             <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-              <p>No stages on Kanban yet. Add a stage on Kanban first.</p>
+              <p>{CARD_SYNC_NO_STAGES_REASON}</p>
               <GuardedWorkspaceLink
                 href={kanbanHref}
                 className="text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"
