@@ -2332,6 +2332,8 @@ test("single-tab Archive from the event menu offers Undo calling restore and han
     },
   });
   await expect(chip).toBeVisible();
+  // The first notice fades out; until then there are two Undo buttons.
+  await expect(archiveUndoButton(page)).toHaveCount(0);
 
   // A 409 on Undo shows an honest error and never claims restore succeeded.
   api.setRestoreStatus(409);
