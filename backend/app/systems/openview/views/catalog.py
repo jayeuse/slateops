@@ -17,12 +17,14 @@ from app.common.listing import (
     execute_standard_list,
 )
 from app.core.database import get_db
-from app.systems.access.policy.checks import module_filter
+from app.systems.access.policy.checks import module_filter, module_level
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
 from app.systems.openview.views.schemas import ViewDataSourceResponse, ViewFieldResponse
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
+from app.systems.sandbox.records.display import select_options_for, select_source
 
 router = APIRouter()
 Reader = Annotated[User, Depends(get_current_user)]
@@ -84,6 +86,20 @@ def list_data_sources(
     return StandardListResponse(items=items, pagination=result.pagination)
 
 
+def _field_response(db: Session, user: User, field: Field) -> ViewFieldResponse:
+    """A calculated select also gives the choices of its source, so a filter can offer
+    them. A user who cannot read the source module does not get them."""
+
+    response = ViewFieldResponse.model_validate(field)
+    if field.type != FieldType.CALCULATED or effective_type(field) != FieldType.SELECT:
+        return response
+    source = select_source(db, field)
+    if source is field or module_level(db, user, source.module_id) is None:
+        return response
+    options = select_options_for(db, field)
+    return response.model_copy(update={"config": {**response.config, "options": options}})
+
+
 @router.get(
     "/data-sources/{module_id}/fields",
     response_model=StandardListResponse[ViewFieldResponse],
@@ -113,5 +129,5 @@ def list_data_source_fields(
         params,
         FIELD_SPEC,
     )
-    items = [ViewFieldResponse.model_validate(item) for item in result.items]
+    items = [_field_response(db, user, item) for item in result.items]
     return StandardListResponse(items=items, pagination=result.pagination)
