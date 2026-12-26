@@ -18,28 +18,19 @@ import {
   commsDraftTextKey,
   ownedCommsDraftTextId,
 } from "../../src/components/systems/comms/state/draft-text";
+import { wireWorkspace } from "../helpers/wire";
 
 const accountUser = "00000000-0000-4000-8000-000000000001";
 const currentUserAgent =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
-const workspaceSettings = {
-  id: "44444444-4444-4444-8444-444444444444",
+const workspaceSettings = wireWorkspace({
   display_name: "Slate Operations test workspace",
-  legal_name: null,
-  description: null,
-  contact_email: null,
-  contact_phone: null,
-  postal_address: null,
   locale: "en-GB",
   timezone: "Europe/London",
-  logo_file_id: null,
   mark: "RS",
   currency: "PHP",
-  week_start: "monday",
-  business_hours: "09:00–18:00",
-  theme: "slate",
-  revision: 1,
-};
+  today: "2026-10-01",
+});
 const cleanupKeys = [
   accessDraftStorageKey(accountUser, "identity"),
   workspaceSessionSnapshotStorageKey(accountUser, defaultOrganization.org_id),

@@ -7,6 +7,7 @@ import {
   type Route,
 } from "./helpers/test";
 import { profileSelf } from "./helpers/profile-api";
+import { wireWorkspace } from "../helpers/wire";
 
 const userA = "00000000-0000-4000-8000-000000000001";
 const userB = "00000000-0000-4000-8000-000000000002";
@@ -64,22 +65,21 @@ async function installIdentity(
     }
     return route.fulfill({
       json: {
-        id: "44444444-4444-4444-8444-444444444444",
-        display_name: "Theme journey",
-        legal_name: null,
-        description: null,
-        ...(role === "guest"
-          ? {}
-          : { contact_email: null, contact_phone: null, postal_address: null }),
-        locale: "en-GB",
-        timezone: "UTC",
-        logo_file_id: null,
-        mark: "TH",
-        currency: "PHP",
-        week_start: "monday",
-        business_hours: "09:00–18:00",
-        theme: organizationTheme,
-        revision,
+        ...wireWorkspace({
+          display_name: "Theme journey",
+          locale: "en-GB",
+          mark: "TH",
+          currency: "PHP",
+          theme: organizationTheme,
+          revision,
+          today: "2026-10-06",
+        }),
+        // A guest's reply has no contact details.
+        ...(role === "guest" && {
+          contact_email: undefined,
+          contact_phone: undefined,
+          postal_address: undefined,
+        }),
       },
     });
   });

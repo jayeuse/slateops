@@ -14,7 +14,7 @@ import {
 } from "./helpers/boards-api";
 import { openedSheet } from "./helpers/settled";
 import { pageOf } from "../helpers/pagination";
-import { wireField, wireRecord } from "../helpers/wire";
+import { wireField, wireRecord, wireWorkspace } from "../helpers/wire";
 
 test("Board settings holds a board's details, access and activity, and All boards offers a new project board", async ({
   page,
@@ -402,16 +402,11 @@ test.describe("Boards workspace regional activity", () => {
     await installBoardApi(page, () => true);
     await page.route("**/api/workspace", (route) =>
       route.fulfill({
-        json: {
-          display_name: "Slate Operations",
-          mark: "OS",
-          logo_file_id: null,
-          revision: 1,
+        json: wireWorkspace({
           today: "2026-09-25",
-          week_start: "monday",
           locale: "fr-FR",
           timezone: "America/Los_Angeles",
-        },
+        }),
       }),
     );
     await page.route(`**/api/boards/${boardId}/activity?**`, (route) =>
@@ -490,16 +485,9 @@ test.describe("Boards workspace regional activity", () => {
         await heldOld;
         try {
           await route.fulfill({
-            json: {
-              display_name: "Slate Operations",
-              mark: "OS",
-              logo_file_id: null,
-              revision: 1,
+            json: wireWorkspace({
               today: "2026-09-25",
-              week_start: "monday",
-              locale: "en-US",
-              timezone: "UTC",
-            },
+            }),
           });
         } catch {
           // The page can abandon the old read; only its effect on the day is under test.
@@ -509,16 +497,9 @@ test.describe("Boards workspace regional activity", () => {
         return;
       }
       await route.fulfill({
-        json: {
-          display_name: "Slate Operations",
-          mark: "OS",
-          logo_file_id: null,
-          revision: 1,
+        json: wireWorkspace({
           today: "2026-09-26",
-          week_start: "monday",
-          locale: "en-US",
-          timezone: "UTC",
-        },
+        }),
       });
     });
     try {
@@ -563,16 +544,9 @@ test.describe("Boards workspace regional activity", () => {
       failRegionalRead
         ? route.fulfill({ status: 503, json: { detail: "Unavailable" } })
         : route.fulfill({
-            json: {
-              display_name: "Slate Operations",
-              mark: "OS",
-              logo_file_id: null,
-              revision: 1,
+            json: wireWorkspace({
               today,
-              week_start: "monday",
-              locale: "en-US",
-              timezone: "UTC",
-            },
+            }),
           }),
     );
     await page.goto(`/boards?board=${boardId}&section=calendar`);

@@ -18,6 +18,7 @@ import {
 } from "./helpers/openview-event-source";
 import { settled } from "./helpers/layout";
 import { pageOf } from "../helpers/pagination";
+import { wireWorkspace } from "../helpers/wire";
 
 const LIBRARY_USER = "00000000-0000-4000-8000-000000000001";
 const LIBRARY_OTHER_USER = "00000000-0000-4000-8000-000000000002";
@@ -226,26 +227,21 @@ async function installLibrary(
     state.workspaceStatus === 200
       ? route.fulfill({
           json: {
-            id: libraryUuid(900),
-            display_name: "Library test workspace",
-            legal_name: null,
-            description: null,
-            ...(session.identity.role === "guest"
-              ? {}
-              : {
-                  contact_email: null,
-                  contact_phone: null,
-                  postal_address: null,
-                }),
-            locale: "en-GB",
-            timezone: "Asia/Manila",
-            logo_file_id: null,
-            mark: "RS",
-            currency: "PHP",
-            week_start: "monday",
-            business_hours: "09:00–18:00",
-            theme: "slate",
-            revision: 1,
+            ...wireWorkspace({
+              id: libraryUuid(900),
+              display_name: "Library test workspace",
+              locale: "en-GB",
+              timezone: "Asia/Manila",
+              mark: "RS",
+              currency: "PHP",
+              today: "2026-10-05",
+            }),
+            // A guest's reply has no contact details.
+            ...(session.identity.role === "guest" && {
+              contact_email: undefined,
+              contact_phone: undefined,
+              postal_address: undefined,
+            }),
           },
         })
       : failure(route, state.workspaceStatus),

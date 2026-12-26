@@ -32,6 +32,7 @@ type WorkspaceProfile = {
   created_at: string;
   updated_at: string;
   today: string;
+  purge_enabled: boolean;
 };
 
 const initialWorkspace: WorkspaceProfile = {
@@ -62,6 +63,7 @@ const initialWorkspace: WorkspaceProfile = {
   created_at: "2026-09-01T00:00:00Z",
   updated_at: "2026-09-01T00:00:00Z",
   today: "2026-09-01",
+  purge_enabled: false,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

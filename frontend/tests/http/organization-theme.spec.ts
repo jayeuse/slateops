@@ -8,6 +8,7 @@ import {
   type Route,
 } from "./helpers/test";
 import { installOpenViewEventSource } from "./helpers/openview-event-source";
+import { wireWorkspace } from "../helpers/wire";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -17,28 +18,15 @@ const cacheKey = "slateops-org-theme";
 const themes = ["slate", "whiteboard", "stockroom"] as const;
 type Theme = (typeof themes)[number];
 const initialWorkspace = {
-  id: "44444444-4444-4444-8444-444444444444",
-  display_name: "Organization theme journey",
-  legal_name: null,
-  description: null,
-  contact_email: null,
-  contact_phone: null,
-  postal_address: null,
-  locale: "en-GB",
-  timezone: "UTC",
-  logo_file_id: null,
-  mark: "TH",
-  currency: "PHP",
-  week_start: "monday",
-  business_hours: "09:00–18:00",
+  ...wireWorkspace({
+    display_name: "Organization theme journey",
+    locale: "en-GB",
+    mark: "TH",
+    currency: "PHP",
+    revision: 4,
+    today: "2026-10-06",
+  }),
   theme: "slate" as Theme,
-  department_setup_defaults: {
-    groups: true,
-    dashboard: true,
-    category: true,
-    channel: true,
-  },
-  revision: 4,
 };
 type Workspace = typeof initialWorkspace;
 type State = {

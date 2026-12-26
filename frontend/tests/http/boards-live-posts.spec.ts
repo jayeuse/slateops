@@ -209,16 +209,11 @@ async function installPostBrowserApi(page: Page) {
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({
-        display_name: "Slate Operations",
-        mark: "OS",
-        logo_file_id: null,
-        revision: 1,
-        today: "2026-09-23",
-        week_start: "monday",
-        locale: "en-US",
-        timezone: "UTC",
-      }),
+      body: JSON.stringify(
+        wireWorkspace({
+          today: "2026-09-23",
+        }),
+      ),
     }),
   );
   await page.route("**/api/views/data-sources**", (route) =>
@@ -691,16 +686,11 @@ test.describe("Boards workspace regional post dates", () => {
     api.setDetailPost(edited);
     await page.route("**/api/workspace", (route) =>
       route.fulfill({
-        json: {
-          display_name: "Slate Operations",
-          mark: "OS",
-          logo_file_id: null,
-          revision: 1,
+        json: wireWorkspace({
           today: "2026-09-23",
-          week_start: "monday",
           locale: "fr-FR",
           timezone: "America/Los_Angeles",
-        },
+        }),
       }),
     );
     await page.goto(`/boards?board=${boardId}&section=posts`);

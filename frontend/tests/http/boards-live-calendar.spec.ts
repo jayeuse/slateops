@@ -13,7 +13,7 @@ import {
   sendOpenViewEvent,
 } from "./helpers/openview-event-source";
 import { pageOf, wirePagination } from "../helpers/pagination";
-import { wireBoard } from "../helpers/wire";
+import { wireBoard, wireWorkspace } from "../helpers/wire";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const eventId = "00000000-0000-4000-8000-000000000002";
@@ -71,16 +71,10 @@ async function installSelectedEventApi(
   await signedInAs(browser, { id: authorId, role: "member" });
   await browser.route("**/api/workspace", (route) =>
     route.fulfill({
-      json: {
-        display_name: "Slate Operations",
-        mark: "OS",
-        logo_file_id: null,
-        revision: 1,
+      json: wireWorkspace({
         today: "2026-09-14",
         week_start: weekStart,
-        locale: "en-US",
-        timezone: "UTC",
-      },
+      }),
     }),
   );
   await browser.route("**/api/boards**", (route) => {
@@ -385,16 +379,11 @@ test.describe("Boards workspace regional dates", () => {
       });
       await browser.route("**/api/workspace", (route) =>
         route.fulfill({
-          json: {
-            display_name: "Slate Operations",
-            mark: "OS",
-            logo_file_id: null,
-            revision: 1,
+          json: wireWorkspace({
             today: "2026-09-14",
-            week_start: "monday",
             locale: "fr-FR",
             timezone: "America/Los_Angeles",
-          },
+          }),
         }),
       );
       const timedId = "00000000-0000-4000-8000-000000000099";
@@ -733,17 +722,10 @@ async function installArchivedEventPurge(
   await browser.route("**/api/auth/me", (route) =>
     route.fulfill({ json: authMeBody({ id: authorId, role, access: [] }) }),
   );
-  const workspace = {
-    display_name: "Slate Operations",
-    mark: "OS",
-    logo_file_id: null,
-    revision: 1,
+  const workspace = wireWorkspace({
     today: "2026-09-14",
-    week_start: "monday",
-    locale: "en-US",
-    timezone: "UTC",
     purge_enabled: true,
-  };
+  });
   await browser.route("**/api/workspace", (route) =>
     route.fulfill({ json: workspace }),
   );
