@@ -20,6 +20,7 @@ import { useErrorText } from "@/lib/use-error-text";
 import { cn } from "@/lib/utils";
 import { kanbanErrorMessage } from "../adapters/board-kanban-api";
 import { RecordFinder } from "./board-kanban-composer";
+import { CARD_SYNC_NO_STAGES_REASON } from "../domain/card-menu";
 
 /**
  * New item on the Gantt (BR73): a title or a found record, optional dates,
@@ -171,7 +172,7 @@ export function BoardGanttCreateDialog({
       </div>
       {kanbanBlocked ? (
         <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <p>No stages on Kanban yet. Add a stage on Kanban first.</p>
+          <p>{CARD_SYNC_NO_STAGES_REASON}</p>
           <GuardedWorkspaceLink
             href={kanbanHref}
             className="text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"

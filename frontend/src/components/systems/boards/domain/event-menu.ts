@@ -52,6 +52,8 @@ export type EmptyDayMenuItem = { id: "new-event"; label: string };
 
 export const EVENT_RECURRING_SYNC_REFUSAL =
   "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.";
+export const EVENT_SYNCED_REPEAT_REFUSAL =
+  "Remove this event from Kanban and Gantt before making it repeat.";
 export const EVENT_CHECKING_STAGES_REASON = "Checking Kanban stages…";
 export const EVENT_SAVING_REASON = "Wait for the event to finish saving.";
 export const EVENT_DRAFT_OPEN_REASON =
