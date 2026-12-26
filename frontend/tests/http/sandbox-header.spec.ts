@@ -313,6 +313,10 @@ test("from 640 to 767 px the canvas toolbar never scrolls sideways", async ({
   await openAuthenticatedSandbox(page, configuredSandboxDesign);
   const toolbar = page.getByRole("toolbar", { name: "Canvas view controls" });
   await expect(toolbar).toBeVisible();
+  // The loading placeholder has the same toolbar, with disabled buttons.
+  await expect(
+    toolbar.getByRole("button", { name: "Add department" }),
+  ).toBeEnabled();
   expect(
     await toolbar.evaluate((element) => getComputedStyle(element).overflowX),
   ).toBe("visible");
