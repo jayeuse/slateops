@@ -1396,3 +1396,44 @@ test("the four departments keep violet, teal, amber, rose order and show full co
 
   expect(failures, failures.join("\n")).toEqual([]);
 });
+
+// bug V3B1: with less than 16px text, iOS Safari zooms the page on focus.
+test("a select box has 16px text on a phone and 14px on a desktop", async ({
+  page,
+}) => {
+  await mockAccessApi(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/access?view=people");
+  await page.getByRole("button", { name: "Invite person" }).click();
+  const role = page.getByRole("dialog").getByLabel("Role", { exact: true });
+  await expect(role).toHaveCSS("font-size", "16px");
+  await expect(role).toHaveCSS("height", "44px");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(role).toHaveCSS("font-size", "14px");
+  await expect(role).toHaveCSS("height", "32px");
+});
+
+test("an invalid select box shows the same error edge as an invalid input in every look", async ({
+  page,
+}) => {
+  await SURFACES.find(({ name }) => name === "form-dialog")!.open(page);
+  const dialog = page.getByRole("dialog");
+  const edges = (slot: string) =>
+    dialog
+      .locator(`[data-slot="${slot}"]`)
+      .first()
+      .evaluate((element) => {
+        element.setAttribute("aria-invalid", "true");
+        element.style.transition = "none";
+        const { borderBottomColor, borderTopColor, boxShadow } =
+          getComputedStyle(element);
+        return { borderBottomColor, borderTopColor, boxShadow };
+      });
+  for (const look of LOOKS)
+    for (const mode of MODES) {
+      await applyLook(page, look, mode);
+      expect(await edges("select"), `${look} ${mode}`).toEqual(
+        await edges("input"),
+      );
+    }
+});

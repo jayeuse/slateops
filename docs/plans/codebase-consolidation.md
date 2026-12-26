@@ -45,8 +45,8 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 15 | X2 Calculated fields in sheets | Merged: #260 |
 | 16 | X3 Calculated fields in chart filters | Merged: #261 |
 | 17 | X4 Pending people in a group | Merged: #262 |
-| 18 | X5 Report links after a server error | PR open: #263 |
-| 19 | X6 Select boxes | Not started |
+| 18 | X5 Report links after a server error | Merged: #263 |
+| 19 | X6 Select boxes | PR open: #264 |
 | 20 | X7 Password length | Not started |
 | 21 | X8 Invitation errors | Not started |
 | 22 | X9 Quiet hours | Not started |
