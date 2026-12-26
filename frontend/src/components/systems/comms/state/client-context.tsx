@@ -64,6 +64,8 @@ export type CommsClientState = {
   /** A person-started connection reload is running. */
   reloading: boolean;
   error: string;
+  /** The failed first read's code; a failed identity check has none. */
+  errorReference?: string;
   reload: () => void;
   requestCatalog?: () => void;
   retryCatalog?: () => void;
@@ -333,6 +335,10 @@ function OwnedClient({
           (admitted && bootstrap.isError
             ? "Conversations could not be loaded. Try again."
             : ""),
+        errorReference:
+          !error && admitted && bootstrap.isError
+            ? apiErrorReference(bootstrap.error)
+            : undefined,
         reload,
         requestCatalog,
         retryCatalog: () => {

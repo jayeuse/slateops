@@ -11,6 +11,7 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ReadError } from "@/components/ui/read-error";
 import {
   Dialog,
   DialogContent,
@@ -179,23 +180,19 @@ function HeaderPopoverBody(
     return <HeaderPopoverLoading kind={props.kind} />;
   if (!mod)
     return (
-      <div role="alert" className="flex flex-col items-start gap-2 text-sm">
-        <p className="text-destructive">
-          {props.kind === "threads"
+      <ReadError
+        message={
+          props.kind === "threads"
             ? "Could not load threads. Try again."
-            : "Could not load pinned messages. Try again."}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setState({ status: "loading" });
-            setAttempt((value) => value + 1);
-          }}
-        >
-          Try again
-        </Button>
-      </div>
+            : "Could not load pinned messages. Try again."
+        }
+        // A part of the screen did not download: no API request, no code.
+        reference={null}
+        onRetry={() => {
+          setState({ status: "loading" });
+          setAttempt((value) => value + 1);
+        }}
+      />
     );
   const { ThreadsPopoverBody, PinnedMessagesBody } = mod;
   return props.kind === "threads" ? (

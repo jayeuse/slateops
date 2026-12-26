@@ -53,8 +53,8 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 23 | X10 Sandbox and live field checks | Merged: #266 |
 | 24 | X11 Notifications of expired posts | Merged: #267 |
 | 25 | X12 Comms thread title | Merged: #268 |
-| 26 | R17a Boards error texts (X13 needs it) | PR open: #269 |
-| 27 | X13 Failed reads | Not started |
+| 26 | R17a Boards error texts (X13 needs it) | Merged: #269 |
+| 27 | X13 Failed reads | PR open: #270 |
 | 28 | X14 Dialogs | Not started |
 | 29 | X15 Sandbox dates and limits | Not started |
 | | **Stop.** The owner checks the result and decides on the other parts | |
@@ -467,7 +467,7 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 #### X13. Failed reads use the shared error block
 
-- **Do:** ReadError at 6 sites; Alert with reference in 4 more places and `board-event-lifecycle-dialogs.tsx:161-168`.
+- **Do:** ReadError at 6 sites: Kanban card, Board settings, the Comms first load (2), access grants, the Threads and Pinned messages popovers. Alert with reference in `board-event-lifecycle-dialogs.tsx:161-168` and 3 more places: file review, record source dialog, link search. The audit's list of sites was not at hand, so the rule in Leave as is chose them.
 - **Keep:** 5 sites are exempt by the Leave as is table.
 - **Users see:** A bordered error block with a reference at these places.
 - **Size:** S, about 60 lines. **After:** R17a. **Evidence:** V6#1, V3#28, bug V6B1

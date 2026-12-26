@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -161,21 +162,23 @@ export function KanbanCardSheet(props: KanbanCardSheetProps) {
                       ? "This card could not be loaded."
                       : "Opening card"}
                 </SheetTitle>
-                <SheetDescription className="text-muted-foreground mt-1 text-sm">
-                  {state.kind === "unavailable"
-                    ? "It may have been removed, or you may not have access."
-                    : state.kind === "error"
-                      ? "Check your connection, then try again."
+                {state.kind === "error" ? null : (
+                  <SheetDescription className="text-muted-foreground mt-1 text-sm">
+                    {state.kind === "unavailable"
+                      ? "It may have been removed, or you may not have access."
                       : "Loading the card."}
-                </SheetDescription>
+                  </SheetDescription>
+                )}
               </div>
               <CloseCard onClose={onClose} />
             </header>
             {state.kind === "error" ? (
               <div className="p-5">
-                <Button type="button" variant="outline" onClick={state.retry}>
-                  Try again
-                </Button>
+                <ReadError
+                  message="Check your connection, then try again."
+                  reference={state.reference}
+                  onRetry={state.retry}
+                />
               </div>
             ) : state.kind === "loading" ? (
               <CardSheetSkeleton

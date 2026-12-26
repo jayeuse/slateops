@@ -28,7 +28,7 @@ import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { LifecyclePurgeReview } from "@/components/systems/shared/lifecycle-purge-review";
 import type { BoardPurgePreview } from "../adapters/board-management-api";
 import type { BoardUnlinkedFile } from "../adapters/board-files-api";
-import { ErrorReference } from "@/components/ui/error-reference";
+import { Alert } from "@/components/ui/alert";
 
 export type BoardFileStatus = "exclude" | "only";
 
@@ -295,12 +295,9 @@ export function BoardFilePurgeDialog({
         </DialogHeader>
         {loading ? <p role="status">Preparing review…</p> : null}
         {error ? (
-          <div>
-            <p role="alert" className="text-destructive text-sm">
-              {error}
-            </p>
-            <ErrorReference id={errorReference} />
-          </div>
+          <Alert variant="destructive" reference={errorReference}>
+            {error}
+          </Alert>
         ) : null}
         {preview ? (
           <>

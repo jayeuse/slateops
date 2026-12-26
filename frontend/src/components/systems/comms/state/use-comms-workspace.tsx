@@ -462,7 +462,7 @@ export function useCommsWorkspace() {
           ? "loading"
           : resource.status,
       error: binding.error || resource.error,
-      reference: binding.error ? undefined : resource.reference,
+      reference: binding.error ? binding.errorReference : resource.reference,
       reload: binding.error ? binding.reload : resource.reload,
     },
     // Retained only to preserve mounted drafts. The page conceals this tree

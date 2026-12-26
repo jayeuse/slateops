@@ -25,6 +25,7 @@ import {
 import { apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
 import { ErrorReference } from "@/components/ui/error-reference";
+import { Alert } from "@/components/ui/alert";
 
 /**
  * Add record source (BR57): a framed dialog with Module and Date field. The
@@ -173,14 +174,12 @@ export function BoardCalendarSourceDialog({
             </NativeSelect>
           </Field>
           {modules.isError || fields.isError ? (
-            <>
-              <p role="alert" className="text-danger-text text-sm">
-                The modules could not be loaded. Close and try again.
-              </p>
-              <ErrorReference
-                id={apiErrorReference(modules.error ?? fields.error)}
-              />
-            </>
+            <Alert
+              variant="destructive"
+              reference={apiErrorReference(modules.error ?? fields.error)}
+            >
+              The modules could not be loaded. Close and try again.
+            </Alert>
           ) : null}
           <DialogFrameFooter>
             {error ? (

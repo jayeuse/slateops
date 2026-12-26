@@ -1,4 +1,11 @@
-import { expect, test, type Page, modalStatus } from "./helpers/test";
+import {
+  answeredCode,
+  answeredHeaders,
+  expect,
+  test,
+  type Page,
+  modalStatus,
+} from "./helpers/test";
 import {
   installOpenViewEventSource,
   sendOpenViewEvent,
@@ -425,6 +432,36 @@ test("a card link opens its sheet and Copy link copies the card's own address", 
     .toBe(
       `${new URL(page.url()).origin}/boards?board=${boardId}&section=kanban&card=${renewal.id}`,
     );
+});
+
+test("a card that fails to load says so in an error block with its code, and Try again opens it", async ({
+  page,
+}) => {
+  const renewal = wireCard("Renewal terms", stageIds.doing, 1024);
+  await installKanbanApi(page, { level: "write", cards: [renewal] });
+  let failing = true;
+  await page.route(`**/api/boards/${boardId}/cards/${renewal.id}`, (route) =>
+    failing
+      ? route.fulfill({
+          status: 500,
+          headers: answeredHeaders,
+          json: { detail: "Unavailable" },
+        })
+      : route.fallback(),
+  );
+  await page.goto(kanbanHref(`card=${renewal.id}`));
+  const sheet = page.getByRole("dialog", {
+    name: "This card could not be loaded.",
+  });
+  const failure = sheet.locator('[data-slot="alert"]');
+  await expect(failure).toHaveAttribute("data-variant", "destructive");
+  await expect(failure).toContainText("Check your connection, then try again.");
+  await expect(answeredCode(failure)).toBeVisible();
+  failing = false;
+  await failure.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Renewal terms" }),
+  ).toBeVisible();
 });
 
 test("an unknown card says it is not available, with no Retry; a locked card never opens", async ({
