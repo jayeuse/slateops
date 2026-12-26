@@ -6,7 +6,6 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -412,25 +411,6 @@ export function ReportCopyPanel({
   });
   // No single change refreshes the copies; only a resync does.
   useInfiniteListLiveUpdates(list.notifyUpdate, () => false);
-  const endFocusRef = useRef(false);
-  const prevIdsRef = useRef<Set<string>>(new Set());
-  useLayoutEffect(() => {
-    const ids = list.items.map((run) => run.id);
-    const previous = prevIdsRef.current;
-    prevIdsRef.current = new Set(ids);
-    if (!endFocusRef.current) return;
-    endFocusRef.current = false;
-    const newId = ids.find((id) => !previous.has(id));
-    if (newId) focusCopyItem(newId);
-  }, [focusCopyItem, list.items]);
-  useEffect(() => {
-    if (list.stalled || list.error) endFocusRef.current = false;
-  }, [list.error, list.stalled]);
-  const endFocus = () =>
-    Boolean(
-      document.activeElement &&
-      list.endContainerRef.current?.contains(document.activeElement),
-    );
   const listed = list.items;
   const total = list.total ?? copies?.pagination.total ?? 0;
   const listedMatch = copyId
@@ -667,14 +647,8 @@ export function ReportCopyPanel({
                   statusRef={list.statusRef}
                   endRef={list.endRef}
                   retryTargetRef={list.retryTargetRef}
-                  onLoadMore={() => {
-                    endFocusRef.current = endFocus();
-                    void list.loadMore();
-                  }}
-                  onRetry={() => {
-                    endFocusRef.current = endFocus();
-                    void list.retry();
-                  }}
+                  onLoadMore={() => void list.loadMore()}
+                  onRetry={() => void list.retry()}
                   onRefresh={() => void list.refresh()}
                 />
               ) : null}

@@ -400,8 +400,6 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
     [rootNode],
   );
   const [focusFirst, setFocusFirst] = useState<{ after: number } | null>(null);
-  const endFocusRef = useRef(false);
-  const prevIdsRef = useRef<Set<string>>(new Set());
   const handleFocusItem = useCallback(
     (itemId: string) => focusAppearance(itemId),
     [focusAppearance],
@@ -430,34 +428,6 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
     setFocusFirst(null);
     focusAppearance(getAppearanceId(items[0]!));
   }, [focusFirst, focusAppearance, items, readAt]);
-  // Move focus in the commit that brings the new rows, before the record
-  // dialog's focus manager can catch focus on the page body.
-  useLayoutEffect(() => {
-    const ids = list.items.map(getAppearanceId);
-    const previous = prevIdsRef.current;
-    prevIdsRef.current = new Set(ids);
-    if (!endFocusRef.current) return;
-    endFocusRef.current = false;
-    const newId = ids.find((itemId) => !previous.has(itemId));
-    if (newId) focusAppearance(newId);
-  }, [focusAppearance, list.items]);
-  useEffect(() => {
-    if (list.stalled || list.error) endFocusRef.current = false;
-  }, [list.error, list.stalled]);
-  const loadMoreFromEnd = () => {
-    endFocusRef.current = Boolean(
-      document.activeElement &&
-      list.endContainerRef.current?.contains(document.activeElement),
-    );
-    void list.loadMore();
-  };
-  const retryFromEnd = () => {
-    endFocusRef.current = Boolean(
-      document.activeElement &&
-      list.endContainerRef.current?.contains(document.activeElement),
-    );
-    void list.retry();
-  };
   useInfiniteListLiveUpdates(
     list.notifyUpdate,
     (event) => event.entity === "worksheets",
@@ -564,8 +534,8 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
             statusRef={list.statusRef}
             endRef={list.endRef}
             retryTargetRef={list.retryTargetRef}
-            onLoadMore={loadMoreFromEnd}
-            onRetry={retryFromEnd}
+            onLoadMore={() => void list.loadMore()}
+            onRetry={() => void list.retry()}
             onRefresh={() => void list.refresh()}
           />
           {first.isError ? (
