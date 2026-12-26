@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 
-import { ErrorReference } from "@/components/ui/error-reference";
+import { Alert } from "@/components/ui/alert";
 import { AlertDialogFooter } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -160,12 +160,9 @@ export function BoardEventPurgeDialog({
         </DialogHeader>
         {pending && !preview ? <p role="status">Preparing review…</p> : null}
         {error ? (
-          <div>
-            <p role="alert" className="text-destructive text-sm">
-              {error}
-            </p>
-            <ErrorReference id={reference} />
-          </div>
+          <Alert variant="destructive" reference={reference}>
+            {error}
+          </Alert>
         ) : null}
         {preview ? (
           <div className="mt-4 space-y-4">

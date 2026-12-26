@@ -2,6 +2,8 @@ import {
   dateRangeFits,
   dateTimeInstant,
   dateValueInRange,
+  validDate,
+  validDateTime,
 } from "./date-values";
 import {
   canonicalFieldType,
@@ -297,18 +299,6 @@ function parseField(value: unknown): SandboxDocumentField {
   )
     throw new Error("field config defaultValue does not match its field");
   return field;
-}
-
-function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.valueOf()) && parsed.toISOString().startsWith(value)
-  );
-}
-
-function validDateTime(value: string): boolean {
-  return dateTimeInstant(value) !== undefined;
 }
 
 function validHttpUrl(value: string): boolean {

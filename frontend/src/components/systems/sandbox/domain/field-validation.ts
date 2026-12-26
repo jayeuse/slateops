@@ -1,23 +1,11 @@
 import { isHttpUrl } from "@/lib/http-url";
 import { normalizeField, type Field } from "./model";
-import { dateValueInRange } from "./date-values";
+import { dateValueInRange, validDate, validDateTime } from "./date-values";
 import {
   issue,
   SANDBOX_LIMITS,
   type SandboxValidationIssue,
 } from "./validation-types";
-
-function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.valueOf()) && parsed.toISOString().startsWith(value)
-  );
-}
-
-function validDateTime(value: string): boolean {
-  return value.includes("T") && !Number.isNaN(Date.parse(value));
-}
 
 export function validateFieldValue(
   field: Field,

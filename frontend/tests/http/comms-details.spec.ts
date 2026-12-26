@@ -945,6 +945,10 @@ test("header Threads and Pinned messages popovers load lazily with w-fit rails, 
   await expect(threadsDialog.getByRole("alert")).toContainText(
     "Could not load threads",
   );
+  await expect(threadsDialog.getByRole("alert")).toHaveAttribute(
+    "data-variant",
+    "destructive",
+  );
   await page.unroute(routePattern);
   await threadsDialog
     .getByRole("button", { name: "Try again", exact: true })

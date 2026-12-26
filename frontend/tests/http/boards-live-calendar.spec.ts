@@ -877,6 +877,9 @@ for (const failChallenge of [false, true]) {
       await expect(
         review.getByText("The review is unavailable. Request a new review."),
       ).toBeVisible();
+      await expect(review.locator('[data-slot="alert"]')).toContainText(
+        "The review is unavailable. Request a new review.",
+      );
       await review
         .getByRole("button", { name: "Review again", exact: true })
         .click();

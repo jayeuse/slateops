@@ -2,7 +2,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { User, Users } from "lucide-react";
 import { FieldErrorText } from "@/components/ui/field";
-import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -78,15 +78,12 @@ export function AccessGrantsEditor({
   if (refused) return null;
   if (!list.data)
     return list.status === "error" ? (
-      <div className="flex max-w-prose flex-col gap-2">
-        <Alert role="alert" variant="destructive">
-          People with extra access could not be loaded.
-        </Alert>
-        <Action className="self-start" onClick={list.reload}>
-          Try again
-        </Action>
-        <ErrorReference id={list.reference} />
-      </div>
+      <ReadError
+        className="max-w-prose"
+        message="People with extra access could not be loaded."
+        reference={list.reference}
+        onRetry={list.reload}
+      />
     ) : (
       <ul
         role="status"
