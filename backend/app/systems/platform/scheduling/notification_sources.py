@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import Select, false, or_, select, true
+from sqlalchemy import Select, and_, false, or_, select, true
 from sqlalchemy.orm import Session, aliased
 
 from app.systems.access.policy.checks import module_filter
@@ -76,7 +76,13 @@ def additional_notification_ids(db: Session, user: User) -> Select[UUID]:
     invitation = (
         select(InAppNotification.id)
         .join(accepted_user, accepted_user.id == InAppNotification.subject_id)
-        .join(accepted_membership, accepted_membership.user_id == accepted_user.id)
+        .join(
+            accepted_membership,
+            and_(
+                accepted_membership.user_id == accepted_user.id,
+                accepted_membership.org_id == InAppNotification.org_id,
+            ),
+        )
         .where(
             InAppNotification.kind == NotificationKind.INVITATION_ACCEPTED,
             InAppNotification.subject_type == "user",

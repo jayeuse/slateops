@@ -175,3 +175,26 @@ def test_an_existing_account_accepts_another_organizations_invitation(
     )
     db.expire_all()
     assert invited.invitation_accepted_at == accepted_at
+
+
+def test_an_invitation_notice_needs_the_acceptance_of_its_own_organization(integration_owner_db):
+    db = integration_owner_db
+    other, home = create_organization(db), create_organization(db)
+    admin, _ = create_member(db, home, "admin")
+    person, invited = create_member(db, home, invitation_accepted_at=utc_now())
+    create_member(db, other, user=person, invitation_accepted_at=utc_now())
+    db.add(InAppNotification(
+        org_id=home.id, recipient_id=admin.id, kind="invitation-accepted",
+        subject_type="user", subject_id=person.id,
+    ))
+    db.commit()
+    client = _client(db, admin)
+
+    subjects = [item["subject_id"] for item in client.get("/api/notifications").json()["items"]]
+    assert subjects == [str(person.id)]
+
+    # A new invitation to the same organization is open again; the other membership stays.
+    invited.status, invited.invitation_accepted_at = UserStatus.PENDING.value, None
+    db.commit()
+
+    assert client.get("/api/notifications").json()["items"] == []
