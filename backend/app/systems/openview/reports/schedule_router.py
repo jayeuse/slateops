@@ -14,13 +14,11 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
-from app.common.dependencies import get_current_user
+from app.common.dependencies import CurrentIdentity, get_current_identity, get_current_user
 from app.core.base_model import utc_now
 from app.core.database import get_db
-from app.systems.access.policy.checks import forbidden, module_filter, require_module_access
+from app.systems.access.policy.checks import module_filter, require_fresh_module_access
 from app.systems.access.policy.models import AccessLevel
-from app.systems.access.policy.scope import forget_access
-from app.systems.access.users.eligibility import is_active_account
 from app.systems.access.users.models import User
 from app.systems.manage.jobs.registry import failure_label
 from app.systems.openview.reports.models import Report
@@ -47,6 +45,7 @@ router = APIRouter(prefix="/reports", tags=["reports"], dependencies=[Depends(_p
 Reader = Annotated[User, Depends(get_current_user)]
 # Changing a schedule needs ``manage`` on the Report module; each route checks it.
 Writer = Annotated[User, Depends(get_current_user)]
+Identity = Annotated[CurrentIdentity, Depends(get_current_identity)]
 Database = Annotated[Session, Depends(get_db)]
 
 
@@ -75,20 +74,17 @@ def _report(db: Session, actor: User, report_id: UUID, *, lock: bool) -> Report:
     return report
 
 
-def _fresh_manager(db: Session, actor_id: UUID, report: Report) -> None:
-    """Reload the actor under a lock and require ``manage`` on the Report module now."""
+def _require_manager(db: Session, identity: CurrentIdentity, report: Report) -> None:
+    """Require ``manage`` on the locked Report's module now, from a live session."""
 
-    actor = db.scalar(
-        select(User)
-        .where(User.id == actor_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
+    # Report writes lock the Report before the access rows (see ``router.py``).
+    require_fresh_module_access(
+        db,
+        actor_id=identity.user.id,
+        session_id=identity.session_id,
+        module_id=report.module_id,
+        level=AccessLevel.MANAGE,
     )
-    if actor is None or not is_active_account(db, actor) or actor.deleted_at is not None:
-        raise forbidden()
-    # The check after the lock reads the access and the membership again (plan step 3.4, R1).
-    forget_access(db, actor_id)
-    require_module_access(db, actor, report.module_id, AccessLevel.MANAGE)
 
 
 def _require_runnable(db: Session, report: Report) -> None:
@@ -206,10 +202,15 @@ def read_report_schedule(report_id: UUID, user: Reader, db: Database) -> Schedul
     status_code=status.HTTP_201_CREATED,
 )
 def create_report_schedule(
-    report_id: UUID, payload: ScheduleCreate, user: Writer, db: Database, response: Response
+    report_id: UUID,
+    payload: ScheduleCreate,
+    user: Writer,
+    identity: Identity,
+    db: Database,
+    response: Response,
 ) -> ScheduleResponse:
     report = _report(db, user, report_id, lock=True)
-    _fresh_manager(db, user.id, report)
+    _require_manager(db, identity, report)
     if _policy(db, report.id, lock=True) is not None:
         raise _conflict("schedule_exists", "The Report already has a schedule")
     if payload.enabled:
@@ -234,10 +235,10 @@ def create_report_schedule(
 
 @router.patch("/{report_id}/schedule", response_model=ScheduleResponse)
 def update_report_schedule(
-    report_id: UUID, payload: SchedulePatch, user: Writer, db: Database
+    report_id: UUID, payload: SchedulePatch, user: Writer, identity: Identity, db: Database
 ) -> ScheduleResponse:
     report = _report(db, user, report_id, lock=True)
-    _fresh_manager(db, user.id, report)
+    _require_manager(db, identity, report)
     policy = _policy(db, report.id, lock=True)
     if policy is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Report schedule not found")
