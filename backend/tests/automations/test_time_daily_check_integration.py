@@ -15,12 +15,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.common.dependencies.auth import get_current_user
 from app.core.database import get_db
 from app.core.database.organization_scope import ORGANIZATION_SCOPE_KEY
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
-from app.systems.manage.audit.context import set_audit_actor
 from app.systems.manage.audit.models import AuditLog
 from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
@@ -60,7 +58,6 @@ from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import router as records_router
 from tests.licensing.support import development_public_key, install, license_text
 from tests.live_session_support import with_live_session
-from tests.organization_scope_support import scoped_override
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 
 pytestmark = pytest.mark.integration
@@ -83,14 +80,7 @@ class _DailyWorld:
         app.include_router(calc_router, prefix="/api")
         app.include_router(records_router, prefix="/api")
         app.dependency_overrides[get_db] = lambda: self.db
-        client = with_live_session(TestClient(app), self.db, self.manager)
-
-        def bound_user() -> User:
-            set_audit_actor(self.db, self.manager.id)
-            return self.manager
-
-        app.dependency_overrides[get_current_user] = scoped_override(bound_user)
-        return client
+        return with_live_session(TestClient(app), self.db, self.manager)
 
 
 def _manila_utc(year: int, month: int, day: int, hour: int = 0, minute: int = 1) -> datetime:
