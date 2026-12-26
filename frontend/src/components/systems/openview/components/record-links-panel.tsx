@@ -973,13 +973,12 @@ function LinkPicker({
           Searching…
         </p>
       ) : searchError ? (
-        <p role="alert" className="text-destructive text-sm">
+        <Alert variant="destructive" reference={apiErrorReference(searchError)}>
           {apiErrorMessage(
             searchError,
             "Records could not be searched. Try the search again.",
           )}
-          <ErrorReference id={apiErrorReference(searchError)} />
-        </p>
+        </Alert>
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           {field.multipleSources

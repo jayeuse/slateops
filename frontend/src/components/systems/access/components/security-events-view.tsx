@@ -15,7 +15,6 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Temporal } from "@js-temporal/polyfill";
-import { X } from "lucide-react";
 import { z } from "zod";
 import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
@@ -40,6 +39,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DialogCloseButton } from "@/components/ui/dialog";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
 import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
@@ -775,16 +775,7 @@ export function SecurityEventsView({
               What happened, when, and who it involved.
             </SheetDescription>
           </SheetHeader>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="absolute top-3 right-3"
-            aria-label="Close security event details"
-            onClick={closeDetail}
-          >
-            <X aria-hidden="true" />
-          </Button>
+          <DialogCloseButton label="Close security event details" />
           <div className="min-h-0 flex-1 overflow-y-auto px-5">
             {detail?.status === "error" ? (
               <ReadError

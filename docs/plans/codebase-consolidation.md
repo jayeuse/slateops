@@ -53,9 +53,9 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 23 | X10 Sandbox and live field checks | Merged: #266 |
 | 24 | X11 Notifications of expired posts | Merged: #267 |
 | 25 | X12 Comms thread title | Merged: #268 |
-| 26 | R17a Boards error texts (X13 needs it) | PR open: #269 |
-| 27 | X13 Failed reads | Not started |
-| 28 | X14 Dialogs | Not started |
+| 26 | R17a Boards error texts (X13 needs it) | Merged: #269 |
+| 27 | X13 Failed reads | Merged: #270 |
+| 28 | X14 Dialogs | PR open: #271. The Sandbox discard dialog waits for the owner: tests in `sandbox-sweep.spec.ts` and `sandbox-relationship-mappings.spec.ts` expect the old dialog |
 | 29 | X15 Sandbox dates and limits | Not started |
 | | **Stop.** The owner checks the result and decides on the other parts | |
 
@@ -467,15 +467,15 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 #### X13. Failed reads use the shared error block
 
-- **Do:** ReadError at 6 sites; Alert with reference in 4 more places and `board-event-lifecycle-dialogs.tsx:161-168`.
+- **Do:** ReadError at 6 sites: Kanban card, Board settings, the Comms first load (2), access grants, the Threads and Pinned messages popovers. Alert with reference in `board-event-lifecycle-dialogs.tsx:161-168` and 3 more places: file review, record source dialog, link search. The audit's list of sites was not at hand, so the rule in Leave as is chose them.
 - **Keep:** 5 sites are exempt by the Leave as is table.
 - **Users see:** A bordered error block with a reference at these places.
 - **Size:** S, about 60 lines. **After:** R17a. **Evidence:** V6#1, V3#28, bug V6B1
 
 #### X14. Dialogs: discard question and close button
 
-- **Do:** The Sandbox discard dialog uses ConfirmDialog; share the two copies in `server-backed-boards.tsx`; extend `useDiscardGuard` for 5 overlays; DialogCloseButton at 7 sites.
-- **Keep:** Two OpenView navigation dialogs and the in-row close buttons stay. Needs D9 and D10 for words and look.
+- **Do:** The Sandbox discard dialog uses ConfirmDialog; share the two copies in `server-backed-boards.tsx`; use `useDiscardGuard` in 5 overlays (new board, post, event, report, automation editors); DialogCloseButton at 7 sites.
+- **Keep:** Two OpenView navigation dialogs and the in-row close buttons stay. Board settings keeps its own discard: it also resets the draft. Needs D9 and D10 for words and look.
 - **Users see:** Button words in Boards; look of 7 close buttons.
 - **Size:** M, about 135 lines. **After:** D9, D10. **Evidence:** V1#22, V6#5, V3#29, bug V1B6
 

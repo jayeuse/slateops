@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- The close button in seven dialogs and panels has the same quiet look as in all other dialogs. (#271)
 - Internal: Boards keeps the words of its error messages in one place. (#269)
 - Internal: the browser tests build the organization reply in one place, complete as the real server sends it. (#249)
 - Internal: the browser tests sign people in with the same complete reply as the real server, including the organization. (#250)
@@ -132,6 +133,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- When something does not load, more places in Boards, OpenComms and linked records show a clear error block with its error code and a Try again button. (#270)
 - A thread in OpenComms has the same title in the header list as in the sidebar. (#268)
 - The author of a post and the managers of its board keep its notification after the post expires. (#267)
 - A required text of only spaces is refused everywhere, and the Sandbox refuses a web address that Publish would refuse. (#266)

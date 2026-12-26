@@ -1,4 +1,11 @@
-import { expect, heldResponse, test, type Page } from "./helpers/test";
+import {
+  answeredCode,
+  answeredHeaders,
+  expect,
+  heldResponse,
+  test,
+  type Page,
+} from "./helpers/test";
 import {
   calendarHref,
   installCalendarApi,
@@ -292,6 +299,33 @@ test("Add source says why it waits until a module and a date field are chosen", 
   await dialog.getByLabel("Date field").selectOption({ label: "Sent on" });
   await expect(add).toHaveAccessibleDescription("");
   await expect(add).toBeEnabled();
+});
+
+test("a failed read of the date fields shows an error block with its code", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installCalendarApi(page);
+  await routeQuotesModule(page);
+  await page.route(
+    `**/api/views/data-sources/${quotesModuleId}/fields?**`,
+    (route) =>
+      route.fulfill({
+        status: 500,
+        headers: answeredHeaders,
+        json: { detail: "Unavailable" },
+      }),
+  );
+  await page.goto(calendarHref());
+  await page
+    .getByRole("complementary", { name: "Calendars" })
+    .getByRole("button", { name: "Add record source" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Add record source" });
+  await dialog.getByLabel("Module").selectOption(quotesModuleId);
+  const failure = dialog.locator('[data-slot="alert"]');
+  await expect(failure).toContainText("The modules could not be loaded.");
+  await expect(answeredCode(failure)).toBeVisible();
 });
 
 // TASK-0061 rule 4 (Human Owner, 2026-11-14): a busy primary button keeps its

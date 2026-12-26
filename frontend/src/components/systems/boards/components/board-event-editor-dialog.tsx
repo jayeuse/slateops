@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -17,6 +17,7 @@ import {
   type BoardEventDraft,
   type BoardEventLatestVersion,
 } from "./server-backed-board-event-editor";
+import { useDiscardGuard } from "../../shared/hooks/use-discard-guard";
 
 export type EventConflict = {
   eventId: string | null;
@@ -70,12 +71,8 @@ export function BoardEventEditorDialog({
   onRecordLinkBusyChange: (busy: boolean) => void;
   refreshAttachmentVersions: () => Promise<BoardAttachmentVersions>;
 }) {
-  const [discardOpen, setDiscardOpen] = useState(false);
-  function requestClose() {
-    if (busy) return;
-    if (dirty) setDiscardOpen(true);
-    else onClose();
-  }
+  const { discardOpen, requestClose, cancelDiscard, confirmDiscard } =
+    useDiscardGuard({ dirty, pending: busy, onClose });
   const title = draft?.eventId
     ? draft.recurrence === "none"
       ? "Edit event"
@@ -141,11 +138,8 @@ export function BoardEventEditorDialog({
         confirmLabel="Discard changes"
         locked={busy}
         disabledReason={busy ? "Wait for the event to finish saving." : null}
-        onCancel={() => setDiscardOpen(false)}
-        onConfirm={() => {
-          setDiscardOpen(false);
-          onClose();
-        }}
+        onCancel={cancelDiscard}
+        onConfirm={confirmDiscard}
       />
     </>
   );

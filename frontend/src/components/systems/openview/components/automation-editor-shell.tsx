@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { type ComponentProps, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
@@ -8,6 +8,7 @@ import {
   AutomationSheet,
   useAutomationSheetPresence,
 } from "./automation-sheet";
+import { useDiscardGuard } from "../../shared/hooks/use-discard-guard";
 
 /**
  * Coordinates the slide-in/out lifecycle and "Discard changes?" prompt for
@@ -28,16 +29,16 @@ export function useAutomationEditorSheet({
     requestClose: closeSheet,
     onOpenChangeComplete,
   } = useAutomationSheetPresence(onClose);
-  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
-
-  const requestClose = () => {
-    if (saving || confirmDiscardOpen || closing) return;
-    if (isDirty) {
-      setConfirmDiscardOpen(true);
-      return;
-    }
-    closeSheet();
-  };
+  const {
+    discardOpen: confirmDiscardOpen,
+    requestClose,
+    cancelDiscard,
+    confirmDiscard,
+  } = useDiscardGuard({
+    dirty: isDirty,
+    pending: saving || closing,
+    onClose: closeSheet,
+  });
 
   return {
     open,
@@ -46,11 +47,8 @@ export function useAutomationEditorSheet({
     confirmDiscardOpen,
     requestClose,
     closeSheet,
-    keepEditing: () => setConfirmDiscardOpen(false),
-    discardChanges: () => {
-      setConfirmDiscardOpen(false);
-      closeSheet();
-    },
+    keepEditing: cancelDiscard,
+    discardChanges: confirmDiscard,
     onOpenChangeComplete,
   };
 }
