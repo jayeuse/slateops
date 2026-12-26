@@ -88,7 +88,7 @@ import {
   useWorkspaceInteractionSuspended,
 } from "../../shared/runtime/workspace-identity";
 import type { ActivityFilters } from "./audit-data";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isAdmissionRefusal } from "@/lib/api-errors";
 import { saveFile } from "@/lib/save-file";
 
 type ManageAuditProps = {
@@ -194,14 +194,6 @@ function listErrorMessage(error: unknown, admin: boolean): string {
   if (error instanceof ApiError && error.status === 403)
     return refusalMessage(admin);
   return "Audit history could not be loaded. Try again.";
-}
-
-function isAdmissionRefusal(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    error.status === 403 &&
-    (error.code === "mfa_required" || error.code === "ip_not_allowed")
-  );
 }
 
 export default function ManageAudit({

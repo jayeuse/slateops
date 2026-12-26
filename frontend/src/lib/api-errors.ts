@@ -25,6 +25,16 @@ export function isApiAccessLoss(error: unknown): error is ApiError {
   return error instanceof ApiError && isAccessLossStatus(error.status);
 }
 
+/** The session needs a second step, or the network is not allowed. */
+export function isAdmissionRefusalCode(code: unknown): boolean {
+  return code === "mfa_required" || code === "ip_not_allowed";
+}
+
+/** The sign-in must be checked again: ask the shell for a session check. */
+export function isAdmissionRefusal(error: unknown): error is ApiError {
+  return error instanceof ApiError && isAdmissionRefusalCode(error.code);
+}
+
 /** The read may work again soon, so what is on screen can stay: no connection,
  * a server error, a timeout (408), or a rate limit (429). */
 export function isTransientApiError(error: unknown): boolean {

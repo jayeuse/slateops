@@ -51,7 +51,11 @@ import { toast } from "@/components/ui/toast";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
+import {
+  apiErrorReference,
+  isAdmissionRefusal,
+  type ApiErrorText,
+} from "@/lib/api-errors";
 import { referenceViewerFor, setReferenceViewer } from "@/lib/reference-viewer";
 import { useErrorText } from "@/lib/use-error-text";
 import {
@@ -498,12 +502,7 @@ export function AppPage({ children }: AppPageProps) {
                 current.nextVersion > requested.version ||
                 !isAccountRoute(requested.pathname) ||
                 currentOrganizationId() === null ||
-                !(
-                  error instanceof ApiError &&
-                  error.status === 403 &&
-                  (error.code === "ip_not_allowed" ||
-                    error.code === "mfa_required")
-                )
+                !(isAdmissionRefusal(error) && error.status === 403)
               )
                 throw error;
               // A refused tab organization cannot strand account settings. Retry
