@@ -100,7 +100,7 @@ export function kanbanErrorMessage(error: unknown): string {
       RECURRING_EVENT_REFUSALS.has(parsed.message)
     )
       return parsed.message;
-    if (code && code in MESSAGES) return MESSAGES[code];
+    if (code && Object.hasOwn(MESSAGES, code)) return MESSAGES[code];
     if (error.status === 403 || error.status === 404)
       return "You no longer have access to change this board.";
   }
