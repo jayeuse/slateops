@@ -185,6 +185,9 @@ def _active_users(db: Session, user_ids: tuple[UUID, ...]) -> set[UUID]:
 
 
 def _pending_users(db: Session, user_ids: set[UUID]) -> set[UUID]:
+    """People invited to this organization. The account of one who already works in
+    another organization is active, so only the membership is pending."""
+
     if not user_ids:
         return set()
     rows = db.scalars(
@@ -193,7 +196,7 @@ def _pending_users(db: Session, user_ids: set[UUID]) -> set[UUID]:
         .where(
             User.id.in_(user_ids),
             User.is_deleted.is_(False),
-            User.status == UserStatus.PENDING.value,
+            User.status.in_((UserStatus.PENDING.value, UserStatus.ACTIVE.value)),
             Membership.status == UserStatus.PENDING.value,
             Membership.is_deleted.is_(False),
             or_(Membership.expires_at.is_(None), Membership.expires_at > datetime.now(UTC)),

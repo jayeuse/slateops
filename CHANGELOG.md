@@ -131,6 +131,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- A person who is invited to your organization and already works in another one can be added to a group before they accept. (#262)
 - Charts and reports can filter, measure and group by calculated fields, with the right conditions and choices. (#261)
 - Sheets can compute with calculated numbers of a linked record, and show and export its calculated choices by name. (#260)
 - Record filters, search and "Is empty" now work on calculated fields, also when the field shows a choice from a linked record. (#259)
