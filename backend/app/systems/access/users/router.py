@@ -30,14 +30,11 @@ from app.systems.access.users.avatar_delivery import (
     get_avatar_identity,
 )
 from app.systems.access.users.coordination import (
-    InvitationConflict,
-    InvitationError,
-    ProfileValidationError,
-    not_found,
-    organization_member,
+    get_user as load_user,
 )
 from app.systems.access.users.coordination import (
-    get_user as load_user,
+    not_found,
+    organization_member,
 )
 from app.systems.access.users.directory import (
     UserListRequest,
@@ -48,9 +45,9 @@ from app.systems.access.users.directory import (
     membership_view,
 )
 from app.systems.access.users.directory import UserSortField as UserSortField
-from app.systems.access.users.email_setup import EmailNotConfigured, email_not_configured
 from app.systems.access.users.invitation_links import (
     created_invitation_response,
+    invitation_refusals,
     invite_with_link,
 )
 from app.systems.access.users.membership import (
@@ -320,31 +317,12 @@ def create_user(
     db: Annotated[Session, Depends(get_db)],
 ) -> InvitationResponse | Response:
     link = None
-    try:
+    invitation = InvitationCreate(**payload.model_dump())
+    with invitation_refusals():
         if payload.delivery == "link":
-            user, link = invite_with_link(
-                db, InvitationCreate(**payload.model_dump()), actor_id=admin.id
-            )
+            user, link = invite_with_link(db, invitation, actor_id=admin.id)
         else:
-            user = invite_user(
-                db,
-                InvitationCreate(**payload.model_dump()),
-                actor_id=admin.id,
-            )
-    except InvitationConflict as error:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email or username is already in use",
-        ) from error
-    except ProfileValidationError as error:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
-    except EmailNotConfigured as error:
-        raise email_not_configured() from error
-    except InvitationError as error:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Unable to send invitation",
-        ) from error
+            user = invite_user(db, invitation, actor_id=admin.id)
     org_id = bound_organization(db)
     membership = db.scalars(select(Membership).filter_by(user_id=user.id, org_id=org_id)).one()
     return created_invitation_response(invitation_response(user, membership, link=link))

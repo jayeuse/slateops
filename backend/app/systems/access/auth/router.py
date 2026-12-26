@@ -80,10 +80,11 @@ from app.systems.access.users.acceptance import (
     record_invitation_acceptance_failure,
 )
 from app.systems.access.users.account_operations import router as account_operations_router
-from app.systems.access.users.coordination import InvitationConflict, InvitationError
+from app.systems.access.users.coordination import InvitationError
 from app.systems.access.users.email_setup import EmailNotConfigured, email_not_configured
 from app.systems.access.users.invitation_links import (
     created_invitation_response,
+    invitation_refusals,
     invite_with_link,
 )
 from app.systems.access.users.membership import bound_organization
@@ -289,17 +290,11 @@ def invite(
     db: Annotated[Session, Depends(get_db)],
 ) -> InvitationResponse | Response:
     link = None
-    try:
+    with invitation_refusals():
         if payload.delivery == "link":
             user, link = invite_with_link(db, payload, actor_id=admin.id)
         else:
             user = invite_user(db, payload, actor_id=admin.id)
-    except InvitationConflict as error:
-        raise HTTPException(
-            status_code=409, detail="Email or username is already in use"
-        ) from error
-    except InvitationError as error:
-        raise HTTPException(status_code=409, detail="Unable to create invitation") from error
     org_id = bound_organization(db)
     membership = db.scalars(select(Membership).filter_by(user_id=user.id, org_id=org_id)).one()
     return created_invitation_response(invitation_response(user, membership, link=link))

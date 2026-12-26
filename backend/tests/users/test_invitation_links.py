@@ -29,13 +29,15 @@ from app.core.integrations.supabase_auth import (
 )
 from app.systems.access.auth import router as auth_routes
 from app.systems.access.auth.aggregate_router import router as access_router
-from app.systems.access.users import invitation_links, invitations_router
+from app.systems.access.users import email_setup, invitation_links, invitations_router
 from app.systems.access.users import router as users_routes
 from app.systems.access.users.coordination import (
     InvitationConflict,
     InvitationError,
     InvitationNotFound,
+    ProfileValidationError,
 )
+from app.systems.access.users.email_setup import EmailNotConfigured
 from app.systems.access.users.models import UserStatus
 from app.systems.manage.workspace.models import WorkspaceProfile
 from tests.auth.provider_jwt_support import provider_settings
@@ -149,6 +151,31 @@ def test_ac_l1_invite_by_link_returns_the_link_once_and_uncached(
     assert response.headers["Cache-Control"] == "no-store"
     assert invite.call_args.args[1].delivery == "link"
     email_invite.assert_not_called()
+
+
+@pytest.mark.parametrize("path", ["/api/users", "/api/auth/invitations"])
+@pytest.mark.parametrize(
+    ("error", "status", "detail"),
+    [
+        pytest.param(InvitationConflict("x"), 409, "Email or username is already in use",
+                     id="in-use"),
+        pytest.param(ProfileValidationError("Sponsor is not active"), 409,
+                     "Sponsor is not active", id="profile"),
+        pytest.param(EmailNotConfigured("x"), 503, {"code": email_setup.CODE,
+                     "message": email_setup.MESSAGE}, id="email-not-set-up"),
+        pytest.param(InvitationError("x"), 502, "Unable to send invitation", id="not-sent"),
+    ],
+)
+def test_both_invite_routes_map_a_refusal_the_same_way(
+    monkeypatch: pytest.MonkeyPatch, path: str, error: Exception, status: int, detail: object
+) -> None:
+    module = users_routes if path == "/api/users" else auth_routes
+    monkeypatch.setattr(module, "invite_user", Mock(side_effect=error))
+    client = _admin_client(Mock(spec=Session))
+
+    response = client.post(path, json={"email": EMAIL, "username": "person"})
+
+    assert (response.status_code, response.json()) == (status, {"detail": detail})
 
 
 def test_ac_l1_email_invitation_keeps_its_answer_without_a_link(
