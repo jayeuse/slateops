@@ -20,6 +20,10 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ApiError } from "@/lib/api";
 import { requestSessionRecheck } from "@/lib/auth-api";
+import {
+  hasValidPasswordLength,
+  isTemporaryPasswordTooLong,
+} from "@/lib/password-change";
 import { useErrorText } from "@/lib/use-error-text";
 
 import { afterPersonSecurityChange } from "../adapters/access-queries";
@@ -101,8 +105,16 @@ export function PersonTemporaryPassword({
     event.preventDefault();
     if (pending) return;
     const password = source === "typed" ? typed : null;
-    if (password !== null && (password.length < 12 || password.length > 128)) {
-      setLengthError("Use 12 to 128 characters.");
+    const lengthProblem =
+      password === null
+        ? ""
+        : !hasValidPasswordLength(password)
+          ? "Use 12 to 128 characters."
+          : isTemporaryPasswordTooLong(password)
+            ? "This password is too long. Use a shorter one."
+            : "";
+    if (lengthProblem) {
+      setLengthError(lengthProblem);
       document.getElementById(`${id}-password`)?.focus();
       return;
     }

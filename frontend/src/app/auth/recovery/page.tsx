@@ -15,7 +15,6 @@ import {
   FieldError,
   FieldLabel,
 } from "@/components/ui/field";
-import { apiErrorReference } from "@/lib/api-errors";
 import { completeRecovery, requestRecovery } from "@/lib/auth-api";
 import {
   isEmailNotConfigured,
@@ -23,13 +22,11 @@ import {
 } from "@/lib/email-setup";
 import {
   consumeRecoveryToken,
-  hasValidRecoveryPasswordLength,
   passwordsMatch,
   retainRecoveryToken,
 } from "@/lib/recovery-token";
-
-type RequestState = "idle" | "sent" | "error";
-type CompletionState = "idle" | "error";
+import { hasValidPasswordLength } from "@/lib/password-change";
+import { useErrorText } from "@/lib/use-error-text";
 
 export default function RecoveryPage() {
   const router = useRouter();
@@ -40,14 +37,11 @@ export default function RecoveryPage() {
   const [confirmation, setConfirmation] = useState("");
   const [passwordLengthInvalid, setPasswordLengthInvalid] = useState(false);
   const [mismatch, setMismatch] = useState(false);
-  const [requestState, setRequestState] = useState<RequestState>("idle");
-  const [requestFailure, setRequestFailure] = useState("");
-  const [completionState, setCompletionState] =
-    useState<CompletionState>("idle");
+  const [requested, setRequested] = useState(false);
+  // Each form has its own error, so a new link does not carry the other one.
+  const [requestFailure, setRequestFailure] = useErrorText();
+  const [completionFailure, setCompletionFailure] = useErrorText();
   const [pending, setPending] = useState(false);
-  // The failed request behind either error alert (D1.6); each alert shows
-  // only after its own failure set it.
-  const [failureReference, setFailureReference] = useState<string>();
 
   useEffect(() => {
     function captureInitialLink() {
@@ -68,17 +62,17 @@ export default function RecoveryPage() {
   async function submitRequest(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    setRequestState("idle");
+    setRequested(false);
+    setRequestFailure("");
     setPending(true);
     try {
       await requestRecovery(email);
-      setRequestState("sent");
+      setRequested(true);
     } catch (failure) {
-      setRequestState("error");
-      setRequestFailure(recoveryRequestFailureMessage(failure));
-      // Email not set up is a known state, not a failure to report (DEC-0042).
-      setFailureReference(
-        isEmailNotConfigured(failure) ? undefined : apiErrorReference(failure),
+      setRequestFailure(
+        recoveryRequestFailureMessage(failure),
+        // Email not set up is a known state, not a failure to report (DEC-0042).
+        isEmailNotConfigured(failure) ? undefined : failure,
       );
     } finally {
       setPending(false);
@@ -88,7 +82,7 @@ export default function RecoveryPage() {
   async function submitCompletion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || !recoveryToken) return;
-    const validPasswordLength = hasValidRecoveryPasswordLength(password);
+    const validPasswordLength = hasValidPasswordLength(password);
     setPasswordLengthInvalid(!validPasswordLength);
     if (!validPasswordLength) {
       document.getElementById("password")?.focus();
@@ -100,14 +94,16 @@ export default function RecoveryPage() {
       document.getElementById("confirmation")?.focus();
       return;
     }
-    setCompletionState("idle");
+    setCompletionFailure("");
     setPending(true);
     try {
       await completeRecovery(recoveryToken, password);
       router.replace("/login?completed=password");
     } catch (failure) {
-      setCompletionState("error");
-      setFailureReference(apiErrorReference(failure));
+      setCompletionFailure(
+        "We could not reset your password. Check the requirements and try again.",
+        failure,
+      );
     } finally {
       setPending(false);
     }
@@ -153,14 +149,13 @@ export default function RecoveryPage() {
           </>
         ) : completingRecovery ? (
           <>
-            {completionState === "error" ? (
+            {completionFailure ? (
               <Alert
                 role="alert"
                 variant="destructive"
-                reference={failureReference}
+                reference={completionFailure.reference}
               >
-                We could not reset your password. Check the requirements and try
-                again.
+                {completionFailure.message}
               </Alert>
             ) : null}
             <form className="flex flex-col gap-4" onSubmit={submitCompletion}>
@@ -239,19 +234,19 @@ export default function RecoveryPage() {
           </>
         ) : (
           <>
-            {requestState === "sent" ? (
+            {requested ? (
               <Alert role="status" variant="success">
                 If an account matches that email, we will send recovery
                 instructions.
               </Alert>
             ) : null}
-            {requestState === "error" ? (
+            {requestFailure ? (
               <Alert
                 role="alert"
                 variant="destructive"
-                reference={failureReference}
+                reference={requestFailure.reference}
               >
-                {requestFailure}
+                {requestFailure.message}
               </Alert>
             ) : null}
             <form className="flex flex-col gap-4" onSubmit={submitRequest}>

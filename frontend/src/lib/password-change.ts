@@ -9,6 +9,18 @@ export {
   subscribePasswordChangeRequired,
 } from "./password-change-signal";
 
+/** 12 to 128 characters, counted as the server counts them: by code point. */
+export function hasValidPasswordLength(password: string): boolean {
+  const { length } = Array.from(password);
+  return length >= 12 && length <= 128;
+}
+
+/** The sign-in service takes at most 72 bytes for a temporary password
+ * (`MAX_PASSWORD_BYTES` in `users/temporary_password.py`). */
+export function isTemporaryPasswordTooLong(password: string): boolean {
+  return new TextEncoder().encode(password).length > 72;
+}
+
 /** The words for a refused password change (Account settings and the page). */
 export function passwordChangeErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {

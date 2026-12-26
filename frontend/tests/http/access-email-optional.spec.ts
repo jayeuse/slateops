@@ -472,9 +472,23 @@ test("AC-T-UI a typed temporary password is sent as typed, and an owner refusal 
     name: "Set temporary password?",
   });
   await dialog.getByRole("radio", { name: "Type one" }).click();
-  await dialog
-    .getByRole("textbox", { name: "Temporary password" })
-    .fill("a typed temporary one");
+  const typed = dialog.getByRole("textbox", { name: "Temporary password" });
+  const set = dialog.getByRole("button", { name: "Set temporary password" });
+  // The server counts characters, not UTF-16 units: 11 here. It also refuses
+  // more than 72 bytes: 74 here. The form refuses both before it sends.
+  for (const [refused, words] of [
+    ["🔑".repeat(11), "Use 12 to 128 characters."],
+    ["é".repeat(37), "This password is too long. Use a shorter one."],
+  ] as const) {
+    await typed.fill(refused);
+    await set.click();
+    await expect(typed).toHaveAccessibleDescription(words);
+    await expect(typed).toBeFocused();
+  }
+  expect(
+    api.sent("POST", `/api/users/${ids.ben}/temporary-password`),
+  ).toHaveLength(0);
+  await typed.fill("a typed temporary one");
   await dialog.getByRole("button", { name: "Set temporary password" }).click();
   await expect(dialog).toBeHidden();
   await expect(
