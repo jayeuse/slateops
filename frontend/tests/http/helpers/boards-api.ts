@@ -1,7 +1,7 @@
 import type { Locator, Page } from "./test";
 import { isEventStream, isSystemStatusRead, signedInAs } from "./test";
 import { wirePagination } from "../../helpers/pagination";
-import { wireBoard } from "../../helpers/wire";
+import { wireBoard, wireWorkspace } from "../../helpers/wire";
 
 // The Board shell's API, mocked for HTTP specs: an authorized administrator,
 // two Boards, and empty posts and events. A spec registers its own
@@ -62,23 +62,12 @@ export async function installBoardApi(
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({
-        display_name: "Slate Operations",
-        mark: "OS",
-        logo_file_id: null,
-        revision: 1,
-        today: "2026-09-25",
-        week_start: "monday",
-        locale: "en-US",
-        timezone: "UTC",
-        purge_enabled: true,
-        department_setup_defaults: {
-          groups: true,
-          dashboard: true,
-          category: true,
-          channel: true,
-        },
-      }),
+      body: JSON.stringify(
+        wireWorkspace({
+          today: "2026-09-25",
+          purge_enabled: true,
+        }),
+      ),
     }),
   );
   await page.route("**/api/views/data-sources**", (route) =>

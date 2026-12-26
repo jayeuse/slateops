@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { isEventStream, isSystemStatusRead, signedInAs } from "./test";
-import { wireBoard } from "../../helpers/wire";
+import { wireBoard, wireWorkspace } from "../../helpers/wire";
 import { wirePagination } from "../../helpers/pagination";
 import {
   answerBoardLists,
@@ -254,16 +254,9 @@ export async function installCalendarApi(
   await signedInAs(page, { id: viewerId, role: "member" });
   await page.route("**/api/workspace", (route) =>
     route.fulfill({
-      json: {
-        display_name: "Slate Operations",
-        mark: "OS",
-        logo_file_id: null,
-        revision: 1,
+      json: wireWorkspace({
         today,
-        week_start: "monday",
-        locale: "en-US",
-        timezone: "UTC",
-      },
+      }),
     }),
   );
   await page.route(`**/api/modules/${quotesModuleId}`, (route) =>

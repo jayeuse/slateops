@@ -9,6 +9,7 @@ import {
   configuredSandboxDesign,
   sandboxDocumentFromDesign,
 } from "../../helpers/sandbox-fixtures";
+import { wireWorkspace } from "../../helpers/wire";
 
 // The Sandbox fake backend for http specs: one in-memory draft, its version
 // history, bindings and publication preview, plus the lifecycle,
@@ -70,17 +71,12 @@ export async function openAuthenticatedSandbox(
   options: SandboxOptions = {},
 ) {
   await installOpenViewEventSource(page);
-  const workspace: {
-    purge_enabled: boolean | undefined;
-    department_setup_defaults?: SandboxOptions["setupDefaults"];
-  } = {
-    purge_enabled: true,
-    department_setup_defaults: options.setupDefaults ?? {
-      groups: true,
-      dashboard: true,
-      category: true,
-      channel: true,
-    },
+  const workspace = {
+    ...wireWorkspace({
+      today: "2026-09-25",
+      department_setup_defaults: options.setupDefaults,
+    }),
+    purge_enabled: true as boolean | undefined,
   };
   let workspaceFailure = false;
   await page.route("**/api/workspace", (route) =>

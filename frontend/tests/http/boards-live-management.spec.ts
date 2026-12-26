@@ -11,7 +11,7 @@ import type {
 import { group as accessGroupFixture } from "../isolated/access/fixtures";
 import { authMeBody, defaultOrganization, isEventStream } from "./helpers/test";
 import { pageOf } from "../helpers/pagination";
-import { wireBoard } from "../helpers/wire";
+import { wireBoard, wireWorkspace } from "../helpers/wire";
 import { openedSheet } from "./helpers/settled";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
@@ -82,14 +82,7 @@ function purgeRow(entityType: string, entityId: string) {
 async function installArchivedBoard(page: Page) {
   await installOpenViewEventSource(page);
   const workspace = {
-    display_name: "Slate Operations",
-    mark: "OS",
-    logo_file_id: null,
-    revision: 1,
-    today: "2026-09-25",
-    week_start: "monday",
-    locale: "en-US",
-    timezone: "UTC",
+    ...wireWorkspace({ today: "2026-09-25" }),
     purge_enabled: true as boolean | undefined,
   };
   let workspaceFailure = false;

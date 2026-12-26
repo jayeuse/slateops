@@ -9,6 +9,7 @@ import { openedSheet } from "./settled";
 import { pageOf } from "../../helpers/pagination";
 import type { AccessSecurityEvent } from "../../../src/components/systems/access/adapters/security-events-api";
 import type { AccessAdminSession } from "../../../src/components/systems/access/adapters/security-api";
+import { wireWorkspace } from "../../helpers/wire";
 
 // A mocked Access API for the People, Groups and Overview HTTP specs. Every
 // response matches the strict frontend contracts, and every list answers
@@ -151,11 +152,9 @@ export type MockOptions = {
   now?: number;
 };
 
-export type Workspace = {
+export type Workspace = ReturnType<typeof wireWorkspace> & {
   invitation_expiry_days: number;
   guest_duration_days: number;
-  revision: number;
-  display_name: string;
 };
 
 export type Monitoring = {
@@ -403,10 +402,12 @@ export async function mockAccessApi(
     users,
     groups,
     workspace: {
+      ...wireWorkspace({
+        revision: 3,
+        today: new Date(options.now ?? Date.now()).toISOString().slice(0, 10),
+      }),
       invitation_expiry_days: 7,
       guest_duration_days: 45,
-      revision: 3,
-      display_name: "Northwind",
     },
     calls,
     on: (method, path, handler) => handlers.set(`${method} ${path}`, handler),
