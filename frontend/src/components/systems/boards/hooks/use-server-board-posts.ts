@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ApiError, apiContractError } from "@/lib/api";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiContractError } from "@/lib/api";
+import {
+  apiErrorReference,
+  isApiAccessLoss,
+  isTransientApiError,
+} from "@/lib/api-errors";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import { listBoardPosts } from "../adapters/board-posts-api";
 import type {
@@ -112,12 +116,8 @@ export function postAuthorChoiceFailure(
   denied: boolean;
 } {
   const reference = apiErrorReference(error);
-  const denied =
-    error instanceof ApiError && [401, 403, 404].includes(error.status);
-  const transient =
-    error instanceof TypeError ||
-    (error instanceof ApiError &&
-      (error.status >= 500 || error.status === 408 || error.status === 429));
+  const denied = isApiAccessLoss(error);
+  const transient = isTransientApiError(error);
   return denied
     ? {
         error: `Author ${subject} unavailable. Check your access or retry.`,
@@ -279,10 +279,7 @@ export function postFeedFailure(error: unknown): {
   retain: boolean;
 } {
   const reference = apiErrorReference(error);
-  const transient =
-    error instanceof TypeError ||
-    (error instanceof ApiError &&
-      (error.status >= 500 || error.status === 408 || error.status === 429));
+  const transient = isTransientApiError(error);
   return transient
     ? { error: "Could not refresh posts. Try again.", reference, retain: true }
     : {

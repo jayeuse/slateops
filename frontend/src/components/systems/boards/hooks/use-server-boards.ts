@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Route } from "next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isApiAccessLoss } from "@/lib/api-errors";
 import { ApiError } from "@/lib/api";
 import { boardsDetailKey } from "@/components/boards-navigation-model";
 import { useInvalidationRefresh } from "../../shared/adapters/use-invalidation-refresh";
@@ -220,13 +220,6 @@ export function applyBoardMutationToDetail(
   return { key: board.id, sequence, data: board, status: "ready", error: null };
 }
 
-function accessDenied(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    (error.status === 401 || error.status === 403 || error.status === 404)
-  );
-}
-
 function authorizationDenied(error: unknown): boolean {
   return (
     error instanceof ApiError && (error.status === 401 || error.status === 403)
@@ -341,7 +334,7 @@ export function useServerBoardsResource(route: BoardRoute) {
       .catch((error: unknown) => {
         if (sequence !== listSequence.current) return;
         // The cache keeps the refusal, so the sidebar drops the names too.
-        const denied = accessDenied(error);
+        const denied = isApiAccessLoss(error);
         if (invalidateAccess(error)) return;
         setList((current) =>
           transitionResource(current, {
@@ -449,13 +442,13 @@ export function useServerBoardsResource(route: BoardRoute) {
       })
       .catch((error: unknown) => {
         if (sequence !== detailSequence.current) return;
-        if (accessDenied(error))
+        if (isApiAccessLoss(error))
           queryClient.removeQueries({
             queryKey: boardsDetailKey(candidateId),
             exact: true,
           });
         if (invalidateAccess(error)) return;
-        if (accessDenied(error)) {
+        if (isApiAccessLoss(error)) {
           setList((current) =>
             current.data?.items.some((board) => board.id === candidateId)
               ? {
@@ -473,14 +466,14 @@ export function useServerBoardsResource(route: BoardRoute) {
             type: "reject",
             key: candidateId,
             sequence,
-            error: accessDenied(error)
+            error: isApiAccessLoss(error)
               ? BOARD_UNAVAILABLE
               : "Could not refresh this board. Try again.",
             // A refusal is a plain notice, with no reference (D1.4).
-            reference: accessDenied(error)
+            reference: isApiAccessLoss(error)
               ? undefined
               : apiErrorReference(error),
-            denied: accessDenied(error),
+            denied: isApiAccessLoss(error),
           }),
         );
       });

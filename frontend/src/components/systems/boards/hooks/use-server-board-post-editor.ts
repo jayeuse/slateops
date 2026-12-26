@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiContractError, ApiError, apiContractError } from "@/lib/api";
+import { isApiAccessLoss } from "@/lib/api-errors";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import {
@@ -27,7 +28,6 @@ import {
   editorStateForKey,
   emptyState,
   formFor,
-  isDenial,
   resolveEditorRefresh,
   samePostContent,
   scheduleTimeError,
@@ -205,13 +205,13 @@ export function useServerBoardPostEditor({
         });
       } catch (error) {
         if (request !== loadSequence.current) return;
-        if (isDenial(error)) selectedRef.current = null;
+        if (isApiAccessLoss(error)) selectedRef.current = null;
         setState((previous) => {
           const scoped = editorStateForKey(previous, key, boardRevision);
           const failed = editorFailure(scoped, error);
           return {
             ...failed,
-            status: isDenial(error) ? "denied" : "error",
+            status: isApiAccessLoss(error) ? "denied" : "error",
             access: null,
             page: null,
           };
@@ -408,7 +408,7 @@ export function useServerBoardPostEditor({
 
   function failed(operation: number, error: unknown) {
     if (operation !== mutationSequence.current) return;
-    if (isDenial(error)) selectedRef.current = null;
+    if (isApiAccessLoss(error)) selectedRef.current = null;
     setState((previous) =>
       previous.key === key ? editorFailure(previous, error) : previous,
     );
@@ -535,7 +535,7 @@ export function useServerBoardPostEditor({
       return true;
     } catch (error) {
       if (operation !== mutationSequence.current) return false;
-      if (isDenial(error)) selectedRef.current = null;
+      if (isApiAccessLoss(error)) selectedRef.current = null;
       setState((previous) => {
         if (previous.key !== key) return previous;
         const failure = editorFailure(previous, error);
@@ -616,7 +616,7 @@ export function useServerBoardPostEditor({
       setRetryKey((value) => value + 1);
     } catch (error) {
       if (operation !== mutationSequence.current) return;
-      if (isDenial(error)) selectedRef.current = null;
+      if (isApiAccessLoss(error)) selectedRef.current = null;
       setState((previous) =>
         previous.key === key ? editorFailure(previous, error) : previous,
       );
@@ -830,7 +830,7 @@ export function useServerBoardPostEditor({
         contentRevision: latest.postRevision,
       };
     } catch (error) {
-      if (isDenial(error)) {
+      if (isApiAccessLoss(error)) {
         selectedRef.current = null;
         setState((previous) =>
           previous.key === key

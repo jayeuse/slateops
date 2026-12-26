@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isApiAccessLoss } from "@/lib/api-errors";
 import { reportDone } from "@/lib/feedback";
 import { toast } from "@/components/ui/toast";
 import { useErrorText } from "@/lib/use-error-text";
@@ -332,7 +332,7 @@ export function useBoardEventLifecycle({
         latest.current.invalidate(target.boardId);
       }
       const reference = apiErrorReference(error);
-      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      if (isApiAccessLoss(error)) {
         if (isSameBoard()) latest.current.onAccessDenied();
         toast.add({
           title: "Your access changed. Could not restore the event.",
@@ -504,7 +504,7 @@ export function useBoardEventLifecycle({
       }
       refreshArchived();
       invalidate();
-      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      if (isApiAccessLoss(error)) {
         setLifecycleTarget(null);
         onAccessDenied();
         setLifecycleError(
@@ -573,7 +573,7 @@ export function useBoardEventLifecycle({
       refreshArchived();
       onAccessChanged();
     } catch (error) {
-      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      if (isApiAccessLoss(error)) {
         onAccessDenied();
       }
       throw error;

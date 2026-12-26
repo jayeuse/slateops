@@ -71,7 +71,11 @@ import type {
   SandboxVersion,
   SandboxVersionDetail,
 } from "../state/api";
-import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
+import {
+  apiErrorReference,
+  isTransientApiError,
+  type ApiErrorText,
+} from "@/lib/api-errors";
 
 // History (docs/specs/sandbox-relayout.md S8 to S10): the version list and
 // one version's detail. The detail holds Restore in its head, the facts as
@@ -366,12 +370,7 @@ export function VersionsWorkspace({
     ...access.missingVersionIds,
     ...targetIds.filter((_, index) => {
       const read = targetReads[index];
-      const transient =
-        read.error instanceof TypeError ||
-        (read.error instanceof ApiError &&
-          (read.error.status >= 500 ||
-            read.error.status === 408 ||
-            read.error.status === 429));
+      const transient = isTransientApiError(read.error);
       return read.isError && !transient;
     }),
   ]);

@@ -1,6 +1,10 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { ApiError } from "@/lib/api";
-import { errorTextFor, type ApiErrorText } from "@/lib/api-errors";
+import {
+  errorTextFor,
+  type ApiErrorText,
+  isApiAccessLoss,
+} from "@/lib/api-errors";
 import { datetimeInputToUtc, datetimeOffsets } from "@/lib/date-time";
 import type {
   BoardPost,
@@ -179,10 +183,6 @@ export function editorStateForKey(
   return state.key === key ? state : emptyState(key, boardRevision);
 }
 
-export function isDenial(error: unknown): boolean {
-  return error instanceof ApiError && [401, 403, 404].includes(error.status);
-}
-
 function failureText(
   message: string,
   error: unknown,
@@ -197,7 +197,7 @@ export function editorFailure(
   state: PostEditorState,
   error: unknown,
 ): PostEditorState {
-  if (isDenial(error))
+  if (isApiAccessLoss(error))
     return {
       ...emptyState(state.key, state.boardRevision),
       status: "denied",

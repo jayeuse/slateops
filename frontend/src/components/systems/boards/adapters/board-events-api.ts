@@ -6,6 +6,7 @@ import {
   keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import { isApiAccessLoss } from "@/lib/api-errors";
 import { queryString } from "@/lib/query-string";
 
 import {
@@ -235,10 +236,7 @@ export async function listBoardEvents(
  * does not know the event. Any other failure offers Retry.
  */
 export function eventReadRefused(error: unknown): boolean {
-  return (
-    error instanceof z.ZodError ||
-    (error instanceof ApiError && [401, 403, 404].includes(error.status))
-  );
+  return error instanceof z.ZodError || isApiAccessLoss(error);
 }
 
 export async function readBoardEvent(

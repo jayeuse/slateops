@@ -12,7 +12,7 @@ import {
 } from "react";
 import { ApiError, apiContractError } from "@/lib/api";
 import { reportDone, reportError } from "@/lib/feedback";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isApiAccessLoss } from "@/lib/api-errors";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
@@ -90,8 +90,6 @@ type Operation = {
   fileId: string | null;
   controller: AbortController;
 };
-const refused = (error: unknown): error is ApiError =>
-  error instanceof ApiError && [401, 403, 404].includes(error.status);
 
 const FILES_CHANGED_ENTITIES = new Set([
   "files",
@@ -148,7 +146,7 @@ export function RecordFilesPanel({
           signal,
         });
       } catch (error) {
-        if (refused(error))
+        if (isApiAccessLoss(error))
           recordPageDenial(
             queryClient,
             [
@@ -183,7 +181,7 @@ export function RecordFilesPanel({
   const [transferWaiting, setTransferWaiting] = useState(false);
   const operation = useRef<Operation | null>(null);
   const mounted = useRef(true);
-  const denied = accessDenied || readRefused || refused(files.error);
+  const denied = accessDenied || readRefused || isApiAccessLoss(files.error);
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -414,11 +412,11 @@ export function RecordFilesPanel({
         );
         await applyUploadStatus(check, file, owned, own);
       } catch (caught) {
-        if (refused(caught))
+        if (isApiAccessLoss(caught))
           recordPageDenial(client, [recordFilesKey(record.id)], caught);
         if (!live(owned) || getCheck()?.operationId !== check.operationId)
           return;
-        if (refused(caught)) setReadRefused(true);
+        if (isApiAccessLoss(caught)) setReadRefused(true);
         setCheckedState("unknown");
         setError(fileErrorMessage(caught, "check the upload"), caught);
       }
@@ -567,10 +565,10 @@ export function RecordFilesPanel({
       saveFile(blob, file.filename);
       reportDone(`${file.filename} downloaded.`);
     } catch (caught) {
-      if (refused(caught))
+      if (isApiAccessLoss(caught))
         recordPageDenial(client, [recordFilesKey(record.id)], caught);
       if (live(owned)) {
-        if (refused(caught)) setReadRefused(true);
+        if (isApiAccessLoss(caught)) setReadRefused(true);
         reportError(
           fileErrorMessage(caught, "download the file"),
           apiErrorReference(caught),

@@ -79,7 +79,7 @@ function errorText(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 409)
       return "This content changed. Reload the editor and try again.";
-    if ([401, 403, 404].includes(error.status))
+    if (isAccessLossStatus(error.status))
       return "This board, content or record is no longer available to you.";
   }
   return "Record links could not be updated. Try again.";

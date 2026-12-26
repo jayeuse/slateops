@@ -43,7 +43,11 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ApiError } from "@/lib/api";
 import { reportDone, reportError } from "@/lib/feedback";
-import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
+import {
+  apiErrorMessage,
+  apiErrorReference,
+  isApiAccessLoss,
+} from "@/lib/api-errors";
 import { useWorkspaceNavigationRequest } from "@/components/workspace-navigation-guard";
 import {
   useVerifiedWorkspaceUserId,
@@ -715,8 +719,7 @@ export function ServerBackedBoardCalendar({
       })
       .catch((error: unknown) => {
         if (!active) return;
-        const denied =
-          error instanceof ApiError && [401, 403, 404].includes(error.status);
+        const denied = isApiAccessLoss(error);
         setAccess({
           key: accessKey,
           status: denied ? "denied" : "error",

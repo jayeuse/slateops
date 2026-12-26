@@ -12,7 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import { ChevronRight, X } from "lucide-react";
 import { ApiError } from "@/lib/api";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isApiAccessLoss } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ErrorReference } from "@/components/ui/error-reference";
@@ -490,8 +490,7 @@ function PersonCardDetails({
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setPhotoError(true);
-        if (error instanceof ApiError && [401, 403, 404].includes(error.status))
-          onRefused(startedWith, error);
+        if (isApiAccessLoss(error)) onRefused(startedWith, error);
       });
     return () => {
       controller.abort();
