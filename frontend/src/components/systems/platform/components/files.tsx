@@ -38,7 +38,10 @@ import {
   manageKeys,
   manageWorkspaceOptions,
 } from "../../manage/adapters/manage-queries";
-import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
+import {
+  subscribeWorkspaceInvalidations,
+  subscribeWorkspaceUpdates,
+} from "../../shared/adapters/invalidation-events";
 import {
   authMeOptions,
   readStamp,
@@ -728,7 +731,7 @@ function LibraryContents({
         refreshLibraryQueries();
       }
     };
-    const unsubscribe = subscribeWorkspaceInvalidations(
+    return subscribeWorkspaceUpdates(
       (event) => {
         if (event.type === "resync") {
           refreshList(false);
@@ -739,7 +742,6 @@ function LibraryContents({
       },
       () => refreshList(false),
     );
-    return unsubscribe;
   }, [client, refreshLibraryQueries]);
 
   const applyUploadStatus = useCallback(

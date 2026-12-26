@@ -10,8 +10,10 @@ import {
   type Route,
   isSidebarDepartmentRead,
   installMultiOrgSession,
+  settleReact,
 } from "./helpers/test";
 import {
+  expectOpenEventStream,
   installOpenViewEventSource,
   sendOpenViewEvent,
 } from "./helpers/openview-event-source";
@@ -1466,6 +1468,23 @@ test("Library files: a failed next page keeps the rows and Try again appends it"
   );
   await expect(list.getByRole("listitem")).toHaveCount(50);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("Library files read their list once when the page opens on a live connection", async ({
+  page,
+}) => {
+  const fixture = await installLibrary(page);
+  await page.goto("/platform?section=notifications");
+  await expectOpenEventStream(page);
+  await sendOpenViewEvent(page, "resync");
+  await page.getByRole("link", { name: "Files", exact: true }).click();
+  await expect(
+    page.getByRole("list", { name: "Library files", exact: true }),
+  ).toBeVisible();
+  await settleReact(page);
+  expect(
+    fixture.listReads.map((read) => read.parameters.get("offset")),
+  ).toEqual(["0"]);
 });
 
 test("Library files: a live update keeps the loaded rows and reads the first page once", async ({
