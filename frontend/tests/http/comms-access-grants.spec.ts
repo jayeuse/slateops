@@ -1,5 +1,12 @@
 import type { Page } from "@playwright/test";
-import { expect, test, signedInAs, defaultOrganization } from "./helpers/test";
+import {
+  answeredCode,
+  answeredHeaders,
+  expect,
+  test,
+  signedInAs,
+  defaultOrganization,
+} from "./helpers/test";
 import { createMemorySeed } from "../support/comms-memory/memory/seed";
 import { validateMemoryState } from "../support/comms-memory/memory/snapshot";
 import { createMemoryCommsRuntime } from "../support/comms-memory/memory-client";
@@ -190,6 +197,35 @@ async function openCategoryAccess(page: Page, category: string) {
   await dialog.getByRole("tab", { name: "Access", exact: true }).click();
   return dialog;
 }
+
+test("a failed read of who else has access is one error block with its code and Try again", async ({
+  page,
+}) => {
+  await seedGrants(page, { role: "admin" });
+  // Every read fails until the person retries.
+  let failing = true;
+  await page.route("**/api/comms/conversations/*/access-grants*", (route) =>
+    failing
+      ? route.fulfill({
+          status: 500,
+          headers: answeredHeaders,
+          json: { detail: "Unavailable" },
+        })
+      : route.fallback(),
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/comms");
+  const dialog = await openChannelAccess(page, "ledger");
+  const failure = dialog
+    .locator('[data-slot="alert"]')
+    .filter({ hasText: "People with extra access could not be loaded." });
+  await expect(answeredCode(failure)).toBeVisible();
+  failing = false;
+  await failure.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    dialog.getByRole("region", { name: "Also has access", exact: true }),
+  ).toBeVisible();
+});
 
 test("a channel manager gives a person read and post, changes it and removes it; the category's grant stays read-only", async ({
   page,
