@@ -122,6 +122,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- Setup logs and support reports on Windows hide passwords, keys and personal data by the same rules as the server. (#243)
 - Changing a report schedule now checks your sign-in and your access again right before it saves. (#242)
 - Exported spreadsheets keep unusual text as plain text everywhere: audit log, records, reports, sheets, messages and dashboard widgets. (#241)
 - Record tables in OpenView fill the whole width of the page again, Load more in OpenComms search keeps the keyboard focus, and the Notifications list no longer jumps on an update. (#239)
