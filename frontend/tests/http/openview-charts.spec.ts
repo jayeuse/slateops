@@ -13,6 +13,8 @@ import {
   invoicesNumber,
   manager,
 } from "./helpers/openview-dashboard-api";
+import { pageOf } from "../helpers/pagination";
+import { wireField } from "../helpers/wire";
 
 // The chart builder (docs/specs/openview-dashboard.md, BD10, BD11, BD21),
 // which replaces the Charts page.
@@ -81,6 +83,87 @@ test("an empty cell opens the builder with its space, and kinds that do not fit 
       },
     },
   });
+});
+
+test("a chart filter offers the choices of a calculated field and saves its result type", async ({
+  page,
+}) => {
+  const feeStatus = "00000000-0000-4000-8000-000000000411";
+  const paid = "00000000-0000-4000-8000-000000000412";
+  const api = await installDashboardApi(page, {
+    identity: manager,
+    dashboards: [dashboardWire({ widgets: [] })],
+  });
+  await page.route(
+    `**/api/views/data-sources/${ids.equipment}/fields?*`,
+    (route) =>
+      route.fulfill({
+        json: pageOf(
+          [
+            wireField({
+              id: ids.category,
+              module_id: ids.equipment,
+              name: "Category",
+              type: "select",
+              position: 0,
+              config: { options: [] },
+            }),
+            wireField({
+              id: feeStatus,
+              module_id: ids.equipment,
+              name: "Fee status",
+              type: "calculated",
+              position: 1,
+              config: {
+                expression: "{l:x>f:y}",
+                kind: "lookup",
+                result_type: "select",
+                source_field_id: ids.invoiceStatus,
+                repair: null,
+                options: [{ id: paid, label: "Paid" }],
+              },
+            }),
+          ],
+          { limit: 100 },
+        ),
+      }),
+  );
+  await page.goto(homeUrl);
+  await editLayout(page);
+  await page.getByRole("button", { name: "Add widget" }).click();
+  const builder = page.getByRole("dialog", { name: "Add a chart" });
+  await builder.getByLabel("Filters", { exact: true }).click();
+  const filters = page.getByRole("dialog", { name: "Filters" });
+  await filters.getByRole("button", { name: "Add filter" }).click();
+  await filters
+    .getByLabel("Filter 1 field")
+    .selectOption({ label: "Fee status" });
+  await filters.getByLabel("Filter 1 value").selectOption({ label: "Paid" });
+  await page.keyboard.press("Escape");
+  await builder.getByRole("button", { name: "Add to dashboard" }).click();
+  await page.getByRole("button", { name: "Save layout" }).click();
+  await expect(page.getByRole("toolbar", { name: "Edit layout" })).toHaveCount(
+    0,
+  );
+
+  expect(api.writes.at(-1)?.body?.widgets).toMatchObject([
+    {
+      config: {
+        query: {
+          definition: {
+            filters: [
+              {
+                field_id: feeStatus,
+                expected_type: "select",
+                operator: "eq",
+                value: paid,
+              },
+            ],
+          },
+        },
+      },
+    },
+  ]);
 });
 
 test("the builder lists the department's modules, then the linked ones", async ({

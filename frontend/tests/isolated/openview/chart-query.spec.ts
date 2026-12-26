@@ -3,10 +3,12 @@ import type { OpenViewDataSourceField } from "../../../src/components/systems/op
 import {
   chartEditorDraftFrom,
   compileChartEditorDraft,
+  isCategoricalField,
   isNumericField,
   newChartEditorDraft,
   operatorLabel,
   operatorsFor,
+  scalarForFilter,
   type ChartEditorDraft,
 } from "../../../src/components/systems/openview/domain/chart-query";
 
@@ -84,6 +86,30 @@ test("only numeric fields are offered as a measure", () => {
   expect(
     fields.filter(isNumericField).map((candidate) => candidate.name),
   ).toEqual(["Amount", "Units", "Score"]);
+});
+
+test("a calculated field acts as its result type", () => {
+  const calculated = (resultType: string): OpenViewDataSourceField => ({
+    ...field("00000000-0000-4000-8000-000000000113", "Pay", "calculated", 7),
+    config: { kind: "formula", result_type: resultType, repair: null },
+  });
+
+  expect(isNumericField(calculated("decimal"))).toBe(true);
+  expect(isNumericField(calculated("text"))).toBe(false);
+  expect(isCategoricalField(calculated("select"))).toBe(true);
+  expect(isCategoricalField(calculated("decimal"))).toBe(false);
+  expect(operatorsFor(calculated("decimal"))).toContain("gte");
+  expect(operatorsFor(calculated("text"))).toContain("prefix");
+  expect(operatorsFor(calculated("select"))).toEqual([
+    "eq",
+    "neq",
+    "blank",
+    "not_blank",
+    "contains",
+  ]);
+  expect(scalarForFilter(calculated("int"), "12")).toBe(12);
+  expect(scalarForFilter(calculated("boolean"), "false")).toBe(false);
+  expect(scalarForFilter(calculated("decimal"), "12.50")).toBe("12.5");
 });
 
 for (const current of [

@@ -131,6 +131,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- Charts and reports can filter, measure and group by calculated fields, with the right conditions and choices. (#261)
 - Sheets can compute with calculated numbers of a linked record, and show and export its calculated choices by name. (#260)
 - Record filters, search and "Is empty" now work on calculated fields, also when the field shows a choice from a linked record. (#259)
 - When the license has ended, a department manager who changes a group now reads that Slate Operations is read-only, instead of being told to check their access. (#258)
