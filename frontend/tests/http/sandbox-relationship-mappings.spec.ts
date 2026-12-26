@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   exitGuarded,
   expect,
   heldResponse,
@@ -5078,6 +5079,7 @@ for (const status of [401, 403, 404]) {
               : {
                   authenticated: true,
                   user_id: "00000000-0000-4000-8000-000000000001",
+                  organization_id: defaultOrganization.org_id,
                   default_organization_blocked: null,
                   setup_required: false,
                 },

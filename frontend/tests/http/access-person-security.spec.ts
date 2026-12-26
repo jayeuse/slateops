@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   authMeBody,
   expect,
   recheckSession,
@@ -517,6 +518,7 @@ test("a command returning 401 requests session verification without refresh or r
       json: {
         authenticated: true,
         user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
         setup_required: false,
         default_organization_blocked: null,
       },
@@ -564,6 +566,7 @@ test("old pending completion behind same-account verification cannot change curr
       json: {
         authenticated: true,
         user_id: ids.rosa,
+        organization_id: defaultOrganization.org_id,
         setup_required: false,
         default_organization_blocked: null,
       },
@@ -674,6 +677,7 @@ test("account replacement clears old pending ownership and cannot display its re
       json: {
         authenticated: true,
         user_id: ids.ben,
+        organization_id: defaultOrganization.org_id,
         setup_required: false,
         default_organization_blocked: null,
       },

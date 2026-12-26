@@ -894,6 +894,7 @@ for (const status of [401, 403, 404] as const) {
             : {
                 authenticated: true,
                 user_id: ids.rosa,
+                organization_id: defaultOrganization.org_id,
                 default_organization_blocked: null,
                 setup_required: false,
               },

@@ -821,11 +821,11 @@ for (const boundary of ["account", "organization"] as const)
     const nextUser =
       boundary === "account"
         ? "7a000000-0000-4000-8000-000000000003"
-        : identity.state.userId;
+        : identity.userId;
     const nextOrg =
       boundary === "organization"
         ? identity.other.org_id
-        : identity.primary.org_id;
+        : identity.home.org_id;
     let release!: () => void;
     const waiting = new Promise<void>((resolve) => {
       release = resolve;
@@ -852,7 +852,7 @@ for (const boundary of ["account", "organization"] as const)
         workspaceEvents: false,
       });
       if (boundary === "account") {
-        identity.state.userId = nextUser;
+        identity.userId = nextUser;
         await page.evaluate(() =>
           window.dispatchEvent(new FocusEvent("focus")),
         );

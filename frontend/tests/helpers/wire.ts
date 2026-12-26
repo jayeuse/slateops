@@ -121,7 +121,7 @@ export function wireRecord<Data extends Record<string, unknown>>({
  * contact details, a Monday week and the Slate theme by default.
  */
 export function wireWorkspace({
-  id = "00000000-0000-4000-8000-000000000090",
+  id = "00000000-0000-4000-8000-000000000102",
   display_name = "Slate Operations",
   legal_name = null,
   description = null,

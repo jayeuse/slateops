@@ -2,14 +2,13 @@ import type { Page } from "@playwright/test";
 import {
   answeredHeaders,
   answeredReference,
-  authMeBody,
   controlledSession,
-  defaultOrganization,
   defaultSignedInIdentity,
   expect,
   heldResponse,
   settleReact,
   test,
+  installMultiOrgSession,
 } from "./helpers/test";
 import { installCommsSearchApi } from "./helpers/comms-search-api";
 import { installProfileApi } from "./helpers/profile-api";
@@ -784,35 +783,13 @@ test("FX-S3-2 after a change of organization the panel opens empty and shows onl
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const other = {
-    org_id: "00000000-0000-4000-8000-000000000202",
-    name: "Other organization",
-    slug: "other",
-    role: "admin" as const,
-  };
-  const home = { ...defaultOrganization, role: "admin" as const };
-  await page.route("**/api/auth/me", (route) => {
-    const tab = route.request().headers()["x-org"];
-    const current = tab === other.org_id ? other : home;
-    return route.fulfill({
-      json: authMeBody({
-        id: defaultSignedInIdentity.id,
-        role: "admin",
-        memberships: [home, other],
-        current_organization: { ...current, access: [] },
-      }),
-    });
+  const { other } = await installMultiOrgSession(page, {
+    other: {
+      org_id: "00000000-0000-4000-8000-000000000202",
+      name: "Other organization",
+      slug: "other",
+    },
   });
-  await page.route("**/api/auth/session/organization", (route) =>
-    route.fulfill({
-      json: authMeBody({
-        id: defaultSignedInIdentity.id,
-        role: "admin",
-        memberships: [home, other],
-        current_organization: { ...other, access: [] },
-      }),
-    }),
-  );
   let releaseOther = () => {};
   const otherHeld = new Promise<void>((resolve) => (releaseOther = resolve));
   // The other organization has no match for "harbor".
@@ -1042,30 +1019,13 @@ test("FX-SR-7 the Search page writes the settled words to q with replace, and an
 // the Search page then opens empty, removes `q`, and reads nothing with the
 // old words.
 async function installTwoOrganizations(page: Page) {
-  const other = {
-    org_id: "00000000-0000-4000-8000-000000000202",
-    name: "Other organization",
-    slug: "other",
-    role: "admin" as const,
-  };
-  const home = { ...defaultOrganization, role: "admin" as const };
-  const identity = (current: typeof home | typeof other) =>
-    authMeBody({
-      id: defaultSignedInIdentity.id,
-      role: "admin",
-      memberships: [home, other],
-      current_organization: { ...current, access: [] },
-    });
-  await page.route("**/api/auth/me", (route) =>
-    route.fulfill({
-      json: identity(
-        route.request().headers()["x-org"] === other.org_id ? other : home,
-      ),
-    }),
-  );
-  await page.route("**/api/auth/session/organization", (route) =>
-    route.fulfill({ json: identity(other) }),
-  );
+  const { other } = await installMultiOrgSession(page, {
+    other: {
+      org_id: "00000000-0000-4000-8000-000000000202",
+      name: "Other organization",
+      slug: "other",
+    },
+  });
   return other;
 }
 

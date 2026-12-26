@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import {
+  defaultOrganization,
   authMeBody,
   isEventStream,
   isSidebarDepartmentRead,
@@ -450,6 +451,7 @@ export async function mockAccessApi(
         json: {
           authenticated: true,
           user_id: options.identity?.id ?? ids.rosa,
+          organization_id: defaultOrganization.org_id,
           default_organization_blocked: null,
           setup_required: false,
         },

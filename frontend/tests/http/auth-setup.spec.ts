@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   authMeBody,
   expect,
   heldResponse,
@@ -228,6 +229,7 @@ test("login accepts email and does not send a username field", async ({
         ? {
             authenticated: true,
             user_id: "2cb24e31-8b78-4ec2-b33a-807a14b1f9e8",
+            organization_id: defaultOrganization.org_id,
             default_organization_blocked: null,
             setup_required: false,
           }

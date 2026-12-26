@@ -1,4 +1,5 @@
 import {
+  defaultOrganization,
   authMeBody,
   expect,
   heldResponse,
@@ -252,6 +253,7 @@ test("People membership cache is replaced when the verified account changes", as
       json: {
         authenticated: true,
         user_id: signedInId,
+        organization_id: defaultOrganization.org_id,
         setup_required: false,
         default_organization_blocked: null,
       },

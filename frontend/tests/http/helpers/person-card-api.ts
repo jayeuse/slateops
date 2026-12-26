@@ -1,4 +1,10 @@
-import { authMeBody, heldResponse, type Page, answeredHeaders } from "./test";
+import {
+  defaultOrganization,
+  authMeBody,
+  heldResponse,
+  type Page,
+  answeredHeaders,
+} from "./test";
 import { ids, mockAccessApi } from "./access-api";
 import { boardId, board, installBoardApi } from "./boards-api";
 import { installOpenViewEventSource } from "./openview-event-source";
@@ -356,6 +362,7 @@ export async function installPersonCardApi(
       json: {
         authenticated: true,
         user_id: state.viewer,
+        organization_id: defaultOrganization.org_id,
         default_organization_blocked: null,
         setup_required: false,
       },
