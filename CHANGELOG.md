@@ -132,6 +132,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- When something does not load, more places in Boards, OpenComms and linked records show a clear error block with its error code and a Try again button. (#270)
 - A thread in OpenComms has the same title in the header list as in the sidebar. (#268)
 - The author of a post and the managers of its board keep its notification after the post expires. (#267)
 - A required text of only spaces is refused everywhere, and the Sandbox refuses a web address that Publish would refuse. (#266)
