@@ -6,6 +6,7 @@ import {
   accessSummary,
   detailsConflicts,
   entriesFromAccessDraft,
+  groupErrorMessage,
   groupFiltersFromParams,
   mergeMembers,
   resolveAccess,
@@ -16,6 +17,7 @@ import {
   strongestLevel,
   summaryLabel,
 } from "../../../src/components/systems/access/helpers/groups";
+import { ApiError } from "../../../src/lib/api";
 import type {
   AccessDepartment,
   AccessGroupAccessEntry,
@@ -250,6 +252,32 @@ test.describe("group save merges", () => {
         entry(inventory, prices, "read"),
         entry(finance, null, "read"),
       ]),
+    );
+  });
+});
+
+test.describe("group command errors", () => {
+  test("a write refused by the read-only license says so, and a plain 403 speaks of access", () => {
+    const readOnly =
+      "Slate Operations is read-only until your administrator renews the license.";
+    expect(
+      groupErrorMessage(
+        new ApiError(
+          403,
+          readOnly,
+          { code: "license_read_only", message: readOnly },
+          "license_read_only",
+        ),
+        "The changes could not be saved. Try again.",
+      ),
+    ).toBe(readOnly);
+    expect(
+      groupErrorMessage(
+        new ApiError(403, "Private detail"),
+        "The changes could not be saved. Try again.",
+      ),
+    ).toBe(
+      "You can no longer change this group. Reload the page to check your access.",
     );
   });
 });

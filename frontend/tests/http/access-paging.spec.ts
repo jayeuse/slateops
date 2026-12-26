@@ -1336,6 +1336,12 @@ test("Back to top jumps instantly when the app sets data-motion reduced", async 
   addPeople(api, 120, 700);
   await page.goto("/access?view=people");
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+  // The table scrolls only once the people have replaced its placeholder.
+  await expect(
+    page
+      .getByRole("table", { name: "People", exact: true })
+      .locator("tbody tr"),
+  ).toHaveCount(50);
   const scroller = page
     .locator('[data-slot="table-container"]')
     .filter({ visible: true });

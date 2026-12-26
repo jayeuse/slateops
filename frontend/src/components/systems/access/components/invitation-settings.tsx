@@ -46,19 +46,8 @@ import { invitationSettingsDraftJournal } from "../state/form-drafts";
 import { ActionError } from "./editor-conflicts";
 import { TextField } from "./people-fields";
 import { ReadError } from "@/components/ui/read-error";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isStaleRevision } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
-
-function isStaleRevision(error: unknown): boolean {
-  if (!(error instanceof ApiError) || error.status !== 409) return false;
-  const details: unknown = error.details;
-  return (
-    typeof details === "object" &&
-    details !== null &&
-    "code" in details &&
-    details.code === "stale_revision"
-  );
-}
 
 function days(count: number) {
   return `${count} ${count === 1 ? "day" : "days"}`;

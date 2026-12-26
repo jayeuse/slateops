@@ -96,7 +96,7 @@ import {
 } from "./security-policy-form";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { useErrorText } from "@/lib/use-error-text";
-import { apiErrorReference } from "@/lib/api-errors";
+import { apiErrorReference, isStaleRevision } from "@/lib/api-errors";
 
 // Mapped from the refusal's code (mfa_enrollment_required); the alert's
 // button beside it opens the setup.
@@ -674,11 +674,7 @@ export function SecurityView({
       requestSessionRecheck();
     } catch (caught) {
       if (!owns(next)) return;
-      if (
-        caught instanceof ApiError &&
-        caught.status === 409 &&
-        caught.code === "stale_revision"
-      ) {
+      if (isStaleRevision(caught)) {
         setSecurityStale(true);
         setSecurityRefreshRequired(true);
         try {
