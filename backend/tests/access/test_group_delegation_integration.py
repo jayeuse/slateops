@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from app.core.base_model import utc_now
 from app.systems.access.policy.models import Group, GroupMember
+from app.systems.access.policy.scope import level_for
 from app.systems.access.users.models import User, UserRole, UserStatus
 from app.systems.sandbox.modules.models import Module
 from tests.access.group_delegation_support import DelegationWorld
@@ -216,6 +217,35 @@ def test_administrator_replaces_members_of_any_group(world: DelegationWorld) -> 
 
     assert response.status_code == 200, response.text
     assert world.members(group) == {world.pending.id}
+
+
+def test_an_invited_person_who_is_active_in_another_organization_can_join(
+    world: DelegationWorld,
+) -> None:
+    """Their account is active, but they have not accepted this organization's invitation,
+    so the group gives them nothing yet."""
+
+    membership_of(world.db, world.guest.id).status = UserStatus.PENDING.value
+    world.db.flush()
+    group = world.inventory_group
+
+    response = _put_members(world, world.manager, group, [world.guest.id], _etag(group))
+
+    assert response.status_code == 200, response.text
+    assert world.members(group) == {world.guest.id}
+    assert level_for(world.db, world.guest, world.inventory.id) is None
+
+
+def test_an_invited_person_whose_account_is_disabled_cannot_join(world: DelegationWorld) -> None:
+    world.guest.status = UserStatus.DISABLED.value
+    membership_of(world.db, world.guest.id).status = UserStatus.PENDING.value
+    world.db.flush()
+    group = world.inventory_group
+
+    response = _put_members(world, world.manager, group, [world.guest.id], _etag(group))
+
+    assert response.status_code == 409
+    assert world.members(group) == {world.plain.id}
 
 
 def test_group_patch_no_longer_accepts_members(world: DelegationWorld) -> None:
