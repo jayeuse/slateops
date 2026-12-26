@@ -1,19 +1,18 @@
 "use client";
 
 import type { Route } from "next";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DialogCloseButton } from "@/components/ui/dialog";
 import { PersonAvatar } from "@/components/person-avatar";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
@@ -123,19 +122,7 @@ export function AuditEventSheet({
                 </SheetDescription>
               </div>
             </SheetHeader>
-            <SheetClose
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute top-3 right-3"
-                  aria-label="Close event details"
-                />
-              }
-            >
-              <X aria-hidden="true" />
-            </SheetClose>
+            <DialogCloseButton label="Close event details" />
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5">
               <section aria-labelledby={`${log.id}-changed`}>
                 <h3

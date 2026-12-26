@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- The close button in seven dialogs and panels has the same quiet look as in all other dialogs. (#271)
 - Internal: Boards keeps the words of its error messages in one place. (#269)
 - Internal: the browser tests build the organization reply in one place, complete as the real server sends it. (#249)
 - Internal: the browser tests sign people in with the same complete reply as the real server, including the organization. (#250)

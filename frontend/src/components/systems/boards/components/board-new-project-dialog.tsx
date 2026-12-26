@@ -32,6 +32,7 @@ import {
   type BoardManagementDraft,
 } from "../domain/board-details";
 import { useErrorText } from "@/lib/use-error-text";
+import { useDiscardGuard } from "../../shared/hooks/use-discard-guard";
 
 /**
  * New project board (BR30), for administrators from All boards: Name and
@@ -52,7 +53,6 @@ export function BoardNewProjectDialog({
   const [pending, setPending] = useState(false);
   const [errorFailure, setError] = useErrorText();
   const error = errorFailure?.message ?? null;
-  const [discardOpen, setDiscardOpen] = useState(false);
   const pendingRef = useRef(false);
   const dirty = draft.name !== "" || draft.description !== "";
   const named = draft.name.trim().length > 0;
@@ -62,14 +62,15 @@ export function BoardNewProjectDialog({
     setError(null);
   }
 
-  function requestClose() {
-    if (pendingRef.current) return;
-    if (dirty) setDiscardOpen(true);
-    else {
-      reset();
-      onOpenChange(false);
-    }
-  }
+  const { discardOpen, requestClose, cancelDiscard, confirmDiscard } =
+    useDiscardGuard({
+      dirty,
+      pending,
+      onClose: () => {
+        reset();
+        onOpenChange(false);
+      },
+    });
 
   async function create() {
     if (pendingRef.current || !validDraft(draft)) return;
@@ -192,12 +193,8 @@ export function BoardNewProjectDialog({
         description="The name and description you typed will be lost."
         tone="destructive"
         confirmLabel="Discard new board"
-        onCancel={() => setDiscardOpen(false)}
-        onConfirm={() => {
-          setDiscardOpen(false);
-          reset();
-          onOpenChange(false);
-        }}
+        onCancel={cancelDiscard}
+        onConfirm={confirmDiscard}
       />
     </>
   );

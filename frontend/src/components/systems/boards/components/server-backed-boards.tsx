@@ -517,6 +517,31 @@ function ServerBackedBoardsContent() {
     />
   );
 
+  // One question guards both screens; it waits while a save runs.
+  const discardQuestion = (
+    <ConfirmDialog
+      open={pendingNavigation !== null}
+      title="Discard unsaved board changes?"
+      description={
+        currentDraftState?.section === "gantt"
+          ? "Your staged date changes on the Gantt will be lost."
+          : "Your unsaved event or post changes will be lost."
+      }
+      tone="destructive"
+      confirmLabel="Discard changes"
+      locked={currentDraftState?.pending ?? false}
+      disabledReason={
+        currentDraftState?.pending ? "Wait for the save to finish." : null
+      }
+      onCancel={() => setPendingNavigation(null)}
+      onConfirm={() => {
+        const resume = pendingNavigation;
+        setPendingNavigation(null);
+        resume?.();
+      }}
+    />
+  );
+
   if (myCalendar)
     return (
       <div className={pageClass}>
@@ -536,23 +561,7 @@ function ServerBackedBoardsContent() {
           onDraftStateChange={onMyCalendarDraftStateChange}
           regionClassName={boardsRegionClass}
         />
-        <ConfirmDialog
-          open={pendingNavigation !== null}
-          title="Discard unsaved board changes?"
-          description="Your unsaved event or post changes will be lost."
-          tone="destructive"
-          confirmLabel="Discard changes"
-          locked={currentDraftState?.pending ?? false}
-          disabledReason={
-            currentDraftState?.pending ? "Wait for the save to finish." : null
-          }
-          onCancel={() => setPendingNavigation(null)}
-          onConfirm={() => {
-            const resume = pendingNavigation;
-            setPendingNavigation(null);
-            resume?.();
-          }}
-        />
+        {discardQuestion}
       </div>
     );
 
@@ -769,27 +778,7 @@ function ServerBackedBoardsContent() {
           </>
         )}
       </LoadingRegion>
-      <ConfirmDialog
-        open={pendingNavigation !== null}
-        title="Discard unsaved board changes?"
-        description={
-          currentDraftState?.section === "gantt"
-            ? "Your staged date changes on the Gantt will be lost."
-            : "Your unsaved event or post changes will be lost."
-        }
-        tone="destructive"
-        confirmLabel="Discard changes"
-        locked={currentDraftState?.pending ?? false}
-        disabledReason={
-          currentDraftState?.pending ? "Wait for the save to finish." : null
-        }
-        onCancel={() => setPendingNavigation(null)}
-        onConfirm={() => {
-          const resume = pendingNavigation;
-          setPendingNavigation(null);
-          resume?.();
-        }}
-      />
+      {discardQuestion}
     </div>
   );
 }

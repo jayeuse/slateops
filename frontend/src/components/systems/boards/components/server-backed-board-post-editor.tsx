@@ -36,6 +36,7 @@ import {
   validPostLinks,
 } from "../hooks/use-server-board-post-editor";
 import type { PostEditorForm } from "../hooks/post-editor-state";
+import { useDiscardGuard } from "../../shared/hooks/use-discard-guard";
 export type { PostEditorForm };
 
 export type PostEditorView = {
@@ -690,7 +691,6 @@ export function BoardPostEditorDialog({
   onClose: () => void;
   onPublished: (postId: string) => void;
 }) {
-  const [discardOpen, setDiscardOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   // Which button's step is under way, for its pending label.
   const [running, setRunning] = useState<PostEditorStep | null>(null);
@@ -703,16 +703,16 @@ export function BoardPostEditorDialog({
 
   function close() {
     editor.close();
-    setDiscardOpen(false);
     setScheduleOpen(false);
     onClose();
   }
 
-  function requestClose() {
-    if (view.pending) return;
-    if (changed && view.canEdit) setDiscardOpen(true);
-    else close();
-  }
+  const { discardOpen, requestClose, cancelDiscard, confirmDiscard } =
+    useDiscardGuard({
+      dirty: changed && view.canEdit,
+      pending: view.pending,
+      onClose: close,
+    });
 
   return (
     <>
@@ -779,8 +779,8 @@ export function BoardPostEditorDialog({
         disabledReason={
           view.pending ? "Wait for the post change to finish." : null
         }
-        onCancel={() => setDiscardOpen(false)}
-        onConfirm={close}
+        onCancel={cancelDiscard}
+        onConfirm={confirmDiscard}
       />
     </>
   );
