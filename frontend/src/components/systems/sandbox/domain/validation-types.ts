@@ -1,3 +1,5 @@
+import { SANDBOX_DOCUMENT_LIMITS } from "./document-types";
+
 export type SandboxValidationIssue = {
   code: string;
   severity: "error";
@@ -6,19 +8,10 @@ export type SandboxValidationIssue = {
   moduleId?: string;
 };
 
+/** The document's limits, with the name the design checks use for mappings. */
 export const SANDBOX_LIMITS = {
-  fileBytes: 2 * 1024 * 1024,
-  departments: 100,
-  modules: 500,
-  fields: 5_000,
-  relationships: 1_000,
-  relationshipMappings: 1_000,
-  versions: 50,
-  nameCharacters: 80,
-  textCharacters: 1_000,
-  selectOptions: 100,
-  selectOptionCharacters: 100,
-  layoutCoordinate: 100_000,
+  ...SANDBOX_DOCUMENT_LIMITS,
+  relationshipMappings: SANDBOX_DOCUMENT_LIMITS.fieldMappings,
 } as const;
 
 export function issue(
