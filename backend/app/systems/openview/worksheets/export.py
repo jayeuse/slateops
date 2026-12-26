@@ -53,6 +53,7 @@ from app.systems.openview.worksheets.structure import (
     WorksheetStructure,
 )
 from app.systems.openview.worksheets.template import build_template, template_bytes
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.records import export as record_export
 
@@ -106,7 +107,7 @@ def _export_column(db: Session, column: Column, depth: int = 0) -> ExportColumn:
         return ExportColumn(column.name, FieldType.SELECT, options)
     if isinstance(column, SheetLookupColumn):
         source = db.get(Field, column.lookup.fieldId)
-        kind = FieldType(source.type) if source is not None else FieldType.TEXT
+        kind = effective_type(source) if source is not None else FieldType.TEXT
         # A choice lookup is projected as its label already; a person stays a person.
         if kind in {FieldType.SELECT, FieldType.RELATIONSHIP}:
             kind = FieldType.TEXT

@@ -57,6 +57,7 @@ from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
+from app.systems.sandbox.records.display import select_options_for
 
 if TYPE_CHECKING:
     from app.systems.openview.worksheets.link_projection import Link
@@ -232,11 +233,7 @@ def _lookup(db: Session, key: str, column: SheetLookupColumn, link: "Link",
         else:
             raw = link.data[str(source.id)]
         if kind is FieldType.SELECT:
-            options = {
-                option["id"]: option["label"] for option in source.config.get("options", [])
-                if isinstance(option, dict) and isinstance(option.get("id"), str)
-                and isinstance(option.get("label"), str)
-            }
+            options = {item["id"]: item["label"] for item in select_options_for(db, source)}
             text = _option_label(raw, options)
             value = func.to_jsonb(text) if options else _no_value()
         elif kind.value in NUMERIC_TYPES:

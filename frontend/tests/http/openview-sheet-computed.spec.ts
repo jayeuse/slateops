@@ -161,6 +161,76 @@ test("a computed column is built from inserted names and functions, previews row
   ).toHaveAttribute("aria-readonly", "true");
 });
 
+test("a lookup of a calculated number can be inserted, a lookup of a calculated text cannot", async ({
+  page,
+}) => {
+  const calculated = (id: string, name: string, resultType: string) => ({
+    id,
+    name,
+    type: "calculated",
+    config: {
+      expression: "{f:00000000-0000-4000-8000-0000000009b0} * 1",
+      kind: "formula",
+      result_type: resultType,
+      repair: null,
+    },
+  });
+  const average = "00000000-0000-4000-8000-0000000009b1";
+  const remark = "00000000-0000-4000-8000-0000000009b2";
+  const base = sheet();
+  const lookup = (key: string, name: string, fieldId: string) => ({
+    key,
+    name,
+    type: "lookup",
+    lookup: { linkKey: "c1", fieldId },
+  });
+  const state = {
+    ...base,
+    detail: {
+      ...base.detail,
+      structure: {
+        structureVersion: 1,
+        nextColumnSeq: 4,
+        columns: [
+          {
+            key: "c1",
+            name: "Student",
+            type: "link",
+            link: { moduleId: students },
+          },
+          lookup("c2", "Year average", average),
+          lookup("c3", "Remark", remark),
+        ],
+        groups: [],
+        totals: {},
+      },
+    },
+    totals: {},
+  };
+  await signedInAs(page, editor);
+  const api = await installSheetPageApi(page, state);
+  await installSheetEditApi(page, api, {
+    moduleFields: {
+      [students]: [
+        calculated(average, "Year average", "decimal"),
+        calculated(remark, "Remark", "text"),
+      ],
+    },
+  });
+  await page.goto(`/openview?sheet=${sheetId}`);
+  const grid = page.getByRole("grid", { name: "Class 1A" });
+
+  await grid.getByRole("button", { name: "Add column" }).click();
+  const popover = page.getByRole("dialog", { name: "Add column" });
+  await popover
+    .getByRole("combobox", { name: "Type" })
+    .selectOption("Computed");
+
+  await expect(
+    popover.getByRole("group", { name: "Insert a column" }).getByRole("button"),
+  ).toHaveText(["{Year average}"]);
+});
+
 test("a renamed column keeps every expression that reads it, which then shows the new name", async ({
   page,
 }) => {

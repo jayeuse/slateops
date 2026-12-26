@@ -38,6 +38,7 @@ from app.systems.openview.worksheets.structure import (
     SheetLookupColumn,
     WorksheetStructure,
 )
+from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field
 
 
@@ -108,6 +109,12 @@ def check_sources(db: Session, user: User, sheet: Worksheet, old: Mapping[str, C
             raise _invalid(column, "both link columns must point to the same module")
 
 
+def holds_numbers(field: Field | None) -> bool:
+    """Whether a lookup of ``field`` gives numbers; a calculated field counts by its result."""
+
+    return field is not None and effective_type(field).value in NUMERIC_TYPES
+
+
 @dataclass(frozen=True)
 class Fact:
     """What one column costs to read: its expanded parts, its chain depth, numbers."""
@@ -163,7 +170,7 @@ class _Graph:
             found = Fact(source.size + 1, source.depth + 1, source.numeric)
         elif isinstance(column, SheetLookupColumn):
             field = self.db.get(Field, column.lookup.fieldId)
-            found = Fact(1, 0, field is not None and field.type in NUMERIC_TYPES)
+            found = Fact(1, 0, holds_numbers(field))
         else:
             found = Fact(1, 0, column is not None and column.type in NUMERIC_TYPES)
         self.facts[node] = found

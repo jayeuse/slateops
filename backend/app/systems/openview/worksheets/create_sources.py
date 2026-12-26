@@ -25,7 +25,6 @@ from app.systems.manage.licensing.limits import require_sheet_rows
 from app.systems.openview.worksheets.access import load_visible_worksheet, worksheet_states
 from app.systems.openview.worksheets.cells import row_bytes
 from app.systems.openview.worksheets.expression import (
-    NUMERIC_TYPES,
     ExpressionError,
     check_expressions,
     parse_stored,
@@ -41,7 +40,7 @@ from app.systems.openview.worksheets.models import (
 )
 from app.systems.openview.worksheets.row_writes import GAP, error
 from app.systems.openview.worksheets.schemas import SheetTemplateSource, WorksheetCreate
-from app.systems.openview.worksheets.sheet_lookup_save import check_sheet_graph
+from app.systems.openview.worksheets.sheet_lookup_save import check_sheet_graph, holds_numbers
 from app.systems.openview.worksheets.structure import (
     Column,
     SheetColumnGroup,
@@ -240,7 +239,7 @@ def finish(db: Session, draft: Draft) -> WorksheetStructure:
     for column in structure.columns:
         if isinstance(column, SheetLookupColumn):
             found = db.get(Field, column.lookup.fieldId)
-            if found is not None and found.type in NUMERIC_TYPES:
+            if holds_numbers(found):
                 numeric.add(column.key)
         elif isinstance(column, SheetFromSheetColumn):
             numeric.add(column.key)

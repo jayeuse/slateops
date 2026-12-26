@@ -534,7 +534,15 @@ export async function installSheetEditApi(
   sheetState: Awaited<ReturnType<typeof installSheetPageApi>>,
   options: {
     linkTargets?: SheetLinkTarget[];
-    moduleFields?: Record<string, { id: string; name: string; type: string }[]>;
+    moduleFields?: Record<
+      string,
+      {
+        id: string;
+        name: string;
+        type: string;
+        config?: Record<string, unknown>;
+      }[]
+    >;
     /** People the editor can see (the people route). */
     people?: { id: string; display_name: string }[];
   } = {},
@@ -805,11 +813,11 @@ export async function installSheetEditApi(
       return route.fulfill({
         json: {
           items: fields.map((field, position) => ({
+            config: {},
             ...field,
             module_id: moduleId,
             required: false,
             position,
-            config: {},
           })),
           pagination: {
             limit: 100,
