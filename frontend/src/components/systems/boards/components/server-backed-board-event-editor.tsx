@@ -4,10 +4,10 @@ import { useEffect, type ReactNode } from "react";
 import type { Route } from "next";
 import { useQuery } from "@tanstack/react-query";
 import { Temporal } from "@js-temporal/polyfill";
-import { Check } from "lucide-react";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { DialogFrameFooter } from "@/components/ui/dialog-frame";
 import {
@@ -22,7 +22,6 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { datetimeInputToUtc, datetimeOffsets } from "@/lib/date-time";
-import { cn } from "@/lib/utils";
 import type {
   BoardEvent,
   BoardEventCreateInput,
@@ -42,12 +41,7 @@ import {
 
 type Recurrence = BoardEvent["recurrence"];
 
-/** 44px fields on phones and tablets; the slim 32px from 1280px. */
-
-/**
- * A checkbox row: the 44px row is the target (32px from 1280px), and the
- * box is drawn from the label, so the native box is not a 16px target.
- */
+/** A check box row: the 44px row is the target (32px from 1280px). */
 function CheckRow({
   id,
   checked,
@@ -66,25 +60,13 @@ function CheckRow({
       htmlFor={id}
       className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50 xl:min-h-8"
     >
-      <input
+      <Checkbox
         id={id}
-        type="checkbox"
-        className="peer sr-only"
         checked={checked}
         disabled={disabled}
-        onChange={(event) => onChange(event.currentTarget.checked)}
+        className="data-disabled:opacity-100"
+        onCheckedChange={onChange}
       />
-      <span
-        aria-hidden="true"
-        className={cn(
-          "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 xl:size-3.5",
-          checked
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-input dark:bg-input/30",
-        )}
-      >
-        <Check className={cn("size-3.5", !checked && "invisible")} />
-      </span>
       {children}
     </label>
   );

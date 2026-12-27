@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./helpers/test";
+import { expect, test, type Locator, type Page } from "./helpers/test";
 import {
   boardId,
   installBoardDirectory,
@@ -66,10 +66,13 @@ function phoneProblems(page: Page) {
         if (found.closest('[aria-hidden="true"], [inert], [hidden]')) continue;
         let target: Element | null = found;
         let box = target.getBoundingClientRect();
-        // A visually hidden input is reached through its label.
-        if (box.width <= 1 && box.height <= 1) {
-          target = found.closest("label");
-          if (!target) continue;
+        // A visually hidden input, and a check box inside its label, are
+        // reached through the whole label row ("the whole row answers" below).
+        const row = found.closest("label");
+        const hidden = box.width <= 1 && box.height <= 1;
+        if (hidden && !row) continue;
+        if (row && (hidden || found.matches('[role="checkbox"]'))) {
+          target = row;
           box = target.getBoundingClientRect();
         }
         if (box.width === 0 || box.height === 0) continue;
@@ -158,6 +161,42 @@ test("the event editor keeps 44px targets at 390, all day or timed", async ({
   await editor.getByText("All day", { exact: true }).click();
   await expect(editor.getByLabel("Starts", { exact: true })).toBeVisible();
   await expectPhoneTargets(page, "Event editor, timed");
+});
+
+/** Taps a check box row at its outer corners, never on the box itself. */
+async function expectWholeRowAnswers(row: Locator, box: Locator) {
+  const size = (await row.boundingBox())!;
+  expect(size.height).toBeGreaterThanOrEqual(44);
+  const before = await box.isChecked();
+  await row.click({ position: { x: size.width - 2, y: 2 } });
+  await expect(box).toBeChecked({ checked: !before });
+  await row.click({ position: { x: 2, y: size.height - 2 } });
+  await expect(box).toBeChecked({ checked: before });
+}
+
+test("the whole row answers for a check box in the event editor and the label filter at 390", async ({
+  page,
+}) => {
+  await installKanbanApi(page, { level: "write" });
+  await page.goto(kanbanHref());
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const filters = page.getByRole("dialog", { name: "Filters", exact: true });
+  await expectWholeRowAnswers(
+    filters.locator("label", { hasText: "Expo" }),
+    filters.getByRole("checkbox", { name: "Expo" }),
+  );
+  await installCalendarApi(page);
+  await page.goto(calendarHref("&view=month"));
+  await page
+    .getByRole("button", { name: "New event", exact: true })
+    .first()
+    .click();
+  const editor = page.getByRole("dialog", { name: "New event", exact: true });
+  await expect(editor.getByLabel("Event title")).toBeVisible();
+  await expectWholeRowAnswers(
+    editor.locator("label", { hasText: "All day" }),
+    editor.getByRole("checkbox", { name: "All day" }),
+  );
 });
 
 test("My calendar keeps 44px targets at 390", async ({ page }) => {

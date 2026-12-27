@@ -11,6 +11,7 @@ import {
 import { PersonAvatar } from "@/components/person-avatar";
 import { AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import {
   Dialog,
@@ -374,15 +375,14 @@ function PhoneFilters({
                 return (
                   <label
                     key={label.id}
+                    htmlFor={`${id}-label-${label.id}`}
                     className="flex min-h-11 items-center gap-3"
                   >
-                    {/* The 44px row is the target; the box is drawn from
-                        the label, so the native box is not a 16px target. */}
-                    <input
-                      type="checkbox"
-                      className="peer sr-only"
+                    {/* The 44px row is the target. */}
+                    <Checkbox
+                      id={`${id}-label-${label.id}`}
                       checked={on}
-                      onChange={() =>
+                      onCheckedChange={() =>
                         choose({
                           labels: on
                             ? shown.labels.filter((item) => item !== label.id)
@@ -390,17 +390,6 @@ function PhoneFilters({
                         })
                       }
                     />
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-[4px] border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
-                        on
-                          ? "border-[var(--action)] bg-[var(--action)] text-[var(--action-ink)]"
-                          : "border-[var(--control-edge)]",
-                      )}
-                    >
-                      <Check className={cn("size-3", !on && "invisible")} />
-                    </span>
                     <LabelChip label={label} />
                   </label>
                 );
