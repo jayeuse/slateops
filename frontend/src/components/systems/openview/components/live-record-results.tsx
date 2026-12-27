@@ -61,6 +61,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSpacerRow } from "@/components/ui/infinite-table";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
 import {
   formatOpenViewFieldValue,
@@ -1208,25 +1209,15 @@ export function LiveRecordResults({
               const gap = windowRows.gapBefore(position);
               return (
                 <Fragment key={item.key}>
-                  {gap > 0 ? (
-                    <tr
-                      aria-hidden="true"
-                      role="presentation"
-                      data-spacer="true"
-                      className="border-0"
-                    >
-                      <td
-                        colSpan={
-                          tableFields.length +
-                          (selection ? 1 : 0) +
-                          (onAddCalculated ? 1 : 0) +
-                          1
-                        }
-                        className="p-0"
-                        style={{ height: gap }}
-                      />
-                    </tr>
-                  ) : null}
+                  <TableSpacerRow
+                    height={gap}
+                    colSpan={
+                      tableFields.length +
+                      (selection ? 1 : 0) +
+                      (onAddCalculated ? 1 : 0) +
+                      1
+                    }
+                  />
                   {/* OD6: one line per record; the whole row opens it.
                     A pinned cell is sticky, which keeps the open button's
                     overlay inside it, so the row opens the record itself. */}
@@ -1353,25 +1344,15 @@ export function LiveRecordResults({
                 </Fragment>
               );
             })}
-            {windowRows.trailing > 0 ? (
-              <tr
-                aria-hidden="true"
-                role="presentation"
-                data-spacer="true"
-                className="border-0"
-              >
-                <td
-                  colSpan={
-                    tableFields.length +
-                    (selection ? 1 : 0) +
-                    (onAddCalculated ? 1 : 0) +
-                    1
-                  }
-                  className="p-0"
-                  style={{ height: windowRows.trailing }}
-                />
-              </tr>
-            ) : null}
+            <TableSpacerRow
+              height={windowRows.trailing}
+              colSpan={
+                tableFields.length +
+                (selection ? 1 : 0) +
+                (onAddCalculated ? 1 : 0) +
+                1
+              }
+            />
           </TableBody>
         </table>
         {end}
