@@ -10,8 +10,8 @@ from sqlalchemy import Engine, and_, or_, select
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.core.database.organization_scope import bound_organization_column, scope_session
-from app.core.database.session import AuditSession
+from app.core.database.organization_scope import bound_organization_column
+from app.core.database.session import AuditSession, worker_audit_session
 from app.core.observability import failure_cause, log_event
 from app.systems.access.users.models import User
 from app.systems.comms.jobs import export_service as service
@@ -19,7 +19,7 @@ from app.systems.comms.jobs.encoding import MIME, ExportTooLarge, encode
 from app.systems.comms.jobs.models import CommsExport, CommsExportEntry
 from app.systems.comms.jobs.schemas import CommsExportRequest
 from app.systems.comms.messages.models import CommsMessage
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY
 from app.systems.platform.files.providers import (
     ProviderUnavailable,
     StorageBackend,
@@ -35,15 +35,13 @@ class ExportClaimLost(RuntimeError):
 
 
 def _session(engine: Engine, org: UUID, actor: UUID | None = None) -> AuditSession:
-    db = AuditSession(engine)
-    scope_session(db, org)
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
+    return worker_audit_session(
+        engine,
+        method="EXPORT",
+        path="/internal/comms/exports",
+        org_id=org,
         performed_by=actor,
-        request_id=uuid7(),
-        request_method="EXPORT",
-        request_path="/internal/comms/exports",
     )
-    return db
 
 
 def _claim(db: AuditSession, identity: UUID, now: datetime) -> WorkClaim | None:

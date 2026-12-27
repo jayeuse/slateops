@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.core.database.session import AuditSession
+from app.core.database.session import AuditSession, worker_audit_session
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.membership import current_membership
 from app.systems.access.users.models import User, UserRole, UserStatus
@@ -17,7 +17,6 @@ from app.systems.boards.access import has_level
 from app.systems.boards.models import Board, BoardStatus
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
 from app.systems.boards.post_service import manager, publish_locked
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
 from app.systems.platform.scheduling.service import (
     LEASE_DURATION,
@@ -35,13 +34,7 @@ def _current(now: datetime | None) -> datetime:
 
 
 def _session(engine: Engine) -> AuditSession:
-    db = AuditSession(engine)
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-        request_id=uuid7(),
-        request_method="SCHEDULE",
-        request_path="/internal/boards/post-scheduler",
-    )
-    return db
+    return worker_audit_session(engine, method="SCHEDULE", path="/internal/boards/post-scheduler")
 
 
 def claim_due_post_work(

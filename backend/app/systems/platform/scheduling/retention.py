@@ -17,12 +17,10 @@ from uuid import UUID
 
 from sqlalchemy import Engine, exists, func, select
 from sqlalchemy.orm import Session, aliased, load_only
-from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import session_organization
-from app.core.database.session import AuditSession
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.core.database.session import AuditSession, worker_audit_session
 from app.systems.openview.reports.deletion_service import delete_report_run
 from app.systems.openview.reports.models import Report, ReportRun
 from app.systems.platform.scheduling.models import InAppNotification, ScheduledWork
@@ -49,14 +47,12 @@ _FINISHED_EVENT_AGES = (
 
 
 def _session(engine: Engine) -> AuditSession:
-    db = AuditSession(engine)
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-        request_id=uuid7(),
-        request_method="RETENTION",
-        request_path="/internal/scheduling/retention",
+    return worker_audit_session(
+        engine,
+        method="RETENTION",
+        path="/internal/scheduling/retention",
         actor_label="Scheduled retention",
     )
-    return db
 
 
 def trim_automation_runs(db: Session, now: datetime) -> int:

@@ -8,11 +8,9 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Engine, exists, false, or_, select, true
 from sqlalchemy.orm import aliased, selectinload
-from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.core.database.organization_scope import scope_session
-from app.core.database.session import AuditSession
+from app.core.database.session import AuditSession, worker_audit_session
 from app.systems.comms.conversations.models import CommsConversation
 from app.systems.comms.jobs import export_service, retention, retention_files
 from app.systems.comms.jobs.models import (
@@ -38,7 +36,7 @@ from app.systems.comms.moderation.purge import _delete_batches
 from app.systems.comms.previews.jobs import discard_preview_work
 from app.systems.comms.realtime.events import message_event, user_event
 from app.systems.comms.realtime.publication import request_events, take_committed_events
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY
 from app.systems.platform.files.models import File
 from app.systems.platform.files.providers import ProviderUnavailable, StorageBackend
 from app.systems.platform.files.storage import get_storage
@@ -48,15 +46,13 @@ MESSAGE_BATCH = 100
 
 
 def _session(engine: Engine, org: UUID) -> AuditSession:
-    db = AuditSession(engine)
-    scope_session(db, org)
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-        request_id=uuid7(),
-        request_method="RETENTION",
-        request_path="/internal/comms/retention",
+    return worker_audit_session(
+        engine,
+        method="RETENTION",
+        path="/internal/comms/retention",
+        org_id=org,
         actor_label="Scheduled Comms retention",
     )
-    return db
 
 
 def _periods(

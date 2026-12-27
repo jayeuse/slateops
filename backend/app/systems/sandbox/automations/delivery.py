@@ -10,11 +10,9 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Engine, select
 from sqlalchemy.exc import SQLAlchemyError
-from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.core.database.organization_scope import scope_session
-from app.core.database.session import AuditSession
+from app.core.database.session import AuditSession, worker_audit_session
 from app.systems.access.users.models import User
 from app.systems.comms.conversations.models import CommsConversation
 from app.systems.comms.messages.admission import authorize_send
@@ -28,7 +26,7 @@ from app.systems.comms.messages.service import (
     send_message,
 )
 from app.systems.comms.realtime.publication import request_events, take_committed_events
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY
 from app.systems.sandbox.automations.models import AutomationPost
 
 Publish = Callable[[list[dict[str, Any]]], None]
@@ -45,15 +43,13 @@ class _PostRefused(RuntimeError):
 
 
 def _session(engine: Engine, org: UUID, author: UUID | None = None) -> AuditSession:
-    db = AuditSession(engine)
-    scope_session(db, org)
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
+    return worker_audit_session(
+        engine,
+        method="AUTOMATION",
+        path="/internal/automations/posts",
+        org_id=org,
         performed_by=author,
-        request_id=uuid7(),
-        request_method="AUTOMATION",
-        request_path="/internal/automations/posts",
     )
-    return db
 
 
 def _claim_due_post_ids(

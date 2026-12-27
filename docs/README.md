@@ -63,6 +63,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |
 | [cloud-pilot](plans/cloud-pilot.md) | proposed | — |
 | [codebase-consolidation](plans/codebase-consolidation.md) | in progress (Part 1, R17a and Part 6 done) | — |
+| [codebase-consolidation-part-2](plans/codebase-consolidation-part-2.md) | in progress | — |
 | [database-improvements](plans/database-improvements.md) | done | #81 to #99 |
 | [frontend-consolidation](plans/frontend-consolidation.md) | done (F19 not decided) | #164, #165, #167 to #174, #179, #180, #182, #183, #184, #186, #187 |
 | [mutation-survivors](plans/mutation-survivors.md) | reference (read by `mutation.yml`) | — |

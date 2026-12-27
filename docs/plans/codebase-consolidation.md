@@ -1,6 +1,6 @@
 # Codebase consolidation
 
-> **Status: in progress (2026-12-27). Part 1, card R17a and Part 6 are done.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
+> **Status: in progress (2026-12-27). Part 1, card R17a and Part 6 are done. Part 2 is in progress.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
 
 ## Problem
 
@@ -20,7 +20,7 @@ A new shared part needs all three points under "Test for 'consolidate or leave'"
 
 ## What this file does not hold
 
-Five cards of Part 1, two bugs, and decision D1 are not here. Rule SEC-R1 keeps their details out of a public repository. The owner has them with the full evidence for each card. An evidence number such as `V2#5` points to that evidence. This file is the only state log for all other cards.
+Five cards of Part 1, two bugs, and decision D1 are not here. Rule SEC-R1 keeps their details out of a public repository. The owner has them with the full evidence for each card. An evidence number such as `V2#5` points to that evidence. This file is the state log for all other cards, except the cards of Part 2.
 
 ## State
 
@@ -102,96 +102,11 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 ## Parts 2 to 8
 
-**Only Part 6 and card R17a are approved. Do not start the others.** The order is a proposal, with high risk first. Line counts are estimates.
+**Only Part 2, Part 6 and card R17a are approved. Do not start the others.** The order is a proposal, with high risk first. Line counts are estimates.
 
-### Part 2: server, high risk (not approved)
+### Part 2: server, high risk (approved)
 
-#### R8a. One worker session helper
-
-- **Do:** Add `worker_audit_session(engine, *, method, path, org_id=None, performed_by=None, actor_label=None)` in `manage/audit/context.py`. Replace the 9 `_session` copies.
-- **Keep:** The Comms workers call `scope_session` and pass an author; three platform workers have no organization argument; two retention workers add `actor_label`.
-- **Size:** M, about 60 lines. **Evidence:** V2#5
-
-#### R8b. One claim, lease, retry and cancel flow for scheduled work
-
-- **Do:** Add `claim_due_kind`, `locked_claim`, `fail_work_claim` and `cancel_work` in `platform/scheduling/service.py`. Replace 6 claims, 3 locked claims, 3 backoffs, 3 UTC helpers, 3 cancels.
-- **Keep:** Failure codes differ on purpose (`attempts_exhausted`, unavailable, `preview_unavailable`). `schedule_worker` has manual=True and StaleClaim. `claim_due_work` notifies on exhaustion.
-- **Users see:** None. The export worker also gains the `next_attempt_at` check, which closes a race.
-- **Size:** M, about 90 lines. **After:** R8a. **Evidence:** V2#5
-
-#### R9a. Permanent delete: one switch check and one error mapping
-
-- **Do:** Extend `sandbox/lifecycle/purge_support.py` with `require_purge_enabled()` and `lifecycle_http_error(exc)`. Use them in the 5 mappers and 9 routers.
-- **Keep:** Each router keeps the order of its checks. Read SECURITY.md first.
-- **Size:** M, about 85 lines. **Evidence:** V2#7
-
-#### R9b. Permanent delete: one confirm form
-
-- **Do:** Add LifecycleConfirmFields beside LifecyclePurgeReview in `shared/lifecycle-purge-review.tsx`. Replace 6 forms.
-- **Keep:** `autoComplete` off and current-password; exact-name match; each form keeps its own prompt and footer.
-- **Users see:** The OpenView record form goes from 44px to 32px fields on desktop.
-- **Size:** M, about 130 lines. **After:** R9a. **Evidence:** V6#2, bug V6B4
-
-#### R10a. If-Match by time stamp
-
-- **Do:** Add `require_updated_at_match(...)` and use it at the 4 Family A sites.
-- **Keep:** Each caller keeps its text and headers for status 412.
-- **Size:** S, about 30 lines. **Evidence:** V2#8
-
-#### R10b. If-Match by id and revision
-
-- **Do:** Add `require_etag_match(...)` and `row_etag(row)` in `openview/worksheets/serializers.py` for the 3 sheet sites.
-- **Keep:** `worksheet_changed` and `row_changed` stay different. `access/policy/service.py` has a text detail and stays separate.
-- **Size:** S, about 25 lines. **Evidence:** V2#8
-
-#### R10c. Comms ETag helpers
-
-- **Do:** Share `etag_digest`, `require_if_match` and `VERSIONED_RESPONSES` between the Comms sites.
-- **Keep:** Do not change the tuple format in `thread_state.py:143`, because that changes stored ETags. Each caller keeps its text for status 412.
-- **Size:** S, about 35 lines. **Evidence:** V2#8
-
-#### R10d. Conflict and stale-revision replies
-
-- **Do:** Server: small `stale_revision(label, current_revision, headers=None)`. Screens: small `parseStaleRevisionConflict(error)` in `openview/adapters/views-schemas.ts`.
-- **Keep:** No global error envelope. Charts and automations pass their own cache header. `reports/router.py:344` has its own message. The missing `isEditionRefusal` in calculated fields is on purpose.
-- **Size:** S, about 70 lines. **Evidence:** V2#16, V1#28
-
-#### R11. Automation routers share lock and database-error helpers
-
-- **Do:** New `openview/automations/_routing.py`: `managed_module`, `lock_department_module`, `database_errors`.
-- **Keep:** `create_module_link` keeps its own 404, 422 and 409 checks (`links_router.py:83-102`). `router.py` keeps its extra-module 403. The lock order does not change.
-- **Size:** S-M, about 95 lines. **Evidence:** V2#6
-
-#### R12. Guards and automations share condition checks
-
-- **Do:** Move the type sets, `_types_compatible`, `_validate_literal` and one `validate_condition_rhs` into `sandbox/fields` or `common/expressions`, so sandbox no longer imports from openview.
-- **Keep:** `guard_invalid` has no path; `automation_invalid` has path and reason.
-- **Size:** M, about 65 lines. **After:** R11. **Evidence:** V2#9
-
-#### R13a. One read-only check for a verified authenticator
-
-- **Do:** Add the property ProviderUser.has_verified_totp in `core/integrations/supabase_auth.py`. Use it at 10 sites.
-- **Keep:** The six security gates stay separate, and each keeps its own check.
-- **Size:** S, about 25 lines. **Evidence:** V5#1
-
-#### R13b. One post-sign-in token reader and one mfa_required reply
-
-- **Do:** Add `identity_access_token(request, identity)` and `mfa_required_error()` in `common/dependencies/auth.py`.
-- **Keep:** Keep `_resolve_identity` and `get_event_principal` separate.
-- **Size:** S, about 25 lines. **After:** R13a. **Evidence:** V2#20
-
-#### R14. One rule for the shown name of a person
-
-- **Do:** Add `user_display_name_sql()` and `user_display_name()` in `access/users/eligibility.py`. Replace about 30 copies.
-- **Keep:** `boards/activity_router.py:92` returns the username on purpose. Decide once if a name of only spaces counts as empty; today one site trims.
-- **Users see:** Comms search finds a person who has only a username.
-- **Size:** S, about 20 lines. **Evidence:** V2#3, bug V2B7
-
-#### R18. One list of field types that can be a title
-
-- **Do:** Add `TITLE_FIELD_TYPES` in `sandbox/fields/models.py`. Use it at 6 sites.
-- **Keep:** `sandbox/designs/mapping_validation.py:21-23` uses design words and stays separate.
-- **Size:** S, about 35 lines. **Evidence:** V5#3
+[codebase-consolidation-part-2](codebase-consolidation-part-2.md) holds cards R8a, R8b, R9a, R9b, R10a to R10d, R11, R12, R13a, R13b, R14 and R18, with their criteria, order and state.
 
 ### Part 3: screens, high risk (not approved)
 

@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
+from app.core.database import session as database_session
 from app.core.database.organization_scope import worker_organization
 from app.core.database.session import AuditSession
 from app.systems.platform.scheduling import retention
@@ -38,7 +39,7 @@ def sweep(
     connection = db.connection()
     with monkeypatch.context() as patched:
         patched.setattr(
-            retention,
+            database_session,
             "AuditSession",
             lambda _engine: AuditSession(bind=connection, join_transaction_mode="create_savepoint"),
         )
