@@ -21,6 +21,7 @@ from app.common.dependencies import (
     get_current_user,
     require_non_guest,
 )
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
 from app.common.preconditions import stale_revision
 from app.core.database import get_db
@@ -57,12 +58,7 @@ from app.systems.openview.reports.schemas import (
     ReportUpdate,
 )
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
-router = APIRouter(prefix="/reports", tags=["reports"], dependencies=[Depends(_private_cache)])
+router = APIRouter(prefix="/reports", tags=["reports"], dependencies=[Depends(private_no_store)])
 router.include_router(run_reader_router)
 router.include_router(purge_router)
 Reader = Annotated[User, Depends(get_current_user)]

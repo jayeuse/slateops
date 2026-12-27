@@ -18,6 +18,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.dependencies import get_current_user
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
 from app.common.preconditions import stale_revision
 from app.core.database import get_db
@@ -42,15 +43,10 @@ from app.systems.openview.dashboards.visibility import dashboard_departments
 from app.systems.openview.dashboards.widget_validation import validate_dashboard_widgets
 from app.systems.sandbox.departments.models import Department
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 router = APIRouter(
     prefix="/dashboards",
     tags=["dashboards"],
-    dependencies=[Depends(_private_cache)],
+    dependencies=[Depends(private_no_store)],
 )
 Reader = Annotated[User, Depends(get_current_user)]
 # Changing a Dashboard needs ``manage`` on its department; each route checks it.

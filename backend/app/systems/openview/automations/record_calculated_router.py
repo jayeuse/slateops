@@ -3,11 +3,12 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.common.expressions.grammar import ExpressionError, parse_stored, references
 from app.core.database import get_db
 from app.systems.access.policy.checks import can_read_module
@@ -32,11 +33,7 @@ from app.systems.sandbox.relationships.models import RelationshipEdge
 LINKED_RECORDS_LIMIT = 20
 
 
-def _private_cache(response: Response) -> None:
-    response.headers.update(service.CACHE)
-
-
-router = APIRouter(tags=["automations"], dependencies=[Depends(_private_cache)])
+router = APIRouter(tags=["automations"], dependencies=[Depends(private_no_store)])
 ReadUser = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]
 

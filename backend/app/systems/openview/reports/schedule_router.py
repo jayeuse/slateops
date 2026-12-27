@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import CurrentIdentity, get_current_identity, get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.common.preconditions import stale_revision
 from app.core.base_model import utc_now
 from app.core.database import get_db
@@ -38,12 +39,7 @@ from app.systems.platform.scheduling.materializer import next_due_after
 from app.systems.platform.scheduling.models import ScheduledWork, WorkState
 from app.systems.platform.scheduling.service import report_source
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
-router = APIRouter(prefix="/reports", tags=["reports"], dependencies=[Depends(_private_cache)])
+router = APIRouter(prefix="/reports", tags=["reports"], dependencies=[Depends(private_no_store)])
 Reader = Annotated[User, Depends(get_current_user)]
 # Changing a schedule needs ``manage`` on the Report module; each route checks it.
 Writer = Annotated[User, Depends(get_current_user)]

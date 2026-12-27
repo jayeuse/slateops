@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Header, Response, status
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import no_store
 from app.core.database import get_db
 from app.systems.access.users.models import User
 from app.systems.openview.worksheets.access import load_visible_worksheet
@@ -21,12 +22,7 @@ from app.systems.openview.worksheets.schemas import (
     SheetRowUpdate,
 )
 
-
-def _no_store(response: Response) -> None:
-    response.headers["Cache-Control"] = "no-store"
-
-
-router = APIRouter(tags=["worksheets"], dependencies=[Depends(_no_store)])
+router = APIRouter(tags=["worksheets"], dependencies=[Depends(no_store)])
 Actor = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]
 IfMatch = Annotated[str | None, Header(alias="If-Match")]

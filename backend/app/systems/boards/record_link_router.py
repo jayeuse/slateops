@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user, require_non_guest
+from app.common.dependencies.headers import private_no_store
 from app.core.database import get_db
 from app.systems.access.users.models import User
 from app.systems.boards.record_link_models import (
@@ -17,16 +18,11 @@ from app.systems.boards.record_link_models import (
 from app.systems.boards.record_link_service import link_record, listed_links, unlink_record
 from app.systems.platform.files.access import fresh_user
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 router = APIRouter(
     prefix="/boards",
     tags=["board record links"],
     dependencies=[
-        Depends(_private_cache),
+        Depends(private_no_store),
         Depends(get_current_user),
     ],
 )

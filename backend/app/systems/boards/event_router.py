@@ -15,6 +15,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from uuid6 import uuid7
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import (
     ListQuerySpec,
     execute_standard_list,
@@ -81,11 +82,7 @@ EVENT_FIELDS = (
 )
 
 
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
-router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(_private_cache)])
+router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(private_no_store)])
 router.include_router(purge_router)
 Reader = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]

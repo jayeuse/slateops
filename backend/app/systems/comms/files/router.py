@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, Depends, Request, Response
 from pydantic import ConfigDict
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
@@ -43,14 +44,10 @@ class CommsFile(WireModel):
     updated_at: datetime
 
 
-def _private(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 router = APIRouter(
     prefix="/comms/conversations",
     tags=["comms"],
-    dependencies=[Depends(get_current_membership), Depends(_private)],
+    dependencies=[Depends(get_current_membership), Depends(private_no_store)],
 )
 DB = Annotated[AuditSession, Depends(get_db)]
 Actor = Annotated[User, Depends(get_account_user)]

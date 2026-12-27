@@ -35,7 +35,7 @@ One card is one PR. The bug fixes are first.
 | 7 | R25a One loop that reads all pages | S-M | | done, #308 |
 | 8 | R25b One check for a list page | M | R25a | done, #309 |
 | 9 | R30c Shared table shell | M | | done, #310 |
-| 10 | R31 One "do not store" helper | S | | not started |
+| 10 | R31 One "do not store" helper | S | | done, #311 |
 | 11 | R28 One sign-out helper | S | | not started |
 
 ## Decisions

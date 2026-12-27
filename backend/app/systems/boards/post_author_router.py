@@ -5,13 +5,14 @@ from enum import StrEnum
 from typing import Annotated, Any, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import (
     ListQuerySpec,
     StandardListRequest,
@@ -29,12 +30,7 @@ from app.systems.boards.post_models import BoardPost, BoardPostRevision
 from app.systems.boards.post_service import manager, published_expiry
 from app.systems.boards.router import _board_with_access
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
-router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(_private_cache)])
+router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(private_no_store)])
 Reader = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]
 

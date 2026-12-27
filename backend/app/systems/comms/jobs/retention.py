@@ -11,6 +11,7 @@ from sqlalchemy import false, func, or_, select, text, true
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column
 from app.core.database.session import AuditSession, get_db
@@ -18,7 +19,7 @@ from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
 from app.systems.comms.access import error, require_conversation_access
 from app.systems.comms.conversations.models import CommsConversation
-from app.systems.comms.conversations.service import private, transaction
+from app.systems.comms.conversations.service import transaction
 from app.systems.comms.jobs.models import CommsRetentionPolicy
 from app.systems.comms.jobs.protected import admin, password_admin
 from app.systems.comms.jobs.schemas import (
@@ -223,7 +224,7 @@ def get_policy(
         else WorkspaceScope(kind="workspace")
     )
     _authorized_scope(db, actor, scope)
-    private(http)
+    private_no_store(http)
     http.headers["ETag"] = version(db, scope)
     return resolve(db, scope)
 
@@ -253,7 +254,7 @@ def preview(
         )
     except LifecycleError as exc:
         raise error("comms_conflict", "Preview is unavailable", int(exc.status_code)) from exc
-    private(http)
+    private_no_store(http)
     return RetentionPreview(
         **value.model_dump(),
         message_count=messages,
@@ -321,7 +322,7 @@ def update(
             row.revision += 1
         db.flush()
         value = resolve(db, proposal.scope)
-        private(http)
+        private_no_store(http)
         http.headers["ETag"] = version(db, proposal.scope)
         organization_event(db, "structure")
     return value

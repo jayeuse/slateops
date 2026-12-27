@@ -10,12 +10,13 @@ page of rows can never cost more than one read (S-11).
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import no_store
 from app.common.listing import PaginationMetadata, StandardListResponse
 from app.core.database import get_db
 from app.systems.access.users.models import User
@@ -29,12 +30,7 @@ from app.systems.openview.worksheets.sheet_lookup_cost import Budget
 from app.systems.openview.worksheets.structure import SheetLinkColumn, WorksheetStructure
 from app.systems.sandbox.records.access import record_access
 
-
-def _no_store(response: Response) -> None:
-    response.headers["Cache-Control"] = "no-store"
-
-
-router = APIRouter(tags=["worksheets"], dependencies=[Depends(_no_store)])
+router = APIRouter(tags=["worksheets"], dependencies=[Depends(no_store)])
 Actor = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]
 

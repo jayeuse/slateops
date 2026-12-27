@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Response
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import StandardListResponse
 from app.core.base_model import utc_now
 from app.core.database.session import AuditSession, get_db
@@ -66,7 +67,7 @@ router = APIRouter(
 def list_conversations(
     db: DB, actor: Actor, response: Response, query: Annotated[ConversationQuery, Query()]
 ) -> Any:
-    service.private(response)
+    private_no_store(response)
     return reads.conversation_page(db, actor, query)
 
 
@@ -82,7 +83,7 @@ def get_conversation(conversation_id: UUID, db: DB, actor: Actor, response: Resp
 def list_categories(
     db: DB, actor: Actor, response: Response, query: Annotated[CategoryQuery, Query()]
 ) -> Any:
-    service.private(response)
+    private_no_store(response)
     return reads.category_page(db, actor, query)
 
 
@@ -240,7 +241,7 @@ def list_members(
     query: Annotated[MemberQuery, Query()],
 ) -> Any:
     require_conversation_access(db, actor, conversation_id, "read")
-    service.private(response)
+    private_no_store(response)
     return reads.member_page(db, actor, conversation_id, query)
 
 
@@ -262,7 +263,7 @@ def set_member_role(
         membership_event(db, row, user_id)
         db.flush()
         result = reads.member_response(db, actor, row, user_id)
-        service.private(response)
+        private_no_store(response)
     return result
 
 
@@ -281,7 +282,7 @@ def remove_member(
         mutations.remove_member(db, row, user_id)
         revoke_stale(db)
         membership_event(db, row, user_id)
-        service.private(response)
+        private_no_store(response)
 
 
 @router.post(
@@ -315,7 +316,7 @@ def duplicate(
 def list_blocks(
     db: DB, actor: Actor, response: Response, query: Annotated[BlockQuery, Query()]
 ) -> Any:
-    service.private(response)
+    private_no_store(response)
     return reads.block_page(db, actor, query)
 
 
@@ -325,7 +326,7 @@ def block(payload: BlockRequest, db: DB, actor: Actor, response: Response) -> No
         if directs.toggle_block(db, actor, payload.blocked_user_id, enabled=True):
             user_event(db, actor.id, "grants", {})
             user_event(db, payload.blocked_user_id, "grants", {})
-        service.private(response)
+        private_no_store(response)
 
 
 @router.delete("/direct-blocks/{user_id}", status_code=204)
@@ -334,4 +335,4 @@ def unblock(user_id: UUID, db: DB, actor: Actor, response: Response) -> None:
         if directs.toggle_block(db, actor, user_id, enabled=False):
             user_event(db, actor.id, "grants", {})
             user_event(db, user_id, "grants", {})
-        service.private(response)
+        private_no_store(response)

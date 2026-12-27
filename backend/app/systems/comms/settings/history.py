@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import (
     ListQuerySpec,
     StandardListRequest,
@@ -20,7 +21,7 @@ from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
 from app.systems.comms.access import error
-from app.systems.comms.conversations.service import private, transaction
+from app.systems.comms.conversations.service import transaction
 from app.systems.comms.jobs.protected import admin, password_admin
 from app.systems.comms.messages.interaction_schemas import TimeList, TimeSort
 from app.systems.comms.realtime.events import organization_event
@@ -82,7 +83,7 @@ def listing(db: AuditSession, actor: User, scope: Scope, params: TimeList, http:
             tie_breaker=AuditLog.id.expression,
         ),
     )
-    private(http)
+    private_no_store(http)
     return Page(items=[entries[row.id] for row in page.items], pagination=page.pagination)
 
 
@@ -90,7 +91,7 @@ def item(
     db: AuditSession, actor: User, scope: Scope, identity: UUID, http: Response
 ) -> ConfigurationHistory:
     authorize(db, actor, scope)
-    private(http)
+    private_no_store(http)
     return load(db, scope, identity)
 
 
@@ -170,7 +171,7 @@ def preview(
         )
     except LifecycleError as exc:
         raise confirmation_failure(int(exc.status_code)) from exc
-    private(http)
+    private_no_store(http)
     http.headers["ETag"] = tag
     return ConfigurationRestorePreview.model_validate(
         {

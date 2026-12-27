@@ -16,12 +16,13 @@ from math import ceil
 from typing import Annotated, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import no_store
 from app.core import base_model
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -40,12 +41,7 @@ from app.systems.openview.worksheets.models import Worksheet, WorksheetRealtimeG
 from app.systems.openview.worksheets.row_writes import error
 from app.systems.platform.realtime.tokens import mint_presence_token
 
-
-def _no_store(response: Response) -> None:
-    response.headers["Cache-Control"] = "no-store"
-
-
-router = APIRouter(tags=["worksheets"], dependencies=[Depends(_no_store)])
+router = APIRouter(tags=["worksheets"], dependencies=[Depends(no_store)])
 Actor = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]
 

@@ -8,13 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.core.database.organization_scope import bound_organization_column
 from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import Membership, User
 from app.systems.comms.access import error, fresh_membership, require_conversation_access
 from app.systems.comms.conversations.service import (
-    private,
     require_visible_category,
     transaction,
 )
@@ -47,7 +47,7 @@ VERSIONED: dict[int | str, dict[str, Any]] = {
 def _version(
     response: Response, value: PersonalPreferences | MemberPreferences | CategoryPreferences
 ) -> None:
-    private(response)
+    private_no_store(response)
     serialized = value.model_dump_json(exclude_unset=isinstance(value, PersonalPreferences))
     response.headers["ETag"] = quoted_digest(serialized.encode())
 

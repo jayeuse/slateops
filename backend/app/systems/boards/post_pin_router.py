@@ -8,12 +8,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
 from app.systems.boards.post_listing import display_join
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.post_router import _private_cache
 from app.systems.boards.post_schemas import PostMutationResponse, PostPin
 from app.systems.boards.post_service import (
     check_board,
@@ -26,7 +26,7 @@ from app.systems.boards.post_service import (
 from app.systems.boards.router import _board_with_access
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
 
-router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(_private_cache)])
+router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(private_no_store)])
 Reader = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]
 

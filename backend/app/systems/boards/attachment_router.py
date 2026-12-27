@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user, require_non_guest
+from app.common.dependencies.headers import private_no_store
 from app.core.database import get_db
 from app.core.database.organization_scope import session_organization
 from app.systems.access.users.models import User
@@ -35,13 +36,8 @@ from app.systems.platform.files.providers import (
 from app.systems.platform.files.schemas import FileResponse
 from app.systems.platform.files.storage import get_storage
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 router = APIRouter(
-    prefix="/boards", tags=["board attachments"], dependencies=[Depends(_private_cache)]
+    prefix="/boards", tags=["board attachments"], dependencies=[Depends(private_no_store)]
 )
 Reader = Annotated[User, Depends(get_current_user)]
 Writer = Annotated[User, Depends(require_non_guest)]

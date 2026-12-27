@@ -13,6 +13,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column
 from app.core.database.session import AuditSession, get_db
@@ -274,7 +275,7 @@ def _delete(
         raise error("comms_not_found", "Grant not found")
     db.delete(current)
     _changed(db, actor, row)
-    service.private(response)
+    private_no_store(response)
 
 
 def _changed(db: AuditSession, actor: User, row: Target) -> None:
@@ -408,7 +409,7 @@ def list_channel_candidates(
     response: Response,
 ) -> AccessCandidates:
     _read_channel(db, actor, conversation_id)
-    service.private(response)
+    private_no_store(response)
     return _candidates(db, query)
 
 
@@ -481,5 +482,5 @@ def list_category_candidates(
     response: Response,
 ) -> AccessCandidates:
     _category(db, actor, category_id, write=False)
-    service.private(response)
+    private_no_store(response)
     return _candidates(db, query)

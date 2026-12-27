@@ -16,6 +16,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from uuid6 import uuid7
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, execute_standard_list
 from app.core.database import get_db
 from app.systems.access.policy.checks import module_filter
@@ -72,13 +73,8 @@ from app.systems.platform.files.access import fresh_user
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 router = APIRouter(
-    prefix="/boards", tags=["board kanban"], dependencies=[Depends(_private_cache)]
+    prefix="/boards", tags=["board kanban"], dependencies=[Depends(private_no_store)]
 )
 Reader = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]

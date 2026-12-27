@@ -8,10 +8,11 @@ from fastapi import APIRouter, Depends, Request, Response
 from uuid6 import uuid7
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.models import User
 from app.systems.comms.access import error
-from app.systems.comms.conversations.service import private, transaction
+from app.systems.comms.conversations.service import transaction
 from app.systems.comms.messages.schemas import Watermark, WireModel
 from app.systems.comms.moderation import purge
 from app.systems.manage.audit.context import get_audit_context
@@ -55,7 +56,7 @@ class PurgeResult(WireModel):
 
 @router.post("/{conversation_id}/purge/preview", response_model=PurgePreview)
 def preview(conversation_id: UUID, db: DB, actor: Actor, response: Response) -> PurgePreview:
-    private(response)
+    private_no_store(response)
     try:
         current = purge.impact(db, actor, conversation_id)
         issued = issue_challenge(db, actor.id, "purge", "comms_conversation", conversation_id,
@@ -75,7 +76,7 @@ def preview(conversation_id: UUID, db: DB, actor: Actor, response: Response) -> 
 def execute(conversation_id: UUID, payload: LifecyclePurgeRequest, request: Request,
             db: DB, actor: Actor, response: Response,
             storage: Annotated[StorageBackend, Depends(get_storage)]) -> PurgeResult:
-    private(response)
+    private_no_store(response)
     with transaction(db):
         current = purge.impact(db, actor, conversation_id)
         if payload.confirmation_name != current.name:

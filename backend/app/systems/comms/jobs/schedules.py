@@ -9,6 +9,7 @@ from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import (
     ListQuerySpec,
     StandardListRequest,
@@ -21,7 +22,7 @@ from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import Membership, User
 from app.systems.comms.access import error, fresh_membership
-from app.systems.comms.conversations.service import private, transaction
+from app.systems.comms.conversations.service import transaction
 from app.systems.comms.jobs.models import CommsExpiredSend, CommsSchedule
 from app.systems.comms.jobs.schemas import CommsScheduleRequest, CommsScheduleResponse
 from app.systems.comms.messages.admission import authorize_send
@@ -210,7 +211,7 @@ def list_schedules(
             )
         )
     }
-    private(http)
+    private_no_store(http)
     return StandardListResponse(
         items=[response(row, works[row.id]) for row in page.items], pagination=page.pagination
     )
@@ -219,7 +220,7 @@ def list_schedules(
 @router.get("/{schedule_id}", response_model=CommsScheduleResponse)
 def get_schedule(schedule_id: UUID, db: DB, actor: Actor, http: Response) -> CommsScheduleResponse:
     row, work = load(db, actor, schedule_id)
-    private(http)
+    private_no_store(http)
     http.headers["ETag"] = version(row, work)
     return response(row, work)
 
@@ -251,7 +252,7 @@ def create(
         )
         db.add(work)
         db.flush()
-        private(http)
+        private_no_store(http)
         http.headers["Location"] = f"/api/comms/scheduled-messages/{row.id}"
         http.headers["ETag"] = version(row, work)
         value = response(row, work)
@@ -281,7 +282,7 @@ def edit(
         work.source_revision = row.revision
         work.scheduled_for = work.next_attempt_at = payload.send_at
         db.flush()
-        private(http)
+        private_no_store(http)
         http.headers["ETag"] = version(row, work)
         value = response(row, work)
     return value
@@ -297,7 +298,7 @@ def cancel(
         match(if_match, version(row, work))
         work.state, work.finished_at = WorkState.CANCELED, utc_now()
         db.flush()
-        private(http)
+        private_no_store(http)
         value = response(row, work)
     return value
 
@@ -324,5 +325,5 @@ def send_now(
     db.expire_all()
     reloaded = db.get(User, actor_id)
     assert reloaded is not None
-    private(http)
+    private_no_store(http)
     return response(*load(db, reloaded, schedule_id))

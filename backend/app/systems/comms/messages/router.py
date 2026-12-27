@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column
 from app.core.database.session import AuditSession, get_db
@@ -70,19 +71,15 @@ DB = Annotated[AuditSession, Depends(get_db)]
 Actor = Annotated[User, Depends(get_account_user)]
 
 
-def _private(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 def _version(response: Response, message: LiveMessage | Tombstone) -> LiveMessage | Tombstone:
-    _private(response)
+    private_no_store(response)
     response.headers["ETag"] = message_version(message)
     return message
 
 
 @router.get("/bootstrap", response_model=BootstrapResponse)
 def get_bootstrap(db: DB, user: Actor, response: Response) -> BootstrapResponse:
-    _private(response)
+    private_no_store(response)
     return bootstrap(db, user)
 
 
@@ -95,7 +92,7 @@ def get_history(
     response: Response,
 ) -> HistoryResponse:
     require_conversation_access(db, user, conversation_id, "read")
-    _private(response)
+    private_no_store(response)
     return history(db, user.id, conversation_id, request)
 
 
@@ -328,7 +325,7 @@ def mark_read(
         if changed:
             user_event(db, user.id, "read", result.model_dump(mode="json"))
         db.commit()
-        _private(response)
+        private_no_store(response)
         return result
     except SQLAlchemyError as exc:
         db.rollback()

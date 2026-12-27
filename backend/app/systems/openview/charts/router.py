@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
 from app.common.preconditions import stale_revision
 from app.core.base_model import utc_now
@@ -32,12 +33,7 @@ from app.systems.openview.charts.schemas import (
     ChartUsageResponse,
 )
 
-
-def _private_cache(response: Response) -> None:
-    response.headers.update(service.CACHE)
-
-
-router = APIRouter(prefix="/charts", tags=["charts"], dependencies=[Depends(_private_cache)])
+router = APIRouter(prefix="/charts", tags=["charts"], dependencies=[Depends(private_no_store)])
 Reader = Annotated[User, Depends(get_current_user)]
 Identity = Annotated[CurrentIdentity, Depends(get_current_identity)]
 Database = Annotated[Session, Depends(get_db)]
