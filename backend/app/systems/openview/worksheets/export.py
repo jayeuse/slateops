@@ -21,7 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.core.database.organization_scope import apply_connection_scope
+from app.core.database.organization_scope import snapshot_session
 from app.systems.access.policy.checks import module_level
 from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.membership import bound_organization
@@ -193,12 +193,9 @@ def build_export(db: Session, *, reader_id: UUID, worksheet_id: UUID,
 
 def export_snapshot(engine: Engine, *, reader_id: UUID, worksheet_id: UUID,
                     format: ExportFormat, org_id: UUID | None) -> ExportFile:
-    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as connection:
-        if org_id is not None:
-            apply_connection_scope(connection, org_id)
-        with Session(bind=connection) as snapshot:
-            return build_export(snapshot, reader_id=reader_id, worksheet_id=worksheet_id,
-                                format=format)
+    with snapshot_session(engine, org_id) as snapshot:
+        return build_export(snapshot, reader_id=reader_id, worksheet_id=worksheet_id,
+                            format=format)
 
 
 def commit_export_event(db: Session, actor_id: UUID, worksheet_id: UUID,

@@ -133,6 +133,14 @@ def _order(graded: Graded, body: dict[str, Any]) -> list[int]:
     return [graded.rows.index(UUID(item["id"])) + 1 for item in body["items"]]
 
 
+@pytest.mark.parametrize("wildcard", ["%", "_", "\\"])
+def test_a_typed_wildcard_in_the_search_is_text(
+    application: FastAPI, integration_db: Session, graded: Graded, wildcard: str,
+) -> None:
+    found = _query(application, integration_db, graded.world.owner, graded, search=wildcard)
+    assert found["items"] == []
+
+
 def test_the_owner_sees_each_link_state_and_its_lookups(
     application: FastAPI, integration_db: Session, graded: Graded,
 ) -> None:

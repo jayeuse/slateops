@@ -343,6 +343,9 @@ def test_candidate_search_finds_only_this_organizations_people_and_groups_withou
         ]
         assert people[str(other.author)]["departments"] == []
         assert found["groups"] == []
+        # A typed wildcard is text: no name here holds an underscore after "person".
+        wild = _ok(admin.get(f"{target}/access-candidates", params={"q": "person_"}))
+        assert wild["people"] == []
     granted = admin.put(
         f"{path}/access-grants/user/{org.peer}",
         headers={"If-Match": _tag(_read(admin, path))},

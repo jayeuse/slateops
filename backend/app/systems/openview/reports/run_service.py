@@ -12,7 +12,7 @@ from sqlalchemy import Engine, literal, select
 from sqlalchemy.orm import Session
 
 from app.common.spreadsheet_text import safe_text
-from app.core.database.organization_scope import apply_connection_scope
+from app.core.database.organization_scope import snapshot_session
 from app.systems.access.policy.checks import forbidden
 from app.systems.access.users.models import User
 from app.systems.manage.workspace.models import WorkspaceProfile
@@ -156,143 +156,140 @@ def capture_report_snapshot(
     workspace, so it keeps running after every editor of the Report is disabled.
     """
 
-    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as connection:
-        if org_id is not None:
-            apply_connection_scope(connection, org_id)
-        with Session(bind=connection) as db:
-            actor = db.get(User, actor_id) if actor_id is not None else None
-            if actor_id is not None and actor is None:
-                raise forbidden()
-            report = _active_report(db, report_id)
-            recipe = ReportRecipe.model_validate(report.recipe)
-            definition = _definition(recipe)
-            fields_by_id = _validated_fields(
-                db,
-                report.module_id,
+    with snapshot_session(engine, org_id) as db:
+        actor = db.get(User, actor_id) if actor_id is not None else None
+        if actor_id is not None and actor is None:
+            raise forbidden()
+        report = _active_report(db, report_id)
+        recipe = ReportRecipe.model_validate(report.recipe)
+        definition = _definition(recipe)
+        fields_by_id = _validated_fields(
+            db,
+            report.module_id,
+            definition,
+            (recipe.group_by,) if recipe.group_by else (),
+            actor,
+        )
+        references = [*recipe.fields, *recipe.filters, *recipe.sorts]
+        if recipe.group_by is not None:
+            references.append(recipe.group_by)
+        if any(fields_by_id[reference.field_id].is_deleted for reference in references):
+            raise _invalid_report()
+        fields = [fields_by_id[reference.field_id] for reference in recipe.fields]
+        group_field = (
+            fields_by_id[recipe.group_by.field_id] if recipe.group_by is not None else None
+        )
+        resolver = FieldDisplayResolver(
+            db,
+            report.module_id,
+            [*fields, *([group_field] if group_field is not None else [])],
+        )
+        profile = db.scalar(
+            select(WorkspaceProfile).where(WorkspaceProfile.id == report.org_id)
+        )
+        if profile is None:
+            raise HTTPException(503, detail="Workspace configuration is unavailable")
+
+        statement = compile_query(
+            report.module_id, definition, fields_by_id, db=db, reader=actor
+        )
+        if group_field is not None:
+            group_expression = field_expression(group_field)
+            ordering = [group_expression.asc().nulls_last()]
+            ordering.extend(
+                (
+                    field_expression(fields_by_id[sort.field_id]).desc()
+                    if sort.direction == "desc"
+                    else field_expression(fields_by_id[sort.field_id]).asc()
+                ).nulls_last()
+                for sort in recipe.sorts
+            )
+            statement = statement.order_by(None).order_by(*ordering, Record.id.asc())
+            statement = projected_record_query(
+                statement,
                 definition,
-                (recipe.group_by,) if recipe.group_by else (),
-                actor,
+                extra_field_ids=(group_field.id,),
             )
-            references = [*recipe.fields, *recipe.filters, *recipe.sorts]
-            if recipe.group_by is not None:
-                references.append(recipe.group_by)
-            if any(fields_by_id[reference.field_id].is_deleted for reference in references):
-                raise _invalid_report()
-            fields = [fields_by_id[reference.field_id] for reference in recipe.fields]
-            group_field = (
-                fields_by_id[recipe.group_by.field_id] if recipe.group_by is not None else None
-            )
-            resolver = FieldDisplayResolver(
-                db,
-                report.module_id,
-                [*fields, *([group_field] if group_field is not None else [])],
-            )
-            profile = db.scalar(
-                select(WorkspaceProfile).where(WorkspaceProfile.id == report.org_id)
-            )
-            if profile is None:
-                raise HTTPException(503, detail="Workspace configuration is unavailable")
+            statement = statement.add_columns(group_expression.label("group_value"))
+        else:
+            statement = projected_record_query(statement, definition)
+            statement = statement.add_columns(literal(None).label("group_value"))
+        results = db.execute(statement.limit(MAX_ROWS + 1).execution_options(yield_per=100))
 
-            statement = compile_query(
-                report.module_id, definition, fields_by_id, db=db, reader=actor
-            )
-            if group_field is not None:
-                group_expression = field_expression(group_field)
-                ordering = [group_expression.asc().nulls_last()]
-                ordering.extend(
-                    (
-                        field_expression(fields_by_id[sort.field_id]).desc()
-                        if sort.direction == "desc"
-                        else field_expression(fields_by_id[sort.field_id]).asc()
-                    ).nulls_last()
-                    for sort in recipe.sorts
-                )
-                statement = statement.order_by(None).order_by(*ordering, Record.id.asc())
-                statement = projected_record_query(
-                    statement,
-                    definition,
-                    extra_field_ids=(group_field.id,),
-                )
-                statement = statement.add_columns(group_expression.label("group_value"))
-            else:
-                statement = projected_record_query(statement, definition)
-                statement = statement.add_columns(literal(None).label("group_value"))
-            results = db.execute(statement.limit(MAX_ROWS + 1).execution_options(yield_per=100))
+        headings = [safe_text(field.name) for field in fields]
+        output = bytearray()
+        row_buffer = io.StringIO(newline="")
+        writer = csv.writer(row_buffer)
 
-            headings = [safe_text(field.name) for field in fields]
-            output = bytearray()
-            row_buffer = io.StringIO(newline="")
-            writer = csv.writer(row_buffer)
+        def append_row(cells: list[str]) -> None:
+            row_buffer.seek(0)
+            row_buffer.truncate()
+            writer.writerow(cells)
+            encoded = row_buffer.getvalue().encode("utf-8")
+            if len(output) + len(encoded) > MAX_BYTES:
+                raise limit_exceeded()
+            output.extend(encoded)
 
-            def append_row(cells: list[str]) -> None:
-                row_buffer.seek(0)
-                row_buffer.truncate()
-                writer.writerow(cells)
-                encoded = row_buffer.getvalue().encode("utf-8")
-                if len(output) + len(encoded) > MAX_BYTES:
-                    raise limit_exceeded()
-                output.extend(encoded)
+        def summary_row(label: str) -> list[str]:
+            return [label, *([""] * (len(fields) - 1))]
 
-            def summary_row(label: str) -> list[str]:
-                return [label, *([""] * (len(fields) - 1))]
-
-            append_row(headings)
-            frozen_rows: list[tuple[UUID, list[str]]] = []
-            previous_group: Any = None
-            has_group = False
-            group_count = 0
-            for row in results:
-                record = projected_record(row)
-                group_value = row.group_value
-                if len(frozen_rows) >= MAX_ROWS:
-                    raise limit_exceeded()
-                if group_field is not None and (not has_group or group_value != previous_group):
-                    if has_group and recipe.include_row_count:
-                        append_row(summary_row(f"Group total: {group_count}"))
-                    group_label = (
-                        "Unspecified"
-                        if group_value is None
-                        else format_cell(
-                            projected_value(record, group_field),
-                            group_field,
-                            profile.timezone,
-                            profile.locale,
-                            resolver,
-                        )
+        append_row(headings)
+        frozen_rows: list[tuple[UUID, list[str]]] = []
+        previous_group: Any = None
+        has_group = False
+        group_count = 0
+        for row in results:
+            record = projected_record(row)
+            group_value = row.group_value
+            if len(frozen_rows) >= MAX_ROWS:
+                raise limit_exceeded()
+            if group_field is not None and (not has_group or group_value != previous_group):
+                if has_group and recipe.include_row_count:
+                    append_row(summary_row(f"Group total: {group_count}"))
+                group_label = (
+                    "Unspecified"
+                    if group_value is None
+                    else format_cell(
+                        projected_value(record, group_field),
+                        group_field,
+                        profile.timezone,
+                        profile.locale,
+                        resolver,
                     )
-                    append_row(summary_row(f"Group: {group_label}"))
-                    previous_group = group_value
-                    has_group = True
-                    group_count = 0
-                try:
-                    cells = [
-                        format_cell(
-                            projected_value(record, field),
-                            field,
-                            profile.timezone,
-                            profile.locale,
-                            resolver,
-                        )
-                        for field in fields
-                    ]
-                except (TypeError, ValueError) as error:
-                    raise _invalid_report() from error
-                frozen_rows.append((record.id, cells))
-                append_row(cells)
-                group_count += 1
-            if has_group and recipe.include_row_count:
-                append_row(summary_row(f"Group total: {group_count}"))
-            if recipe.include_row_count:
-                append_row(summary_row(f"Grand total: {len(frozen_rows)}"))
+                )
+                append_row(summary_row(f"Group: {group_label}"))
+                previous_group = group_value
+                has_group = True
+                group_count = 0
+            try:
+                cells = [
+                    format_cell(
+                        projected_value(record, field),
+                        field,
+                        profile.timezone,
+                        profile.locale,
+                        resolver,
+                    )
+                    for field in fields
+                ]
+            except (TypeError, ValueError) as error:
+                raise _invalid_report() from error
+            frozen_rows.append((record.id, cells))
+            append_row(cells)
+            group_count += 1
+        if has_group and recipe.include_row_count:
+            append_row(summary_row(f"Group total: {group_count}"))
+        if recipe.include_row_count:
+            append_row(summary_row(f"Grand total: {len(frozen_rows)}"))
 
-            csv_bytes = bytes(output)
-            return ReportSnapshot(
-                report_id=report.id,
-                module_id=report.module_id,
-                recipe_revision=report.revision,
-                recipe=dict(report.recipe),
-                headings=headings,
-                rows=frozen_rows,
-                csv_bytes=csv_bytes,
-                csv_sha256=hashlib.sha256(csv_bytes).hexdigest(),
-            )
+        csv_bytes = bytes(output)
+        return ReportSnapshot(
+            report_id=report.id,
+            module_id=report.module_id,
+            recipe_revision=report.revision,
+            recipe=dict(report.recipe),
+            headings=headings,
+            rows=frozen_rows,
+            csv_bytes=csv_bytes,
+            csv_sha256=hashlib.sha256(csv_bytes).hexdigest(),
+        )

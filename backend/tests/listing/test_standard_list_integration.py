@@ -3,7 +3,7 @@ from enum import StrEnum
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, text
+from sqlalchemy import func, literal, select, text
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -14,6 +14,7 @@ from app.common.listing import (
     StandardListRequest,
     execute_standard_list,
 )
+from app.common.listing.query import escape_like
 from app.core.base_model import utc_now
 from app.core.database.session import get_db
 from app.systems.access.users.models import UserRole
@@ -35,6 +36,17 @@ pytestmark = [
 
 class DepartmentSortField(StrEnum):
     NAME = "department_name"
+
+
+@pytest.mark.parametrize(("typed", "other"), [("50%", "500"), ("a_b", "axb"), (r"c\d", "cd")])
+def test_a_typed_wildcard_finds_only_itself(
+    integration_db: Session, typed: str, other: str
+) -> None:
+    pattern = f"%{escape_like(typed)}%"
+    found = integration_db.execute(
+        select(*(literal(value).ilike(pattern, escape="\\") for value in (typed, other)))
+    ).one()
+    assert tuple(found) == (True, False)
 
 
 def test_standard_list_executes_against_postgresql(integration_db: Session) -> None:

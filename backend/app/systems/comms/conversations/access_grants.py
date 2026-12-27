@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
 from app.common.dependencies.headers import private_no_store
+from app.common.listing.query import escape_like
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column
 from app.core.database.session import AuditSession, get_db
@@ -297,7 +298,7 @@ def _path(row: Target, subject: Subject, identity: UUID) -> str:
 
 
 def _candidates(db: Session, query: AccessCandidateQuery) -> AccessCandidates:
-    pattern = "%" + query.q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    pattern = f"%{escape_like(query.q)}%"
     people: list[PersonCandidate] = []
     groups: list[GroupCandidate] = []
     if query.kind != "group":

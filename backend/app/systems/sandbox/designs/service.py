@@ -12,7 +12,7 @@ from uuid import UUID
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, load_only
 
-from app.common.listing.query import _escape_like
+from app.common.listing.query import escape_like
 from app.systems.access.users.membership import bound_organization
 from app.systems.sandbox.designs.models import SandboxDocument as SandboxDocumentRow
 from app.systems.sandbox.designs.models import SandboxVersion
@@ -138,7 +138,7 @@ def list_versions(
     if kind is not None:
         statement = statement.where(SandboxVersion.kind == kind)
     if search and (term := search.strip()):
-        pattern = f"%{_escape_like(term)}%"
+        pattern = f"%{escape_like(term)}%"
         statement = statement.where(
             or_(
                 SandboxVersion.label.ilike(pattern, escape="\\"),

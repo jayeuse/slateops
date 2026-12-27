@@ -349,3 +349,8 @@ def test_a_share_candidate_with_a_blank_display_name_shows_their_username(
     assert found["people"] == [
         {"id": str(blank.id), "display_name": blank.username, "is_guest": False},
     ]
+    # A typed wildcard is text: "_" does not find the "-" of the name.
+    wild = _as(application, db, world.owner).get(
+        f"/api/worksheets/{world.sheet.id}/share-candidates", params={"q": "blank_name"},
+    ).json()
+    assert wild["people"] == []

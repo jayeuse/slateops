@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user
 from app.common.dependencies.headers import private_no_store
+from app.common.listing.query import escape_like
 from app.common.listing.schemas import PaginationMetadata
 from app.core.database import get_db
 from app.systems.access.users.models import User
@@ -116,9 +117,8 @@ def list_calendar_cards(
     )
     search = (params.search or "").strip()
     if search:
-        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         statement = statement.where(
-            searchable_card_title(db, actor).ilike(f"%{escaped}%", escape="\\")
+            searchable_card_title(db, actor).ilike(f"%{escape_like(search)}%", escape="\\")
         )
     total = db.scalar(select(func.count()).select_from(statement.subquery())) or 0
     rows = db.execute(

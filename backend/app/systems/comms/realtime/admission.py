@@ -5,9 +5,9 @@ from math import ceil
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import Engine, select, text
+from sqlalchemy import Engine, select
 
-from app.core.database.organization_scope import scope_session
+from app.core.database.organization_scope import lock_transaction, scope_session
 from app.core.database.session import AuditSession
 from app.systems.comms.realtime.models import CommsRealtimeAdmission
 
@@ -16,10 +16,7 @@ def admit(engine: Engine, org_id: UUID, user_id: UUID, now: datetime) -> None:
     """Commit independently before projection work; downstream failure retains the charge."""
     with AuditSession(engine) as db:
         scope_session(db, org_id)
-        db.connection().execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-            {"key": f"comms:realtime-admission:{org_id}:{user_id}"},
-        )
+        lock_transaction(db, f"comms:realtime-admission:{org_id}:{user_id}")
         row = db.scalar(
             select(CommsRealtimeAdmission).where(
                 CommsRealtimeAdmission.org_id == org_id,

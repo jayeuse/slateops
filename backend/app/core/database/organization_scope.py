@@ -23,6 +23,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 ORGANIZATION_SCOPE_KEY = "slateops.org_id"
 _SET_SCOPE = text("SELECT set_config('slateops.org_id', :org_id, true)")
+_LOCK_NAME = text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
 _worker_organization: ContextVar[UUID | None] = ContextVar(
     "slateops_worker_organization", default=None
 )
@@ -32,6 +33,26 @@ def apply_connection_scope(connection: Connection, org_id: UUID | None) -> None:
     """Set the organization for the connection's current transaction."""
 
     connection.execute(_SET_SCOPE, {"org_id": "" if org_id is None else str(org_id)})
+
+
+@contextmanager
+def snapshot_session(engine: Engine, org_id: UUID | None) -> Iterator[Session]:
+    """A read of its own that sees one state of the database, for an export or a report.
+
+    Without an organization, the scope of the worker pass stays.
+    """
+
+    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as connection:
+        if org_id is not None:
+            apply_connection_scope(connection, org_id)
+        with Session(bind=connection) as session:
+            yield session
+
+
+def lock_transaction(session: Session, key: str) -> None:
+    """Wait for the lock with this name; the end of the transaction gives it back."""
+
+    session.connection().execute(_LOCK_NAME, {"key": key})
 
 
 def bound_organization_column() -> ColumnElement[UUID]:
