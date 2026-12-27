@@ -32,6 +32,7 @@ from app.systems.openview.reports.schedule_schemas import (
     ScheduleResponse,
 )
 from app.systems.openview.reports.schemas import ReportRecipe
+from app.systems.platform.scheduling.claims import close_work
 from app.systems.platform.scheduling.materializer import next_due_after
 from app.systems.platform.scheduling.models import ScheduledWork, WorkState
 from app.systems.platform.scheduling.service import report_source
@@ -170,11 +171,7 @@ def _cancel_old_work(db: Session, report_id: UUID) -> None:
         .execution_options(populate_existing=True)
     )
     for work in outstanding:
-        work.state = WorkState.CANCELED
-        work.finished_at = current
-        work.failure_code = "schedule_changed"
-        work.lease_token = None
-        work.lease_expires_at = None
+        close_work(work, WorkState.CANCELED, now=current, failure_code="schedule_changed")
 
 
 def _commit(db: Session) -> None:

@@ -7,7 +7,6 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import Engine, and_, or_, select
-from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column
@@ -26,8 +25,8 @@ from app.systems.platform.files.providers import (
     file_processing,
 )
 from app.systems.platform.files.storage import get_storage
+from app.systems.platform.scheduling.claims import WorkClaim, close_work, start_attempt
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
-from app.systems.platform.scheduling.service import LEASE_DURATION, MAX_ATTEMPTS, WorkClaim
 
 
 class ExportClaimLost(RuntimeError):
@@ -64,14 +63,7 @@ def _claim(db: AuditSession, identity: UUID, now: datetime) -> WorkClaim | None:
         )
     ):
         return None
-    if work.attempt_count >= MAX_ATTEMPTS:
-        work.state, work.finished_at, work.failure_code = WorkState.FAILED, now, "unavailable"
-        work.lease_token = work.lease_expires_at = None
-        return None
-    work.state, work.last_attempt_started_at = WorkState.RUNNING, now
-    work.attempt_count += 1
-    work.lease_token, work.lease_expires_at = uuid7(), now + LEASE_DURATION
-    return WorkClaim(work.id, work.lease_token)
+    return start_attempt(work, now=now, exhausted_code="unavailable")
 
 
 def _locked(
@@ -172,15 +164,14 @@ def _failed(
         db.info[AUDIT_CONTEXT_KEY].performed_by = job.requested_by
         job.cleanup_pending = job.artifact_key is not None
         job.cleanup_after = work.lease_expires_at if job.cleanup_pending else None
-        work.state, work.finished_at = WorkState.FAILED, utc_now()
-        work.failure_code = (
+        failure_code = (
             "access_lost"
             if isinstance(failure, HTTPException) and failure.status_code in (401, 403, 404)
             else "export_limit_exceeded"
             if isinstance(failure, ExportTooLarge)
             else "unavailable"
         )
-        work.lease_token = work.lease_expires_at = None
+        close_work(work, WorkState.FAILED, now=utc_now(), failure_code=failure_code)
         db.commit()
     log_event(
         "operational_attention",
@@ -244,8 +235,7 @@ def run_export_job(
         with _session(engine, org) as db:
             job, work, _ = _locked(db, identity, claim)
             job.artifact_upload_confirmed = True
-            work.state, work.finished_at, work.failure_code = WorkState.SUCCEEDED, utc_now(), None
-            work.lease_token = work.lease_expires_at = None
+            close_work(work, WorkState.SUCCEEDED, now=utc_now())
             db.commit()
     except ExportClaimLost:
         return

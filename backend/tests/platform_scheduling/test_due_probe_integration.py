@@ -19,10 +19,11 @@ from app.core.database.organization_scope import worker_organization
 from app.core.database.session import AuditSession
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.openview.reports.models import Report
+from app.systems.platform.scheduling.claims import LEASE_DURATION
 from app.systems.platform.scheduling.due_probe import probe_due
 from app.systems.platform.scheduling.materializer import materialize_due_schedules
 from app.systems.platform.scheduling.models import ScheduledWork, WorkState
-from app.systems.platform.scheduling.service import LEASE_DURATION, claim_due_work
+from app.systems.platform.scheduling.service import claim_due_work
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record

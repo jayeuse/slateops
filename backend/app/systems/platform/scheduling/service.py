@@ -1,11 +1,10 @@
 """Short, caller-committed transactions for durable scheduled Report work."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import Select, and_, false, or_, select
+from sqlalchemy import Select, false, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
@@ -24,6 +23,14 @@ from app.systems.boards.post_service import published_expiry
 from app.systems.boards.reminder_models import BoardEventReminder
 from app.systems.manage.audit.context import get_audit_context
 from app.systems.openview.reports.models import Report, ReportRun, ReportRunEligibleUser
+from app.systems.platform.scheduling.claims import (
+    MAX_CLAIM_BATCH,
+    WorkClaim,
+    claim_due_kind,
+    close_work,
+    fail_work_claim,
+    locked_claim,
+)
 from app.systems.platform.scheduling.models import (
     InAppNotification,
     NotificationKind,
@@ -34,17 +41,8 @@ from app.systems.platform.scheduling.models import (
 from app.systems.platform.scheduling.notification_sources import additional_notification_ids
 from app.systems.sandbox.modules.models import Module
 
-MAX_CLAIM_BATCH = 20
-MAX_ATTEMPTS = 5
-LEASE_DURATION = timedelta(minutes=2)
 # The length of ``audit_logs.actor_label``.
 ACTOR_LABEL_LENGTH = 100
-
-
-@dataclass(frozen=True, slots=True)
-class WorkClaim:
-    id: UUID
-    lease_token: UUID
 
 
 def _utc_instant(value: datetime) -> datetime:
@@ -128,59 +126,12 @@ def claim_due_work(
     if not 1 <= limit <= MAX_CLAIM_BATCH:
         raise ValueError("Work claim limit is out of range")
     current = _utc_instant(now or utc_now())
-    rows = list(
-        db.scalars(
-            select(ScheduledWork)
-            .where(
-                ScheduledWork.kind == WorkKind.REPORT_RUN,
-                or_(
-                    and_(
-                        ScheduledWork.state == WorkState.PENDING,
-                        ScheduledWork.next_attempt_at <= current,
-                    ),
-                    and_(
-                        ScheduledWork.state == WorkState.RUNNING,
-                        ScheduledWork.lease_expires_at <= current,
-                    ),
-                ),
-            )
-            .order_by(ScheduledWork.next_attempt_at, ScheduledWork.id)
-            .limit(limit)
-            .with_for_update(skip_locked=True)
-            .execution_options(populate_existing=True)
-        )
-    )
-    claims: list[WorkClaim] = []
-    for work in rows:
-        if work.attempt_count >= MAX_ATTEMPTS:
-            work.state = WorkState.FAILED
-            work.finished_at = current
-            work.failure_code = "attempts_exhausted"
-            work.lease_token = None
-            work.lease_expires_at = None
-            _notify_failed_report(db, work)
-            continue
-        work.state = WorkState.RUNNING
-        work.last_attempt_started_at = current
-        work.attempt_count += 1
-        work.lease_token = uuid7()
-        work.lease_expires_at = current + LEASE_DURATION
-        claims.append(WorkClaim(work.id, work.lease_token))
-    return claims
-
-
-def _locked_claim(db: Session, claim: WorkClaim, now: datetime) -> ScheduledWork | None:
-    return db.scalar(
-        select(ScheduledWork)
-        .where(
-            ScheduledWork.id == claim.id,
-            ScheduledWork.kind == WorkKind.REPORT_RUN,
-            ScheduledWork.state == WorkState.RUNNING,
-            ScheduledWork.lease_token == claim.lease_token,
-            ScheduledWork.lease_expires_at > now,
-        )
-        .with_for_update()
-        .execution_options(populate_existing=True)
+    return claim_due_kind(
+        db,
+        WorkKind.REPORT_RUN,
+        now=current,
+        limit=limit,
+        on_exhausted=lambda work: _notify_failed_report(db, work),
     )
 
 
@@ -200,15 +151,11 @@ def complete_report_work(
     # Match Report lifecycle order: source and its policy rows precede the work row.
     report = db.scalar(select(Report).where(Report.id == report_id).with_for_update())
     source = report_source(db, report, lock=True)
-    work = _locked_claim(db, claim, current)
+    work = locked_claim(db, claim, WorkKind.REPORT_RUN, now=current)
     if work is None or work.report_id != report_id:
         return False
     if report is None or source is None:
-        work.state = WorkState.CANCELED
-        work.finished_at = current
-        work.failure_code = "source_unavailable"
-        work.lease_token = None
-        work.lease_expires_at = None
+        close_work(work, WorkState.CANCELED, now=current, failure_code="source_unavailable")
         return False
     run = db.scalar(select(ReportRun).where(ReportRun.id == run_id))
     if (
@@ -218,12 +165,8 @@ def complete_report_work(
         or run.idempotency_key != work.id
     ):
         raise ValueError("Report run does not match the scheduled occurrence")
-    work.state = WorkState.SUCCEEDED
-    work.finished_at = current
+    close_work(work, WorkState.SUCCEEDED, now=current)
     work.run_id = run.id
-    work.failure_code = None
-    work.lease_token = None
-    work.lease_expires_at = None
     context = get_audit_context(db)
     if context.request_method is None:
         context.request_id = uuid7()
@@ -248,19 +191,9 @@ def fail_report_work(db: Session, claim: WorkClaim, *, now: datetime | None = No
     """Release a failed lease with bounded backoff or terminal exhaustion."""
 
     current = _utc_instant(now or utc_now())
-    work = _locked_claim(db, claim, current)
+    work = fail_work_claim(db, claim, WorkKind.REPORT_RUN, now=current, retry_code="run_failed")
     if work is None:
         return False
-    if work.attempt_count >= MAX_ATTEMPTS:
-        work.state = WorkState.FAILED
-        work.finished_at = current
-        work.failure_code = "attempts_exhausted"
-    else:
-        work.state = WorkState.PENDING
-        work.next_attempt_at = current + timedelta(seconds=min(2**work.attempt_count, 300))
-        work.failure_code = "run_failed"
-    work.lease_token = None
-    work.lease_expires_at = None
     if work.state == WorkState.FAILED:
         _notify_failed_report(db, work)
     return True
