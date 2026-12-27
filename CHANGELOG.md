@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- All drop-down boxes are now the same, so a long choice on a phone no longer runs under the arrow. The last two check boxes in Boards match the rest too. (#342)
 - Most check boxes and choices in Boards have the same look and focus ring as the rest of the app. (#325)
 - A file in a message shows its size in the same words as everywhere else, such as 42 bytes or 1 KB. (#324)
 - Internal: the Boards code has one folder for each tab, and one shared folder for the items that the tabs show. (#341)

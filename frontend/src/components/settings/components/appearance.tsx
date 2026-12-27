@@ -3,7 +3,10 @@
 import { useId, type ReactNode } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectItem } from "@/components/ui/select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { useUserPreferences } from "@/components/theme-provider";
 import type { DeviceTextSize, PageDensity } from "@/lib/appearance-preferences";
@@ -90,35 +93,41 @@ export function AppearanceSection({
       </SettingsRow>
       <SettingsRow label="Text size" htmlFor="profile-text-size">
         <div className={narrowSelect}>
-          <Select
+          <NativeSelect
             id="profile-text-size"
+            className="w-full"
             value={preference.device.textSize}
-            onValueChange={(value) => {
+            onChange={(event) => {
+              const value = event.target.value;
               onChange();
               preference.setDevice({ textSize: value as DeviceTextSize });
             }}
           >
-            <SelectItem value="100">Default (100%)</SelectItem>
-            <SelectItem value="112.5">Large (112.5%)</SelectItem>
-            <SelectItem value="125">Larger (125%)</SelectItem>
-          </Select>
+            <NativeSelectOption value="100">Default (100%)</NativeSelectOption>
+            <NativeSelectOption value="112.5">
+              Large (112.5%)
+            </NativeSelectOption>
+            <NativeSelectOption value="125">Larger (125%)</NativeSelectOption>
+          </NativeSelect>
         </div>
       </SettingsRow>
       <SettingsRow label="Page spacing" htmlFor="profile-density">
         <div className={narrowSelect}>
-          <Select
+          <NativeSelect
             id="profile-density"
+            className="w-full"
             aria-describedby="profile-density-note"
             value={preference.device.density}
-            onValueChange={(value) => {
+            onChange={(event) => {
+              const value = event.target.value;
               onChange();
               preference.setDevice({ density: value as PageDensity });
             }}
           >
-            <SelectItem value="default">Default</SelectItem>
-            <SelectItem value="compact">Compact</SelectItem>
-            <SelectItem value="spacious">Spacious</SelectItem>
-          </Select>
+            <NativeSelectOption value="default">Default</NativeSelectOption>
+            <NativeSelectOption value="compact">Compact</NativeSelectOption>
+            <NativeSelectOption value="spacious">Spacious</NativeSelectOption>
+          </NativeSelect>
         </div>
         <RowNote id="profile-density-note">
           Text size and spacing apply to this device only. Compact applies on
@@ -158,12 +167,14 @@ export function AppearanceSection({
       />
       <SettingsRow label="Start page" htmlFor="profile-start-page">
         <div className={narrowSelect}>
-          <Select
+          <NativeSelect
             id="profile-start-page"
+            className="w-full"
             aria-label="Start page after sign-in"
             disabled={preference.disabled}
             value={saved ?? ""}
-            onValueChange={(value) => {
+            onChange={(event) => {
+              const value = event.target.value;
               onChange();
               preference.setRegional({
                 start_page: value as NonNullable<
@@ -173,20 +184,20 @@ export function AppearanceSection({
             }}
           >
             {saved === undefined ? (
-              <SelectItem value="" disabled>
+              <NativeSelectOption value="" disabled>
                 Unavailable
-              </SelectItem>
+              </NativeSelectOption>
             ) : null}
             {startPageOptions(access, saved).map((option) => (
-              <SelectItem
+              <NativeSelectOption
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
               >
                 {option.label}
-              </SelectItem>
+              </NativeSelectOption>
             ))}
-          </Select>
+          </NativeSelect>
         </div>
       </SettingsRow>
     </SettingsSection>

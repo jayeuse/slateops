@@ -62,7 +62,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [ci-speed](plans/ci-speed.md) | done | #92, #93 |
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |
 | [cloud-pilot](plans/cloud-pilot.md) | proposed | — |
-| [codebase-consolidation](plans/codebase-consolidation.md) | done (F11 and part of F7 wait for the owner) | #241 to #340 |
+| [codebase-consolidation](plans/codebase-consolidation.md) | done | #241 to #342 |
 | [codebase-consolidation-part-2](plans/codebase-consolidation-part-2.md) | done | #276 to #289 |
 | [codebase-consolidation-part-3](plans/codebase-consolidation-part-3.md) | done | #290 to #296 |
 | [codebase-consolidation-part-4](plans/codebase-consolidation-part-4.md) | done | #333 to #340 |

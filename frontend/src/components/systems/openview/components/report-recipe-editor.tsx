@@ -42,7 +42,7 @@ import {
   FieldErrorText,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import {
   assignableUsersOptions,
@@ -806,20 +806,22 @@ export function ReportRecipeEditor({
                       <FieldLabel htmlFor="report-filter-logic">
                         Match
                       </FieldLabel>
-                      <Select
+                      <NativeSelect
                         id="report-filter-logic"
+                        className="w-full"
                         value={draft.logic}
                         disabled={!canEdit}
-                        onValueChange={(logic) =>
+                        onChange={(event) => {
+                          const logic = event.target.value;
                           setDraft((current) => ({
                             ...current,
                             logic: logic === "or" ? "or" : "and",
-                          }))
-                        }
+                          }));
+                        }}
                       >
                         <option value="and">All conditions</option>
                         <option value="or">Any condition</option>
-                      </Select>
+                      </NativeSelect>
                     </Field>
                   ) : null}
                   <FieldGroup>
@@ -883,11 +885,13 @@ export function ReportRecipeEditor({
                             >
                               Field
                             </FieldLabel>
-                            <Select
+                            <NativeSelect
                               id={`report-filter-field-${filter.key}`}
+                              className="w-full"
                               value={filter.fieldId}
                               disabled={!canEdit}
-                              onValueChange={(fieldId) => {
+                              onChange={(event) => {
+                                const fieldId = event.target.value;
                                 const field = moduleFields.find(
                                   (entry) => entry.id === fieldId,
                                 );
@@ -915,7 +919,7 @@ export function ReportRecipeEditor({
                                   {field.name}
                                 </option>
                               ))}
-                            </Select>
+                            </NativeSelect>
                           </Field>
                           <Field>
                             <FieldLabel
@@ -923,13 +927,15 @@ export function ReportRecipeEditor({
                             >
                               Condition
                             </FieldLabel>
-                            <Select
+                            <NativeSelect
                               id={`report-filter-operator-${filter.key}`}
+                              className="w-full"
                               value={filter.operator}
                               disabled={!canEdit}
-                              onValueChange={(operator) =>
+                              onChange={(event) =>
                                 updateFilter(filter.key, {
-                                  operator: operator as FilterOperator,
+                                  operator: event.target
+                                    .value as FilterOperator,
                                   value: "",
                                 })
                               }
@@ -942,7 +948,7 @@ export function ReportRecipeEditor({
                                   {option.label}
                                 </option>
                               ))}
-                            </Select>
+                            </NativeSelect>
                           </Field>
                           {!EMPTY_OPERATORS.has(filter.operator) ? (
                             <Field className="sm:col-span-2">
@@ -952,18 +958,20 @@ export function ReportRecipeEditor({
                                 Value
                               </FieldLabel>
                               {filter.expectedType === "boolean" ? (
-                                <Select
+                                <NativeSelect
                                   id={`report-filter-value-${filter.key}`}
+                                  className="w-full"
                                   value={filter.value}
                                   disabled={!canEdit}
-                                  onValueChange={(value) =>
-                                    updateFilter(filter.key, { value })
-                                  }
+                                  onChange={(event) => {
+                                    const value = event.target.value;
+                                    updateFilter(filter.key, { value });
+                                  }}
                                 >
                                   <option value="">Choose</option>
                                   <option value="true">True</option>
                                   <option value="false">False</option>
-                                </Select>
+                                </NativeSelect>
                               ) : filter.expectedType === "select" &&
                                 filter.operator === "in" ? (
                                 <fieldset className="bg-muted shadow-well rounded-concentric min-w-0 border p-3 [--r-inset:12px] [--r-parent:var(--radius-container)]">
@@ -1053,13 +1061,15 @@ export function ReportRecipeEditor({
                                   ) : null}
                                 </fieldset>
                               ) : filter.expectedType === "select" ? (
-                                <Select
+                                <NativeSelect
                                   id={`report-filter-value-${filter.key}`}
+                                  className="w-full"
                                   value={filter.value}
                                   disabled={!canEdit}
-                                  onValueChange={(value) =>
-                                    updateFilter(filter.key, { value })
-                                  }
+                                  onChange={(event) => {
+                                    const value = event.target.value;
+                                    updateFilter(filter.key, { value });
+                                  }}
                                 >
                                   <option value="">Choose a value</option>
                                   {filter.value &&
@@ -1075,19 +1085,21 @@ export function ReportRecipeEditor({
                                       {option.label}
                                     </option>
                                   ))}
-                                </Select>
+                                </NativeSelect>
                               ) : filter.expectedType === "user" ? (
-                                <Select
+                                <NativeSelect
                                   id={`report-filter-value-${filter.key}`}
+                                  className="w-full"
                                   value={filter.value}
                                   disabled={
                                     !canEdit ||
                                     assignableUsers.isFetching ||
                                     assignableUsers.isError
                                   }
-                                  onValueChange={(value) =>
-                                    updateFilter(filter.key, { value })
-                                  }
+                                  onChange={(event) => {
+                                    const value = event.target.value;
+                                    updateFilter(filter.key, { value });
+                                  }}
                                 >
                                   <option value="">
                                     Choose an eligible person
@@ -1107,7 +1119,7 @@ export function ReportRecipeEditor({
                                         person.username}
                                     </option>
                                   ))}
-                                </Select>
+                                </NativeSelect>
                               ) : (
                                 <Input
                                   id={`report-filter-value-${filter.key}`}
@@ -1208,11 +1220,13 @@ export function ReportRecipeEditor({
                           <FieldLabel htmlFor={`report-sort-field-${index}`}>
                             Sort field {index + 1}
                           </FieldLabel>
-                          <Select
+                          <NativeSelect
                             id={`report-sort-field-${index}`}
+                            className="w-full"
                             value={sort.fieldId}
                             disabled={!canEdit}
-                            onValueChange={(fieldId) => {
+                            onChange={(event) => {
+                              const fieldId = event.target.value;
                               const field = moduleFields.find(
                                 (item) => item.id === fieldId,
                               );
@@ -1250,7 +1264,7 @@ export function ReportRecipeEditor({
                                   {field.name}
                                 </option>
                               ))}
-                          </Select>
+                          </NativeSelect>
                         </Field>
                         <Field>
                           <FieldLabel
@@ -1258,11 +1272,13 @@ export function ReportRecipeEditor({
                           >
                             Direction
                           </FieldLabel>
-                          <Select
+                          <NativeSelect
                             id={`report-sort-direction-${index}`}
+                            className="w-full"
                             value={sort.direction}
                             disabled={!canEdit}
-                            onValueChange={(direction) =>
+                            onChange={(event) => {
+                              const direction = event.target.value;
                               setDraft((current) => ({
                                 ...current,
                                 sorts: current.sorts.map((item, position) =>
@@ -1274,12 +1290,12 @@ export function ReportRecipeEditor({
                                       }
                                     : item,
                                 ),
-                              }))
-                            }
+                              }));
+                            }}
                           >
                             <option value="asc">Ascending</option>
                             <option value="desc">Descending</option>
-                          </Select>
+                          </NativeSelect>
                         </Field>
                         <Button
                           type="button"
@@ -1340,11 +1356,13 @@ export function ReportRecipeEditor({
                   <FieldLabel htmlFor="report-group-field">
                     Group rows by
                   </FieldLabel>
-                  <Select
+                  <NativeSelect
                     id="report-group-field"
+                    className="w-full"
                     value={draft.groupBy?.fieldId ?? ""}
                     disabled={!canEdit}
-                    onValueChange={(fieldId) => {
+                    onChange={(event) => {
+                      const fieldId = event.target.value;
                       const field = moduleFields.find(
                         (entry) => entry.id === fieldId,
                       );
@@ -1368,7 +1386,7 @@ export function ReportRecipeEditor({
                         {field.name}
                       </option>
                     ))}
-                  </Select>
+                  </NativeSelect>
                 </Field>
                 <Field className="min-h-11 flex-row items-center gap-3">
                   <Checkbox

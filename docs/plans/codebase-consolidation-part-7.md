@@ -1,6 +1,6 @@
 # Codebase consolidation, Part 7: small helpers
 
-> **Status: done (2026-12-27).** All 14 rows are merged, with the defaults of all decisions. Two check boxes of F7 wait for the owner. F11 waits for the owner.
+> **Status: done (2026-12-28).** All 15 rows are merged, with the defaults of all decisions. The owner decided F11 and the two last check boxes of F7 on 2026-12-28.
 
 This plan replaces the Part 7 cards of [codebase-consolidation](codebase-consolidation.md). The common contract, criteria C-1 to C-8 and the rules for work without the owner are in [that plan](codebase-consolidation.md#parts-4-5-7-and-8-common-contract). Card text before this check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 
@@ -30,7 +30,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 4 | F6 Sandbox error state | S | | done, #322 |
 | 5 | F5 Query strings | S | | done, #323 |
 | 6 | F4 File size and time zone | S | D12 | done, #324 |
-| 7 | F7 Boards check boxes | S-M | D10 | done, #325 (two places wait) |
+| 7 | F7 Boards check boxes | S-M | D10 | done, #325 and #342 |
 | 8 | M1, M4, M13 and M14 Shared server helpers | S | | done, #326 |
 | 9 | M3, M6 and M7 Automations and calculated fields | M | Part 8, K1 | done, #327 |
 | 10 | M8 and M9 Exports and sheets | S | | done, #328 |
@@ -38,7 +38,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 12 | M5 Board downloads | S | | done, #330 |
 | 13 | M12 Sign-in and email helpers | S | | done, #331 |
 | 14 | F12 Focus after Load more in tables | M | | done, #332 (seven tables) |
-| | F11 One select box | L | D2 | waits for the owner |
+| 15 | F11 One select box | L | D2 | done, #342 |
 | | M2 Capped list counts | | | dropped by this check |
 | | F9 Status dots and card header | | | dropped by this check |
 
@@ -46,7 +46,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 
 | ID | Question | Default | Blocks |
 |---|---|---|---|
-| D2 | Which select box stays: `Select` or `NativeSelect`? | Wait. The owner must compare the two on a screen. No card needs the answer | F11 |
+| D2 | Which select box stays: `Select` or `NativeSelect`? | `NativeSelect`. The owner compared both on a screen (2026-12-28) | F11 |
 | D12 | May Comms file sizes use the shared words? Do charts and reports keep their operator words? | Yes to both | F4, F1 |
 | D19 | May a card join two copies with the same body and no bug? | Yes, but only into a file that already owns the rule | Most rows |
 | D21 | F10 had nine names, and the list is lost. A new search gives the names in the card. Delete them? | Yes, after one more search before the edit | F10 |
@@ -158,7 +158,7 @@ Run each count command in `frontend/`.
 - **Keep:** The two color swatches and the loading skeleton. The names that a screen reader says, and the size of the touch area on a phone.
 - **Done when:** F7-1: keyboard and touch work in each changed place at 1440px and 390px. F7-2: the accessibility tests pass.
 - **Count:** `git grep -nP 'type="(checkbox|radio)"' -- src/components/systems/boards`: 13 before, 3 or fewer after.
-- **Result:** 5 after, in five files. The event editor and the label filter on a phone keep their own boxes. `boards-phone-targets.spec.ts` measures each check box itself, and the shared box is 16px inside a row of 44px. The owner must decide whether that test may measure the row.
+- **Result:** 5 after, in five files. #342 then gave the event editor and the label filter on a phone the shared box. `boards-phone-targets.spec.ts` now measures the label row of a check box, and a test taps the corners of the row.
 
 #### F12. Focus after Load more in tables
 
@@ -171,9 +171,9 @@ Run each count command in `frontend/`.
 
 - **Result:** Groups, People, Backup history, Jobs, Audit, Search and saved versions share `usePendingFocus`. Five places keep their own step: Security events and Sessions do not scroll when they focus, and Files, notifications and OpenView wait some frames for the row, each in its own way. One shared step for them needs a mode.
 
-#### F11. One select box (waits)
+#### F11. One select box
 
-The product has two select boxes. Which one stays changes how 59 files look on a phone. The owner compares both on a screen first (D2). The old wrapper file `shared/components/ui.tsx` goes in the same card.
+The product had two select boxes. `NativeSelect` stays, and it has a hint text (`placeholder`). The 58 uses of `Select` in 18 files moved to it, and `ui/select.tsx` is gone. The wrapper file `shared/components/ui.tsx` stays: its labeled select already uses `NativeSelect`.
 
 ### Server
 

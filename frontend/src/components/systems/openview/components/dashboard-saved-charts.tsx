@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   apiErrorMessage,
   apiErrorReference,
@@ -337,11 +337,12 @@ export function DashboardSavedCharts(props: {
             {selected && sizes.length ? (
               <label className="ml-auto flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">Size</span>
-                <Select
+                <NativeSelect
                   id={`${id}-size`}
                   className="w-24"
                   value={size ? sizeText(size) : ""}
-                  onValueChange={(value) => {
+                  onChange={(event) => {
+                    const value = event.target.value;
                     const [columns, rows] = value.split(" × ").map(Number);
                     setChosen({ columns, rows });
                   }}
@@ -351,7 +352,7 @@ export function DashboardSavedCharts(props: {
                       {sizeText(option)}
                     </option>
                   ))}
-                </Select>
+                </NativeSelect>
               </label>
             ) : null}
           </div>

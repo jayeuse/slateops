@@ -9,7 +9,10 @@ import { FilePickerButton } from "@/components/ui/file-picker-button";
 import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { SearchSelect } from "@/components/ui/search-select";
-import { Select, SelectItem } from "@/components/ui/select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { RowError, RowNote, SettingsRow } from "@/components/ui/settings-row";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonMark } from "@/components/ui/skeleton-parts";
@@ -623,8 +626,9 @@ export function OrganizationEditor({
                 </SettingsRow>
                 <SettingsRow label="Week starts" htmlFor="week-start">
                   <div className="min-w-0 md:max-w-48">
-                    <Select
+                    <NativeSelect
                       id="week-start"
+                      className="w-full"
                       aria-label="Week starts on"
                       value={
                         current.week === "Monday" || current.week === "Sunday"
@@ -640,11 +644,17 @@ export function OrganizationEditor({
                       aria-describedby={describedBy(
                         errors.week && "week-start-error",
                       )}
-                      onValueChange={(value) => changeSetting("week", value)}
+                      onChange={(event) =>
+                        changeSetting("week", event.target.value)
+                      }
                     >
-                      <SelectItem value="Monday">Monday</SelectItem>
-                      <SelectItem value="Sunday">Sunday</SelectItem>
-                    </Select>
+                      <NativeSelectOption value="Monday">
+                        Monday
+                      </NativeSelectOption>
+                      <NativeSelectOption value="Sunday">
+                        Sunday
+                      </NativeSelectOption>
+                    </NativeSelect>
                   </div>
                   <RowError id="week-start-error">{errors.week}</RowError>
                 </SettingsRow>
@@ -734,17 +744,22 @@ export function OrganizationEditor({
                   loading={workspaceLoading}
                   control={
                     <div className="min-w-0 md:max-w-48">
-                      <Select
+                      <NativeSelect
                         id="week-start"
+                        className="w-full"
                         aria-label="Week starts on"
                         value=""
                         placeholder="Choose a valid option"
                         disabled
-                        onValueChange={() => undefined}
+                        onChange={() => undefined}
                       >
-                        <SelectItem value="Monday">Monday</SelectItem>
-                        <SelectItem value="Sunday">Sunday</SelectItem>
-                      </Select>
+                        <NativeSelectOption value="Monday">
+                          Monday
+                        </NativeSelectOption>
+                        <NativeSelectOption value="Sunday">
+                          Sunday
+                        </NativeSelectOption>
+                      </NativeSelect>
                     </div>
                   }
                 />

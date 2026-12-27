@@ -8,7 +8,10 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Input } from "@/components/ui/input";
-import { Select, SelectItem } from "@/components/ui/select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   canonicalIanaTimezone,
@@ -304,34 +307,38 @@ export function ReportScheduleControls({
       </ScheduleRow>
       {draft.enabled && draft.cadence === "weekly" ? (
         <ScheduleRow label="Day" htmlFor={id("weekday")}>
-          <Select
+          <NativeSelect
             id={id("weekday")}
+            className="w-full"
             value={String(draft.weekday)}
             disabled={saving}
-            onValueChange={(value) => updateDraft({ weekday: Number(value) })}
+            onChange={(event) =>
+              updateDraft({ weekday: Number(event.target.value) })
+            }
           >
             {WEEKDAYS.map((day, index) => (
-              <SelectItem key={day} value={String(index)}>
+              <NativeSelectOption key={day} value={String(index)}>
                 {day}
-              </SelectItem>
+              </NativeSelectOption>
             ))}
-          </Select>
+          </NativeSelect>
         </ScheduleRow>
       ) : null}
       {draft.enabled && draft.cadence === "monthly" ? (
         <ScheduleRow label="Day" htmlFor={id("month-day")}>
-          <Select
+          <NativeSelect
             id={id("month-day")}
+            className="w-full"
             value={draft.monthDay}
             disabled={saving}
-            onValueChange={(value) => updateDraft({ monthDay: value })}
+            onChange={(event) => updateDraft({ monthDay: event.target.value })}
           >
             {Array.from({ length: 31 }, (_, index) => (
-              <SelectItem key={index + 1} value={String(index + 1)}>
+              <NativeSelectOption key={index + 1} value={String(index + 1)}>
                 {ordinal(index + 1)}
-              </SelectItem>
+              </NativeSelectOption>
             ))}
-          </Select>
+          </NativeSelect>
         </ScheduleRow>
       ) : null}
       {draft.enabled ? (
@@ -348,18 +355,21 @@ export function ReportScheduleControls({
             />
           </ScheduleRow>
           <ScheduleRow label="Time zone" htmlFor={id("timezone")}>
-            <Select
+            <NativeSelect
               id={id("timezone")}
+              className="w-full"
               value={draft.timezoneName}
               disabled={saving}
-              onValueChange={(value) => updateDraft({ timezoneName: value })}
+              onChange={(event) =>
+                updateDraft({ timezoneName: event.target.value })
+              }
             >
               {timezoneChoices(draft.timezoneName).map((zone) => (
-                <SelectItem key={zone} value={zone}>
+                <NativeSelectOption key={zone} value={zone}>
                   {zone.replaceAll("_", " ")}
-                </SelectItem>
+                </NativeSelectOption>
               ))}
-            </Select>
+            </NativeSelect>
           </ScheduleRow>
         </>
       ) : null}

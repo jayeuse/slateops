@@ -40,7 +40,7 @@ import {
   FieldErrorText,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
@@ -274,17 +274,18 @@ export function ExportDialog({
           <FieldGroup className="gap-5">
             <Field>
               <FieldLabel htmlFor={`${id}-format`}>Format</FieldLabel>
-              <Select
+              <NativeSelect
                 id={`${id}-format`}
+                className="w-full"
                 disabled={pending}
                 value={format}
-                onValueChange={(value) =>
-                  setFormat(value === "xlsx" ? "xlsx" : "csv")
+                onChange={(event) =>
+                  setFormat(event.target.value === "xlsx" ? "xlsx" : "csv")
                 }
               >
                 <option value="csv">CSV</option>
                 <option value="xlsx">Excel (.xlsx)</option>
-              </Select>
+              </NativeSelect>
             </Field>
             <fieldset
               aria-describedby={empty ? `${id}-columns-error` : undefined}
@@ -376,20 +377,22 @@ export function ExportDialog({
                 </label>
                 <Field>
                   <FieldLabel htmlFor={`${id}-accent`}>Accent</FieldLabel>
-                  <Select
+                  <NativeSelect
                     id={`${id}-accent`}
+                    className="w-full"
                     value={accent}
                     disabled={pending}
-                    onValueChange={(value) =>
+                    onChange={(event) => {
+                      const value = event.target.value;
                       setAccent(
                         value === "gray" || value === "none" ? value : "theme",
-                      )
-                    }
+                      );
+                    }}
                   >
                     <option value="theme">Organization theme</option>
                     <option value="gray">Gray</option>
                     <option value="none">None</option>
-                  </Select>
+                  </NativeSelect>
                 </Field>
                 <div className="grid gap-2 sm:grid-cols-2">
                   <label className="flex min-h-11 items-center gap-3 text-sm">

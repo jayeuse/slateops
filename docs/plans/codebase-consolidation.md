@@ -1,6 +1,6 @@
 # Codebase consolidation
 
-> **Status: done (2026-12-27).** All eight parts are merged. Card F11 (one select box) and two check boxes of F7 wait for a decision of the owner.
+> **Status: done (2026-12-28).** All eight parts are merged, and no card is open. F11 (one select box) and the last two check boxes of F7 are in #342. The Boards folders in the backend are in #341.
 
 ## Problem
 
@@ -303,7 +303,7 @@ The owner accepted the defaults of D3, D4, D9, D10, D11 and D13 on 2026-12-26. T
 
 | ID | Question | Default | Blocks |
 |---|---|---|---|
-| D2 | Which select box stays: `Select` or `NativeSelect`? | Decide with a screen comparison | F11 |
+| D2 | Which select box stays: `Select` or `NativeSelect`? | `NativeSelect` | F11 |
 | D3 | Is a required text of only spaces valid? | No | X10 |
 | D4 | Do authors keep notifications of expired posts? | Yes | X11 |
 | D5 | May four lists stop their count at 10,000? | No longer needed: M2 is dropped | |

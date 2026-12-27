@@ -25,7 +25,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { apiErrorReference } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
@@ -639,11 +639,15 @@ function UserFilterBody({
         <FieldLabel htmlFor={`openview-filter-value-${filterIndex ?? "new"}`}>
           Value
         </FieldLabel>
-        <Select
+        <NativeSelect
           id={`openview-filter-value-${filterIndex ?? "new"}`}
+          className="w-full"
           value={singleValue}
           disabled={assignableUsers.isFetching || assignableUsers.isError}
-          onValueChange={(value) => onChangeFilter({ ...filter, value })}
+          onChange={(event) => {
+            const value = event.target.value;
+            onChangeFilter({ ...filter, value });
+          }}
         >
           <option value="">Choose a person</option>
           <option value={ME_VALUE}>{ME_LABEL}</option>
@@ -665,7 +669,7 @@ function UserFilterBody({
               {user.label}
             </option>
           ))}
-        </Select>
+        </NativeSelect>
       </Field>
     </div>
   );
@@ -1003,12 +1007,14 @@ function FilterChipPopover({
               : "Value"}
           </FieldLabel>
           {currentFilter.expectedType === "select" ? (
-            <Select
+            <NativeSelect
               id={valueId}
+              className="w-full"
               value={valueText}
-              onValueChange={(value) =>
-                onChangeFilter({ ...currentFilter, value })
-              }
+              onChange={(event) => {
+                const value = event.target.value;
+                onChangeFilter({ ...currentFilter, value });
+              }}
             >
               <option value="">Choose a value</option>
               {valueText && !selectChoiceSelected ? (
@@ -1021,7 +1027,7 @@ function FilterChipPopover({
                   {option.label}
                 </option>
               ))}
-            </Select>
+            </NativeSelect>
           ) : (
             <>
               <Input
@@ -1077,10 +1083,12 @@ function FilterChipPopover({
               >
                 Condition
               </FieldLabel>
-              <Select
+              <NativeSelect
                 id={conditionId}
+                className="w-full"
                 value={currentFilter.operator}
-                onValueChange={(operator) => {
+                onChange={(event) => {
+                  const operator = event.target.value;
                   if (!isFilterOperator(operator, effectiveType)) return;
                   const nextValue = EMPTY_OPERATORS.has(operator)
                     ? null
@@ -1109,7 +1117,7 @@ function FilterChipPopover({
                     {operatorLabel(operator, effectiveType)}
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             </Field>
             <Field>
               <FieldLabel
@@ -1118,16 +1126,18 @@ function FilterChipPopover({
               >
                 Match
               </FieldLabel>
-              <Select
+              <NativeSelect
                 id={matchId}
+                className="w-full"
                 value={logic}
-                onValueChange={(value) => {
+                onChange={(event) => {
+                  const value = event.target.value;
                   if (value === "and" || value === "or") onLogicChange(value);
                 }}
               >
                 <option value="and">All filters (and)</option>
                 <option value="or">Any filter (or)</option>
-              </Select>
+              </NativeSelect>
               <FieldDescription className="text-xs">
                 Applies to all filters in this list.
               </FieldDescription>

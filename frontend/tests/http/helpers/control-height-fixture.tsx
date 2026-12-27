@@ -7,7 +7,6 @@ import {
   InputGroupInput,
 } from "../../../src/components/ui/input-group";
 import { NativeSelect } from "../../../src/components/ui/native-select";
-import { Select, SelectItem } from "../../../src/components/ui/select";
 
 function Controls() {
   return (
@@ -20,9 +19,6 @@ function Controls() {
         ×
       </Button>
       <Input aria-label="input" />
-      <Select aria-label="select" value="a" onValueChange={() => {}}>
-        <SelectItem value="a">View</SelectItem>
-      </Select>
       <NativeSelect aria-label="native select">
         <option>View</option>
       </NativeSelect>

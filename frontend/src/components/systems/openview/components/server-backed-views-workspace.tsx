@@ -113,7 +113,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -3424,13 +3424,13 @@ export default function ServerBackedViewsWorkspace({
         >
           View
         </label>
-        <Select
+        <NativeSelect
           id="openview-saved-view"
           aria-label="Saved view"
           className="w-36 min-w-0 sm:w-48"
           value={activeSaved?.id ?? ""}
           disabled={!currentWorkspace || Boolean(pendingAction)}
-          onValueChange={selectSavedView}
+          onChange={(event) => selectSavedView(event.target.value)}
         >
           <option value="">All records</option>
           {moduleViews
@@ -3441,7 +3441,7 @@ export default function ServerBackedViewsWorkspace({
                 {view.id === defaultViewId ? " · default" : ""}
               </option>
             ))}
-        </Select>
+        </NativeSelect>
       </div>
       {/* Below 768px Export moves into the view menu, so the header keeps
           the view, the menu and the primary on one line. */}
@@ -4539,14 +4539,17 @@ export default function ServerBackedViewsWorkspace({
                             <FieldLabel htmlFor="openview-presentation-layout">
                               Presentation layout
                             </FieldLabel>
-                            <Select
+                            <NativeSelect
                               id="openview-presentation-layout"
+                              className="w-full"
                               value={presentationLayout}
-                              onValueChange={changeLayout}
+                              onChange={(event) =>
+                                changeLayout(event.target.value)
+                              }
                             >
                               <option value="table">Table</option>
                               <option value="grid">Grid</option>
-                            </Select>
+                            </NativeSelect>
                           </Field>
                           <SavedViewAdvancedControls
                             model={{
