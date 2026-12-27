@@ -36,7 +36,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 10 | M8 and M9 Exports and sheets | S | | done, #328 |
 | 11 | M10 and M11 Error replies | S | | done, #329 |
 | 12 | M5 Board downloads | S | | done, #330 |
-| 13 | M12 Sign-in and email helpers | S | | not started |
+| 13 | M12 Sign-in and email helpers | S | | done, #331 |
 | 14 | F12 Focus after Load more in tables | M | | not started |
 | | F11 One select box | L | D2 | waits for the owner |
 | | M2 Capped list counts | | | dropped by this check |
@@ -95,7 +95,7 @@ The old card texts name more items than the search for equal code found. This ta
 | M11 | `load_readable_records`, `lock_actor_membership`, `conversation_scope` | Stay. No equal copy exists |
 | M12 | `avatar_url` | Joined: six places build the same address |
 | M12 | `require_current_membership`, `membership_view` | Done already. All callers found use them |
-| M12 | `_authenticate`, `_with_session`, local helpers | Not checked |
+| M12 | `_authenticate`, `_with_session`, local helpers | Stay. No equal copy exists |
 | M13 | IdempotencyKey type | Joined: three headers with the same rule. The report and publish routes have other rules, and stay |
 | M14 | `http_error_message` | Joined: three equal copies |
 | M14 | `DERIVED_TARGETS` | Joined: `planning.py` uses the list of `sync.py`. The list in the workspace model stays |
