@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: a board's calendar and My calendar now read record dates with the same code. (#296)
 - Internal: links in events and posts now follow one shared safety rule. (#294)
 - Internal: the bell and the notifications page now show one shared notification row. (#293)
 - Internal: sign-in and the profile page now read the account reply with one format. (#292)

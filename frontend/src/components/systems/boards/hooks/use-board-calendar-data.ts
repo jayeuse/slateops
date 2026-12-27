@@ -82,10 +82,7 @@ export function boardDueCalendarId(boardId: string): string {
   return `due:${boardId}`;
 }
 
-export const sourceRecordsOptions = (
-  source: CalendarSource,
-  window: DateWindow,
-) =>
+const sourceRecordsOptions = (source: CalendarSource, window: DateWindow) =>
   queryOptions({
     queryKey: [
       ...boardCalendarKeys.sourceRecords,
@@ -151,6 +148,74 @@ export function useBoardCalendarSources(boardId: string) {
 /** "limited": the server capped the board's events for the window (not a failure). */
 export type CalendarReadStatus = "loading" | "ready" | "error" | "limited";
 
+/** The status of one read that the server never caps. */
+export function readStatus(read: {
+  isError: boolean;
+  isSuccess: boolean;
+}): CalendarReadStatus {
+  return read.isError ? "error" : read.isSuccess ? "ready" : "loading";
+}
+
+/**
+ * One window read per record source, for a board's calendar and My calendar.
+ * A hidden source is not read.
+ */
+export function useCalendarSourceRecords({
+  sources,
+  hidden,
+  window,
+}: {
+  sources: readonly CalendarSource[];
+  hidden: ReadonlySet<string>;
+  window: DateWindow | null;
+}) {
+  const visible = sources.filter(
+    (source) => !hidden.has(boardSourceCalendarId(source.id)),
+  );
+  const results = useQueries({
+    queries: visible.map((source) => ({
+      ...sourceRecordsOptions(source, window ?? { start: "", end: "" }),
+      enabled: window !== null,
+    })),
+  });
+  const items: CalendarItem[] = [];
+  const reads = visible.map((source, index) => {
+    const read = results[index];
+    const calendarId = boardSourceCalendarId(source.id);
+    if (read.data)
+      items.push(
+        ...recordItems(
+          read.data.records,
+          {
+            id: source.id,
+            moduleId: source.moduleId,
+            dateFieldId: source.dateFieldId,
+            fieldType: source.fieldType,
+            titleFieldId: read.data.titleFieldId,
+          },
+          read.data.timezone,
+          calendarId,
+        ),
+      );
+    return {
+      calendarId,
+      status: readStatus(read),
+      reference: read.isError ? apiErrorReference(read.error) : undefined,
+      refetch: read.refetch,
+    };
+  });
+  return {
+    items,
+    reads,
+    /** Reads one source again; false when the calendar is not a shown source. */
+    retry: (calendarId: string): boolean => {
+      const read = reads.find((entry) => entry.calendarId === calendarId);
+      if (read) void read.refetch();
+      return read !== undefined;
+    },
+  };
+}
+
 export type CalendarWindowData = {
   items: CalendarItem[];
   /** The first event after the window (BR43), when the events read it. */
@@ -209,15 +274,7 @@ export function useBoardCalendarWindow({
       void loadMore();
   }, [isLoadingMore, loadMore, loadMoreError, state.data, state.status]);
 
-  const visibleSources = sources.filter(
-    (source) => !hidden.has(boardSourceCalendarId(source.id)),
-  );
-  const sourceReads = useQueries({
-    queries: visibleSources.map((source) => ({
-      ...sourceRecordsOptions(source, window ?? { start: "", end: "" }),
-      enabled: window !== null,
-    })),
-  });
+  const sourceRecords = useCalendarSourceRecords({ sources, hidden, window });
   const dueCalendar = boardDueCalendarId(boardId);
   const dueRead = useQuery({
     queryKey: boardCalendarKeys.dueCards(
@@ -252,24 +309,7 @@ export function useBoardCalendarWindow({
     : [];
   if (calendarCardsRead.data)
     items.push(...calendarCardItems(calendarCardsRead.data, eventCalendar));
-  visibleSources.forEach((source, index) => {
-    const data = sourceReads[index]?.data;
-    if (!data) return;
-    items.push(
-      ...recordItems(
-        data.records,
-        {
-          id: source.id,
-          moduleId: source.moduleId,
-          dateFieldId: source.dateFieldId,
-          fieldType: source.fieldType,
-          titleFieldId: data.titleFieldId,
-        },
-        data.timezone,
-        boardSourceCalendarId(source.id),
-      ),
-    );
-  });
+  items.push(...sourceRecords.items);
   if (dueRead.data) items.push(...dueCardItems(dueRead.data, dueCalendar));
 
   const eventsFailed = Boolean(state.error || loadMoreError);
@@ -294,20 +334,12 @@ export function useBoardCalendarWindow({
   if (calendarCardsRead.isError)
     keepReference(eventCalendar, calendarCardsRead.error);
   // The events read's reference is in the calendar's own alert, once (D1.4).
-  visibleSources.forEach((source, index) => {
-    const read = sourceReads[index];
-    statuses.set(
-      boardSourceCalendarId(source.id),
-      read.isError ? "error" : read.isSuccess ? "ready" : "loading",
-    );
-    if (read.isError)
-      keepReference(boardSourceCalendarId(source.id), read.error);
-  });
+  for (const read of sourceRecords.reads) {
+    statuses.set(read.calendarId, read.status);
+    if (read.reference) references.set(read.calendarId, read.reference);
+  }
   if (dueCards && !hidden.has(dueCalendar)) {
-    statuses.set(
-      dueCalendar,
-      dueRead.isError ? "error" : dueRead.isSuccess ? "ready" : "loading",
-    );
+    statuses.set(dueCalendar, readStatus(dueRead));
     if (dueRead.isError) keepReference(dueCalendar, dueRead.error);
   }
 
@@ -343,10 +375,7 @@ export function useBoardCalendarWindow({
         void dueRead.refetch();
         return;
       }
-      const index = visibleSources.findIndex(
-        (source) => boardSourceCalendarId(source.id) === calendarId,
-      );
-      if (index >= 0) void sourceReads[index]?.refetch();
+      sourceRecords.retry(calendarId);
     },
     events,
   };

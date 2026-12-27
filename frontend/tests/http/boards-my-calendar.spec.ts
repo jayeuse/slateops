@@ -1,4 +1,10 @@
-import { expect, test, type Page } from "./helpers/test";
+import {
+  answeredCode,
+  expect,
+  expectAnsweredReference,
+  test,
+  type Page,
+} from "./helpers/test";
 import {
   expectOpenEventStream,
   installOpenViewEventSource,
@@ -13,7 +19,9 @@ import {
   myDueCard,
   ordersModuleId,
   ordersSourceId,
+  ordersSourceWire,
   otherAuthorId,
+  promisedFieldId,
   reviewEventId,
   salesBoard,
   salesBoardId,
@@ -218,6 +226,90 @@ test("My calendar shows only the record sources the server returns, and removes 
   await expect(
     rail.getByRole("button", { name: "Add record source" }),
   ).toBeVisible();
+});
+
+test("a failed record source on My calendar shows in its row, and Retry reads only that source", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const invoicedFieldId = "00000000-0000-4000-8000-000000000f21";
+  const api = await installMyCalendarApi(page, {
+    sources: [
+      {
+        ...ordersSourceWire,
+        id: "00000000-0000-4000-8000-000000000f20",
+        date_field_id: invoicedFieldId,
+        field_name: "Invoiced on",
+      },
+      { ...ordersSourceWire, position: 1 },
+    ],
+    sourceFailures: 1,
+  });
+  const readFields = () =>
+    api.recordReads
+      .map((body) => (body.date_field as { field_id: string }).field_id)
+      .sort();
+  await page.goto(myCalendarHref());
+  const rail = page.getByRole("complementary", { name: "Calendars" });
+  const failed = rail
+    .getByRole("listitem")
+    .filter({ hasText: "Sales Orders · Promised delivery" });
+  await expect(failed.getByRole("alert")).toContainText("not loaded ·");
+  await expectAnsweredReference(failed);
+  // The other source and the boards' events still show.
+  await expect(rail.getByRole("alert")).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: /^Customer account review, Sales/ }),
+  ).toBeVisible();
+  expect(readFields()).toEqual([promisedFieldId, invoicedFieldId].sort());
+  const eventReads = api.occurrenceReads.length;
+  await failed
+    .getByRole("button", {
+      name: "Try again: Sales Orders · Promised delivery",
+    })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: /^SO-31057 Cebu Coldchain, Sales Orders/,
+    }),
+  ).toBeVisible();
+  await expect(rail.getByRole("alert")).toHaveCount(0);
+  await expect(answeredCode(rail)).toHaveCount(0);
+  expect(readFields()).toEqual(
+    [promisedFieldId, promisedFieldId, invoicedFieldId].sort(),
+  );
+  expect(api.occurrenceReads).toHaveLength(eventReads);
+});
+
+test("a hidden record source on My calendar is not read until it shows again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await installMyCalendarApi(page);
+  await page.goto(myCalendarHref());
+  const order = page.getByRole("button", {
+    name: /^SO-31057 Cebu Coldchain, Sales Orders/,
+  });
+  await expect(order).toBeVisible();
+  expect(api.recordReads).toHaveLength(1);
+  const source = page
+    .getByRole("complementary", { name: "Calendars" })
+    .getByRole("checkbox", { name: "Sales Orders · Promised delivery" });
+  await source.click();
+  await expect(source).not.toBeChecked();
+  await expect(order).toHaveCount(0);
+  await page.getByRole("button", { name: "Next month", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "December 2026 calendar" }),
+  ).toBeVisible();
+  await expect.poll(() => api.occurrenceReads.length).toBe(2);
+  expect(api.recordReads).toHaveLength(1);
+  await source.click();
+  await expect.poll(() => api.recordReads.length).toBe(2);
+  expect(api.recordReads[1]).toMatchObject({
+    from_date: "2026-12-01",
+    to_date: "2026-12-31",
+  });
 });
 
 test("My cards · Due shows the person's cards in their boards' names and opens a card's summary", async ({
