@@ -5,7 +5,13 @@ import {
 } from "../adapters/calculated-fields-api";
 import type { DepartmentLinkField } from "../adapters/calculated-links-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
-import { EXPRESSION_FUNCTIONS } from "./sheet-expression";
+import { NUMERIC_TYPES } from "./record-display";
+import {
+  EXPRESSION_FUNCTIONS,
+  isAsciiDigit,
+  isWordPart,
+  isWordStart,
+} from "./sheet-expression";
 
 // Pure helpers for the calculated-field editor (docs/specs/automations-calculated-fields-ui.md
 // section 2 and automations-calculated-fields.md section 2). The stored form
@@ -57,9 +63,6 @@ const MAX_DEPTH = 20;
 const MAX_ARGUMENTS = 50;
 const MAX_LITERAL_DIGITS = 38;
 const CELL_REFERENCE = /^[A-Za-z]{1,3}[0-9]+$/;
-
-const NUMERIC_OPERAND_TYPES: ReadonlySet<OpenViewDataSourceField["type"]> =
-  new Set(["number", "decimal", "int"]);
 
 const DATE_OPERAND_TYPES: ReadonlySet<OpenViewDataSourceField["type"]> =
   new Set(["date", "datetime"]);
@@ -236,7 +239,7 @@ export function operandOptions<F extends CalculatedFieldLike>(
   return fields.filter((field) => {
     if (field.isDeleted === true) return false;
     if (selfId !== undefined && field.id === selfId) return false;
-    if (NUMERIC_OPERAND_TYPES.has(field.type)) return true;
+    if (NUMERIC_TYPES.has(field.type)) return true;
     return isLiveFormula(field);
   });
 }
@@ -252,7 +255,7 @@ export function writeOperandOptions<F extends CalculatedFieldLike>(
   return fields.filter((field) => {
     if (field.isDeleted === true) return false;
     if (selfId !== undefined && field.id === selfId) return false;
-    if (NUMERIC_OPERAND_TYPES.has(field.type)) return true;
+    if (NUMERIC_TYPES.has(field.type)) return true;
     if (DATE_OPERAND_TYPES.has(field.type)) return true;
     return isLiveFormula(field);
   });
@@ -541,12 +544,6 @@ type CalculatedToken =
   | { kind: "word"; text: string }
   | { kind: "op"; text: "+" | "-" | "*" | "/" }
   | { kind: "open" | "close" | "separator" | "end"; text: string };
-
-const isAsciiDigit = (char: string | undefined): boolean =>
-  char !== undefined && char >= "0" && char <= "9";
-const isWordStart = (char: string): boolean => /\p{L}|_/u.test(char);
-const isWordPart = (char: string | undefined): boolean =>
-  char !== undefined && /[\p{L}\p{N}_]/u.test(char);
 
 function tokenizeCalculated(
   text: string,
