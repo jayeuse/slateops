@@ -35,7 +35,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 9 | M3, M6 and M7 Automations and calculated fields | M | Part 8, K1 | done, #327 |
 | 10 | M8 and M9 Exports and sheets | S | | done, #328 |
 | 11 | M10 and M11 Error replies | S | | done, #329 |
-| 12 | M5 Board downloads | S | | not started |
+| 12 | M5 Board downloads | S | | done, #330 |
 | 13 | M12 Sign-in and email helpers | S | | not started |
 | 14 | F12 Focus after Load more in tables | M | | not started |
 | | F11 One select box | L | D2 | waits for the owner |
