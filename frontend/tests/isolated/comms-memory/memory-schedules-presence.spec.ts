@@ -2,7 +2,7 @@
 import { createMessageFamily } from "../../support/comms-memory/memory/messages";
 import { createOperationalFamily } from "../../support/comms-memory/memory/operations";
 import { createOperationalResources } from "../../support/comms-memory/memory/operational-resources";
-import { caught, deferred } from "./memory-store-fixture";
+import { caught } from "./memory-store-fixture";
 import {
   barrier,
   created,
@@ -16,6 +16,7 @@ import {
   test,
   upload,
 } from "./memory-operational-fixture";
+import { deferred } from "../../helpers/deferred";
 
 test("schedule edit/send-now/cancel preserve author and files and commit message plus success together", async ({
   make,

@@ -24,6 +24,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Office: department managers can run a rule when a date arrives or on a daily, weekly or monthly schedule, add a calculated field that counts days to or from today, and set a status path that lists the allowed status moves and who may make each one. (#149)
 - The Linked records tab shows records in a table, and you can pick several records and link them at once. (#146)
 - A workflow can create a record in another department once that department's manager approves it, and organization templates add starter workflows, switched off. (#155)
+- Internal: the screen tests share their small helpers. (#315)
 - Internal: the tests set up their license in one place. (#314)
 - Internal: tests that run queued jobs now fail when a job does not run. (#313)
 - Internal: the server closes a sign-in session through one shared helper. (#312)

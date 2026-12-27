@@ -36,3 +36,12 @@ export async function openedPanel(opener: Locator): Promise<void> {
   const panel = await opener.getAttribute("aria-controls");
   await entered(opener.page().locator(`[id="${panel}"]`));
 }
+
+/** Opens the Advanced block inside `scope`; the browser may have left it open. */
+export async function openAdvanced(scope: Locator): Promise<void> {
+  const opener = scope.getByRole("button", { name: /^Advanced/ });
+  await expect(opener).toBeVisible();
+  if ((await opener.getAttribute("aria-expanded")) !== "true")
+    await opener.click();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+}

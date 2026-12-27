@@ -17,6 +17,7 @@ import {
   statusLabel,
   type Viewer,
 } from "./helpers/openview-list-api";
+import { closeSubmenu } from "./helpers/layout";
 
 // List actions of the OpenView table (candidates 1 and 5 of
 // docs/specs/subtle-interactions.md): a Choice value's menu ("Show only",
@@ -1864,11 +1865,6 @@ test("Assign to shows loading and error rows and retries when opened again", asy
       .getByRole("menuitem", { name: "Assign to" })
       .click();
   };
-  const closeMenu = async () => {
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toHaveCount(0);
-  };
   await openAssign();
   await firstStarted;
   await expect(
@@ -1878,12 +1874,12 @@ test("Assign to shows loading and error rows and retries when opened again", asy
   await expect(
     page.getByRole("menuitemradio", { name: "Mara Harbone" }),
   ).toBeVisible();
-  await closeMenu();
+  await closeSubmenu(page);
   await openAssign();
   await expect(
     page.getByText("People could not be loaded.", { exact: true }),
   ).toBeVisible();
-  await closeMenu();
+  await closeSubmenu(page);
   await openAssign();
   await expect(
     page.getByRole("menuitemradio", { name: "Mara Harbone" }),

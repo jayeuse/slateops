@@ -8,6 +8,7 @@ import type {
   ConnectionState,
   RuntimeFailure,
 } from "../../../src/components/systems/comms/contract/types";
+import { deferred } from "../../helpers/deferred";
 
 const user = "82000000-0000-4000-8000-000000000001";
 const org = "82000000-0000-4000-8000-000000000002";
@@ -15,13 +16,6 @@ const room = "82000000-0000-4000-8000-000000000003";
 const other = "82000000-0000-4000-8000-000000000004";
 const context = { user_id: user, org_id: org };
 const prefix = `org:${org}:`;
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 function token(name = "fixture-realtime-token", conversation = room) {
   return {
     access_token: name,

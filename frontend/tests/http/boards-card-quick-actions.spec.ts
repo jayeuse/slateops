@@ -16,7 +16,7 @@ import {
   wireCard,
 } from "./helpers/board-kanban-api";
 import { openedSheet } from "./helpers/settled";
-import { settled } from "./helpers/layout";
+import { settled, documentScrolls } from "./helpers/layout";
 
 // Two shortcuts in a writer's Kanban card sheet (candidates 4 and 8 of
 // docs/specs/subtle-interactions.md): "Me (<name>)" first in the assignee
@@ -37,12 +37,6 @@ const cardPatches = (api: KanbanApi) =>
       (write) => write.method === "PATCH" && /^\/cards\//.test(write.path),
     )
     .map((write) => write.body);
-
-function documentScrollsAcross(page: Page) {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth + 1,
-  );
-}
 
 /** A quick date of one date row: the row's label is its description. */
 function quickDate(sheet: Locator, name: string, row: "Start" | "Due") {
@@ -146,7 +140,7 @@ test("SI-C8.5 at 390 px each date row shows its three quick dates in one line of
     }
     expect(tops.size).toBe(1);
   }
-  expect(await documentScrollsAcross(page)).toBe(false);
+  expect((await documentScrolls(page)).across).toBe(false);
 });
 
 test("SI-C4.2 at 390 px a writer picks Me first with the keyboard; it is not listed twice, and after reload the writer is the assignee", async ({

@@ -3,7 +3,6 @@ import { expect, test } from "@playwright/test";
 import type { CommsEvent } from "@/components/systems/comms/contract/types";
 import type { MemoryCommand } from "../../support/comms-memory/memory/store";
 import {
-  deferred,
   fixture,
   observer,
   owner,
@@ -11,6 +10,7 @@ import {
   structurePublication,
   topic,
 } from "./memory-store-fixture";
+import { deferred } from "../../helpers/deferred";
 
 test("two conditional writers produce one accepted state and one conflict, then the queue continues", async () => {
   const f = fixture();

@@ -20,16 +20,6 @@ export const owner = {
 export const otherOrg = "72000000-0000-4000-8000-000000000003";
 export const now = Date.parse("2026-10-19T04:00:00Z");
 
-export function deferred<Value>() {
-  let resolve!: (value: Value | PromiseLike<Value>) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<Value>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-  return { promise, resolve, reject };
-}
-
 export function initialWorld() {
   const initial = createMemorySeed(owner, {
     role: "member",

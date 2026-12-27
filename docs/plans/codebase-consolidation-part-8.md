@@ -27,7 +27,7 @@ One card is one PR.
 |---|---|---|---|---|
 | 1 | K1 Tests that can hide a lost job or a closed socket | S | | done, #313 |
 | 2 | K2 License and password fakes | S-M | | done, #314 |
-| 3 | K4 Small screen-test helpers | S | | not started |
+| 3 | K4 Small screen-test helpers | S | | done, #315 |
 | 4 | K3 List replies | S | | not started |
 | 5 | K5 Small server-test helpers | S | | not started |
 | 6 | K6 Lighter app for route tests | S | | not started |
@@ -52,8 +52,8 @@ The old card texts name more items than the search for equal code found. This ta
 
 | Card | Item | Result |
 |---|---|---|
-| K4 | `openAdvanced` | A shared one exists. Two of the three local copies can use it. The third opens and does not look first, so compare it |
-| K4 | `openViewField`, `systemStatusBody`, `installCommsWorld` | Not checked |
+| K4 | `openAdvanced` | Two local copies joined. The third, in `boards-live-management.spec.ts`, stays: it clicks without a look, so it also proves that the block starts closed |
+| K4 | `openViewField`, `systemStatusBody`, `installCommsWorld` | Nothing to join: the first two names are gone, and the third has one copy |
 | K5 | `compose_support.py` | Not checked. Three runner tests hold a small Compose fake |
 | K5 | `calculated/support.py` | Six files build a field and four build a module. Join the equal ones |
 | K5 | `ok` helper | Three in the Comms tests. Join the equal ones |
@@ -82,7 +82,7 @@ Run each count command in `frontend/`, and the ones of K1, K2 and K6 in `backend
 - **Do:** Shared helpers for `deferred`, `documentScrolls`, `installFetch`, `closeMenu`, `scrollToEnd` and the write holder of Kanban and Gantt. `look-strength.spec.ts` holds four color helpers twice; it keeps one of each.
 - **Keep:** A helper with the same name and another rule stays. The sign-in specs `api-fetch-session` and `auth-api` stay local.
 - **Done when:** K4-1: each changed spec passes, one worker lane at a time.
-- **Count:** `git grep -nP '(function|const) deferred\b' -- tests`: 9 before, 2 or fewer after. `git grep -nP '(function|const) documentScrolls\b' -- tests`: 5 before, 1 after.
+- **Count:** `git grep -nP '(function|const) deferred\b' -- tests`: 9 before, 2 or fewer after. `git grep -nP '(function|const) documentScrolls\b' -- tests`: 5 before, 2 after (the Reports one allows no extra pixel, so it is stricter and stays).
 
 ### K3. List replies
 

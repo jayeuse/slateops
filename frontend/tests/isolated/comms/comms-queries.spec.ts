@@ -14,6 +14,7 @@ import type {
   CommsContext,
   HistoryPage,
 } from "../../../src/components/systems/comms/contract/types";
+import { deferred } from "../../helpers/deferred";
 
 const id = (n: number) =>
   `81000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -24,15 +25,6 @@ const client = () =>
   new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
   });
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
 function history(
   sequences: number[],
   older: boolean,

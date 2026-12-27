@@ -2,13 +2,13 @@
 import { expect, test } from "@playwright/test";
 import type { MemoryCommand } from "../../support/comms-memory/memory/store";
 import {
-  deferred,
   fixture,
   owner,
   renameCommand,
   structurePublication,
   topic,
 } from "./memory-store-fixture";
+import { deferred } from "../../helpers/deferred";
 
 test("finalize publishes canonical and transient roots before observers and events", async () => {
   const f = fixture();

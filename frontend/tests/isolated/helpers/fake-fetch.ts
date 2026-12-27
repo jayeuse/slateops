@@ -10,14 +10,25 @@ export function installFetch(
     input: RequestInfo | URL,
     init?: RequestInit,
   ) => Response | Promise<Response>,
-): { requests: RecordedRequest[]; restore: () => void } {
+): {
+  requests: RecordedRequest[];
+  /** The address of each request, in order. */
+  readonly paths: string[];
+  restore: () => void;
+} {
   const originalFetch = globalThis.fetch;
   const requests: RecordedRequest[] = [];
   globalThis.fetch = async (input, init) => {
     requests.push({ input, init });
     return response(input, init);
   };
-  return { requests, restore: () => (globalThis.fetch = originalFetch) };
+  return {
+    requests,
+    get paths() {
+      return requests.map(({ input }) => String(input));
+    },
+    restore: () => (globalThis.fetch = originalFetch),
+  };
 }
 
 /** Synchronous responder failures stay synchronous; restore returns void. */

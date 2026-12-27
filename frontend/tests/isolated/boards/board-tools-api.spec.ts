@@ -6,28 +6,11 @@ import {
   listBoardActivity,
   listBoardPreviewUsers,
 } from "../../../src/components/systems/boards/adapters/board-tools-api";
+import { installFetch } from "../helpers/fake-fetch";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const userId = "00000000-0000-4000-8000-000000000002";
 const activityId = "00000000-0000-4000-8000-000000000003";
-
-function installFetch(responder: () => Response) {
-  const original = globalThis.fetch;
-  const paths: string[] = [];
-  const requests: RequestInit[] = [];
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    paths.push(String(input));
-    requests.push(init ?? {});
-    return responder();
-  }) as typeof fetch;
-  return {
-    paths,
-    requests,
-    restore: () => {
-      globalThis.fetch = original;
-    },
-  };
-}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return Response.json(body, { status });
@@ -73,7 +56,7 @@ test("my Board access reads the actor's level and its flags", async () => {
       manage: true,
     });
     expect(fetch.paths).toEqual([`/api/boards/${boardId}/my-access`]);
-    expect(fetch.requests[0].cache).toBe("no-store");
+    expect(fetch.requests[0]?.init?.cache).toBe("no-store");
     await expect(getMyBoardAccess("../other")).rejects.toThrow();
     expect(fetch.paths).toHaveLength(1);
   } finally {

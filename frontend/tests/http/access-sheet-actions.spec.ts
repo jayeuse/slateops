@@ -6,7 +6,7 @@ import {
   fixtureId,
   ids,
   mockAccessApi,
-  openAdvanced,
+  openSheetAdvanced,
 } from "./helpers/access-api";
 import { openedSheet } from "./helpers/settled";
 
@@ -91,7 +91,7 @@ test("deleting a person closes the sheet and Undo restores them", async ({
   });
   await page.goto(`/access?view=people&user=${ids.ben}`);
   const ben = await openedSheet(sheet(page, "Ben Cruz"));
-  await openAdvanced(ben);
+  await openSheetAdvanced(ben);
   await ben.getByRole("button", { name: "Delete", exact: true }).click();
   const confirm = page.getByRole("alertdialog", { name: "Delete account?" });
   await expect(confirm).toContainText("signed out everywhere");

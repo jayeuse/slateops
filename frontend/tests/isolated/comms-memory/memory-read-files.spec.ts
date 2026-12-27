@@ -7,7 +7,6 @@ import { createOperationalResources } from "../../support/comms-memory/memory/op
 import {
   changeAuthority,
   collect,
-  deferred,
   fixture,
   httpFailure,
   id,
@@ -18,6 +17,7 @@ import {
   setup,
   time,
 } from "./memory-message-fixture";
+import { deferred } from "../../helpers/deferred";
 
 test("read summaries exclude own/deleted/hidden content and reminders never fabricate unread", async () => {
   const s = setup();

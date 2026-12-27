@@ -24,6 +24,7 @@ import {
   pagination,
   timestamp,
 } from "./fixtures";
+import { deferred } from "../../helpers/deferred";
 
 // Notification titles come from the current source of each notice, and a
 // refused source hides only its title while the inbox and count recheck what
@@ -38,16 +39,6 @@ import {
 
 function client() {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
-}
-
-function deferred<Value>() {
-  let resolve!: (value: Value) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<Value>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
 }
 
 const common = {

@@ -8,7 +8,6 @@ import type {
 import type { MemorySnapshot } from "../../support/comms-memory/memory/store";
 import {
   caught,
-  deferred,
   fixture,
   observer,
   otherOrg,
@@ -16,6 +15,7 @@ import {
   renameCommand,
   topic,
 } from "./memory-store-fixture";
+import { deferred } from "../../helpers/deferred";
 
 for (const cancellation of ["disposed", "aborted"] as const) {
   test(`${cancellation} preparation settles before its dependency and cannot commit late`, async () => {
