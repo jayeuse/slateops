@@ -4247,6 +4247,41 @@ test("a draft the address no longer holds never follows the default to another v
   await expect(search).toHaveValue("panel");
 });
 
+test("a draft reverted before the page reads it back from the address stays off the next view", async ({
+  page,
+}) => {
+  const otherView = {
+    ...baseView(),
+    id: secondViewId,
+    name: "Other register",
+    definition: { ...baseView().definition, search: "panel" },
+  };
+  const api = await installViewsApi(page, {
+    initialDefault: true,
+    additionalViews: [otherView],
+  });
+  await page.goto(`/openview?section=views&module=${moduleId}`);
+  const selected = page.getByRole("combobox", { name: "Saved view" });
+  const search = page.getByRole("searchbox", { name: "Search Equipment" });
+  await expect(selected).toHaveValue(viewId);
+  await settleReact(page);
+  // The native call never reaches Next, so the page's search params do not
+  // show "compressor" yet when it is reverted, as on a loaded machine.
+  await page.evaluate(() => {
+    window.history.replaceState = History.prototype.replaceState.bind(
+      window.history,
+    );
+  });
+  await search.fill("compressor");
+  await expect(page).toHaveURL(/[?&]changes=/);
+  await search.fill("pump");
+
+  api.changeDefaultElsewhere(secondViewId);
+  await api.triggerInvalidation("saved_views");
+  await expect(selected).toHaveValue(secondViewId);
+  await expect(search).toHaveValue("panel");
+});
+
 test("Back and Forward give each view its own draft, also when a read lands during the traversal", async ({
   page,
 }) => {
