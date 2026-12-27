@@ -13,7 +13,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { SearchSelect } from "@/components/ui/search-select";
-import { Select, SelectItem } from "@/components/ui/select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { WorkspaceRegion } from "@/lib/date-time";
@@ -488,21 +491,23 @@ export function StageRow({
     );
   return (
     <SheetRow label="Stage" htmlFor={id}>
-      <Select
+      <NativeSelect
         id={id}
+        className="w-full"
         value={stageId}
         disabled={pending}
-        onValueChange={(value) => {
+        onChange={(event) => {
+          const value = event.target.value;
           const stage = stages.find((item) => item.id === value);
           if (stage && stage.id !== stageId) onMove(stage);
         }}
       >
         {stages.map((stage) => (
-          <SelectItem key={stage.id} value={stage.id}>
+          <NativeSelectOption key={stage.id} value={stage.id}>
             {stage.name}
-          </SelectItem>
+          </NativeSelectOption>
         ))}
-      </Select>
+      </NativeSelect>
     </SheetRow>
   );
 }

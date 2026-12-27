@@ -9,7 +9,6 @@ const NAMES = [
   "small button",
   "icon button",
   "input",
-  "select",
   "native select",
   "input group",
   "search box",

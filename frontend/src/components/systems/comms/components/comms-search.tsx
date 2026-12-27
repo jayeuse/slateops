@@ -30,7 +30,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Select, SelectItem } from "@/components/ui/select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import {
   Dialog,
   DialogCloseButton,
@@ -384,22 +387,25 @@ export default function CommsSearch({
               Who
             </label>
             <div className="w-44 min-w-0">
-              <Select
+              <NativeSelect
                 id={`${id}-who`}
+                className="w-full"
                 value={filters.who}
-                onValueChange={(value) => change("who", value)}
+                onChange={(event) => change("who", event.target.value)}
               >
-                <SelectItem value="">Anyone</SelectItem>
+                <NativeSelectOption value="">Anyone</NativeSelectOption>
                 {people.map((person) => (
-                  <SelectItem key={person.id} value={person.id}>
+                  <NativeSelectOption key={person.id} value={person.id}>
                     {person.name}
-                  </SelectItem>
+                  </NativeSelectOption>
                 ))}
                 {filters.who &&
                   !people.some((person) => person.id === filters.who) && (
-                    <SelectItem value={filters.who}>Selected person</SelectItem>
+                    <NativeSelectOption value={filters.who}>
+                      Selected person
+                    </NativeSelectOption>
                   )}
-              </Select>
+              </NativeSelect>
             </div>
             <Button
               type="button"
@@ -458,16 +464,17 @@ export default function CommsSearch({
               Has
             </label>
             <div className="w-36 min-w-0 max-sm:w-44">
-              <Select
+              <NativeSelect
                 id={`${id}-has`}
+                className="w-full"
                 value={filters.has}
-                onValueChange={(value) => change("has", value)}
+                onChange={(event) => change("has", event.target.value)}
               >
-                <SelectItem value="">Anything</SelectItem>
-                <SelectItem value="file">File</SelectItem>
-                <SelectItem value="link">Link</SelectItem>
-                <SelectItem value="record">Record</SelectItem>
-              </Select>
+                <NativeSelectOption value="">Anything</NativeSelectOption>
+                <NativeSelectOption value="file">File</NativeSelectOption>
+                <NativeSelectOption value="link">Link</NativeSelectOption>
+                <NativeSelectOption value="record">Record</NativeSelectOption>
+              </NativeSelect>
             </div>
             <Button
               type="button"
@@ -491,15 +498,16 @@ export default function CommsSearch({
               Is
             </label>
             <div className="w-36 min-w-0 max-sm:w-44">
-              <Select
+              <NativeSelect
                 id={`${id}-is`}
+                className="w-full"
                 value={filters.is}
-                onValueChange={(value) => change("is", value)}
+                onChange={(event) => change("is", event.target.value)}
               >
-                <SelectItem value="">Any message</SelectItem>
-                <SelectItem value="pinned">Pinned</SelectItem>
-                <SelectItem value="thread">Thread</SelectItem>
-              </Select>
+                <NativeSelectOption value="">Any message</NativeSelectOption>
+                <NativeSelectOption value="pinned">Pinned</NativeSelectOption>
+                <NativeSelectOption value="thread">Thread</NativeSelectOption>
+              </NativeSelect>
             </div>
             <Button
               type="button"
@@ -560,27 +568,30 @@ export default function CommsSearch({
             className="flex flex-wrap items-center gap-2"
           >
             <div className="w-56 max-w-full min-w-0 max-sm:w-full">
-              <Select
+              <NativeSelect
+                className="w-full"
                 aria-label="Where"
                 value={where}
-                onValueChange={(value) => change("where", value)}
+                onChange={(event) => change("where", event.target.value)}
               >
-                <SelectItem value="current" disabled={!current}>
+                <NativeSelectOption value="current" disabled={!current}>
                   Current conversation
-                </SelectItem>
-                <SelectItem value="all">All readable conversations</SelectItem>
+                </NativeSelectOption>
+                <NativeSelectOption value="all">
+                  All readable conversations
+                </NativeSelectOption>
                 {rooms.map((room) => (
-                  <SelectItem key={room.id} value={room.id}>
+                  <NativeSelectOption key={room.id} value={room.id}>
                     {room.name}
-                  </SelectItem>
+                  </NativeSelectOption>
                 ))}
                 {!["current", "all"].includes(where) &&
                   !rooms.some((room) => room.id === where) && (
-                    <SelectItem value={where}>
+                    <NativeSelectOption value={where}>
                       Conversation not available
-                    </SelectItem>
+                    </NativeSelectOption>
                   )}
-              </Select>
+              </NativeSelect>
             </div>
             {filterNames
               .filter((name) => active.includes(name))

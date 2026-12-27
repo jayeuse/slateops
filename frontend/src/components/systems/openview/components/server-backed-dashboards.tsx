@@ -42,7 +42,7 @@ import { Input } from "@/components/ui/input";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardLoadingGrid } from "./openview-skeletons";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { departmentNavigationOptions } from "@/components/department-navigation";
 import {
   dashboardHref,
@@ -1263,18 +1263,21 @@ function SettingsDialog(props: {
           </Field>
           <Field>
             <FieldLabel htmlFor="dashboard-refresh">Refresh</FieldLabel>
-            <Select
+            <NativeSelect
               id="dashboard-refresh"
+              className="w-full"
               value={cadence}
               disabled={pending}
-              onValueChange={(value) =>
-                setCadence(value as OpenViewDashboardRefreshCadence)
+              onChange={(event) =>
+                setCadence(
+                  event.target.value as OpenViewDashboardRefreshCadence,
+                )
               }
             >
               <option value="manual">When someone asks</option>
               <option value="one-minute">Every minute</option>
               <option value="five-minutes">Every 5 minutes</option>
-            </Select>
+            </NativeSelect>
           </Field>
           {error ? (
             <>

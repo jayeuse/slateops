@@ -3,7 +3,10 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useUserPreferences } from "@/components/theme-provider";
 import { SearchSelect } from "@/components/ui/search-select";
-import { Select, SelectItem } from "@/components/ui/select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import {
   ORGANIZATION_TIMEZONE,
   personalTimezoneOptions,
@@ -132,22 +135,25 @@ function RegionalSelect({
   return (
     <SettingsRow label={label} htmlFor={id}>
       <div className={narrowSelect}>
-        <Select
+        <NativeSelect
           id={id}
+          className="w-full"
           value={value ?? ""}
           disabled={disabled}
-          onValueChange={onValueChange}
+          onChange={(event) => onValueChange(event.target.value)}
         >
-          <SelectItem value="" disabled>
+          <NativeSelectOption value="" disabled>
             Unavailable
-          </SelectItem>
-          <SelectItem value="organization">Organization default</SelectItem>
+          </NativeSelectOption>
+          <NativeSelectOption value="organization">
+            Organization default
+          </NativeSelectOption>
           {options.map(([option, text]) => (
-            <SelectItem key={option} value={option}>
+            <NativeSelectOption key={option} value={option}>
               {text}
-            </SelectItem>
+            </NativeSelectOption>
           ))}
-        </Select>
+        </NativeSelect>
       </div>
     </SettingsRow>
   );

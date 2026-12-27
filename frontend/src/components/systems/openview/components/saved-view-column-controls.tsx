@@ -8,7 +8,7 @@ import type {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type ColumnLayout = "table" | "grid" | "kanban" | "calendar" | "timeline";
 type ColumnPresentation = Pick<
@@ -183,32 +183,36 @@ export function SavedViewColumnControls({
               <FieldLabel htmlFor="openview-row-density">
                 Row density
               </FieldLabel>
-              <Select
+              <NativeSelect
                 id="openview-row-density"
+                className="w-full"
                 value={presentation.density}
-                onValueChange={(density) => {
+                onChange={(event) => {
+                  const density = event.target.value;
                   if (density === "comfortable" || density === "compact")
                     onDensityChange(density);
                 }}
               >
                 <option value="comfortable">Comfortable</option>
                 <option value="compact">Compact</option>
-              </Select>
+              </NativeSelect>
             </Field>
           ) : hasCardSettings ? (
             <Field className="w-full max-w-72">
               <FieldLabel htmlFor="openview-card-size">Card size</FieldLabel>
-              <Select
+              <NativeSelect
                 id="openview-card-size"
+                className="w-full"
                 value={presentation.cardSize}
-                onValueChange={(cardSize) => {
+                onChange={(event) => {
+                  const cardSize = event.target.value;
                   if (cardSize === "comfortable" || cardSize === "compact")
                     onCardSizeChange(cardSize);
                 }}
               >
                 <option value="comfortable">Comfortable</option>
                 <option value="compact">Compact</option>
-              </Select>
+              </NativeSelect>
             </Field>
           ) : null}
           {isTable || hasCardSettings ? (

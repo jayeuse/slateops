@@ -12,7 +12,7 @@ import {
   FieldErrorText,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { assignableUsersOptions } from "../adapters/openview-queries";
 import type { OpenViewDataSourceField } from "../adapters/views-api";
 import {
@@ -134,15 +134,18 @@ export function ChartFilterControls({
       ) : null}
       <Field className="w-full max-w-56">
         <FieldLabel htmlFor="chart-filter-logic">Chart filter logic</FieldLabel>
-        <Select
+        <NativeSelect
           id="chart-filter-logic"
+          className="w-full"
           value={filterLogic}
           disabled={queryLoading}
-          onValueChange={(value) => setFilterLogic(value as FilterLogic)}
+          onChange={(event) =>
+            setFilterLogic(event.target.value as FilterLogic)
+          }
         >
           <option value="and">Match all filters (AND)</option>
           <option value="or">Match any filter (OR)</option>
-        </Select>
+        </NativeSelect>
       </Field>
       {filters.map((filter, index) => {
         const field = filterFields.find(
@@ -196,11 +199,13 @@ export function ChartFilterControls({
               <FieldLabel htmlFor={`chart-filter-${filter.id}-field`}>
                 Filter {index + 1} field
               </FieldLabel>
-              <Select
+              <NativeSelect
                 id={`chart-filter-${filter.id}-field`}
+                className="w-full"
                 value={filter.fieldId}
                 disabled={queryLoading || !filterFields.length}
-                onValueChange={(fieldId) =>
+                onChange={(event) => {
+                  const fieldId = event.target.value;
                   setFilters((current) =>
                     current.map((item) =>
                       item.id === filter.id
@@ -212,25 +217,27 @@ export function ChartFilterControls({
                           }
                         : item,
                     ),
-                  )
-                }
+                  );
+                }}
               >
                 {filterFields.map((candidate) => (
                   <option key={candidate.id} value={candidate.id}>
                     {candidate.name}
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             </Field>
             <Field>
               <FieldLabel htmlFor={`chart-filter-${filter.id}-operator`}>
                 Filter {index + 1} operator
               </FieldLabel>
-              <Select
+              <NativeSelect
                 id={`chart-filter-${filter.id}-operator`}
+                className="w-full"
                 value={filter.operator}
                 disabled={queryLoading}
-                onValueChange={(operator) =>
+                onChange={(event) => {
+                  const operator = event.target.value;
                   setFilters((current) =>
                     current.map((item) =>
                       item.id === filter.id
@@ -241,15 +248,15 @@ export function ChartFilterControls({
                           }
                         : item,
                     ),
-                  )
-                }
+                  );
+                }}
               >
                 {fieldOperators.map((operator) => (
                   <option key={operator} value={operator}>
                     {operatorLabel(operator, type)}
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             </Field>
             {!EMPTY_OPERATORS.has(filter.operator) ? (
               <Field>
@@ -257,17 +264,19 @@ export function ChartFilterControls({
                   Filter {index + 1} value
                 </FieldLabel>
                 {type === "select" ? (
-                  <Select
+                  <NativeSelect
                     id={`chart-filter-${filter.id}-value`}
+                    className="w-full"
                     value={filter.value}
                     disabled={queryLoading}
-                    onValueChange={(value) =>
+                    onChange={(event) => {
+                      const value = event.target.value;
                       setFilters((current) =>
                         current.map((item) =>
                           item.id === filter.id ? { ...item, value } : item,
                         ),
-                      )
-                    }
+                      );
+                    }}
                   >
                     <option value="">Select a value</option>
                     {filter.value && !selectedChoice ? (
@@ -280,23 +289,25 @@ export function ChartFilterControls({
                         {choice.label}
                       </option>
                     ))}
-                  </Select>
+                  </NativeSelect>
                 ) : type === "user" ? (
-                  <Select
+                  <NativeSelect
                     id={`chart-filter-${filter.id}-value`}
+                    className="w-full"
                     value={filter.value}
                     disabled={
                       queryLoading ||
                       assignableUsers.isFetching ||
                       assignableUsers.isError
                     }
-                    onValueChange={(value) =>
+                    onChange={(event) => {
+                      const value = event.target.value;
                       setFilters((current) =>
                         current.map((item) =>
                           item.id === filter.id ? { ...item, value } : item,
                         ),
-                      )
-                    }
+                      );
+                    }}
                   >
                     <option value="">Choose an eligible person</option>
                     {filter.value &&
@@ -312,26 +323,28 @@ export function ChartFilterControls({
                         {person.displayName?.trim() || person.username}
                       </option>
                     ))}
-                  </Select>
+                  </NativeSelect>
                 ) : type === "boolean" ? (
-                  <Select
+                  <NativeSelect
                     id={`chart-filter-${filter.id}-value`}
+                    className="w-full"
                     value={filter.value}
                     disabled={queryLoading}
-                    onValueChange={(value) =>
+                    onChange={(event) => {
+                      const value = event.target.value;
                       setFilters((current) =>
                         current.map((item) =>
                           item.id === filter.id ? { ...item, value } : item,
                         ),
-                      )
-                    }
+                      );
+                    }}
                   >
                     <option value="" disabled>
                       Select a value
                     </option>
                     <option value="true">True</option>
                     <option value="false">False</option>
-                  </Select>
+                  </NativeSelect>
                 ) : (
                   <Input
                     id={`chart-filter-${filter.id}-value`}

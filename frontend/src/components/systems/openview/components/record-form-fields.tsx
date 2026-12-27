@@ -21,8 +21,9 @@ import {
   FieldErrorText,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import { PersonCardPopover } from "@/components/person-card";
 
 type RecordFormFieldsProps = {
@@ -96,14 +97,15 @@ function PersonSelect({
     : undefined;
   return (
     <>
-      <Select
+      <NativeSelect
         id={id}
+        className="w-full"
         value={value}
         // While the read by name runs, the options would still move.
         disabled={disabled || people.isPending || (lookUp && found.isPending)}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        onValueChange={onChange}
+        onChange={(event) => onChange(event.target.value)}
       >
         <option value="">
           {people.isPending
@@ -125,7 +127,7 @@ function PersonSelect({
             {person.displayName ?? person.username}
           </option>
         ))}
-      </Select>
+      </NativeSelect>
       {selected ? (
         <PersonCardPopover
           personId={selected.id}
@@ -201,6 +203,9 @@ export function FieldControl({
   const locked =
     "transition-none aria-busy:cursor-progress aria-busy:opacity-50 aria-disabled:cursor-not-allowed data-[waiting]:opacity-50";
   const look = inPlace ? locked : undefined;
+  // The same look for a select box, whose class goes to its wrapper.
+  const lockedSelect =
+    "[&>select]:transition-none [&>select]:aria-busy:cursor-progress [&>select]:aria-busy:opacity-50 [&>select]:aria-disabled:cursor-not-allowed [&>select]:data-[waiting]:opacity-50";
   if (field.type === "boolean")
     return (
       <Checkbox
@@ -230,11 +235,11 @@ export function FieldControl({
     const options = selectOptions(field);
     const known = !text || options.some((option) => option.id === text);
     return (
-      <Select
+      <NativeSelect
         {...common}
-        className={look}
+        className={cn("w-full", inPlace && lockedSelect)}
         value={text}
-        onValueChange={onChange}
+        onChange={(event) => onChange(event.target.value)}
       >
         {/* In place, a required Choice list has no empty choice unless it
             holds no value yet (DR-2.3). */}
@@ -251,7 +256,7 @@ export function FieldControl({
             {option.label}
           </option>
         ))}
-      </Select>
+      </NativeSelect>
     );
   }
   if (field.type === "user")

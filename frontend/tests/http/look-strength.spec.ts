@@ -1398,7 +1398,7 @@ test("an invalid select box shows the same error edge as an invalid input in eve
   for (const look of LOOKS)
     for (const mode of MODES) {
       await applyLook(page, look, mode);
-      expect(await edges("select"), `${look} ${mode}`).toEqual(
+      expect(await edges("native-select"), `${look} ${mode}`).toEqual(
         await edges("input"),
       );
     }

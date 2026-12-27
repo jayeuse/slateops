@@ -42,7 +42,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
 import {
@@ -526,15 +526,17 @@ function BuilderBody({
                   </div>
                 </Row>
                 <Row label="Records" id={`${id}-module`}>
-                  <Select
+                  <NativeSelect
                     id={`${id}-module`}
+                    className="w-full"
                     value={draft.moduleId}
                     disabled={pending}
-                    onValueChange={(moduleId) =>
+                    onChange={(event) => {
+                      const moduleId = event.target.value;
                       editDraft((current) =>
                         draftOnModule(current, moduleId, [], today),
-                      )
-                    }
+                      );
+                    }}
                   >
                     {draft.moduleId &&
                     ![...own, ...linked].some(
@@ -566,7 +568,7 @@ function BuilderBody({
                         ))}
                       </optgroup>
                     ) : null}
-                  </Select>
+                  </NativeSelect>
                 </Row>
                 <KindRows
                   id={id}
@@ -595,11 +597,13 @@ function BuilderBody({
                   )}
                 </Row>
                 <Row label="Size" id={`${id}-size`}>
-                  <Select
+                  <NativeSelect
                     id={`${id}-size`}
+                    className="w-full"
                     value={size ? sizeText(size) : ""}
                     disabled={pending || sizes.length === 0}
-                    onValueChange={(value) => {
+                    onChange={(event) => {
+                      const value = event.target.value;
                       const [columns, rows] = value.split(" × ").map(Number);
                       setTouched(true);
                       setChosenSize({ columns, rows });
@@ -613,7 +617,7 @@ function BuilderBody({
                         {sizeText(option)}
                       </option>
                     ))}
-                  </Select>
+                  </NativeSelect>
                 </Row>
               </div>
             </div>
@@ -873,8 +877,9 @@ function KindRows({
     <>
       {draft.mode === "groups" && kind !== "number" ? (
         <Row label="Group by" id={`${id}-group`}>
-          <Select
+          <NativeSelect
             id={`${id}-group`}
+            className="w-full"
             value={draft.dimension?.fieldId ?? ""}
             disabled={disabled || !categories.length}
             placeholder={
@@ -882,76 +887,83 @@ function KindRows({
                 ? "Choose what to group by"
                 : "No category fields"
             }
-            onValueChange={(fieldId) =>
+            onChange={(event) => {
+              const fieldId = event.target.value;
               setDraft((current) =>
                 current.mode === "groups"
                   ? { ...current, dimension: reference(fieldId) }
                   : current,
-              )
-            }
+              );
+            }}
           >
             {categories.map((field) => (
               <option key={field.id} value={field.id}>
                 {field.name}
               </option>
             ))}
-          </Select>
+          </NativeSelect>
         </Row>
       ) : null}
       {draft.mode === "date_series" ? (
         <>
           <Row label="Over" id={`${id}-date`}>
-            <Select
+            <NativeSelect
               id={`${id}-date`}
+              className="w-full"
               value={draft.dateField?.fieldId ?? ""}
               disabled={disabled || !dates.length}
               placeholder={
                 dates.length ? "Choose a date field" : "No date fields"
               }
-              onValueChange={(fieldId) =>
+              onChange={(event) => {
+                const fieldId = event.target.value;
                 setDraft((current) => ({
                   ...current,
                   dateField: reference(fieldId),
-                }))
-              }
+                }));
+              }}
             >
               {dates.map((field) => (
                 <option key={field.id} value={field.id}>
                   {field.name}
                 </option>
               ))}
-            </Select>
+            </NativeSelect>
           </Row>
           <Row label="Per" id={`${id}-bucket`}>
-            <Select
+            <NativeSelect
               id={`${id}-bucket`}
+              className="w-full"
               value={draft.bucket}
               disabled={disabled}
-              onValueChange={(bucket) =>
+              onChange={(event) => {
+                const bucket = event.target.value;
                 setDraft((current) =>
                   current.mode === "date_series"
                     ? { ...current, bucket: bucket as AggregateBucket }
                     : current,
-                )
-              }
+                );
+              }}
             >
               <option value="day">Day</option>
               <option value="week">Week</option>
               <option value="month">Month</option>
               <option value="quarter">Quarter</option>
               <option value="year">Year</option>
-            </Select>
+            </NativeSelect>
           </Row>
         </>
       ) : null}
       {aggregate ? (
         <Row label="Show" id={`${id}-show`}>
           <div className="grid gap-2">
-            <Select
+            <NativeSelect
               id={`${id}-show`}
+              className="w-full"
               value={aggregate.aggregation}
               disabled={disabled}
-              onValueChange={(value) =>
+              onChange={(event) => {
+                const value = event.target.value;
                 setDraft((current) => {
                   if (current.mode === "records") return current;
                   const aggregation = value as Aggregation;
@@ -963,8 +975,8 @@ function KindRows({
                       ? null
                       : current.measure;
                   return { ...current, aggregation, measure };
-                })
-              }
+                });
+              }}
             >
               {aggregations.map((value) => (
                 <option key={value} value={value}>
@@ -973,28 +985,30 @@ function KindRows({
                     : aggregationLabel(value)}
                 </option>
               ))}
-            </Select>
+            </NativeSelect>
             {aggregate.aggregation !== "count" ? (
-              <Select
+              <NativeSelect
+                className="w-full"
                 aria-label="Of the field"
                 value={aggregate.measure?.fieldId ?? ""}
                 disabled={disabled || !measures.length}
                 placeholder={
                   measures.length ? "Of the field" : "No number fields"
                 }
-                onValueChange={(fieldId) =>
+                onChange={(event) => {
+                  const fieldId = event.target.value;
                   setDraft((current) => ({
                     ...current,
                     measure: reference(fieldId),
-                  }))
-                }
+                  }));
+                }}
               >
                 {measures.map((field) => (
                   <option key={field.id} value={field.id}>
                     {field.name}
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             ) : null}
           </div>
         </Row>
@@ -1130,11 +1144,13 @@ function KindRows({
       {draft.mode === "records" ? (
         <Row label="Order" id={`${id}-order`}>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <Select
+            <NativeSelect
               id={`${id}-order`}
+              className="w-full"
               value={draft.definition.sort[0]?.fieldId ?? ""}
               disabled={disabled}
-              onValueChange={(fieldId) =>
+              onChange={(event) => {
+                const fieldId = event.target.value;
                 setDraft((current) => {
                   const field = reference(fieldId);
                   return {
@@ -1152,8 +1168,8 @@ function KindRows({
                         : [],
                     },
                   };
-                })
-              }
+                });
+              }}
             >
               <option value="">As entered</option>
               {own.map((field) => (
@@ -1161,13 +1177,14 @@ function KindRows({
                   {field.name}
                 </option>
               ))}
-            </Select>
-            <Select
+            </NativeSelect>
+            <NativeSelect
               aria-label="Direction"
               className="w-32"
               value={draft.definition.sort[0]?.direction ?? "desc"}
               disabled={disabled || !draft.definition.sort.length}
-              onValueChange={(direction) =>
+              onChange={(event) => {
+                const direction = event.target.value;
                 setDraft((current) => ({
                   ...current,
                   definition: {
@@ -1178,12 +1195,12 @@ function KindRows({
                         : sort,
                     ),
                   },
-                }))
-              }
+                }));
+              }}
             >
               <option value="desc">Newest or largest first</option>
               <option value="asc">Oldest or smallest first</option>
-            </Select>
+            </NativeSelect>
           </div>
         </Row>
       ) : null}
@@ -1211,11 +1228,13 @@ function DatesRow({
   return (
     <div className="grid gap-2">
       {series ? null : (
-        <Select
+        <NativeSelect
           id={id}
+          className="w-full"
           value={draft.dateField?.fieldId ?? ""}
           disabled={disabled || !dates.length}
-          onValueChange={(fieldId) =>
+          onChange={(event) => {
+            const fieldId = event.target.value;
             setDraft((current) => {
               const field = dates.find((candidate) => candidate.id === fieldId);
               return {
@@ -1223,8 +1242,8 @@ function DatesRow({
                 dateField: field ? editorFieldReference(field) : null,
                 ...(field ? {} : { fromDate: "", toDate: "" }),
               } as ChartEditorDraft;
-            })
-          }
+            });
+          }}
         >
           <option value="">All dates</option>
           {dates.map((field) => (
@@ -1232,7 +1251,7 @@ function DatesRow({
               By {field.name}
             </option>
           ))}
-        </Select>
+        </NativeSelect>
       )}
       {windowOn ? (
         <div className="grid grid-cols-2 gap-2">

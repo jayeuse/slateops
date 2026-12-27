@@ -1131,7 +1131,6 @@ html[data-density="spacious"]
   :is(#main-content .slim-ui, .slim-ui)
     :is(
       [data-slot="input"],
-      [data-slot="select"],
       button[role="combobox"],
       input[role="combobox"]
     ):not([class*="pl-"]) {
@@ -1139,9 +1138,6 @@ html[data-density="spacious"]
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="native-select"] {
     padding-inline-end: 2rem;
-  }
-  :is(#main-content .slim-ui, .slim-ui) [data-slot="select"] {
-    padding-inline-end: 2.25rem;
   }
   :is(#main-content .slim-ui, .slim-ui) [data-slot="textarea"] {
     min-height: 4rem;
@@ -1445,7 +1441,6 @@ html[data-density="spacious"]
       ),
       [data-slot="tooltip-trigger"][data-variant],
       [data-slot="input"],
-      [data-slot="select"],
       [data-slot="native-select"],
       [data-slot="input-group"],
       [data-slot="toggle-group-item"],
@@ -1466,7 +1461,6 @@ html[data-density="spacious"]
   .slim-ui
   :is(
     [data-slot="input"],
-    [data-slot="select"],
     [data-slot="native-select"],
     [data-slot="textarea"],
     [data-slot="input-group"],
@@ -1487,7 +1481,6 @@ html[data-density="spacious"]
   .slim-ui
   :is(
     [data-slot="input"],
-    [data-slot="select"],
     [data-slot="native-select"],
     [data-slot="textarea"],
     [data-slot="input-group"],
@@ -1500,7 +1493,6 @@ html[data-density="spacious"]
   .slim-ui
   :is(
     [data-slot="input"],
-    [data-slot="select"],
     [data-slot="native-select"],
     [data-slot="textarea"],
     [data-slot="input-group"],
@@ -1514,7 +1506,6 @@ html[data-density="spacious"]
   .slim-ui
   :is(
     [data-slot="input"],
-    [data-slot="select"],
     [data-slot="native-select"],
     [data-slot="textarea"],
     [data-slot="input-group"],
@@ -1527,7 +1518,6 @@ html[data-density="spacious"]
   .slim-ui
   :is(
     [data-slot="input"],
-    [data-slot="select"],
     [data-slot="native-select"],
     [data-slot="textarea"],
     button[role="combobox"],
@@ -1558,7 +1548,6 @@ html[data-density="spacious"]
   .slim-ui
   :is(
     [data-slot="input"],
-    [data-slot="select"],
     [data-slot="native-select"],
     [data-slot="textarea"],
     button[role="combobox"],
@@ -1572,7 +1561,6 @@ html[data-density="spacious"]
   .slim-ui
   :is(
     [data-slot="input"],
-    [data-slot="select"],
     [data-slot="native-select"],
     [data-slot="textarea"],
     button[role="combobox"],
@@ -1590,7 +1578,6 @@ html[data-density="spacious"]
   .slim-ui
   :is(
     [data-slot="input"],
-    [data-slot="select"],
     [data-slot="native-select"],
     [data-slot="textarea"],
     button[role="combobox"],

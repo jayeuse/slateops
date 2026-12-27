@@ -9,7 +9,7 @@ import type { SavedDraft } from "../domain/server-view-draft";
 import { openViewEffectiveFieldType } from "../domain/record-display";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
+import { NativeSelect } from "@/components/ui/native-select";
 
 type SavedViewAdvancedFields = {
   all: readonly OpenViewDataSourceField[];
@@ -124,10 +124,12 @@ export function SavedViewAdvancedControls({
                   <FieldLabel htmlFor={`openview-sort-field-${index}`}>
                     Sort field {index + 1}
                   </FieldLabel>
-                  <Select
+                  <NativeSelect
                     id={`openview-sort-field-${index}`}
+                    className="w-full"
                     value={sort.fieldId}
-                    onValueChange={(fieldId) => {
+                    onChange={(event) => {
+                      const fieldId = event.target.value;
                       const field = fields.find(
                         (candidate) => candidate.id === fieldId,
                       );
@@ -172,16 +174,18 @@ export function SavedViewAdvancedControls({
                         {field.name}
                       </option>
                     ))}
-                  </Select>
+                  </NativeSelect>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor={`openview-sort-direction-${index}`}>
                     Sort direction {index + 1}
                   </FieldLabel>
-                  <Select
+                  <NativeSelect
                     id={`openview-sort-direction-${index}`}
+                    className="w-full"
                     value={sort.direction}
-                    onValueChange={(direction) => {
+                    onChange={(event) => {
+                      const direction = event.target.value;
                       if (direction !== "asc" && direction !== "desc") return;
                       updateDefinition((current) => ({
                         ...current,
@@ -195,7 +199,7 @@ export function SavedViewAdvancedControls({
                   >
                     <option value="asc">Ascending (A → Z)</option>
                     <option value="desc">Descending (Z → A)</option>
-                  </Select>
+                  </NativeSelect>
                 </Field>
                 <Button
                   type="button"
@@ -222,15 +226,17 @@ export function SavedViewAdvancedControls({
               <FieldLabel htmlFor="openview-general-group-field">
                 Group records by
               </FieldLabel>
-              <Select
+              <NativeSelect
                 id="openview-general-group-field"
+                className="w-full"
                 value={draft.presentation.groupByFieldId ?? ""}
-                onValueChange={(value) =>
+                onChange={(event) => {
+                  const value = event.target.value;
                   updatePresentation((current) => ({
                     ...current,
                     groupByFieldId: value || null,
-                  }))
-                }
+                  }));
+                }}
               >
                 {draft.presentation.groupByFieldId && !groupByField ? (
                   <option value={draft.presentation.groupByFieldId} disabled>
@@ -243,7 +249,7 @@ export function SavedViewAdvancedControls({
                     {field.name}
                   </option>
                 ))}
-              </Select>
+              </NativeSelect>
             </Field>
             <p className="text-muted-foreground max-w-prose text-sm">
               Choose a group to see its records.

@@ -14,7 +14,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
-import { Select, SelectItem } from "@/components/ui/select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 
 import {
   DialogFrameFooter,
@@ -158,11 +161,13 @@ export function BackupScheduleDialog({
                   className="grid min-w-0 gap-3"
                 >
                   <ScheduleRow id={`${id}-schedule`} label="Schedule">
-                    <Select
+                    <NativeSelect
                       id={`${id}-schedule`}
+                      className="w-full"
                       aria-label="Backup schedule"
                       value={current.schedule}
-                      onValueChange={(value) => {
+                      onChange={(event) => {
+                        const value = event.target.value;
                         if (
                           value === "disabled" ||
                           value === "daily" ||
@@ -175,18 +180,20 @@ export function BackupScheduleDialog({
                     >
                       {(["disabled", "daily", "weekly"] as const).map(
                         (value) => (
-                          <SelectItem key={value} value={value}>
+                          <NativeSelectOption key={value} value={value}>
                             {backupScheduleLabels[value]}
-                          </SelectItem>
+                          </NativeSelectOption>
                         ),
                       )}
-                    </Select>
+                    </NativeSelect>
                   </ScheduleRow>
                   <ScheduleRow id={`${id}-retention`} label="Keep backups for">
-                    <Select
+                    <NativeSelect
                       id={`${id}-retention`}
+                      className="w-full"
                       value={String(current.retention_days)}
-                      onValueChange={(value) => {
+                      onChange={(event) => {
+                        const value = event.target.value;
                         const days = Number(value);
                         if (days === 7 || days === 30 || days === 90) {
                           lastEdited.current = "retention";
@@ -195,11 +202,11 @@ export function BackupScheduleDialog({
                       }}
                     >
                       {(["7", "30", "90"] as const).map((value) => (
-                        <SelectItem key={value} value={value}>
+                        <NativeSelectOption key={value} value={value}>
                           {RETENTION_LABELS[value]}
-                        </SelectItem>
+                        </NativeSelectOption>
                       ))}
-                    </Select>
+                    </NativeSelect>
                   </ScheduleRow>
                 </fieldset>
                 <dl className="grid min-w-0 gap-x-3 gap-y-2 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]">
