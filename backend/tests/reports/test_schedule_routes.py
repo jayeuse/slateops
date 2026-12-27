@@ -250,6 +250,8 @@ def test_edit_cancels_pending_and_running_work_and_rejects_stale_revision(
         stale = client.patch(path, json={"revision": 2, "enabled": False})
         assert stale.status_code == 409
         assert stale.json()["detail"]["code"] == "stale_revision"
+        assert stale.json()["detail"]["message"] == "Schedule changed; reload before saving"
+        assert stale.json()["detail"]["current_revision"] == 1
         disabled = client.patch(path, json={"revision": 1, "enabled": False})
         assert disabled.status_code == 200, disabled.text
         assert disabled.json()["revision"] == 2

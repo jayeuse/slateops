@@ -90,6 +90,7 @@ def test_owner_can_create_page_revision_update_archive_and_restore_dashboard_dra
         )
         assert stale.status_code == 409
         assert stale.json()["detail"]["code"] == "stale_revision"
+        assert stale.json()["detail"]["message"] == "Dashboard changed; reload before saving"
         assert stale.json()["detail"]["current_revision"] == 2
 
         archived = client.delete(f"/api/dashboards/{dashboard_id}?revision=2")
