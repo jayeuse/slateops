@@ -369,8 +369,8 @@ def test_pending_profile_creation_initializes_unknown_even_when_provider_invitat
             headers=world.headers("aal2"),
             json={"email": email, "username": f"pending_{marker}", "role": "member"},
         )
-        # This route maps provider invitation failure to its existing safe 409.
-        assert response.status_code == 409
+        # A provider failure is a safe 502 on both invitation routes.
+        assert response.status_code == 502
         with Session(world.owner) as db:
             user = db.scalar(select(User).where(User.email == email))
             assert user is not None and user.status == "pending" and user.supabase_user_id is None
