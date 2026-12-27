@@ -21,7 +21,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.core.integrations.supabase_auth import ProviderUser
+from app.core.integrations.supabase_auth import ProviderUser, has_verified_totp
 from app.systems.access.identity.models import IdentityMfaObservation
 
 PROVIDER_USER_TTL_SECONDS = 10.0
@@ -49,9 +49,7 @@ def reusable_provider_user(db: Session, user_id: UUID, provider_id: UUID) -> Pro
     runs only for a cached account with no verified TOTP factor.
     """
     cached = recent_provider_user(provider_id)
-    if cached is None or any(
-        factor.factor_type == "totp" and factor.status == "verified" for factor in cached.factors
-    ):
+    if cached is None or has_verified_totp(cached):
         return cached
     observation = db.get(IdentityMfaObservation, user_id, populate_existing=True)
     if (

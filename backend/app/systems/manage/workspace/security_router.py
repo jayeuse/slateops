@@ -23,6 +23,7 @@ from app.core.integrations.supabase_auth import (
     ProviderAccessIdentity,
     SupabaseAuthUnavailable,
     get_supabase_auth_client,
+    has_verified_totp,
 )
 from app.core.observability import failure_cause, log_event
 from app.systems.access.identity.models import IdentitySession
@@ -127,9 +128,7 @@ def _factor_evidence(
     observed = client.get_admin_user(provider_id)
     if observed.id != provider_id or observed.email != email or not observed.is_eligible():
         raise HTTPException(401, detail="Invalid authentication credentials")
-    if not any(
-        factor.factor_type == "totp" and factor.status == "verified" for factor in observed.factors
-    ):
+    if not has_verified_totp(observed):
         raise HTTPException(
             409,
             detail={

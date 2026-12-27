@@ -4,7 +4,7 @@ from uuid import UUID
 
 import pytest
 
-from app.core.integrations.supabase_auth import ProviderFactor, ProviderUser
+from app.core.integrations.supabase_auth import ProviderFactor, ProviderUser, has_verified_totp
 from app.systems.access.identity.mfa import requires_mfa
 
 PROVIDER_ID = UUID("018f0000-0000-7000-8000-0000000c1001")
@@ -32,4 +32,5 @@ def _account(factors: list[tuple[str, str]]) -> ProviderUser:
 def test_a_verified_authenticator_app_makes_the_second_step_required(
     factors: list[tuple[str, str]], expected: bool
 ) -> None:
+    assert has_verified_totp(_account(factors)) is expected
     assert requires_mfa(None, None, _account(factors)) is expected

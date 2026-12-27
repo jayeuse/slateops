@@ -24,6 +24,7 @@ from app.core.integrations.supabase_auth import (
     SupabaseAuthClient,
     SupabaseAuthUnavailable,
     get_supabase_auth_client,
+    has_verified_totp,
 )
 from app.systems.access.identity.mfa import requires_mfa
 from app.systems.access.identity.mfa_observations import (
@@ -158,10 +159,7 @@ def checkpoint(
                 require_current_membership(db, admin), observed
             ) and (
                 actor.claims.assurance_level != "aal2"
-                or not any(
-                    factor.factor_type == "totp" and factor.status == "verified"
-                    for factor in observed.factors
-                )
+                or not has_verified_totp(observed)
             ):
                 raise refusal(403, "mfa_required",
                               "Complete multi-factor authentication to continue.")

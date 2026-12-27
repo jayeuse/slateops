@@ -22,6 +22,7 @@ from app.core.integrations.supabase_auth import (
     ProviderUser,
     SupabaseAuthClient,
     SupabaseAuthUnavailable,
+    has_verified_totp,
 )
 from app.core.observability import log_event
 from app.systems.access.identity.contracts import InvalidCredentials, IssuedSession
@@ -157,10 +158,7 @@ def admit_provider_session(
     org_policy = load_workspace_policy(db, org_id=selected.org_id) if selected else None
     if not requires_mfa(org_policy, selected, provider_user) or (
         claims.assurance_level == "aal2"
-        and any(
-            factor.factor_type == "totp" and factor.status == "verified"
-            for factor in provider_user.factors
-        )
+        and has_verified_totp(provider_user)
     ):
         reconcile_session_cap(db, user.id, session.id, policy, now=timestamp)
     record_provider_observation(db, user.id, provider_user, started_at)
@@ -301,10 +299,7 @@ def _resolved_provider_session(
         and requires_mfa(None, None, provider_user)
         and (
             claims.assurance_level != "aal2"
-            or not any(
-                factor.factor_type == "totp" and factor.status == "verified"
-                for factor in provider_user.factors
-            )
+            or not has_verified_totp(provider_user)
         )
     ):
         raise MFARequired("Multi-factor authentication is required")
