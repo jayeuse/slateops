@@ -27,7 +27,7 @@ import {
   sandboxTemplateStats,
   type SandboxOrganizationTemplate,
 } from "../domain/templates";
-import type { ApiErrorText } from "@/lib/api-errors";
+import { useReadyErrorText } from "@/lib/use-error-text";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 
 type OrganizationTemplateDialogProps = {
@@ -51,10 +51,8 @@ export function OrganizationTemplateDialog({
   const [selectedTemplateId, setSelectedTemplateId] = useState(
     SANDBOX_ORGANIZATION_TEMPLATES[0]?.id ?? "",
   );
-  const [errorFailure, setFailure] = useState<ApiErrorText | null>(null);
+  const [errorFailure, setError] = useReadyErrorText();
   const error = errorFailure?.message ?? "";
-  const setError = (message: string, reference?: string) =>
-    setFailure(message ? { message, reference } : null);
   const [applying, setApplying] = useState(false);
   const idPrefix = useId();
   /** One choice, so the cards are a radio group: arrows move and choose. */

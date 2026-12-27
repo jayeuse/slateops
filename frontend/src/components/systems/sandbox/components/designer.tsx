@@ -154,7 +154,7 @@ import {
   type DesignerPane,
   type SandboxViewPreferences,
 } from "../helpers/view-preferences";
-import type { ApiErrorText } from "@/lib/api-errors";
+import { useReadyErrorText } from "@/lib/use-error-text";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 function ResponsiveDesignerTabPanel({
@@ -595,19 +595,12 @@ export function Designer({
   >([]);
   // Each message keeps its failed request's reference (D1.6); a design rule's
   // own refusal has none.
-  const [relationshipFailure, setRelationshipFailure] =
-    useState<ApiErrorText | null>(null);
-  const [editorFailure, setEditorFailure] = useState<ApiErrorText | null>(null);
-  const [deleteFailure, setDeleteFailure] = useState<ApiErrorText | null>(null);
+  const [relationshipFailure, setRelationshipError] = useReadyErrorText();
+  const [editorFailure, setEditorError] = useReadyErrorText();
+  const [deleteFailure, setDeleteError] = useReadyErrorText();
   const relationshipError = relationshipFailure?.message ?? "";
   const editorError = editorFailure?.message ?? "";
   const deleteError = deleteFailure?.message ?? "";
-  const setRelationshipError = (message: string, reference?: string) =>
-    setRelationshipFailure(message ? { message, reference } : null);
-  const setEditorError = (message: string, reference?: string) =>
-    setEditorFailure(message ? { message, reference } : null);
-  const setDeleteError = (message: string, reference?: string) =>
-    setDeleteFailure(message ? { message, reference } : null);
   const [titleFieldError, setTitleFieldError] = useState<{
     moduleId: string;
     message: string;
