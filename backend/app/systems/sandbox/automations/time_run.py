@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.manage.audit.context import ACTOR_LABEL_LENGTH, AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import has_feature
 from app.systems.sandbox.automations.apply import (
@@ -18,7 +18,6 @@ from app.systems.sandbox.automations.apply import (
     apply_plan,
 )
 from app.systems.sandbox.automations.engine import (
-    ACTOR_LABEL_LENGTH,
     MAX_AUTOMATION_DEPTH,
     lock_event_modules,
     run_one_rule,

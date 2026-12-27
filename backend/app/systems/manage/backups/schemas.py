@@ -18,6 +18,7 @@ from pydantic import (
 )
 
 from app.common.listing import SortOrder, StandardListRequest
+from app.core.config.instance import INSTALLATION_ID_PATTERN
 
 Schedule = Literal["disabled", "daily", "weekly"]
 RunState = Literal["queued", "running", "succeeded", "failed", "interrupted"]
@@ -141,7 +142,7 @@ class BackupListRequest(StandardListRequest[BackupSort]):
 
 
 class BridgeCommand(StrictRequest):
-    installation_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{1,62}$")
+    installation_id: str = Field(pattern=INSTALLATION_ID_PATTERN)
     project: str = Field(pattern=r"^[a-z][a-z0-9_-]{1,62}$")
 
 
@@ -247,9 +248,9 @@ class PolicyDefaultCommand(BridgeCommand):
 class RestoreFinalizedMarker(StrictRequest):
     format_version: Literal[3]
     snapshot_id: str = Field(pattern=r"^[0-9a-f]{64}$")
-    source_installation_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{1,62}$")
+    source_installation_id: str = Field(pattern=INSTALLATION_ID_PATTERN)
     target_project: str = Field(pattern=r"^[a-z][a-z0-9_-]{1,62}$")
-    target_instance_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{1,62}$")
+    target_instance_id: str = Field(pattern=INSTALLATION_ID_PATTERN)
     target_db_container_id: str = Field(pattern=r"^[0-9a-f]{12,64}$")
     completed_at: AwareDatetime
     application_sessions_invalidated: bool = Field(strict=True)

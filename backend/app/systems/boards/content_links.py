@@ -4,6 +4,9 @@ from typing import Self
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, model_validator
 
+# One post or event holds at most this many links.
+MAX_CONTENT_LINKS = 20
+
 
 class ContentLink(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)

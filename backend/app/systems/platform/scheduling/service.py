@@ -21,7 +21,7 @@ from app.systems.boards.models import Board, BoardStatus
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
 from app.systems.boards.post_service import published_expiry
 from app.systems.boards.reminder_models import BoardEventReminder
-from app.systems.manage.audit.context import get_audit_context
+from app.systems.manage.audit.context import ACTOR_LABEL_LENGTH, get_audit_context
 from app.systems.openview.reports.models import Report, ReportRun, ReportRunEligibleUser
 from app.systems.platform.scheduling.claims import (
     MAX_CLAIM_BATCH,
@@ -40,9 +40,6 @@ from app.systems.platform.scheduling.models import (
 )
 from app.systems.platform.scheduling.notification_sources import additional_notification_ids
 from app.systems.sandbox.modules.models import Module
-
-# The length of ``audit_logs.actor_label``.
-ACTOR_LABEL_LENGTH = 100
 
 
 def _utc_instant(value: datetime) -> datetime:

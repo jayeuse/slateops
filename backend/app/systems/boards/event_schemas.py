@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from app.common.listing import SortOrder, StandardListRequest, StandardListResponse
-from app.systems.boards.content_links import ContentLink
+from app.systems.boards.content_links import MAX_CONTENT_LINKS, ContentLink
 from app.systems.boards.event_occurrences import MAX_EVENT_OCCURRENCES
 from app.systems.boards.models import BoardScope
 
@@ -33,7 +33,7 @@ class EventDefinition(BaseModel):
     title: str = Field(min_length=1, max_length=100)
     details: str = Field(default="", max_length=4000)
     location: str = Field(default="", max_length=240)
-    links: list[ContentLink] = Field(default_factory=list, max_length=20)
+    links: list[ContentLink] = Field(default_factory=list, max_length=MAX_CONTENT_LINKS)
     all_day: StrictBool
     start_date: date | None = None
     end_date: date | None = None
@@ -177,7 +177,7 @@ class EventPatch(BaseModel):
     title: str | None = None
     details: str | None = None
     location: str | None = None
-    links: list[ContentLink] | None = Field(default=None, max_length=20)
+    links: list[ContentLink] | None = Field(default=None, max_length=MAX_CONTENT_LINKS)
     all_day: StrictBool | None = None
     start_date: date | None = None
     end_date: date | None = None

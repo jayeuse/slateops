@@ -7,6 +7,7 @@ import re
 from typing import Any
 from uuid import UUID
 
+from app.core.config.instance import INSTALLATION_ID_PATTERN
 from operations.reset.models import BackupSnapshot, ResetError
 
 _TABLES = ("backup_policies", "backup_runs", "backup_export_operations", "update_statuses")
@@ -25,7 +26,7 @@ def _installation(connection: Any) -> str:
     # The CLI has already admitted this connection against InstanceTarget.cluster_name.
     rows = _rows(connection, "SELECT current_setting('cluster_name', true)")
     value = rows[0][0] if len(rows) == 1 and len(rows[0]) == 1 else None
-    if not isinstance(value, str) or re.fullmatch(r"[a-z0-9][a-z0-9_-]{1,62}", value) is None:
+    if not isinstance(value, str) or re.fullmatch(INSTALLATION_ID_PATTERN, value) is None:
         raise ResetError("The admitted reset installation identity is unavailable")
     return value
 

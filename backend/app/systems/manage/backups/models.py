@@ -19,6 +19,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base_model import BaseModel
+from app.core.config.instance import INSTALLATION_ID_PATTERN
 
 
 class BackupPolicy(BaseModel):
@@ -28,7 +29,7 @@ class BackupPolicy(BaseModel):
         CheckConstraint("NOT is_deleted AND deleted_at IS NULL", name="ck_backup_policies_live"),
         CheckConstraint("revision >= 1", name="ck_backup_policies_revision"),
         CheckConstraint(
-            "installation_id ~ '^[a-z0-9][a-z0-9_-]{1,62}$'", name="ck_backup_policies_identity"
+            f"installation_id ~ '{INSTALLATION_ID_PATTERN}'", name="ck_backup_policies_identity"
         ),
         CheckConstraint(
             "schedule IN ('disabled','daily','weekly')", name="ck_backup_policies_schedule"
@@ -55,7 +56,7 @@ class BackupRun(BaseModel):
     __table_args__ = (
         CheckConstraint("NOT is_deleted AND deleted_at IS NULL", name="ck_backup_runs_live"),
         CheckConstraint(
-            "installation_id ~ '^[a-z0-9][a-z0-9_-]{1,62}$'", name="ck_backup_runs_identity"
+            f"installation_id ~ '{INSTALLATION_ID_PATTERN}'", name="ck_backup_runs_identity"
         ),
         CheckConstraint(
             "length(name) BETWEEN 1 AND 120 AND name = btrim(name) AND name !~ '[[:cntrl:]]'",
@@ -193,7 +194,7 @@ class BackupExportOperation(BaseModel):
     __table_args__ = (
         CheckConstraint("NOT is_deleted AND deleted_at IS NULL", name="ck_backup_exports_live"),
         CheckConstraint(
-            "installation_id ~ '^[a-z0-9][a-z0-9_-]{1,62}$'", name="ck_backup_exports_identity"
+            f"installation_id ~ '{INSTALLATION_ID_PATTERN}'", name="ck_backup_exports_identity"
         ),
         CheckConstraint(
             "idempotency_hash ~ '^[0-9a-f]{64}$' AND payload_hmac ~ '^[0-9a-f]{64}$'",
