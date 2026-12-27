@@ -19,9 +19,8 @@ import {
   type LifecyclePurgeResult,
 } from "@/lib/lifecycle";
 
+import { revision, uuid } from "./board-common-schemas";
 import {
-  uuid,
-  revision,
   eventWire,
   mutationWire,
   eventListWire,

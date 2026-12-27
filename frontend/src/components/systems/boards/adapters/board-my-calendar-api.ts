@@ -6,12 +6,12 @@ import {
   keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import { uuid } from "./board-common-schemas";
 import {
   crossBoardOccurrenceWire,
   nextOccurrenceWire,
   occurrencePagination,
   occurrenceOptions,
-  uuid,
 } from "./board-events-schemas";
 
 /**

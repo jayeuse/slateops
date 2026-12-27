@@ -6,6 +6,7 @@ import {
   isApiAccessLoss,
 } from "@/lib/api-errors";
 import { datetimeInputToUtc, datetimeOffsets } from "@/lib/date-time";
+import { links } from "../adapters/board-common-schemas";
 import type {
   BoardPost,
   BoardPostPage,
@@ -231,32 +232,8 @@ export function formFor(item: BoardPost, timezone: string): PostEditorForm {
   };
 }
 
-export function validPostLinks(links: PostEditorForm["links"]): boolean {
-  if (links.length > 20) return false;
-  return links.every(({ label, url }) => {
-    const authority = /^https?:\/\/([^/?#]*)/i.exec(url.trim())?.[1];
-    if (
-      !label.trim() ||
-      label.trim().length > 100 ||
-      !url.trim() ||
-      url.trim().length > 2048 ||
-      !authority ||
-      authority.includes("@") ||
-      /[\\\u0000-\u001f\u007f]/.test(url)
-    )
-      return false;
-    try {
-      const parsed = new URL(url.trim());
-      return (
-        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
-        !parsed.username &&
-        !parsed.password &&
-        parsed.href.length <= 2048
-      );
-    } catch {
-      return false;
-    }
-  });
+export function validPostLinks(value: PostEditorForm["links"]): boolean {
+  return links.safeParse(value).success;
 }
 
 function linksEqual(
