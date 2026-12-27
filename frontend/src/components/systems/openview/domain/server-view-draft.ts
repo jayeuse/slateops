@@ -154,6 +154,18 @@ export function upsertSavedView(
   return [...views.filter((item) => item.id !== view.id), view];
 }
 
+/**
+ * The module's list with the newest version of one saved view. A view of
+ * another module changes nothing: a slow answer can arrive after the person
+ * opened that other module.
+ */
+export function withSavedView<
+  Workspace extends { moduleId: string; views: OpenViewSavedView[] },
+>(workspace: Workspace | null, view: OpenViewSavedView): Workspace | null {
+  if (!workspace || workspace.moduleId !== view.moduleId) return workspace;
+  return { ...workspace, views: upsertSavedView(workspace.views, view) };
+}
+
 export function duplicateViewName(
   name: string,
   views: readonly OpenViewSavedView[],

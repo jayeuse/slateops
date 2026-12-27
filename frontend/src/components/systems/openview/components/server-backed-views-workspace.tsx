@@ -174,6 +174,7 @@ import {
   isFilterApplied,
   normalizeFilterValues,
   upsertSavedView,
+  withSavedView,
 } from "../domain/server-view-draft";
 import type { SavedDraft } from "../domain/server-view-draft";
 import {
@@ -2198,13 +2199,7 @@ export default function ServerBackedViewsWorkspace({
         }
         deepLinkStatusRef.current = null;
         setDeepLinkView(view);
-        setModuleWorkspace((previous) => {
-          if (!previous || previous.moduleId !== view.moduleId) return previous;
-          return {
-            ...previous,
-            views: upsertSavedView(previous.views, view),
-          };
-        });
+        setModuleWorkspace((previous) => withSavedView(previous, view));
         setDeepLinkLookup(null);
         if (!requestedModule && moduleId !== view.moduleId)
           setRoute({ module: view.moduleId, view: view.id }, true);
@@ -2823,10 +2818,7 @@ export default function ServerBackedViewsWorkspace({
   };
 
   const acceptSavedView = (view: OpenViewSavedView, select = true) => {
-    setModuleWorkspace((previous) => {
-      if (!previous || previous.moduleId !== view.moduleId) return previous;
-      return { ...previous, views: upsertSavedView(previous.views, view) };
-    });
+    setModuleWorkspace((previous) => withSavedView(previous, view));
     setDeepLinkView((current) => (current?.id === view.id ? view : current));
     if (select)
       setRoute(
@@ -2904,17 +2896,7 @@ export default function ServerBackedViewsWorkspace({
         setSaveOpen(true);
         try {
           const latest = await getOpenViewSavedView(saveTarget.id);
-          setModuleWorkspace((previous) => {
-            if (!previous || previous.moduleId !== latest.moduleId)
-              return previous;
-            return {
-              ...previous,
-              views: upsertSavedView(previous.views, latest),
-            };
-          });
-          setDeepLinkView((current) =>
-            current?.id === latest.id ? latest : current,
-          );
+          acceptSavedView(latest, false);
           const local = draftRef.current;
           setSaveConflict({
             base: saveTarget,
@@ -2993,13 +2975,7 @@ export default function ServerBackedViewsWorkspace({
     draftRef.current = latestDraft;
     dirtyRef.current = false;
     setDeepLinkView(latest);
-    setModuleWorkspace((previous) => {
-      if (!previous || previous.moduleId !== latest.moduleId) return previous;
-      return {
-        ...previous,
-        views: upsertSavedView(previous.views, latest),
-      };
-    });
+    acceptSavedView(latest, false);
     setSaveConflict(null);
     setSaveOpen(false);
     setSaveError("");
@@ -3026,17 +3002,7 @@ export default function ServerBackedViewsWorkspace({
         isDeleted: true,
         revision: activeSaved.revision + 1,
       };
-      setModuleWorkspace((previous) => {
-        if (!previous || previous.moduleId !== activeSaved.moduleId)
-          return previous;
-        return {
-          ...previous,
-          views: upsertSavedView(previous.views, archivedView),
-        };
-      });
-      setDeepLinkView((current) =>
-        current?.id === archivedView.id ? archivedView : current,
-      );
+      acceptSavedView(archivedView, false);
       setDraftState(null);
       setRoute({ view: undefined, record: undefined }, true);
       setArchiveOpen(false);
@@ -3061,17 +3027,7 @@ export default function ServerBackedViewsWorkspace({
         id: view.id,
         revision: view.revision,
       });
-      setModuleWorkspace((previous) => {
-        if (!previous || previous.moduleId !== restored.moduleId)
-          return previous;
-        return {
-          ...previous,
-          views: upsertSavedView(previous.views, restored),
-        };
-      });
-      setDeepLinkView((current) =>
-        current?.id === restored.id ? restored : current,
-      );
+      acceptSavedView(restored, false);
       setDraftState(null);
       setArchivedError("");
       setArchivedNotice(`“${restored.name}” was restored.`);
@@ -3172,14 +3128,7 @@ export default function ServerBackedViewsWorkspace({
         definition: normalizeFilterValues(submittedDraft.definition),
         presentation: submittedDraft.presentation,
       });
-      setModuleWorkspace((previous) => {
-        if (!previous || previous.moduleId !== duplicated.moduleId)
-          return previous;
-        return {
-          ...previous,
-          views: upsertSavedView(previous.views, duplicated),
-        };
-      });
+      acceptSavedView(duplicated, false);
       const changedDuringDuplicate = submittedRevision !== editRevision.current;
       const nextDraft = changedDuringDuplicate
         ? draftRef.current
