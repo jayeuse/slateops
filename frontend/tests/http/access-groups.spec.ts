@@ -864,6 +864,9 @@ test("Groups freezes loaded rows on live update, clears rows and sheet on 403 ac
   await expect
     .poll(() => table.locator("tbody tr[data-index]").count())
     .toBeLessThan(40);
+  await expect(
+    table.locator('tbody tr[data-index="95"]').getByRole("button"),
+  ).toBeFocused();
 
   // Open a group sheet, then return 403 on a live update check: rows and sheet clear.
   await table
