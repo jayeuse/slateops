@@ -14,7 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -25,6 +24,7 @@ import {
   InfiniteListUpdates,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { LifecycleConfirmFields } from "@/components/systems/shared/lifecycle-confirm-fields";
 import { LifecyclePurgeReview } from "@/components/systems/shared/lifecycle-purge-review";
 import type { BoardPurgePreview } from "../adapters/board-management-api";
 import type { BoardUnlinkedFile } from "../adapters/board-files-api";
@@ -314,25 +314,14 @@ export function BoardFilePurgeDialog({
                 <p className="text-sm break-words">
                   File name: <code>{preview.confirmation_name}</code>
                 </p>
-                <label className="flex flex-col gap-2 text-sm">
-                  Type the file name
-                  <Input
-                    autoComplete="off"
-                    value={confirmationName}
-                    disabled={pending}
-                    onChange={(event) => onConfirmationName(event.target.value)}
-                  />
-                </label>
-                <label className="flex flex-col gap-2 text-sm">
-                  Administrator password
-                  <Input
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    disabled={pending}
-                    onChange={(event) => onPassword(event.target.value)}
-                  />
-                </label>
+                <LifecycleConfirmFields
+                  kind="file"
+                  name={confirmationName}
+                  password={password}
+                  disabled={pending}
+                  onName={onConfirmationName}
+                  onPassword={onPassword}
+                />
               </form>
             ) : null}
           </>

@@ -18,12 +18,12 @@ import {
   DialogFrameHeader,
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
-import { Input } from "@/components/ui/input";
 import {
   lifecycleErrorMessage,
   type LifecyclePurgePreview,
 } from "@/lib/lifecycle";
 import { cn } from "@/lib/utils";
+import { LifecycleConfirmFields } from "@/components/systems/shared/lifecycle-confirm-fields";
 import { LifecyclePurgeReview } from "../../shared/lifecycle-purge-review";
 import {
   subscribeWorkspaceLifecycleSettings,
@@ -189,25 +189,14 @@ export function ReportPurgeDialog({
                 <p className="text-sm break-words">
                   Report name: <code>{preview.confirmation_name}</code>
                 </p>
-                <label className="flex flex-col gap-2 text-sm">
-                  Type the report name
-                  <Input
-                    autoComplete="off"
-                    value={name}
-                    disabled={pending}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </label>
-                <label className="flex flex-col gap-2 text-sm">
-                  Administrator password
-                  <Input
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    disabled={pending}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
-                </label>
+                <LifecycleConfirmFields
+                  kind="report"
+                  name={name}
+                  password={password}
+                  disabled={pending}
+                  onName={setName}
+                  onPassword={setPassword}
+                />
               </>
             ) : null}
           </form>

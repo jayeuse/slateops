@@ -16,6 +16,7 @@ from app.common.listing import (
     StandardListResponse,
     execute_standard_list,
 )
+from app.common.preconditions import require_updated_at_match
 from app.core.database import get_db
 from app.systems.access.policy.checks import module_filter, require_module_access
 from app.systems.access.policy.models import AccessLevel
@@ -162,19 +163,7 @@ def _require_current_revision(record: Record, if_match: str | None) -> None:
     changes made after the caller read the record.
     """
 
-    if if_match is None:
-        raise HTTPException(
-            status_code=status.HTTP_428_PRECONDITION_REQUIRED, detail="If-Match required"
-        )
-    token = if_match.strip().removeprefix("W/").strip('"')
-    try:
-        revision = datetime.fromisoformat(token)
-    except ValueError:
-        revision = None
-    if revision is None or revision.tzinfo is None or revision != record.updated_at:
-        raise HTTPException(
-            status_code=status.HTTP_412_PRECONDITION_FAILED, detail="Record changed"
-        )
+    require_updated_at_match(record.updated_at, if_match, changed="Record changed")
 
 
 def _lock_record(db: Session, record: Record) -> Record:

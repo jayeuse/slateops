@@ -1,7 +1,6 @@
 """Expression validation and field bookkeeping for the calculated-field routes (spec 3.2)."""
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -23,6 +22,7 @@ from app.common.expressions.grammar import (
     references,
     stored_text,
 )
+from app.common.preconditions import require_updated_at_match
 from app.core.base_model import utc_now
 from app.systems.manage.licensing.editions import Feature
 from app.systems.openview.automations import operand_types
@@ -449,12 +449,4 @@ def close_and_compact(db: Session, target: Field, fields: list[Field]) -> None:
 
 
 def require_current_revision(field: Field, if_match: str | None) -> None:
-    if if_match is None:
-        raise HTTPException(428, detail="If-Match required", headers=CACHE)
-    token = if_match.strip().removeprefix("W/").strip('"')
-    try:
-        revision = datetime.fromisoformat(token)
-    except ValueError:
-        revision = None
-    if revision is None or revision.tzinfo is None or revision != field.updated_at:
-        raise HTTPException(412, detail="Field changed", headers=CACHE)
+    require_updated_at_match(field.updated_at, if_match, changed="Field changed", headers=CACHE)

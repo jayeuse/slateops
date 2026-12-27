@@ -5823,6 +5823,20 @@ test("an administrator can preview and confirm deleted-record purging with a fre
     .getByRole("button", { name: "Delete forever", exact: true })
     .click();
   await expect(details.getByLabel("Administrator password")).toBeVisible();
+  // The confirm fields have the height of every other field (V6B4).
+  const desktop = page.viewportSize()!;
+  for (const [size, height] of [
+    [{ width: 1440, height: 900 }, 32],
+    [{ width: 390, height: 844 }, 44],
+  ] as const) {
+    await page.setViewportSize(size);
+    for (const label of ["Type the record name", "Administrator password"])
+      await expect(details.getByLabel(label)).toHaveCSS(
+        "height",
+        `${height}px`,
+      );
+  }
+  await page.setViewportSize(desktop);
   await details
     .getByLabel("Type the record name")
     .fill(preview.confirmation_name);

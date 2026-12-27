@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type {
   LifecycleDerivedChange,
@@ -18,8 +18,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { LifecycleConfirmFields } from "@/components/systems/shared/lifecycle-confirm-fields";
 import { LifecyclePurgeReview } from "@/components/systems/shared/lifecycle-purge-review";
 import {
   DialogFrameFooter,
@@ -116,7 +115,6 @@ export function SandboxLifecycleDialog({
   const [busy, setBusy] = useState<"review" | "command" | null>(null);
   const generation = useRef(0);
   const confirming = useRef(false);
-  const id = useId();
   const region = useQuery({
     ...workspaceCalendarQueryOptions(),
     enabled: request?.operation === "purge",
@@ -310,31 +308,14 @@ export function SandboxLifecycleDialog({
                 </strong>
                 .
               </p>
-              <Field>
-                <FieldLabel htmlFor={`${id}-name`}>
-                  Type the {binding.kind} name
-                </FieldLabel>
-                <Input
-                  id={`${id}-name`}
-                  value={confirmation}
-                  disabled={busy !== null || blocked}
-                  onChange={(event) => setConfirmation(event.target.value)}
-                  autoComplete="off"
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${id}-password`}>
-                  Administrator password
-                </FieldLabel>
-                <Input
-                  id={`${id}-password`}
-                  type="password"
-                  value={password}
-                  disabled={busy !== null || blocked}
-                  onChange={(event) => setPassword(event.target.value)}
-                  autoComplete="current-password"
-                />
-              </Field>
+              <LifecycleConfirmFields
+                kind={binding.kind}
+                name={confirmation}
+                password={password}
+                disabled={busy !== null || blocked}
+                onName={setConfirmation}
+                onPassword={setPassword}
+              />
             </>
           ) : null}
           <DialogFrameFooter className="flex flex-wrap justify-end gap-2">

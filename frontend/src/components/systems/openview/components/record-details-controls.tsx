@@ -17,6 +17,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiFieldErrors } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { lifecycleErrorMessage } from "@/lib/lifecycle";
+import { LifecycleConfirmFields } from "@/components/systems/shared/lifecycle-confirm-fields";
 import { LifecyclePurgeReview } from "@/components/systems/shared/lifecycle-purge-review";
 import { authMeOptions } from "../adapters/openview-queries";
 import {
@@ -1022,41 +1023,14 @@ export function RecordDetailsControls({
                       {purgePreview.confirmation_name}
                     </code>
                   </p>
-                  <div className="space-y-2">
-                    <label
-                      htmlFor={`${id}-purge-confirmation`}
-                      className="text-sm font-medium"
-                    >
-                      Type the record name
-                    </label>
-                    <input
-                      id={`${id}-purge-confirmation`}
-                      value={purgeConfirmationName}
-                      autoComplete="off"
-                      disabled={busy}
-                      className="border-input bg-card text-foreground focus-visible:outline-ring min-h-11 w-full rounded-lg border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                      onChange={(event) =>
-                        setPurgeConfirmationName(event.target.value)
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label
-                      htmlFor={`${id}-purge-password`}
-                      className="text-sm font-medium"
-                    >
-                      Administrator password
-                    </label>
-                    <input
-                      id={`${id}-purge-password`}
-                      type="password"
-                      value={purgePassword}
-                      autoComplete="current-password"
-                      disabled={busy}
-                      className="border-input bg-card text-foreground focus-visible:outline-ring min-h-11 w-full rounded-lg border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                      onChange={(event) => setPurgePassword(event.target.value)}
-                    />
-                  </div>
+                  <LifecycleConfirmFields
+                    kind="record"
+                    name={purgeConfirmationName}
+                    password={purgePassword}
+                    disabled={busy}
+                    onName={setPurgeConfirmationName}
+                    onPassword={setPurgePassword}
+                  />
                   <div className="flex flex-wrap justify-end gap-2">
                     <Button
                       type="button"

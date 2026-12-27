@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { LifecycleConfirmFields } from "@/components/systems/shared/lifecycle-confirm-fields";
 import { LifecyclePurgeReview } from "@/components/systems/shared/lifecycle-purge-review";
 import { SettingsDetailsSkeleton } from "./board-loading-skeletons";
 import type { BoardPurgePreview } from "../adapters/board-management-api";
@@ -439,41 +440,14 @@ export function ServerBoardManagementDisplay({
                         {purgePreview.confirmation_name}
                       </code>
                     </p>
-                    <div className="flex flex-col gap-2">
-                      <label
-                        htmlFor={`${id}-purge-confirmation`}
-                        className="text-sm font-medium"
-                      >
-                        Type the board name
-                      </label>
-                      <Input
-                        id={`${id}-purge-confirmation`}
-                        value={purgeConfirmationName}
-                        autoComplete="off"
-                        disabled={view.pending}
-                        onChange={(event) =>
-                          onChangePurgeConfirmationName(event.target.value)
-                        }
-                      />
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <label
-                        htmlFor={`${id}-purge-password`}
-                        className="text-sm font-medium"
-                      >
-                        Administrator password
-                      </label>
-                      <Input
-                        id={`${id}-purge-password`}
-                        type="password"
-                        value={purgePassword}
-                        autoComplete="current-password"
-                        disabled={view.pending}
-                        onChange={(event) =>
-                          onChangePurgePassword(event.target.value)
-                        }
-                      />
-                    </div>
+                    <LifecycleConfirmFields
+                      kind="board"
+                      name={purgeConfirmationName}
+                      password={purgePassword}
+                      disabled={view.pending}
+                      onName={onChangePurgeConfirmationName}
+                      onPassword={onChangePurgePassword}
+                    />
                     <div className="flex flex-wrap justify-end gap-2">
                       <Button
                         type="button"
