@@ -1,6 +1,6 @@
 # Codebase consolidation
 
-> **Status: in progress (2026-12-27). Parts 1, 2, 3, 5, 6, 7 and 8 are done.** The owner approved Parts 5, 8, 7 and 4 on 2026-12-27, in that order.
+> **Status: done (2026-12-27).** All eight parts are merged. Card F11 (one select box) and two check boxes of F7 wait for a decision of the owner.
 
 ## Problem
 
@@ -119,7 +119,7 @@ Each part has its own plan. The owner approved all four parts on 2026-12-27, wit
 | 5 | [Rules that many screens and routes repeat](codebase-consolidation-part-5.md) | 11 | done |
 | 8 | [Test helpers](codebase-consolidation-part-8.md) | 6 | done |
 | 7 | [Small helpers](codebase-consolidation-part-7.md) | 14 | done |
-| 4 | [Operations, installer and sample data](codebase-consolidation-part-4.md) | 8 | approved |
+| 4 | [Operations, installer and sample data](codebase-consolidation-part-4.md) | 8 | done |
 
 The counts in these plans come from a read of the code at `3d016fd4c`. Card text before that check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 
