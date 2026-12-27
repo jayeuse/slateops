@@ -22,7 +22,8 @@ const localTimeSchema = z.string().regex(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/);
 const weekdaySchema = z.number().int().min(0).max(6);
 const monthDaySchema = z.number().int().min(1).max(31);
 
-function canonicalIanaTimezone(value: string): string | null {
+/** The standard name of a time zone, or nothing for a name that is not one. */
+export function canonicalIanaTimezone(value: string): string | null {
   // Intl also accepts fixed offsets; those are not IANA names or valid ZoneInfo keys.
   if (!/^[A-Za-z][A-Za-z0-9._+/-]*$/.test(value)) return null;
   try {

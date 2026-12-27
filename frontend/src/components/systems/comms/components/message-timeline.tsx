@@ -38,7 +38,6 @@ import {
 } from "../domain/configuration";
 import { Action } from "../../shared/components/ui";
 import {
-  formatFileSize,
   TextField,
   type TimelineActions,
   type TimelinePeople,
@@ -47,6 +46,7 @@ import { reportCommsError } from "../state/comms-feedback";
 import {
   FILES_BUSY_MESSAGE,
   isFilesBusy,
+  formatFileSize,
 } from "../../shared/adapters/files-api";
 import { recordContext } from "../domain/records";
 import { useCommsClient } from "../state/client-context";

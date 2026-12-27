@@ -62,13 +62,6 @@ export type TimelinePeople = {
   preferences?: CommsPreferences;
   settings?: CommsSettings;
 };
-export function formatFileSize(size: number): string {
-  return size < 1024
-    ? `${size} B`
-    : size < 1024 * 1024
-      ? `${(size / 1024).toFixed(1)} KB`
-      : `${(size / (1024 * 1024)).toFixed(1)} MB`;
-}
 export type MessageDraft = {
   clientKey?: string;
   signal?: AbortSignal;

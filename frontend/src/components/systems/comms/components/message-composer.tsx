@@ -68,7 +68,8 @@ import {
   type CommsPreferences,
   type CommsSettings,
 } from "../domain/configuration";
-import { formatFileSize, type MessageDraft } from "./message-shared";
+import { formatFileSize } from "../../shared/adapters/files-api";
+import type { MessageDraft } from "./message-shared";
 import { useCommsClient } from "../state/client-context";
 import {
   hasMention,

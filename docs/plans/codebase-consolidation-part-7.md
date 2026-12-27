@@ -29,7 +29,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 3 | F8 Small screen helpers | S | | done, #321 |
 | 4 | F6 Sandbox error state | S | | done, #322 |
 | 5 | F5 Query strings | S | | done, #323 |
-| 6 | F4 File size and time zone | S | D12 | not started |
+| 6 | F4 File size and time zone | S | D12 | done, #324 |
 | 7 | F7 Boards check boxes | S-M | D10 | not started |
 | 8 | M1, M4, M13 and M14 Shared server helpers | S | | not started |
 | 9 | M3, M6 and M7 Automations and calculated fields | M | Part 8, K1 | not started |

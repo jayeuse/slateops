@@ -76,3 +76,27 @@ test("Jump to first unread appears only while its target is outside the actual v
   ).toBeInViewport();
   await expect(jump).toHaveCount(0);
 });
+
+test("a file shows its size in the same words as in Files, in the composer and in the message", async ({
+  page,
+}) => {
+  const data = await seedTimeline(page, 0);
+  await page.goto(`/comms?conversation=${data.conversationId}`);
+  const message = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(message).toBeEnabled();
+  const pdf = (name: string, size: number) => ({
+    name,
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n".padEnd(size, "a")),
+  });
+  await page
+    .getByLabel("Upload files", { exact: true })
+    .setInputFiles([pdf("short.pdf", 42), pdf("long.pdf", 1024)]);
+  await expect(page.getByText("42 bytes", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 KB", { exact: true })).toBeVisible();
+  await message.fill("Two files");
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const sent = page.getByRole("article").filter({ hasText: "Two files" });
+  await expect(sent.getByText("42 bytes", { exact: true })).toBeVisible();
+  await expect(sent.getByText("1 KB", { exact: true })).toBeVisible();
+});
