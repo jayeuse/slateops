@@ -13,12 +13,14 @@ if __package__ in {None, ""}:
 from app.core.config.environment import environment_inputs
 from app.core.config.provider_instance import assert_provider_instance
 from app.core.config.settings import DOTENV_PATH
+from app.systems.platform.files.supabase_storage import AVATARS_BUCKET, READY_BUCKET
+from app.systems.platform.files.validation import LOGO_BYTES, MAX_BYTES
 
 IMAGES = ["image/png", "image/jpeg"]
 # D17/D18: organization files up to 10 MiB; account avatars up to 2 MiB, images only.
 BUCKETS: dict[str, dict[str, object]] = {
-    "slateops-ready": {"file_size_limit": 10 * 1024 * 1024, "allowed_mime_types": None},
-    "slateops-avatars": {"file_size_limit": 2 * 1024 * 1024, "allowed_mime_types": IMAGES},
+    READY_BUCKET: {"file_size_limit": MAX_BYTES, "allowed_mime_types": None},
+    AVATARS_BUCKET: {"file_size_limit": LOGO_BYTES, "allowed_mime_types": IMAGES},
 }
 
 

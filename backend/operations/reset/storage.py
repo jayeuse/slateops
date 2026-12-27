@@ -12,9 +12,9 @@ from typing import Any
 
 import httpx
 
+from app.systems.platform.files.supabase_storage import BUCKETS
 from operations.reset.models import ResetError
 
-_BUCKETS = ("slateops-avatars", "slateops-ready")
 _PAGE_SIZE = 100
 _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
@@ -192,7 +192,7 @@ class ResetStorage:
 
     def list_object_keys(self) -> tuple[str, ...]:
         all_keys: list[str] = []
-        for bucket in _BUCKETS:
+        for bucket in BUCKETS:
             self._require_private_bucket(bucket)
             objects: set[str] = set()
             self._list_folder(bucket, "", set(), objects)
@@ -210,7 +210,7 @@ class ResetStorage:
             raise ResetError("Private Storage cleanup is incomplete")
 
     def _delete_keys(self, expected: Sequence[str]) -> None:
-        for bucket in _BUCKETS:
+        for bucket in BUCKETS:
             prefix = f"{bucket}/"
             keys = [full_key[len(prefix) :] for full_key in expected if full_key.startswith(prefix)]
             for offset in range(0, len(keys), _PAGE_SIZE):
@@ -229,7 +229,7 @@ class ResetStorage:
         checked: set[str] = set()
         for prefix in prefixes:
             bucket, _, folder = prefix.partition("/")
-            if bucket not in _BUCKETS or not folder or "" in folder.split("/"):
+            if bucket not in BUCKETS or not folder or "" in folder.split("/"):
                 raise ResetError("The private Storage prefix is invalid")
             if bucket not in checked:
                 self._require_private_bucket(bucket)
