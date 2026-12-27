@@ -36,6 +36,7 @@ from pathlib import Path, PurePosixPath
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.release_artifacts import (  # noqa: E402
     COSIGN_SOURCE,
+    ActionsFormatter,
     DebianPackage,
     docker_source,
 )
@@ -547,14 +548,8 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-class _ActionsFormatter(logging.Formatter):
-    def format(self, record: logging.LogRecord) -> str:
-        prefix = {"ERROR": "::error::", "WARNING": "::warning::"}.get(record.levelname, "")
-        return prefix + record.getMessage()
-
-
 if __name__ == "__main__":
     handler = logging.StreamHandler()
-    handler.setFormatter(_ActionsFormatter())
+    handler.setFormatter(ActionsFormatter())
     logging.basicConfig(level=logging.INFO, handlers=[handler])
     sys.exit(main())

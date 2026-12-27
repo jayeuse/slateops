@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import re
 import subprocess
 import sys
@@ -124,6 +125,14 @@ class AlpinePackage:
     @property
     def source_url(self) -> str:
         return f"{APORTS_SOURCE}/{self.commit}"
+
+
+class ActionsFormatter(logging.Formatter):
+    """GitHub shows an error or a warning line of a release script on the run page."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        prefix = {"ERROR": "::error::", "WARNING": "::warning::"}.get(record.levelname, "")
+        return prefix + record.getMessage()
 
 
 def upstream_version(version: str) -> str:
