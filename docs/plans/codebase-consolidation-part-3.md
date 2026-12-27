@@ -13,9 +13,7 @@ This plan replaces the Part 3 cards of [codebase-consolidation](codebase-consoli
 
 ### What changes
 
-| Card | Change |
-|---|---|
-| All others | Nothing |
+Nothing changes for users.
 
 ### Criteria for every card
 
@@ -51,7 +49,7 @@ One card is one PR. Report to the owner after each group, then continue. The ris
 | | R15b One check for export files | S | D18 | PR open: #291 |
 | 2. Account and notifications | R16 One my-account format | S | | PR open: #292 |
 | | R21 One notification row | S | | PR open: #293 |
-| 3. Boards formats and unused code | R17b One link rule | S | | Not started |
+| 3. Boards formats and unused code | R17b One link rule | S | | PR open: #294 |
 | | R22a Remove unused code | M | D6 | Not started |
 | 4. Boards calendars | R22b Shared calendar reads | S | D17, D18 | Not started |
 
