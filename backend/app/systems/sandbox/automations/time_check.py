@@ -16,6 +16,7 @@ from app.core.base_model import utc_now
 from app.systems.sandbox.automations.models import Automation, AutomationDateMark
 from app.systems.sandbox.automations.time_schedule import target_date
 from app.systems.sandbox.calculated import clock, formulas, settle_effects
+from app.systems.sandbox.fields.condition_types import DATE_TYPES
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_events.execution import release_schedule_continuation
@@ -164,7 +165,7 @@ def run_daily_check(db: Session, event: RecordEvent, _root: RecordEvent) -> None
             if (
                 field is None
                 or field.is_deleted
-                or field.type not in {FieldType.DATE, FieldType.DATETIME}
+                or field.type not in DATE_TYPES
             ):
                 continue
             d = formulas.operand_date(record.data.get(str(field.id)), field.type, zone)

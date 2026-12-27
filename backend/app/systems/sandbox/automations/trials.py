@@ -39,6 +39,7 @@ from app.systems.sandbox.automations.trial_schemas import (
     TrialSetFieldAction,
 )
 from app.systems.sandbox.calculated import clock, formulas, settle_effects
+from app.systems.sandbox.fields.condition_types import DATE_TYPES
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
@@ -224,7 +225,7 @@ def _date_trial_info(
         )
         if when_field is not None
         and not when_field.is_deleted
-        and when_field.type in {FieldType.DATE, FieldType.DATETIME}
+        and when_field.type in DATE_TYPES
         else None
     )
     if date_val is None:

@@ -43,6 +43,7 @@ from app.common.dependencies.auth import CurrentIdentity, get_current_identity, 
 from app.core.database import get_db
 from app.systems.access.policy.checks import forbidden, module_hidden
 from app.systems.access.users.models import User, UserRole
+from app.systems.openview.automations import _routing
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
@@ -345,9 +346,10 @@ def _install_access(monkeypatch: pytest.MonkeyPatch, world: World, outcome: str)
         if outcome in {"module_manager", "writer", "guest"}:
             raise forbidden()
 
-    monkeypatch.setattr(router_module, "require_module_access", module_access)
-    monkeypatch.setattr(router_module, "require_fresh_module_access", fresh)
+    monkeypatch.setattr(_routing, "require_module_access", module_access)
+    monkeypatch.setattr(_routing, "require_fresh_module_access", fresh)
     monkeypatch.setattr(router_module, "require_department_manage", department_manage)
+    monkeypatch.setattr(_routing, "require_department_manage", department_manage)
 
 
 def _install_backfill(monkeypatch: pytest.MonkeyPatch) -> list[Field]:
@@ -863,14 +865,13 @@ def test_create_refuses_when_module_closes_before_lock_modules(
 
     world = _base_world()
     _install_backfill(monkeypatch)
-    router_module = _router_module()
-    real_lock_modules = router_module.lock_modules
+    real_lock_modules = _routing.lock_modules
 
     def close_during_lock(db: Session, module_ids: list[UUID]) -> None:
         real_lock_modules(db, module_ids)
         world.module.is_deleted = True
 
-    monkeypatch.setattr(router_module, "lock_modules", close_during_lock)
+    monkeypatch.setattr(_routing, "lock_modules", close_during_lock)
 
     response = _create(
         _client(world, monkeypatch),

@@ -1,32 +1,28 @@
 """Manager-added module guards under department manage and Office edition (spec 3.4, Q4)."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
+from functools import partial
 from typing import Annotated, Any, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
+from app.common.dependencies.auth import CurrentIdentity, get_current_identity
 from app.common.listing import ListQuerySpec, execute_standard_list
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
-    forbidden,
-    module_hidden,
     require_department_manage,
-    require_fresh_module_access,
-    require_module_access,
 )
-from app.systems.access.policy.models import AccessLevel
-from app.systems.access.users.models import User
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import feature_gate
 from app.systems.openview.automations import service as calc_service
-from app.systems.sandbox.departments.models import Department
+from app.systems.openview.automations._routing import (
+    database_errors,
+    lock_department_module,
+    managed_module,
+)
 from app.systems.sandbox.guards import service
 from app.systems.sandbox.guards.models import ModuleGuard
 from app.systems.sandbox.guards.schemas import (
@@ -39,12 +35,8 @@ from app.systems.sandbox.guards.schemas import (
     GuardUpdateRequest,
     StatusMove,
 )
-from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.relationships.errors import RelationshipError
 from app.systems.sandbox.relationships.locking import (
-    lock_modules,
     lock_row,
-    wait_briefly_for_locks,
 )
 
 
@@ -70,68 +62,13 @@ GUARD_LIST_SPEC = ListQuerySpec(
     search_fields=(cast(ColumnElement[str], ModuleGuard.name),),
     deleted_field=cast(ColumnElement[bool], ModuleGuard.is_deleted),
 )
-
-
-@contextmanager
-def _database_errors(db: Session) -> Iterator[None]:
-    try:
-        yield
-    except HTTPException as error:
-        db.rollback()
-        error.headers = {**(error.headers or {}), **service.CACHE}
-        raise
-    except RelationshipError as error:
-        db.rollback()
-        raise HTTPException(
-            error.status_code, detail=error.detail, headers=service.CACHE
-        ) from error
-    except IntegrityError as error:
-        db.rollback()
-        raise HTTPException(
-            409, detail="Unable to save the guard", headers=service.CACHE
-        ) from error
-    except SQLAlchemyError as error:
-        db.rollback()
-        raise HTTPException(
-            503,
-            detail="Guards are temporarily unavailable",
-            headers=service.CACHE,
-        ) from error
-
-
-def _managed_module(db: Session, identity: CurrentIdentity, module_id: UUID) -> tuple[Module, User]:
-    user = get_current_user(identity)
-    require_module_access(db, user, module_id, AccessLevel.READ)
-    actor = require_fresh_module_access(
-        db,
-        actor_id=user.id,
-        session_id=identity.session_id,
-        module_id=module_id,
-        level=AccessLevel.READ,
-    )
-    module = db.get(Module, module_id)
-    if module is None or module.is_deleted or module.deleted_at is not None:
-        raise module_hidden()
-    return module, actor
-
-
-def _lock_department_module(db: Session, module: Module, actor: User) -> None:
-    wait_briefly_for_locks(db)
-    department_id = module.department_id
-    department = db.scalar(
-        select(Department).where(Department.id == department_id).with_for_update(read=True)
-    )
-    lock_modules(db, [module.id])
-    if module.is_deleted or module.deleted_at is not None:
-        raise module_hidden()
-    if (
-        department is None
-        or department.is_deleted
-        or department.deleted_at is not None
-        or module.department_id != department_id
-    ):
-        raise forbidden()
-    require_department_manage(db, actor, module.department_id)
+_database_errors = partial(
+    database_errors,
+    save="Unable to save the guard",
+    unavailable="Guards are temporarily unavailable",
+)
+_managed_module = managed_module
+_lock_department_module = lock_department_module
 
 
 def _guard(db: Session, guard_id: UUID) -> ModuleGuard:

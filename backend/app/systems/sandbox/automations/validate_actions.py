@@ -42,14 +42,13 @@ from app.systems.sandbox.automations.schemas import (
     SetFieldActionInput,
 )
 from app.systems.sandbox.automations.templates import TemplateInvalidError, resolve_template
+from app.systems.sandbox.fields.condition_types import NUMERIC_TYPES, types_compatible
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import validate_field_value
-from app.systems.sandbox.guards import service as guard_service
 from app.systems.sandbox.modules.models import Module
 
 CACHE = calc_service.CACHE
-NUMERIC_TYPES = frozenset({FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER})
 
 
 def automation_invalid(message: str, *, path: str, reason: str) -> HTTPException:
@@ -180,7 +179,7 @@ def _validate_action_value(
 
     if isinstance(value_spec, CopyValueSpec):
         src = available_field(source_fields_by_id, value_spec.copy_field, path=path)
-        if not guard_service._types_compatible(target_type, effective_type(src)):
+        if not types_compatible(target_type, effective_type(src)):
             raise automation_invalid(
                 f"Cannot copy {src.name} into {target_field.name}",
                 path=path,

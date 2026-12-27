@@ -37,6 +37,7 @@ from app.systems.access.policy.checks import forbidden, module_hidden
 from app.systems.access.users.models import User
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import edition_required
+from app.systems.openview.automations import _routing
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
@@ -504,8 +505,8 @@ def test_guard_routes_enforce_desk_edition_gate_and_department_manage() -> None:
     import app.systems.manage.licensing.limits as limits_mod
 
     saved_req_feature = limits_mod.require_feature
-    saved_rma = router_mod.require_module_access
-    saved_rfma = router_mod.require_fresh_module_access
+    saved_rma = _routing.require_module_access
+    saved_rfma = _routing.require_fresh_module_access
     saved_rdm = router_mod.require_department_manage
 
     def _deny_desk(_db: Any, feature: Feature) -> None:
@@ -521,8 +522,8 @@ def test_guard_routes_enforce_desk_edition_gate_and_department_manage() -> None:
         limits_mod.require_feature = saved_req_feature
 
     limits_mod.require_feature = lambda _db, _f: None
-    router_mod.require_module_access = lambda *_a, **_kw: None
-    router_mod.require_fresh_module_access = lambda *_a, **_kw: actor
+    _routing.require_module_access = lambda *_a, **_kw: None
+    _routing.require_fresh_module_access = lambda *_a, **_kw: actor
     router_mod.require_department_manage = lambda *_a, **_kw: (_ for _ in ()).throw(forbidden())
     try:
         res = client.get(f"/api/modules/{RECEIVABLE_ID}/guards")
@@ -530,18 +531,18 @@ def test_guard_routes_enforce_desk_edition_gate_and_department_manage() -> None:
         assert res.json()["detail"] == "Forbidden"
     finally:
         limits_mod.require_feature = saved_req_feature
-        router_mod.require_module_access = saved_rma
-        router_mod.require_fresh_module_access = saved_rfma
+        _routing.require_module_access = saved_rma
+        _routing.require_fresh_module_access = saved_rfma
         router_mod.require_department_manage = saved_rdm
 
     limits_mod.require_feature = lambda _db, _f: None
-    router_mod.require_module_access = lambda *_a, **_kw: (_ for _ in ()).throw(module_hidden())
+    _routing.require_module_access = lambda *_a, **_kw: (_ for _ in ()).throw(module_hidden())
     try:
         res = client.get(f"/api/modules/{RECEIVABLE_ID}/guards")
         assert res.status_code == 404
     finally:
         limits_mod.require_feature = saved_req_feature
-        router_mod.require_module_access = saved_rma
+        _routing.require_module_access = saved_rma
 
 
 def test_repair_impacts_and_clear_repairs_include_guards() -> None:

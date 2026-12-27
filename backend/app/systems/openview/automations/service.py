@@ -36,6 +36,7 @@ from app.systems.openview.automations.calculated_ops import (
     preview_value as preview_value,
 )
 from app.systems.sandbox.calculated import rollups
+from app.systems.sandbox.fields.condition_types import NUMERIC_TYPES
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
@@ -44,7 +45,6 @@ CACHE = {"Cache-Control": "private, no-store"}
 # O4: one module holds at most 50 live calculated fields (spec 3.2 ``limit_reached``).
 CALCULATED_FIELD_LIMIT = 50
 POSITION_STAGE = 10_000_000
-_NUMERIC_OPERANDS = operand_types.NUMERIC_OPERANDS
 _require_numeric_operands = operand_types.require_numeric_operands
 _LOOKUP_RESULT_MAP: dict[FieldType, str] = {
     FieldType.TEXT: "text",
@@ -306,7 +306,7 @@ def _validate_link_paths(
                     "one_hop",
                     "A rollup or lookup cannot read another rollup or lookup",
                 )
-        if fn is not None and effective_type(src) not in _NUMERIC_OPERANDS:
+        if fn is not None and effective_type(src) not in NUMERIC_TYPES:
             raise ExpressionError(f"f:{src.id}", "not_numeric", f"{{{src.name}}} is not a number")
 
     if isinstance(node, PathRef):

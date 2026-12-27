@@ -58,8 +58,8 @@ One card is one PR. Report to the owner after each group, then continue.
 | | R10b Match of sheets and rows | S | | PR open: #281 |
 | | R10c Match in Comms | S | | PR open: #282 |
 | | R10d "Someone changed this first" reply | S | | PR open: #283 |
-| 4. Automations | R11 Shared locks and database errors | M | | not started |
-| | R12 Shared condition types | S | R11 | not started |
+| 4. Automations | R11 Shared locks and database errors | M | | PR open: #284 |
+| | R12 Shared condition types | S | R11 | PR open: #285 |
 | 5. Sign-in | R13a One authenticator check | S | | not started |
 | | R13b One token reader and one reply | S | R13a | not started |
 | 6. Names and titles | R14 One rule for the name of a person | M | D15 | not started |

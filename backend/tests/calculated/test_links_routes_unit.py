@@ -31,6 +31,7 @@ from app.common.dependencies.auth import CurrentIdentity, get_current_identity, 
 from app.core.database import get_db
 from app.systems.access.policy.checks import forbidden, module_hidden
 from app.systems.access.users.models import User
+from app.systems.openview.automations import _routing
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
@@ -222,8 +223,10 @@ def _links_client(
             raise forbidden()
 
     monkeypatch.setattr(links, "require_module_access", mod_access)
-    monkeypatch.setattr(links, "require_fresh_module_access", fresh_access)
+    monkeypatch.setattr(_routing, "require_module_access", mod_access)
+    monkeypatch.setattr(_routing, "require_fresh_module_access", fresh_access)
     monkeypatch.setattr(links, "require_department_manage", dept_check)
+    monkeypatch.setattr(_routing, "require_department_manage", dept_check)
 
     app = FastAPI()
     app.include_router(links.router, prefix="/api")

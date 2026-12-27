@@ -29,6 +29,7 @@ from app.systems.sandbox.automations.time_plan import plan_scheduled_actions
 from app.systems.sandbox.automations.time_schedule import target_date
 from app.systems.sandbox.calculated import clock, formulas
 from app.systems.sandbox.calculated.settle import RecordChange, SettleCause, settle_records
+from app.systems.sandbox.fields.condition_types import DATE_TYPES
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.evaluate import GuardRefused, guard_refusal_message
 from app.systems.sandbox.modules.models import Module
@@ -168,7 +169,7 @@ def run_date_reached(db: Session, event: RecordEvent, root: RecordEvent) -> None
         )
         if when_field is not None
         and not when_field.is_deleted
-        and when_field.type in {FieldType.DATE, FieldType.DATETIME}
+        and when_field.type in DATE_TYPES
         else None
     )
     current_target = (
