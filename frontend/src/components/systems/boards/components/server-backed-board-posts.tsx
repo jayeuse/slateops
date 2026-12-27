@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { toast } from "@/components/ui/toast";
+import { copyTextWithFeedback } from "@/lib/feedback";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
 import {
@@ -549,12 +550,11 @@ function ScopedServerBackedBoardPosts({
     }
     if (action === "copy-link") {
       const href = `${window.location.origin}${canonicalBoardUrl(board, "posts", `post=${post.id}`)}`;
-      void navigator.clipboard
-        .writeText(href)
-        .then(() => toast.add({ title: "Link copied", type: "success" }))
-        .catch(() =>
-          toast.add({ title: "The link could not be copied.", type: "error" }),
-        );
+      void copyTextWithFeedback(
+        href,
+        undefined,
+        "The link could not be copied.",
+      );
       return;
     }
     actions.begin(post, action);

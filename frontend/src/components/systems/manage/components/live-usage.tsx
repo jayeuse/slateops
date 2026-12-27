@@ -71,6 +71,7 @@ import {
 } from "../../shared/components/filter-bar";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { ApiError } from "@/lib/api";
+import { copyText } from "@/lib/copy-text";
 import {
   apiErrorMessage,
   apiErrorReference,
@@ -1618,9 +1619,7 @@ function LiveRequestLog({
   }, [adoptLatest, incomingSignature, sample.signature, scrollEl]);
 
   const copyReference = (reference: string) => {
-    const wrote = navigator.clipboard?.writeText(reference);
-    if (!wrote) return;
-    wrote.then(() => setCopied(reference)).catch(() => undefined);
+    void copyText(reference).then((ok) => ok && setCopied(reference));
   };
   const filter = (change: () => void) => {
     change();

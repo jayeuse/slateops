@@ -6,6 +6,7 @@ import { ChevronLeft, Copy, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { copyText } from "@/lib/copy-text";
 import { cn } from "@/lib/utils";
 
 import { failureLabel, type ManageBackupRun } from "../adapters/backup-api";
@@ -218,10 +219,7 @@ function Snapshot({ id }: { id: string }) {
         className="shrink-0"
         aria-label="Copy snapshot ID"
         onClick={() => {
-          navigator.clipboard
-            .writeText(id)
-            .then(() => setCopied("copied"))
-            .catch(() => setCopied("failed"));
+          void copyText(id).then((ok) => setCopied(ok ? "copied" : "failed"));
         }}
       >
         <Copy aria-hidden="true" />

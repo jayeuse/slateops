@@ -30,7 +30,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SkeletonText } from "@/components/ui/skeleton-parts";
 import { CardSheetSkeleton } from "./board-loading-skeletons";
 import type { WorkspaceRegion } from "@/lib/date-time";
-import { reportDone, reportError } from "@/lib/feedback";
+import { copyTextWithFeedback } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
 import type { CardTabs } from "../adapters/board-kanban-api";
 import type {
@@ -299,20 +299,15 @@ function ReadySheet({
   const copyLink = (
     <DropdownMenuItem
       onClick={() => {
-        void navigator.clipboard
-          .writeText(
-            cardLink(
-              window.location.origin,
-              boardId,
-              card.id,
-              card.inKanban,
-              card.inGantt,
-            ),
-          )
-          .then(
-            () => reportDone("Link copied"),
-            () => reportError("Could not copy the link"),
-          );
+        void copyTextWithFeedback(
+          cardLink(
+            window.location.origin,
+            boardId,
+            card.id,
+            card.inKanban,
+            card.inGantt,
+          ),
+        );
       }}
     >
       Copy link

@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/sheet";
 import { PersonCardPopover } from "@/components/person-card";
 import { EventSheetSkeleton } from "./board-loading-skeletons";
-import { reportDone, reportError } from "@/lib/feedback";
+import { copyTextWithFeedback } from "@/lib/feedback";
 import { useErrorText } from "@/lib/use-error-text";
 import type { BoardEvent } from "../adapters/board-events-api";
 import { kanbanErrorMessage } from "../adapters/board-kanban-api";
@@ -337,21 +337,16 @@ export function BoardEventSheet({
                           onClick={() => {
                             // My calendar copies the board's own address for the
                             // event, which opens it from any month.
-                            void navigator.clipboard
-                              .writeText(
-                                calendar.href
-                                  ? new URL(calendar.href, window.location.href)
-                                      .href
-                                  : eventLink(
-                                      window.location.origin,
-                                      event.boardId,
-                                      event.id,
-                                    ),
-                              )
-                              .then(
-                                () => reportDone("Link copied"),
-                                () => reportError("Could not copy the link"),
-                              );
+                            void copyTextWithFeedback(
+                              calendar.href
+                                ? new URL(calendar.href, window.location.href)
+                                    .href
+                                : eventLink(
+                                    window.location.origin,
+                                    event.boardId,
+                                    event.id,
+                                  ),
+                            );
                           }}
                         >
                           {item.label}

@@ -1426,6 +1426,19 @@ test("a backup's detail shows label-left facts, a short snapshot id with its ful
     "a1b2c3d4" + "0".repeat(48) + "e5f6a7b8",
   );
   await expect(detail.getByRole("status")).toHaveText("Snapshot ID copied");
+  // An insecure address (http on the office network) has no clipboard at all.
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    }),
+  );
+  await detail
+    .getByRole("button", { name: "Copy snapshot ID", exact: true })
+    .click();
+  await expect(detail.getByRole("status")).toHaveText(
+    "Copy failed. Select the ID instead.",
+  );
   await expect(
     detail.getByRole("button", { name: "Prepare encrypted backup" }),
   ).toBeEnabled();

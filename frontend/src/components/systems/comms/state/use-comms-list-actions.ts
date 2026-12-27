@@ -4,6 +4,7 @@ import { reportCommsDone, reportCommsError } from "./comms-feedback";
 import { messageFromCommsError } from "./runtime";
 import type { Channel } from "../domain/view-model";
 import { apiErrorReference } from "@/lib/api-errors";
+import { copyText } from "@/lib/copy-text";
 
 export function useCommsListActions() {
   const { client } = useCommsClient();
@@ -129,9 +130,10 @@ export function useCommsListActions() {
   function copyConversation(id: string) {
     const url = new URL("/comms", document.baseURI);
     url.searchParams.set("conversation", id);
-    void navigator.clipboard.writeText(url.href).then(
-      () => reportCommsDone("Conversation link copied."),
-      () => reportCommsError("The browser could not copy the link."),
+    void copyText(url.href).then((copied) =>
+      copied
+        ? reportCommsDone("Conversation link copied.")
+        : reportCommsError("The browser could not copy the link."),
     );
   }
   return {

@@ -15,6 +15,7 @@ import {
   subscribeReferenceViewer,
   type ReferenceViewer,
 } from "@/lib/reference-viewer";
+import { copyText } from "@/lib/copy-text";
 import { cn } from "@/lib/utils";
 
 /** The signed-in viewer (D6); member words until the identity is known. */
@@ -65,14 +66,9 @@ export function ErrorReference({
       viewer={viewer}
       className={className}
       onCopy={() => {
-        const copied = navigator.clipboard?.writeText(id);
-        if (!copied) {
-          setResult({ id, copy: "failed" });
-          return;
-        }
-        copied
-          .then(() => setResult({ id, copy: "copied" }))
-          .catch(() => setResult({ id, copy: "failed" }));
+        void copyText(id).then((copied) =>
+          setResult({ id, copy: copied ? "copied" : "failed" }),
+        );
       }}
     />
   );

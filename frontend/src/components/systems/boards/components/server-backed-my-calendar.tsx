@@ -21,7 +21,7 @@ import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { reportDone, reportError } from "@/lib/feedback";
+import { copyTextWithFeedback, reportDone, reportError } from "@/lib/feedback";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { useWorkspaceNavigationRequest } from "@/components/workspace-navigation-guard";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
@@ -992,10 +992,7 @@ export function ServerBackedMyCalendar({
             ? new URL(boardEventHref(board, event.id), window.location.origin)
                 .href
             : eventLink(window.location.origin, event.boardId, event.id);
-          void navigator.clipboard.writeText(href).then(
-            () => reportDone("Link copied"),
-            () => reportError("Could not copy the link"),
-          );
+          void copyTextWithFeedback(href);
         }}
         onArchiveEvent={(event) => {
           const hit = menuItems.find(

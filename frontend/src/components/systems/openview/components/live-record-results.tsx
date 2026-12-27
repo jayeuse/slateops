@@ -83,7 +83,7 @@ import {
   type RecordMenuValue,
 } from "../domain/record-menu";
 import { shouldUseNativeContextMenu } from "@/lib/context-menu-guard";
-import { reportDone, reportError } from "@/lib/feedback";
+import { copyTextWithFeedback } from "@/lib/feedback";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
 import {
@@ -377,14 +377,6 @@ function RecordMenuContent({
   });
   const recordLink = () =>
     new URL(recordMenu.linkForRecord(record), window.location.origin).href;
-  const copy = async (text: string, done: string, failed: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      reportDone(done);
-    } catch {
-      reportError(failed);
-    }
-  };
   const choose = (item: RecordMenuItem, option: RecordMenuOption) => {
     if (option.disabled || item.reason !== null) return;
     if (option.checked && !selected) return;
@@ -500,14 +492,14 @@ function RecordMenuContent({
                     return;
                   case "copy-value":
                     if (value)
-                      void copy(
+                      void copyTextWithFeedback(
                         value.text,
                         "Value copied",
                         "Could not copy the value",
                       );
                     return;
                   case "copy-link":
-                    void copy(
+                    void copyTextWithFeedback(
                       recordLink(),
                       "Link copied",
                       "Could not copy the link",

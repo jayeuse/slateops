@@ -1,4 +1,5 @@
 import { toast } from "@/components/ui/toast";
+import { copyText } from "./copy-text";
 
 const showing = new Set<string>();
 
@@ -17,6 +18,16 @@ export function reportError(title: string, reference?: string) {
 }
 export function reportDone(title: string) {
   if (title) toast.add({ title, type: "success" });
+}
+
+/** Copies a link or another text, with a notice when it works or fails. */
+export async function copyTextWithFeedback(
+  text: string,
+  done = "Link copied",
+  failed = "Could not copy the link",
+) {
+  if (await copyText(text)) reportDone(done);
+  else reportError(failed);
 }
 
 /** A done notice for an action that can be undone; it stays long enough to

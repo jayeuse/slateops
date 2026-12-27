@@ -42,7 +42,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ApiError } from "@/lib/api";
-import { reportDone, reportError } from "@/lib/feedback";
+import { copyTextWithFeedback, reportDone, reportError } from "@/lib/feedback";
 import {
   apiErrorMessage,
   apiErrorReference,
@@ -1370,14 +1370,9 @@ export function ServerBackedBoardCalendar({
         onEditEvent={editEvent}
         onSyncEvent={(event, target) => void syncEventFromMenu(event, target)}
         onCopyEventLink={(event) => {
-          void navigator.clipboard
-            .writeText(
-              eventLink(window.location.origin, event.boardId, event.id),
-            )
-            .then(
-              () => reportDone("Link copied"),
-              () => reportError("Could not copy the link"),
-            );
+          void copyTextWithFeedback(
+            eventLink(window.location.origin, event.boardId, event.id),
+          );
         }}
         onArchiveEvent={(event) => {
           const hit = menuItems.find(
