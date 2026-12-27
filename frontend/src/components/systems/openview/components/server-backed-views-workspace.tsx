@@ -4209,22 +4209,8 @@ export default function ServerBackedViewsWorkspace({
                         }
                         end={
                           <InfiniteListEnd
-                            hasMore={groupsList.hasMore}
-                            loadingMore={groupsList.loadingMore}
-                            error={groupsList.error}
-                            loadedPages={groupsList.loadedPages}
+                            list={groupsList}
                             itemCount={groupsList.items.length}
-                            stalled={groupsList.stalled}
-                            hasUpdates={groupsList.hasUpdates}
-                            sentinelRef={groupsList.sentinelRef}
-                            loadMoreButtonRef={groupsList.loadMoreButtonRef}
-                            containerRef={groupsList.endContainerRef}
-                            statusRef={groupsList.statusRef}
-                            endRef={groupsList.endRef}
-                            retryTargetRef={groupsList.retryTargetRef}
-                            onLoadMore={() => void groupsList.loadMore()}
-                            onRetry={() => void groupsList.retry()}
-                            onRefresh={() => void groupsList.refresh()}
                           />
                         }
                         onRetry={retryRecordLists}
@@ -4377,22 +4363,8 @@ export default function ServerBackedViewsWorkspace({
                         }
                         end={
                           <InfiniteListEnd
-                            hasMore={activeList.hasMore}
-                            loadingMore={activeList.loadingMore}
-                            error={activeList.error}
-                            loadedPages={activeList.loadedPages}
+                            list={activeList}
                             itemCount={activeList.items.length}
-                            stalled={activeList.stalled}
-                            hasUpdates={activeList.hasUpdates}
-                            sentinelRef={activeList.sentinelRef}
-                            loadMoreButtonRef={activeList.loadMoreButtonRef}
-                            containerRef={activeList.endContainerRef}
-                            statusRef={activeList.statusRef}
-                            endRef={activeList.endRef}
-                            retryTargetRef={activeList.retryTargetRef}
-                            onLoadMore={() => void activeList.loadMore()}
-                            onRetry={() => void activeList.retry()}
-                            onRefresh={() => void activeList.refresh()}
                           />
                         }
                         footer={

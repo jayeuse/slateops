@@ -1282,22 +1282,8 @@ export function ServerBackedBoardCalendar({
             {archivedPage.items.length > 0 ? (
               <>
                 <InfiniteListEnd
-                  hasMore={archivedList.hasMore}
-                  loadingMore={archivedList.loadingMore}
-                  error={archivedList.error}
-                  loadedPages={archivedList.loadedPages}
+                  list={archivedList}
                   itemCount={archivedPage.items.length}
-                  stalled={archivedList.stalled}
-                  hasUpdates={archivedList.hasUpdates}
-                  sentinelRef={archivedList.sentinelRef}
-                  loadMoreButtonRef={archivedList.loadMoreButtonRef}
-                  containerRef={archivedList.endContainerRef}
-                  statusRef={archivedList.statusRef}
-                  endRef={archivedList.endRef}
-                  retryTargetRef={archivedList.retryTargetRef}
-                  onLoadMore={() => void archivedList.loadMore()}
-                  onRetry={() => void archivedList.retry()}
-                  onRefresh={() => void archivedList.refresh()}
                   className="px-0"
                 />
                 <InfiniteListFooter

@@ -704,22 +704,8 @@ export default function ImportExport({
                     </div>
                   ))}
                   <InfiniteListEnd
-                    hasMore={validationList.hasMore}
-                    loadingMore={validationList.loadingMore}
-                    error={validationList.error}
-                    loadedPages={validationList.loadedPages}
+                    list={validationList}
                     itemCount={validationList.items.length}
-                    stalled={validationList.stalled}
-                    hasUpdates={validationList.hasUpdates}
-                    sentinelRef={validationList.sentinelRef}
-                    loadMoreButtonRef={validationList.loadMoreButtonRef}
-                    containerRef={validationList.endContainerRef}
-                    statusRef={validationList.statusRef}
-                    endRef={validationList.endRef}
-                    retryTargetRef={validationList.retryTargetRef}
-                    onLoadMore={() => void validationList.loadMore()}
-                    onRetry={() => void validationList.retry()}
-                    onRefresh={() => void validationList.refresh()}
                   />
                   <InfiniteListFooter
                     total={validationList.total}

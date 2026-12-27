@@ -607,25 +607,7 @@ function ScopedServerBackedBoardPosts({
 
   const end =
     !refused && !authorsDenied && page ? (
-      <InfiniteListEnd
-        hasMore={list.hasMore}
-        loadingMore={list.loadingMore}
-        error={list.error}
-        loadedPages={list.loadedPages}
-        itemCount={posts.length}
-        stalled={list.stalled}
-        hasUpdates={list.hasUpdates}
-        sentinelRef={list.sentinelRef}
-        loadMoreButtonRef={list.loadMoreButtonRef}
-        containerRef={list.endContainerRef}
-        statusRef={list.statusRef}
-        endRef={list.endRef}
-        retryTargetRef={list.retryTargetRef}
-        onLoadMore={() => void list.loadMore()}
-        onRetry={() => void list.retry()}
-        onRefresh={() => void list.refresh()}
-        className="px-0"
-      />
+      <InfiniteListEnd list={list} itemCount={posts.length} className="px-0" />
     ) : null;
 
   const footer =

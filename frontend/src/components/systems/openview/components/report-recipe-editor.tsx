@@ -733,22 +733,8 @@ export function ReportRecipeEditor({
                 fieldsList.loadedPages > 1 ||
                 fieldsList.stalled ? (
                   <InfiniteListEnd
-                    hasMore={fieldsList.hasMore}
-                    loadingMore={fieldsList.loadingMore}
-                    error={fieldsList.error}
-                    loadedPages={fieldsList.loadedPages}
+                    list={fieldsList}
                     itemCount={moduleFields.length}
-                    stalled={fieldsList.stalled}
-                    hasUpdates={fieldsList.hasUpdates}
-                    sentinelRef={fieldsList.sentinelRef}
-                    loadMoreButtonRef={fieldsList.loadMoreButtonRef}
-                    containerRef={fieldsList.endContainerRef}
-                    statusRef={fieldsList.statusRef}
-                    endRef={fieldsList.endRef}
-                    retryTargetRef={fieldsList.retryTargetRef}
-                    onLoadMore={() => void fieldsList.loadMore()}
-                    onRetry={() => void fieldsList.retry()}
-                    onRefresh={() => void fieldsList.refresh()}
                   />
                 ) : null}
               </FieldSet>

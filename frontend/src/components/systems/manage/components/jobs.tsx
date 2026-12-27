@@ -560,24 +560,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
               totalIsCapped={list.totalIsCapped}
             />
             {!denied && !requiresRead ? (
-              <InfiniteListEnd
-                hasMore={list.hasMore}
-                loadingMore={list.loadingMore}
-                error={list.error}
-                loadedPages={list.loadedPages}
-                itemCount={list.items.length}
-                stalled={list.stalled}
-                hasUpdates={list.hasUpdates}
-                sentinelRef={list.sentinelRef}
-                loadMoreButtonRef={list.loadMoreButtonRef}
-                containerRef={list.endContainerRef}
-                statusRef={list.statusRef}
-                endRef={list.endRef}
-                retryTargetRef={list.retryTargetRef}
-                onLoadMore={() => void list.loadMore()}
-                onRetry={() => void list.retry()}
-                onRefresh={() => void list.refresh()}
-              />
+              <InfiniteListEnd list={list} itemCount={list.items.length} />
             ) : null}
           </LoadingRegion>
         </div>
