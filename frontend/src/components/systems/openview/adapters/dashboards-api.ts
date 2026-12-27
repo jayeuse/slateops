@@ -2,6 +2,10 @@ import { z } from "zod";
 import { ApiError, apiFetch } from "@/lib/api";
 import { openViewReadFetch } from "./openview-access";
 import {
+  parseStaleRevisionConflict,
+  type OpenViewConflict,
+} from "./views-schemas";
+import {
   aggregateConfigInputSchema,
   chartConfigInputSchema,
   recordsConfigInputSchema,
@@ -334,13 +338,11 @@ const dashboardListResponseSchema = z
 const dashboardConflictDetailSchema = z
   .object({
     code: z.enum([
-      "stale_revision",
       "dashboard_invalid",
       "dashboard_archived",
       "dashboard_not_archived",
     ]),
     message: z.string().optional(),
-    current_revision: z.number().int().min(1).optional(),
   })
   .passthrough();
 
@@ -442,11 +444,7 @@ export type OpenViewDashboardListOptions = {
   home?: boolean;
 };
 export type OpenViewDashboardConflict =
-  | {
-      code: "stale_revision";
-      message?: string;
-      currentRevision?: number;
-    }
+  | OpenViewConflict
   | {
       code:
         "dashboard_invalid" | "dashboard_archived" | "dashboard_not_archived";
@@ -600,18 +598,11 @@ export async function restoreOpenViewDashboard(raw: {
 export function getOpenViewDashboardConflict(
   error: unknown,
 ): OpenViewDashboardConflict | null {
+  const stale = parseStaleRevisionConflict(error);
+  if (stale) return stale;
   if (!(error instanceof ApiError) || error.status !== 409) return null;
   const parsed = dashboardConflictDetailSchema.safeParse(error.details);
   if (!parsed.success) return null;
-  const { code, message, current_revision } = parsed.data;
-  if (code === "stale_revision") {
-    return {
-      code,
-      ...(message === undefined ? {} : { message }),
-      ...(current_revision === undefined
-        ? {}
-        : { currentRevision: current_revision }),
-    };
-  }
+  const { code, message } = parsed.data;
   return { code, ...(message === undefined ? {} : { message }) };
 }

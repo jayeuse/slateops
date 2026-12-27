@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiError, apiFetch, apiContractError } from "@/lib/api";
+import { apiFetch, apiContractError } from "@/lib/api";
 import { queryString } from "@/lib/query-string";
 import { openViewReadFetch } from "./openview-access";
 import {
@@ -8,6 +8,7 @@ import {
   fieldSchema,
   listSchema,
   pageRequestSchema,
+  parseStaleRevisionConflict,
   recordListSchema,
   recordQuerySchema,
   restoreSchema,
@@ -23,7 +24,6 @@ import {
   serializeOpenViewPresentation,
 } from "./views-serialization";
 import type {
-  OpenViewConflict,
   OpenViewDataSource,
   OpenViewDataSourceField,
   OpenViewPage,
@@ -288,25 +288,4 @@ export async function queryOpenViewRecords(raw: {
   });
 }
 
-const staleRevisionDetailSchema = z
-  .object({
-    code: z.literal("stale_revision"),
-    message: z.string().optional(),
-    current_revision: z.number().int().min(1).optional(),
-  })
-  .passthrough();
-
-export function getOpenViewConflict(error: unknown): OpenViewConflict | null {
-  if (!(error instanceof ApiError) || error.status !== 409) return null;
-  const parsed = staleRevisionDetailSchema.safeParse(error.details);
-  if (!parsed.success) return null;
-  return {
-    code: parsed.data.code,
-    ...(parsed.data.message === undefined
-      ? {}
-      : { message: parsed.data.message }),
-    ...(parsed.data.current_revision === undefined
-      ? {}
-      : { currentRevision: parsed.data.current_revision }),
-  };
-}
+export const getOpenViewConflict = parseStaleRevisionConflict;

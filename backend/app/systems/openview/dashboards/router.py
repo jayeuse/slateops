@@ -19,6 +19,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.common.dependencies import get_current_user
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
+from app.common.preconditions import stale_revision
 from app.core.database import get_db
 from app.systems.access.policy.checks import forbidden
 from app.systems.access.policy.models import AccessLevel
@@ -84,14 +85,6 @@ def _conflict(code: str, message: str, **extra: int) -> HTTPException:
 
 def _invalid_dashboard() -> HTTPException:
     return _conflict("dashboard_invalid", "A widget references unavailable or changed fields")
-
-
-def _stale_revision(current_revision: int) -> HTTPException:
-    return _conflict(
-        "stale_revision",
-        "Dashboard changed; reload before saving",
-        current_revision=current_revision,
-    )
 
 
 def _require_manager(db: Session, user: User, department_id: UUID) -> None:
@@ -346,7 +339,7 @@ def update_dashboard(
         user = get_current_user(identity)
         discovered = _dashboard(db, user, dashboard_id, manage=True)
         if discovered.revision != payload.revision:
-            raise _stale_revision(discovered.revision)
+            raise stale_revision("Dashboard", discovered.revision)
         if discovered.is_deleted:
             raise _conflict("dashboard_archived", "Restore the Dashboard before editing it")
         expected_department = discovered.department_id
@@ -359,7 +352,7 @@ def update_dashboard(
             db, actor, dashboard_id, lock=True, manage=True, nowait=payload.widgets is not None
         )
         if dashboard.revision != payload.revision:
-            raise _stale_revision(dashboard.revision)
+            raise stale_revision("Dashboard", dashboard.revision)
         if dashboard.is_deleted:
             raise _conflict("dashboard_archived", "Restore the Dashboard before editing it")
         if dashboard.department_id != expected_department:
@@ -406,7 +399,7 @@ def archive_dashboard(
 ) -> Response:
     dashboard = _dashboard(db, user, dashboard_id, lock=True, manage=True)
     if dashboard.revision != revision:
-        raise _stale_revision(dashboard.revision)
+        raise stale_revision("Dashboard", dashboard.revision)
     if dashboard.is_deleted:
         raise _conflict("dashboard_archived", "The Dashboard is already archived")
     dashboard.is_deleted = True
@@ -426,7 +419,7 @@ def restore_dashboard(
 ) -> DashboardResponse:
     dashboard = _dashboard(db, user, dashboard_id, lock=True, manage=True)
     if dashboard.revision != payload.revision:
-        raise _stale_revision(dashboard.revision)
+        raise stale_revision("Dashboard", dashboard.revision)
     if not dashboard.is_deleted:
         raise _conflict("dashboard_not_archived", "The Dashboard is already active")
     dashboard.is_deleted = False

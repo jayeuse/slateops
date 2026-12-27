@@ -8,6 +8,7 @@ import {
   apiContractError,
 } from "@/lib/api";
 import { isReadRequest, openViewReadFetch } from "./openview-access";
+import { parseStaleRevisionConflict } from "./views-schemas";
 
 const uuidSchema = z.string().uuid();
 const canonicalUuidSchema = uuidSchema.transform((value) =>
@@ -357,15 +358,11 @@ export async function updateOpenViewReportSchedule(
 export function getOpenViewReportScheduleConflict(
   error: unknown,
 ): OpenViewReportScheduleConflict | null {
+  const stale = parseStaleRevisionConflict(error);
+  if (stale) return { ...stale, message: conflictMessages.stale_revision };
   if (!(error instanceof ApiError) || error.status !== 409) return null;
   const parsed = conflictDetailSchema.safeParse(error.details);
   if (!parsed.success) return null;
-  const { code, current_revision } = parsed.data;
-  return {
-    code,
-    message: conflictMessages[code],
-    ...(code === "stale_revision" && current_revision !== undefined
-      ? { currentRevision: current_revision }
-      : {}),
-  };
+  const { code } = parsed.data;
+  return { code, message: conflictMessages[code] };
 }

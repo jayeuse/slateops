@@ -1,4 +1,4 @@
-"""If-Match checks for a row whose version is the time of its last change."""
+"""The refusals of a save that is based on an old copy of a row."""
 
 from collections.abc import Mapping
 from datetime import datetime
@@ -28,3 +28,19 @@ def require_updated_at_match(
         revision = None
     if revision is None or revision.tzinfo is None or revision != updated_at:
         raise HTTPException(412, detail=changed, headers=extra)
+
+
+def stale_revision(
+    label: str, current_revision: int, headers: Mapping[str, str] | None = None
+) -> HTTPException:
+    """The 409 of a save that names an old revision; it gives the current one."""
+
+    return HTTPException(
+        409,
+        detail={
+            "code": "stale_revision",
+            "message": f"{label} changed; reload before saving",
+            "current_revision": current_revision,
+        },
+        headers=dict(headers) if headers else None,
+    )

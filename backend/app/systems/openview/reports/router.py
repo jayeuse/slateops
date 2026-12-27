@@ -22,6 +22,7 @@ from app.common.dependencies import (
     require_non_guest,
 )
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
+from app.common.preconditions import stale_revision
 from app.core.database import get_db
 from app.core.database.organization_scope import session_organization
 from app.systems.access.policy.checks import (
@@ -197,11 +198,7 @@ def update_report(
 ) -> ReportResponse:
     report = _report(db, user, report_id, lock=True, manage=True)
     if report.revision != payload.revision:
-        raise _conflict(
-            "stale_revision",
-            "Report changed; reload before saving",
-            current_revision=report.revision,
-        )
+        raise stale_revision("Report", report.revision)
     if report.is_deleted:
         raise _conflict("report_archived", "Restore the Report before editing it")
     module_id = payload.module_id if payload.module_id is not None else report.module_id
@@ -238,11 +235,7 @@ def archive_report(
 ) -> Response:
     report = _report(db, user, report_id, lock=True, manage=True)
     if report.revision != revision:
-        raise _conflict(
-            "stale_revision",
-            "Report changed; reload before saving",
-            current_revision=report.revision,
-        )
+        raise stale_revision("Report", report.revision)
     if report.is_deleted:
         raise _conflict("report_archived", "The Report is already archived")
     report.is_deleted = True
@@ -261,11 +254,7 @@ def restore_report(
 ) -> ReportResponse:
     report = _report(db, user, report_id, lock=True, manage=True)
     if report.revision != payload.revision:
-        raise _conflict(
-            "stale_revision",
-            "Report changed; reload before saving",
-            current_revision=report.revision,
-        )
+        raise stale_revision("Report", report.revision)
     if not report.is_deleted:
         raise _conflict("report_not_archived", "The Report is already active")
     report.is_deleted = False

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { ApiError } from "@/lib/api";
+
 import {
   wirePaginationSchema,
   wirePaginationShape,
@@ -706,6 +708,32 @@ export type OpenViewConflict = {
   message?: string;
   currentRevision?: number;
 };
+
+const staleRevisionDetailSchema = z
+  .object({
+    code: z.literal("stale_revision"),
+    message: z.string().optional(),
+    current_revision: z.number().int().min(1).optional(),
+  })
+  .passthrough();
+
+/** The 409 of a save from an old copy, or null for any other error. */
+export function parseStaleRevisionConflict(
+  error: unknown,
+): OpenViewConflict | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const parsed = staleRevisionDetailSchema.safeParse(error.details);
+  if (!parsed.success) return null;
+  return {
+    code: parsed.data.code,
+    ...(parsed.data.message === undefined
+      ? {}
+      : { message: parsed.data.message }),
+    ...(parsed.data.current_revision === undefined
+      ? {}
+      : { currentRevision: parsed.data.current_revision }),
+  };
+}
 
 export {
   archiveSchema,
