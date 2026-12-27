@@ -20,7 +20,7 @@ A new shared part needs all three points under "Test for 'consolidate or leave'"
 
 ## What this file does not hold
 
-Five cards of Part 1, two bugs, and decision D1 are not here. Rule SEC-R1 keeps their details out of a public repository. The owner has them with the full evidence for each card. An evidence number such as `V2#5` points to that evidence. This file is the state log for all other cards, except the cards of Part 2.
+Five cards of Part 1, two bugs, and decision D1 are not here. Rule SEC-R1 keeps their details out of a public repository. The owner has them with the full evidence for each card. An evidence number such as `V2#5` points to that evidence. This file is the state log for all other cards, except the cards of Part 2 and Part 3.
 
 ## State
 
@@ -102,62 +102,15 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 ## Parts 2 to 8
 
-**Only Part 2, Part 6 and card R17a are approved. Do not start the others.** The order is a proposal, with high risk first. Line counts are estimates.
+**Only Part 2, Part 3, Part 6 and card R17a are approved. Do not start the others.** The order is a proposal, with high risk first. Line counts are estimates.
 
 ### Part 2: server, high risk (done)
 
 [codebase-consolidation-part-2](codebase-consolidation-part-2.md) holds cards R8a, R8b, R9a, R9b, R10a to R10d, R11, R12, R13a, R13b, R14 and R18, with their criteria, order and state.
 
-### Part 3: screens, high risk (not approved)
+### Part 3: screens, high risk (approved)
 
-#### R15a. OpenView data formats have one home
-
-- **Do:** Export the shared schemas from `openview/adapters/views-schemas.ts`; reuse `validateMeasure` and `inclusiveDays`. Parse the field type through `fieldSchema`.
-- **Keep:** Keep `dashboard-widget-config.ts` light: comms-js-budget.spec.ts guards its bundle. `listReadableRelationshipFields` returns one page on purpose; do not merge it with `listDepartmentLinks`.
-- **Size:** M, about 205 lines. **Evidence:** V1#6, V1#34
-
-#### R15b. Export downloads have one check
-
-- **Do:** New `fetchVerifiedExport(...)` in `lib/export-download.ts` for records and sheets. Then look at the other downloads.
-- **Keep:** `exportOpenViewRecords` keeps its `trackOpenViewRead` wrapper.
-- **Size:** S, about 60 lines. **After:** R7b. **Evidence:** V1#7
-
-#### R16. One format for the my-account reply
-
-- **Do:** Export the shared schemas from `lib/auth-api.ts` and build `profileSchema` from them.
-- **Keep:** Profile-only fields stay in `profile-api.ts`. Decide .strict() once: today a new server field breaks Settings and Profile but not sign-in.
-- **Size:** S, about 25 lines. **Evidence:** V6#4
-
-#### R17a. Boards error texts have one table (approved)
-
-- **Do:** New `boards/adapters/board-errors.ts` with a Map of common codes, the recurring-event refusals and `safeBoardError(...)`. Export the No stages sentence from `boards/domain/card-menu.ts:107`.
-- **Keep:** The `board_archived` words differ per adapter; keep the overrides (D9).
-- **Size:** M, about 126 lines. **After:** D9. **Evidence:** V1#9, V6#8
-
-#### R17b. Boards link and time formats have one home
-
-- **Do:** New `boards/adapters/board-common-schemas.ts`: uuid, revision, `utcTimestamp`, `linkUrl`, links.
-- **Keep:** The link rules are a security control: copy them exactly.
-- **Size:** S, about 45 lines. **Evidence:** V1#23
-
-#### R21. Notification row: bell and inbox share one part
-
-- **Do:** Export NotificationTime and NotificationBody from `platform/components/notification-items.tsx`; delete the unused non-compact branch.
-- **Keep:** Keep `text-sm/6` from PR #239 (2066075c). The inbox keeps its own list and focus code. Bell and inbox differ on purpose in the points that the evidence lists.
-- **Users see:** The bell line Checking title grows from 20px to 24px.
-- **Size:** S-M, about 95 lines. **Evidence:** V3#9
-
-#### R22a. Boards: remove the two unused hooks
-
-- **Do:** Delete `useServerBoardActivity` and `useServerBoardPosts` with their unused helpers.
-- **Keep:** `server-backed-board-posts.tsx` still imports five names from `use-server-board-posts.ts`. Three isolated specs import parts of both files, so this removes tests: needs D6.
-- **Size:** S, about 250 lines. **After:** D6. **Evidence:** V1#12
-
-#### R22b. Boards: live hooks use TanStack Query; calendars share their data
-
-- **Do:** Move `useServerBoardEvents`, `useServerBoardPostAuthorLabels` and `useServerBoardsResource` to TanStack Query. Then extract `useCalendarSourceRecords` and the status and reference helpers.
-- **Keep:** Keep last-good data after a failure, request order and focus return. Do not merge the two calendar screens.
-- **Size:** L, about 180 lines. **After:** R7a, R22a. **Evidence:** V1#12, V1#19
+[codebase-consolidation-part-3](codebase-consolidation-part-3.md) holds cards R15a, R15b, R16, R17b, R21, R22a and R22b, with their criteria, order and state. Card R17a is done: #269.
 
 ### Part 4: operations and installer (not approved)
 

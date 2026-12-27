@@ -29,6 +29,7 @@ export type RecordGuardWarning = {
   message: string;
 };
 
+/** The one list of field types that every OpenView format reads. */
 const fieldTypeSchema = z.enum([
   "text",
   "long_text",
@@ -46,7 +47,6 @@ const fieldTypeSchema = z.enum([
   // separately from `data` (D6); `config.result_type` says how it reads.
   "calculated",
 ]);
-const queryFieldTypeSchema = fieldTypeSchema;
 const viewLayoutSchema = z.enum(["table", "grid"]);
 /**
  * A saved View's layout as the server sends it. A stored Gallery view opens
@@ -98,13 +98,13 @@ const keysetPaginationSchema = z
 const queryFieldReferenceSchema = z
   .object({
     fieldId: uuidSchema,
-    expectedType: queryFieldTypeSchema,
+    expectedType: fieldTypeSchema,
   })
   .strict();
 const wireQueryFieldReferenceSchema = z
   .object({
     field_id: uuidSchema,
-    expected_type: queryFieldTypeSchema,
+    expected_type: fieldTypeSchema,
   })
   .strict()
   .transform(({ field_id, expected_type }) => ({
@@ -235,7 +235,7 @@ export function compareBounds(
 const queryFilterSchema = z
   .object({
     fieldId: uuidSchema,
-    expectedType: queryFieldTypeSchema,
+    expectedType: fieldTypeSchema,
     operator: filterOperatorSchema,
     value: filterValueSchema,
   })
@@ -375,7 +375,7 @@ const queryDefinitionSchema = z
 const wireQueryFilterSchema = z
   .object({
     field_id: uuidSchema,
-    expected_type: queryFieldTypeSchema,
+    expected_type: fieldTypeSchema,
     operator: filterOperatorSchema,
     value: filterValueSchema,
   })
@@ -389,7 +389,7 @@ const wireQueryFilterSchema = z
 const wireQuerySortSchema = z
   .object({
     field_id: uuidSchema,
-    expected_type: queryFieldTypeSchema,
+    expected_type: fieldTypeSchema,
     direction: z.enum(["asc", "desc"]),
   })
   .strict()
@@ -686,7 +686,7 @@ const recordQuerySchema = z
   })
   .strict();
 
-export type OpenViewQueryFieldType = z.infer<typeof queryFieldTypeSchema>;
+export type OpenViewQueryFieldType = z.infer<typeof fieldTypeSchema>;
 export type OpenViewQueryFieldReference = z.infer<
   typeof queryFieldReferenceSchema
 >;
@@ -739,11 +739,15 @@ export {
   archiveSchema,
   dataSourceListSchema,
   fieldSchema,
+  fieldTypeSchema,
   keysetListSchema,
   listSchema,
   pageRequestSchema,
   presentationSchema,
   queryDefinitionSchema,
+  queryFieldReferenceSchema,
+  queryFilterSchema,
+  querySortSchema,
   recordListSchema,
   recordQuerySchema,
   recordSchema,
@@ -754,5 +758,8 @@ export {
   savedViewResponseSchema,
   savedViewUpdateSchema,
   wireQueryDefinitionSchema,
+  wireQueryFieldReferenceSchema,
+  wireQueryFilterSchema,
+  wireQuerySortSchema,
   uuidSchema,
 };

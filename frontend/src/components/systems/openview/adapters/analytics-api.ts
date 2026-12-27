@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { recordGuardWarningWireSchema } from "./guards-api";
 import { apiFetch } from "@/lib/api";
 import { getWorkspaceCalendarSettings } from "../../manage/adapters/workspace-api";
 import { openViewReadFetch, trackOpenViewRead } from "./openview-access";
 import {
   aggregateBucketKeys,
   aggregateBucketSchema,
+  inclusiveDays,
   validAggregateBucketWindow,
   type AggregateBucket,
   type AggregateWeekStart,
@@ -15,36 +15,16 @@ import {
   serializeOpenViewQueryDefinition,
   type OpenViewQueryDefinition,
   type OpenViewQueryFieldReference,
-  type OpenViewQueryFieldType,
   type OpenViewRecord,
 } from "./views-api";
+import { validateMeasure } from "./dashboard-widget-config";
+import { queryFieldReferenceSchema, recordSchema } from "./views-schemas";
 import {
   wirePaginationSchema as paginationSchema,
   wirePaginationShape,
 } from "@/lib/list-pagination-schema";
 
 const uuidSchema = z.string().uuid();
-const fieldTypeSchema = z.enum([
-  "text",
-  "long_text",
-  "email",
-  "url",
-  "number",
-  "decimal",
-  "int",
-  "boolean",
-  "date",
-  "datetime",
-  "select",
-  "user",
-  "calculated",
-]);
-const fieldReferenceSchema = z
-  .object({
-    fieldId: uuidSchema,
-    expectedType: fieldTypeSchema,
-  })
-  .strict();
 const groupSelectorSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("value"), value: z.string() }).strict(),
   z.object({ kind: z.literal("unspecified") }).strict(),
@@ -65,45 +45,6 @@ const dateSeriesPaginationSchema = wireDateSeriesPaginationSchema.transform(
   }),
 );
 
-const wireRecordSchema = z
-  .object({
-    id: uuidSchema,
-    module_id: uuidSchema,
-    data: z.record(uuidSchema, z.unknown()),
-    // Values of the module's calculated fields, by field id (D6).
-    calculated: z.record(uuidSchema, z.unknown()).optional(),
-    display_values: z.record(uuidSchema, z.string()),
-    guard_warnings: z.array(recordGuardWarningWireSchema).optional(),
-    created_at: z.iso.datetime({ offset: true }),
-    updated_at: z.iso.datetime({ offset: true }),
-    deleted_at: z.iso.datetime({ offset: true }).nullable(),
-    is_deleted: z.boolean(),
-    performed_by: uuidSchema.nullable(),
-  })
-  .strict()
-  .transform(
-    ({
-      module_id,
-      guard_warnings,
-      display_values,
-      created_at,
-      updated_at,
-      deleted_at,
-      is_deleted,
-      performed_by,
-      ...record
-    }) => ({
-      ...record,
-      moduleId: module_id,
-      displayValues: display_values,
-      guardWarnings: guard_warnings,
-      createdAt: created_at,
-      updatedAt: updated_at,
-      deletedAt: deleted_at,
-      isDeleted: is_deleted,
-      performedBy: performed_by,
-    }),
-  );
 const recordGroupSchema = z
   .object({
     value: z.string().nullable(),
@@ -113,7 +54,7 @@ const recordGroupSchema = z
   .strict();
 const wireGroupedResponseSchema = z
   .object({
-    items: z.array(wireRecordSchema),
+    items: z.array(recordSchema),
     pagination: strictPaginationSchema.nullable(),
     groups: z.array(recordGroupSchema),
     group_pagination: strictPaginationSchema,
@@ -171,7 +112,7 @@ const groupedRequestSchema = z
   .object({
     moduleId: uuidSchema,
     definition: z.unknown(),
-    groupBy: fieldReferenceSchema,
+    groupBy: queryFieldReferenceSchema,
     limit: z.number().int().min(1).max(100).default(25),
     offset: z.number().int().min(0).default(0),
     groupLimit: z.number().int().min(1).max(100).default(100),
@@ -184,12 +125,12 @@ const aggregateBaseSchema = z.object({
   moduleId: uuidSchema,
   definition: z.unknown(),
   aggregation: z.enum(["count", "sum", "average", "min", "max", "distinct"]),
-  measure: fieldReferenceSchema.optional(),
+  measure: queryFieldReferenceSchema.optional(),
 });
 const groupedAggregateRequestSchema = aggregateBaseSchema
   .extend({
     mode: z.literal("groups"),
-    dimension: fieldReferenceSchema,
+    dimension: queryFieldReferenceSchema,
     limit: z.number().int().min(1).max(100).default(12),
     offset: z.number().int().min(0).default(0),
   })
@@ -197,7 +138,7 @@ const groupedAggregateRequestSchema = aggregateBaseSchema
 const dateSeriesAggregateRequestSchema = aggregateBaseSchema
   .extend({
     mode: z.literal("date_series"),
-    dateField: fieldReferenceSchema,
+    dateField: queryFieldReferenceSchema,
     fromDate: z.iso.date(),
     toDate: z.iso.date(),
     bucket: aggregateBucketSchema.default("day"),
@@ -206,8 +147,8 @@ const dateSeriesAggregateRequestSchema = aggregateBaseSchema
 const groupedAggregateSnapshotRequestSchema = aggregateBaseSchema
   .extend({
     mode: z.literal("groups"),
-    dimension: fieldReferenceSchema,
-    dateField: fieldReferenceSchema.optional(),
+    dimension: queryFieldReferenceSchema,
+    dateField: queryFieldReferenceSchema.optional(),
     fromDate: z.iso.date().optional(),
     toDate: z.iso.date().optional(),
   })
@@ -215,7 +156,7 @@ const groupedAggregateSnapshotRequestSchema = aggregateBaseSchema
 const dateSeriesAggregateSnapshotRequestSchema = aggregateBaseSchema
   .extend({
     mode: z.literal("date_series"),
-    dateField: fieldReferenceSchema,
+    dateField: queryFieldReferenceSchema,
     fromDate: z.iso.date(),
     toDate: z.iso.date(),
     bucket: aggregateBucketSchema.default("day"),
@@ -227,29 +168,7 @@ const aggregateRequestSchema = z
     dateSeriesAggregateRequestSchema,
   ])
   .superRefine((request, context) => {
-    const numericTypes = new Set<OpenViewQueryFieldType>([
-      "number",
-      "decimal",
-      "int",
-    ]);
-    if (request.aggregation === "count") {
-      if (request.measure !== undefined) {
-        context.addIssue({
-          code: "custom",
-          message: "Count does not accept a measure field",
-        });
-      }
-    } else if (
-      request.measure === undefined ||
-      (request.aggregation !== "distinct" &&
-        !numericTypes.has(request.measure.expectedType))
-    ) {
-      context.addIssue({
-        code: "custom",
-        message:
-          "A measure is required; sum, average, min and max require a numeric field",
-      });
-    }
+    validateMeasure(request.aggregation, request.measure, context);
 
     if (request.mode === "date_series") {
       if (
@@ -282,29 +201,7 @@ const aggregateSnapshotRequestSchema = z
     dateSeriesAggregateSnapshotRequestSchema,
   ])
   .superRefine((request, context) => {
-    const numericTypes = new Set<OpenViewQueryFieldType>([
-      "number",
-      "decimal",
-      "int",
-    ]);
-    if (request.aggregation === "count") {
-      if (request.measure !== undefined) {
-        context.addIssue({
-          code: "custom",
-          message: "Count does not accept a measure field",
-        });
-      }
-    } else if (
-      request.measure === undefined ||
-      (request.aggregation !== "distinct" &&
-        !numericTypes.has(request.measure.expectedType))
-    ) {
-      context.addIssue({
-        code: "custom",
-        message:
-          "A measure is required; sum, average, min and max require a numeric field",
-      });
-    }
+    validateMeasure(request.aggregation, request.measure, context);
 
     if (request.mode === "groups") {
       const hasDateWindow =
@@ -436,14 +333,8 @@ export type OpenViewAggregateSnapshotRequest = OpenViewAggregateRequestBase &
       }
   );
 
-function inclusiveDays(from: string, to: string): number {
-  const start = Date.parse(`${from}T00:00:00Z`);
-  const end = Date.parse(`${to}T00:00:00Z`);
-  return Math.floor((end - start) / 86_400_000) + 1;
-}
-
 function wireFieldReference(reference: OpenViewQueryFieldReference) {
-  const parsed = fieldReferenceSchema.parse(reference);
+  const parsed = queryFieldReferenceSchema.parse(reference);
   return {
     field_id: parsed.fieldId,
     expected_type: parsed.expectedType,

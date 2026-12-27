@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: views, reports, dashboards and calendars now read field types, filters and records with one shared format. (#290)
 - Internal: every screen now uses one list of the field types that can be the title of a record. (#289)
 - Internal: every account page now reads the sign-in token and asks for the second step in one way. (#287)
 - Internal: every sign-in check now uses one rule for a verified authenticator app. (#286)
