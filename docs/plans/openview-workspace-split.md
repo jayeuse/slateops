@@ -1,6 +1,6 @@
 # Split of the OpenView records screen
 
-> **Status: proposed (2026-12-27).** Three cards. Do not start them before the owner approves.
+> **Status: in progress (2026-12-27).** The owner approved all three cards, with a report after each card.
 
 `server-backed-views-workspace.tsx` holds 6,200 lines. One component, `ServerBackedViewsWorkspace`, holds about 5,700 of them. [frontend-consolidation](frontend-consolidation.md) left it alone because of its request-order guards, and [codebase-consolidation](codebase-consolidation.md) deferred the split.
 
@@ -8,7 +8,7 @@ Two earlier decisions touch this file:
 
 | Decision | What it says | This plan |
 |---|---|---|
-| OD15 in [openview-relayout](../specs/openview-relayout.md) | Take out only the header, toolbar and record sheet. The state stays where it is | OD15 set the limits of that redesign. The automations came later. V1 and V3 follow OD15. **V2 goes past it, because the automations state moves too.** D19 asks the owner |
+| OD15 in [openview-relayout](../specs/openview-relayout.md) | Take out only the header, toolbar and record sheet. The state stays where it is | OD15 set the limits of that redesign. The automations came later. V1 and V3 follow OD15. **V2 goes past it, because the automations state moves too.** The owner approved this (D19) |
 | Open items in [frontend-consolidation](frontend-consolidation.md) | Take out one dialog at a time | V3 follows it. V2 goes past it |
 
 ## Contract
@@ -58,24 +58,24 @@ After the three cards the file has about 5,000 lines. It is still large, because
 
 ## Cards
 
-One card is one PR, in this order. Paths start at `frontend/src/components/systems/openview/`.
+One card is one PR. The order is V1, V3, V2, so that the riskiest card starts from a settled file. Paths start at `frontend/src/components/systems/openview/`.
 
 | Card | Size | State |
 |---|---|---|
 | V1 One rule to put a saved view in the list | S | Not started |
-| V2 Automations in their own files | L | Not started |
 | V3 The two saved view dialogs in their own file | S | Not started |
+| V2 Automations in their own files | L | Not started |
 
 ### V1. One rule to put a saved view in the list
 
 After a save, reload, archive, restore, default change, copy or deep link, the screen puts the new version of a view in the list. The same check and update is written eight times: seven times in the same form, and one time in a longer form for the default change.
 
-- **Do:** `acceptSavedView(view, false)` in the component already does this, but only the normal save uses it. The other places call it too. It changes the list only when the list is still for the same module, and it updates the view from a deep link when it is the same view. No new helper is needed.
+- **Do:** Add `withSavedView(workspace, view)` beside `upsertSavedView` in `domain/server-view-draft.ts`. It changes the list only when the list is still for the same module. `acceptSavedView(view, false)` in the component uses it, and also updates the view from a deep link when it is the same view. A conflict, a reload, an archive, a restore and a copy call `acceptSavedView`. The deep link read uses `withSavedView` directly: `acceptSavedView` is new on each render, and an effect that depends on it would cancel its own read.
 - **Keep:** The default change first clears the old default in the list, so it keeps its own update. A reload after a conflict and a deep link always set the linked view. They keep that extra step.
 - **Known difference:** a copy does not update the linked view today. A copy has a new ID, so the shared rule does nothing there.
-- **Done when:** V1-1: the seven equal places use `acceptSavedView`. V1-2: a late save of module A does not change the list of module B. If no test covers this, add one first.
-- **Count:** `git grep -nF 'upsertSavedView(previous.views, ' -- src` in `frontend/`: 7 before, 1 after.
-- **Tests:** `openview-views-api` in `tests/http/`.
+- **Done when:** V1-1: the seven equal places use the shared rule, and it has an isolated test. V1-2: a late save of module A does not change the list of module B. The new test passes on the old code too.
+- **Count:** `git grep -nF 'upsertSavedView(previous.views, ' -- src` in `frontend/`: 7 before, 0 after. The rule itself is in `withSavedView`.
+- **Tests:** `saved-view-list` in `tests/isolated/openview/`, and `openview-views-api` in `tests/http/`.
 
 ### V2. Automations in their own files
 
@@ -92,7 +92,9 @@ After a save, reload, archive, restore, default change, copy or deep link, the s
 - **Done when:** V3-1: the new file sends no request and holds no saved view state. V3-2: a save, a conflict, a reload, an archive and a restore work in a browser.
 - **Tests:** `openview-views-api` in `tests/http/`.
 
-## Decision for the owner
+## Decision
+
+The owner chose the default on 2026-12-27.
 
 | ID | Question | Default | Other choice |
 |---|---|---|---|

@@ -622,7 +622,7 @@ The owner accepted the defaults of D3, D4, D9, D10, D11 and D13 on 2026-12-26. T
 ## Not doing, and not covered
 
 - **Not doing:** moving helpers out of 140 test files. It hides no defect, and the diff is too large. Move a helper only when other work changes that file.
-- **Deferred before this audit:** loading skeletons, the repeated "pending, try, catch" blocks, and the split of `server-backed-views-workspace.tsx` (now proposed in [openview-workspace-split](openview-workspace-split.md)).
+- **Deferred before this audit:** loading skeletons, the repeated "pending, try, catch" blocks, and the split of `server-backed-views-workspace.tsx` (now in [openview-workspace-split](openview-workspace-split.md)).
 
 The audit did not open these parts in full, so more copies can exist there:
 
