@@ -9,8 +9,10 @@ import {
   type Locator,
   type Page,
   isEventStream,
+  answeredCode,
   answeredHeaders,
   expectAnsweredReference,
+  heldResponse,
 } from "./helpers/test";
 import {
   installOpenViewEventSource,
@@ -858,6 +860,109 @@ test("a live update keeps every loaded post frozen and reads page 1 once", async
   await expect(articles).toHaveCount(60);
   await wall.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(articles).toHaveCount(50);
+});
+
+test("a failed first read shows its reference, and a failed refresh keeps the loaded posts", async ({
+  page,
+}) => {
+  await installOpenViewEventSource(page);
+  const list = await installLongPostList(page, 3);
+  let failing = true;
+  await page.route(`**/api/boards/${boardId}/posts?**`, (route) =>
+    failing
+      ? route.fulfill({
+          status: 500,
+          headers: answeredHeaders,
+          json: { detail: "Private failure" },
+        })
+      : route.fallback(),
+  );
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  const articles = wall.getByRole("article");
+  await expectAnsweredReference(wall);
+  await expect(page.getByText("Private failure")).toHaveCount(0);
+  failing = false;
+  await wall.getByRole("button", { name: /^(Retry|Try again)/ }).click();
+  await expect(articles).toHaveCount(3);
+  await expect(answeredCode(wall)).toHaveCount(0);
+
+  list.control.status = 503;
+  const refused = page.waitForResponse(
+    (response) =>
+      response.url().includes(`/api/boards/${boardId}/posts?`) &&
+      response.status() === 503,
+  );
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "board_posts",
+    board_id: boardId,
+  });
+  await (await refused).finished();
+  await settleReact(page);
+  await expect(articles).toHaveCount(3);
+  await expect(wall.getByText("Daily update 1", { exact: true })).toBeVisible();
+});
+
+test("a late answer for an earlier search never replaces the current results", async ({
+  page,
+}) => {
+  await installLongPostList(page, 3);
+  const late = heldResponse();
+  const settled = heldResponse();
+  await page.route(`**/api/boards/${boardId}/posts?**`, async (route) => {
+    const search = new URL(route.request().url()).searchParams.get("search");
+    if (!search) return route.fallback();
+    if (search === "safety") {
+      late.enter();
+      await late.released;
+    }
+    await route
+      .fulfill({
+        json: {
+          ...wirePage([{ ...browserPost, title: `Result for ${search}` }]),
+          board_revision: 4,
+        },
+      })
+      .catch(() => undefined);
+    if (search === "safety") settled.enter();
+  });
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  await expect(wall.getByRole("article")).toHaveCount(3);
+  const search = wall.getByRole("searchbox", {
+    name: "Search posts",
+    exact: true,
+  });
+  await search.fill("safety");
+  await late.entered;
+  // The posts of the earlier list are not results of this search.
+  await expect(wall.getByText("Daily update 1", { exact: true })).toHaveCount(
+    0,
+  );
+  await search.fill("policy");
+  await expect(wall.getByText(/^Result for/)).toHaveText("Result for policy");
+  late.release();
+  await settled.entered;
+  await expect(wall.getByText(/^Result for/)).toHaveText("Result for policy");
+});
+
+test("another verified account never sees the posts of the account before it", async ({
+  page,
+}) => {
+  const list = await installLongPostList(page, 3);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const wall = postList(page);
+  await expect(wall.getByText("Daily update 1", { exact: true })).toBeVisible();
+  const release = list.hold();
+  const before = list.reads.length;
+  list.api.setViewerId("00000000-0000-4000-8000-000000000008");
+  await page.evaluate(() => window.dispatchEvent(new FocusEvent("focus")));
+  await expect.poll(() => list.reads.length).toBeGreaterThan(before);
+  await expect(page.getByText("Daily update 1", { exact: true })).toHaveCount(
+    0,
+  );
+  release();
+  await expect(wall.getByText("Daily update 1", { exact: true })).toBeVisible();
 });
 
 test("a refused Load more clears every loaded post, and Retry reads the first page", async ({
