@@ -62,7 +62,7 @@ One card is one PR. The order is V1, V3, V2, so that the riskiest card starts fr
 
 | Card | Size | State |
 |---|---|---|
-| V1 One rule to put a saved view in the list | S | Not started |
+| V1 One rule to put a saved view in the list | S | PR open: #298 |
 | V3 The two saved view dialogs in their own file | S | Not started |
 | V2 Automations in their own files | L | Not started |
 
