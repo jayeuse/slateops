@@ -8,6 +8,7 @@ import {
   apiContractError,
 } from "@/lib/api";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
+import { queryString } from "@/lib/query-string";
 
 const auditActionSchema = z.enum(["create", "update", "delete"]);
 
@@ -95,29 +96,31 @@ export type ManageAuditFilters = Omit<
   "limit" | "offset" | "cursor"
 >;
 
-function auditFilterParams(request: ManageAuditFilters): URLSearchParams {
-  const params = new URLSearchParams();
-  if (request.action) params.set("action", request.action);
-  if (request.entityType) params.set("entity_type", request.entityType);
-  if (request.departmentId) params.set("department_id", request.departmentId);
-  if (request.performedBy) params.set("performed_by", request.performedBy);
-  if (request.createdAfter) params.set("created_after", request.createdAfter);
-  if (request.createdBefore)
-    params.set("created_before", request.createdBefore);
-  if (request.reference) params.set("reference", request.reference);
-  const search = request.search?.trim();
-  if (search) params.set("search", search);
-  params.set("sort_by", "created_at");
-  params.set("sort_order", request.sortOrder);
-  return params;
+/** An empty filter is left out of the address. */
+function auditFilterParams(request: ManageAuditFilters) {
+  return {
+    action: request.action || undefined,
+    entity_type: request.entityType || undefined,
+    department_id: request.departmentId || undefined,
+    performed_by: request.performedBy || undefined,
+    created_after: request.createdAfter || undefined,
+    created_before: request.createdBefore || undefined,
+    reference: request.reference || undefined,
+    search: request.search?.trim() || undefined,
+    sort_by: "created_at",
+    sort_order: request.sortOrder,
+  };
 }
 
 export function manageAuditListPath(request: ManageAuditListRequest): string {
-  const params = auditFilterParams(request);
-  params.set("limit", String(request.limit));
-  if (request.cursor) params.set("cursor", request.cursor);
-  else params.set("offset", String(request.offset));
-  return `/audit-logs?${params.toString()}`;
+  const query = queryString({
+    ...auditFilterParams(request),
+    limit: request.limit,
+    ...(request.cursor
+      ? { cursor: request.cursor }
+      : { offset: request.offset }),
+  });
+  return `/audit-logs?${query}`;
 }
 
 export function listManageAuditLogs(
@@ -135,11 +138,12 @@ export function getManageAuditOptions(
   search = "",
   departmentId?: string,
 ): Promise<ManageAuditOptions> {
-  const query = new URLSearchParams();
-  if (departmentId) query.set("department_id", departmentId);
-  if (search.trim()) query.set("search", search.trim());
+  const query = queryString({
+    department_id: departmentId || undefined,
+    search: search.trim() || undefined,
+  });
   return apiFetch(
-    `/audit-logs/options${query.size ? `?${query}` : ""}`,
+    `/audit-logs/options${query ? `?${query}` : ""}`,
     auditLogOptionsSchema,
     {
       cache: "no-store",
@@ -176,7 +180,7 @@ export async function downloadManageAuditCsv(
   signal?: AbortSignal,
 ): Promise<ManageAuditCsv> {
   const response = await apiRequest(
-    `/audit-logs/export?${auditFilterParams(request)}`,
+    `/audit-logs/export?${queryString(auditFilterParams(request))}`,
     { cache: "no-store", signal },
   );
   if (!response.ok) {

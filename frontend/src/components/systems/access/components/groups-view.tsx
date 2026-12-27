@@ -92,6 +92,7 @@ import {
 } from "../../shared/components/row-open-button";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { replaceAddress } from "@/lib/query-string";
 
 const sortOptions: readonly { value: GroupSort; label: string }[] = [
   { value: "name", label: "Name" },
@@ -136,12 +137,7 @@ function replaceGroupParam(groupId: string | null) {
   url.searchParams.delete("tab");
   if (groupId) url.searchParams.set("group", groupId);
   else url.searchParams.delete("group");
-  // Next syncs useSearchParams only for calls without its own history state.
-  window.history.replaceState(
-    null,
-    "",
-    `${url.pathname}${url.search}${url.hash}`,
-  );
+  replaceAddress(url);
 }
 
 /**
@@ -153,11 +149,7 @@ function replaceGapParam(filter: GroupGapFilter) {
   url.searchParams.set("view", "groups");
   if (filter === "all") url.searchParams.delete("filter");
   else url.searchParams.set("filter", filter);
-  window.history.replaceState(
-    null,
-    "",
-    `${url.pathname}${url.search}${url.hash}`,
-  );
+  replaceAddress(url);
 }
 
 function memberCount(count: number) {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApiError, apiFetch } from "@/lib/api";
 import { FULL_PAGE_SIZE } from "@/lib/infinite-list-state";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
+import { queryString } from "@/lib/query-string";
 
 const timeoutChoices = {
   "15 minutes": 15,
@@ -345,13 +346,11 @@ export function listAccessSessions(
   request: AccessSessionsRequest,
   signal?: AbortSignal,
 ) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(request))
-    params.set(key, String(value));
-  return apiFetch(`/auth/admin-sessions?${params}`, adminSessionsSchema, {
-    cache: "no-store",
-    signal,
-  });
+  return apiFetch(
+    `/auth/admin-sessions?${queryString(request)}`,
+    adminSessionsSchema,
+    { cache: "no-store", signal },
+  );
 }
 
 export function endAccessSession(

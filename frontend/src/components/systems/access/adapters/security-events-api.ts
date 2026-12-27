@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiFetch } from "@/lib/api";
 import { FULL_PAGE_SIZE } from "@/lib/infinite-list-state";
+import { queryString } from "@/lib/query-string";
 import { pageSchema } from "../state/api-contracts";
 
 const instant = z.iso.datetime({ offset: true });
@@ -70,11 +71,12 @@ export function listAccessSecurityEvents(
   request: AccessSecurityEventsRequest,
   signal?: AbortSignal,
 ) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(request)) {
-    if (value !== "" || key === "search") params.set(key, String(value));
-  }
-  return apiFetch(`/security-events?${params}`, eventPageSchema, {
+  const params = Object.fromEntries(
+    Object.entries(request).filter(
+      ([key, value]) => value !== "" || key === "search",
+    ),
+  );
+  return apiFetch(`/security-events?${queryString(params)}`, eventPageSchema, {
     signal,
     cache: "no-store",
     refreshOnUnauthorized: false,
