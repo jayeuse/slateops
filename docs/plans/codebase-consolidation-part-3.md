@@ -1,6 +1,6 @@
 # Codebase consolidation, Part 3: screen rules with several copies
 
-> **Status: in progress (2026-12-27).** Seven cards in four groups. The owner approved all seven, with a report after each group.
+> **Status: done (2026-12-27).** All seven cards are merged. The owner approved all four groups, with a report after each group.
 
 This plan replaces the Part 3 cards of [codebase-consolidation](codebase-consolidation.md). The rules, the steps for one PR and the card IDs of that plan still apply. Card R17a is done (#269). Card text before this check: `git show 69cd92022:docs/plans/codebase-consolidation.md`.
 
@@ -9,7 +9,7 @@ This plan replaces the Part 3 cards of [codebase-consolidation](codebase-consoli
 - **Outcome:** each screen rule in this part has one shared part, and every copy uses it. Code that no screen uses is gone.
 - **Keep:** each request, address, message, error reference, refusal and focus move. The only change that a user can see is in "What changes".
 - **Not doing:** server changes, new features, redesigns, one merged calendar screen, and a new way to load data in Boards (see D17).
-- **Assumption:** the counts below come from a read of the code at `69cd92022`. No test ran for this plan.
+- **Assumption:** the counts below come from a read of the code at `69cd92022`. They are the state before the first card.
 
 ### What changes
 
@@ -46,12 +46,12 @@ One card is one PR. Report to the owner after each group, then continue. The ris
 | Group | Card | Size | After | State |
 |---|---|---|---|---|
 | 1. OpenView | R15a One saved-filter format | M | | Merged: #290 |
-| | R15b One check for export files | S | D18 | PR open: #291 |
-| 2. Account and notifications | R16 One my-account format | S | | PR open: #292 |
-| | R21 One notification row | S | | PR open: #293 |
-| 3. Boards formats and unused code | R17b One link rule | S | | PR open: #294 |
-| | R22a Remove unused code | M | D6 | PR open: #295 |
-| 4. Boards calendars | R22b Shared calendar reads | S | D17, D18 | PR open: #296 |
+| | R15b One check for export files | S | D18 | Merged: #291 |
+| 2. Account and notifications | R16 One my-account format | S | | Merged: #292 |
+| | R21 One notification row | S | | Merged: #293 |
+| 3. Boards formats and unused code | R17b One link rule | S | | Merged: #294 |
+| | R22a Remove unused code | M | D6 | Merged: #295 |
+| 4. Boards calendars | R22b Shared calendar reads | S | D17, D18 | Merged: #296 |
 
 ## Decisions
 

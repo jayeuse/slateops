@@ -1,6 +1,6 @@
 # Codebase consolidation
 
-> **Status: in progress (2026-12-27). Part 1, Part 2, Part 6 and card R17a are done.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
+> **Status: in progress (2026-12-27). Part 1, Part 2, Part 3 and Part 6 are done.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
 
 ## Problem
 
@@ -108,7 +108,7 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 [codebase-consolidation-part-2](codebase-consolidation-part-2.md) holds cards R8a, R8b, R9a, R9b, R10a to R10d, R11, R12, R13a, R13b, R14 and R18, with their criteria, order and state.
 
-### Part 3: screens, high risk (approved)
+### Part 3: screens, high risk (done)
 
 [codebase-consolidation-part-3](codebase-consolidation-part-3.md) holds cards R15a, R15b, R16, R17b, R21, R22a and R22b, with their criteria, order and state. Card R17a is done: #269.
 
@@ -622,7 +622,7 @@ The owner accepted the defaults of D3, D4, D9, D10, D11 and D13 on 2026-12-26. T
 ## Not doing, and not covered
 
 - **Not doing:** moving helpers out of 140 test files. It hides no defect, and the diff is too large. Move a helper only when other work changes that file.
-- **Deferred before this audit:** loading skeletons, the repeated "pending, try, catch" blocks, and the split of `server-backed-views-workspace.tsx`.
+- **Deferred before this audit:** loading skeletons, the repeated "pending, try, catch" blocks, and the split of `server-backed-views-workspace.tsx` (now proposed in [openview-workspace-split](openview-workspace-split.md)).
 
 The audit did not open these parts in full, so more copies can exist there:
 
