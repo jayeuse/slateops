@@ -67,6 +67,7 @@ from tests.licensing.support import development_public_key, install, license_tex
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 from tests.record_versions import record_version
+from tests.sandbox_record_events.support import drain_claims
 
 pytestmark = pytest.mark.integration
 
@@ -226,20 +227,6 @@ def engine_world(
         forget_cached_state()
 
 
-def _drain_claims(db: Session, *, max_steps: int = 20) -> int:
-    ran = 0
-    for _ in range(max_steps):
-        claims = claim_due_events(db)
-        db.commit()
-        if not claims:
-            break
-        for claim in claims:
-            assert execute_claim(db, claim)
-            db.commit()
-            ran += 1
-    return ran
-
-
 def _create_and_enable_rule(
     client: TestClient,
     module_id: UUID,
@@ -314,7 +301,7 @@ def test_frozen_tax_and_linked_disbursement_with_audit_label(engine_world: _Engi
     )
     w.db.commit()
 
-    assert _drain_claims(w.db) >= 1
+    assert drain_claims(w.db, max_steps=20) >= 1
     rec = w.db.get(Record, rec.id)
     w.db.refresh(rec)
     assert rec.data[str(w.tax.id)] == "150"
@@ -349,7 +336,7 @@ def test_frozen_tax_and_linked_disbursement_with_audit_label(engine_world: _Engi
         if_match=record_version(w.db, rec.id),
     )
     w.db.commit()
-    assert _drain_claims(w.db) >= 1
+    assert drain_claims(w.db, max_steps=20) >= 1
 
     disb_records = list(
         w.db.scalars(
@@ -459,7 +446,7 @@ def test_guard_refusal_isolation_between_rules(engine_world: _EngineWorld) -> No
         w.db,
     )
     w.db.commit()
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=20)
 
     update_record(
         rec.id,
@@ -614,7 +601,7 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
         w.db,
     )
     w.db.commit()
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=20)
 
     update_record(
         rec.id,
@@ -683,7 +670,7 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
     w.db.commit()
 
     # The record's creation event runs first; the budget event follows in order.
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=20)
     stopped_budget = w.db.scalar(
         select(AutomationRun).where(
             AutomationRun.event_id == low_budget_ev.id,
@@ -752,7 +739,7 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
         RecordCreate(module_id=w.paylist.id, data={str(counter_a.id): 1}), w.writer, w.db
     )
     w.db.commit()
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=20)
     update_record(
         p_rec.id,
         RecordUpdate(data={**p_rec.data, str(counter_a.id): 2}),
@@ -761,7 +748,7 @@ def test_order_chained_writes_and_loop_depth_and_shared_budget(engine_world: _En
         if_match=record_version(w.db, p_rec.id),
     )
     w.db.commit()
-    _drain_claims(w.db, max_steps=15)
+    drain_claims(w.db, max_steps=15)
 
     loop_runs = list(
         w.db.scalars(
@@ -812,7 +799,7 @@ def test_rule_runs_after_manager_loses_manage_desk_skips_and_moved_module_refuse
     rec = create_record(RecordCreate(module_id=w.paylist.id, data={}), w.writer, w.db)
     w.db.commit()
     # The creation event, then the child event that the rule's own write queued.
-    assert _drain_claims(w.db) == 2
+    assert drain_claims(w.db, max_steps=20) == 2
     rec = w.db.get(Record, rec.id)
     w.db.refresh(rec)
     assert rec.data[str(w.notes.id)] == "auto"
@@ -833,7 +820,7 @@ def test_rule_runs_after_manager_loses_manage_desk_skips_and_moved_module_refuse
 
     rec_moved = create_record(RecordCreate(module_id=w.paylist.id, data={}), w.writer, w.db)
     w.db.commit()
-    assert _drain_claims(w.db) == 1
+    assert drain_claims(w.db, max_steps=20) == 1
     refused_run = w.db.scalar(
         select(AutomationRun).where(
             AutomationRun.record_id == rec_moved.id, AutomationRun.automation_id == rule_id
@@ -990,7 +977,7 @@ def test_worker_retry_leaves_one_run_and_terminalize_records_failed_runs(
     assert rec.data[str(w.notes.id)] == "ok"
 
     # 5th failure terminalizes matched rules with "Stopped after 5 failed attempts".
-    _drain_claims(w.db)  # earlier events of this record run first
+    drain_claims(w.db, max_steps=20)  # earlier events of this record run first
     term_ev = RecordEvent(
         org_id=w.paylist.org_id,
         record_id=rec.id,

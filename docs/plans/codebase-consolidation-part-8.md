@@ -25,7 +25,7 @@ One card is one PR.
 
 | Order | Card | Size | After | State |
 |---|---|---|---|---|
-| 1 | K1 Tests that can hide a lost job or a closed socket | S | | not started |
+| 1 | K1 Tests that can hide a lost job or a closed socket | S | | done, #313 |
 | 2 | K2 License and password fakes | S-M | | not started |
 | 3 | K4 Small screen-test helpers | S | | not started |
 | 4 | K3 List replies | S | | not started |

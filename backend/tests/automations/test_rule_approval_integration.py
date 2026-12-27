@@ -55,8 +55,6 @@ from app.systems.sandbox.automations.models import Automation, AutomationApprova
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_events.execution import claim_due_events
-from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import create_record
 from app.systems.sandbox.records.schemas import RecordCreate
@@ -64,6 +62,7 @@ from tests.conftest import guarded_create_engine
 from tests.licensing.support import development_public_key, install, license_text
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
+from tests.sandbox_record_events.support import drain_claims
 
 pytestmark = pytest.mark.integration
 
@@ -318,20 +317,6 @@ def _approve(
         f"/api/departments/{world.finance.id}/automation-approvals/{automation_id}/approve",
         json={"fingerprint": fingerprint},
     )
-
-
-def _drain(db: Session, *, max_steps: int = 20) -> int:
-    ran = 0
-    for _ in range(max_steps):
-        claims = claim_due_events(db)
-        db.commit()
-        if not claims:
-            break
-        for claim in claims:
-            assert execute_claim(db, claim)
-            db.commit()
-            ran += 1
-    return ran
 
 
 def test_cross_department_approval_lifecycle_and_permissions(
@@ -847,7 +832,7 @@ def test_run_without_current_approval_is_refused_and_writes_nothing(
     def run(refused: bool) -> None:
         source = create_record(RecordCreate(module_id=w.paylist.id, data={}), w.writer, w.db)
         w.db.commit()
-        assert _drain(w.db) >= 1
+        assert drain_claims(w.db, max_steps=20) >= 1
         run_row = w.db.scalar(
             select(AutomationRun)
             .where(

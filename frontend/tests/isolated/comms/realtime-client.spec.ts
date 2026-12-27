@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { ApiContractError } from "../../../src/lib/api";
 import { installFetch } from "../helpers/fake-fetch";
+import { fakeRealtimeSockets } from "../helpers/fake-realtime-socket";
 import { createCommsRealtime } from "../../../src/components/systems/comms/adapters/realtime-client";
 import type {
   CommsEvent,
@@ -14,13 +15,6 @@ const room = "82000000-0000-4000-8000-000000000003";
 const other = "82000000-0000-4000-8000-000000000004";
 const context = { user_id: user, org_id: org };
 const prefix = `org:${org}:`;
-type Frame = {
-  topic: string;
-  event: string;
-  payload: Record<string, unknown>;
-  ref: string;
-  join_ref?: string;
-};
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -36,92 +30,8 @@ function token(name = "fixture-realtime-token", conversation = room) {
     conversation_topics: [`${prefix}conversation:${conversation}`],
   };
 }
-function socketHarness() {
-  const sockets: FakeSocket[] = [];
-  class FakeSocket extends EventTarget {
-    static CONNECTING = 0;
-    static OPEN = 1;
-    static CLOSING = 2;
-    static CLOSED = 3;
-    CONNECTING = 0;
-    OPEN = 1;
-    CLOSING = 2;
-    CLOSED = 3;
-    readyState = 0;
-    url: string;
-    protocol = "";
-    bufferedAmount = 0;
-    binaryType = "arraybuffer";
-    frames: Frame[] = [];
-    onopen: ((event: Event) => void) | null = null;
-    onmessage: ((event: MessageEvent) => void) | null = null;
-    onclose: ((event: CloseEvent) => void) | null = null;
-    onerror: ((event: Event) => void) | null = null;
-    constructor(address: string | URL) {
-      super();
-      this.url = String(address);
-      sockets.push(this);
-      queueMicrotask(() => {
-        if (this.readyState !== 0) return;
-        this.readyState = 1;
-        const event = new Event("open");
-        this.onopen?.(event);
-        this.dispatchEvent(event);
-      });
-    }
-    send(value: string) {
-      const frame = JSON.parse(value) as Frame;
-      this.frames.push(frame);
-      if (["phx_join", "phx_leave", "heartbeat"].includes(frame.event))
-        queueMicrotask(() =>
-          this.emit({
-            ...frame,
-            event: "phx_reply",
-            payload: { status: "ok", response: {} },
-          }),
-        );
-    }
-    emit(frame: Frame) {
-      const event = new MessageEvent("message", {
-        data: JSON.stringify(frame),
-      });
-      this.onmessage?.(event);
-      this.dispatchEvent(event);
-    }
-    close() {
-      if (this.readyState === 3) return;
-      this.readyState = 3;
-      const event = Object.assign(new Event("close"), {
-        code: 1000,
-        reason: "",
-        wasClean: true,
-      }) as CloseEvent;
-      this.onclose?.(event);
-      this.dispatchEvent(event);
-    }
-  }
-  const before = ["WebSocket", "location"].map(
-    (name) =>
-      [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-  );
-  Object.defineProperty(globalThis, "WebSocket", {
-    configurable: true,
-    value: FakeSocket,
-  });
-  Object.defineProperty(globalThis, "location", {
-    configurable: true,
-    value: new URL("http://127.0.0.1:3104/comms"),
-  });
-  return {
-    sockets,
-    restore() {
-      for (const [name, descriptor] of before) {
-        if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-        else Reflect.deleteProperty(globalThis, name);
-      }
-    },
-  };
-}
+const socketHarness = () =>
+  fakeRealtimeSockets({ address: "http://127.0.0.1:3104/comms" });
 function observer() {
   const events: CommsEvent[] = [],
     states: ConnectionState[] = [],
@@ -283,6 +193,9 @@ test("Realtime refresh rotates after four minutes and retired callbacks cannot p
         .filter((frame) => frame.event === "phx_join")
         .map((frame) => frame.topic),
     ).toContain(`realtime:${prefix}conversation:${other}`);
+    // The fake drops frames on a closed socket. Open it, so the late frame
+    // reaches the retired callbacks and the client has to ignore it.
+    old.readyState = old.OPEN;
     old.emit({
       topic: `realtime:${prefix}conversation:${room}`,
       event: "broadcast",
