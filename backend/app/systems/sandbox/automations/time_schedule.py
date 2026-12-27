@@ -8,6 +8,8 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from app.common.wall_time import wall_instant
+
 
 def _as_zone(zone: ZoneInfo | str) -> ZoneInfo:
     return zone if isinstance(zone, ZoneInfo) else ZoneInfo(zone)
@@ -78,11 +80,6 @@ def _day_matches(
     return False
 
 
-def _wall_instant(day: date, local_time: time, tz: ZoneInfo) -> datetime:
-    # Match next_due_after: fold=0 picks earlier offset on repeat; DST gap shifts forward.
-    return datetime.combine(day, local_time).replace(tzinfo=tz, fold=0).astimezone(UTC)
-
-
 def occurrences(
     schedule: Mapping[str, Any],
     zone: ZoneInfo | str,
@@ -109,7 +106,7 @@ def occurrences(
         day = start_day + timedelta(days=offset)
         if not _day_matches(day, cadence, weekday, fixed_days, has_last):
             continue
-        instant = _wall_instant(day, local_time, tz)
+        instant = wall_instant(day, local_time, tz)
         if after_utc < instant <= before_utc:
             hits.append(instant)
     hits.sort()
@@ -153,7 +150,7 @@ def next_occurrences(
         day = start_day + timedelta(days=offset)
         if not _day_matches(day, cadence, weekday, fixed_days, has_last):
             continue
-        instant = _wall_instant(day, local_time, tz)
+        instant = wall_instant(day, local_time, tz)
         if instant > after_utc:
             hits.append(instant)
             if len(hits) >= count:

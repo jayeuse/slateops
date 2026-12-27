@@ -1,11 +1,10 @@
 """Publication live-state digest construction."""
 
-import json
-from hashlib import sha256
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.common.digests import canonical_json_sha256
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.modules.models import Module
@@ -122,7 +121,7 @@ def live_state_digest(
             )
         ],
         "records": [
-            (str(identifier), str(module_id), deleted, _digest(data))
+            (str(identifier), str(module_id), deleted, canonical_json_sha256(data))
             for identifier, module_id, deleted, data in db.execute(
                 select(Record.id, Record.module_id, Record.is_deleted, Record.data)
                 .order_by(Record.id)
@@ -154,8 +153,4 @@ def live_state_digest(
     if derived:
         # SD25: only the links and targets of departments this publish renames or changes state.
         payload["derived"] = derived
-    return _digest(payload)
-
-
-def _digest(value: object) -> str:
-    return sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return canonical_json_sha256(payload)

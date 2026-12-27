@@ -37,6 +37,13 @@ from app.systems.sandbox.publications.schemas import PublicationChange
 FOLLOW_KINDS = ("group", "dashboard", "category", "channel")
 _STAGED = "__sandbox_publish_"
 Target = Group | Dashboard | CommsCategory | CommsConversation
+# The link column of each kind of target.
+DERIVED_TARGETS: tuple[tuple[str, type[Target]], ...] = (
+    ("group_id", Group),
+    ("dashboard_id", Dashboard),
+    ("category_id", CommsCategory),
+    ("conversation_id", CommsConversation),
+)
 
 
 def department_links(
@@ -60,12 +67,8 @@ def department_links(
 
 
 def link_target(db: Session, link: SandboxDerivedObject) -> Target | None:
-    for identity, model in (
-        (link.group_id, Group),
-        (link.dashboard_id, Dashboard),
-        (link.category_id, CommsCategory),
-        (link.conversation_id, CommsConversation),
-    ):
+    for column, model in DERIVED_TARGETS:
+        identity = getattr(link, column)
         if identity is not None:
             return cast(Target | None, db.get(model, identity))
     return None

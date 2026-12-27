@@ -8,6 +8,7 @@ from typing import Any, Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.common.digests import canonical_json_sha256
 from app.systems.access.users.membership import bound_organization
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.sandbox.calculated.repair import publication_repair_changes
@@ -34,7 +35,6 @@ from app.systems.sandbox.publications.preflight import (
     structure_name_blockers,
 )
 from app.systems.sandbox.publications.rules import (
-    _digest,
     _field_key,
     _field_type,
     operational_config,
@@ -305,14 +305,14 @@ def _finish(
         "changes": [item.model_dump(by_alias=True) for item in ordered_changes],
         "blockers": [item.model_dump(by_alias=True) for item in ordered_blockers],
     }
-    impact = _digest(impact_payload)
+    impact = canonical_json_sha256(impact_payload)
     return PublicationPlan(
         changes=ordered_changes,
         blockers=ordered_blockers,
         warnings=(),
         counts=counts,
         impact_digest=impact,
-        live_state_digest=_digest(impact_payload["changes"]),
+        live_state_digest=canonical_json_sha256(impact_payload["changes"]),
         workspace_timezone="",
     )
 

@@ -23,6 +23,7 @@ from app.systems.sandbox.automations.models import (
     AutomationPost,
 )
 from app.systems.sandbox.automations.plan import ActionPlan, PlannedAction
+from app.systems.sandbox.automations.plan_types import http_error_message
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.assignment_notifications import notify_record_assignments
@@ -213,12 +214,7 @@ def _apply_board_card(
     try:
         stage = active_stage(db, board.id, spec.stage_id)
     except HTTPException as error:
-        msg = (
-            str(error.detail["message"])
-            if isinstance(error.detail, dict) and "message" in error.detail
-            else str(error.detail)
-        )
-        raise AutomationActionFailed(msg) from error
+        raise AutomationActionFailed(http_error_message(error)) from error
 
     card = BoardCard(
         id=uuid7(),

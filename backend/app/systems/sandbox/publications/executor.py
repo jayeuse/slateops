@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Collection
 from datetime import UTC, datetime
-from hashlib import sha256
 from typing import Any
 from uuid import UUID
 
@@ -13,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common.digests import canonical_json_sha256
 from app.systems.access.users.membership import bound_organization
 from app.systems.manage.licensing.limits import require_publish_growth, structure_counts
 from app.systems.platform.scheduling.notification_creation import notify_sandbox_publication
@@ -88,7 +88,7 @@ def request_fingerprint(
         "previewTokenDigest": preview_token_digest,
         "note": note,
     }
-    return sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return canonical_json_sha256(payload)
 
 
 def replay_or_conflict(
