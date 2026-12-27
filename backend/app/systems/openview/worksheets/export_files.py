@@ -8,8 +8,6 @@ writers stop at the record export caps (10,000 rows, 8 MiB) with ``export_limit_
 A link cell exports as the record's name; a cell the exporter cannot read as "No access".
 """
 
-import csv
-import io
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -26,6 +24,7 @@ from fastapi import HTTPException
 from xlsxwriter import Workbook
 from xlsxwriter.exceptions import FileCreateError
 
+from app.common.bounded_csv import BoundedCsvWriter
 from app.common.spreadsheet_text import FORMULA_LIKE, safe_text
 from app.systems.openview.worksheets.schemas import (
     Cell,
@@ -163,27 +162,17 @@ def xlsx_cell(cell: Cell, column: ExportColumn, rules: CellFormat) -> XlsxValue:
 def encode_csv(
     columns: list[ExportColumn], rows: Iterable[list[Cell]], rules: CellFormat,
 ) -> tuple[bytes, int]:
-    result = bytearray()
-    buffer = io.StringIO(newline="")
-    writer = csv.writer(buffer)
-
-    def append(cells: list[str]) -> None:
-        buffer.seek(0)
-        buffer.truncate()
-        writer.writerow(cells)
-        encoded = buffer.getvalue().encode("utf-8")
-        if len(result) + len(encoded) > record_export.MAX_BYTES:
-            raise record_export.limit_exceeded()
-        result.extend(encoded)
-
-    append([safe_text(column.name) for column in columns])
+    result = BoundedCsvWriter(record_export.MAX_BYTES, record_export.limit_exceeded)
+    result.append([safe_text(column.name) for column in columns])
     count = 0
     for cells in rows:
         count += 1
         if count > record_export.MAX_ROWS:
             raise record_export.limit_exceeded()
-        append([csv_cell(cell, column, rules) for cell, column in zip(cells, columns, strict=True)])
-    return bytes(result), count
+        result.append(
+            [csv_cell(cell, column, rules) for cell, column in zip(cells, columns, strict=True)]
+        )
+    return result.content(), count
 
 
 def encode_xlsx(

@@ -7,8 +7,6 @@ with the exporter's shares held, then commits ``worksheets.export.authorized``; 
 are the bytes released.
 """
 
-import re
-import unicodedata
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal
@@ -21,6 +19,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.common.normalization import slug_component
 from app.core.database.organization_scope import snapshot_session
 from app.systems.access.policy.checks import module_level
 from app.systems.access.users.display_names import user_display_name
@@ -82,11 +81,6 @@ def sheet_not_found() -> HTTPException:
         status.HTTP_404_NOT_FOUND,
         detail={"code": "worksheet_not_found", "message": "Sheet not found"},
     )
-
-
-def _slug(title: str) -> str:
-    ascii_name = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")[:80] or "sheet"
 
 
 def _export_column(db: Session, column: Column, depth: int = 0) -> ExportColumn:
@@ -159,7 +153,7 @@ def _data_file(db: Session, reader: User, sheet: SheetModel, format: ExportForma
     else:
         content, count = encode_csv(columns, rows, rules)
     local_date = datetime.now(UTC).astimezone(ZoneInfo(profile.timezone)).date()
-    filename = f"{_slug(sheet.title)}-{local_date.isoformat()}.{format}"
+    filename = f"{slug_component(sheet.title, 'sheet')}-{local_date.isoformat()}.{format}"
     return ExportFile(content, filename, count, len(columns))
 
 
@@ -182,7 +176,7 @@ def build_export(db: Session, *, reader_id: UUID, worksheet_id: UUID,
         content = template_bytes(template)
         if len(content) > record_export.MAX_BYTES:
             raise record_export.limit_exceeded()
-        return ExportFile(content, f"{_slug(sheet.title)}-template.json", 0,
+        return ExportFile(content, f"{slug_component(sheet.title, 'sheet')}-template.json", 0,
                           len(template.columns), readable)
     profile = db.get(WorkspaceProfile, sheet.org_id)
     if profile is None:
