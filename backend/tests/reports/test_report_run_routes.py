@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
+from httpx import Response
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
@@ -16,6 +17,7 @@ from app.core.database.session import AuditSession
 from app.systems.access.policy.models import GroupMember
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.audit.models import AuditLog
+from app.systems.openview.reports import run_service
 from app.systems.openview.reports.models import Report, ReportRun, ReportRunRow
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
@@ -60,6 +62,8 @@ def test_manual_report_run_freezes_grouped_csv_and_replays_key(
         ["Group total: 1", "", ""],
         ["Grand total: 3", "", ""],
     ]
+    assert first_csv.content.startswith(b"Category,Note,Amount\r\nGroup: Alpha,,\r\nAlpha,")
+    assert first_csv.content.endswith(b"\r\nGrand total: 3,,\r\n")
 
     with AuditSession(fixture.owner_engine) as writer:
         writer.info[AUDIT_CONTEXT_KEY] = AuditContext(
@@ -94,6 +98,28 @@ def test_manual_report_run_freezes_grouped_csv_and_replays_key(
         )
         == 3
     )
+
+
+def test_a_run_may_fill_the_byte_limit_and_not_pass_it(
+    report_run_fixture: _RunFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixture = report_run_fixture
+    path = f"/api/reports/{fixture.report_id}/runs"
+
+    def run() -> Response:
+        return fixture.client.post(path, headers=fixture.headers(key=uuid7()))
+
+    first = run()
+    assert first.status_code == 201, first.text
+    content = fixture.client.get(
+        f"{path}/{first.json()['id']}/csv", headers=fixture.headers()
+    ).content
+    monkeypatch.setattr(run_service, "MAX_BYTES", len(content))
+    assert run().status_code == 201
+    monkeypatch.setattr(run_service, "MAX_BYTES", len(content) - 1)
+    refused = run()
+    assert refused.status_code == 422
+    assert refused.json()["detail"]["code"] == "export_limit_exceeded"
 
 
 def test_run_audit_holds_the_hash_of_the_downloaded_csv_and_no_output_rows_dbi13(

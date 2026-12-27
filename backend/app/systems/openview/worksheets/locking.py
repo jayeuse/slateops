@@ -125,7 +125,7 @@ def locked_read[T](db: Session, read: Callable[[], T]) -> T:
 
 
 def lock_sheet_for_read(db: Session, worksheet_id: UUID) -> None:
-    """Hold the sheet row for share, so a writer that holds it for update finishes first."""
+    """Hold the sheet row for share: a writer finishes first, or waits until this commits (L6)."""
 
     _locked(db, lambda: db.scalar(
         select(Worksheet.id).where(Worksheet.id == worksheet_id)
@@ -174,12 +174,3 @@ def lock_actor_shares(db: Session, org_id: UUID, worksheet_id: UUID, actor_id: U
         .order_by(WorksheetShare.id)
         .with_for_update(read=True, of=WorksheetShare)
     ).all())
-
-
-def lock_source(db: Session, worksheet_id: UUID) -> None:
-    """A sheet being copied, FOR SHARE: its writers wait until the copy commits (L6)."""
-
-    _locked(db, lambda: db.scalar(
-        select(Worksheet.id).where(Worksheet.id == worksheet_id)
-        .with_for_update(read=True, of=Worksheet)
-    ))

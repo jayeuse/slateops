@@ -49,7 +49,9 @@ class Budget:
         return True
 
 
-def _needs(column: Column) -> list[str]:
+def columns_read(column: Column) -> list[str]:
+    """The keys that this column reads directly; a formula that does not parse reads none."""
+
     if isinstance(column, SheetLookupColumn):
         return [column.lookup.linkKey]
     if isinstance(column, SheetFromSheetColumn):
@@ -73,7 +75,7 @@ def closure(columns: Mapping[str, Column], key: str) -> set[str]:
         if current in found or column is None:
             continue
         found.add(current)
-        pending.extend(_needs(column))
+        pending.extend(columns_read(column))
     return found
 
 

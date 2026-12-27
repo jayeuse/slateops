@@ -1,5 +1,6 @@
+import re
 from typing import Any
-from unicodedata import category
+from unicodedata import category, normalize
 from uuid import UUID
 
 
@@ -41,3 +42,10 @@ def parse_uuid(raw: Any) -> UUID | None:
         return UUID(raw)
     except ValueError:
         return None
+
+
+def slug_component(value: str, fallback: str) -> str:
+    """One part of a file name: small letters, digits and dashes, 80 at most."""
+
+    ascii_name = normalize("NFKD", value).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")[:80] or fallback

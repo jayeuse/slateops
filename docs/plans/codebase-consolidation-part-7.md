@@ -33,7 +33,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 7 | F7 Boards check boxes | S-M | D10 | done, #325 (two places wait) |
 | 8 | M1, M4, M13 and M14 Shared server helpers | S | | done, #326 |
 | 9 | M3, M6 and M7 Automations and calculated fields | M | Part 8, K1 | done, #327 |
-| 10 | M8 and M9 Exports and sheets | S | | not started |
+| 10 | M8 and M9 Exports and sheets | S | | done, #328 |
 | 11 | M10 and M11 Error replies | S | | not started |
 | 12 | M5 Board downloads | S | | not started |
 | 13 | M12 Sign-in and email helpers | S | | not started |

@@ -40,6 +40,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 - Most check boxes and choices in Boards have the same look and focus ring as the rest of the app. (#325)
 - A file in a message shows its size in the same words as everywhere else, such as 42 bytes or 1 KB. (#324)
+- Internal: exports of records, sheets and reports stop at their size limit through one shared writer. (#328)
 - Internal: automations, checks and calculated fields share their small steps and limits. (#327)
 - Internal: small server rules (locks, search text, digests, clock changes) each have one home. (#326)
 - Internal: the addresses of requests and pages are built in one shared way. (#323)

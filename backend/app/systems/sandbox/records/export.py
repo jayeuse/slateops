@@ -1,10 +1,6 @@
 """Bounded export snapshots, completed and authorized before response bytes are released."""
 
-import csv
-import io
 import math
-import re
-import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -20,6 +16,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.common.bounded_csv import BoundedCsvWriter
+from app.common.normalization import slug_component
 from app.common.spreadsheet_text import safe_text
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import snapshot_session
@@ -103,6 +101,17 @@ def limit_exceeded() -> HTTPException:
     )
 
 
+def _option_label(field: Field, value: Any) -> str:
+    return next(
+        (
+            option["label"]
+            for option in field.config.get("options", [])
+            if option.get("id") == value
+        ),
+        UNAVAILABLE_OPTION,
+    )
+
+
 def format_cell(
     value: Any,
     field: Field,
@@ -133,15 +142,7 @@ def format_cell(
     if kind == FieldType.SELECT:
         if resolver is not None:
             return safe_text(resolver.label(field, value))
-        label = next(
-            (
-                option["label"]
-                for option in field.config.get("options", [])
-                if option.get("id") == value
-            ),
-            UNAVAILABLE_OPTION,
-        )
-        return safe_text(label)
+        return safe_text(_option_label(field, value))
     if kind == FieldType.USER:
         return safe_text(resolver.label(field, value) if resolver is not None else UNAVAILABLE_USER)
     return safe_text(str(value))
@@ -181,14 +182,7 @@ def xlsx_cell(
             return resolver.label(field, value)
         if kind == FieldType.USER:
             return UNAVAILABLE_USER
-        return next(
-            (
-                option["label"]
-                for option in field.config.get("options", [])
-                if option.get("id") == value
-            ),
-            UNAVAILABLE_OPTION,
-        )
+        return _option_label(field, value)
     return str(value)
 
 
@@ -201,20 +195,8 @@ def encode_csv(
     *,
     include_record_id: bool = True,
 ) -> tuple[bytes, int]:
-    result = bytearray()
-    row_buffer = io.StringIO(newline="")
-    writer = csv.writer(row_buffer)
-
-    def append_row(cells: list[str]) -> None:
-        row_buffer.seek(0)
-        row_buffer.truncate()
-        writer.writerow(cells)
-        encoded = row_buffer.getvalue().encode("utf-8")
-        if len(result) + len(encoded) > MAX_BYTES:
-            raise limit_exceeded()
-        result.extend(encoded)
-
-    append_row(
+    result = BoundedCsvWriter(MAX_BYTES, limit_exceeded)
+    result.append(
         [
             *(["Record ID"] if include_record_id else []),
             *[safe_text(field.name) for field in fields],
@@ -225,7 +207,7 @@ def encode_csv(
         count += 1
         if count > MAX_ROWS:
             raise limit_exceeded()
-        append_row(
+        result.append(
             [
                 *([str(row.id)] if include_record_id else []),
                 *[
@@ -234,17 +216,13 @@ def encode_csv(
                 ],
             ]
         )
-    return bytes(result), count
+    return result.content(), count
 
 
 def export_filename(context: ExportContext, format: str) -> str:
-    def component(value: str, fallback: str) -> str:
-        ascii_name = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
-        return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")[:80] or fallback
-
     local_date = context.generated_at.astimezone(ZoneInfo(context.timezone)).date()
-    module = component(context.module_name, "module")
-    view = component(context.view_name or "records", "records")
+    module = slug_component(context.module_name, "module")
+    view = slug_component(context.view_name or "records", "records")
     return f"{module}-{view}-{local_date.isoformat()}.{format}"
 
 

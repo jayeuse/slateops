@@ -1,8 +1,6 @@
 """Complete, bounded Report output captured from one PostgreSQL read snapshot."""
 
-import csv
 import hashlib
-import io
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -11,6 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import Engine, literal, select
 from sqlalchemy.orm import Session
 
+from app.common.bounded_csv import BoundedCsvWriter
 from app.common.spreadsheet_text import safe_text
 from app.core.database.organization_scope import snapshot_session
 from app.systems.access.policy.checks import forbidden
@@ -217,23 +216,12 @@ def capture_report_snapshot(
         results = db.execute(statement.limit(MAX_ROWS + 1).execution_options(yield_per=100))
 
         headings = [safe_text(field.name) for field in fields]
-        output = bytearray()
-        row_buffer = io.StringIO(newline="")
-        writer = csv.writer(row_buffer)
-
-        def append_row(cells: list[str]) -> None:
-            row_buffer.seek(0)
-            row_buffer.truncate()
-            writer.writerow(cells)
-            encoded = row_buffer.getvalue().encode("utf-8")
-            if len(output) + len(encoded) > MAX_BYTES:
-                raise limit_exceeded()
-            output.extend(encoded)
+        output = BoundedCsvWriter(MAX_BYTES, limit_exceeded)
 
         def summary_row(label: str) -> list[str]:
             return [label, *([""] * (len(fields) - 1))]
 
-        append_row(headings)
+        output.append(headings)
         frozen_rows: list[tuple[UUID, list[str]]] = []
         previous_group: Any = None
         has_group = False
@@ -245,7 +233,7 @@ def capture_report_snapshot(
                 raise limit_exceeded()
             if group_field is not None and (not has_group or group_value != previous_group):
                 if has_group and recipe.include_row_count:
-                    append_row(summary_row(f"Group total: {group_count}"))
+                    output.append(summary_row(f"Group total: {group_count}"))
                 group_label = (
                     "Unspecified"
                     if group_value is None
@@ -257,7 +245,7 @@ def capture_report_snapshot(
                         resolver,
                     )
                 )
-                append_row(summary_row(f"Group: {group_label}"))
+                output.append(summary_row(f"Group: {group_label}"))
                 previous_group = group_value
                 has_group = True
                 group_count = 0
@@ -275,14 +263,14 @@ def capture_report_snapshot(
             except (TypeError, ValueError) as error:
                 raise _invalid_report() from error
             frozen_rows.append((record.id, cells))
-            append_row(cells)
+            output.append(cells)
             group_count += 1
         if has_group and recipe.include_row_count:
-            append_row(summary_row(f"Group total: {group_count}"))
+            output.append(summary_row(f"Group total: {group_count}"))
         if recipe.include_row_count:
-            append_row(summary_row(f"Grand total: {len(frozen_rows)}"))
+            output.append(summary_row(f"Grand total: {len(frozen_rows)}"))
 
-        csv_bytes = bytes(output)
+        csv_bytes = output.content()
         return ReportSnapshot(
             report_id=report.id,
             module_id=report.module_id,

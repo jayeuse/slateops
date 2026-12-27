@@ -131,6 +131,20 @@ def test_a_sheet_over_the_export_row_cap_is_refused(
     assert refused.value.detail["code"] == "export_limit_exceeded"
 
 
+def test_a_sheet_export_may_fill_its_byte_limit_and_not_pass_it(
+    integration_db: Session, world: tuple[SheetWorld, Students],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    found, _students = world
+    content = _export(integration_db, found.owner, found.sheet.id, "csv").content
+    monkeypatch.setattr(sheet_export.record_export, "MAX_BYTES", len(content))
+    assert _export(integration_db, found.owner, found.sheet.id, "csv").content == content
+    monkeypatch.setattr(sheet_export.record_export, "MAX_BYTES", len(content) - 1)
+    with pytest.raises(HTTPException) as refused:
+        _export(integration_db, found.owner, found.sheet.id, "csv")
+    assert refused.value.detail["code"] == "export_limit_exceeded"
+
+
 def test_a_person_the_exporter_cannot_see_exports_as_unavailable_user(
     integration_db: Session, world: tuple[SheetWorld, Students],
 ) -> None:
