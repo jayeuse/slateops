@@ -6,8 +6,7 @@ import {
   apiRequest,
   keepRequestId,
 } from "@/lib/api";
-import { isAdmissionRefusalCode } from "@/lib/api-errors";
-import { requestSessionRecheck } from "@/lib/auth-api";
+import { readVerifiedExport } from "@/lib/export-download";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 import { openViewReadFetch } from "./openview-access";
 
@@ -884,31 +883,6 @@ export function searchWorksheetPeople(
 
 export type WorksheetExportFormat = "csv" | "xlsx" | "template";
 
-const EXPORT_FILES: Record<
-  WorksheetExportFormat,
-  { type: RegExp; extension: string }
-> = {
-  csv: { type: /^text\/csv(?:;\s*charset=utf-8)?$/, extension: ".csv" },
-  xlsx: {
-    type: /^application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet$/,
-    extension: ".xlsx",
-  },
-  template: {
-    type: /^application\/json(?:;\s*charset=utf-8)?$/,
-    extension: ".json",
-  },
-};
-
-// The record export's file cap (D9.1).
-const EXPORT_MAX_BYTES = 8 * 1024 * 1024;
-
-const exportErrorSchema = z.object({
-  detail: z.union([
-    z.string(),
-    z.object({ code: z.string(), message: z.string().optional() }),
-  ]),
-});
-
 /**
  * The sheet as a file (route 20): CSV or Excel with every row, or the
  * template (columns only). The server writes one security event per file
@@ -926,54 +900,11 @@ export async function exportWorksheet(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ format }),
   });
-  if (!response.ok) {
-    const parsed = exportErrorSchema.safeParse(
-      await response.json().catch(() => null),
-    );
-    const code =
-      parsed.success && typeof parsed.data.detail !== "string"
-        ? parsed.data.detail.code
-        : undefined;
-    // A session that now needs a second step or another network is checked
-    // again, as the record export does.
-    if (isAdmissionRefusalCode(code))
-      queueMicrotask(() => {
-        if (!signal?.aborted) requestSessionRecheck();
-      });
-    throw keepRequestId(
-      new ApiError(
-        response.status,
-        "Export could not be downloaded.",
-        undefined,
-        code,
-      ),
-      response,
-    );
-  }
-  const expected = EXPORT_FILES[format];
-  const type = response.headers.get("Content-Type")?.trim().toLowerCase();
-  const filename = response.headers
-    .get("Content-Disposition")
-    ?.match(/^attachment; filename="([A-Za-z0-9][A-Za-z0-9_.-]{0,179})"$/)?.[1];
-  if (
-    response.status !== 200 ||
-    !type ||
-    !expected.type.test(type) ||
-    !filename ||
-    filename.includes("..") ||
-    !filename.endsWith(expected.extension) ||
-    !response.headers
-      .get("Cache-Control")
-      ?.toLowerCase()
-      .split(",")
-      .some((part) => part.trim() === "no-store") ||
-    response.headers.get("X-Content-Type-Options")?.trim().toLowerCase() !==
-      "nosniff"
-  )
-    throw apiContractError(response);
-  const blob = await response.blob();
-  if (blob.size > EXPORT_MAX_BYTES) throw apiContractError(response);
-  return { blob, filename };
+  return readVerifiedExport(
+    response,
+    format === "template" ? "json" : format,
+    signal,
+  );
 }
 
 // ------------------------------------------------------------ import (F7)

@@ -49,7 +49,7 @@ One card is one PR. Report to the owner after each group, then continue. The ris
 | Group | Card | Size | After | State |
 |---|---|---|---|---|
 | 1. OpenView | R15a One saved-filter format | M | | PR open: #290 |
-| | R15b One check for export files | S | D18 | Not started |
+| | R15b One check for export files | S | D18 | PR open: #291 |
 | 2. Account and notifications | R16 One my-account format | S | | Not started |
 | | R21 One notification row | S | | Not started |
 | 3. Boards formats and unused code | R17b One link rule | S | | Not started |
@@ -108,7 +108,7 @@ The list of 13 field types is written five times. The format of a saved filter, 
 
 Records and sheets check a downloaded file in the same way: status, type, name, no-store, nosniff and 8 MB.
 
-- **Do:** Add `fetchVerifiedExport(path, init, expected)` in `lib/export-download.ts`. `expected` holds the type and the file ending. `exportOpenViewRecords` and `exportWorksheet` call it.
+- **Do:** Add `readVerifiedExport(response, format, signal)` in `lib/export-download.ts`. The format (`csv`, `xlsx` or `json`) sets the type and the file ending. `exportOpenViewRecords` and `exportWorksheet` send their own request, so that the route list test still finds it, and give the reply to the shared part.
 - **Keep:** The record export stays inside `trackOpenViewRead`. The sheet template stays a `.json` file. A refusal keeps its status, code and reference, never the words of the server. A refusal that asks for a second sign-in step checks the session again, but not after a cancel.
 - **Done when:** R15b-1: a table test of the shared part refuses a wrong status, type, name, ending, a name with `..`, a missing no-store, a missing nosniff, and a file of more than 8 MB. R15b-2: a CSV, an Excel file and a sheet template download in a browser with the right name.
 - **Count:** `git grep -nF 'A-Za-z0-9_.-]{0,179}' -- src`: 2 before, 1 after.
