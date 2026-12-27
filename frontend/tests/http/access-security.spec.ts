@@ -15,7 +15,7 @@ import {
   mfaUserA,
   mfaUserB,
 } from "./helpers/mfa";
-import type { Locator, Page } from "./helpers/test";
+import type { Page } from "./helpers/test";
 import { accessDraftStorageKey } from "../../src/components/systems/access/state/draft-journal-storage";
 import { openedPanel, openAdvanced } from "./helpers/settled";
 import { rowContentOverHeads } from "./helpers/table-heads";
