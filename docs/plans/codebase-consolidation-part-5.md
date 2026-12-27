@@ -17,7 +17,6 @@ This plan replaces the Part 5 cards of [codebase-consolidation](codebase-consoli
 | Comms Tools shows times in the workspace time zone and format (V1B1) | Comms | R27 |
 | Sandbox History shows times in the workspace time zone and format (V1B2) | Sandbox | R27 |
 | The Number widget writes numbers in the workspace format (V1B9) | Dashboards | R27 |
-| The phone layout no longer flashes on a desktop (V6B3) | Comms, and its settings | R26 |
 | An open pinned filter no longer shows twice on a narrow screen (V3B6) | Jobs, Live usage | R30a |
 | A clear message shows when the browser blocks copying (V3B5, V6B2) | Boards, Comms, Backups | R30b |
 
@@ -30,7 +29,7 @@ One card is one PR. The bug fixes are first.
 | 1 | R27 Dates and numbers in the workspace format | S-M | | done, #302 |
 | 2 | R30b One safe copy helper | S | | done, #303 |
 | 3 | R30a Pinned filters | M | | done, #304 |
-| 4 | R26 One screen-size hook | S-M | | not started |
+| 4 | R26 One screen-size hook | S-M | | done, #305 |
 | 5 | R24 End-of-list block takes the list | M | | not started |
 | 6 | R29 One search for the scrolling parent | S | R24 | not started |
 | 7 | R25a One loop that reads all pages | S-M | | not started |
@@ -41,7 +40,7 @@ One card is one PR. The bug fixes are first.
 
 ## Decisions
 
-D19 of the main plan (join two equal copies: yes) applies here. A "go" also accepts the six fixes above. The owner can reverse one result of this check: R28 keeps two of its three parts out.
+D19 of the main plan (join two equal copies: yes) applies here. A "go" also accepts the five fixes above. The owner can reverse one result of this check: R28 keeps two of its three parts out.
 
 ## What this check corrected
 
@@ -49,7 +48,7 @@ D19 of the main plan (join two equal copies: yes) applies here. A "go" also acce
 |---|---|---|
 | R24 | `record-links-panel.tsx` passes its own values | It now uses the normal list. The callers with their own values are `sign-in-history`, `overview-blocks`, `backup-history-list`, `live-usage`, `system-health-timeline`, `department-automations` and `rule-runs-panel` |
 | R25b | Fixes bug V3B7 (logo list) | Already fixed. The shared check exists in `lib/list-pagination.ts`, and 12 adapters use it. The other adapters join |
-| R26 | 26 files or more | 34 places in 32 files. 30 of them are the same hook |
+| R26 | 26 files or more, and a phone layout that flashes on a desktop (V6B3) | 34 places in 32 files. 30 of them are the same hook. The flash does not reach the screen on the old code, so there is no visible fix |
 | R28 | One failure recorder with "commit" as an argument, and one password check | Both would need a switch for one caller, and the three password callers have different errors. Dropped. Only the sign-out helper stays |
 | R30a | Share the reference chip | The rule already lives in `lib/reference-search.ts`. The two date summaries differ by one word ("Through" and "To"), so they stay. Only the pinned-filter rule and its bug remain |
 | R30b | 8 toast copies and the unguarded calls | 9 unguarded calls: 7 in Boards, 1 in Comms, 1 in Backups. The others already handle a failure |
@@ -83,8 +82,8 @@ Run each count command in `frontend/`, and the ones of R28 and R31 in `backend/`
 
 - **Do:** Add `useMediaQuery(query, serverMatch)` in `lib/use-media-query.ts`. The 30 copies use it, and so do the Comms panel and the Comms settings dialog.
 - **Keep:** The first value of each caller. It differs on purpose: "desktop" starts as yes, "phone" and "reduced motion" start as no. `theme-provider.tsx`, and code that reads the size once, stay.
-- **Done when:** R26-1: at 1440px the first paint of Comms and of its settings is the desktop layout. The test fails first. R26-2: the PR lists each caller with its first value before and after, and all are equal. R26-3: no hydration warning on any changed route.
-- **Count:** `git grep -nF 'addEventListener("change"' -- src`: 34 before. After: the hook, plus the places that the PR names as different.
+- **Done when:** R26-1: at 1440px Comms and its settings open in the desktop layout. The browser tests pass with no change. R26-2: the PR lists each caller with its first value before and after, and all are equal. R26-3: no hydration warning on any changed route.
+- **Count:** `git grep -nF 'addEventListener("change"' -- src`: 34 before. After: 5. The hook, `theme-provider.tsx` (2), `use-infinite-rows.ts` (it also follows printing) and `live-usage.tsx` (it picks a scroll container).
 
 ### R24. End-of-list block takes the list
 

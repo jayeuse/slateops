@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: every screen reads the screen size through one shared hook. (#305)
 - Internal: plans for the last four parts of the code cleanup are ready for a decision. (#301)
 - Internal: a module's automations now have their own files, apart from the Records screen. (#300)
 - Internal: the save and archived views dialogs of the Records screen now have their own file. (#299)

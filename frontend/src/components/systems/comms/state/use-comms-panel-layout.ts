@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PanelImperativeHandle } from "react-resizable-panels";
 import type { CommsPreferences } from "../domain/configuration";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 type UseCommsPanelLayoutOptions = {
   preferences: CommsPreferences;
@@ -19,8 +20,8 @@ export function useCommsPanelLayout({
   const channelsPanel = useRef<PanelImperativeHandle>(null);
   const rightPanel = useRef<PanelImperativeHandle>(null);
   const [containerWidth, setContainerWidth] = useState(0);
-  const [desktop, setDesktop] = useState(false);
-  const [wide, setWide] = useState(false);
+  const desktop = useMediaQuery("(min-width: 768px)", false);
+  const wide = useMediaQuery("(min-width: 1280px)", false);
 
   useEffect(() => {
     const element = container.current;
@@ -30,22 +31,6 @@ export function useCommsPanelLayout({
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const query = window.matchMedia("(min-width: 768px)");
-    const update = () => setDesktop(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-
-  useEffect(() => {
-    const query = window.matchMedia("(min-width: 1280px)");
-    const update = () => setWide(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
   }, []);
 
   const availableWidth = containerWidth || 1200;

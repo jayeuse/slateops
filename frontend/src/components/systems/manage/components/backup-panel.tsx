@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -46,6 +39,7 @@ import { apiErrorReference } from "@/lib/api-errors";
 import { ApiError } from "@/lib/api";
 import { isAccessLossStatus } from "@/lib/infinite-list-state";
 import { markBackupQueued } from "@/lib/backup-pause";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 // Backup (MD8, docs/specs/manage-relayout.md): the status panel first, then
 // History as a list and one backup's detail, after Sandbox History. This
@@ -56,19 +50,9 @@ type Maintenance = ReturnType<typeof useManageMaintenance>;
 
 const PHONE_QUERY = "(max-width: 39.99rem)";
 
-function subscribePhone(onChange: () => void) {
-  const query = window.matchMedia(PHONE_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
 /** Phones show the list or one backup's detail, with Back. */
 function usePhone(): boolean {
-  return useSyncExternalStore(
-    subscribePhone,
-    () => window.matchMedia(PHONE_QUERY).matches,
-    () => false,
-  );
+  return useMediaQuery(PHONE_QUERY, false);
 }
 
 export function BackupPanel({

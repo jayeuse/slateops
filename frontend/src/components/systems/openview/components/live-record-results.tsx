@@ -6,7 +6,6 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -86,6 +85,7 @@ import { shouldUseNativeContextMenu } from "@/lib/context-menu-guard";
 import { copyTextWithFeedback } from "@/lib/feedback";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 import {
   openRowClassName,
   RowOpenButton,
@@ -247,23 +247,13 @@ function recordMenuFieldAt(target: Element | null): string | null {
 
 const NARROW_QUERY = "(max-width: 47.99rem)";
 
-function subscribeNarrow(onChange: () => void) {
-  const query = window.matchMedia(NARROW_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
 /**
  * True below the md breakpoint, where records are two-line rows. One layout
  * renders at a time, so no record is in the page twice; the first render
  * assumes a wide screen.
  */
 export function useNarrowScreen(): boolean {
-  return useSyncExternalStore(
-    subscribeNarrow,
-    () => window.matchMedia(NARROW_QUERY).matches,
-    () => false,
-  );
+  return useMediaQuery(NARROW_QUERY, false);
 }
 
 /** The clicked cell's value, or the record title's, for Filter by and Copy. */

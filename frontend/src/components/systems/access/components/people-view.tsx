@@ -9,7 +9,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type RefObject,
 } from "react";
 import { useSearchParams } from "next/navigation";
@@ -129,6 +128,7 @@ import {
 import { PersonAvatar } from "@/components/person-avatar";
 import { apiErrorReference } from "@/lib/api-errors";
 import { listTotalText } from "@/lib/list-pagination";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 const sortOptions: readonly { value: DirectorySort; label: string }[] = [
   { value: "name", label: "Name" },
@@ -197,16 +197,6 @@ function matchesDirectoryRoleStatus(
 const mdQuery = "(min-width: 48rem)";
 const fullQuery = "(min-width: 80rem)";
 const wideQuery = "(min-width: 90rem)";
-function subscribeQuery(media: string) {
-  return (notify: () => void) => {
-    const query = window.matchMedia(media);
-    query.addEventListener("change", notify);
-    return () => query.removeEventListener("change", notify);
-  };
-}
-const subscribeMd = subscribeQuery(mdQuery);
-const subscribeFull = subscribeQuery(fullQuery);
-const subscribeWide = subscribeQuery(wideQuery);
 
 type Column = DataTableColumn<PeopleRow> & {
   full?: boolean;
@@ -465,21 +455,9 @@ export function PeopleView() {
       hasKeptInvitationSettings(signedInId),
   );
   const [now] = useState(() => Date.now());
-  const md = useSyncExternalStore(
-    subscribeMd,
-    () => window.matchMedia(mdQuery).matches,
-    () => true,
-  );
-  const full = useSyncExternalStore(
-    subscribeFull,
-    () => window.matchMedia(fullQuery).matches,
-    () => false,
-  );
-  const wide = useSyncExternalStore(
-    subscribeWide,
-    () => window.matchMedia(wideQuery).matches,
-    () => false,
-  );
+  const md = useMediaQuery(mdQuery, true);
+  const full = useMediaQuery(fullQuery, false);
+  const wide = useMediaQuery(wideQuery, false);
   const position = useDepartmentOrder();
   const selectedId = searchParams.get("user");
   const request = useMemo(

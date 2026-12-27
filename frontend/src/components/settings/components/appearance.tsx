@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { useUserPreferences } from "@/components/theme-provider";
 import type { DeviceTextSize, PageDensity } from "@/lib/appearance-preferences";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { MovingPill } from "@/components/ui/moving-pill";
 import { pillOptionHeightClass, pillRailClass } from "@/components/ui/pill";
 import { PillLabel } from "@/components/ui/pill-label";
@@ -46,14 +47,10 @@ export function AppearanceSection({
   // Start page lists what the sidebar shows this person (PD62).
   const identity = useQuery(authMeOptions());
   const access = accessNavigationFor(identity.data);
-  const [deviceReducesMotion, setDeviceReducesMotion] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setDeviceReducesMotion(media.matches);
-    sync();
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, []);
+  const deviceReducesMotion = useMediaQuery(
+    "(prefers-reduced-motion: reduce)",
+    false,
+  );
   return (
     <SettingsSection id="look" title="Appearance" end={status}>
       <SettingsRow label="Color">

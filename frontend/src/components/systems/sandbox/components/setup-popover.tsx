@@ -1,7 +1,7 @@
 "use client";
 
 import { Settings2, TriangleAlert } from "lucide-react";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useState } from "react";
 
 import { DepartmentMark } from "@/components/systems/shared/components/department-mark";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 import {
   SETUP_ITEMS,
@@ -27,19 +28,9 @@ import type { DepartmentSetup } from "../domain/model";
 
 const PHONE_QUERY = "(max-width: 767px)";
 
-function subscribePhone(onChange: () => void): () => void {
-  const query = window.matchMedia(PHONE_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
 /** Phones get a bottom sheet with 44px rows (B10). */
 function usePhone(): boolean {
-  return useSyncExternalStore(
-    subscribePhone,
-    () => window.matchMedia(PHONE_QUERY).matches,
-    () => false,
-  );
+  return useMediaQuery(PHONE_QUERY, false);
 }
 
 /** "Setup", or "Setup · 1 cleared" with the count in warn ink (R1.4). */

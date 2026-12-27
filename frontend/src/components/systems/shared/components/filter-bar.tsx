@@ -7,7 +7,6 @@ import {
   useId,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -42,6 +41,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 const WIDE_QUERY = "(min-width: 48rem)";
 
@@ -80,19 +80,9 @@ type FilterBarFocus = {
 };
 const FilterBarFocusContext = createContext<FilterBarFocus | null>(null);
 
-function subscribeWide(onChange: () => void) {
-  const query = window.matchMedia(WIDE_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
 /** True from 768px up; assumes wide during static rendering. */
 export function useFilterBarWideScreen(): boolean {
-  return useSyncExternalStore(
-    subscribeWide,
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => true,
-  );
+  return useMediaQuery(WIDE_QUERY, true);
 }
 
 /**

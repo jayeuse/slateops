@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,6 +40,7 @@ import {
   recordListDenial,
 } from "../../openview/adapters/openview-queries";
 import type { WorkspaceRegion } from "@/lib/date-time";
+import { useMediaQuery } from "@/lib/use-media-query";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
 import {
   readBoardPost,
@@ -75,12 +75,6 @@ import { ServerBoardPostHistory } from "./server-board-post-history";
 
 const POST_LIST_QUERY = { ...defaultPostFeedQuery, limit: FULL_PAGE_SIZE };
 const desktopQuery = "(min-width: 80rem)";
-function subscribeDesktop(notify: () => void) {
-  const query = window.matchMedia(desktopQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
 const getPostId = (post: BoardPost) => post.id;
 
 export type PostParams = {
@@ -176,11 +170,7 @@ function ScopedServerBackedBoardPosts({
   const actorId = useVerifiedWorkspaceUserId();
   const client = useQueryClient();
   const suspended = useWorkspaceInteractionSuspended();
-  const desktop = useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(desktopQuery).matches,
-    () => true,
-  );
+  const desktop = useMediaQuery(desktopQuery, true);
   const states = postStatesFor(board.level);
   const state = parsePostShow(show, board.level);
   const active = board.status === "active";

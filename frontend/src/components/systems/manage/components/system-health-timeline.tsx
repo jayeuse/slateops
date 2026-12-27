@@ -9,7 +9,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
   type Ref,
 } from "react";
@@ -30,6 +29,7 @@ import {
   type InfinitePage,
 } from "@/lib/infinite-list-state";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 import {
   listSystemHealthPeriods,
@@ -71,20 +71,6 @@ const getPeriodId = (period: HealthPeriod) => healthPeriodKey(period);
 
 const DESKTOP_QUERY = "(min-width: 80rem)";
 
-function subscribeDesktop(onChange: () => void) {
-  const query = window.matchMedia(DESKTOP_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function useDesktop(): boolean {
-  return useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(DESKTOP_QUERY).matches,
-    () => true,
-  );
-}
-
 /**
  * The last 30 days under the parts (S5-C3, docs/specs/system-health.md D15),
  * loading 20 periods at a time as the parts pane scrolls. The first page is
@@ -115,7 +101,7 @@ export function SystemHealthTimeline() {
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const focusTopRef = useRef<HTMLElement | null>(null);
   const [pane, setPane] = useState<HTMLElement | null>(null);
-  const desktop = useDesktop();
+  const desktop = useMediaQuery(DESKTOP_QUERY, true);
   useLayoutEffect(() => {
     setPane(
       rootRef.current?.closest<HTMLElement>('[data-health-pane="parts"]') ??

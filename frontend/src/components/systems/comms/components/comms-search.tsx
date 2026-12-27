@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
@@ -21,6 +20,7 @@ import {
   type InfinitePage,
 } from "@/lib/infinite-list-state";
 import { ApiError } from "@/lib/api";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { recordListDenial } from "@/components/systems/openview/adapters/openview-queries";
 import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
 import {
@@ -62,12 +62,6 @@ type Filters = {
 type FilterName = "Who" | "When" | "Has" | "Is";
 const filterNames: readonly FilterName[] = ["Who", "When", "Has", "Is"];
 const desktopQuery = "(min-width: 80rem)";
-function subscribeDesktop(notify: () => void) {
-  const query = window.matchMedia(desktopQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
 function focusHit(id: string) {
   document
     .querySelector<HTMLElement>(`[data-hit-id="${CSS.escape(id)}"] button`)
@@ -98,11 +92,7 @@ export default function CommsSearch({
   const binding = useCommsClient();
   const queryClient = useQueryClient();
   const suspended = useWorkspaceInteractionSuspended();
-  const desktop = useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(desktopQuery).matches,
-    () => true,
-  );
+  const desktop = useMediaQuery(desktopQuery, true);
   const workspace = useCommsWorkspaceView();
   const metadata =
     workspace.client === binding.client &&

@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
@@ -37,6 +36,7 @@ import {
   FULL_PAGE_SIZE,
   type InfinitePage,
 } from "@/lib/infinite-list-state";
+import { useMediaQuery } from "@/lib/use-media-query";
 import {
   readStamp,
   recordListDenial,
@@ -76,27 +76,13 @@ import { JobsToolbar } from "./jobs-toolbar";
  */
 const DESKTOP_QUERY = "(min-width: 80rem)";
 
-function subscribeDesktop(onChange: () => void) {
-  const query = window.matchMedia(DESKTOP_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function useDesktop(): boolean {
-  return useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(DESKTOP_QUERY).matches,
-    () => true,
-  );
-}
-
 export default function ManageJobs({ admitted }: { admitted: boolean }) {
   const client = useQueryClient();
   const [kind, setKind] = useState("");
   const [state, setState] = useState("");
   const [listVersion, setListVersion] = useState(0);
   // Below 1280px Jobs shows list rows, where the subject reads in full.
-  const desktop = useDesktop();
+  const desktop = useMediaQuery(DESKTOP_QUERY, true);
   const narrow = !desktop;
   const [recovery, setRecovery] = useState<ManageJobsRecovery | null>(() =>
     getManageJobsRecovery(client),

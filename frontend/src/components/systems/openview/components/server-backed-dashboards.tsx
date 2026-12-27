@@ -106,33 +106,16 @@ import {
 } from "./dashboard-chart-builder";
 import { DashboardLayout, type LayoutSpace } from "./dashboard-layout";
 import { useErrorText } from "@/lib/use-error-text";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { ErrorReference } from "@/components/ui/error-reference";
 
 const WIDE_QUERY = "(min-width: 64rem)";
 const NARROW_QUERY = "(max-width: 47.99rem)";
 
-function subscribeQuery(query: string) {
-  return (onChange: () => void) => {
-    const list = window.matchMedia(query);
-    list.addEventListener("change", onChange);
-    return () => list.removeEventListener("change", onChange);
-  };
-}
-const subscribeWide = subscribeQuery(WIDE_QUERY);
-const subscribeNarrow = subscribeQuery(NARROW_QUERY);
-
 /** Edit mode works from 1024px (BD7); phones stack the widgets (BD12). */
 function useScreen() {
-  const wide = useSyncExternalStore(
-    subscribeWide,
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => true,
-  );
-  const narrow = useSyncExternalStore(
-    subscribeNarrow,
-    () => window.matchMedia(NARROW_QUERY).matches,
-    () => false,
-  );
+  const wide = useMediaQuery(WIDE_QUERY, true);
+  const narrow = useMediaQuery(NARROW_QUERY, false);
   return { wide, narrow };
 }
 

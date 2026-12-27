@@ -11,7 +11,6 @@ import {
   useReducer,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -90,6 +89,7 @@ import {
 import type { ActivityFilters } from "./audit-data";
 import { apiErrorReference, isAdmissionRefusal } from "@/lib/api-errors";
 import { saveFile } from "@/lib/save-file";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 type ManageAuditProps = {
   renderHeader: (actions?: ReactNode, subpages?: ReactNode) => ReactNode;
@@ -106,20 +106,6 @@ type ManageAuditProps = {
 const auditLogId = (log: ManageAuditLog) => log.id;
 const SYSTEM_FOCUS_ID = "__system";
 const DESKTOP_QUERY = "(min-width: 80rem)";
-
-function subscribeDesktop(onChange: () => void) {
-  const query = window.matchMedia(DESKTOP_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function useDesktop(): boolean {
-  return useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(DESKTOP_QUERY).matches,
-    () => true,
-  );
-}
 
 function displayActor(log: Pick<ManageAuditLog, "actor_name">): string {
   return log.actor_name?.trim() || "Unknown person";
@@ -330,7 +316,7 @@ export default function ManageAudit({
   const scrollToIndexRef = useRef<((index: number) => void) | null>(null);
   const [renderedIds, setRenderedIds] = useState<string[]>([]);
   const entriesRef = useRef<readonly AuditListEntry[]>([]);
-  const wide = useDesktop();
+  const wide = useMediaQuery(DESKTOP_QUERY, true);
   useLayoutEffect(() => {
     focusTopRef.current =
       rootRef.current?.querySelector<HTMLElement>('input[type="search"]') ??

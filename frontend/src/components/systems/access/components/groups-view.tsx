@@ -9,7 +9,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type RefObject,
 } from "react";
 import { useSearchParams } from "next/navigation";
@@ -94,6 +93,7 @@ import {
   tintRowClassName,
 } from "../../shared/components/row-open-button";
 import { apiErrorReference } from "@/lib/api-errors";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 const sortOptions: readonly { value: GroupSort; label: string }[] = [
   { value: "name", label: "Name" },
@@ -118,15 +118,6 @@ function editorTabFrom(value: string | null): GroupEditorTab | null {
 
 const mdQuery = "(min-width: 48rem)";
 const fullQuery = "(min-width: 80rem)";
-function subscribeQuery(media: string) {
-  return (notify: () => void) => {
-    const query = window.matchMedia(media);
-    query.addEventListener("change", notify);
-    return () => query.removeEventListener("change", notify);
-  };
-}
-const subscribeMd = subscribeQuery(mdQuery);
-const subscribeFull = subscribeQuery(fullQuery);
 
 const getGroupId = (group: AccessGroup) => group.id;
 const getGroupRowId = (row: GroupRow) => row.group.id;
@@ -447,16 +438,8 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
   );
   const [openTab, setOpenTab] = useState<GroupEditorTab | null>(null);
   const [appliedSearch, setAppliedSearch] = useState(filters.query.trim());
-  const md = useSyncExternalStore(
-    subscribeMd,
-    () => window.matchMedia(mdQuery).matches,
-    () => true,
-  );
-  const full = useSyncExternalStore(
-    subscribeFull,
-    () => window.matchMedia(fullQuery).matches,
-    () => false,
-  );
+  const md = useMediaQuery(mdQuery, true);
+  const full = useMediaQuery(fullQuery, false);
   useEffect(() => {
     const timer = setTimeout(() => setAppliedSearch(filters.query.trim()), 300);
     return () => clearTimeout(timer);

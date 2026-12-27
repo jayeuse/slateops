@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -44,6 +43,7 @@ import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 import {
   worksheetDetailOptions,
@@ -134,15 +134,7 @@ const ROW_GONE = "This row was deleted by someone else.";
 
 /** Phones read 44px rows (Screens 9); wider screens 40px. */
 function usePhoneRows() {
-  return useSyncExternalStore(
-    (notify) => {
-      const query = window.matchMedia("(max-width: 767px)");
-      query.addEventListener("change", notify);
-      return () => query.removeEventListener("change", notify);
-    },
-    () => window.matchMedia("(max-width: 767px)").matches,
-    () => false,
-  );
+  return useMediaQuery("(max-width: 767px)", false);
 }
 
 function SheetNotFound() {
