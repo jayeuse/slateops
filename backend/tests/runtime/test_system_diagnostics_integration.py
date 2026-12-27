@@ -161,6 +161,7 @@ def test_s6_c2_i17_the_installation_owner_downloads_the_whole_installation(world
     assert body["versions"]["schema_revision"] == "c62577ef0fa5"
     assert body["versions"]["postgresql"]
     assert body["database"]["bytes"] == 4096
+    assert 'bytes":4096' in response.text
     assert [worker["key"] for worker in body["workers"]] == [
         "automations", "report_scheduling", "comms_jobs", "provider_signout", "backup_runner",
     ]
@@ -206,7 +207,10 @@ def test_s6_c3_i18_an_admin_downloads_only_their_organization(world):
     ]
     assert all(set(item) == {"request_id", "occurred_at", "status", "method", "route"}
                for item in items)
-    for installation_only in (str(facts["second"]), "database", "workers", "samples", "4096"):
+    # The size with its key: a random request ID can hold the digits 4096 on its own.
+    for installation_only in (
+        str(facts["second"]), "database", "workers", "samples", 'bytes":4096',
+    ):
         assert installation_only not in response.text
     assert organization_written_counts(db, facts["first"]) == before
 
