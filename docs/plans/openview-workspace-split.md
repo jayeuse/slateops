@@ -2,7 +2,7 @@
 
 > **Status: done (2026-12-27).** All three cards are merged: #298, #299 and #300.
 
-`server-backed-views-workspace.tsx` holds 6,200 lines. One component, `ServerBackedViewsWorkspace`, holds about 5,700 of them. [frontend-consolidation](frontend-consolidation.md) left it alone because of its request-order guards, and [codebase-consolidation](codebase-consolidation.md) deferred the split.
+Before this plan, `server-backed-views-workspace.tsx` held 6,200 lines. One component, `ServerBackedViewsWorkspace`, held about 5,700 of them. The file now holds about 5,040. [frontend-consolidation](frontend-consolidation.md) left it alone because of its request-order guards, and [codebase-consolidation](codebase-consolidation.md) deferred the split.
 
 Two earlier decisions touch this file:
 
