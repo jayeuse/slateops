@@ -1,12 +1,11 @@
 """Event reminder delivery: each due occurrence notifies every current Board reader once."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Engine, and_, or_, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
-from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.database.session import AuditSession, worker_audit_session
@@ -19,6 +18,14 @@ from app.systems.boards.reminder_service import (
     occurrence_at,
     reminder_due_at,
 )
+from app.systems.platform.scheduling.claims import (
+    MAX_CLAIM_BATCH,
+    WorkClaim,
+    claim_due_kind,
+    close_work,
+    fail_work_claim,
+    locked_claim,
+)
 from app.systems.platform.scheduling.materializer import materialize_event_reminders
 from app.systems.platform.scheduling.models import (
     InAppNotification,
@@ -27,13 +34,7 @@ from app.systems.platform.scheduling.models import (
     WorkKind,
     WorkState,
 )
-from app.systems.platform.scheduling.service import (
-    LEASE_DURATION,
-    MAX_ATTEMPTS,
-    MAX_CLAIM_BATCH,
-    WorkClaim,
-    _utc_instant,
-)
+from app.systems.platform.scheduling.service import _utc_instant
 
 logger = logging.getLogger(__name__)
 
@@ -54,67 +55,7 @@ def claim_due_reminder_work(
     if not 1 <= limit <= MAX_CLAIM_BATCH:
         raise ValueError("Reminder claim limit is out of range")
     current = _current(now)
-    works = list(
-        db.scalars(
-            select(ScheduledWork)
-            .where(
-                ScheduledWork.kind == WorkKind.EVENT_REMINDER,
-                or_(
-                    and_(
-                        ScheduledWork.state == WorkState.PENDING,
-                        ScheduledWork.next_attempt_at <= current,
-                    ),
-                    and_(
-                        ScheduledWork.state == WorkState.RUNNING,
-                        ScheduledWork.lease_expires_at <= current,
-                    ),
-                ),
-            )
-            .order_by(ScheduledWork.next_attempt_at, ScheduledWork.id)
-            .limit(limit)
-            .with_for_update(skip_locked=True)
-            .execution_options(populate_existing=True)
-        )
-    )
-    claims: list[WorkClaim] = []
-    for work in works:
-        if work.attempt_count >= MAX_ATTEMPTS:
-            work.state = WorkState.FAILED
-            work.finished_at = current
-            work.failure_code = "attempts_exhausted"
-            work.lease_token = None
-            work.lease_expires_at = None
-            continue
-        work.state = WorkState.RUNNING
-        work.last_attempt_started_at = current
-        work.attempt_count += 1
-        work.lease_token = uuid7()
-        work.lease_expires_at = current + LEASE_DURATION
-        claims.append(WorkClaim(work.id, work.lease_token))
-    return claims
-
-
-def _locked_claim(db: Session, claim: WorkClaim, now: datetime) -> ScheduledWork | None:
-    return db.scalar(
-        select(ScheduledWork)
-        .where(
-            ScheduledWork.id == claim.id,
-            ScheduledWork.kind == WorkKind.EVENT_REMINDER,
-            ScheduledWork.state == WorkState.RUNNING,
-            ScheduledWork.lease_token == claim.lease_token,
-            ScheduledWork.lease_expires_at > now,
-        )
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-
-
-def _cancel(work: ScheduledWork, reason: str, *, now: datetime) -> None:
-    work.state = WorkState.CANCELED
-    work.finished_at = now
-    work.failure_code = reason
-    work.lease_token = None
-    work.lease_expires_at = None
+    return claim_due_kind(db, WorkKind.EVENT_REMINDER, now=current, limit=limit)
 
 
 def finalize_reminder_claim(
@@ -160,14 +101,14 @@ def finalize_reminder_claim(
         .execution_options(populate_existing=True)
     )
     current = _current(now)
-    work = _locked_claim(db, claim, current)
+    work = locked_claim(db, claim, WorkKind.EVENT_REMINDER, now=current)
     if work is None or work.reminder_id != source.reminder_id:
         return []
     current = _current(now)
     if work.lease_expires_at is None or work.lease_expires_at <= current:
         return []
     if work.scheduled_for < current - REMINDER_DELIVERY_GRACE:
-        _cancel(work, "reminder_expired", now=current)
+        close_work(work, WorkState.CANCELED, now=current, failure_code="reminder_expired")
         return []
     start = source.occurrence_start_at
     if (
@@ -187,7 +128,7 @@ def finalize_reminder_claim(
         or reminder_due_at(start, reminder.timing) != work.scheduled_for
         or work.scheduled_for > current
     ):
-        _cancel(work, "source_unavailable", now=current)
+        close_work(work, WorkState.CANCELED, now=current, failure_code="source_unavailable")
         return []
     delivered = set(
         db.scalars(
@@ -208,30 +149,15 @@ def finalize_reminder_claim(
     ]
     db.add_all(notices)
     db.flush()
-    work.state = WorkState.SUCCEEDED
-    work.finished_at = current
-    work.failure_code = None
-    work.lease_token = None
-    work.lease_expires_at = None
+    close_work(work, WorkState.SUCCEEDED, now=current)
     return [notice.id for notice in notices]
 
 
 def fail_reminder_work(db: Session, claim: WorkClaim, *, now: datetime | None = None) -> bool:
-    current = _current(now)
-    work = _locked_claim(db, claim, current)
-    if work is None:
-        return False
-    if work.attempt_count >= MAX_ATTEMPTS:
-        work.state = WorkState.FAILED
-        work.finished_at = current
-        work.failure_code = "attempts_exhausted"
-    else:
-        work.state = WorkState.PENDING
-        work.next_attempt_at = current + timedelta(seconds=min(2**work.attempt_count, 300))
-        work.failure_code = "delivery_failed"
-    work.lease_token = None
-    work.lease_expires_at = None
-    return True
+    work = fail_work_claim(
+        db, claim, WorkKind.EVENT_REMINDER, now=_current(now), retry_code="delivery_failed"
+    )
+    return work is not None
 
 
 def execute_reminder_claim(

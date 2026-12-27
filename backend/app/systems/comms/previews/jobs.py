@@ -9,7 +9,6 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Engine, Select, and_, or_, select
 from sqlalchemy.orm import Session
-from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column
@@ -30,8 +29,8 @@ from app.systems.comms.settings import service as settings
 from app.systems.comms.settings.resolution import Scope, resolve_settings
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.platform.scheduling.claims import WorkClaim, close_work, start_attempt
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
-from app.systems.platform.scheduling.service import LEASE_DURATION, MAX_ATTEMPTS, WorkClaim
 
 Fetcher = Callable[[str], dict[str, str] | None]
 Publish = Callable[[list[dict[str, Any]]], None]
@@ -68,12 +67,7 @@ def stage_preview(db: Session, message: CommsMessage) -> None:
         )
         .with_for_update()
     ):
-        row.state, row.finished_at, row.failure_code = (
-            WorkState.CANCELED,
-            utc_now(),
-            "source_unavailable",
-        )
-        row.lease_token = row.lease_expires_at = None
+        close_work(row, WorkState.CANCELED, now=utc_now(), failure_code="source_unavailable")
     db.flush()
     if (
         message.is_deleted
@@ -160,14 +154,7 @@ def claim_preview(db: Session, identity: UUID, *, now: datetime) -> WorkClaim | 
         and row.lease_expires_at <= now
     ):
         return None
-    if row.attempt_count >= MAX_ATTEMPTS:
-        row.state, row.finished_at, row.failure_code = WorkState.FAILED, now, "preview_unavailable"
-        row.lease_token = row.lease_expires_at = None
-        return None
-    row.state, row.last_attempt_started_at = WorkState.RUNNING, now
-    row.attempt_count += 1
-    row.lease_token, row.lease_expires_at = uuid7(), now + LEASE_DURATION
-    return WorkClaim(row.id, row.lease_token)
+    return start_attempt(row, now=now, exhausted_code="preview_unavailable")
 
 
 def _work(db: Session, claim: WorkClaim, *, lock: bool = False) -> ScheduledWork:
@@ -262,10 +249,12 @@ def _terminal(engine: Engine, org: UUID, claim: WorkClaim, *, stale: bool) -> No
             work = _work(db, claim, lock=True)
         except StalePreview:
             return
-        work.state = WorkState.CANCELED if stale else WorkState.FAILED
-        work.failure_code = "source_unavailable" if stale else "preview_unavailable"
-        work.finished_at = utc_now()
-        work.lease_token = work.lease_expires_at = None
+        close_work(
+            work,
+            WorkState.CANCELED if stale else WorkState.FAILED,
+            now=utc_now(),
+            failure_code="source_unavailable" if stale else "preview_unavailable",
+        )
         db.commit()
 
 
@@ -295,8 +284,7 @@ def execute_preview_claim(
                 raise StalePreview()
             message.link_previews = [metadata]
             message.link_preview_generation = current.generation
-            work.state, work.finished_at, work.failure_code = WorkState.SUCCEEDED, utc_now(), None
-            work.lease_token = work.lease_expires_at = None
+            close_work(work, WorkState.SUCCEEDED, now=utc_now())
             message_event(db, message.conversation_id, message.seq, "edited")
             db.commit()
             events = take_committed_events(db)

@@ -9,7 +9,6 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import Engine, and_, or_, select
 from sqlalchemy.orm import Session
-from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column
@@ -30,8 +29,8 @@ from app.systems.comms.messages.service import (
 from app.systems.comms.realtime.events import user_event
 from app.systems.comms.realtime.publication import request_events, take_committed_events
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY
+from app.systems.platform.scheduling.claims import WorkClaim, close_work, start_attempt
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
-from app.systems.platform.scheduling.service import LEASE_DURATION, MAX_ATTEMPTS, WorkClaim
 
 Publish = Callable[[list[dict[str, Any]]], None]
 
@@ -71,15 +70,10 @@ def claim_schedule(
         and work.lease_expires_at <= now
     ):
         raise StaleClaim("Schedule is not claimable")
-    if work.attempt_count >= MAX_ATTEMPTS:
-        work.state, work.failure_code, work.finished_at = WorkState.FAILED, "unavailable", now
-        work.lease_token = work.lease_expires_at = None
+    claim = start_attempt(work, now=now, exhausted_code="unavailable")
+    if claim is None:
         raise StaleClaim("Schedule recovery exhausted")
-    work.state = WorkState.RUNNING
-    work.attempt_count += 1
-    work.last_attempt_started_at = now
-    work.lease_token, work.lease_expires_at = uuid7(), now + LEASE_DURATION
-    return WorkClaim(work.id, work.lease_token)
+    return claim
 
 
 def _locked_source(
@@ -181,9 +175,8 @@ def execute_schedule_claim(
 
             def finalize(message: CommsMessage) -> None:
                 _row, work = _locked_source(db, claim, identity)
-                work.state, work.finished_at = WorkState.SUCCEEDED, utc_now()
-                work.comms_message_id, work.failure_code = message.id, None
-                work.lease_token = work.lease_expires_at = None
+                close_work(work, WorkState.SUCCEEDED, now=utc_now())
+                work.comms_message_id = message.id
                 user_event(db, author_id, "structure", {})
 
             command = SendMessageCommand(
@@ -212,12 +205,7 @@ def execute_schedule_claim(
                 _row, work = _locked_source(db, claim, identity)
             except StaleClaim:
                 return None
-            work.state, work.failure_code, work.finished_at = (
-                WorkState.FAILED,
-                _failure(error),
-                utc_now(),
-            )
-            work.lease_token = work.lease_expires_at = None
+            close_work(work, WorkState.FAILED, now=utc_now(), failure_code=_failure(error))
             user_event(db, author_id, "structure", {})
             db.commit()
             events = take_committed_events(db)

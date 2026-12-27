@@ -1,12 +1,11 @@
 """Bounded scheduled Board post publication without recipient fanout."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Engine, and_, or_, select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
-from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.database.session import AuditSession, worker_audit_session
@@ -17,14 +16,16 @@ from app.systems.boards.access import has_level
 from app.systems.boards.models import Board, BoardStatus
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
 from app.systems.boards.post_service import manager, publish_locked
-from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
-from app.systems.platform.scheduling.service import (
-    LEASE_DURATION,
-    MAX_ATTEMPTS,
+from app.systems.platform.scheduling.claims import (
     MAX_CLAIM_BATCH,
     WorkClaim,
-    _utc_instant,
+    claim_due_kind,
+    close_work,
+    fail_work_claim,
+    locked_claim,
 )
+from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
+from app.systems.platform.scheduling.service import _utc_instant
 
 logger = logging.getLogger(__name__)
 
@@ -45,67 +46,7 @@ def claim_due_post_work(
     if not 1 <= limit <= MAX_CLAIM_BATCH:
         raise ValueError("Post claim limit is out of range")
     current = _current(now)
-    rows = list(
-        db.scalars(
-            select(ScheduledWork)
-            .where(
-                ScheduledWork.kind == WorkKind.POST_PUBLISH,
-                or_(
-                    and_(
-                        ScheduledWork.state == WorkState.PENDING,
-                        ScheduledWork.next_attempt_at <= current,
-                    ),
-                    and_(
-                        ScheduledWork.state == WorkState.RUNNING,
-                        ScheduledWork.lease_expires_at <= current,
-                    ),
-                ),
-            )
-            .order_by(ScheduledWork.next_attempt_at, ScheduledWork.id)
-            .limit(limit)
-            .with_for_update(skip_locked=True)
-            .execution_options(populate_existing=True)
-        )
-    )
-    claims: list[WorkClaim] = []
-    for work in rows:
-        if work.attempt_count >= MAX_ATTEMPTS:
-            work.state = WorkState.FAILED
-            work.finished_at = current
-            work.failure_code = "attempts_exhausted"
-            work.lease_token = None
-            work.lease_expires_at = None
-            continue
-        work.state = WorkState.RUNNING
-        work.last_attempt_started_at = current
-        work.attempt_count += 1
-        work.lease_token = uuid7()
-        work.lease_expires_at = current + LEASE_DURATION
-        claims.append(WorkClaim(work.id, work.lease_token))
-    return claims
-
-
-def _locked_claim(db: Session, claim: WorkClaim, now: datetime) -> ScheduledWork | None:
-    return db.scalar(
-        select(ScheduledWork)
-        .where(
-            ScheduledWork.id == claim.id,
-            ScheduledWork.kind == WorkKind.POST_PUBLISH,
-            ScheduledWork.state == WorkState.RUNNING,
-            ScheduledWork.lease_token == claim.lease_token,
-            ScheduledWork.lease_expires_at > now,
-        )
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-
-
-def _cancel(work: ScheduledWork, reason: str, *, now: datetime) -> None:
-    work.state = WorkState.CANCELED
-    work.finished_at = now
-    work.failure_code = reason
-    work.lease_token = None
-    work.lease_expires_at = None
+    return claim_due_kind(db, WorkKind.POST_PUBLISH, now=current, limit=limit)
 
 
 def _current_actor(db: Session, actor_id: UUID) -> User | None:
@@ -171,7 +112,7 @@ def finalize_post_claim(
         and actor is not None
         and (item.author_id == actor.id or manager(db, board, actor))
     )
-    work = _locked_claim(db, claim, current)
+    work = locked_claim(db, claim, WorkKind.POST_PUBLISH, now=current)
     if work is None or work.post_id != source.post_id:
         return None
     if (
@@ -193,7 +134,7 @@ def finalize_post_claim(
         or actor is None
         or actor.id != work.scheduling_actor_id
     ):
-        _cancel(work, "source_unavailable", now=current)
+        close_work(work, WorkState.CANCELED, now=current, failure_code="source_unavailable")
         return None
     # A prior publication with this key cannot be the output of a still-running
     # work row: successful publication and work completion commit atomically.
@@ -206,7 +147,7 @@ def finalize_post_claim(
         )
         is not None
     ):
-        _cancel(work, "publication_key_conflict", now=current)
+        close_work(work, WorkState.CANCELED, now=current, failure_code="publication_key_conflict")
         return None
     revision = publish_locked(
         db,
@@ -220,33 +161,18 @@ def finalize_post_claim(
         scheduled_work=work,
     )
     db.flush()
-    work.state = WorkState.SUCCEEDED
-    work.finished_at = current
+    close_work(work, WorkState.SUCCEEDED, now=current)
     work.publication_result_id = revision.id
-    work.failure_code = None
-    work.lease_token = None
-    work.lease_expires_at = None
     return revision.id
 
 
 def fail_post_work(db: Session, claim: WorkClaim, *, now: datetime | None = None) -> bool:
     """Release only a current post lease with bounded retry/backoff."""
 
-    current = _current(now)
-    work = _locked_claim(db, claim, current)
-    if work is None:
-        return False
-    if work.attempt_count >= MAX_ATTEMPTS:
-        work.state = WorkState.FAILED
-        work.finished_at = current
-        work.failure_code = "attempts_exhausted"
-    else:
-        work.state = WorkState.PENDING
-        work.next_attempt_at = current + timedelta(seconds=min(2**work.attempt_count, 300))
-        work.failure_code = "publication_failed"
-    work.lease_token = None
-    work.lease_expires_at = None
-    return True
+    work = fail_work_claim(
+        db, claim, WorkKind.POST_PUBLISH, now=_current(now), retry_code="publication_failed"
+    )
+    return work is not None
 
 
 def execute_post_claim(

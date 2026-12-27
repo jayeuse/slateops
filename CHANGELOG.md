@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: scheduled reports, posts, reminders and Comms jobs now share one set of retry rules. (#277)
 - Internal: every background worker now opens its database session through one shared helper. (#276)
 - The close button in seven dialogs and panels has the same quiet look as in all other dialogs. (#271)
 - Internal: the browser test of a failed OpenComms start no longer fails at random. (#273)

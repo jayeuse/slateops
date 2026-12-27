@@ -28,6 +28,7 @@ from app.systems.platform.files.providers import (
     StorageBackend,
     file_processing,
 )
+from app.systems.platform.scheduling.claims import close_work
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
 
 
@@ -234,8 +235,7 @@ def retire(
         elif job.cleanup_after is None:
             job.cleanup_after = now
         job.cleanup_pending = job.artifact_key is not None
-        work.state, work.failure_code, work.finished_at = WorkState.FAILED, "access_lost", now
-        work.lease_token = work.lease_expires_at = None
+        close_work(work, WorkState.FAILED, now=now, failure_code="access_lost")
         for row in db.scalars(
             select(CommsExportEntry)
             .where(

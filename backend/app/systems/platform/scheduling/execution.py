@@ -24,12 +24,15 @@ from app.systems.openview.reports.run_service import (
     validate_report_recipe,
 )
 from app.systems.openview.reports.schemas import ReportRecipe
+from app.systems.platform.scheduling.claims import (
+    MAX_CLAIM_BATCH,
+    WorkClaim,
+    close_work,
+    locked_claim,
+)
 from app.systems.platform.scheduling.materializer import materialize_due_schedules
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
 from app.systems.platform.scheduling.service import (
-    MAX_CLAIM_BATCH,
-    WorkClaim,
-    _locked_claim,
     _utc_instant,
     claim_due_work,
     complete_report_work,
@@ -78,15 +81,11 @@ def _finalize_claim(
         )
         source = report_source(db, report, lock=True)
         current = _current(now)
-        work = _locked_claim(db, claim, current)
+        work = locked_claim(db, claim, WorkKind.REPORT_RUN, now=current)
         if work is None or work.report_id != report_id:
             return None
         if source is None or report is None:
-            work.state = WorkState.CANCELED
-            work.finished_at = current
-            work.failure_code = "source_unavailable"
-            work.lease_token = None
-            work.lease_expires_at = None
+            close_work(work, WorkState.CANCELED, now=current, failure_code="source_unavailable")
             db.commit()
             return None
         if snapshot is None or (

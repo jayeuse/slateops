@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
 from app.systems.boards.post_models import BoardPost
+from app.systems.platform.scheduling.claims import close_work
 from app.systems.platform.scheduling.models import (
     InAppNotification,
     ScheduledWork,
@@ -29,11 +30,7 @@ def cancel_post_work(db: Session, item: BoardPost) -> None:
         .execution_options(populate_existing=True)
     )
     for work in outstanding:
-        work.state = WorkState.CANCELED
-        work.finished_at = current
-        work.failure_code = "schedule_changed"
-        work.lease_token = None
-        work.lease_expires_at = None
+        close_work(work, WorkState.CANCELED, now=current, failure_code="schedule_changed")
 
 
 def delete_post_work(db: Session, item: BoardPost) -> None:

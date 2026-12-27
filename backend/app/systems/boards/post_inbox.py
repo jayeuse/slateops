@@ -10,6 +10,7 @@ from app.systems.access.users.models import User
 from app.systems.boards.access import board_reader_ids
 from app.systems.boards.models import Board
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
+from app.systems.platform.scheduling.claims import close_work
 from app.systems.platform.scheduling.models import (
     InAppNotification,
     NotificationKind,
@@ -58,14 +59,10 @@ def stage_publication_inbox(
         )
         db.add(work)
     elif scheduled_work is None:
-        work.state = WorkState.SUCCEEDED
-        work.finished_at = published_at
+        close_work(work, WorkState.SUCCEEDED, now=published_at)
         work.scheduled_for = published_at
         work.next_attempt_at = published_at
         work.publication_result_id = published.id
-        work.failure_code = None
-        work.lease_token = None
-        work.lease_expires_at = None
 
     db.flush()
     with db.no_autoflush:
