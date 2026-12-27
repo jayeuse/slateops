@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity
 from app.common.dependencies.headers import private_no_store
+from app.common.preconditions import private_conflict
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
     forbidden,
@@ -96,13 +97,13 @@ def create_module_link(
                 headers=service.CACHE,
             )
         if target.department_id != module.department_id:
-            raise service.conflict(
+            raise private_conflict(
                 "link_outside_department",
                 "Department links must target a module in the same department",
             )
         fields = service.active_fields(db, module.id)
         if service.name_in_use(fields, payload.name):
-            raise service.conflict(
+            raise private_conflict(
                 "field_name_conflict", f"A field named {payload.name} already exists"
             )
         field = Field(
@@ -149,14 +150,14 @@ def close_module_link(
         if field is None or field.is_deleted or field.type != FieldType.RELATIONSHIP:
             raise HTTPException(404, detail="Field not found", headers=service.CACHE)
         if field.added_by_department_id is None:
-            raise service.conflict(
+            raise private_conflict(
                 "not_manager_link",
                 "Only department links added in OpenView can be deleted here",
             )
         org_calc = service.org_calculated_fields(db, module.org_id)
         used = service.dependents(org_calc, field)
         if used:
-            raise service.conflict(
+            raise private_conflict(
                 "field_in_use",
                 f"{field.name} is used by other calculated fields",
                 dependents=used,

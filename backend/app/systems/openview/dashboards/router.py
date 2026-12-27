@@ -20,7 +20,7 @@ from app.common.dependencies import get_current_user
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity
 from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
-from app.common.preconditions import stale_revision
+from app.common.preconditions import conflict, stale_revision
 from app.core.database import get_db
 from app.systems.access.policy.checks import forbidden
 from app.systems.access.policy.models import AccessLevel
@@ -72,15 +72,8 @@ def _not_found() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, detail="Dashboard not found")
 
 
-def _conflict(code: str, message: str, **extra: int) -> HTTPException:
-    return HTTPException(
-        status.HTTP_409_CONFLICT,
-        detail={"code": code, "message": message, **extra},
-    )
-
-
 def _invalid_dashboard() -> HTTPException:
-    return _conflict("dashboard_invalid", "A widget references unavailable or changed fields")
+    return conflict("dashboard_invalid", "A widget references unavailable or changed fields")
 
 
 def _require_manager(db: Session, user: User, department_id: UUID) -> None:
@@ -295,7 +288,7 @@ def create_dashboard(
             .execution_options(populate_existing=True)
         )
         if department is None:
-            raise _conflict("dashboard_invalid", "The department is unavailable")
+            raise conflict("dashboard_invalid", "The department is unavailable")
         _require_manager(db, actor, department.id)
         dashboard = Dashboard(
             org_id=department.org_id,
@@ -337,7 +330,7 @@ def update_dashboard(
         if discovered.revision != payload.revision:
             raise stale_revision("Dashboard", discovered.revision)
         if discovered.is_deleted:
-            raise _conflict("dashboard_archived", "Restore the Dashboard before editing it")
+            raise conflict("dashboard_archived", "Restore the Dashboard before editing it")
         expected_department = discovered.department_id
         actor = user
         if payload.widgets is not None:
@@ -350,7 +343,7 @@ def update_dashboard(
         if dashboard.revision != payload.revision:
             raise stale_revision("Dashboard", dashboard.revision)
         if dashboard.is_deleted:
-            raise _conflict("dashboard_archived", "Restore the Dashboard before editing it")
+            raise conflict("dashboard_archived", "Restore the Dashboard before editing it")
         if dashboard.department_id != expected_department:
             raise _invalid_dashboard()
         if payload.widgets is not None:
@@ -397,7 +390,7 @@ def archive_dashboard(
     if dashboard.revision != revision:
         raise stale_revision("Dashboard", dashboard.revision)
     if dashboard.is_deleted:
-        raise _conflict("dashboard_archived", "The Dashboard is already archived")
+        raise conflict("dashboard_archived", "The Dashboard is already archived")
     dashboard.is_deleted = True
     dashboard.deleted_at = datetime.now(UTC)
     dashboard.revision += 1
@@ -417,7 +410,7 @@ def restore_dashboard(
     if dashboard.revision != payload.revision:
         raise stale_revision("Dashboard", dashboard.revision)
     if not dashboard.is_deleted:
-        raise _conflict("dashboard_not_archived", "The Dashboard is already active")
+        raise conflict("dashboard_not_archived", "The Dashboard is already active")
     dashboard.is_deleted = False
     dashboard.deleted_at = None
     dashboard.revision += 1

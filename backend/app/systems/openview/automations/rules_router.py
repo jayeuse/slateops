@@ -13,6 +13,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
 from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, execute_standard_list
+from app.common.preconditions import private_conflict
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
     department_filter,
@@ -20,7 +21,6 @@ from app.systems.access.policy.checks import (
 )
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import feature_gate
-from app.systems.openview.automations import service as calc_service
 from app.systems.openview.automations._routing import (
     database_errors,
     lock_department_module,
@@ -175,11 +175,11 @@ def create_module_automation(
         _lock_department_module(db, module, actor)
         rules = service.active_automations(db, module.id)
         if service.automation_name_in_use(rules, payload.name):
-            raise calc_service.conflict(
+            raise private_conflict(
                 "name_conflict", f"An automation named {payload.name} already exists"
             )
         if len(rules) >= AUTOMATION_LIMIT:
-            raise calc_service.conflict(
+            raise private_conflict(
                 "limit_reached",
                 f"The module already holds {AUTOMATION_LIMIT} automations",
             )

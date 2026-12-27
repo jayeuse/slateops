@@ -12,6 +12,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity
 from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, execute_standard_list
+from app.common.preconditions import private_conflict
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
     require_department_manage,
@@ -129,11 +130,11 @@ def create_module_guard(
         _lock_department_module(db, module, actor)
         guards = service.active_guards(db, module.id)
         if service.guard_name_in_use(guards, payload.name):
-            raise calc_service.conflict(
+            raise private_conflict(
                 "guard_name_conflict", f"A guard named {payload.name} already exists"
             )
         if len(guards) >= service.GUARD_LIMIT:
-            raise calc_service.conflict(
+            raise private_conflict(
                 "limit_reached",
                 f"The module already holds {service.GUARD_LIMIT} guards",
             )
@@ -153,7 +154,7 @@ def create_module_guard(
             g.kind == "status_path" and g.status_field_id == validated.get("status_field_id")
             for g in guards
         ):
-            raise calc_service.conflict(
+            raise private_conflict(
                 "status_path_exists", "This field already has a status path"
             )
         message = payload.name if payload.kind == "status_path" else (payload.message or "")
@@ -211,7 +212,7 @@ def update_module_guard(
         if payload.name is not None and service.guard_name_in_use(
             guards, next_name, excluding=guard.id
         ):
-            raise calc_service.conflict(
+            raise private_conflict(
                 "guard_name_conflict", f"A guard named {next_name} already exists"
             )
 
@@ -290,7 +291,7 @@ def update_module_guard(
                 and g.status_field_id == validated.get("status_field_id")
                 for g in guards
             ):
-                raise calc_service.conflict(
+                raise private_conflict(
                     "status_path_exists", "This field already has a status path"
                 )
             guard.conditions = validated["conditions"]

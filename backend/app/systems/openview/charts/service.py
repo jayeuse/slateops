@@ -14,6 +14,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.dependencies.auth import CurrentIdentity, get_current_user
 from app.common.listing import ListQuerySpec, execute_standard_list
+from app.common.preconditions import private_conflict
 from app.systems.access.policy.checks import (
     forbidden,
     module_filter,
@@ -44,12 +45,10 @@ from app.systems.sandbox.records.query_schemas import DateSeriesAggregateQuery, 
 CACHE = {"Cache-Control": "private, no-store"}
 
 
-def conflict(code: str, message: str, **extra: object) -> HTTPException:
-    return HTTPException(409, detail={"code": code, "message": message, **extra}, headers=CACHE)
-
-
 def invalid_chart() -> HTTPException:
-    return conflict("chart_invalid", "The Chart source, type or selected fields are unavailable")
+    return private_conflict(
+        "chart_invalid", "The Chart source, type or selected fields are unavailable"
+    )
 
 
 def read_chart(db: Session, actor: User, chart_id: UUID) -> Chart:

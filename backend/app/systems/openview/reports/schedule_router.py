@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.common.dependencies import CurrentIdentity, get_current_identity, get_current_user
 from app.common.dependencies.headers import private_no_store
-from app.common.preconditions import stale_revision
+from app.common.preconditions import conflict, stale_revision
 from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.systems.access.policy.checks import module_filter, require_fresh_module_access
@@ -51,13 +51,6 @@ def _not_found() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, detail="Report not found")
 
 
-def _conflict(code: str, message: str, **extra: int) -> HTTPException:
-    return HTTPException(
-        status.HTTP_409_CONFLICT,
-        detail={"code": code, "message": message, **extra},
-    )
-
-
 def _report(db: Session, actor: User, report_id: UUID, *, lock: bool) -> Report:
     statement = select(Report).where(
         Report.id == report_id, module_filter(db, actor, AccessLevel.READ, Report.module_id)
@@ -68,7 +61,7 @@ def _report(db: Session, actor: User, report_id: UUID, *, lock: bool) -> Report:
     if report is None:
         raise _not_found()
     if report.is_deleted or report.deleted_at is not None:
-        raise _conflict("report_archived", "Restore the Report before managing its schedule")
+        raise conflict("report_archived", "Restore the Report before managing its schedule")
     return report
 
 
@@ -89,7 +82,7 @@ def _require_runnable(db: Session, report: Report) -> None:
     """An enabled schedule needs an active source module and a valid recipe."""
 
     if report_source(db, report, lock=True) is None:
-        raise _conflict("schedule_ineligible", "The Report is unavailable for scheduling")
+        raise conflict("schedule_ineligible", "The Report is unavailable for scheduling")
     validate_report_recipe(
         db, report.module_id, ReportRecipe.model_validate(report.recipe), reader=None
     )
@@ -176,7 +169,7 @@ def _commit(db: Session) -> None:
         db.commit()
     except (IntegrityError, OperationalError) as error:
         db.rollback()
-        raise _conflict(
+        raise conflict(
             "schedule_conflict", "The schedule changed; reload before saving"
         ) from error
 
@@ -206,7 +199,7 @@ def create_report_schedule(
     report = _report(db, user, report_id, lock=True)
     _require_manager(db, identity, report)
     if _policy(db, report.id, lock=True) is not None:
-        raise _conflict("schedule_exists", "The Report already has a schedule")
+        raise conflict("schedule_exists", "The Report already has a schedule")
     if payload.enabled:
         _require_runnable(db, report)
     policy = ReportSchedule(

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity
 from app.common.dependencies.headers import private_no_store
 from app.common.expressions.grammar import parse_stored
+from app.common.preconditions import private_conflict
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
     require_department_manage,
@@ -136,11 +137,11 @@ def create_calculated_field(
         _lock_department_module(db, module, actor, extra_module_ids=extra_mod_ids)
         fields = service.active_fields(db, module.id)
         if service.name_in_use(fields, payload.name):
-            raise service.conflict(
+            raise private_conflict(
                 "field_name_conflict", f"A field named {payload.name} already exists"
             )
         if service.calculated_count(fields) >= service.CALCULATED_FIELD_LIMIT:
-            raise service.conflict(
+            raise private_conflict(
                 "limit_reached",
                 f"The module already holds {service.CALCULATED_FIELD_LIMIT} calculated fields",
             )
@@ -215,7 +216,7 @@ def update_calculated_field(
         if payload.name is not None and service.name_in_use(
             fields, payload.name, excluding=field.id
         ):
-            raise service.conflict(
+            raise private_conflict(
                 "field_name_conflict", f"A field named {payload.name} already exists"
             )
         should_backfill = False
@@ -262,7 +263,7 @@ def close_calculated_field(
         org_calc = service.org_calculated_fields(db, module.org_id)
         used = service.dependents(org_calc, field) + guard_dependents(db, module.org_id, field)
         if used:
-            raise service.conflict(
+            raise private_conflict(
                 "field_in_use",
                 f"{field.name} is used by other calculated fields or guards",
                 dependents=used,

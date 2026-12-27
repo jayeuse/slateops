@@ -10,12 +10,12 @@ from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user, require_admin
 from app.common.dependencies.headers import private_no_store
-from app.common.preconditions import stale_revision
+from app.common.preconditions import conflict, stale_revision
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel, Group
 from app.systems.access.users.models import User
 from app.systems.boards.models import Board, BoardGroup, BoardScope
-from app.systems.boards.router import _board_with_access, _conflict
+from app.systems.boards.router import _board_with_access
 from app.systems.boards.schemas import (
     BoardGroupResponse,
     BoardGroupsReplace,
@@ -30,7 +30,7 @@ Database = Annotated[Session, Depends(get_db)]
 
 def _project(board: Board) -> None:
     if board.scope != BoardScope.PROJECT.value:
-        raise _conflict(
+        raise conflict(
             "board_scope_fixed",
             "Only project Boards have groups; company and department Boards follow Access",
         )
@@ -118,6 +118,6 @@ def replace_board_groups(
             db.commit()
         except IntegrityError as error:
             db.rollback()
-            raise _conflict("board_groups_conflict", "Board groups changed; reload") from error
+            raise conflict("board_groups_conflict", "Board groups changed; reload") from error
         db.refresh(board)
     return _response(db, board)

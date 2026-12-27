@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.common.preconditions import require_updated_at_match
+from app.common.preconditions import private_conflict, require_updated_at_match
 from app.systems.access.policy.checks import can_read_module
 from app.systems.access.users.models import User
 from app.systems.comms.messages.admission import authorize_send as authorize_send
@@ -84,7 +84,7 @@ def _verify_can_post_in_channels(
                 SendRequest(client_key=uuid7(), body="Automation post check"),
             )
         except (ValueError, HTTPException) as error:
-            raise calc_service.conflict(
+            raise private_conflict(
                 "poster_cannot_post",
                 "You cannot post in one of the selected channels",
             ) from error
@@ -102,7 +102,7 @@ def _require_current_approvals(
     if not missing:
         return
     names = [name or "another department" for _department_id, name, _value in missing]
-    raise calc_service.conflict(
+    raise private_conflict(
         "approval_required",
         f"Waiting for {', '.join(names)} approval",
         departments=[
@@ -127,7 +127,7 @@ def apply_automation_update(
 
     next_name = payload.name if payload.name is not None else rule.name
     if payload.name is not None and automation_name_in_use(rules, next_name, excluding=rule.id):
-        raise calc_service.conflict(
+        raise private_conflict(
             "name_conflict", f"An automation named {next_name} already exists"
         )
 
@@ -145,7 +145,7 @@ def apply_automation_update(
     next_enabled = payload.enabled if payload.enabled is not None else rule.enabled
 
     if rule.repair is not None and next_enabled and not definition_changed:
-        raise calc_service.conflict(
+        raise private_conflict(
             "automation_needs_repair",
             "Repair this automation before enabling it",
         )
