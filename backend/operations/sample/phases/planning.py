@@ -7,6 +7,9 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
+from app.systems.access.policy.models import AccessLevel
+from app.systems.access.policy.scope import rank
+from app.systems.sandbox.designs.field_schemas import FIELD_KINDS
 from operations.sample.actors import planned_access_level
 from operations.sample.catalog import _doc_id
 from operations.sample.packs.interface import OrganizationPack
@@ -23,20 +26,6 @@ from operations.sample.packs.types import ModuleSpec, PersonSpec
 if TYPE_CHECKING:
     from operations.sample.blueprint import SampleDataset
 
-_LEVELS = {"read": 1, "write": 2, "manage": 3}
-_SIMPLE_KIND = {
-    "Text": "text",
-    "Long text": "long-text",
-    "Number": "number",
-    "Integer": "integer",
-    "Date": "date",
-    "Date/Time": "datetime",
-    "Checkbox": "checkbox",
-    "Select": "select",
-    "Email": "email",
-    "URL": "url",
-    "User": "user",
-}
 
 
 def _person(pack: OrganizationPack, key: str) -> PersonSpec:
@@ -86,7 +75,7 @@ def _board_level(pack: OrganizationPack, person_key: str, department_key: str) -
     spec = pack.content.data
     department_group, department_level = spec.department_groups[department_key]
     levels = [
-        _LEVELS[level]
+        rank(AccessLevel(level))
         for group, level in (*spec.project_groups, (department_group, department_level))
         if group in person.groups
     ]
@@ -157,7 +146,7 @@ def _replacement_access(
 
 
 def _module_score(module: ModuleSpec) -> int:
-    kinds = {_SIMPLE_KIND[field.type] for field in module.fields}
+    kinds = {FIELD_KINDS[field.type] for field in module.fields}
     score = int(bool(kinds & {"date", "datetime"})) * 4
     score += int(bool(kinds & {"number", "integer"})) * 3
     score += int("select" in kinds) * 2

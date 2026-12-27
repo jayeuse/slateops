@@ -3,8 +3,8 @@
 import hashlib
 import re
 from collections.abc import Mapping
+from functools import partial
 from typing import Any, cast
-from uuid import UUID
 
 from pydantic import ValidationError
 
@@ -16,10 +16,12 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _canonical_uuid,
     _read_json,
     _record_mapping,
     _request,
     _result,
+    _step_uuid,
 )
 
 _FACETS = ("id", "sequence", "kind", "label", "contentHash", "performedBy")
@@ -48,17 +50,14 @@ def plan_version_prune(dataset: SampleDataset) -> tuple[PhaseAction, ...]:
     )
 
 
+_DIFFERS = "Owned Sandbox version proof is incomplete or changed"
+
+
 def _refuse(step: str) -> SamplePhaseActionError:
-    return SamplePhaseActionError("Owned Sandbox version proof is incomplete or changed", step=step)
+    return SamplePhaseActionError(_DIFFERS, step=step)
 
 
-def _uuid(value: object, step: str) -> str:
-    try:
-        if not isinstance(value, str) or str(UUID(value)) != value:
-            raise ValueError
-    except ValueError:
-        raise _refuse(step) from None
-    return value
+_uuid = partial(_step_uuid, _canonical_uuid, _DIFFERS)
 
 
 def _document(client: SampleClient, step: str) -> dict[str, Any]:

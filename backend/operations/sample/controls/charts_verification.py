@@ -13,8 +13,9 @@ from app.systems.openview.dashboards.schemas import DashboardResponse
 from operations.sample.blueprint import SampleDataset
 from operations.sample.client import SampleClient, SampleClientError
 from operations.sample.controls.charts_consumers import _dashboard_specs
-from operations.sample.controls.charts_receipts import _facts, _uuid
+from operations.sample.controls.charts_receipts import _facts
 from operations.sample.packs.phase_types import PhaseAction
+from operations.sample.phases.actions import _receipt_uuid
 
 
 def verify_chart_list(
@@ -117,7 +118,7 @@ def verify_chart_evidence(
             raise ValueError("Chart write sequence length differs")
         local = set()
         for row, (step, method, path, status, actor) in zip(rows, expected, strict=True):
-            request_id = _uuid(row["request_id"])
+            request_id = _receipt_uuid(row["request_id"])
             if (
                 (
                     row["step"],
@@ -294,7 +295,7 @@ def verify_chart_controls(
             if (
                 response.status_code != 200
                 or not same
-                or _uuid(response.headers.get("X-Request-ID")) is None
+                or _receipt_uuid(response.headers.get("X-Request-ID")) is None
             ):
                 raise ValueError("Fresh Chart/source state differs")
         return {"charts_archived": 1, "chart_sources_preserved": 1}, issues
@@ -327,12 +328,12 @@ def certify_retained_chart_dashboards(
             for index, line in enumerate(path.read_text().splitlines()):
                 event = json.loads(line)
                 if event.get("event") == "request_started":
-                    attempt = _uuid(event["attempt_id"])
+                    attempt = _receipt_uuid(event["attempt_id"])
                     if attempt in attempts:
                         raise ValueError("Duplicate native attempt")
                     attempts[attempt] = (path, index, event)
                 elif event.get("event") == "request_finished":
-                    attempt = _uuid(event["attempt_id"])
+                    attempt = _receipt_uuid(event["attempt_id"])
                     if attempt in finished_attempts or attempt not in attempts:
                         raise ValueError("Unmatched or repeated native finished attempt")
                     source, start_index, started = attempts[attempt]
@@ -340,7 +341,7 @@ def certify_retained_chart_dashboards(
                         raise ValueError("Native attempt crosses journals")
                     finished_attempts.add(attempt)
                     if event.get("request_id"):
-                        request = _uuid(event["request_id"])
+                        request = _receipt_uuid(event["request_id"])
                         if request in native:
                             raise ValueError("Duplicate native request")
                         native[request] = (event, started)
@@ -381,7 +382,7 @@ def certify_retained_chart_dashboards(
         ):
             raise ValueError("Dashboard create/clear provenance differs")
         response = client.request("GET", f"/api/dashboards/{dashboard_id}")
-        _uuid(response.headers.get("X-Request-ID"))
+        _receipt_uuid(response.headers.get("X-Request-ID"))
         current = DashboardResponse.model_validate_json(response.content, strict=True)
         if (
             response.status_code != 200

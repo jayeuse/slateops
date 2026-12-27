@@ -5,6 +5,8 @@ from __future__ import annotations
 import random
 from typing import TYPE_CHECKING, Any
 
+from app.systems.access.policy.models import AccessLevel
+from app.systems.access.policy.scope import rank
 from operations.sample.packs import default_pack
 from operations.sample.packs.interface import OrganizationPack
 
@@ -18,9 +20,6 @@ def _pack(organization: OrganizationPack | None) -> OrganizationPack:
 
 def department_lead(department: str, organization: OrganizationPack | None = None) -> str:
     return _pack(organization).actors.team_keys[department][0]
-
-
-_LEVELS = {"read": 1, "write": 2, "manage": 3}
 
 
 def planned_access_level(
@@ -43,7 +42,7 @@ def planned_access_level(
         general = [level for dept, module, level in rows if dept == department and module is None]
         chosen = specific or general
         if chosen:
-            best = max(best, max(_LEVELS.get(level, 0) for level in chosen))
+            best = max(best, max(rank(AccessLevel(level)) for level in chosen))
     return min(best, 1) if person.role == "guest" else best
 
 

@@ -9,8 +9,9 @@ from app.systems.access.users.schemas import UserPreferencesResponse
 from operations.sample.blueprint import SampleDataset
 from operations.sample.client import SampleClient, SampleClientError
 from operations.sample.controls.planned_actors import planned_actor_id
-from operations.sample.controls.request_verification import _canonical_uuid, verify_request_evidence
+from operations.sample.controls.request_verification import verify_request_evidence
 from operations.sample.packs.phase_types import PHASE_KINDS, PhaseAction
+from operations.sample.phases.actions import _canonical_uuid
 from operations.sample.verification.core import SampleVerificationError
 
 _CONTROL_KINDS = frozenset(kind for kind in PHASE_KINDS if kind.endswith("_controls"))

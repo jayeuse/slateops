@@ -7,7 +7,7 @@ from app.common.listing import TOTAL_CAP
 from app.systems.access.users.schemas import AppearancePreferences
 from operations.sample.blueprint import SampleDataset
 from operations.sample.packs.phase_types import PhaseAction
-from operations.sample.phases.actions import SamplePhaseActionError
+from operations.sample.phases.actions import SamplePhaseActionError, _canonical_uuid
 
 
 def validate_platform_page(
@@ -55,7 +55,6 @@ def verify_platform_evidence(
         RECORD_KEYS,
         plan_platform_controls,
     )
-    from operations.sample.controls.request_verification import _canonical_uuid
 
     rows, mappings = result.get("request_evidence"), manifest.get("mappings")
     operation = action.values.get("operation")

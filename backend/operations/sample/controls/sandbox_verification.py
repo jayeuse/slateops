@@ -21,6 +21,7 @@ from operations.sample.controls.sandbox import (
 )
 from operations.sample.packs.phase_types import PhaseAction
 from operations.sample.phases.actions import SamplePhaseActionError
+from operations.sample.phases.design_common import _canonical_document
 from operations.sample.phases.expectations import read_phase_plan
 from operations.sample.verification.core import SampleVerificationError
 
@@ -302,9 +303,7 @@ def _verify_lifecycle_controls(
             or current["revision"] < 1
         ):
             raise ValueError
-        document = SandboxDocument.model_validate(current["document"]).model_dump(
-            mode="json", by_alias=True, exclude_none=True
-        )
+        document = _canonical_document(current["document"], step="verify_lifecycle_document")
         bindings_response = admin.request("GET", "/api/sandbox/bindings")
         if bindings_response.status_code != 200:
             raise ValueError

@@ -74,6 +74,37 @@ def _id(values: Mapping[str, object], key: str, *, label: str, step: str) -> str
         ) from None
 
 
+def _parsed_uuid(value: object) -> str | None:
+    """The loose ID check: any spelling of an ID, returned in the usual one."""
+    try:
+        return str(UUID(str(value)))
+    except ValueError:
+        return None
+
+
+def _canonical_uuid(value: object) -> str | None:
+    """The strict ID check: only text that already has the usual spelling."""
+    return value if isinstance(value, str) and _parsed_uuid(value) == value else None
+
+
+def _receipt_uuid(value: object) -> str:
+    """The strict check for saved evidence, whose readers refuse it on a ``ValueError``."""
+    identifier = _canonical_uuid(value)
+    if identifier is None:
+        raise ValueError("Receipt identity is not canonical")
+    return identifier
+
+
+def _step_uuid(
+    check: Callable[[object], str | None], message: str, value: object, step: str
+) -> str:
+    """One of the two checks, for a control step that cannot go on without the ID."""
+    identifier = check(value)
+    if identifier is None:
+        raise SamplePhaseActionError(message, step=step)
+    return identifier
+
+
 def _mapped_id(context: PhaseExecutionContext, kind: str, logical_id: str, *, step: str) -> str:
     bucket = context.runtime_mappings.get(kind, {})
     if logical_id in bucket:
@@ -214,6 +245,59 @@ def _request(
             status_code=response.status_code,
         )
     return response
+
+
+def _caller(
+    action: PhaseAction,
+    context: PhaseExecutionContext,
+    evidence: list[dict[str, object]],
+    on_substep: PhaseSubstep | None,
+    actor_key: str = "admin",
+) -> Callable[..., httpx.Response]:
+    """The requests of one control; ``actor_key`` sends each one that names no other actor."""
+
+    def call(
+        method: str,
+        path: str,
+        step: str,
+        expected: int = 200,
+        actor: str = actor_key,
+        **options: Any,
+    ) -> httpx.Response:
+        return _request(
+            action,
+            context,
+            evidence,
+            actor_key=actor,
+            method=method,
+            path=path,
+            step=step,
+            expected=expected,
+            on_substep=on_substep,
+            **options,
+        )
+
+    return call
+
+
+def _route_caller(
+    action: PhaseAction,
+    context: PhaseExecutionContext,
+    evidence: list[dict[str, object]],
+    on_substep: PhaseSubstep | None,
+    routes: set[tuple[str, str]],
+    actor_key: str,
+) -> Callable[..., httpx.Response]:
+    """The requests of a control that also proves which route templates it reached."""
+    send = _caller(action, context, evidence, on_substep, actor_key)
+
+    def call(
+        step: str, method: str, path: str, template: str, expected: int, **options: Any
+    ) -> httpx.Response:
+        routes.add((method, template))
+        return send(method, path, step, expected, **options)
+
+    return call
 
 
 def _request_object(

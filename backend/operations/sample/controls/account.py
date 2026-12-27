@@ -3,6 +3,7 @@
 import secrets
 from collections.abc import Mapping
 from contextlib import ExitStack
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -16,8 +17,10 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _parsed_uuid,
     _read_json,
     _request_id,
+    _step_uuid,
 )
 from operations.sample.population.invitations import InvitationMailbox, SampleInvitationError
 from operations.sample.population.people import SampleActorCredential
@@ -58,11 +61,7 @@ _WRITES = {
 }
 
 
-def _uuid(value: object, step: str) -> str:
-    try:
-        return str(UUID(str(value)))
-    except ValueError:
-        raise SamplePhaseActionError("Account control identity is invalid", step=step) from None
+_uuid = partial(_step_uuid, _parsed_uuid, "Account control identity is invalid")
 
 
 def _current_session(response: httpx.Response, step: str) -> str:

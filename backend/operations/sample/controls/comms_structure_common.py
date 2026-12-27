@@ -16,10 +16,10 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _caller,
     _id,
     _read_json,
     _record_mapping,
-    _request,
 )
 
 CONVERSATION: TypeAdapter[Any] = TypeAdapter(Conversation)
@@ -78,28 +78,7 @@ class StructureRun:
         )
         self.evidence: list[dict[str, object]] = []
         self.mappings: list[dict[str, str]] = []
-
-    def call(
-        self,
-        method: str,
-        path: str,
-        step: str,
-        expected: int = 200,
-        actor: str = "admin",
-        **kwargs: Any,
-    ) -> httpx.Response:
-        return _request(
-            self.action,
-            self.context,
-            self.evidence,
-            actor_key=actor,
-            method=method,
-            path=path,
-            step=step,
-            expected=expected,
-            on_substep=self.on_substep,
-            **kwargs,
-        )
+        self.call = _caller(action, context, self.evidence, on_substep)
 
     def resource(self, response: httpx.Response, kind: str, step: str) -> dict[str, Any]:
         try:

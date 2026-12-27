@@ -1,9 +1,6 @@
 """Primary/partner send-to-inbox receipts through the existing notification API."""
 
-from typing import Any
 from uuid import uuid4
-
-import httpx
 
 from app.systems.comms.messages.schemas import LiveMessage
 from app.systems.comms.notifications import CommsNotificationResponse
@@ -18,9 +15,9 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _caller,
     _id,
     _mapped_id,
-    _request,
     _result,
 )
 
@@ -69,10 +66,7 @@ def execute_comms_notification_control(
     conversation = _mapped_id(context, "comms_conversations", action.target_key, step=action.key)
     evidence: list[dict[str, object]] = []
 
-    def call(method: str, path: str, step: str, expected: int = 200,
-             actor: str = recipient, **kwargs: Any) -> httpx.Response:
-        return _request(action, context, evidence, actor_key=actor, method=method, path=path,
-                        step=step, expected=expected, on_substep=on_substep, **kwargs)
+    call = _caller(action, context, evidence, on_substep, recipient)
 
     def count(step: str) -> int:
         return UnreadCountResponse.model_validate_json(

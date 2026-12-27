@@ -3,7 +3,6 @@
 import json
 from collections.abc import Mapping
 from typing import Any
-from uuid import UUID
 
 from app.systems.openview.charts.schemas import ChartResponse, ChartUsageResponse
 from app.systems.openview.dashboards.schemas import DashboardResponse
@@ -11,12 +10,7 @@ from operations.sample.blueprint import SampleDataset
 from operations.sample.controls import charts_consumers
 from operations.sample.controls.charts import CONTROL_KEY, plan_chart_control
 from operations.sample.packs.phase_types import PhaseAction
-
-
-def _uuid(value: object) -> str:
-    if not isinstance(value, str) or str(UUID(value)) != value:
-        raise ValueError("Chart receipt identity is not canonical")
-    return value
+from operations.sample.phases.actions import _receipt_uuid
 
 
 def _facts(
@@ -54,7 +48,7 @@ def _facts(
     ) or any(result.get(key) is not value for key, value in action.expected_end_state.items()):
         raise ValueError("Chart attribution or outcome differs")
     ids = {
-        key: _uuid(result[key])
+        key: _receipt_uuid(result[key])
         for key in ("chart_id", "dashboard_id", "source_dashboard_id")
     }
     if len(set(ids.values())) != len(ids):
@@ -83,7 +77,7 @@ def _facts(
     grouped: dict[str, list[Mapping[str, Any]]] = {}
     seen = set()
     for row in receipts:
-        identifier = _uuid(row["request_id"])
+        identifier = _receipt_uuid(row["request_id"])
         if (
             identifier in seen
             or row["actor_key"] not in {"admin", action.actor_key}

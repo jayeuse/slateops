@@ -14,8 +14,8 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _caller,
     _id,
-    _request,
     _result,
 )
 
@@ -82,10 +82,7 @@ def execute_moderation_control(
     person = _id(context.user_ids, member, label="member", step=action.key)
     evidence: list[dict[str, object]] = []
 
-    def call(method: str, path: str, step: str, expected: int = 200,
-             actor: str = "admin", **kwargs: Any) -> httpx.Response:
-        return _request(action, context, evidence, actor_key=actor, method=method, path=path,
-                        step=step, expected=expected, on_substep=on_substep, **kwargs)
+    call = _caller(action, context, evidence, on_substep)
 
     created = call("POST", "/api/comms/conversations", "create_owned_room", 201, json_body={
         "name": "Owned moderation check", "scope": "organization",

@@ -5,11 +5,8 @@ import io
 import time
 import zipfile
 from datetime import UTC, datetime, timedelta
-from typing import Any
 from uuid import uuid4
 from xml.etree import ElementTree
-
-import httpx
 
 from operations.sample.blueprint import SampleDataset
 from operations.sample.controls.comms_structure_common import bound_context, check
@@ -18,8 +15,8 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _caller,
     _id,
-    _request,
     _result,
 )
 
@@ -85,21 +82,7 @@ def execute_comms_job_control(
     _id(context.user_ids, member, label="member", step=action.key)
     evidence: list[dict[str, object]] = []
 
-    def call(
-        method: str, path: str, step: str, expected: int = 200, actor: str = "admin", **kwargs: Any
-    ) -> httpx.Response:
-        return _request(
-            action,
-            context,
-            evidence,
-            actor_key=actor,
-            method=method,
-            path=path,
-            step=step,
-            expected=expected,
-            on_substep=on_substep,
-            **kwargs,
-        )
+    call = _caller(action, context, evidence, on_substep)
 
     room = call(
         "POST",

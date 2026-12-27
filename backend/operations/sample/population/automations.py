@@ -16,6 +16,7 @@ from operations.sample.population.run import (
     _api_id,
     _record_if_match,
 )
+from operations.sample.verification.automations import _applied_actions
 from operations.sample.verification.core import SampleVerificationError, list_all_rows
 
 # The automation worker applies a rule shortly after its record write; several
@@ -308,13 +309,6 @@ def _automation_runs(admin: SampleClient, automation_id: str) -> list[Mapping[st
         ) from None
 
 
-def _applied_actions(run: Mapping[str, Any]) -> int:
-    summary = run.get("summary")
-    if not isinstance(summary, list):
-        return 0
-    return sum(
-        1 for item in summary if isinstance(item, Mapping) and item.get("outcome") == "applied"
-    )
 
 
 def _candidate_records(
