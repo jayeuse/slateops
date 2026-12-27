@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, apiContractError, apiFetch } from "@/lib/api";
+import { collectAllPages } from "@/lib/list-pagination";
 import {
   getCalculatedFieldConflict,
   type CalculatedFieldDependent,
@@ -120,23 +121,23 @@ export type DepartmentLinkRefusal =
 export async function listDepartmentLinks(
   signal?: AbortSignal,
 ): Promise<DepartmentLinkField[]> {
-  const items: DepartmentLinkField[] = [];
-  for (let page = 0; page < 20; page += 1) {
-    const query = new URLSearchParams({
-      type: "relationship",
-      deleted: "exclude",
-      limit: "100",
-      offset: String(page * 100),
-    });
-    const result = await openViewReadFetch(
-      `/fields?${query}`,
-      listSchema(departmentLinkSchema),
-      { cache: "no-store", signal },
-    );
-    items.push(...result.items.filter((item) => !item.isDeleted));
-    if (!result.pagination.hasMore) break;
-  }
-  return items;
+  const items = await collectAllPages(
+    (offset) => {
+      const query = new URLSearchParams({
+        type: "relationship",
+        deleted: "exclude",
+        limit: "100",
+        offset: String(offset),
+      });
+      return openViewReadFetch(
+        `/fields?${query}`,
+        listSchema(departmentLinkSchema),
+        { cache: "no-store", signal },
+      );
+    },
+    { maxPages: 20, onOverflow: "stop", pageSize: 100 },
+  );
+  return items.filter((item) => !item.isDeleted);
 }
 
 /** Lists live modules in a department for the link target selector (spec 3.3). */
@@ -145,23 +146,22 @@ export async function listDepartmentModules(
   signal?: AbortSignal,
 ): Promise<DepartmentModuleSummary[]> {
   const validDeptId = uuidSchema.parse(departmentId);
-  const items: DepartmentModuleSummary[] = [];
-  for (let page = 0; page < 10; page += 1) {
-    const query = new URLSearchParams({
-      department_id: validDeptId,
-      deleted: "exclude",
-      limit: "100",
-      offset: String(page * 100),
-    });
-    const result = await openViewReadFetch(
-      `/modules?${query}`,
-      listSchema(departmentModuleSchema),
-      { cache: "no-store", signal },
-    );
-    items.push(...result.items);
-    if (!result.pagination.hasMore) break;
-  }
-  return items;
+  return collectAllPages(
+    (offset) => {
+      const query = new URLSearchParams({
+        department_id: validDeptId,
+        deleted: "exclude",
+        limit: "100",
+        offset: String(offset),
+      });
+      return openViewReadFetch(
+        `/modules?${query}`,
+        listSchema(departmentModuleSchema),
+        { cache: "no-store", signal },
+      );
+    },
+    { maxPages: 10, onOverflow: "stop", pageSize: 100 },
+  );
 }
 
 /** Creates an in-department link field from OpenView (D4, AC-5). */

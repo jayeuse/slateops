@@ -54,6 +54,45 @@ export function hasMoreAgreesWithTotal(page: PageCounts): boolean {
     : page.hasMore === end < page.total;
 }
 
+type ReadPage<Item> = {
+  items: readonly Item[];
+  pagination: { hasMore: boolean } | { has_more: boolean };
+};
+
+/**
+ * Reads a list page by page to its end. `read` gets the offset of the page.
+ *
+ * The next offset is the number of rows read, or whole pages of `pageSize`.
+ * A page that promises more rows after `maxPages`, or that is empty, ends the
+ * read: "stop" returns the rows read so far, a function throws its error.
+ */
+export async function collectAllPages<Item>(
+  read: (offset: number) => Promise<ReadPage<Item>>,
+  {
+    maxPages,
+    onOverflow,
+    pageSize,
+  }: {
+    maxPages: number;
+    onOverflow: "stop" | (() => Error);
+    pageSize?: number;
+  },
+): Promise<Item[]> {
+  const items: Item[] = [];
+  for (let page = 0; page < maxPages; page += 1) {
+    const { items: rows, pagination } = await read(
+      pageSize === undefined ? items.length : page * pageSize,
+    );
+    items.push(...rows);
+    const more =
+      "hasMore" in pagination ? pagination.hasMore : pagination.has_more;
+    if (!more) return items;
+    if (rows.length === 0) break;
+  }
+  if (onOverflow === "stop") return items;
+  throw onOverflow();
+}
+
 /** A count in list text, grouped in English: "1,234". */
 export function listNumberText(value: number): string {
   return value.toLocaleString("en-US");

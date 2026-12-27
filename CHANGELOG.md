@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: every screen that needs a whole list reads its pages through one shared loop. (#308)
 - Internal: every panel finds its scrolling area with one shared search. (#307)
 - Internal: the end of a long list (Load more, Try again, Refresh) takes its values from one place. (#306)
 - Internal: every screen reads the screen size through one shared hook. (#305)

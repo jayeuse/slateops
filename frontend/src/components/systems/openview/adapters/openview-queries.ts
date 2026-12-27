@@ -8,6 +8,7 @@ import {
 import { ApiError } from "@/lib/api";
 import { isApiAccessLoss } from "@/lib/api-errors";
 import { getAuthMe } from "@/lib/auth-api";
+import { collectAllPages } from "@/lib/list-pagination";
 import { listOpenViewCharts } from "./charts-api";
 import {
   getOpenViewDepartment,
@@ -279,18 +280,20 @@ const ALL_FIELDS_PAGE_LIMIT = 50;
 export const allFieldsOptions = (moduleId: string) =>
   queryOptions({
     queryKey: openViewKeys.fieldsAll(moduleId),
-    queryFn: async () => {
-      const fields: OpenViewDataSourceField[] = [];
-      for (let page = 0; page < ALL_FIELDS_PAGE_LIMIT; page += 1) {
-        const result = await listOpenViewDataSourceFields(moduleId, {
-          limit: CATALOG_PAGE_SIZE,
-          offset: page * CATALOG_PAGE_SIZE,
-        });
-        fields.push(...result.items);
-        if (!result.pagination.hasMore) return fields;
-      }
-      throw new Error("The field catalog has more pages than expected");
-    },
+    queryFn: (): Promise<OpenViewDataSourceField[]> =>
+      collectAllPages(
+        (offset) =>
+          listOpenViewDataSourceFields(moduleId, {
+            limit: CATALOG_PAGE_SIZE,
+            offset,
+          }),
+        {
+          maxPages: ALL_FIELDS_PAGE_LIMIT,
+          onOverflow: () =>
+            new Error("The field catalog has more pages than expected"),
+          pageSize: CATALOG_PAGE_SIZE,
+        },
+      ),
     enabled: Boolean(moduleId),
   });
 

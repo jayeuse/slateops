@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetch } from "@/lib/api";
+import { collectAllPages } from "@/lib/list-pagination";
 
 // Live module fields read for the Sandbox inspector so manager-added fields
 // and links (added_by_department_id !== null) appear read-only with their
@@ -57,24 +58,22 @@ export async function listSandboxLiveModuleFields(
   signal?: AbortSignal,
 ): Promise<SandboxLiveModuleField[]> {
   const validModuleId = uuidSchema.parse(moduleId);
-  const items: SandboxLiveModuleField[] = [];
-  for (let page = 0; page < 20; page += 1) {
-    const query = new URLSearchParams({
-      module_id: validModuleId,
-      deleted: "exclude",
-      limit: "100",
-      offset: String(page * 100),
-    });
-    const result = await apiFetch(`/fields?${query}`, liveFieldListSchema, {
-      cache: "no-store",
-      signal,
-    });
-    items.push(
-      ...result.items.filter(
-        (item) => item.moduleId === validModuleId && !item.isDeleted,
-      ),
-    );
-    if (!result.pagination.has_more) break;
-  }
-  return items;
+  const items = await collectAllPages(
+    (offset) => {
+      const query = new URLSearchParams({
+        module_id: validModuleId,
+        deleted: "exclude",
+        limit: "100",
+        offset: String(offset),
+      });
+      return apiFetch(`/fields?${query}`, liveFieldListSchema, {
+        cache: "no-store",
+        signal,
+      });
+    },
+    { maxPages: 20, onOverflow: "stop", pageSize: 100 },
+  );
+  return items.filter(
+    (item) => item.moduleId === validModuleId && !item.isDeleted,
+  );
 }

@@ -7,6 +7,7 @@ import {
   keepRequestId,
 } from "@/lib/api";
 import { readVerifiedExport } from "@/lib/export-download";
+import { collectAllPages } from "@/lib/list-pagination";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 import { openViewReadFetch } from "./openview-access";
 
@@ -228,22 +229,23 @@ async function readEveryPage(
   read: (query: URLSearchParams) => Promise<SheetPage>,
   deleted: "exclude" | "only" = "exclude",
 ): Promise<MyWorksheets> {
-  const items: WorksheetSummary[] = [];
   let total = 0;
-  for (let page = 0; page < MY_SHEETS_MAX_PAGES; page += 1) {
-    const result = await read(
-      new URLSearchParams({
-        limit: String(MY_SHEETS_PAGE),
-        offset: String(items.length),
-        sort_by: "updated_at",
-        sort_order: "desc",
-        deleted,
-      }),
-    );
-    items.push(...result.items);
-    total = result.pagination.total;
-    if (!result.pagination.has_more || result.items.length === 0) break;
-  }
+  const items = await collectAllPages(
+    async (offset) => {
+      const result = await read(
+        new URLSearchParams({
+          limit: String(MY_SHEETS_PAGE),
+          offset: String(offset),
+          sort_by: "updated_at",
+          sort_order: "desc",
+          deleted,
+        }),
+      );
+      total = result.pagination.total;
+      return result;
+    },
+    { maxPages: MY_SHEETS_MAX_PAGES, onOverflow: "stop" },
+  );
   // Past the bound the list is its newest 5,000 sheets, and `total` says how
   // many there are; the screen says so (parent decision, N5).
   return { items, total };
@@ -775,23 +777,22 @@ export async function listWorksheetShares(
   id: string,
   signal?: AbortSignal,
 ): Promise<WorksheetShare[]> {
-  const shares: WorksheetShare[] = [];
-  for (let page = 0; page < SHARE_MAX_PAGES; page += 1) {
-    const query = new URLSearchParams({
-      limit: String(SHARE_PAGE),
-      offset: String(shares.length),
-    });
-    const result = await apiFetch(
-      `${sheetPath(id)}/shares?${query}`,
-      z
-        .object({ items: z.array(shareSchema), pagination: listPagination })
-        .strict(),
-      { cache: "no-store", signal },
-    );
-    shares.push(...result.items);
-    if (!result.pagination.has_more || result.items.length === 0) break;
-  }
-  return shares;
+  return collectAllPages(
+    (offset) => {
+      const query = new URLSearchParams({
+        limit: String(SHARE_PAGE),
+        offset: String(offset),
+      });
+      return apiFetch(
+        `${sheetPath(id)}/shares?${query}`,
+        z
+          .object({ items: z.array(shareSchema), pagination: listPagination })
+          .strict(),
+        { cache: "no-store", signal },
+      );
+    },
+    { maxPages: SHARE_MAX_PAGES, onOverflow: "stop" },
+  );
 }
 
 export type WorksheetShareTarget =

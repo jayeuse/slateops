@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApiError, apiContractError, apiFetch } from "@/lib/api";
 import { apiErrorMessage, isEditionRefusal } from "@/lib/api-errors";
+import { collectAllPages } from "@/lib/list-pagination";
 import { wirePaginationSchema as paginationSchema } from "@/lib/list-pagination-schema";
 import {
   recordGuardWarningWireSchema,
@@ -313,24 +314,24 @@ export async function listModuleGuards(
   signal?: AbortSignal,
 ): Promise<ModuleGuard[]> {
   const validModuleId = uuidSchema.parse(moduleId);
-  const items: ModuleGuard[] = [];
-  for (let page = 0; page < 5; page += 1) {
-    const query = new URLSearchParams({
-      sort: "position",
-      order: "asc",
-      deleted: "exclude",
-      limit: "100",
-      offset: String(page * 100),
-    });
-    const result = await apiFetch(
-      `${moduleGuardsPath(validModuleId)}?${query}`,
-      listSchema(guardResponseSchema),
-      { cache: "no-store", signal },
-    );
-    items.push(...result.items.filter((item) => !item.isDeleted));
-    if (!result.pagination.hasMore) break;
-  }
-  return items;
+  const items = await collectAllPages(
+    (offset) => {
+      const query = new URLSearchParams({
+        sort: "position",
+        order: "asc",
+        deleted: "exclude",
+        limit: "100",
+        offset: String(offset),
+      });
+      return apiFetch(
+        `${moduleGuardsPath(validModuleId)}?${query}`,
+        listSchema(guardResponseSchema),
+        { cache: "no-store", signal },
+      );
+    },
+    { maxPages: 5, onOverflow: "stop", pageSize: 100 },
+  );
+  return items.filter((item) => !item.isDeleted);
 }
 
 function serializeStatusMove(move: StatusMove) {

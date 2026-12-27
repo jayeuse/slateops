@@ -7,6 +7,7 @@ import {
   keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import { collectAllPages } from "@/lib/list-pagination";
 import {
   cardDatesResultsWire,
   cardDetailWire,
@@ -160,32 +161,32 @@ export async function listBoardCards(
   filter: BoardCardsFilter | null = null,
 ): Promise<KanbanCard[]> {
   const boardId = uuid.parse(rawBoardId);
-  const cards: KanbanCard[] = [];
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const query = new URLSearchParams({
-      ...(filter?.dueFrom ? { due_from: filter.dueFrom } : {}),
-      ...(filter?.dueTo ? { due_to: filter.dueTo } : {}),
-      ...(filter?.tab ? { tab: filter.tab } : {}),
-      ...(filter?.excludeInCalendar ? { exclude_in_calendar: "true" } : {}),
-      ...(filter?.windowStart ? { window_start: filter.windowStart } : {}),
-      ...(filter?.windowEnd ? { window_end: filter.windowEnd } : {}),
-      limit: String(PAGE),
-      offset: String(cards.length),
-    });
-    const result = await apiFetch(
-      boardPath(boardId, `/cards?${query.toString()}`),
-      cardsPage,
-      { cache: "no-store" },
-    );
-    if (result.pagination.offset !== cards.length)
-      throw apiContractError(result);
-    for (const card of result.items) {
-      if (card.boardId !== boardId) throw apiContractError(result);
-      cards.push(card);
-    }
-    if (!result.pagination.has_more) return cards;
-  }
-  throw new ApiContractError();
+  return collectAllPages(
+    async (offset) => {
+      const query = new URLSearchParams({
+        ...(filter?.dueFrom ? { due_from: filter.dueFrom } : {}),
+        ...(filter?.dueTo ? { due_to: filter.dueTo } : {}),
+        ...(filter?.tab ? { tab: filter.tab } : {}),
+        ...(filter?.excludeInCalendar ? { exclude_in_calendar: "true" } : {}),
+        ...(filter?.windowStart ? { window_start: filter.windowStart } : {}),
+        ...(filter?.windowEnd ? { window_end: filter.windowEnd } : {}),
+        limit: String(PAGE),
+        offset: String(offset),
+      });
+      const result = await apiFetch(
+        boardPath(boardId, `/cards?${query.toString()}`),
+        cardsPage,
+        { cache: "no-store" },
+      );
+      if (
+        result.pagination.offset !== offset ||
+        result.items.some((card) => card.boardId !== boardId)
+      )
+        throw apiContractError(result);
+      return result;
+    },
+    { maxPages: MAX_PAGES, onOverflow: () => new ApiContractError() },
+  );
 }
 
 function checkCard(boardId: string, card: KanbanCard): KanbanCard {
