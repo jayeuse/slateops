@@ -1,12 +1,14 @@
 """Storage API inventory and cleanup for the guarded reset."""
 
 import json
+from collections.abc import Callable
 
 import httpx
 import pytest
 
 from operations.reset.models import ResetError
 from operations.reset.storage import ResetStorage
+from operations.storage import listing
 
 
 def _storage_api(*, public_bucket: str | None = None):
@@ -108,3 +110,96 @@ def test_prefixed_cleanup_lists_and_deletes_only_the_named_prefixes() -> None:
         f"root-{index:03d}" for index in range(101)
     }
     assert storage.list_prefixed_keys(prefixes) == ()
+
+
+def _reset_listing(respond: Callable[[httpx.Request], httpx.Response]) -> set[str]:
+    client = httpx.Client(transport=httpx.MockTransport(respond))
+    storage = ResetStorage("http://provider.local", "server-secret", 2, client=client)
+    keys = storage.list_prefixed_keys(("slateops-ready/org",))
+    return {key.removeprefix("slateops-ready/org/") for key in keys}
+
+
+def _check_listing(respond: Callable[[httpx.Request], httpx.Response]) -> set[str]:
+    base = "http://provider.local/storage/v1/"
+    with httpx.Client(base_url=base, transport=httpx.MockTransport(respond)) as client:
+        return set(listing.list_bucket(client, "slateops-ready"))
+
+
+def _provider(replies: dict[str, httpx.Response]) -> Callable[[httpx.Request], httpx.Response]:
+    """Answers a list request by its folder; the two callers start in "org" and in ""."""
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(
+                200, json={"id": "slateops-ready", "name": "slateops-ready", "public": False}
+            )
+        folder = json.loads(request.content)["prefix"].removeprefix("org").removeprefix("/")
+        return replies[folder]
+
+    return respond
+
+
+_LISTINGS = pytest.mark.parametrize("listed", [_reset_listing, _check_listing])
+
+
+@_LISTINGS
+def test_both_storage_listings_read_a_folder_in_a_folder(listed) -> None:
+    respond = _provider({
+        "": httpx.Response(200, json=[{"name": "one", "id": None}, {"name": "file", "id": "1"}]),
+        "one": httpx.Response(200, json=[{"name": "two", "id": None}]),
+        "one/two": httpx.Response(200, json=[{"name": "file", "id": "2"}]),
+    })
+    assert listed(respond) == {"file", "one/two/file"}
+
+
+@_LISTINGS
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param(httpx.Response(500, json=[]), id="refused"),
+        pytest.param(httpx.Response(200, content=b"text"), id="not-json"),
+        pytest.param(httpx.Response(200, json={"name": "a", "id": "1"}), id="not-a-list"),
+        pytest.param(
+            httpx.Response(200, json=[{"name": str(n), "id": "1"} for n in range(101)]),
+            id="101-entries",
+        ),
+        pytest.param(httpx.Response(200, json=["text"]), id="entry-not-an-object"),
+        pytest.param(httpx.Response(200, json=[{"name": "", "id": "1"}]), id="no-name"),
+        pytest.param(httpx.Response(200, json=[{"name": "..", "id": "1"}]), id="parent-folder"),
+        pytest.param(httpx.Response(200, json=[{"name": "a/b", "id": "1"}]), id="path-as-name"),
+        pytest.param(httpx.Response(200, json=[{"name": "a", "id": 1}]), id="number-as-id"),
+        pytest.param(httpx.Response(200, json=[{"name": "a", "id": ""}]), id="empty-id"),
+        pytest.param(
+            httpx.Response(200, json=[{"name": "a", "id": "1"}, {"name": "a", "id": "2"}]),
+            id="repeated-object",
+        ),
+        pytest.param(
+            httpx.Response(200, json=[{"name": "a", "id": None}, {"name": "a", "id": "2"}]),
+            id="folder-and-object-with-one-name",
+        ),
+        pytest.param(
+            httpx.Response(200, content=b"[" + b" " * listing.MAX_RESPONSE_BYTES + b"]"),
+            id="too-large",
+        ),
+    ],
+)
+def test_both_storage_listings_stop_on_a_bad_reply(listed, reply: httpx.Response) -> None:
+    respond = _provider({"": reply, "a": httpx.Response(200, json=[])})
+    with pytest.raises((ResetError, listing.StorageListingError)):
+        listed(respond)
+
+
+@_LISTINGS
+def test_both_storage_listings_stop_at_the_folder_limit(listed, monkeypatch) -> None:
+    monkeypatch.setattr(listing, "_MAX_FOLDERS", 3)
+
+    def respond(folders: int) -> Callable[[httpx.Request], httpx.Response]:
+        names = [str(number) for number in range(folders)]
+        return _provider({
+            "": httpx.Response(200, json=[{"name": name, "id": None} for name in names]),
+            **{name: httpx.Response(200, json=[{"name": "f", "id": "1"}]) for name in names},
+        })
+
+    assert listed(respond(2)) == {"0/f", "1/f"}
+    with pytest.raises((ResetError, listing.StorageListingError)):
+        listed(respond(3))
