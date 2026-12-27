@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSpacerRow } from "@/components/ui/infinite-table";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
 import { cn } from "@/lib/utils";
 
@@ -223,16 +224,7 @@ function AuditTable({
           const gap = windowRows.gapBefore(position);
           return (
             <Fragment key={item.key}>
-              {gap > 0 ? (
-                <tr
-                  aria-hidden="true"
-                  role="presentation"
-                  data-spacer="true"
-                  className="border-0"
-                >
-                  <td colSpan={4} className="p-0" style={{ height: gap }} />
-                </tr>
-              ) : null}
+              <TableSpacerRow height={gap} colSpan={4} />
               {entry.kind === "system" ? (
                 <TableRow
                   ref={windowRows.measureElement}
@@ -313,20 +305,7 @@ function AuditTable({
             </Fragment>
           );
         })}
-        {windowRows.trailing > 0 ? (
-          <tr
-            aria-hidden="true"
-            role="presentation"
-            data-spacer="true"
-            className="border-0"
-          >
-            <td
-              colSpan={4}
-              className="p-0"
-              style={{ height: windowRows.trailing }}
-            />
-          </tr>
-        ) : null}
+        <TableSpacerRow height={windowRows.trailing} colSpan={4} />
       </TableBody>
     </table>
   );

@@ -4,7 +4,6 @@ import { formatDateTime } from "../helpers/people";
 
 import { LogOut, Monitor, Smartphone, UsersRound } from "lucide-react";
 import {
-  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -29,10 +28,7 @@ import { SessionsTableSkeleton } from "./table-skeleton";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  DataTableHeader,
-  type DataTableColumn,
-} from "@/components/ui/data-table";
+import { type DataTableColumn } from "@/components/ui/data-table";
 import {
   Empty,
   EmptyDescription,
@@ -45,8 +41,8 @@ import {
   InfiniteListFooter,
   InfiniteListUpdates,
 } from "@/components/ui/infinite-list";
-import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { InfiniteTable } from "@/components/ui/infinite-table";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
 import { ApiError } from "@/lib/api";
 import {
@@ -134,115 +130,6 @@ function endSessionName(session: AccessAdminSession) {
 }
 
 type SessionFilterKey = "status" | "device";
-
-function SessionsDesktopTable({
-  columns,
-  rows,
-  total,
-  totalIsCapped,
-  pendingFocusId,
-  scrollElement,
-  scrollToIndexRef,
-}: {
-  columns: readonly DataTableColumn<AccessAdminSession>[];
-  rows: readonly AccessAdminSession[];
-  total: number | null;
-  totalIsCapped: boolean;
-  pendingFocusId: string | null;
-  scrollElement: HTMLElement | null;
-  scrollToIndexRef: RefObject<((index: number) => void) | null>;
-}) {
-  "use no memo"; // TanStack's mutable virtualizer must be read on every range update.
-  const bodyRef = useRef<HTMLTableSectionElement>(null);
-  const windowRows = useInfiniteRows({
-    items: rows,
-    getId: getSessionId,
-    scrollElement,
-    containerRef: bodyRef,
-    rowSelector: "tr[data-index]",
-    initialEstimate: 40,
-    retainedIds: [pendingFocusId],
-    scrollToIndexRef,
-  });
-
-  return (
-    <table
-      data-slot="table"
-      aria-label="Sessions"
-      aria-rowcount={
-        windowRows.virtualized
-          ? totalIsCapped
-            ? -1
-            : (total ?? rows.length) + 1
-          : undefined
-      }
-      className="w-full table-fixed caption-bottom text-sm"
-      {...windowRows.focusProps}
-    >
-      <DataTableHeader columns={columns} />
-      <TableBody ref={bodyRef}>
-        {windowRows.virtualItems.map((item, position) => {
-          const gap = windowRows.gapBefore(position);
-          const session = rows[item.index]!;
-          return (
-            <Fragment key={item.key}>
-              {gap > 0 ? (
-                <tr
-                  aria-hidden="true"
-                  role="presentation"
-                  data-spacer="true"
-                  className="border-0"
-                >
-                  <td
-                    colSpan={columns.length}
-                    className="p-0"
-                    style={{ height: gap }}
-                  />
-                </tr>
-              ) : null}
-              <TableRow
-                ref={windowRows.measureElement}
-                data-index={item.index}
-                data-session-id={session.id}
-                tabIndex={-1}
-                aria-rowindex={
-                  windowRows.virtualized ? item.index + 2 : undefined
-                }
-                className={cn(
-                  tintRowClassName,
-                  "h-10 scroll-mb-16 outline-none xl:scroll-mb-0",
-                )}
-              >
-                {columns.map((column) => (
-                  <TableCell
-                    key={column.id}
-                    className="h-10 overflow-hidden px-3 py-0 align-middle whitespace-nowrap"
-                  >
-                    {column.cell(session)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </Fragment>
-          );
-        })}
-        {windowRows.trailing > 0 ? (
-          <tr
-            aria-hidden="true"
-            role="presentation"
-            data-spacer="true"
-            className="border-0"
-          >
-            <td
-              colSpan={columns.length}
-              className="p-0"
-              style={{ height: windowRows.trailing }}
-            />
-          </tr>
-        ) : null}
-      </TableBody>
-    </table>
-  );
-}
 
 function SessionsMobileList({
   rows,
@@ -873,12 +760,19 @@ export function SecurityPanel({
                     data-slot="table-container"
                     className="relative w-full overflow-x-auto"
                   >
-                    <SessionsDesktopTable
+                    <InfiniteTable
+                      label="Sessions"
                       columns={columns}
                       rows={visibleItems}
                       total={list.total}
                       totalIsCapped={list.totalIsCapped}
-                      pendingFocusId={pendingFocusId}
+                      getId={getSessionId}
+                      rowProps={(session) => ({
+                        "data-session-id": session.id,
+                        tabIndex: -1,
+                        className: cn(tintRowClassName, "outline-none"),
+                      })}
+                      retainedIds={[pendingFocusId]}
                       scrollElement={scrollElement}
                       scrollToIndexRef={scrollToIndexRef}
                     />

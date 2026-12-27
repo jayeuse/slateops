@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -27,16 +26,15 @@ import {
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
   DataTableCard,
-  DataTableHeader,
   type DataTableColumn,
 } from "@/components/ui/data-table";
-import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import {
   InfiniteListEnd,
   InfiniteListFooter,
   InfiniteListUpdates,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { InfiniteTable } from "@/components/ui/infinite-table";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
 import {
   DEFAULT_OVERLAP,
@@ -213,119 +211,6 @@ function Reach({
         {count}: {names}
       </span>
     </span>
-  );
-}
-
-function GroupsDesktopTable({
-  columns,
-  rows,
-  total,
-  totalIsCapped,
-  selectedId,
-  pendingFocusId,
-  scrollElement,
-  scrollToIndexRef,
-}: {
-  columns: readonly DataTableColumn<GroupRow>[];
-  rows: readonly GroupRow[];
-  total: number | null;
-  totalIsCapped: boolean;
-  selectedId: string | null;
-  pendingFocusId: string | null;
-  scrollElement: HTMLElement | null;
-  scrollToIndexRef: RefObject<((index: number) => void) | null>;
-}) {
-  "use no memo"; // TanStack's mutable virtualizer must be read on every range update.
-  const bodyRef = useRef<HTMLTableSectionElement>(null);
-  const windowRows = useInfiniteRows({
-    items: rows,
-    getId: getGroupRowId,
-    scrollElement,
-    containerRef: bodyRef,
-    rowSelector: "tr[data-index]",
-    initialEstimate: 40,
-    retainedIds: [selectedId, pendingFocusId],
-    scrollToIndexRef,
-  });
-
-  return (
-    <table
-      data-slot="table"
-      aria-label="Groups"
-      aria-rowcount={
-        windowRows.virtualized
-          ? totalIsCapped
-            ? -1
-            : (total ?? rows.length) + 1
-          : undefined
-      }
-      className="w-full table-fixed caption-bottom text-sm"
-      {...windowRows.focusProps}
-    >
-      <DataTableHeader columns={columns} />
-      <TableBody ref={bodyRef}>
-        {windowRows.virtualItems.map((item, position) => {
-          const gap = windowRows.gapBefore(position);
-          const row = rows[item.index]!;
-          return (
-            <Fragment key={item.key}>
-              {gap > 0 ? (
-                <tr
-                  aria-hidden="true"
-                  role="presentation"
-                  data-spacer="true"
-                  className="border-0"
-                >
-                  <td
-                    colSpan={columns.length}
-                    className="p-0"
-                    style={{ height: gap }}
-                  />
-                </tr>
-              ) : null}
-              <TableRow
-                ref={windowRows.measureElement}
-                data-index={item.index}
-                aria-rowindex={
-                  windowRows.virtualized ? item.index + 2 : undefined
-                }
-                data-state={
-                  row.group.id === selectedId ? "selected" : undefined
-                }
-                className={cn(
-                  openRowClassName,
-                  tintRowClassName,
-                  "h-10 scroll-mb-16 xl:scroll-mb-0",
-                )}
-              >
-                {columns.map((column) => (
-                  <TableCell
-                    key={column.id}
-                    className="h-10 overflow-hidden px-3 py-0 align-middle whitespace-nowrap"
-                  >
-                    {column.cell(row)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </Fragment>
-          );
-        })}
-        {windowRows.trailing > 0 ? (
-          <tr
-            aria-hidden="true"
-            role="presentation"
-            data-spacer="true"
-            className="border-0"
-          >
-            <td
-              colSpan={columns.length}
-              className="p-0"
-              style={{ height: windowRows.trailing }}
-            />
-          </tr>
-        ) : null}
-      </TableBody>
-    </table>
   );
 }
 
@@ -937,13 +822,19 @@ export function GroupsView({ mode }: { mode: "admin" | "manager" }) {
                   data-slot="table-container"
                   className="relative w-full overflow-x-auto"
                 >
-                  <GroupsDesktopTable
+                  <InfiniteTable
+                    label="Groups"
                     columns={columns}
                     rows={visibleRows}
                     total={list.total}
                     totalIsCapped={list.totalIsCapped}
-                    selectedId={selectedId}
-                    pendingFocusId={pendingFocusId}
+                    getId={getGroupRowId}
+                    rowProps={(row) => ({
+                      "data-state":
+                        row.group.id === selectedId ? "selected" : undefined,
+                      className: cn(openRowClassName, tintRowClassName),
+                    })}
+                    retainedIds={[selectedId, pendingFocusId]}
                     scrollElement={scrollElement}
                     scrollToIndexRef={scrollToIndexRef}
                   />

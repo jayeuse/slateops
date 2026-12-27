@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSpacerRow } from "@/components/ui/infinite-table";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { cn } from "@/lib/utils";
@@ -430,16 +431,7 @@ function JobsTable({
                 : undefined;
             return (
               <Fragment key={item.key}>
-                {gap > 0 ? (
-                  <tr
-                    aria-hidden="true"
-                    role="presentation"
-                    data-spacer="true"
-                    className="border-0"
-                  >
-                    <td colSpan={5} className="p-0" style={{ height: gap }} />
-                  </tr>
-                ) : null}
+                <TableSpacerRow height={gap} colSpan={5} />
                 {entry.kind === "job" ? (
                   <JobTableJobRow
                     job={entry.job}
@@ -480,20 +472,7 @@ function JobsTable({
             </TableCell>
           </TableRow>
         )}
-        {windowRows.trailing > 0 ? (
-          <tr
-            aria-hidden="true"
-            role="presentation"
-            data-spacer="true"
-            className="border-0"
-          >
-            <td
-              colSpan={5}
-              className="p-0"
-              style={{ height: windowRows.trailing }}
-            />
-          </tr>
-        ) : null}
+        <TableSpacerRow height={windowRows.trailing} colSpan={5} />
       </TableBody>
     </table>
   );

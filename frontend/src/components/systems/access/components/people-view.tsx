@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -27,16 +26,15 @@ import {
 import { LoadingRegion } from "@/components/ui/loading-region";
 import {
   DataTableCard,
-  DataTableHeader,
   type DataTableColumn,
 } from "@/components/ui/data-table";
-import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import {
   InfiniteListEnd,
   InfiniteListFooter,
   InfiniteListUpdates,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { InfiniteTable } from "@/components/ui/infinite-table";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
 import {
   DEFAULT_OVERLAP,
@@ -237,122 +235,6 @@ function OpenPerson({
 }
 
 const getRowId = (row: PeopleRow) => row.user.id;
-
-function PeopleDesktopTable({
-  columns,
-  rows,
-  total,
-  totalIsCapped,
-  selectedId,
-  pendingFocusId,
-  scrollElement,
-  scrollToIndexRef,
-  onRenderedIdsChange,
-}: {
-  columns: readonly Column[];
-  rows: readonly PeopleRow[];
-  total: number | null;
-  totalIsCapped: boolean;
-  selectedId: string | null;
-  pendingFocusId: string | null;
-  scrollElement: HTMLElement | null;
-  scrollToIndexRef: RefObject<((index: number) => void) | null>;
-  onRenderedIdsChange: (ids: string[]) => void;
-}) {
-  "use no memo"; // TanStack's mutable virtualizer must be read on every range update.
-  const tableRef = useRef<HTMLTableElement>(null);
-  const bodyRef = useRef<HTMLTableSectionElement>(null);
-  const windowRows = useInfiniteRows({
-    items: rows,
-    getId: getRowId,
-    scrollElement,
-    containerRef: bodyRef,
-    rowSelector: "tr[data-index]",
-    initialEstimate: 40,
-    retainedIds: [selectedId, pendingFocusId],
-    scrollToIndexRef,
-    onRenderedIdsChange,
-  });
-
-  return (
-    <table
-      ref={tableRef}
-      data-slot="table"
-      aria-label="People"
-      aria-rowcount={
-        windowRows.virtualized
-          ? totalIsCapped
-            ? -1
-            : (total ?? rows.length) + 1
-          : undefined
-      }
-      className="w-full table-fixed caption-bottom text-sm"
-      {...windowRows.focusProps}
-    >
-      <DataTableHeader columns={columns} />
-      <TableBody ref={bodyRef}>
-        {windowRows.virtualItems.map((item, position) => {
-          const gap = windowRows.gapBefore(position);
-          const row = rows[item.index]!;
-          return (
-            <Fragment key={item.key}>
-              {gap > 0 ? (
-                <tr
-                  aria-hidden="true"
-                  role="presentation"
-                  data-spacer="true"
-                  className="border-0"
-                >
-                  <td
-                    colSpan={columns.length}
-                    className="p-0"
-                    style={{ height: gap }}
-                  />
-                </tr>
-              ) : null}
-              <TableRow
-                ref={windowRows.measureElement}
-                data-index={item.index}
-                aria-rowindex={
-                  windowRows.virtualized ? item.index + 2 : undefined
-                }
-                data-state={row.user.id === selectedId ? "selected" : undefined}
-                className={cn(
-                  openRowClassName,
-                  tintRowClassName,
-                  "h-10 scroll-mb-16 xl:scroll-mb-0",
-                )}
-              >
-                {columns.map((column) => (
-                  <TableCell
-                    key={column.id}
-                    className="h-10 overflow-hidden px-3 py-0 align-middle whitespace-nowrap"
-                  >
-                    {column.cell(row)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </Fragment>
-          );
-        })}
-        {windowRows.trailing > 0 ? (
-          <tr
-            aria-hidden="true"
-            role="presentation"
-            data-spacer="true"
-            className="border-0"
-          >
-            <td
-              colSpan={columns.length}
-              className="p-0"
-              style={{ height: windowRows.trailing }}
-            />
-          </tr>
-        ) : null}
-      </TableBody>
-    </table>
-  );
-}
 
 function PeopleMobileList({
   rows,
@@ -1091,13 +973,19 @@ export function PeopleView() {
                   data-slot="table-container"
                   className="relative w-full overflow-x-auto"
                 >
-                  <PeopleDesktopTable
+                  <InfiniteTable
+                    label="People"
                     columns={columns}
                     rows={visibleRows}
                     total={list.total}
                     totalIsCapped={list.totalIsCapped}
-                    selectedId={selectedId}
-                    pendingFocusId={pendingFocusId}
+                    getId={getRowId}
+                    rowProps={(row) => ({
+                      "data-state":
+                        row.user.id === selectedId ? "selected" : undefined,
+                      className: cn(openRowClassName, tintRowClassName),
+                    })}
+                    retainedIds={[selectedId, pendingFocusId]}
                     scrollElement={scrollElement}
                     scrollToIndexRef={scrollToIndexRef}
                     onRenderedIdsChange={setRenderedIds}
