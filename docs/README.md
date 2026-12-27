@@ -62,13 +62,14 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [ci-speed](plans/ci-speed.md) | done | #92, #93 |
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |
 | [cloud-pilot](plans/cloud-pilot.md) | proposed | — |
-| [codebase-consolidation](plans/codebase-consolidation.md) | in progress (Parts 1, 2 and 6 and R17a done) | — |
+| [codebase-consolidation](plans/codebase-consolidation.md) | in progress (Parts 1, 2, 3 and 6 done) | — |
 | [codebase-consolidation-part-2](plans/codebase-consolidation-part-2.md) | done | #276 to #289 |
-| [codebase-consolidation-part-3](plans/codebase-consolidation-part-3.md) | in progress | — |
+| [codebase-consolidation-part-3](plans/codebase-consolidation-part-3.md) | done | #290 to #296 |
 | [database-improvements](plans/database-improvements.md) | done | #81 to #99 |
 | [frontend-consolidation](plans/frontend-consolidation.md) | done (F19 not decided) | #164, #165, #167 to #174, #179, #180, #182, #183, #184, #186, #187 |
 | [mutation-survivors](plans/mutation-survivors.md) | reference (read by `mutation.yml`) | — |
 | [opencomms](plans/opencomms.md) | in progress (S32, S34, S35 open) | #56 |
+| [openview-workspace-split](plans/openview-workspace-split.md) | proposed | — |
 | [product-concurrency-fixes](plans/product-concurrency-fixes.md) | done | #71, #73 |
 | [rebrand-slate-operations](plans/rebrand-slate-operations.md) | done | #84, #85 |
 | [sample-organization-packs](plans/sample-organization-packs.md) | done | #71 |
