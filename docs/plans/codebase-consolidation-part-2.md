@@ -53,7 +53,7 @@ One card is one PR. Report to the owner after each group, then continue.
 | 1. Scheduled work | R8a One worker session | S | | PR open: #276 |
 | | R8b One claim and retry flow | M | R8a | PR open: #277 |
 | 2. Permanent delete | R9a One switch check and error reply | S | | PR open: #278 |
-| | R9b One set of confirm fields | M | D16 | not started |
+| | R9b One set of confirm fields | M | D16 | PR open: #279 |
 | 3. Edit conflicts | R10a Match by time | S | | not started |
 | | R10b Match of sheets and rows | S | | not started |
 | | R10c Match in Comms | S | | not started |
