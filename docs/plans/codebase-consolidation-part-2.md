@@ -63,7 +63,7 @@ One card is one PR. Report to the owner after each group, then continue.
 | 5. Sign-in | R13a One authenticator check | S | | PR open: #286 |
 | | R13b One token reader and one reply | S | R13a | PR open: #287 |
 | 6. Names and titles | R14 One rule for the name of a person | M | D15 | PR open: #288 |
-| | R18 One list of title field types | S | | not started |
+| | R18 One list of title field types | S | | PR open: #289 |
 
 ## Decisions
 
