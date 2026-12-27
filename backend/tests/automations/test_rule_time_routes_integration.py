@@ -10,7 +10,6 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -21,9 +20,7 @@ from app.systems.boards.kanban_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation, CommsMember
 from app.systems.comms.settings.models import CommsSettings
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
-from app.systems.manage.licensing.models import InstallationLicense
 from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.openview.automations.rules_router import router as automation_rules_router
@@ -32,7 +29,11 @@ from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import (
+    install_edition,
+    remove_licenses,
+    use_development_key,
+)
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 
@@ -70,13 +71,9 @@ class _RuleTimeWorld:
 def rule_time_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[_RuleTimeWorld]:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
     db = integration_owner_db
-    for row in db.scalars(select(InstallationLicense)).all():
-        db.delete(row)
-    db.flush()
-    install(db, license_text(Edition.OFFICE))
+    use_development_key(monkeypatch)
+    install_edition(db, Edition.OFFICE)
 
     org = organization(db)
     org.timezone = "Asia/Manila"
@@ -275,10 +272,8 @@ def rule_time_world(
             writer=writer,
         )
     finally:
-        for row in db.scalars(select(InstallationLicense)).all():
-            db.delete(row)
+        remove_licenses(db)
         db.commit()
-        forget_cached_state()
 
 
 def _set_status_action(w: _RuleTimeWorld) -> list[dict[str, Any]]:
@@ -674,10 +669,7 @@ def test_run_response_allows_null_record_id_and_desk_blocks_time_routes_ac_t16(
         assert items[0]["record_id"] is None
         assert items[0]["record_title"] is None
 
-    for row in w.db.scalars(select(InstallationLicense)).all():
-        w.db.delete(row)
-    w.db.flush()
-    install(w.db, license_text(Edition.DESK))
+    install_edition(w.db, Edition.DESK)
     w.db.commit()
     forget_cached_state()
 

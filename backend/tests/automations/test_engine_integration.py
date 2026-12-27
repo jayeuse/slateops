@@ -39,10 +39,7 @@ from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel, GroupMember
 from app.systems.access.users.models import User, UserRole
 from app.systems.manage.audit.models import AuditLog
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
-from app.systems.manage.licensing.models import InstallationLicense
-from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.openview.automations.rules_router import router as automation_rules_router
 from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.departments.models import Department
@@ -63,7 +60,11 @@ from app.systems.sandbox.records.router import create_record, update_record
 from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
 from app.systems.sandbox.relationships.models import RelationshipEdge
 from tests.conftest import create_member
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import (
+    install_edition,
+    remove_licenses,
+    use_development_key,
+)
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 from tests.record_versions import record_version
@@ -100,13 +101,9 @@ class _EngineWorld:
 def engine_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[_EngineWorld]:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
     db = integration_owner_db
-    for row in db.scalars(select(InstallationLicense)).all():
-        db.delete(row)
-    db.flush()
-    install(db, license_text(Edition.OFFICE))
+    use_development_key(monkeypatch)
+    install_edition(db, Edition.OFFICE)
 
     suffix = uuid7().hex[-8:]
     dept = add_department(db, f"Payroll {suffix}")
@@ -221,10 +218,8 @@ def engine_world(
             writer=writer,
         )
     finally:
-        for row in db.scalars(select(InstallationLicense)).all():
-            db.delete(row)
+        remove_licenses(db)
         db.commit()
-        forget_cached_state()
 
 
 def _create_and_enable_rule(
@@ -831,11 +826,7 @@ def test_rule_runs_after_manager_loses_manage_desk_skips_and_moved_module_refuse
     assert refused_run.message == f"Waiting for {w.other_dept.department_name} approval"
 
     # AC-E8: Desk skips rule execution even if a queued event exists.
-    for row in w.db.scalars(select(InstallationLicense)).all():
-        w.db.delete(row)
-    w.db.commit()
-    forget_cached_state()
-    install(w.db, license_text(Edition.DESK))
+    install_edition(w.db, Edition.DESK)
     w.db.commit()
 
     desk_rec = Record(org_id=w.paylist.org_id, module_id=w.paylist.id, data={})

@@ -4,10 +4,13 @@ from datetime import date
 from functools import cache
 from uuid import UUID
 
+import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
 from app.systems.manage.licensing.license_file import LicenseFile, sign
 from app.systems.manage.licensing.models import InstallationLicense
@@ -46,3 +49,24 @@ def install(db: Session, text: str, *, seen_through: date = date(2026, 1, 1)) ->
     db.add(InstallationLicense(license_text=text, imported_at=utc_now(), seen_through=seen_through))
     db.flush()
     forget_cached_state()
+
+
+def use_development_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Accept this run's key, and drop the state read with another key."""
+
+    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
+    forget_cached_state()
+
+
+def remove_licenses(db: Session) -> None:
+    for row in db.scalars(select(InstallationLicense)).all():
+        db.delete(row)
+    db.flush()
+    forget_cached_state()
+
+
+def install_edition(db: Session, edition: Edition) -> None:
+    """Make `edition` the installation's only license."""
+
+    remove_licenses(db)
+    install(db, license_text(edition))

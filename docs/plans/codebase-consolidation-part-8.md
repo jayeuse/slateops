@@ -26,7 +26,7 @@ One card is one PR.
 | Order | Card | Size | After | State |
 |---|---|---|---|---|
 | 1 | K1 Tests that can hide a lost job or a closed socket | S | | done, #313 |
-| 2 | K2 License and password fakes | S-M | | not started |
+| 2 | K2 License and password fakes | S-M | | done, #314 |
 | 3 | K4 Small screen-test helpers | S | | not started |
 | 4 | K3 List replies | S | | not started |
 | 5 | K5 Small server-test helpers | S | | not started |
@@ -72,7 +72,7 @@ Run each count command in `frontend/`, and the ones of K1, K2 and K6 in `backend
 
 ### K2. License and password fakes
 
-- **Do:** One `install_edition` in `tests/licensing/support.py`. The password fakes with the same answers use `patch_password_boundary`.
+- **Do:** One `install_edition` in `tests/licensing/support.py`. It also replaces the nine places that change the edition inside a test, and `remove_licenses` replaces the eleven clean-ups. The password fakes with the same answers use `patch_password_boundary`.
 - **Keep:** `test_concurrency_integration.py` keeps its own classes, because they wait on purpose. A fake that checks the email or the password keeps that check.
 - **Done when:** K2-1: the changed files pass, and the fake still refuses a wrong password.
 - **Count:** `git grep -nP 'DEVELOPMENT_PUBLIC_KEY", development_public_key' -- tests`: 15 before, 2 or fewer after.

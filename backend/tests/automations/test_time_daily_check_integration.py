@@ -20,9 +20,7 @@ from app.core.database.organization_scope import ORGANIZATION_SCOPE_KEY
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
 from app.systems.manage.audit.models import AuditLog
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
-from app.systems.manage.licensing.models import InstallationLicense
 from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.openview.automations.router import router as calc_router
@@ -56,7 +54,11 @@ from app.systems.sandbox.record_events.models import (
 from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import router as records_router
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import (
+    install_edition,
+    remove_licenses,
+    use_development_key,
+)
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 
@@ -111,13 +113,9 @@ def _run_daily_cycle(
 def daily_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[_DailyWorld]:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
     db = integration_owner_db
-    for row in db.scalars(select(InstallationLicense)).all():
-        db.delete(row)
-    db.flush()
-    install(db, license_text(Edition.OFFICE))
+    use_development_key(monkeypatch)
+    install_edition(db, Edition.OFFICE)
 
     org = organization(db)
     org.timezone = "Asia/Manila"
@@ -186,10 +184,8 @@ def daily_world(
             manager=manager,
         )
     finally:
-        for row in db.scalars(select(InstallationLicense)).all():
-            db.delete(row)
+        remove_licenses(db)
         db.commit()
-        forget_cached_state()
 
 
 def _add_date_rule(
@@ -697,10 +693,7 @@ def test_repair_desk_switch_off_and_terminal_failure_ac_t13_t16_t17(
     assert failed_runs[0].record_id == rec.id
 
     # AC-T16: Desk queues no daily-check events
-    for row in w.db.scalars(select(InstallationLicense)).all():
-        w.db.delete(row)
-    w.db.flush()
-    install(w.db, license_text(Edition.DESK))
+    install_edition(w.db, Edition.DESK)
     w.db.commit()
     forget_cached_state()
     assert enqueue_time_work(w.db, now=_manila_utc(2026, 3, 3)) == 0
@@ -1192,10 +1185,7 @@ def test_execute_time_claim_finishes_an_event_when_the_edition_is_desk(
     """Desk has no automation queue: the claimed time event ends without a run (AC-T16)."""
 
     w = daily_world
-    for row in w.db.scalars(select(InstallationLicense)).all():
-        w.db.delete(row)
-    w.db.flush()
-    install(w.db, license_text(Edition.DESK))
+    install_edition(w.db, Edition.DESK)
     w.db.commit()
     forget_cached_state()
 

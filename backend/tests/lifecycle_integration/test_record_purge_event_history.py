@@ -5,7 +5,6 @@ from collections.abc import Generator
 from dataclasses import dataclass
 from datetime import timedelta
 from secrets import token_urlsafe
-from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import UUID
 
@@ -38,6 +37,7 @@ from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 from tests.conftest import create_organization, guarded_create_engine
+from tests.lifecycle_integration.lifecycle_integration_support import patch_password_boundary
 from tests.organization_scope_support import scoped_override
 from tests.sandbox_designs.fixtures import create_document
 from tests.sandbox_publications.support import bound_field, bound_module, publish_structure
@@ -141,22 +141,7 @@ def history_api(integration_db: Session, monkeypatch: pytest.MonkeyPatch) -> Gen
     app = create_app()
     app.dependency_overrides[get_current_user] = scoped_override(lambda: actor)
     app.dependency_overrides[get_db] = lambda: integration_db
-    monkeypatch.setattr(
-        "app.systems.sandbox.lifecycle.router.get_settings",
-        lambda: SimpleNamespace(lifecycle_purge_enabled=True),
-    )
-
-    class PasswordClient:
-        def __init__(self, _db):
-            pass
-
-        def verify_password(self, _email, _password):
-            return actor.id
-
-    monkeypatch.setattr(
-        "app.systems.sandbox.lifecycle.challenge_verification.ProviderPasswordGrantClient",
-        PasswordClient,
-    )
+    patch_password_boundary(monkeypatch, lambda: actor.id, purge_enabled=True)
     client = TestClient(app)
     try:
         yield HistoryApi(integration_db, client, actor, module, fields)

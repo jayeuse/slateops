@@ -41,7 +41,6 @@ from app.systems.comms.messages.interaction_models import CommsMention
 from app.systems.comms.messages.models import CommsConversationCounter, CommsMessage
 from app.systems.comms.settings.models import CommsSettings
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
 from app.systems.manage.licensing.models import InstallationLicense
 from app.systems.manage.licensing.state import forget_cached_state
@@ -61,7 +60,7 @@ from app.systems.sandbox.records.router import create_record, update_record
 from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
 from app.systems.sandbox.relationships.models import RelationshipEdge
 from tests.conftest import create_member, create_organization, guarded_create_engine
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import install, install_edition, license_text, use_development_key
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
 from tests.record_versions import record_version
@@ -123,13 +122,9 @@ def _create_and_enable_rule(client: TestClient, module_id: UUID, body: dict[str,
 def outside_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> _OutsideWorld:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
     db = integration_owner_db
-    for row in db.scalars(select(InstallationLicense)).all():
-        db.delete(row)
-    db.flush()
-    install(db, license_text(Edition.OFFICE))
+    use_development_key(monkeypatch)
+    install_edition(db, Edition.OFFICE)
 
     suffix = uuid7().hex[-8:]
     dept = add_department(db, f"Payroll {suffix}")
@@ -663,8 +658,7 @@ def test_post_outbox_idempotent_delivery_and_poster_loss_failure(
     """AC-E6, AC-E11: post outbox sends once on duplicate delivery and records poster loss."""
 
     del integration_owner_db
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
+    use_development_key(monkeypatch)
     owner_engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"])
     runtime_engine = guarded_create_engine(os.environ["TEST_DATABASE_URL"])
 
