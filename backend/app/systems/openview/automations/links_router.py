@@ -7,18 +7,20 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
+from app.common.dependencies.auth import CurrentIdentity, get_current_identity
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
     forbidden,
     module_hidden,
     require_department_manage,
-    require_fresh_module_access,
     require_module_access,
 )
 from app.systems.access.policy.models import AccessLevel
-from app.systems.access.users.models import User
 from app.systems.openview.automations import service
+from app.systems.openview.automations._routing import (
+    lock_department_module,
+    managed_module,
+)
 from app.systems.openview.automations.router import _database_errors
 from app.systems.openview.automations.schemas import LinkCreateRequest
 from app.systems.sandbox.departments.models import Department
@@ -39,22 +41,8 @@ def _private_cache(response: Response) -> None:
 router = APIRouter(tags=["automations"], dependencies=[Depends(_private_cache)])
 Identity = Annotated[CurrentIdentity, Depends(get_current_identity)]
 Database = Annotated[Session, Depends(get_db)]
-
-
-def _managed_module(db: Session, identity: CurrentIdentity, module_id: UUID) -> tuple[Module, User]:
-    user = get_current_user(identity)
-    require_module_access(db, user, module_id, AccessLevel.READ)
-    actor = require_fresh_module_access(
-        db,
-        actor_id=user.id,
-        session_id=identity.session_id,
-        module_id=module_id,
-        level=AccessLevel.READ,
-    )
-    module = db.get(Module, module_id)
-    if module is None or module.is_deleted or module.deleted_at is not None:
-        raise module_hidden()
-    return module, actor
+_managed_module = managed_module
+_lock_department_module = lock_department_module
 
 
 @router.post(
@@ -158,23 +146,7 @@ def close_module_link(
         if field is None or field.is_deleted or field.type != FieldType.RELATIONSHIP:
             raise HTTPException(404, detail="Field not found", headers=service.CACHE)
         module, actor = _managed_module(db, identity, field.module_id)
-
-        wait_briefly_for_locks(db)
-        department_id = module.department_id
-        department = db.scalar(
-            select(Department).where(Department.id == department_id).with_for_update(read=True)
-        )
-        lock_modules(db, [module.id])
-        if module.is_deleted or module.deleted_at is not None:
-            raise module_hidden()
-        if (
-            department is None
-            or department.is_deleted
-            or department.deleted_at is not None
-            or module.department_id != department_id
-        ):
-            raise forbidden()
-        require_department_manage(db, actor, module.department_id)
+        _lock_department_module(db, module, actor)
 
         field = lock_row(db, Field, field_id)
         if field is None or field.is_deleted or field.type != FieldType.RELATIONSHIP:

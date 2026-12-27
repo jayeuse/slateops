@@ -26,6 +26,7 @@ from uuid6 import uuid7
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
 from app.core.database import get_db
 from app.systems.access.users.models import User
+from app.systems.openview.automations import _routing
 from app.systems.openview.automations import guards_router as router_mod
 from app.systems.openview.automations import service as calc_service
 from app.systems.sandbox.departments.models import Department
@@ -175,11 +176,12 @@ def _client(db: _FakeDB, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def _allow(monkeypatch: pytest.MonkeyPatch) -> None:
     actor = _actor()
-    monkeypatch.setattr(router_mod, "require_module_access", lambda *_a, **_kw: None)
-    monkeypatch.setattr(router_mod, "require_fresh_module_access", lambda *_a, **_kw: actor)
+    monkeypatch.setattr(_routing, "require_module_access", lambda *_a, **_kw: None)
+    monkeypatch.setattr(_routing, "require_fresh_module_access", lambda *_a, **_kw: actor)
     monkeypatch.setattr(router_mod, "require_department_manage", lambda *_a, **_kw: None)
-    monkeypatch.setattr(router_mod, "wait_briefly_for_locks", lambda _db: None)
-    monkeypatch.setattr(router_mod, "lock_modules", lambda _db, _ids: {})
+    monkeypatch.setattr(_routing, "require_department_manage", lambda *_a, **_kw: None)
+    monkeypatch.setattr(_routing, "wait_briefly_for_locks", lambda _db: None)
+    monkeypatch.setattr(_routing, "lock_modules", lambda _db, _ids: {})
 
 
 def _payload(name: str = "Guard") -> dict[str, Any]:

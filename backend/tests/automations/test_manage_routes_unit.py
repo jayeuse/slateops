@@ -20,7 +20,7 @@ from app.core.database import get_db
 from app.systems.access.policy.checks import forbidden, module_hidden
 from app.systems.access.users.models import User
 from app.systems.manage.licensing import limits
-from app.systems.openview.automations import guards_router, links_router, rules_router
+from app.systems.openview.automations import _routing, guards_router, links_router, rules_router
 from app.systems.openview.automations import router as calculated_router
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import FieldType
@@ -143,10 +143,9 @@ def _delete(
         if not manages:
             raise forbidden()
 
-    access = router
-    monkeypatch.setattr(access, "require_module_access", module_access)
-    monkeypatch.setattr(access, "require_fresh_module_access", lambda *_a, **_kw: actor)
-    monkeypatch.setattr(access, "require_department_manage", department_manage)
+    monkeypatch.setattr(_routing, "require_module_access", module_access)
+    monkeypatch.setattr(_routing, "require_fresh_module_access", lambda *_a, **_kw: actor)
+    monkeypatch.setattr(_routing, "require_department_manage", department_manage)
     monkeypatch.setattr(limits, "require_feature", lambda _db, _feature: None)
 
     app = FastAPI()

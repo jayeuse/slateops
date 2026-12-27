@@ -17,6 +17,7 @@ from app.common.dependencies.auth import CurrentIdentity, get_current_identity, 
 from app.core.database import get_db
 from app.systems.access.users.models import User
 from app.systems.manage.licensing.limits import edition_required
+from app.systems.openview.automations import _routing
 from app.systems.openview.automations import rules_router as router_mod
 from app.systems.sandbox.automations import trials as rule_trials
 from app.systems.sandbox.automations import validate as rule_validate
@@ -146,9 +147,10 @@ def _client(db: _TrialFakeDB, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def _allow(monkeypatch: pytest.MonkeyPatch) -> None:
     actor = _actor()
-    monkeypatch.setattr(router_mod, "require_module_access", lambda *_a, **_kw: None)
-    monkeypatch.setattr(router_mod, "require_fresh_module_access", lambda *_a, **_kw: actor)
+    monkeypatch.setattr(_routing, "require_module_access", lambda *_a, **_kw: None)
+    monkeypatch.setattr(_routing, "require_fresh_module_access", lambda *_a, **_kw: actor)
     monkeypatch.setattr(router_mod, "require_department_manage", lambda *_a, **_kw: None)
+    monkeypatch.setattr(_routing, "require_department_manage", lambda *_a, **_kw: None)
 
 
 def _draft_payload(field_id: UUID | None = None) -> dict[str, Any]:

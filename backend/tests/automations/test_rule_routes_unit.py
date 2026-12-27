@@ -19,6 +19,7 @@ from app.core.database import get_db
 from app.systems.access.users.models import User
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import edition_required
+from app.systems.openview.automations import _routing
 from app.systems.openview.automations import rules_router as router_mod
 from app.systems.sandbox.automations import service as rule_service
 from app.systems.sandbox.automations import targets as targets_module
@@ -179,11 +180,12 @@ def _client(
 
 def _allow(monkeypatch: pytest.MonkeyPatch, *, actor_id: UUID = ACTOR_ID) -> None:
     actor = _actor(actor_id)
-    monkeypatch.setattr(router_mod, "require_module_access", lambda *_a, **_kw: None)
-    monkeypatch.setattr(router_mod, "require_fresh_module_access", lambda *_a, **_kw: actor)
+    monkeypatch.setattr(_routing, "require_module_access", lambda *_a, **_kw: None)
+    monkeypatch.setattr(_routing, "require_fresh_module_access", lambda *_a, **_kw: actor)
     monkeypatch.setattr(router_mod, "require_department_manage", lambda *_a, **_kw: None)
-    monkeypatch.setattr(router_mod, "wait_briefly_for_locks", lambda _db: None)
-    monkeypatch.setattr(router_mod, "lock_modules", lambda _db, _ids: {})
+    monkeypatch.setattr(_routing, "require_department_manage", lambda *_a, **_kw: None)
+    monkeypatch.setattr(_routing, "wait_briefly_for_locks", lambda _db: None)
+    monkeypatch.setattr(_routing, "lock_modules", lambda _db, _ids: {})
 
 
 def _payload(name: str = "Rule") -> dict[str, Any]:
