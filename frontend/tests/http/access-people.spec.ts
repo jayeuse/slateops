@@ -1148,8 +1148,9 @@ for (const order of ["before", "after"] as const) {
     await sheet
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
+    // The sheet does not close while it saves, and its button then says "Saving…".
     await expect(
-      sheet.getByRole("button", { name: "Save changes" }),
+      sheet.getByRole("button", { name: /^(Save changes|Saving…)$/ }),
     ).toHaveCount(0);
     await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await expect(targetButton).toBeFocused();
@@ -1306,8 +1307,9 @@ for (const order of ["before", "after"] as const) {
     await sheet
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
+    // The sheet does not close while it saves, and its button then says "Saving…".
     await expect(
-      sheet.getByRole("button", { name: "Save changes" }),
+      sheet.getByRole("button", { name: /^(Save changes|Saving…)$/ }),
     ).toHaveCount(0);
     await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await expect(target).toBeFocused();
