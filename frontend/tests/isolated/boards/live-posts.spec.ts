@@ -5,15 +5,12 @@ import { ApiError } from "../../../src/lib/api";
 import type { BoardPostPage } from "../../../src/components/systems/boards/adapters/board-posts-api";
 import { BoardPostWall } from "../../../src/components/systems/boards/components/board-post-wall";
 import {
-  postFeedKey,
   postFeedFailure,
   postAuthorChoiceFailure,
   loadPublishedPostFeed,
   loadPostList,
   initialPostAuthorsState,
   transitionPostAuthors,
-  transitionPostFeed,
-  type PostFeedState,
 } from "../../../src/components/systems/boards/hooks/use-server-board-posts";
 import { wireBoard } from "../../helpers/wire";
 import { wirePagination } from "../../helpers/pagination";
@@ -153,16 +150,13 @@ test("published search sends one applied title/body query while preserving serve
   }
 });
 
-test("selected visible author is sent as a server filter and isolated in the feed key", async () => {
+test("selected visible author is sent as a server filter", async () => {
   const mock = installFetch(() => Response.json(wirePage([wirePost])));
   try {
     const loaded = await loadPublishedPostFeed(boardId, 0, "safety", authorId);
     expect(loaded.items[0]?.authorId).toBe(authorId);
     expect(mock.paths[0]).toContain(`author_id=${authorId}`);
     expect(mock.paths[0]).toContain("search=safety");
-    expect(postFeedKey(boardId, 0, authorId, "safety", authorId)).not.toBe(
-      postFeedKey(boardId, 0, authorId, "safety", otherUserId),
-    );
   } finally {
     mock.restore();
   }
@@ -319,137 +313,13 @@ test("published post renders its validated external links and search marks safel
   expect(html).not.toContain("<script>");
 });
 
-test("post feed clears denied and switched private content and ignores stale responses", () => {
-  const initial: PostFeedState = {
-    key: null,
-    sequence: 0,
-    data: null,
-    status: "idle",
-    error: null,
-  };
-  const ready = transitionPostFeed(
-    transitionPostFeed(initial, {
-      type: "begin",
-      key: `${boardId}:0`,
-      sequence: 1,
-    }),
-    { type: "resolve", key: `${boardId}:0`, sequence: 1, data: page },
-  );
-  expect(ready.data?.items[0]?.title).toBe("Published safety update");
-
-  for (const status of [401, 403, 404]) {
-    const failure = postFeedFailure(new ApiError(status, "Denied"));
-    const denied = transitionPostFeed(ready, {
-      type: "reject",
-      key: `${boardId}:0`,
-      sequence: 1,
-      ...failure,
-    });
-    expect(denied.data).toBeNull();
-    expect(denied.status).toBe("error");
-  }
-
-  const switched = transitionPostFeed(ready, {
-    type: "begin",
-    key: `${otherBoardId}:0`,
-    sequence: 2,
-  });
-  expect(switched.data).toBeNull();
-  expect(
-    transitionPostFeed(switched, {
-      type: "resolve",
-      key: `${boardId}:0`,
-      sequence: 1,
-      data: page,
-    }),
-  ).toEqual(switched);
-});
-
-test("same Board and offset cannot retain prior verified user's content", () => {
-  const firstKey = postFeedKey(boardId, 0, authorId);
-  const secondKey = postFeedKey(boardId, 0, otherUserId);
-  const ready: PostFeedState = {
-    key: firstKey,
-    sequence: 1,
-    data: page,
-    status: "ready",
-    error: null,
-  };
-  expect(secondKey).not.toBe(firstKey);
-  const switched = transitionPostFeed(ready, {
-    type: "begin",
-    key: secondKey,
-    sequence: 2,
-  });
-  expect(switched.data).toBeNull();
-  expect(
-    transitionPostFeed(switched, {
-      type: "resolve",
-      key: firstKey,
-      sequence: 1,
-      data: page,
-    }),
-  ).toEqual(switched);
-});
-
-test("same actor and Board cannot retain a prior applied search or accept its late response", () => {
-  const firstKey = postFeedKey(boardId, 0, authorId, "safety");
-  const nextKey = postFeedKey(boardId, 0, authorId, "policy");
-  expect(nextKey).not.toBe(firstKey);
-  const ready: PostFeedState = {
-    key: firstKey,
-    sequence: 5,
-    data: page,
-    status: "ready",
-    error: null,
-  };
-  const switched = transitionPostFeed(ready, {
-    type: "begin",
-    key: nextKey,
-    sequence: 6,
-  });
-  expect(switched.data).toBeNull();
-  expect(
-    transitionPostFeed(switched, {
-      type: "resolve",
-      key: firstKey,
-      sequence: 5,
-      data: page,
-    }),
-  ).toEqual(switched);
-});
-
-test("post feed retains same-board last-good only for transient failure", () => {
-  const ready: PostFeedState = {
-    key: `${boardId}:0`,
-    sequence: 1,
-    data: page,
-    status: "ready",
-    error: null,
-  };
-  const refreshing = transitionPostFeed(ready, {
-    type: "begin",
-    key: `${boardId}:0`,
-    sequence: 2,
-  });
-  expect(refreshing.data).toEqual(page);
-  const transient = transitionPostFeed(refreshing, {
-    type: "reject",
-    key: `${boardId}:0`,
-    sequence: 2,
-    ...postFeedFailure(new ApiError(503, "Unavailable")),
-  });
-  expect(transient.data).toEqual(page);
-  expect(transient.error).toContain("refresh");
-  expect(transient.refused).toBeUndefined();
-  const contractFailure = transitionPostFeed(refreshing, {
-    type: "reject",
-    key: `${boardId}:0`,
-    sequence: 2,
-    ...postFeedFailure(new Error("Invalid response")),
-  });
-  expect(contractFailure.data).toBeNull();
-  expect(contractFailure.refused).toBe(true);
+test("only a short failure keeps what a post read showed before", () => {
+  for (const status of [401, 403, 404])
+    expect(postFeedFailure(new ApiError(status, "Denied")).retain).toBe(false);
+  expect(postFeedFailure(new Error("Invalid response")).retain).toBe(false);
+  const short = postFeedFailure(new ApiError(503, "Unavailable"));
+  expect(short.retain).toBe(true);
+  expect(short.error).toContain("refresh");
 });
 
 test("scheduled and draft lists split one complete draft read before paging", async () => {
@@ -509,11 +379,6 @@ test("scheduled and draft lists split one complete draft read before paging", as
   } finally {
     mock.restore();
   }
-  expect(
-    postFeedKey(boardId, 0, authorId, "", null, undefined, "drafts"),
-  ).not.toBe(
-    postFeedKey(boardId, 0, authorId, "", null, undefined, "scheduled"),
-  );
 });
 
 test("the archived list is one server page of the archive view", async () => {

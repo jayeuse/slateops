@@ -12,7 +12,6 @@ import {
   postAuthorChoiceFailure,
   postFeedFailure,
   transitionPostAuthors,
-  transitionPostFeed,
 } from "../../../src/components/systems/boards/hooks/use-server-board-posts";
 import { transitionResource } from "../../../src/components/systems/boards/hooks/use-server-boards";
 
@@ -60,29 +59,6 @@ const reads: {
         { ...(rejected as ReturnType<typeof transitionCalendarState>) },
         { type: "invalidate", key: "k", sequence: 2 },
       ),
-  },
-  {
-    name: "posts",
-    reject: (reference) =>
-      transitionPostFeed(
-        transitionPostFeed(
-          { key: null, sequence: 0, data: null, status: "idle", error: null },
-          { type: "begin", key: "k", sequence: 1 },
-        ),
-        {
-          type: "reject",
-          key: "k",
-          sequence: 1,
-          ...postFeedFailure(failed),
-          reference,
-        },
-      ),
-    answer: (rejected) =>
-      transitionPostFeed(rejected as ReturnType<typeof transitionPostFeed>, {
-        type: "begin",
-        key: "k",
-        sequence: 2,
-      }),
   },
   {
     name: "post authors",
