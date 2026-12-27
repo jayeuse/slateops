@@ -30,7 +30,7 @@ One row is one PR, except where the table says two commits. The Windows card is 
 |---|---|---|---|---|
 | 1 | R19a and R19b Installer parity tests (two commits) | S | | done, #333 |
 | 2 | O3 Small packaging helpers | S | | done, #334 |
-| 3 | O2 Reset lists its tables once | S | | not started |
+| 3 | O2 Reset lists its tables once | S | | done, #335 |
 | 4 | R20 One reader for sign-in accounts | S | | not started |
 | 5 | R23 Storage names, limits and listing | M | R20 | not started |
 | 6 | R32a Sample packs share their builders | M | D14 | not started |
@@ -93,6 +93,7 @@ PowerShell and Python each hold the rule for an installation name, a host name, 
 - **Do:** Build the lock statement from `("alembic_version", *APPLICATION_TABLES)`.
 - **Keep:** Do not build it from `DELETE_ORDER`: a table that the reset keeps must also stay locked. The order of the locks stays.
 - **Done when:** O2-1: a test shows that the new statement is equal to the old text, except for spaces. O2-2: the table parity tests pass with no change.
+- **Changed at the work:** the old text had the same 111 names in another order. The names now follow `APPLICATION_TABLES`. The statement uses `NOWAIT`: it never waits for a lock, so the order has no effect. O2-1 compares the names and the lock mode.
 
 ### R20. One reader for sign-in accounts
 

@@ -292,59 +292,10 @@ SELECT count(*) FILTER (WHERE profile.id <> %s),
                        WHERE operator.user_id = profile.id AND operator.is_deleted = false))
 FROM public.users AS profile
 """
-_LOCK_APPLICATION_STATEMENT = """
-LOCK TABLE public.alembic_version, public.audit_logs, public.audit_seals,
- public.automation_approvals, public.automation_date_marks,
- public.automation_posts, public.automation_runs, public.automations,
- public.backup_export_operations, public.backup_policies, public.backup_runs,
- public.update_statuses, public.installation_licenses,
- public.board_attachments, public.board_calendar_sources,
- public.board_event_reminders, public.board_events,
- public.board_card_checklist_items, public.board_card_labels, public.board_cards,
- public.board_groups, public.board_labels, public.board_stages,
- public.board_post_revision_attachments,
- public.board_post_revision_record_links,
- public.board_post_revisions, public.board_posts,
-  public.board_record_links, public.boards, public.charts,
-   public.comms_templates,
-   public.comms_capability_grants, public.comms_categories, public.comms_channel_access,
-  public.comms_conversation_counters,
-  public.comms_conversations, public.comms_direct_blocks,
-  public.comms_expired_sends, public.comms_export_entries, public.comms_export_sources,
-  public.comms_exports, public.comms_presence, public.comms_realtime_admissions,
-  public.comms_realtime_grants, public.comms_reports, public.comms_retention_policies,
-  public.comms_retention_sweeps, public.comms_schedules, public.comms_typing,
-  public.comms_member_preferences, public.comms_members, public.comms_mentions,
-  public.comms_message_attachments, public.comms_message_record_links,
-  public.comms_message_revisions, public.comms_messages,
-  public.comms_personal_preferences, public.comms_reactions, public.comms_read_states,
-  public.comms_setting_locks, public.comms_settings,
-  public.comms_thread_follows, public.comms_threads,
- public.dashboard_widgets, public.dashboards,
- public.calculated_values, public.module_guards,
- public.departments, public.fields,
- public.files, public.group_access, public.group_members, public.groups,
- public.in_app_notifications,
- public.identity_rate_limit_buckets, public.identity_sessions,
- public.identity_mfa_observations,
- public.lifecycle_confirmation_challenges, public.lifecycle_rate_limit_buckets,
-  public.lifecycle_rate_limit_failures, public.memberships, public.modules, public.records,
-  public.organizations, public.platform_operators, public.platform_settings,
- public.report_run_eligible_users, public.report_run_rows, public.report_runs,
- public.record_events,
- public.report_schedules, public.reports,
- public.relationship_edges,
- public.sandbox_bindings, public.sandbox_derived_objects, public.sandbox_documents,
- public.sandbox_publications,
- public.sandbox_versions,
- public.saved_views, public.scheduled_work,
-  public.security_events, public.server_errors, public.system_health_samples,
-  public.system_health_signals, public.users,
-  public.worksheet_realtime_grants, public.worksheet_row_links,
-  public.worksheet_row_revisions, public.worksheet_rows, public.worksheet_shares,
-  public.worksheets
- IN ACCESS EXCLUSIVE MODE NOWAIT
-"""
+# NOWAIT refuses at once if a table is in use, so the order of the names has no effect.
+_LOCK_APPLICATION_STATEMENT = "LOCK TABLE {} IN ACCESS EXCLUSIVE MODE NOWAIT".format(
+    ", ".join(f"public.{table}" for table in ("alembic_version", *APPLICATION_TABLES))
+)
 
 
 class ResetError(RuntimeError):

@@ -40,6 +40,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 - Most check boxes and choices in Boards have the same look and focus ring as the rest of the app. (#325)
 - A file in a message shows its size in the same words as everywhere else, such as 42 bytes or 1 KB. (#324)
+- Internal: the local reset names its tables once. (#335)
 - Internal: the installer engine and the release scripts share four small helpers. (#334)
 - Internal: tests compare the installer rules that Windows and Linux must hold twice. (#333)
 - Internal: seven tables use one step that moves the focus to the first new row after Load more. (#332)
