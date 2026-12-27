@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from operations.reset.auth import _ACCOUNT_PAGE_SIZE, _MAX_ACCOUNT_PAGES, ResetAuth
+from operations.reset.auth import ResetAuth, iter_accounts
 from operations.reset.models import ResetError
 from operations.sample.packs.interface import OrganizationPack
 
@@ -118,29 +118,14 @@ def pack_provider_accounts(
     """
     admin_seen = False
     count = 0
-    for page in range(1, _MAX_ACCOUNT_PAGES + 1):
-        status, body = auth._request(
-            "GET", None, params={"page": str(page), "per_page": str(_ACCOUNT_PAGE_SIZE)}
-        )
-        if status != 200:
-            raise ResetError("The provider Auth inventory is unavailable")
-        try:
-            users = json.loads(body)["users"]
-            if not isinstance(users, list) or len(users) > _ACCOUNT_PAGE_SIZE:
-                raise ValueError
-            for user in users:
-                user_id, email = UUID(user["id"]), str(user["email"]).strip().casefold()
-                if user_id == admin_provider_id:
-                    admin_seen = email == admin_email.strip().casefold()
-                elif email not in ignored_emails:
-                    count += email.rpartition("@")[2] in domains
-        except (ValueError, TypeError, KeyError):
-            raise ResetError("The provider Auth inventory is invalid") from None
-        if len(users) < _ACCOUNT_PAGE_SIZE:
-            if not admin_seen:
-                raise ResetError("The preserved administrator is missing from Auth")
-            return count
-    raise ResetError("The provider Auth inventory is incomplete")
+    for user_id, email, _ in iter_accounts(auth):
+        if user_id == admin_provider_id:
+            admin_seen = email == admin_email.strip().casefold()
+        elif email not in ignored_emails:
+            count += email.rpartition("@")[2] in domains
+    if not admin_seen:
+        raise ResetError("The preserved administrator is missing from Auth")
+    return count
 
 
 def create_sample_organization(

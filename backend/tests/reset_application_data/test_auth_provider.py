@@ -1,5 +1,7 @@
 """Pinned Auth admin deletion behavior for the guarded reset."""
 
+import json
+from collections.abc import Callable
 from uuid import UUID, uuid4
 
 import httpx
@@ -7,6 +9,8 @@ import pytest
 
 from operations.reset.auth import ResetAuth
 from operations.reset.models import ResetError
+from operations.sample.organization import pack_provider_accounts
+from operations.sample.removal import list_domain_accounts
 
 
 def test_reset_auth_deletes_only_confirmed_provider_subjects() -> None:
@@ -97,6 +101,78 @@ def test_reset_auth_rejects_ambiguous_or_incomplete_inventory() -> None:
                      client=httpx.Client(transport=httpx.MockTransport(full_pages)))
     with pytest.raises(ResetError, match="incomplete"):
         auth.list_account_ids(admin_id, "admin@example.test", page_size=1)
+
+
+_ADMIN = {"id": str(UUID(int=1)), "email": "admin@example.test"}
+_READERS: dict[str, Callable[[ResetAuth], object]] = {
+    "reset": lambda auth: auth.list_account_ids(UUID(int=1), "admin@example.test"),
+    "sample count": lambda auth: pack_provider_accounts(
+        auth, UUID(int=1), "admin@example.test", frozenset({"pack.test"})
+    ),
+    "sample removal": lambda auth: list_domain_accounts(auth, frozenset({"pack.test"})),
+}
+
+
+@pytest.mark.parametrize("reader", _READERS)
+@pytest.mark.parametrize(
+    ("status", "body", "refusal"),
+    [
+        pytest.param(503, {"users": [_ADMIN]}, "unavailable", id="refused"),
+        pytest.param(200, "not JSON", "invalid", id="not-json"),
+        pytest.param(200, [_ADMIN], "invalid", id="no-users"),
+        pytest.param(200, {"users": _ADMIN}, "invalid", id="users-not-a-list"),
+        pytest.param(
+            200,
+            {"users": [
+                _ADMIN,
+                *({"id": str(UUID(int=n)), "email": "a@pack.test"} for n in range(2, 52)),
+            ]},
+            "invalid",
+            id="51-accounts",
+        ),
+        pytest.param(200, {"users": [_ADMIN, "text"]}, "invalid", id="account-not-an-object"),
+        pytest.param(
+            200, {"users": [_ADMIN, {"id": "x", "email": "a@pack.test"}]}, "invalid", id="bad-id"
+        ),
+        pytest.param(
+            200, {"users": [_ADMIN, {"id": str(UUID(int=2)), "email": None}]}, "invalid",
+            id="no-email",
+        ),
+        pytest.param(
+            200, {"users": [_ADMIN, {"id": str(UUID(int=2)), "email": " "}]}, "invalid",
+            id="empty-email",
+        ),
+        pytest.param(
+            200,
+            {"users": [_ADMIN, *[{"id": str(UUID(int=2)), "email": "a@pack.test"}] * 2]},
+            "invalid",
+            id="repeated-account",
+        ),
+    ],
+)
+def test_each_account_reader_stops_on_a_bad_page(
+    reader: str, status: int, body: object, refusal: str
+) -> None:
+    content = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+    transport = httpx.MockTransport(lambda _request: httpx.Response(status, content=content))
+    auth = ResetAuth(
+        "http://provider.local", "server-secret", 2, client=httpx.Client(transport=transport)
+    )
+    with pytest.raises(ResetError, match=f"provider Auth inventory is {refusal}"):
+        _READERS[reader](auth)
+
+
+def test_each_account_reader_accepts_a_good_page() -> None:
+    page = {"users": [_ADMIN, {"id": str(UUID(int=2)), "email": "A@Pack.Test"}]}
+    transport = httpx.MockTransport(lambda _request: httpx.Response(200, json=page))
+    auth = ResetAuth(
+        "http://provider.local", "server-secret", 2, client=httpx.Client(transport=transport)
+    )
+    assert _READERS["reset"](auth) == (UUID(int=2),)
+    assert _READERS["sample count"](auth) == 1
+    assert [item.email for item in list_domain_accounts(auth, frozenset({"pack.test"}))] == [
+        "a@pack.test"
+    ]
 
 
 def test_reset_auth_rejects_wrong_admin_identity_and_unconfirmed_delete() -> None:

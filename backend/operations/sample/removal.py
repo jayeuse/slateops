@@ -7,7 +7,6 @@ The dry run prints the plan and its digest. ``--execute`` asks for the digest on
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from collections.abc import Mapping
 from typing import Any
@@ -16,7 +15,7 @@ from uuid import UUID
 from psycopg import connect
 
 from app.core.config.instance import assert_psycopg_target
-from operations.reset.auth import _ACCOUNT_PAGE_SIZE, _MAX_ACCOUNT_PAGES, ResetAuth
+from operations.reset.auth import ResetAuth, iter_accounts
 from operations.reset.models import ResetError
 from operations.reset.organization import (
     AuthAccount,
@@ -49,31 +48,17 @@ def removal_domains(pack: OrganizationPack) -> frozenset[str]:
 
 def list_domain_accounts(auth: ResetAuth, domains: frozenset[str]) -> tuple[AuthAccount, ...]:
     """List the provider Auth accounts whose email is in one of the pack's domains."""
-    accounts: dict[UUID, AuthAccount] = {}
-    for page in range(1, _MAX_ACCOUNT_PAGES + 1):
-        status, body = auth._request(
-            "GET", None, params={"page": str(page), "per_page": str(_ACCOUNT_PAGE_SIZE)}
-        )
-        if status != 200:
-            raise ResetError("The provider Auth inventory is unavailable")
+    accounts: list[AuthAccount] = []
+    for user_id, email, user in iter_accounts(auth):
+        if email.rpartition("@")[2] not in domains:
+            continue
+        metadata = user.get("app_metadata") or {}
+        owner = metadata.get("slateops_user_id") if isinstance(metadata, dict) else None
         try:
-            users = json.loads(body)["users"]
-            if not isinstance(users, list) or len(users) > _ACCOUNT_PAGE_SIZE:
-                raise ValueError
-            for user in users:
-                user_id, email = UUID(user["id"]), str(user["email"]).strip().casefold()
-                if user_id in accounts:
-                    raise ValueError
-                if email.rpartition("@")[2] not in domains:
-                    continue
-                metadata = user.get("app_metadata") or {}
-                owner = metadata.get("slateops_user_id") if isinstance(metadata, dict) else None
-                accounts[user_id] = AuthAccount(user_id, email, UUID(owner) if owner else None)
-        except (ValueError, TypeError, KeyError, AttributeError):
+            accounts.append(AuthAccount(user_id, email, UUID(owner) if owner else None))
+        except (ValueError, TypeError, AttributeError):
             raise ResetError("The provider Auth inventory is invalid") from None
-        if len(users) < _ACCOUNT_PAGE_SIZE:
-            return tuple(sorted(accounts.values(), key=lambda account: str(account.id)))
-    raise ResetError("The provider Auth inventory is incomplete")
+    return tuple(sorted(accounts, key=lambda account: str(account.id)))
 
 
 def _print_plan(plan: OrganizationRemovalPlan) -> None:

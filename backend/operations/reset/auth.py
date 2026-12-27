@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Iterator
 from contextlib import nullcontext
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -87,48 +89,23 @@ class ResetAuth:
         page_size: int = _ACCOUNT_PAGE_SIZE,
     ) -> tuple[UUID, ...]:
         """List every non-admin Auth account through bounded provider pages."""
-        if not 1 <= page_size <= _ACCOUNT_PAGE_SIZE:
-            raise ResetError("The provider Auth inventory page size is invalid")
         expected_email = preserved_email.strip().casefold()
         if not expected_email:
             raise ResetError("The preserved administrator email is invalid")
-        seen: set[UUID] = set()
         accounts: list[UUID] = []
         admin_seen = False
-        for page in range(1, _MAX_ACCOUNT_PAGES + 1):
-            status, body = self._request(
-                "GET", None, params={"page": str(page), "per_page": str(page_size)}
-            )
-            if status != 200:
-                raise ResetError("The provider Auth inventory is unavailable")
-            try:
-                payload = json.loads(body)
-                users = payload["users"]
-                if not isinstance(users, list) or len(users) > page_size:
-                    raise ValueError
-                for user in users:
-                    if not isinstance(user, dict):
-                        raise ValueError
-                    user_id = UUID(user["id"])
-                    email = user["email"]
-                    if not isinstance(email, str) or not email.strip() or user_id in seen:
-                        raise ValueError
-                    seen.add(user_id)
-                    if user_id == preserved_provider_id:
-                        if email.strip().casefold() != expected_email:
-                            raise ResetError("The preserved administrator identity changed")
-                        admin_seen = True
-                    elif email.strip().casefold() == expected_email:
-                        raise ResetError("The preserved administrator identity is ambiguous")
-                    else:
-                        accounts.append(user_id)
-            except (ValueError, TypeError, KeyError):
-                raise ResetError("The provider Auth inventory is invalid") from None
-            if len(users) < page_size:
-                if not admin_seen:
-                    raise ResetError("The preserved administrator is missing from Auth")
-                return tuple(sorted(accounts, key=str))
-        raise ResetError("The provider Auth inventory is incomplete")
+        for user_id, email, _ in iter_accounts(self, page_size=page_size):
+            if user_id == preserved_provider_id:
+                if email != expected_email:
+                    raise ResetError("The preserved administrator identity changed")
+                admin_seen = True
+            elif email == expected_email:
+                raise ResetError("The preserved administrator identity is ambiguous")
+            else:
+                accounts.append(user_id)
+        if not admin_seen:
+            raise ResetError("The preserved administrator is missing from Auth")
+        return tuple(sorted(accounts, key=str))
 
     def _read(self, user_id: UUID) -> bool:
         status, body = self._request("GET", user_id)
@@ -162,3 +139,41 @@ class ResetAuth:
             status, _ = self._request("DELETE", user_id)
             if status not in {200, 204, 404} or self._read(user_id):
                 raise ResetError("The provider account deletion was not confirmed")
+
+
+def iter_accounts(
+    auth: ResetAuth, *, page_size: int = _ACCOUNT_PAGE_SIZE
+) -> Iterator[tuple[UUID, str, dict[str, Any]]]:
+    """Each provider account as its ID, its email in lower case and its full entry.
+
+    A page that is refused, too large, not valid or that repeats an account stops the work,
+    so a caller never deletes from a part of the list.
+    """
+    if not 1 <= page_size <= _ACCOUNT_PAGE_SIZE:
+        raise ResetError("The provider Auth inventory page size is invalid")
+    seen: set[UUID] = set()
+    for page in range(1, _MAX_ACCOUNT_PAGES + 1):
+        status, body = auth._request(
+            "GET", None, params={"page": str(page), "per_page": str(page_size)}
+        )
+        if status != 200:
+            raise ResetError("The provider Auth inventory is unavailable")
+        accounts: list[tuple[UUID, str, dict[str, Any]]] = []
+        try:
+            users = json.loads(body)["users"]
+            if not isinstance(users, list) or len(users) > page_size:
+                raise ValueError
+            for user in users:
+                if not isinstance(user, dict):
+                    raise ValueError
+                user_id, email = UUID(user["id"]), user["email"]
+                if not isinstance(email, str) or not email.strip() or user_id in seen:
+                    raise ValueError
+                seen.add(user_id)
+                accounts.append((user_id, email.strip().casefold(), user))
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise ResetError("The provider Auth inventory is invalid") from None
+        yield from accounts
+        if len(users) < page_size:
+            return
+    raise ResetError("The provider Auth inventory is incomplete")
