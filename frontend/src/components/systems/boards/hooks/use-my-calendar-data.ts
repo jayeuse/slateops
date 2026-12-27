@@ -2,7 +2,6 @@
 
 import {
   queryOptions,
-  useQueries,
   useQuery,
   type QueryClient,
 } from "@tanstack/react-query";
@@ -26,14 +25,13 @@ import {
   calendarCardItems,
   dueCardItems,
   occurrenceItems,
-  recordItems,
   type CalendarItem,
 } from "../domain/calendar-items";
 import { myCalendarBoards, type MyCalendarBoard } from "../domain/my-calendar";
 import {
   boardCalendarKeys,
-  boardSourceCalendarId,
-  sourceRecordsOptions,
+  readStatus,
+  useCalendarSourceRecords,
   type CalendarReadStatus,
 } from "./use-board-calendar-data";
 
@@ -169,15 +167,7 @@ export function useMyCalendarWindow({
     ...myOccurrencesOptions(window ?? empty, search),
     enabled: window !== null,
   });
-  const visibleSources = sources.filter(
-    (source) => !hidden.has(boardSourceCalendarId(source.id)),
-  );
-  const sourceReads = useQueries({
-    queries: visibleSources.map((source) => ({
-      ...sourceRecordsOptions(source, window ?? empty),
-      enabled: window !== null,
-    })),
-  });
+  const sourceRecords = useCalendarSourceRecords({ sources, hidden, window });
   const dueShown = !hidden.has(MY_DUE_CALENDAR);
   const dueRead = useQuery({
     queryKey: myCalendarKeys.dueWindow(window ?? empty),
@@ -217,24 +207,7 @@ export function useMyCalendarWindow({
         board.calendarId,
       ),
     );
-  visibleSources.forEach((source, index) => {
-    const read = sourceReads[index]?.data;
-    if (!read) return;
-    items.push(
-      ...recordItems(
-        read.records,
-        {
-          id: source.id,
-          moduleId: source.moduleId,
-          dateFieldId: source.dateFieldId,
-          fieldType: source.fieldType,
-          titleFieldId: read.titleFieldId,
-        },
-        read.timezone,
-        boardSourceCalendarId(source.id),
-      ),
-    );
-  });
+  items.push(...sourceRecords.items);
   const calendarCards = calendarCardsRead.data ?? [];
   for (const card of calendarCards)
     items.push(...calendarCardItems([card], `board:${card.board.id}`));
@@ -251,25 +224,16 @@ export function useMyCalendarWindow({
         : board.status,
     );
   const references = new Map<string, string>();
-  const keepReference = (calendarId: string, error: unknown) => {
-    const reference = apiErrorReference(error);
-    if (reference) references.set(calendarId, reference);
-  };
-  visibleSources.forEach((source, index) => {
-    const read = sourceReads[index];
-    statuses.set(
-      boardSourceCalendarId(source.id),
-      read.isError ? "error" : read.isSuccess ? "ready" : "loading",
-    );
-    if (read.isError)
-      keepReference(boardSourceCalendarId(source.id), read.error);
-  });
+  for (const read of sourceRecords.reads) {
+    statuses.set(read.calendarId, read.status);
+    if (read.reference) references.set(read.calendarId, read.reference);
+  }
   if (dueShown) {
-    statuses.set(
-      MY_DUE_CALENDAR,
-      dueRead.isError ? "error" : dueRead.isSuccess ? "ready" : "loading",
-    );
-    if (dueRead.isError) keepReference(MY_DUE_CALENDAR, dueRead.error);
+    statuses.set(MY_DUE_CALENDAR, readStatus(dueRead));
+    const reference = dueRead.isError
+      ? apiErrorReference(dueRead.error)
+      : undefined;
+    if (reference) references.set(MY_DUE_CALENDAR, reference);
   }
 
   const shownBoards = new Set(
@@ -308,13 +272,7 @@ export function useMyCalendarWindow({
         void dueRead.refetch();
         return;
       }
-      const index = visibleSources.findIndex(
-        (source) => boardSourceCalendarId(source.id) === calendarId,
-      );
-      if (index >= 0) {
-        void sourceReads[index]?.refetch();
-        return;
-      }
+      if (sourceRecords.retry(calendarId)) return;
       // A board's events and synced cards refresh together.
       void occurrences.refetch();
       void calendarCardsRead.refetch();
