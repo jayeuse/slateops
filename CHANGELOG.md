@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: sign-in and the profile page now read the account reply with one format. (#292)
 - Internal: exports of records and sheets now go through one shared file check. (#291)
 - Internal: views, reports, dashboards and calendars now read field types, filters and records with one shared format. (#290)
 - Internal: every screen now uses one list of the field types that can be the title of a record. (#289)
