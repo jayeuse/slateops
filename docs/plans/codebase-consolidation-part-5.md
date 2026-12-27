@@ -29,7 +29,7 @@ One card is one PR. The bug fixes are first.
 |---|---|---|---|---|
 | 1 | R27 Dates and numbers in the workspace format | S-M | | done, #302 |
 | 2 | R30b One safe copy helper | S | | done, #303 |
-| 3 | R30a Pinned filters | M | | not started |
+| 3 | R30a Pinned filters | M | | done, #304 |
 | 4 | R26 One screen-size hook | S-M | | not started |
 | 5 | R24 End-of-list block takes the list | M | | not started |
 | 6 | R29 One search for the scrolling parent | S | R24 | not started |
@@ -77,7 +77,7 @@ Run each count command in `frontend/`, and the ones of R28 and R31 in `backend/`
 - **Do:** Add `partitionPinnedFilterKeys` to `shared/components/filter-bar.tsx`. The 7 toolbars use it. Jobs and Live usage get the check that they miss.
 - **Keep:** The order of the pinned filters. "Through" and "To" stay different words.
 - **Done when:** R30a-1: at 390px in Jobs and in Live usage, an open pinned filter is not in "Add filter". The test fails first. R30a-2: a table test of the shared rule covers active, open, first and no filter.
-- **Count:** `git grep -nF 'key !== firstInactivePinned' -- src`: 7 before, 1 after.
+- **Count:** `git grep -nF 'key !== firstInactivePinned' -- src`: 7 before, 0 after (the shared rule needs one check, not two).
 
 ### R26. One screen-size hook
 

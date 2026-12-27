@@ -158,6 +158,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- On a phone, "+ Filter" in Jobs and in the Live usage request log no longer offers the filter that is already open. (#304)
 - When your browser does not allow copying, "Copy link" on boards and in Comms, and the snapshot ID of a backup, now say so instead of doing nothing. (#303)
 - The Comms admin tools and the Sandbox history show times in your workspace time zone, and number widgets use your workspace number format. (#302)
 - A person whose display name is only spaces now shows with the username. (#288)

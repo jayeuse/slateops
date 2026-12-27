@@ -7,6 +7,7 @@ import {
   DateRangeFilterBody,
   FilterBar,
   FilterChip,
+  partitionPinnedFilterKeys,
 } from "../../src/components/systems/shared/components/filter-bar";
 
 test("hides search and + Filter when no search or overflow items are given and shows both chips", () => {
@@ -92,3 +93,57 @@ test("renders quick date presets alongside From and To inputs", () => {
   expect(html).toContain('value="2026-12-01"');
   expect(html).toContain('value="2026-12-31"');
 });
+
+// On a narrow screen the row keeps the active filters, the open one and the
+// first one that is not active; "+ Filter" offers the rest.
+for (const { state, wide, active, open, visible, overflow } of [
+  {
+    state: "no filter",
+    wide: false,
+    active: [],
+    open: null,
+    visible: ["status"],
+    overflow: ["role", "group"],
+  },
+  {
+    state: "an active filter",
+    wide: false,
+    active: ["role"],
+    open: null,
+    visible: ["status", "role"],
+    overflow: ["group"],
+  },
+  {
+    state: "an open filter that is not active",
+    wide: false,
+    active: [],
+    open: "group",
+    visible: ["status", "group"],
+    overflow: ["role"],
+  },
+  {
+    state: "all filters active",
+    wide: false,
+    active: ["status", "role", "group"],
+    open: null,
+    visible: ["status", "role", "group"],
+    overflow: [],
+  },
+  {
+    state: "a wide screen",
+    wide: true,
+    active: [],
+    open: null,
+    visible: ["status", "role", "group"],
+    overflow: [],
+  },
+])
+  test(`the pinned filters split between the row and the menu: ${state}`, () => {
+    expect(
+      partitionPinnedFilterKeys(["status", "role", "group"], {
+        wide,
+        isActive: (key) => (active as string[]).includes(key),
+        openFilter: open,
+      }),
+    ).toEqual({ visible, overflow });
+  });

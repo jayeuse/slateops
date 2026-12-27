@@ -66,6 +66,7 @@ import {
   ChoiceFilterList,
   FilterBar,
   FilterChip,
+  partitionPinnedFilterKeys,
   useFilterBarWideScreen,
   type FilterBarAddItem,
 } from "../../shared/components/filter-bar";
@@ -1628,16 +1629,8 @@ function LiveRequestLog({
   const pinnedKeys = ["status", "speed"] as const;
   const isActive = (key: "status" | "speed") =>
     key === "status" ? failedOnly : slowOnly;
-  const firstInactivePinned = pinnedKeys.find((key) => !isActive(key)) ?? null;
-  const visibleKeys = wide
-    ? pinnedKeys
-    : pinnedKeys.filter(
-        (key) =>
-          isActive(key) || key === firstInactivePinned || openFilter === key,
-      );
-  const overflowKeys = wide
-    ? []
-    : pinnedKeys.filter((key) => !isActive(key) && key !== firstInactivePinned);
+  const { visible: visibleKeys, overflow: overflowKeys } =
+    partitionPinnedFilterKeys(pinnedKeys, { wide, isActive, openFilter });
   const addItems: FilterBarAddItem[] = overflowKeys.map((key) => ({
     key,
     label: key === "status" ? "Status" : "Speed",
