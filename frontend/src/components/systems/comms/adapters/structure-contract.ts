@@ -4,7 +4,8 @@ import { pageSchema, preconditionSchema } from "../contract/schemas";
 import type * as C from "../contract/types";
 import {
   hasMoreAgreesWithTotal,
-  pageEndsWithinTotal,
+  pageAnswers,
+  pageHoldsRows,
   wirePageCounts,
 } from "@/lib/list-pagination";
 
@@ -42,11 +43,8 @@ export function structurePageSchema<Item extends z.ZodType>(
 ) {
   return pageSchema(item).refine(
     ({ items, pagination: p }) =>
-      p.limit === request.limit &&
-      p.offset === request.offset &&
-      p.count === items.length &&
-      p.count <= p.limit &&
-      (p.count === 0 || pageEndsWithinTotal(wirePageCounts(p))) &&
+      pageAnswers(p, request) &&
+      pageHoldsRows(wirePageCounts(p), items.length) &&
       hasMoreAgreesWithTotal(wirePageCounts(p)),
   );
 }

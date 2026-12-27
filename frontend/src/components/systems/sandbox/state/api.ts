@@ -7,6 +7,11 @@ import {
   apiContractError,
 } from "@/lib/api";
 import {
+  hasMoreAgreesWithTotal,
+  pageAnswers,
+  pageHoldsRows,
+} from "@/lib/list-pagination";
+import {
   trackSandboxHistoryList,
   trackSandboxHistoryVersion,
 } from "./sandbox-history-access";
@@ -469,13 +474,11 @@ export async function listSandboxVersions(
         signal: options.signal,
       },
     );
+    const counts = { ...page, totalIsCapped: false };
     if (
-      page.limit !== request.limit ||
-      page.offset !== request.offset ||
-      page.count !== page.items.length ||
-      page.count > page.limit ||
-      (page.count > 0 && page.offset + page.count > page.total) ||
-      page.hasMore !== page.offset + page.count < page.total ||
+      !pageAnswers(page, request) ||
+      !pageHoldsRows(counts, page.items.length) ||
+      !hasMoreAgreesWithTotal(counts) ||
       (page.hasMore && page.count === 0) ||
       new Set(page.items.map((item) => item.id)).size !== page.count
     )

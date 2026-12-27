@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  hasMoreAgreesWithTotal,
-  pageEndsWithinTotal,
-  wirePageCounts,
-} from "@/lib/list-pagination";
-import { wirePaginationShape } from "@/lib/list-pagination-schema";
+import { checkedPaginationSchema as pagination } from "@/lib/list-pagination-schema";
 import { links, revision, utc, uuid } from "./board-common-schemas";
 
 const date = z.iso.date();
@@ -111,20 +106,6 @@ export const mutationWire = z
     eventRevision: event_revision,
     boardRevision: board_revision,
     cardId: card_id,
-  }));
-const pagination = z
-  .object(wirePaginationShape)
-  .strict()
-  .refine(
-    (page) =>
-      page.count <= page.limit &&
-      (page.count === 0 || pageEndsWithinTotal(wirePageCounts(page))) &&
-      hasMoreAgreesWithTotal(wirePageCounts(page)),
-  )
-  .transform(({ has_more, total_is_capped, ...page }) => ({
-    ...page,
-    hasMore: has_more,
-    totalIsCapped: total_is_capped,
   }));
 export const eventListWire = z
   .object({

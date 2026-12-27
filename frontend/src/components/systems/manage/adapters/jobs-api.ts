@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { apiFetch, apiFetchWithMetadata, apiContractError } from "@/lib/api";
-import { hasMoreAgreesWithTotal, wirePageCounts } from "@/lib/list-pagination";
+import {
+  hasMoreAgreesWithTotal,
+  pageAnswers,
+  wirePageCounts,
+} from "@/lib/list-pagination";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 const uuid = z
@@ -94,8 +98,7 @@ export async function listManageJobs(
   });
   const p = result.pagination;
   if (
-    p.limit !== query.limit ||
-    p.offset !== query.offset ||
+    !pageAnswers(p, query) ||
     p.count !== result.items.length ||
     // A capped total is a lower bound, so it cannot size the page.
     (!p.total_is_capped &&

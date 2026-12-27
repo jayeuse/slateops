@@ -5,7 +5,9 @@ import {
   hasMoreAgreesWithTotal,
   listCountText,
   listTotalText,
+  pageAnswers,
   pageEndsWithinTotal,
+  pageHoldsRows,
   type PageCounts,
 } from "../../../src/lib/list-pagination";
 
@@ -275,4 +277,33 @@ test.describe("collectAllPages", () => {
     await expect(read).rejects.toThrow("cancelled");
     expect(offsets).toEqual([0, 1]);
   });
+});
+
+// A page that does not match its request, or that miscounts its own rows, is
+// refused: the list would skip rows or end early.
+const page = {
+  limit: 10,
+  offset: 20,
+  count: 5,
+  total: 25,
+  hasMore: false,
+  totalIsCapped: false,
+};
+
+test("pageAnswers compares the limit and the offset with the request", () => {
+  expect(pageAnswers(page, { limit: 10, offset: 20 })).toBe(true);
+  expect(pageAnswers(page, { limit: 25, offset: 20 })).toBe(false);
+  expect(pageAnswers(page, { limit: 10, offset: 0 })).toBe(false);
+});
+
+test("pageHoldsRows compares the count with the rows, the limit and the total", () => {
+  expect(pageHoldsRows(page, 5)).toBe(true);
+  expect(pageHoldsRows(page, 4)).toBe(false);
+  expect(pageHoldsRows({ ...page, limit: 4 }, 5)).toBe(false);
+  expect(pageHoldsRows({ ...page, total: 24 }, 5)).toBe(false);
+  // A capped total is a lower bound, and an empty page may start after the end.
+  expect(pageHoldsRows({ ...page, total: 24, totalIsCapped: true }, 5)).toBe(
+    true,
+  );
+  expect(pageHoldsRows({ ...page, count: 0, total: 3 }, 0)).toBe(true);
 });

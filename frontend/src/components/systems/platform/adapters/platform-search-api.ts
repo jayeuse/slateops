@@ -2,7 +2,11 @@ import type { Route } from "next";
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { apiFetch, apiContractError } from "@/lib/api";
-import { pageEndsWithinTotal, wirePageCounts } from "@/lib/list-pagination";
+import {
+  pageAnswers,
+  pageHoldsRows,
+  wirePageCounts,
+} from "@/lib/list-pagination";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 /** Every kind `/api/search` reads. */
@@ -73,12 +77,8 @@ export async function readPlatformSearch(
   });
   if (
     page.items.some((item) => item.kind !== kind) ||
-    page.pagination.limit !== limit ||
-    page.pagination.offset !== offset ||
-    page.pagination.count !== page.items.length ||
-    page.items.length > limit ||
-    (page.items.length > 0 &&
-      !pageEndsWithinTotal(wirePageCounts(page.pagination)))
+    !pageAnswers(page.pagination, { limit, offset }) ||
+    !pageHoldsRows(wirePageCounts(page.pagination), page.items.length)
   )
     throw apiContractError(page);
   return page;

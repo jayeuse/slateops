@@ -16,6 +16,7 @@ export type PageCounts = {
 
 /** The wire block of a list page (`has_more`, `total_is_capped`). */
 export type WirePageCounts = {
+  limit: number;
   offset: number;
   count: number;
   total: number;
@@ -23,8 +24,11 @@ export type WirePageCounts = {
   total_is_capped: boolean;
 };
 
-export function wirePageCounts(page: WirePageCounts): PageCounts {
+export function wirePageCounts(
+  page: WirePageCounts,
+): PageCounts & { limit: number } {
   return {
+    limit: page.limit,
     offset: page.offset,
     count: page.count,
     total: page.total,
@@ -52,6 +56,29 @@ export function hasMoreAgreesWithTotal(page: PageCounts): boolean {
   return page.totalIsCapped
     ? page.hasMore || end >= page.total
     : page.hasMore === end < page.total;
+}
+
+/** The page is the one that was asked for. */
+export function pageAnswers(
+  page: { limit: number; offset: number },
+  request: { limit: number; offset: number },
+): boolean {
+  return page.limit === request.limit && page.offset === request.offset;
+}
+
+/**
+ * The page counts the rows that it carries: no more than its limit, and none
+ * past the total. A page with no rows may start after the last row.
+ */
+export function pageHoldsRows(
+  page: PageCounts & { limit: number },
+  rows: number,
+): boolean {
+  return (
+    page.count === rows &&
+    page.count <= page.limit &&
+    (page.count === 0 || pageEndsWithinTotal(page))
+  );
 }
 
 type ReadPage<Item> = {

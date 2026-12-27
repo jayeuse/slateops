@@ -21,7 +21,7 @@ import {
 } from "./dashboard-widget-config";
 import { wirePaginationSchema as paginationSchema } from "@/lib/list-pagination-schema";
 import { queryString } from "@/lib/query-string";
-import { hasMoreAgreesWithTotal } from "@/lib/list-pagination";
+import { hasMoreAgreesWithTotal, pageAnswers } from "@/lib/list-pagination";
 
 export {
   dashboardWidgetConfigInputSchema,
@@ -500,8 +500,7 @@ export async function listOpenViewDashboards(
   const responseSchema = dashboardListResponseSchema.superRefine(
     ({ items, pagination }, context) => {
       if (
-        pagination.limit !== request.limit ||
-        pagination.offset !== request.offset ||
+        !pageAnswers(pagination, request) ||
         pagination.count !== items.length ||
         pagination.count > pagination.limit ||
         !hasMoreAgreesWithTotal(pagination)

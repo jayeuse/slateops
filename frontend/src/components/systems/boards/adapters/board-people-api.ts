@@ -1,11 +1,7 @@
 import { z } from "zod";
 import { apiFetch, apiContractError } from "@/lib/api";
-import {
-  hasMoreAgreesWithTotal,
-  pageEndsWithinTotal,
-  wirePageCounts,
-} from "@/lib/list-pagination";
-import { wirePaginationShape } from "@/lib/list-pagination-schema";
+import { pageAnswers } from "@/lib/list-pagination";
+import { checkedPaginationSchema as pagination } from "@/lib/list-pagination-schema";
 
 const uuid = z.string().uuid();
 /** The board people read sends at most this many people a page. */
@@ -26,38 +22,19 @@ const personWire = z
 const pageWire = z
   .object({
     items: z.array(personWire).max(BOARD_PEOPLE_PAGE_SIZE),
-    pagination: z
-      .object({
-        ...wirePaginationShape,
-        limit: z.number().int().min(1).max(BOARD_PEOPLE_PAGE_SIZE),
-      })
-      .strict(),
+    pagination,
   })
   .strict()
   .superRefine(({ items, pagination }, context) => {
     if (
       pagination.count !== items.length ||
-      pagination.count > pagination.limit ||
-      (pagination.count > 0 &&
-        !pageEndsWithinTotal(wirePageCounts(pagination))) ||
-      !hasMoreAgreesWithTotal(wirePageCounts(pagination)) ||
       new Set(items.map((person) => person.id)).size !== items.length
     )
       context.addIssue({
         code: "custom",
         message: "People page is inconsistent",
       });
-  })
-  .transform(
-    ({ items, pagination: { has_more, total_is_capped, ...pagination } }) => ({
-      items,
-      pagination: {
-        ...pagination,
-        hasMore: has_more,
-        totalIsCapped: total_is_capped,
-      },
-    }),
-  );
+  });
 
 export type BoardPerson = z.output<typeof personWire>;
 export type BoardPeoplePage = z.output<typeof pageWire>;
@@ -90,10 +67,7 @@ export async function listBoardPeople(
     cache: "no-store",
     signal: options.signal,
   });
-  if (
-    page.pagination.limit !== BOARD_PEOPLE_PAGE_SIZE ||
-    page.pagination.offset !== offset
-  )
+  if (!pageAnswers(page.pagination, { limit: BOARD_PEOPLE_PAGE_SIZE, offset }))
     throw apiContractError(page);
   return page;
 }

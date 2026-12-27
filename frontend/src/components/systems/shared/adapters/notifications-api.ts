@@ -9,7 +9,8 @@ import {
 } from "@/lib/api";
 import {
   hasMoreAgreesWithTotal,
-  pageEndsWithinTotal,
+  pageAnswers,
+  pageHoldsRows,
 } from "@/lib/list-pagination";
 import { wirePaginationSchema as paginationSchema } from "@/lib/list-pagination-schema";
 
@@ -313,11 +314,8 @@ export async function listNotifications(
   );
   const { pagination } = page;
   if (
-    pagination.limit !== options.limit ||
-    pagination.offset !== options.offset ||
-    pagination.count !== page.items.length ||
-    pagination.count > pagination.limit ||
-    (pagination.count > 0 && !pageEndsWithinTotal(pagination)) ||
+    !pageAnswers(pagination, options) ||
+    !pageHoldsRows(pagination, page.items.length) ||
     (pagination.hasMore && pagination.count === 0) ||
     !hasMoreAgreesWithTotal(pagination) ||
     new Set(page.items.map((item) => item.id)).size !== page.items.length ||

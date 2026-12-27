@@ -36,6 +36,7 @@ import { BackupHistoryList, type BackupListBody } from "./backup-history-list";
 import { BackupScheduleDialog } from "./backup-schedule-dialog";
 import { BackupStatusPanel } from "./backup-status-panel";
 import { apiErrorReference } from "@/lib/api-errors";
+import { pageAnswers } from "@/lib/list-pagination";
 import { ApiError } from "@/lib/api";
 import { isAccessLossStatus } from "@/lib/infinite-list-state";
 import { markBackupQueued } from "@/lib/backup-pause";
@@ -112,8 +113,7 @@ export function BackupPanel({
       !page ||
       // A capped total is a lower bound and moves no page (U8).
       page.pagination.total_is_capped ||
-      page.pagination.offset !== request.offset ||
-      page.pagination.limit !== request.limit ||
+      !pageAnswers(page.pagination, request) ||
       request.offset === 0 ||
       request.offset < page.pagination.total
     )

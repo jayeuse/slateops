@@ -7,6 +7,7 @@ import {
   keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import { pageAnswers } from "@/lib/list-pagination";
 import {
   assertLifecyclePurgePreviewFor,
   assertLifecyclePurgeResultFor,
@@ -588,8 +589,7 @@ export async function listOpenViewSharedReportRuns(
     { cache: "no-store" },
   );
   if (
-    page.pagination.limit !== options.limit ||
-    page.pagination.offset !== options.offset ||
+    !pageAnswers(page.pagination, options) ||
     page.items.length !== page.pagination.count
   ) {
     throw apiContractError(page);

@@ -15,7 +15,7 @@ import {
 } from "../../shared/adapters/files-api";
 import { openViewReadFetch, trackOpenViewRead } from "./openview-access";
 import { listSchema, pageRequestSchema, uuidSchema } from "./views-schemas";
-import { pageEndsWithinTotal } from "@/lib/list-pagination";
+import { pageAnswers, pageHoldsRows } from "@/lib/list-pagination";
 
 function recordFileSchema(recordId: string) {
   return fileWireSchema
@@ -70,11 +70,8 @@ export async function listRecordFiles(
         result.items.some((file) => file.isDeleted) ||
         new Set(result.items.map((file) => file.id)).size !==
           result.items.length ||
-        pagination.limit !== page.limit ||
-        pagination.offset !== page.offset ||
-        pagination.count !== result.items.length ||
-        pagination.count > pagination.limit ||
-        (pagination.count > 0 && !pageEndsWithinTotal(pagination)) ||
+        !pageAnswers(pagination, page) ||
+        !pageHoldsRows(pagination, result.items.length) ||
         (pagination.hasMore && pagination.count === 0)
       )
         context.addIssue({
