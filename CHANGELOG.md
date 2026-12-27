@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: every screen now uses one list of the field types that can be the title of a record. (#289)
 - Internal: every account page now reads the sign-in token and asks for the second step in one way. (#287)
 - Internal: every sign-in check now uses one rule for a verified authenticator app. (#286)
 - Internal: checks and automations now use one list of the field types that they can compare. (#285)
@@ -145,7 +146,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
-- A search in Comms now finds a direct conversation with a person who has no display name, and a name of only spaces shows as the username. (#288)
+- A person whose display name is only spaces now shows with the username. (#288)
 - The name and password fields look the same in every "Delete forever" form. (#279)
 - The Sandbox question "Discard draft changes?" looks and works like every other confirmation, and screen readers announce it as one. (#275)
 - When an invitation email is not set up or cannot be sent, the invite form says so, instead of a general refusal. (#274)

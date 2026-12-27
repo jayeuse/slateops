@@ -25,10 +25,10 @@ from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import append_committed_security_event
 from app.systems.openview.worksheets.import_worker import ImportRefused, parse_import
-from app.systems.openview.worksheets.link_projection import TITLE_TYPES, record_label
+from app.systems.openview.worksheets.link_projection import record_label
 from app.systems.platform.files.providers import hold_file_worker
+from app.systems.sandbox.fields.models import TITLE_FIELD_TYPES, FieldType
 from app.systems.sandbox.fields.models import Field as RecordField
-from app.systems.sandbox.fields.models import FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
 
@@ -177,7 +177,7 @@ def match_import_keys(
         .join(Module, Module.id == Record.module_id)
         .outerjoin(title, and_(
             title.id == Module.title_field_id, title.module_id == Module.id,
-            title.is_deleted.is_(False), title.type.in_(TITLE_TYPES),
+            title.is_deleted.is_(False), title.type.in_(TITLE_FIELD_TYPES),
         ))
         .where(Record.module_id == module.id, Record.is_deleted.is_(False), text.in_(keys))
         .subquery()

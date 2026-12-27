@@ -11,7 +11,7 @@ from app.systems.access.policy.scope import module_reader_ids
 from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.models import User
 from app.systems.sandbox.fields.effective import effective_type
-from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.fields.models import TITLE_FIELD_TYPES, Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.schemas import RecordGuardWarning, RecordResponse
@@ -174,17 +174,7 @@ def record_title(db: Session, record: Record, module: Module) -> str:
         field is None
         or field.module_id != module.id
         or field.is_deleted
-        or FieldType(field.type)
-        not in {
-            FieldType.TEXT,
-            FieldType.LONG_TEXT,
-            FieldType.EMAIL,
-            FieldType.URL,
-            FieldType.INTEGER,
-            FieldType.NUMBER,
-            FieldType.DECIMAL,
-            FieldType.SELECT,
-        }
+        or FieldType(field.type) not in TITLE_FIELD_TYPES
     ):
         return fallback
     value = record.data.get(str(field.id))

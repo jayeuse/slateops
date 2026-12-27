@@ -41,6 +41,19 @@ class FieldType(StrEnum):
     CALCULATED = "calculated"
 
 
+# The types that can be the title of a record.
+TITLE_FIELD_TYPES = (
+    FieldType.TEXT,
+    FieldType.LONG_TEXT,
+    FieldType.EMAIL,
+    FieldType.URL,
+    FieldType.INTEGER,
+    FieldType.NUMBER,
+    FieldType.DECIMAL,
+    FieldType.SELECT,
+)
+
+
 class Field(BaseModel):
     __tablename__ = "fields"
     __table_args__ = (

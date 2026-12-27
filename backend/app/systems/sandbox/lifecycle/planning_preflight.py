@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.systems.sandbox.fields.models import Field
+from app.systems.sandbox.fields.models import TITLE_FIELD_TYPES, Field
 from app.systems.sandbox.lifecycle.planning_scope import LifecycleScope
 from app.systems.sandbox.lifecycle.schemas import (
     LifecycleBlocker,
@@ -208,8 +208,7 @@ def reopen_blockers(
         ):
             if module.title_field_id is not None and not any(
                 field.id == module.title_field_id
-                and field.type
-                in {"text", "long_text", "email", "url", "int", "number", "decimal", "select"}
+                and field.type in TITLE_FIELD_TYPES
                 for field in fields
             ):
                 blockers.append(

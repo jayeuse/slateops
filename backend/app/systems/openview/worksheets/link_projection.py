@@ -24,12 +24,11 @@ from app.systems.openview.worksheets.projection import (
     RowProjection,
     _no_number,
 )
-from app.systems.sandbox.fields.models import Field
+from app.systems.sandbox.fields.models import TITLE_FIELD_TYPES, Field
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
 
 # Title fields whose stored value is its own label (a choice-list title falls back).
-TITLE_TYPES = ("text", "long_text", "email", "url", "int", "number", "decimal", "select")
 
 
 @dataclass(frozen=True)
@@ -115,7 +114,7 @@ def join_link(
                 title.id == module.title_field_id,
                 title.module_id == module.id,
                 title.is_deleted.is_(False),
-                title.type.in_(TITLE_TYPES),
+                title.type.in_(TITLE_FIELD_TYPES),
             ),
         )
         .where(
