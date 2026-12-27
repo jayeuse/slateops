@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -12,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.common.preconditions import require_updated_at_match
 from app.core.base_model import utc_now
 from app.systems.access.policy.checks import can_read_module
 from app.systems.access.users.models import User
@@ -76,15 +76,9 @@ def close_and_compact_automation(
 
 
 def require_current_automation_revision(automation: Automation, if_match: str | None) -> None:
-    if if_match is None:
-        raise HTTPException(428, detail="If-Match required", headers=CACHE)
-    token = if_match.strip().removeprefix("W/").strip('"')
-    try:
-        revision = datetime.fromisoformat(token)
-    except ValueError:
-        revision = None
-    if revision is None or revision.tzinfo is None or revision != automation.updated_at:
-        raise HTTPException(412, detail="Automation changed", headers=CACHE)
+    require_updated_at_match(
+        automation.updated_at, if_match, changed="Automation changed", headers=CACHE
+    )
 
 
 def _post_actions(actions: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:

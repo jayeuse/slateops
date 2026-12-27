@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from math import isfinite
 from typing import TYPE_CHECKING, Any
@@ -25,6 +25,7 @@ from app.common.expressions.grammar import (
     references,
     stored_text,
 )
+from app.common.preconditions import require_updated_at_match
 from app.core.base_model import utc_now
 from app.systems.manage.licensing.editions import Feature
 from app.systems.openview.automations import service as calc_service
@@ -207,15 +208,7 @@ def close_and_compact_guard(
 
 
 def require_current_guard_revision(guard: ModuleGuard, if_match: str | None) -> None:
-    if if_match is None:
-        raise HTTPException(428, detail="If-Match required", headers=CACHE)
-    token = if_match.strip().removeprefix("W/").strip('"')
-    try:
-        revision = datetime.fromisoformat(token)
-    except ValueError:
-        revision = None
-    if revision is None or revision.tzinfo is None or revision != guard.updated_at:
-        raise HTTPException(412, detail="Guard changed", headers=CACHE)
+    require_updated_at_match(guard.updated_at, if_match, changed="Guard changed", headers=CACHE)
 
 
 def _select_config_for(db: Session | None, field: Field | None) -> dict[str, Any]:
