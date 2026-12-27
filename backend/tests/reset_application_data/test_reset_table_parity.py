@@ -16,6 +16,17 @@ def test_reset_tables_match_every_orm_table() -> None:
     assert reset_models.DELETE_ORDER[-1] == "organizations"
 
 
+def test_reset_locks_the_migration_version_and_each_table_once() -> None:
+    statement = " ".join(reset_models._LOCK_APPLICATION_STATEMENT.split())
+    names = statement.removeprefix("LOCK TABLE ").removesuffix(
+        " IN ACCESS EXCLUSIVE MODE NOWAIT"
+    )
+    locked = sorted(name.strip() for name in names.split(","))
+    assert locked == sorted(
+        f"public.{table}" for table in ("alembic_version", *reset_models.APPLICATION_TABLES)
+    )
+
+
 def test_reset_deletes_saved_charts_after_widgets_and_before_their_sources() -> None:
     order = reset_models.DELETE_ORDER
     assert "charts" in reset_models.NON_PRESERVED_TABLES
