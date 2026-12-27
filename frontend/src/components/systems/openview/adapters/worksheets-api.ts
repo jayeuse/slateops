@@ -6,7 +6,7 @@ import {
   apiRequest,
   keepRequestId,
 } from "@/lib/api";
-import { fetchVerifiedExport } from "@/lib/export-download";
+import { readVerifiedExport } from "@/lib/export-download";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 import { openViewReadFetch } from "./openview-access";
 
@@ -893,9 +893,15 @@ export async function exportWorksheet(
   format: WorksheetExportFormat,
   signal?: AbortSignal,
 ): Promise<{ blob: Blob; filename: string }> {
-  return fetchVerifiedExport(
-    `${sheetPath(id)}/export`,
-    { format },
+  const response = await apiRequest(`${sheetPath(id)}/export`, {
+    method: "POST",
+    signal,
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ format }),
+  });
+  return readVerifiedExport(
+    response,
     format === "template" ? "json" : format,
     signal,
   );

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { fetchVerifiedExport } from "@/lib/export-download";
+import { apiRequest } from "@/lib/api";
+import { readVerifiedExport } from "@/lib/export-download";
 import { trackOpenViewRead } from "./openview-access";
 import type { OpenViewQueryDefinition } from "./views-api";
 import { serializeOpenViewQueryDefinition } from "./views-serialization";
@@ -45,6 +46,13 @@ export function exportOpenViewRecords(
           }
         : {}),
     };
-    return fetchVerifiedExport("/records/export", body, options.format, signal);
+    const response = await apiRequest("/records/export", {
+      method: "POST",
+      signal,
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return readVerifiedExport(response, options.format, signal);
   });
 }
