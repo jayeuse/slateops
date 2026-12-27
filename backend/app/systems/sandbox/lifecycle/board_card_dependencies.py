@@ -14,7 +14,7 @@ from uuid import UUID
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.systems.boards.kanban_models import BoardCard, BoardCardChecklistItem, BoardCardLabel
+from app.systems.boards.items.card_models import BoardCard, BoardCardChecklistItem, BoardCardLabel
 from app.systems.sandbox.lifecycle.planning_scope import row_state
 from app.systems.sandbox.lifecycle.schemas import LifecycleRowState
 

@@ -9,8 +9,8 @@ from uuid6 import uuid7
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
 from app.systems.boards.models import Board
-from app.systems.boards.post_manage_state_router import router
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.manage_state_router import router
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
 from tests.boards.support import client, grant, guest, member, project_board
 
 pytestmark = pytest.mark.integration

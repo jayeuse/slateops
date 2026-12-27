@@ -10,15 +10,15 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.systems.access.policy.models import GroupAccess
-from app.systems.boards.attachment_models import BoardAttachment, BoardPostRevisionAttachment
-from app.systems.boards.calendar_source_models import BoardCalendarSource
-from app.systems.boards.department_boards import sync_department_board
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.kanban_models import BoardLabel, BoardStage
+from app.systems.boards.attachments.models import BoardAttachment, BoardPostRevisionAttachment
+from app.systems.boards.calendar.source_models import BoardCalendarSource
+from app.systems.boards.items.card_models import BoardLabel, BoardStage
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
+from app.systems.boards.management.department_boards import sync_department_board
 from app.systems.boards.models import Board, BoardGroup
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.record_link_models import BoardPostRevisionRecordLink, BoardRecordLink
-from app.systems.boards.reminder_models import BoardEventReminder
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.record_links.models import BoardPostRevisionRecordLink, BoardRecordLink
 from app.systems.comms.conversations.models import CommsConversation
 from app.systems.comms.realtime.grants import lock_projection, revoke_stale
 from app.systems.manage.audit.context import get_audit_context, set_audit_actor

@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
-from app.systems.boards.calendar_source_models import BoardCalendarSource
-from app.systems.boards.calendar_source_router import router as source_router
+from app.systems.boards.calendar.source_models import BoardCalendarSource
+from app.systems.boards.calendar.source_router import router as source_router
 from app.systems.boards.models import Board
 from app.systems.manage.audit.listeners import REALTIME_INVALIDATION_KEY
 from app.systems.manage.audit.models import AuditAction, AuditLog

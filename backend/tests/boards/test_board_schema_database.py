@@ -16,10 +16,10 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.systems.access.users.models import User
-from app.systems.boards.attachment_models import BoardAttachment, BoardPostRevisionAttachment
+from app.systems.boards.attachments.models import BoardAttachment, BoardPostRevisionAttachment
 from app.systems.boards.models import Board, BoardGroup, BoardScope
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.record_link_models import BoardPostRevisionRecordLink, BoardRecordLink
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.record_links.models import BoardPostRevisionRecordLink, BoardRecordLink
 from app.systems.platform.files.models import File
 from app.systems.sandbox.records.models import Record
 from tests.boards.support import company_board, department_board, member, project_board

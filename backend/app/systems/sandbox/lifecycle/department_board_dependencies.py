@@ -7,20 +7,20 @@ from uuid import UUID
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app.systems.boards.attachment_models import BoardAttachment, BoardPostRevisionAttachment
-from app.systems.boards.calendar_source_models import BoardCalendarSource
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.kanban_models import (
+from app.systems.boards.attachments.models import BoardAttachment, BoardPostRevisionAttachment
+from app.systems.boards.calendar.source_models import BoardCalendarSource
+from app.systems.boards.items.card_models import (
     BoardCard,
     BoardCardChecklistItem,
     BoardCardLabel,
     BoardLabel,
     BoardStage,
 )
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
 from app.systems.boards.models import Board, BoardGroup
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.record_link_models import BoardPostRevisionRecordLink, BoardRecordLink
-from app.systems.boards.reminder_models import BoardEventReminder
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.record_links.models import BoardPostRevisionRecordLink, BoardRecordLink
 from app.systems.platform.files.models import File
 from app.systems.platform.scheduling.models import (
     InAppNotification,

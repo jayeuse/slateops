@@ -8,15 +8,15 @@ from datetime import timedelta
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from app.systems.boards.event_schemas import EventCreate
-from app.systems.boards.kanban_schemas import (
+from app.systems.boards.items.card_schemas import (
     ChecklistCreate,
     LabelCreate,
     ObjectiveCreate,
     RecordCardCreate,
     StageCreate,
 )
-from app.systems.boards.post_schemas import PostCreate
+from app.systems.boards.items.event_schemas import EventCreate
+from app.systems.boards.posts.schemas import PostCreate
 from app.systems.sandbox.designs.schemas import SandboxDocument
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import validate_module_schema, validate_record_data

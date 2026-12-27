@@ -8,7 +8,7 @@ from uuid6 import uuid7
 
 from app.systems.access.users.models import UserRole
 from app.systems.boards.models import Board, BoardScope
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
 from app.systems.manage.audit.listeners import REALTIME_INVALIDATION_KEY
 from app.systems.platform.events.models import InvalidationEvent
 from tests.rbac.support import add_user, organization

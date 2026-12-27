@@ -36,31 +36,33 @@ from app.systems.access.auth.aggregate_router import router as auth_router
 from app.systems.access.auth.mfa_router import router as mfa_router
 from app.systems.access.identity.provider_signout_worker import ProviderSignoutWorker
 from app.systems.access.policy.configuration_router import router as access_policy_router
-from app.systems.boards.access_preview_router import router as board_access_preview_router
-from app.systems.boards.activity_router import router as board_activity_router
-from app.systems.boards.attachment_router import router as board_attachments_router
-from app.systems.boards.calendar_source_router import router as calendar_sources_router
-from app.systems.boards.card_activity_router import router as board_card_activity_router
-from app.systems.boards.card_batch_router import router as board_card_batch_router
-from app.systems.boards.card_router import router as board_cards_router
-from app.systems.boards.checklist_router import router as board_checklist_router
-from app.systems.boards.cross_board_occurrence_router import (
+from app.systems.boards.attachments.router import router as board_attachments_router
+from app.systems.boards.calendar.cross_board_router import (
     router as board_occurrences_router,
 )
-from app.systems.boards.due_card_router import router as board_due_cards_router
-from app.systems.boards.event_author_router import router as board_event_authors_router
-from app.systems.boards.event_router import router as board_events_router
-from app.systems.boards.group_router import router as board_groups_router
-from app.systems.boards.label_router import router as board_labels_router
-from app.systems.boards.lifecycle_router import router as board_lifecycle_router
-from app.systems.boards.post_author_router import router as board_post_authors_router
-from app.systems.boards.post_manage_state_router import router as board_post_manage_router
-from app.systems.boards.post_pin_router import router as board_post_pin_router
-from app.systems.boards.post_revision_router import router as board_post_revisions_router
-from app.systems.boards.post_router import router as board_posts_router
-from app.systems.boards.record_link_router import router as board_record_links_router
+from app.systems.boards.calendar.due_card_router import router as board_due_cards_router
+from app.systems.boards.calendar.source_router import router as calendar_sources_router
+from app.systems.boards.gantt.batch_dates_router import router as board_card_batch_router
+from app.systems.boards.items.card_activity_router import router as board_card_activity_router
+from app.systems.boards.items.card_router import router as board_cards_router
+from app.systems.boards.items.checklist_router import router as board_checklist_router
+from app.systems.boards.items.event_author_router import router as board_event_authors_router
+from app.systems.boards.items.event_router import router as board_events_router
+from app.systems.boards.items.label_router import router as board_labels_router
+from app.systems.boards.kanban.stage_router import router as board_stages_router
+from app.systems.boards.management.access_preview_router import (
+    router as board_access_preview_router,
+)
+from app.systems.boards.management.activity_router import router as board_activity_router
+from app.systems.boards.management.group_router import router as board_groups_router
+from app.systems.boards.management.lifecycle_router import router as board_lifecycle_router
+from app.systems.boards.posts.author_router import router as board_post_authors_router
+from app.systems.boards.posts.manage_state_router import router as board_post_manage_router
+from app.systems.boards.posts.pin_router import router as board_post_pin_router
+from app.systems.boards.posts.revision_router import router as board_post_revisions_router
+from app.systems.boards.posts.router import router as board_posts_router
+from app.systems.boards.record_links.router import router as board_record_links_router
 from app.systems.boards.router import router as boards_router
-from app.systems.boards.stage_router import router as board_stages_router
 from app.systems.comms.jobs.worker import scheduling_worker as comms_scheduler
 from app.systems.comms.realtime.publisher import install_publication
 from app.systems.comms.router import router as comms_router

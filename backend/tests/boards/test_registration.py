@@ -3,11 +3,11 @@
 from fastapi.routing import APIRoute
 
 from app.main import app
-from app.systems.boards.card_router import router as board_cards_router
-from app.systems.boards.cross_board_occurrence_router import router as board_occurrences_router
-from app.systems.boards.due_card_router import router as board_due_cards_router
-from app.systems.boards.event_author_router import router as board_event_authors_router
-from app.systems.boards.event_router import router as board_events_router
+from app.systems.boards.calendar.cross_board_router import router as board_occurrences_router
+from app.systems.boards.calendar.due_card_router import router as board_due_cards_router
+from app.systems.boards.items.card_router import router as board_cards_router
+from app.systems.boards.items.event_author_router import router as board_event_authors_router
+from app.systems.boards.items.event_router import router as board_events_router
 from app.systems.boards.router import router as boards_router
 
 

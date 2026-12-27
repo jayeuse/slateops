@@ -18,7 +18,7 @@ import app.core.database.model_registry as model_registry
 from app.core.base_model import BaseModel
 from app.core.database.base import Base
 from app.systems.access.users.models import User
-from app.systems.boards.kanban_models import BoardStage
+from app.systems.boards.items.card_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsConversation
 from app.systems.platform.scheduling.models import InAppNotification, NotificationKind

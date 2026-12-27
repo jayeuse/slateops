@@ -7,26 +7,26 @@ from app.systems.access.identity.models import (  # noqa: F401
 )
 from app.systems.access.policy.models import Group, GroupAccess, GroupMember  # noqa: F401
 from app.systems.access.users.models import Membership, PlatformOperator, User  # noqa: F401
-from app.systems.boards.attachment_models import (  # noqa: F401
+from app.systems.boards.attachments.models import (  # noqa: F401
     BoardAttachment,
     BoardPostRevisionAttachment,
 )
-from app.systems.boards.calendar_source_models import BoardCalendarSource  # noqa: F401
-from app.systems.boards.event_models import BoardEvent  # noqa: F401
-from app.systems.boards.kanban_models import (  # noqa: F401
+from app.systems.boards.calendar.source_models import BoardCalendarSource  # noqa: F401
+from app.systems.boards.items.card_models import (  # noqa: F401
     BoardCard,
     BoardCardChecklistItem,
     BoardCardLabel,
     BoardLabel,
     BoardStage,
 )
+from app.systems.boards.items.event_models import BoardEvent  # noqa: F401
+from app.systems.boards.items.reminder_models import BoardEventReminder  # noqa: F401
 from app.systems.boards.models import Board, BoardGroup  # noqa: F401
-from app.systems.boards.post_models import BoardPost, BoardPostRevision  # noqa: F401
-from app.systems.boards.record_link_models import (  # noqa: F401
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision  # noqa: F401
+from app.systems.boards.record_links.models import (  # noqa: F401
     BoardPostRevisionRecordLink,
     BoardRecordLink,
 )
-from app.systems.boards.reminder_models import BoardEventReminder  # noqa: F401
 from app.systems.comms.conversations.models import CommsCategory as CommsCategory
 from app.systems.comms.conversations.models import CommsChannelAccess as CommsChannelAccess
 from app.systems.comms.conversations.models import CommsConversation as CommsConversation

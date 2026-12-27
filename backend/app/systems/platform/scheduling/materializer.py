@@ -10,14 +10,14 @@ from sqlalchemy.orm import Session
 
 from app.common.wall_time import wall_instant
 from app.core.base_model import utc_now
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.models import Board, BoardStatus
-from app.systems.boards.reminder_models import BoardEventReminder
-from app.systems.boards.reminder_service import (
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
+from app.systems.boards.items.reminder_service import (
     REMINDER_DELIVERY_GRACE,
     next_occurrence_start,
     reminder_due_at,
 )
+from app.systems.boards.models import Board, BoardStatus
 from app.systems.openview.reports.models import Report
 from app.systems.openview.reports.schedule_models import ReportSchedule
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState

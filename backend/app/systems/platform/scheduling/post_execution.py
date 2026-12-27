@@ -14,8 +14,8 @@ from app.systems.access.users.membership import current_membership
 from app.systems.access.users.models import User, UserRole, UserStatus
 from app.systems.boards.access import has_level
 from app.systems.boards.models import Board, BoardStatus
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.post_service import manager, publish_locked
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.service import manager, publish_locked
 from app.systems.platform.scheduling.claims import (
     MAX_CLAIM_BATCH,
     WorkClaim,

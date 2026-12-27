@@ -13,10 +13,10 @@ from app.common.dependencies.auth import get_current_user
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
-from app.systems.boards.cross_board_occurrence_router import router
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.calendar.cross_board_router import router
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
 from app.systems.boards.models import Board, BoardStatus
-from app.systems.boards.reminder_models import BoardEventReminder
 from tests.boards.kanban_support import add_event_card, add_stage
 from tests.boards.support import (
     admin,

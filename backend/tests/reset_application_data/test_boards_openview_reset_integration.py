@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from psycopg import connect
 
-from app.systems.boards.post_models import publication_content_fingerprint
+from app.systems.boards.posts.models import publication_content_fingerprint
 from operations import reset_application_data as reset
 from operations.reset import execution
 from operations.reset import planning as reset_planning

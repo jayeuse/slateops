@@ -21,8 +21,8 @@ from app.core.database.organization_scope import scope_session
 from app.core.database.session import AuditSession
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
-from app.systems.boards.activity_router import list_board_activity
-from app.systems.boards.activity_schemas import BoardActivityListRequest
+from app.systems.boards.management.activity_router import list_board_activity
+from app.systems.boards.management.activity_schemas import BoardActivityListRequest
 from app.systems.comms.settings import history_replay
 from app.systems.comms.settings.models import CommsSettings
 from app.systems.manage.audit.models import AuditAction

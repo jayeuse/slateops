@@ -11,7 +11,7 @@ from app.core.base_model import utc_now
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
 from app.systems.platform.scheduling.models import (
     InAppNotification,
     ScheduledWork,

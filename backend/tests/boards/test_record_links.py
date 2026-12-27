@@ -9,17 +9,17 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_router import router as event_router
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_router import router as event_router
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import BoardPost
-from app.systems.boards.post_router import router as post_router
-from app.systems.boards.post_service import publish_locked
-from app.systems.boards.record_link_models import (
+from app.systems.boards.posts.models import BoardPost
+from app.systems.boards.posts.router import router as post_router
+from app.systems.boards.posts.service import publish_locked
+from app.systems.boards.record_links.models import (
     BoardPostRevisionRecordLink,
     BoardRecordLink,
 )
-from app.systems.boards.record_link_router import router
+from app.systems.boards.record_links.router import router
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.lifecycle.planning import plan_lifecycle
@@ -397,7 +397,7 @@ def test_archived_event_record_link_blocks_record_module_and_department_purge_un
     purger = admin(db)
     db.commit()
     monkeypatch.setattr(
-        "app.systems.boards.event_purge_router.get_settings",
+        "app.systems.boards.items.event_purge_router.get_settings",
         lambda: type("Settings", (), {"lifecycle_purge_enabled": True})(),
     )
     monkeypatch.setattr(

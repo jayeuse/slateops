@@ -9,7 +9,7 @@ import pytest
 from fastapi import HTTPException, Response
 from uuid6 import uuid7
 
-from app.systems.boards import lifecycle_router as boards
+from app.systems.boards.management import lifecycle_router as boards
 from app.systems.sandbox.lifecycle import router as sandbox
 from app.systems.sandbox.lifecycle.schemas import LifecyclePurgeRequest, LifecycleTargetType
 

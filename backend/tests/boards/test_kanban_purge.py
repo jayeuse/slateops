@@ -11,19 +11,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.systems.boards import lifecycle_router
-from app.systems.boards.attachment_models import BoardAttachment
-from app.systems.boards.calendar_source_models import BoardCalendarSource
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.kanban_models import (
+from app.systems.boards.attachments.models import BoardAttachment
+from app.systems.boards.calendar.source_models import BoardCalendarSource
+from app.systems.boards.items.card_models import (
     BoardCard,
     BoardCardChecklistItem,
     BoardCardLabel,
     BoardLabel,
     BoardStage,
 )
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.management import lifecycle_router
 from app.systems.boards.models import Board, BoardStatus
-from app.systems.boards.record_link_models import BoardRecordLink
+from app.systems.boards.record_links.models import BoardRecordLink
 from app.systems.platform.files.models import File
 from app.systems.sandbox.lifecycle.execution import execute_lifecycle
 from app.systems.sandbox.lifecycle.planning import plan_lifecycle

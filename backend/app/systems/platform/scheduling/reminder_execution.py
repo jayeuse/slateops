@@ -10,14 +10,14 @@ from sqlalchemy.orm import Session
 from app.core.base_model import utc_now
 from app.core.database.session import AuditSession, worker_audit_session
 from app.systems.boards.access import board_reader_ids
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.models import Board, BoardStatus
-from app.systems.boards.reminder_models import BoardEventReminder
-from app.systems.boards.reminder_service import (
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
+from app.systems.boards.items.reminder_service import (
     REMINDER_DELIVERY_GRACE,
     occurrence_at,
     reminder_due_at,
 )
+from app.systems.boards.models import Board, BoardStatus
 from app.systems.platform.scheduling.claims import (
     MAX_CLAIM_BATCH,
     WorkClaim,

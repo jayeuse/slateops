@@ -12,8 +12,8 @@ from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from uuid6 import uuid7
 
-from app.systems.boards.attachment_models import BoardAttachment
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.attachments.models import BoardAttachment
+from app.systems.boards.items.event_models import BoardEvent
 from app.systems.boards.models import Board
 from app.systems.platform.files import service
 from app.systems.platform.files.access import authorize

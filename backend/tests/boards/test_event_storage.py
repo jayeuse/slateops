@@ -10,7 +10,7 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.database import Base, model_registry  # noqa: F401
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.items.event_models import BoardEvent
 from app.systems.boards.models import Board
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from app.systems.sandbox.departments.models import Department

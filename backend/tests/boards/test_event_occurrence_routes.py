@@ -9,8 +9,8 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_router import router
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_router import router
 from app.systems.boards.models import Board
 from tests.boards.support import board_group
 from tests.boards.support import client as board_client

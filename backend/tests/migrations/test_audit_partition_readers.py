@@ -25,7 +25,7 @@ from app.core.database.organization_scope import scope_session
 from app.core.database.session import AuditSession
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
-from app.systems.boards.kanban_models import BoardCard
+from app.systems.boards.items.card_models import BoardCard
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext, set_audit_actor
 from app.systems.manage.audit.models import AuditLog
 from app.systems.manage.workspace.models import WorkspaceProfile

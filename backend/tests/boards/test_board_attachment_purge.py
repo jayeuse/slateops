@@ -12,9 +12,9 @@ from uuid6 import uuid7
 
 from app.common.dependencies import get_current_user
 from app.core.database import get_db
-from app.systems.boards import lifecycle_router
-from app.systems.boards.attachment_models import BoardAttachment
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.attachments.models import BoardAttachment
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.management import lifecycle_router
 from app.systems.boards.models import Board
 from app.systems.platform.files.board_router import router as board_file_router
 from app.systems.platform.files.models import File

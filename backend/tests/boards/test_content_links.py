@@ -11,12 +11,12 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_router import router as event_router
-from app.systems.boards.event_schemas import EventCreate
-from app.systems.boards.post_models import BoardPostRevision, publication_content_fingerprint
-from app.systems.boards.post_router import router as post_router
-from app.systems.boards.post_schemas import PostCreate
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_router import router as event_router
+from app.systems.boards.items.event_schemas import EventCreate
+from app.systems.boards.posts.models import BoardPostRevision, publication_content_fingerprint
+from app.systems.boards.posts.router import router as post_router
+from app.systems.boards.posts.schemas import PostCreate
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from tests.boards.support import client, grant, member, post_payload, project_board
 

@@ -24,7 +24,7 @@ from app.systems.access.policy.scope import (
     module_reader_ids,
 )
 from app.systems.access.users.models import User
-from app.systems.boards.kanban_models import BoardStage
+from app.systems.boards.items.card_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsConversation
 from app.systems.openview.automations import service as calc_service

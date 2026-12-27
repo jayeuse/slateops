@@ -19,7 +19,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.systems.boards.models import Board, BoardScope
-from app.systems.boards.post_models import BoardPost
+from app.systems.boards.posts.models import BoardPost
 from tests.race_support import WAIT, StatementPause, wait_until_blocked_by
 from tests.relationships_integration.relationship_http_support import RelationshipHTTPFixture
 

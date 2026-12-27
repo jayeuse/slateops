@@ -12,10 +12,10 @@ from app.core.base_model import utc_now
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
 from app.systems.boards.access import board_level, board_reader_ids
-from app.systems.boards.event_router import router as event_router
+from app.systems.boards.items.event_router import router as event_router
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import BoardPost
-from app.systems.boards.post_router import router as post_router
+from app.systems.boards.posts.models import BoardPost
+from app.systems.boards.posts.router import router as post_router
 from app.systems.boards.router import router as boards_router
 from tests.boards.support import (
     admin,

@@ -74,7 +74,7 @@ Do not add `pragma: no mutate`. It hides a mutant instead of explaining it.
 
 - `fields_compatible`, the `"relationship"` label passed to `validate_mapping` (`None` and two spellings): 3 mutants — internal wording: the label appears only in the `DocumentValueError` text, which `fields_compatible` discards.
 
-## app/systems/boards/event_occurrences.py
+## app/systems/boards/items/event_occurrences.py
 
 The `_timed_window` equality guard is reachable on skipped local dates, such as
 `Pacific/Apia` on `2011-12-30`. The public

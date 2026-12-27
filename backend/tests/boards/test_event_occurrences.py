@@ -12,8 +12,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_occurrences import (
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_occurrences import (
     expand_board_event_occurrences,
     first_occurrence_after,
 )

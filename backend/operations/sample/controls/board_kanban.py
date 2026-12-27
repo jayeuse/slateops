@@ -16,11 +16,11 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ValidationError
 
-from app.systems.boards.access_preview_router import BoardPersonList
-from app.systems.boards.attachment_router import AttachmentList
-from app.systems.boards.calendar_source_router import CalendarSourceList
-from app.systems.boards.kanban_schemas import CardDetail
-from app.systems.boards.record_link_router import RecordLinkList
+from app.systems.boards.attachments.router import AttachmentList
+from app.systems.boards.calendar.source_router import CalendarSourceList
+from app.systems.boards.items.card_schemas import CardDetail
+from app.systems.boards.management.access_preview_router import BoardPersonList
+from app.systems.boards.record_links.router import RecordLinkList
 from operations.sample.actors import planned_access_level
 from operations.sample.packs.phase_types import PhaseAction, PhaseJsonValue
 from operations.sample.phases.actions import (

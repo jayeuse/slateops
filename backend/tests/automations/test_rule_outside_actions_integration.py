@@ -33,7 +33,7 @@ from app.core.database.organization_scope import scope_session
 from app.core.database.session import AuditSession
 from app.systems.access.policy.models import AccessLevel, Group, GroupAccess, GroupMember
 from app.systems.access.users.models import User, UserRole
-from app.systems.boards.kanban_models import BoardCard, BoardStage
+from app.systems.boards.items.card_models import BoardCard, BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation, CommsMember
 from app.systems.comms.messages.interaction_models import CommsMention

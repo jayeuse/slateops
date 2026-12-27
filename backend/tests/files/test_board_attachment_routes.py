@@ -11,14 +11,14 @@ from sqlalchemy import select
 
 from app.common.dependencies import get_current_user
 from app.core.database import get_db
-from app.systems.boards.attachment_models import (
+from app.systems.boards.attachments.models import (
     BoardAttachment,
     BoardPostRevisionAttachment,
 )
-from app.systems.boards.attachment_router import router as content_router
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.attachments.router import router as content_router
+from app.systems.boards.items.event_models import BoardEvent
 from app.systems.boards.models import Board, BoardStatus
-from app.systems.boards.post_models import (
+from app.systems.boards.posts.models import (
     BoardPost,
     BoardPostRevision,
     publication_content_fingerprint,

@@ -11,11 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.core.base_model import BaseModel
 from app.systems.access.users.models import User
-from app.systems.boards.attachment_models import BoardAttachment
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_router import router as event_router
-from app.systems.boards.record_link_models import BoardRecordLink
-from app.systems.boards.reminder_models import BoardEventReminder
+from app.systems.boards.attachments.models import BoardAttachment
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_router import router as event_router
+from app.systems.boards.items.reminder_models import BoardEventReminder
+from app.systems.boards.record_links.models import BoardRecordLink
 from app.systems.manage.audit.models import AuditLog
 from app.systems.openview.reports.models import Report
 from app.systems.openview.reports.router import router as report_router
@@ -40,7 +40,7 @@ def purge_target(request: pytest.FixtureRequest, integration_owner_db: Session, 
     actor = _actor(db, admin=True)
     for module in (
         "app.systems.openview.reports.purge_router",
-        "app.systems.boards.event_purge_router",
+        "app.systems.boards.items.event_purge_router",
     ):
         monkeypatch.setattr(
             f"{module}.get_settings", lambda: SimpleNamespace(lifecycle_purge_enabled=True)
@@ -122,7 +122,7 @@ def test_report_event_purge_requires_admin_flag_archive_and_exact_confirmation(
     settings_path = (
         "app.systems.openview.reports.purge_router.get_settings"
         if isinstance(target, Report)
-        else "app.systems.boards.event_purge_router.get_settings"
+        else "app.systems.boards.items.event_purge_router.get_settings"
     )
     with monkeypatch.context() as patch:
         patch.setattr(settings_path, lambda: SimpleNamespace(lifecycle_purge_enabled=False))
@@ -187,7 +187,7 @@ def test_report_event_rechecks_after_password_without_deleting(
     settings_path = (
         "app.systems.openview.reports.purge_router.get_settings"
         if isinstance(target, Report)
-        else "app.systems.boards.event_purge_router.get_settings"
+        else "app.systems.boards.items.event_purge_router.get_settings"
     )
 
     def changed() -> None:
@@ -354,7 +354,7 @@ def test_event_purge_inventories_children_keeps_sources_and_rolls_back(
     identities = [(type(row), row.id) for row in children]
     path = f"/api/boards/{board.id}/events/{event.id}/purge"
     monkeypatch.setattr(
-        "app.systems.boards.event_purge_router.get_settings",
+        "app.systems.boards.items.event_purge_router.get_settings",
         lambda: SimpleNamespace(lifecycle_purge_enabled=True),
     )
     with client(db, actor, event_router) as api:

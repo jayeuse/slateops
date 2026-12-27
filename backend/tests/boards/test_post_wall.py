@@ -9,11 +9,11 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import Membership, User, UserStatus
-from app.systems.boards.attachment_models import BoardAttachment
+from app.systems.boards.attachments.models import BoardAttachment
 from app.systems.boards.models import Board
-from app.systems.boards.post_author_router import router as author_router
-from app.systems.boards.post_models import BoardPost
-from app.systems.boards.post_router import router
+from app.systems.boards.posts.author_router import router as author_router
+from app.systems.boards.posts.models import BoardPost
+from app.systems.boards.posts.router import router
 from app.systems.platform.files.models import File
 from tests.boards.support import client, grant, member, project_board
 

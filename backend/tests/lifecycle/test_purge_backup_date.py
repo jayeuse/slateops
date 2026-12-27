@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_router import router as events
-from app.systems.boards.lifecycle_router import router as boards
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_router import router as events
+from app.systems.boards.management.lifecycle_router import router as boards
 from app.systems.manage.backups.models import BackupRun
 from app.systems.manage.backups.service import installation_id
 from app.systems.openview.reports.models import Report
@@ -136,8 +136,8 @@ def test_every_preview_reports_latest_success_fenced_to_installation(
     db.commit()
     for module_name in (
         "sandbox.lifecycle.router",
-        "boards.lifecycle_router",
-        "boards.event_purge_router",
+        "boards.management.lifecycle_router",
+        "boards.items.event_purge_router",
         "openview.reports.purge_router",
         "platform.files.lifecycle_router",
     ):

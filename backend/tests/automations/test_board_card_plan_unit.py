@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.systems.boards.kanban_models import BoardCard, BoardStage
+from app.systems.boards.items.card_models import BoardCard, BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.sandbox.automations import apply as apply_mod
 from app.systems.sandbox.automations import plan as plan_mod

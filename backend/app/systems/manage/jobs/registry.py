@@ -12,9 +12,9 @@ from sqlalchemy.orm import Bundle, Session
 
 from app.common.dependencies import require_platform_operator
 from app.core.base_model import utc_now
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.post_models import BoardPost
-from app.systems.boards.reminder_models import BoardEventReminder
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
+from app.systems.boards.posts.models import BoardPost
 from app.systems.comms.jobs.models import CommsExport, CommsSchedule
 from app.systems.comms.messages.models import CommsMessage
 from app.systems.manage.backups import service as backups

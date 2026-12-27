@@ -38,7 +38,7 @@ from app.core.database.organization_scope import apply_connection_scope
 from app.systems.access.policy import checks as checks_module
 from app.systems.access.policy.models import AccessLevel, GroupAccess
 from app.systems.access.users.models import User, UserRole
-from app.systems.boards.kanban_models import BoardStage
+from app.systems.boards.items.card_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation
 from app.systems.manage.audit.models import AuditLog

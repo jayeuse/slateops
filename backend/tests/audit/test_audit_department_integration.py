@@ -10,12 +10,12 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel, Group, GroupAccess
 from app.systems.access.users.models import UserRole
-from app.systems.boards.attachment_models import BoardAttachment, BoardPostRevisionAttachment
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.attachments.models import BoardAttachment, BoardPostRevisionAttachment
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
 from app.systems.boards.models import Board, BoardGroup, BoardScope
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.record_link_models import BoardPostRevisionRecordLink, BoardRecordLink
-from app.systems.boards.reminder_models import BoardEventReminder
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.record_links.models import BoardPostRevisionRecordLink, BoardRecordLink
 from app.systems.manage.audit.listeners import REALTIME_INVALIDATION_KEY
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from app.systems.openview.dashboards.models import Dashboard

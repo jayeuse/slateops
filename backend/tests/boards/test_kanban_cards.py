@@ -8,13 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.systems.access.policy.models import AccessLevel
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.kanban_models import (
+from app.systems.boards.items.card_models import (
     BoardCard,
     BoardCardChecklistItem,
     BoardLabel,
 )
-from app.systems.boards.reminder_models import BoardEventReminder
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind
 from tests.boards.kanban_support import (
     add_event,
