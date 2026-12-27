@@ -1,6 +1,6 @@
 # Codebase consolidation, Part 2: server rules with several copies
 
-> **Status: in progress (2026-12-27).** The owner approved all six groups, with a report after each group.
+> **Status: done (2026-12-27).** All 14 cards are merged. The owner approved all six groups, with a report after each group.
 
 This plan replaces the Part 2 cards of [codebase-consolidation](codebase-consolidation.md). The rules, the steps for one PR and the card IDs of that plan still apply. Card text before this check: `git show 35559aea:docs/plans/codebase-consolidation.md`.
 
@@ -9,7 +9,7 @@ This plan replaces the Part 2 cards of [codebase-consolidation](codebase-consoli
 - **Outcome:** each server rule in this part has one shared part, and every copy uses it.
 - **Keep:** each status code, error code, message, header, lock order and audit entry. The only changes that a user or an API client can see are in "What changes".
 - **Not doing:** new features, new endpoints, database migrations, a global error envelope, and changes to who may do what.
-- **Assumption:** the counts below come from a read of the code at `35559aea`. No card has run yet.
+- **Assumption:** the counts below come from a read of the code at `35559aea`. They are the state before the first card.
 
 ### What changes
 
@@ -50,20 +50,20 @@ One card is one PR. Report to the owner after each group, then continue.
 
 | Group | Card | Size | After | State |
 |---|---|---|---|---|
-| 1. Scheduled work | R8a One worker session | S | | PR open: #276 |
-| | R8b One claim and retry flow | M | R8a | PR open: #277 |
-| 2. Permanent delete | R9a One switch check and error reply | S | | PR open: #278 |
-| | R9b One set of confirm fields | M | D16 | PR open: #279 |
-| 3. Edit conflicts | R10a Match by time | S | | PR open: #280 |
-| | R10b Match of sheets and rows | S | | PR open: #281 |
-| | R10c Match in Comms | S | | PR open: #282 |
-| | R10d "Someone changed this first" reply | S | | PR open: #283 |
-| 4. Automations | R11 Shared locks and database errors | M | | PR open: #284 |
-| | R12 Shared condition types | S | R11 | PR open: #285 |
-| 5. Sign-in | R13a One authenticator check | S | | PR open: #286 |
-| | R13b One token reader and one reply | S | R13a | PR open: #287 |
-| 6. Names and titles | R14 One rule for the name of a person | M | D15 | PR open: #288 |
-| | R18 One list of title field types | S | | PR open: #289 |
+| 1. Scheduled work | R8a One worker session | S | | Merged: #276 |
+| | R8b One claim and retry flow | M | R8a | Merged: #277 |
+| 2. Permanent delete | R9a One switch check and error reply | S | | Merged: #278 |
+| | R9b One set of confirm fields | M | D16 | Merged: #279 |
+| 3. Edit conflicts | R10a Match by time | S | | Merged: #280 |
+| | R10b Match of sheets and rows | S | | Merged: #281 |
+| | R10c Match in Comms | S | | Merged: #282 |
+| | R10d "Someone changed this first" reply | S | | Merged: #283 |
+| 4. Automations | R11 Shared locks and database errors | M | | Merged: #284 |
+| | R12 Shared condition types | S | R11 | Merged: #285 |
+| 5. Sign-in | R13a One authenticator check | S | | Merged: #286 |
+| | R13b One token reader and one reply | S | R13a | Merged: #287 |
+| 6. Names and titles | R14 One rule for the name of a person | M | D15 | Merged: #288 |
+| | R18 One list of title field types | S | | Merged: #289 |
 
 ## Decisions
 

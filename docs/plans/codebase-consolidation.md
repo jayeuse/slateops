@@ -1,6 +1,6 @@
 # Codebase consolidation
 
-> **Status: in progress (2026-12-27). Part 1, card R17a and Part 6 are done. Part 2 is in progress.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
+> **Status: in progress (2026-12-27). Part 1, Part 2, Part 6 and card R17a are done.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
 
 ## Problem
 
@@ -104,7 +104,7 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 **Only Part 2, Part 6 and card R17a are approved. Do not start the others.** The order is a proposal, with high risk first. Line counts are estimates.
 
-### Part 2: server, high risk (approved)
+### Part 2: server, high risk (done)
 
 [codebase-consolidation-part-2](codebase-consolidation-part-2.md) holds cards R8a, R8b, R9a, R9b, R10a to R10d, R11, R12, R13a, R13b, R14 and R18, with their criteria, order and state.
 

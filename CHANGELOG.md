@@ -146,7 +146,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
-- A search in Comms now finds a direct conversation with a person who has no display name, and a name of only spaces shows as the username. (#288)
+- A person whose display name is only spaces now shows with the username. (#288)
 - The name and password fields look the same in every "Delete forever" form. (#279)
 - The Sandbox question "Discard draft changes?" looks and works like every other confirmation, and screen readers announce it as one. (#275)
 - When an invitation email is not set up or cannot be sent, the invite form says so, instead of a general refusal. (#274)
