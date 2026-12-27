@@ -37,14 +37,16 @@ def read_content(db: Session, file: File, storage: StorageBackend) -> tuple[byte
     return content, media_type, filename
 
 
-def record_download(actor_id: UUID, file_id: UUID, *, org_id: UUID | None = None) -> None:
+def record_download(
+    actor_id: UUID, file_id: UUID, *, org_id: UUID | None = None, source: str = "files"
+) -> None:
     """Record a download; ``org_id`` is the file's organization (None for account files)."""
     try:
         append_committed_security_event(
             SecurityEventIngestRequest(
                 event_type="file.download",
                 outcome=SecurityEventOutcome.ATTEMPT,
-                source="files",
+                source=source,
                 operation_id=uuid4(),
                 actor_id=actor_id,
                 metadata={"file_id": str(file_id)},
