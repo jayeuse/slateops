@@ -27,13 +27,11 @@ from app.systems.comms.messages.schemas import (
     ThreadResponse,
 )
 from app.systems.comms.realtime.events import message_event
+from app.systems.comms.versions import VERSIONED, require_if_match
 
 DB = Annotated[AuditSession, Depends(get_db)]
 Actor = Annotated[User, Depends(get_account_user)]
 router = APIRouter(prefix="/comms", tags=["comms"], dependencies=[Depends(get_current_membership)])
-VERSIONED: dict[int | str, dict[str, Any]] = {
-    200: {"headers": {"ETag": {"schema": {"type": "string"}}}}
-}
 T = "/conversations/{conversation_id}/threads/{root_message_id}"
 
 
@@ -121,10 +119,7 @@ def update_thread(
             ]
         if not allowed:
             raise error("comms_capability_denied", "Capability required", 403)
-        if if_match is None:
-            raise error("comms_precondition_required", "If-Match is required", 428)
-        if if_match != thread_state.version(row, root):
-            raise error("comms_precondition_failed", "Thread changed", 412)
+        require_if_match(if_match, thread_state.version(row, root), changed="Thread changed")
         values = payload.model_dump(exclude_unset=True)
         changed = any(getattr(row, key) != value for key, value in values.items())
         for key, value in values.items():

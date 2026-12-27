@@ -29,14 +29,12 @@ from app.systems.comms.settings.schemas import (
     SettingsResponse,
     WorkspaceSettingsResponse,
 )
+from app.systems.comms.versions import VERSIONED
 
 DB = Annotated[AuditSession, Depends(get_db)]
 Actor = Annotated[User, Depends(get_account_user)]
 Match = Annotated[str | None, Header(alias="If-Match")]
 WORKSPACE: Scope = {"kind": "workspace"}
-VERSIONED: dict[int | str, dict[str, Any]] = {
-    200: {"headers": {"ETag": {"schema": {"type": "string"}}}}
-}
 CONDITIONAL = {
     **VERSIONED,
     428: {"description": "If-Match is required"},

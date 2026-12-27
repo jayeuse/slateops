@@ -1,6 +1,5 @@
 """Only the bound actor owns these rows; preference writes ignore If-Match entirely."""
 
-from hashlib import sha256
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -28,6 +27,7 @@ from app.systems.comms.settings.schemas import (
     PersonalPreferences,
     personal_defaults,
 )
+from app.systems.comms.versions import quoted_digest
 
 DB = Annotated[AuditSession, Depends(get_db)]
 Actor = Annotated[User, Depends(get_account_user)]
@@ -49,7 +49,7 @@ def _version(
 ) -> None:
     private(response)
     serialized = value.model_dump_json(exclude_unset=isinstance(value, PersonalPreferences))
-    response.headers["ETag"] = '"' + sha256(serialized.encode()).hexdigest() + '"'
+    response.headers["ETag"] = quoted_digest(serialized.encode())
 
 
 def _lock_actor(db: Session, actor: User) -> None:

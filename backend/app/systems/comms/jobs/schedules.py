@@ -1,6 +1,5 @@
 """Author-owned source rows; the platform work row owns claim and terminal state."""
 
-import hashlib
 import json
 from typing import Annotated, Any
 from uuid import UUID
@@ -29,6 +28,7 @@ from app.systems.comms.messages.admission import authorize_send
 from app.systems.comms.messages.interaction_schemas import TimeList, TimeSort
 from app.systems.comms.messages.schemas import ReplyRequest, SendRequest
 from app.systems.comms.moderation.service import match
+from app.systems.comms.versions import quoted_digest
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
 
 PENDING_CAP = 100
@@ -162,7 +162,7 @@ def version(row: CommsSchedule, work: ScheduledWork) -> str:
         "revision": row.revision,
         "value": response(row, work).model_dump(mode="json"),
     }
-    return '"' + hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest() + '"'
+    return quoted_digest(json.dumps(fields, sort_keys=True).encode())
 
 
 def pending(work: ScheduledWork) -> None:

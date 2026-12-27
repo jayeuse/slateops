@@ -35,6 +35,7 @@ from app.systems.comms.messages.link_models import CommsMessageAttachment
 from app.systems.comms.messages.models import CommsMessage
 from app.systems.comms.moderation.service import match
 from app.systems.comms.realtime.events import organization_event
+from app.systems.comms.versions import quoted_digest
 from app.systems.platform.files.models import File
 from app.systems.sandbox.lifecycle.exceptions import LifecycleError
 from app.systems.sandbox.lifecycle.service import (
@@ -108,7 +109,7 @@ def version(db: Session, scope: WorkspaceScope | ChannelScope) -> str:
             [(str(row.id), row.revision, row.message_days, row.file_days) for row in selected]
         ),
     }
-    return '"' + hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest() + '"'
+    return quoted_digest(json.dumps(state, sort_keys=True).encode())
 
 
 def cutoff(now: datetime, days: int | None) -> datetime | None:

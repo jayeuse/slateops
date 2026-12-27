@@ -3,7 +3,6 @@
 import json
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
-from hashlib import sha256
 from typing import Any
 from uuid import UUID
 
@@ -36,6 +35,7 @@ from app.systems.comms.conversations.models import (
 from app.systems.comms.realtime.grants import lock_projection
 from app.systems.comms.settings.models import CommsCapabilityGrant, CommsSettings
 from app.systems.comms.settings.resolution import Scope
+from app.systems.comms.versions import quoted_digest, require_if_match
 from app.systems.sandbox.departments.models import Department
 
 
@@ -207,14 +207,11 @@ def version(db: Session, row: CommsCategory | CommsConversation) -> str:
                 .order_by(model.id)
             ).mappings()
         ]
-    return '"' + sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest() + '"'
+    return quoted_digest(json.dumps(payload, sort_keys=True, default=str).encode())
 
 
 def match(db: Session, row: CommsCategory | CommsConversation, value: str | None) -> None:
-    if value is None:
-        raise error("comms_precondition_required", "If-Match is required", 428)
-    if value != version(db, row):
-        raise error("comms_precondition_failed", "Resource changed", 412)
+    require_if_match(value, version(db, row), changed="Resource changed")
 
 
 def private(response: Response) -> None:

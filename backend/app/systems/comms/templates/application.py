@@ -1,6 +1,5 @@
 """One locked, validated multi-channel proposal; the caller owns commit or full rollback."""
 
-import hashlib
 import json
 from copy import deepcopy
 from dataclasses import dataclass
@@ -33,6 +32,7 @@ from app.systems.comms.templates.schemas import (
     TemplateApplyResult,
     TemplateCapabilities,
 )
+from app.systems.comms.versions import quoted_digest
 
 
 @dataclass
@@ -142,7 +142,7 @@ def plan(db: Session, actor: User, source: CommsTemplate, request: TemplateApply
         "request": request.model_dump(mode="json"),
         "targets": versions,
     }
-    etag = '"' + hashlib.sha256(json.dumps(binding, sort_keys=True).encode()).hexdigest() + '"'
+    etag = quoted_digest(json.dumps(binding, sort_keys=True).encode())
     return Application(
         targets, TemplateApplyPreview(items=previews), TemplateApplyResult(items=results), etag
     )
