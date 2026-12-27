@@ -32,14 +32,14 @@ from app.systems.sandbox.lifecycle.exceptions import (
     LifecycleError,
     LifecycleNotFound,
     LifecyclePlanDriftError,
-    LifecyclePurgeDisabled,
     LifecyclePurgePreconditionError,
 )
 from app.systems.sandbox.lifecycle.planner import canonical_lifecycle_digest
 from app.systems.sandbox.lifecycle.purge_support import (
-    PURGE_DISABLED_MESSAGE,
     last_successful_backup_at,
+    lifecycle_http_error,
     purge_row_state,
+    require_purge_enabled,
 )
 from app.systems.sandbox.lifecycle.schemas import (
     LifecycleImpactResponse,
@@ -58,15 +58,6 @@ from app.systems.sandbox.lifecycle.service import (
 router = APIRouter(tags=["boards"])
 Admin = Annotated[User, Depends(require_admin)]
 Database = Annotated[Session, Depends(get_db)]
-
-
-def _enabled() -> None:
-    if not get_settings().lifecycle_purge_enabled:
-        raise LifecyclePurgeDisabled(PURGE_DISABLED_MESSAGE)
-
-
-def _mapped(exc: LifecycleError) -> HTTPException:
-    return HTTPException(exc.status_code, detail={"code": str(exc.code), "message": exc.detail})
 
 
 def _target(
@@ -186,7 +177,7 @@ def preview_event_purge(
 ) -> LifecyclePurgePreviewResponse:
     response.headers["Cache-Control"] = "no-store"
     try:
-        _enabled()
+        require_purge_enabled(get_settings())
         require_fresh_exact_admin(db, user.id)
         _, event = _target(db, board_id, event_id)
         impact = _impact(db, user.id, event)
@@ -203,7 +194,7 @@ def preview_event_purge(
         )
     except LifecycleError as exc:
         db.rollback()
-        raise _mapped(exc) from exc
+        raise lifecycle_http_error(exc) from exc
 
 
 @router.post("/{board_id}/events/{event_id}/purge", response_model=LifecycleMutationResponse)
@@ -218,7 +209,7 @@ def purge_event(
     response.headers["Cache-Control"] = "no-store"
     actor_id, email = user.id, user.email
     try:
-        _enabled()
+        require_purge_enabled(get_settings())
         require_fresh_exact_admin(db, actor_id)
         _, event = _target(db, board_id, event_id)
         if payload.confirmation_name != event.title:
@@ -237,7 +228,7 @@ def purge_event(
             email,
             payload.password,
         )
-        _enabled()
+        require_purge_enabled(get_settings())
         require_fresh_exact_admin(db, actor_id)
         board, event = _target(db, board_id, event_id, lock=True)
         impact = _impact(db, actor_id, event, lock=True)
@@ -280,7 +271,7 @@ def purge_event(
         )
     except LifecycleError as exc:
         db.rollback()
-        raise _mapped(exc) from exc
+        raise lifecycle_http_error(exc) from exc
     except (IntegrityError, OperationalError) as exc:
         db.rollback()
         raise HTTPException(

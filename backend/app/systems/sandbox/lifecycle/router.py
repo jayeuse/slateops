@@ -21,13 +21,12 @@ from app.systems.sandbox.lifecycle.exceptions import (
     LifecycleError,
     LifecyclePlanDriftError,
     LifecyclePreflightError,
-    LifecyclePurgeDisabled,
     LifecyclePurgePreconditionError,
 )
 from app.systems.sandbox.lifecycle.planner import plan_lifecycle
 from app.systems.sandbox.lifecycle.purge_support import (
-    PURGE_DISABLED_MESSAGE,
     last_successful_backup_at,
+    require_purge_enabled,
 )
 from app.systems.sandbox.lifecycle.schemas import (
     LifecycleClosePreviewResponse,
@@ -104,11 +103,6 @@ def _target_name(db: Session, target_type: LifecycleTargetType, target: Any) -> 
             raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Target not found")
         return record_title(db, target, module)
     return str(getattr(target, _CONFIRMATION_FIELDS[target_type]))
-
-
-def _require_purge_enabled() -> None:
-    if not get_settings().lifecycle_purge_enabled:
-        raise _error_response(LifecyclePurgeDisabled(PURGE_DISABLED_MESSAGE))
 
 
 def _preview(
@@ -200,8 +194,8 @@ def _purge_preview(
     response: Response,
 ) -> LifecyclePurgePreviewResponse:
     response.headers["Cache-Control"] = "no-store"
-    _require_purge_enabled()
     try:
+        require_purge_enabled(get_settings())
         require_fresh_exact_admin(db, user.id)
         target = _target(db, target_type, target_id)
         plan = plan_lifecycle(db, target_type, target_id, LifecycleOperation.PURGE, user.id)
@@ -234,9 +228,9 @@ def _purge(
     response: Response,
 ) -> LifecycleMutationResponse:
     response.headers["Cache-Control"] = "no-store"
-    _require_purge_enabled()
-    _confirmation_name(db, target_type, target_id, payload.confirmation_name)
     try:
+        require_purge_enabled(get_settings())
+        _confirmation_name(db, target_type, target_id, payload.confirmation_name)
         require_fresh_exact_admin(db, user.id)
         target = _target(db, target_type, target_id)
         if not target.is_deleted:
@@ -260,7 +254,7 @@ def _purge(
             user.email,
             payload.password,
         )
-        _require_purge_enabled()
+        require_purge_enabled(get_settings())
         if target_type in (LifecycleTargetType.DEPARTMENT, LifecycleTargetType.MODULE):
             lock_projection(db)
         require_fresh_exact_admin(db, user.id)
