@@ -46,37 +46,39 @@ const sessionResponse = z.discriminatedUnion("authenticated", [
   z.object({ authenticated: z.literal(false) }),
 ]);
 const accessLevel = z.enum(["read", "write", "manage"]);
-const accountRole = z.enum(["admin", "member", "guest"]);
-const accessEntries = z.array(
-  z.object({
-    department_id: z.string().uuid(),
-    module_id: z.string().uuid().nullable(),
-    level: accessLevel,
-  }),
-);
-const membershipResponse = z.object({
+export const accountRoleSchema = z.enum(["admin", "member", "guest"]);
+// Profile reads the same reply and refuses any field these do not name.
+export const accessEntrySchema = z.object({
+  department_id: z.string().uuid(),
+  module_id: z.string().uuid().nullable(),
+  level: accessLevel,
+});
+export const membershipSchema = z.object({
   org_id: z.string().uuid(),
   name: z.string().min(1),
   slug: z.string(),
-  role: accountRole,
+  role: accountRoleSchema,
 });
 const authMeResponse = z.object({
   id: z.string().uuid(),
   username: z.string(),
   display_name: z.string().nullable(),
   avatar_file_id: z.string().uuid().nullable(),
-  role: accountRole.nullable(),
+  role: accountRoleSchema.nullable(),
   default_organization_blocked: defaultOrganizationBlockedSchema,
-  access: accessEntries,
-  memberships: z.array(membershipResponse),
+  access: z.array(accessEntrySchema),
+  memberships: z.array(membershipSchema),
   pending_invitations: z.array(
-    membershipResponse.extend({
+    membershipSchema.extend({
       id: z.string().uuid(),
       expires_at: z.string(),
     }),
   ),
-  current_organization: membershipResponse
-    .extend({ access: accessEntries, owner: z.boolean().default(false) })
+  current_organization: membershipSchema
+    .extend({
+      access: z.array(accessEntrySchema),
+      owner: z.boolean().default(false),
+    })
     .nullable(),
   operator: z.boolean().default(false),
   // DEC-0042: a temporary password is set; every other call answers 403.
@@ -95,7 +97,7 @@ export type AccessEntry = {
   moduleId: string | null;
   level: AccessLevel;
 };
-export type AccountRole = z.output<typeof accountRole>;
+export type AccountRole = z.output<typeof accountRoleSchema>;
 /** The membership role as people read it ("Administrator", "Member", "Guest"). */
 export const membershipRoleLabels: Record<AccountRole, string> = {
   admin: "Administrator",
@@ -134,7 +136,7 @@ export type AuthMe = {
 };
 
 function membership(
-  value: z.output<typeof membershipResponse>,
+  value: z.output<typeof membershipSchema>,
 ): OrganizationMembership {
   return {
     orgId: value.org_id,

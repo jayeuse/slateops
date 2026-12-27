@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { ZodError } from "zod";
 
 import { ApiContractError, ApiError } from "../../../src/lib/api";
+import { getAuthMe } from "../../../src/lib/auth-api";
 import {
   getPersonCard,
   profileNeedsSessionRecheck,
@@ -166,6 +167,115 @@ for (const row of selfDefects)
       mock.restore();
     }
   });
+
+// Sign-in and Profile read one reply, `/auth/me`. Profile shows private data,
+// so it refuses a field it does not know at any level; sign-in ignores it, and
+// also accepts an older server that omits the flags.
+const membershipReply = {
+  org_id: userB,
+  name: "Example",
+  slug: "example",
+  role: "member",
+};
+const accessReply = { department_id: userB, module_id: null, level: "read" };
+const unknown = { provider_secret: "Must not render" };
+for (const row of [
+  { name: "an unknown field in the reply", body: self(unknown) },
+  {
+    name: "an unknown field in a membership",
+    body: self({ memberships: [{ ...membershipReply, ...unknown }] }),
+  },
+  {
+    name: "an unknown field in an invitation",
+    body: self({
+      pending_invitations: [
+        { ...membershipReply, id: userB, expires_at: stamp, ...unknown },
+      ],
+    }),
+  },
+  {
+    name: "an unknown field in the current organization",
+    body: self({
+      current_organization: {
+        ...membershipReply,
+        access: [accessReply],
+        owner: false,
+        ...unknown,
+      },
+    }),
+  },
+  {
+    name: "an unknown field in an access entry",
+    body: self({
+      current_organization: {
+        ...membershipReply,
+        access: [{ ...accessReply, ...unknown }],
+        owner: false,
+      },
+    }),
+  },
+  {
+    name: "an invitation end that is not a date",
+    body: self({
+      pending_invitations: [
+        { ...membershipReply, id: userB, expires_at: "soon" },
+      ],
+    }),
+  },
+  {
+    name: "no owner flag",
+    body: self({
+      current_organization: { ...membershipReply, access: [accessReply] },
+    }),
+  },
+  { name: "no operator flag", body: self({ operator: undefined }) },
+  {
+    name: "no password flag",
+    body: self({ password_change_required: undefined }),
+  },
+]) {
+  test(`sign-in accepts and Profile refuses ${row.name}`, async () => {
+    const mock = installFetch(() => Response.json(row.body));
+    try {
+      expect((await getAuthMe()).id).toBe(userA);
+      await expect(readProfileSelf(userA)).rejects.toBeInstanceOf(
+        ApiContractError,
+      );
+    } finally {
+      mock.restore();
+    }
+  });
+}
+
+test("sign-in and Profile both accept a complete reply", async () => {
+  const mock = installFetch(() =>
+    Response.json(
+      self({
+        access: [accessReply],
+        memberships: [membershipReply],
+        pending_invitations: [
+          { ...membershipReply, id: userB, expires_at: stamp },
+        ],
+        current_organization: {
+          ...membershipReply,
+          access: [{ ...accessReply, module_id: avatarFileId }],
+          owner: true,
+        },
+      }),
+    ),
+  );
+  try {
+    expect(await getAuthMe()).toMatchObject({
+      organizationOwner: true,
+      access: [{ departmentId: userB, moduleId: avatarFileId, level: "read" }],
+    });
+    expect((await readProfileSelf(userA)).current_organization?.owner).toBe(
+      true,
+    );
+  } finally {
+    mock.restore();
+  }
+});
 
 test("a private profile for another account is an owner mismatch that asks the session check", async () => {
   const mock = installFetch(() => Response.json(self({ id: userB })));

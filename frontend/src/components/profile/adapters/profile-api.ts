@@ -7,7 +7,10 @@ import {
   apiContractError,
 } from "@/lib/api";
 import {
+  accessEntrySchema,
+  accountRoleSchema,
   defaultOrganizationBlockedSchema,
+  membershipSchema,
   type AccountRole,
 } from "@/lib/auth-api";
 import {
@@ -21,21 +24,15 @@ import {
 const uuid = z.uuid();
 const timestamp = z.iso.datetime({ offset: true });
 const nullableText = z.string().nullable();
-const membershipSchema = z
-  .object({
-    org_id: uuid,
-    name: z.string(),
-    slug: z.string(),
-    role: z.enum(["admin", "member", "guest"]),
-  })
-  .strict();
+// Sign-in ignores a field it does not know; private data refuses it.
+const strictMembershipSchema = membershipSchema.strict();
 const selfSchema = z
   .object({
     id: uuid,
     email: z.string(),
     username: z.string(),
     status: z.enum(["pending", "active", "disabled"]),
-    role: z.enum(["admin", "member", "guest"]).nullable(),
+    role: accountRoleSchema.nullable(),
     display_name: nullableText,
     job_title: nullableText,
     phone: nullableText,
@@ -49,15 +46,7 @@ const selfSchema = z
     deleted_at: timestamp.nullable(),
     is_deleted: z.boolean(),
     performed_by: uuid.nullable(),
-    access: z.array(
-      z
-        .object({
-          department_id: uuid,
-          module_id: uuid.nullable(),
-          level: z.enum(["read", "write", "manage"]),
-        })
-        .strict(),
-    ),
+    access: z.array(accessEntrySchema.strict()),
   })
   .strict();
 const accountSchema = selfSchema.omit({
@@ -72,11 +61,11 @@ const profileSchema = selfSchema.extend({
   default_organization_blocked: defaultOrganizationBlockedSchema,
   password_change_required: z.boolean(),
   account: accountSchema,
-  memberships: z.array(membershipSchema),
+  memberships: z.array(strictMembershipSchema),
   pending_invitations: z.array(
-    membershipSchema.extend({ id: uuid, expires_at: timestamp }),
+    strictMembershipSchema.extend({ id: uuid, expires_at: timestamp }),
   ),
-  current_organization: membershipSchema
+  current_organization: strictMembershipSchema
     .extend({ owner: z.boolean(), access: selfSchema.shape.access })
     .nullable(),
 });
@@ -394,7 +383,7 @@ const memberProfileSchema = publicCardSchema
   .extend({
     phone: nullableText,
     bio: nullableText,
-    role: z.enum(["admin", "member", "guest"]),
+    role: accountRoleSchema,
     groups: z.array(z.object({ id: uuid, name: z.string() }).strict()),
     departments: z.array(z.object({ id: uuid, name: z.string() }).strict()),
     can_message: z.boolean(),
