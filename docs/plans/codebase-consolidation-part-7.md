@@ -34,7 +34,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 8 | M1, M4, M13 and M14 Shared server helpers | S | | done, #326 |
 | 9 | M3, M6 and M7 Automations and calculated fields | M | Part 8, K1 | done, #327 |
 | 10 | M8 and M9 Exports and sheets | S | | done, #328 |
-| 11 | M10 and M11 Error replies | S | | not started |
+| 11 | M10 and M11 Error replies | S | | done, #329 |
 | 12 | M5 Board downloads | S | | not started |
 | 13 | M12 Sign-in and email helpers | S | | not started |
 | 14 | F12 Focus after Load more in tables | M | | not started |
@@ -92,7 +92,7 @@ The old card texts name more items than the search for equal code found. This ta
 | M10 | `validate_date_window` | Stays. The two checks have other rules and other words |
 | M11 | Mute schemas | Stay. One needs a time with a zone and has no default |
 | M11 | Scope schemas | Stay. Joining them can change the API description |
-| M11 | `load_readable_records`, `lock_actor_membership`, `conversation_scope` | Not checked |
+| M11 | `load_readable_records`, `lock_actor_membership`, `conversation_scope` | Stay. No equal copy exists |
 | M12 | `avatar_url` | Joined: six places build the same address |
 | M12 | `require_current_membership`, `membership_view` | Done already. All callers found use them |
 | M12 | `_authenticate`, `_with_session`, local helpers | Not checked |
