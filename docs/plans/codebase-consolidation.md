@@ -48,7 +48,7 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 18 | X5 Report links after a server error | Merged: #263 |
 | 19 | X6 Select boxes | Merged: #264 |
 | 20 | X7 Password length | Merged: #265 |
-| 21 | X8 Invitation errors | Waits for the owner: a test in `test_mfa_observations_integration.py` expects the old 409 |
+| 21 | X8 Invitation errors | Merged: #274. The owner approved that a test in `test_mfa_observations_integration.py` now expects 502 in place of 409 |
 | 22 | X9 Quiet hours | Dropped: a test shows that a restore already refuses a half-set quiet period (422) and that history shows it as it was; `minuteIn` cannot return `NaN` in a browser |
 | 23 | X10 Sandbox and live field checks | Merged: #266 |
 | 24 | X11 Notifications of expired posts | Merged: #267 |

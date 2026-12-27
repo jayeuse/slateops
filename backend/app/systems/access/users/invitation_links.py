@@ -6,9 +6,11 @@ for the same person ends the earlier link or emailed invitation, and completion 
 link more than 24 hours old (``invitation_provider.INVITATION_LIFETIME``).
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from uuid import UUID
 
-from fastapi import HTTPException, Response
+from fastapi import HTTPException, Response, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
@@ -33,8 +35,11 @@ from app.systems.access.users.coordination import (
     InvitationConflict,
     InvitationError,
     InvitationNotFound,
+    ProfileValidationError,
+    conflict,
     get_user,
 )
+from app.systems.access.users.email_setup import EmailNotConfigured, email_not_configured
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import Membership, User, UserStatus
 from app.systems.access.users.schemas import InvitationCreate, InvitationResponse
@@ -57,6 +62,24 @@ def created_invitation_response(result: InvitationResponse) -> InvitationRespons
     return JSONResponse(
         status_code=201, content=jsonable_encoder(result), headers={"Cache-Control": "no-store"}
     )
+
+
+@contextmanager
+def invitation_refusals() -> Iterator[None]:
+    """The HTTP answers of a refused new invitation, the same on both routes that create one."""
+
+    try:
+        yield
+    except InvitationConflict as error:
+        raise conflict("Email or username is already in use") from error
+    except ProfileValidationError as error:
+        raise conflict(str(error)) from error
+    except EmailNotConfigured as error:
+        raise email_not_configured() from error
+    except InvitationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail="Unable to send invitation"
+        ) from error
 
 
 class _LinkSender:
