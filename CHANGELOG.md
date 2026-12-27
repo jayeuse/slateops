@@ -134,6 +134,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- The Sandbox question "Discard draft changes?" looks and works like every other confirmation, and screen readers announce it as one. (#275)
 - When an invitation email is not set up or cannot be sent, the invite form says so, instead of a general refusal. (#274)
 - The Sandbox refuses a date and time on a day that does not exist, such as February 31, as soon as you enter it. (#272)
 - When something does not load, more places in Boards, OpenComms and linked records show a clear error block with its error code and a Try again button. (#270)
