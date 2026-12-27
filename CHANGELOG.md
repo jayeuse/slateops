@@ -41,6 +41,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 - Internal: every panel finds its scrolling area with one shared search. (#307)
 - Internal: the end of a long list (Load more, Try again, Refresh) takes its values from one place. (#306)
+- Internal: every screen reads the screen size through one shared hook. (#305)
 - Internal: plans for the last four parts of the code cleanup are ready for a decision. (#301)
 - Internal: a module's automations now have their own files, apart from the Records screen. (#300)
 - Internal: the save and archived views dialogs of the Records screen now have their own file. (#299)
@@ -160,7 +161,6 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
-- The Comms settings no longer show the phone layout for a moment when they open on a desktop. (#305)
 - On a phone, "+ Filter" in Jobs and in the Live usage request log no longer offers the filter that is already open. (#304)
 - When your browser does not allow copying, "Copy link" on boards and in Comms, and the snapshot ID of a backup, now say so instead of doing nothing. (#303)
 - The Comms admin tools and the Sandbox history show times in your workspace time zone, and number widgets use your workspace number format. (#302)
