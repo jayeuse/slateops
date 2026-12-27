@@ -21,7 +21,12 @@ import {
   widget,
 } from "./helpers/openview-dashboard-api";
 import { keysetPageOf, pageOf } from "../helpers/pagination";
-import { wireBucket, wireField, wireRecord } from "../helpers/wire";
+import {
+  wireBucket,
+  wireField,
+  wireRecord,
+  wireWorkspace,
+} from "../helpers/wire";
 
 // docs/specs/openview-dashboard.md, part B: the department dashboard.
 
@@ -75,6 +80,42 @@ test("each department's Dashboard row opens its home dashboard, read once per mo
       [ids.checks, 1],
     ].sort(),
   );
+});
+
+// The browser is English; the organization writes numbers the German way.
+test("a number widget writes its figure in the workspace language", async ({
+  page,
+}) => {
+  await installDashboardApi(page, {
+    identity: reader,
+    dashboards: [dashboardWire({ widgets: [equipmentNumber()] })],
+  });
+  await page.route("**/api/workspace", (route) =>
+    route.fulfill({
+      json: wireWorkspace({ locale: "de-DE", today: "2026-10-26" }),
+    }),
+  );
+  await page.route("**/api/records/aggregate-snapshot*", (route) => {
+    const result = pageOf(
+      [
+        wireBucket({
+          key: "all",
+          label: "All",
+          value: 1234,
+          record_count: 1234,
+        }),
+      ],
+      { limit: 100 },
+    );
+    return route.fulfill({
+      json:
+        "queries" in route.request().postDataJSON()
+          ? { items: [result] }
+          : result,
+    });
+  });
+  await page.goto(homeUrl);
+  await expect(card(page, "Equipment")).toContainText("1.234");
 });
 
 test("a widget on a module the viewer cannot read is a locked card while the others load", async ({
