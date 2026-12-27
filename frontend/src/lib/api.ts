@@ -3,6 +3,7 @@ import { z } from "zod";
 import { currentOrganizationId } from "@/lib/organization-context";
 import { noteServerFailure, noteServerResponse } from "@/lib/server-connection";
 import { notifyPasswordChangeRequired } from "@/lib/password-change-signal";
+import { isRecord, isUuidShaped } from "./value-checks";
 
 export type Pagination = {
   limit: number;
@@ -276,13 +277,9 @@ export function apiContractError(source?: unknown): ApiContractError {
 // hex). Anything else (for example text from a proxy in front of the server)
 // is not shown, so a reference never carries a host, a port or other server
 // text.
-const REQUEST_ID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function requestIdFrom(value: unknown): string | undefined {
-  return typeof value === "string" && REQUEST_ID_PATTERN.test(value)
-    ? value
-    : undefined;
+  return typeof value === "string" && isUuidShaped(value) ? value : undefined;
 }
 
 /**
@@ -386,10 +383,6 @@ function isErrorDetail(
   value: unknown,
 ): value is { code?: unknown; message?: unknown; blockers?: unknown } {
   return typeof value === "object" && value !== null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function errorMessages(value: unknown): string[] {

@@ -7,6 +7,7 @@ import {
 } from "@/lib/date-time";
 
 import type { ManageAuditLog } from "../adapters/audit-api";
+import { isUuidShaped } from "@/lib/value-checks";
 
 /**
  * Audit rules for Manage › Audit (docs/specs/manage-relayout.md MD6, MD7,
@@ -428,8 +429,6 @@ export function writeShowSystemEvents(
 }
 
 const UNAVAILABLE_SUFFIX = " · name unavailable";
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function shortId(id: string): string {
   return id.slice(0, 8);
@@ -548,7 +547,7 @@ export function auditArea(
 
 /** A column name as words; a record field id keeps a short id. */
 export function auditFieldLabel(key: string): string {
-  if (uuidPattern.test(key)) return `Field ${shortId(key)}`;
+  if (isUuidShaped(key)) return `Field ${shortId(key)}`;
   const words = key
     .replace(/^is_/, "")
     .replace(/_id$/, "")
@@ -697,7 +696,7 @@ const REFERENCE_LABELS: Readonly<Record<string, string>> = {
 
 /** A system column (not a record field, whose key is a field id). */
 export function isAuditSystemField(key: string): boolean {
-  if (uuidPattern.test(key)) return false;
+  if (isUuidShaped(key)) return false;
   if (
     Object.hasOwn(PERSON_KEYS, key) ||
     Object.hasOwn(REFERENCE_LABELS, key) ||
@@ -717,7 +716,7 @@ function keyRole(
   names: AuditKnownNames,
 ): Pick<ChangedKey, "label" | "named" | "system" | "resolve"> {
   const people = (id: string) => names.people?.get(id);
-  if (uuidPattern.test(key)) {
+  if (isUuidShaped(key)) {
     // A record's own field: an option label, a person, or another record.
     const name = fieldNames.get(key);
     const field = names.fields?.get(key);
@@ -788,9 +787,9 @@ function changedKeys(
     // A record value that holds an id with no known kind is a reference too.
     const resolve =
       role.resolve ??
-      (uuidPattern.test(key) &&
+      (isUuidShaped(key) &&
       [old, next].some(
-        (value) => typeof value === "string" && uuidPattern.test(value),
+        (value) => typeof value === "string" && isUuidShaped(value),
       )
         ? () => undefined
         : undefined);
@@ -810,7 +809,7 @@ export function auditFieldIds(
       noFieldNames,
     )) {
       const last = key.split(".").at(-1)!;
-      if (uuidPattern.test(last)) ids.add(last);
+      if (isUuidShaped(last)) ids.add(last);
     }
   return [...ids];
 }

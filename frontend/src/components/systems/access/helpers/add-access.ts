@@ -9,6 +9,7 @@ import type {
   AccessVersioned,
 } from "../state/api-contracts";
 import { ApiError } from "@/lib/api";
+import { levelLabels, levelRank } from "@/lib/auth-api";
 import { collectAllPages } from "@/lib/list-pagination";
 
 import {
@@ -17,14 +18,11 @@ import {
   moduleCount,
   sameMembers,
 } from "./groups";
-import { levelLabels } from "./people";
 
 // Rules of "Add access" in a person's Access tab and of the group lines in
 // Invite (docs/specs/ux-friction-pass.md, item 10). Access stays group-based:
 // the person joins a group that gives exactly the chosen access, or one is
 // made with that access. The server decides every step and may refuse it.
-
-const levelRank: Record<AccessLevel, number> = { read: 1, write: 2, manage: 3 };
 
 /** The short line under each level choice (Words, item 10). */
 export const levelLines: Record<AccessLevel, string> = {

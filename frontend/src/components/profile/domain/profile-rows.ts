@@ -1,4 +1,9 @@
-import { membershipRoleLabels, type AccessLevel } from "@/lib/auth-api";
+import {
+  levelLabels,
+  levelRank,
+  membershipRoleLabels,
+  type AccessLevel,
+} from "@/lib/auth-api";
 import type { PersonProfile } from "../adapters/profile-api";
 
 /** One label-left row of the Details panel. */
@@ -37,18 +42,6 @@ export type ProfileExtra = {
     module_id: string | null;
     level: AccessLevel;
   }[];
-};
-
-const levelRank: Record<AccessLevel, number> = {
-  read: 1,
-  write: 2,
-  manage: 3,
-};
-
-const levelLabels: Record<AccessLevel, string> = {
-  read: "Read",
-  write: "Write",
-  manage: "Manage",
 };
 
 function filled(value: string | null | undefined): string | null {

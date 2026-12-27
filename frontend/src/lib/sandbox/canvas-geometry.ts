@@ -53,6 +53,15 @@ export interface CanvasBox extends CanvasPosition {
   height: number;
 }
 
+export function boxesOverlap(a: CanvasBox, b: CanvasBox): boolean {
+  return (
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height
+  );
+}
+
 export type CanvasFeedback = "drop" | "moving" | null;
 
 /** How far past the view edge a design must be before the minimap changes. */

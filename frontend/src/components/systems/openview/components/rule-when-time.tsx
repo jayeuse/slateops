@@ -15,10 +15,10 @@ import type { OpenViewDataSourceField } from "../adapters/views-schemas";
 import { isGuardConditionField } from "../domain/guard-words";
 import {
   defaultScheduleDraft,
-  ISO_WEEKDAYS,
   type AutomationRuleDraft,
   type ScheduleDraft,
 } from "../domain/rule-words";
+import { WEEKDAYS } from "../domain/report-words";
 import {} from "./condition-rows";
 
 const MONTH_DAYS: readonly ScheduleMonthDay[] = [
@@ -326,7 +326,7 @@ export function RuleWhenTime({
                 updateSchedule({ weekday: Number(event.target.value) })
               }
             >
-              {ISO_WEEKDAYS.map((label, index) => (
+              {WEEKDAYS.map((label, index) => (
                 <NativeSelectOption key={label} value={String(index + 1)}>
                   {label}
                 </NativeSelectOption>

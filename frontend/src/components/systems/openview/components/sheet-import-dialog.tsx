@@ -38,6 +38,7 @@ import {
 import { workspaceCalendarQueryOptions } from "@/components/systems/manage/adapters/workspace-api";
 import { useWorkspaceNavigationRequest } from "@/components/workspace-navigation-guard";
 import { ApiError } from "@/lib/api";
+import { countedWithCommas } from "@/lib/counted";
 import { cn } from "@/lib/utils";
 
 import { fieldsFirstPageOptions } from "../adapters/openview-queries";
@@ -124,10 +125,6 @@ const TYPE_WORDS: Partial<Record<GridColumn["type"], string>> = {
 };
 
 const PREVIEW_ROWS = 50;
-
-function counted(count: number, one: string, many: string) {
-  return `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
-}
 
 /** Why a file could not be read, in the reader's words. */
 function readFailure(error: unknown): string {
@@ -252,7 +249,7 @@ function emptiedWords(count: number): string {
   if (!count) return "";
   return count === 1
     ? "1 cell did not fit its column and was added empty."
-    : `${counted(count, "cell", "cells")} did not fit their column and were added empty.`;
+    : `${countedWithCommas(count, "cell", "cells")} did not fit their column and were added empty.`;
 }
 
 /** Column keys and types: a saved list with the same ones takes the same rows. */
@@ -890,8 +887,8 @@ export default function SheetImportDialog({
         : `On ${target.sheet.moduleName}`;
   const primary =
     target.kind === "new"
-      ? `Create ${target.title} with ${counted(rowCount, "row", "rows")}`
-      : `Add ${counted(rowCount, "row", "rows")} to ${target.sheet.title}`;
+      ? `Create ${target.title} with ${countedWithCommas(rowCount, "row", "rows")}`
+      : `Add ${countedWithCommas(rowCount, "row", "rows")} to ${target.sheet.title}`;
   const shown = results.length
     ? body
         .map((row, index) => ({ row, result: results[index] }))
@@ -978,7 +975,7 @@ export default function SheetImportDialog({
                     {reading
                       ? "Reading the file…"
                       : table
-                        ? `${counted(table.body.length, "row", "rows")} under the header row`
+                        ? `${countedWithCommas(table.body.length, "row", "rows")} under the header row`
                         : "A CSV or Excel (.xlsx) file."}
                   </span>
                 </div>
@@ -1053,7 +1050,7 @@ export default function SheetImportDialog({
                   />
                   {source.formulaWithoutValue === 1
                     ? "1 cell has a formula with no saved result. It is added empty."
-                    : `${counted(source.formulaWithoutValue, "cell", "cells")} have a formula with no saved result. They are added empty.`}
+                    : `${countedWithCommas(source.formulaWithoutValue, "cell", "cells")} have a formula with no saved result. They are added empty.`}
                 </p>
               ) : null}
             </div>,
@@ -1072,7 +1069,7 @@ export default function SheetImportDialog({
                   ) : null}
                   {existing ? (
                     <p className="text-muted-foreground text-sm">
-                      {`${existing.title} has ${counted(existingRows, "row", "rows")}. These rows are added after them.`}
+                      {`${existing.title} has ${countedWithCommas(existingRows, "row", "rows")}. These rows are added after them.`}
                     </p>
                   ) : null}
                   <div
@@ -1305,7 +1302,7 @@ export default function SheetImportDialog({
                             id={`${id}-unmatched`}
                             className="text-sm font-medium"
                           >
-                            {`The ${counted(withoutMatch, "row", "rows")} without one match`}
+                            {`The ${countedWithCommas(withoutMatch, "row", "rows")} without one match`}
                           </span>
                           {(
                             [
@@ -1393,7 +1390,7 @@ export default function SheetImportDialog({
                       </div>
                       {shown.length > PREVIEW_ROWS ? (
                         <p className="text-muted-foreground text-xs">
-                          {`Showing the first ${PREVIEW_ROWS} of ${counted(shown.length, "row", "rows")}.`}
+                          {`Showing the first ${PREVIEW_ROWS} of ${countedWithCommas(shown.length, "row", "rows")}.`}
                         </p>
                       ) : null}
                     </>
@@ -1427,7 +1424,7 @@ export default function SheetImportDialog({
                 />
                 {built.oversized === 1
                   ? "1 row is larger than a row can be (32 KiB). It is not added."
-                  : `${counted(built.oversized, "row", "rows")} are larger than a row can be (32 KiB). They are not added.`}
+                  : `${countedWithCommas(built.oversized, "row", "rows")} are larger than a row can be (32 KiB). They are not added.`}
               </p>
             ) : null}
             {[...built.problems].map(([key, count]) => {
@@ -1449,7 +1446,7 @@ export default function SheetImportDialog({
             })}
             {overLimit ? (
               <p className="text-danger-text text-sm">
-                {`${sheetTitle} would have ${counted(existingRows + rowCount, "row", "rows")}. A sheet holds at most 10,000 rows.`}
+                {`${sheetTitle} would have ${countedWithCommas(existingRows + rowCount, "row", "rows")}. A sheet holds at most 10,000 rows.`}
               </p>
             ) : null}
           </div>
@@ -1466,8 +1463,8 @@ export default function SheetImportDialog({
                 ? "The sheet may have been created. Check My sheets before you try again."
                 : [
                     written.kind === "done"
-                      ? `${counted(written.added, "row was", "rows were")} added.`
-                      : `${written.added.toLocaleString("en-US")} of ${counted(written.total, "row was", "rows were")} added.`,
+                      ? `${countedWithCommas(written.added, "row was", "rows were")} added.`
+                      : `${written.added.toLocaleString("en-US")} of ${countedWithCommas(written.total, "row was", "rows were")} added.`,
                     written.kind === "partial"
                       ? written.words
                       : written.kind === "unknown"

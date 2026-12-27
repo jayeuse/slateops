@@ -1,6 +1,7 @@
 import { ApiContractError, ApiError } from "@/lib/api";
 import { isEditionRefusal } from "@/lib/api-errors";
 import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
+import { levelLabels, levelRank, membershipRoleLabels } from "@/lib/auth-api";
 import {
   EMAIL_NOT_CONFIGURED_MESSAGE,
   isEmailNotConfigured,
@@ -37,20 +38,6 @@ import {
 
 // Pure rules for the People screens: the directory rows and filters, guest
 // expiry, the person editor's draft and patch, and the effective-access view.
-
-export const roleLabels: Record<AccessUserRole, string> = {
-  admin: "Administrator",
-  member: "Member",
-  guest: "Guest",
-};
-
-export const levelLabels: Record<AccessLevel, string> = {
-  read: "Read",
-  write: "Write",
-  manage: "Manage",
-};
-
-const levelRank: Record<AccessLevel, number> = { read: 1, write: 2, manage: 3 };
 
 /** A guest whose access ends within this many days is flagged. */
 export const EXPIRING_SOON_DAYS = 14;
@@ -352,7 +339,7 @@ export function directoryFilterChips(
     chips.push({
       key: "role",
       label: "Role",
-      value: roleLabels[filters.role],
+      value: membershipRoleLabels[filters.role],
       clear: { role: "all" },
     });
   if (filters.groupId !== "all")

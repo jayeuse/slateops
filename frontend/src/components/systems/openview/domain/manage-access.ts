@@ -1,6 +1,4 @@
-import type { AccessLevel, AuthMe } from "@/lib/auth-api";
-
-const RANK: Record<AccessLevel, number> = { read: 1, write: 2, manage: 3 };
+import { levelRank, type AccessLevel, type AuthMe } from "@/lib/auth-api";
 
 /**
  * The signed-in user's level on a department, or on one of its modules.
@@ -40,7 +38,7 @@ export function canManageOpenView(
 ): boolean {
   if (!departmentId) return false;
   const level = openViewLevel(me, departmentId, moduleId);
-  return level !== null && RANK[level] >= RANK.manage;
+  return level !== null && levelRank[level] >= levelRank.manage;
 }
 
 /** Departments where the user may manage Dashboards (department rows only). */

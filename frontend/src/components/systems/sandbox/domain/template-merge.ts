@@ -5,6 +5,7 @@ import {
   moduleTableHeight,
   type CanvasBox,
 } from "@/lib/sandbox/canvas-geometry";
+import { countedWithCommas } from "@/lib/counted";
 import {
   LAYOUT_ENTRIES,
   createLimitReason,
@@ -141,14 +142,15 @@ export function templateDepartmentName(
   };
 }
 
-const plural = (count: number, one: string, many: string) =>
-  `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
-
 /** The footer line: "Adds 4 modules and 3 links." */
 export function templateDepartmentSummary(department: TemplateDepartment) {
-  const modules = plural(department.modules.length, "module", "modules");
+  const modules = countedWithCommas(
+    department.modules.length,
+    "module",
+    "modules",
+  );
   const links = department.links.length
-    ? ` and ${plural(department.links.length, "link", "links")}`
+    ? ` and ${countedWithCommas(department.links.length, "link", "links")}`
     : "";
   return `Adds ${modules}${links}.`;
 }
@@ -197,7 +199,7 @@ export function templateDepartmentLimitReason(
   for (const [adds, current, limit, one, many] of checks) {
     const room = Math.max(limit - current, 0);
     if (adds > room)
-      return `Adds ${plural(adds, one, many)}; this design has room for ${room.toLocaleString("en-US")}.`;
+      return `Adds ${countedWithCommas(adds, one, many)}; this design has room for ${room.toLocaleString("en-US")}.`;
   }
   return null;
 }

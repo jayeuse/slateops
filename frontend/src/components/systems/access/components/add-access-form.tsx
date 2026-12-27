@@ -30,7 +30,8 @@ import {
   runAddAccess,
 } from "../helpers/add-access";
 import { groupErrorMessage, isAccessLevel } from "../helpers/groups";
-import { isUnansweredRequest, levelLabels } from "../helpers/people";
+import { levelLabels } from "@/lib/auth-api";
+import { isUnansweredRequest } from "../helpers/people";
 import {
   catalogDepartments,
   useAccessCatalog,

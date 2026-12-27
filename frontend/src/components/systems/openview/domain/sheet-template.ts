@@ -1,3 +1,6 @@
+import { counted } from "@/lib/counted";
+import { isRecord } from "@/lib/value-checks";
+
 // A template file in the New sheet dialog (docs/specs/sheets.md X5, X6,
 // D9.2; SH-33): read it, say what it holds, and suggest a module of this
 // organization for each link column by name. The server validates the file
@@ -34,14 +37,6 @@ export const TEMPLATE_PROBLEMS = {
     "This template has a From another sheet column, which a template cannot carry. Nothing was created.",
   large: "A template file can be at most 1 MiB.",
 } as const;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function counted(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`;
-}
 
 /** "14 columns · 3 column groups · 1 computed column · totals". */
 function summaryOf(

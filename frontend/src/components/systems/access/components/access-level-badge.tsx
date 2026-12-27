@@ -1,6 +1,6 @@
 import { LevelBadge } from "@/components/systems/comms/components/member-level";
 
-import { levelLabels } from "../helpers/people";
+import { levelLabels } from "@/lib/auth-api";
 import type { AccessLevel } from "../state/api";
 
 /**

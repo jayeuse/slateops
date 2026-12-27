@@ -38,6 +38,7 @@ import {
   afterAccessUserChange,
   invitationSettingsOptions,
 } from "../adapters/access-queries";
+import { membershipRoleLabels } from "@/lib/auth-api";
 import {
   defaultGuestDays,
   emailError,
@@ -49,7 +50,6 @@ import {
   invitationMadeByLostInvite,
   isUnansweredRequest,
   peopleErrorMessage,
-  roleLabels,
   usernameError,
   usernameFromEmail,
 } from "../helpers/people";
@@ -502,7 +502,7 @@ export function InvitePersonDialog({
                 options={(["member", "guest", "admin"] as const).map(
                   (role) => ({
                     value: role,
-                    label: roleLabels[role],
+                    label: membershipRoleLabels[role],
                   }),
                 )}
                 description={roleDescriptions[form.role]}

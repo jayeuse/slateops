@@ -1,3 +1,4 @@
+import { counted } from "@/lib/counted";
 import type {
   WorksheetDetail,
   WorksheetShare,
@@ -33,10 +34,6 @@ export function sheetActions(role: SheetRole): SheetActions {
     history: true,
     export: true,
   };
-}
-
-function counted(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** The owner's access chip: who the sheet is shared with. */

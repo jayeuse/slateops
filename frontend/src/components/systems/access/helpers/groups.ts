@@ -16,7 +16,8 @@ import {
   type ConflictChoice,
   type FieldConflict,
 } from "./editor-helpers";
-import { levelLabels, personName, personState } from "./people";
+import { levelLabels } from "@/lib/auth-api";
+import { personName, personState } from "./people";
 
 // Pure rules for the Groups screens: the access editor's draft and its
 // group_access entries, summaries, the group list, members, and the

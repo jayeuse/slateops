@@ -36,6 +36,7 @@ import {
 } from "./refusal-latch";
 import { apiErrorReference } from "@/lib/api-errors";
 import { useErrorText } from "@/lib/use-error-text";
+import { isUuidShaped } from "@/lib/value-checks";
 
 type CatalogItem = AccessDepartment | AccessModule | AccessGroup;
 type Kind = "departments" | "modules" | "groups";
@@ -151,13 +152,7 @@ export function useAccessCatalog({
       ),
     enabled: enabled && listEnabled,
   });
-  const ids = [...new Set(selectedIds)]
-    .filter((id) =>
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        id,
-      ),
-    )
-    .sort();
+  const ids = [...new Set(selectedIds)].filter((id) => isUuidShaped(id)).sort();
   const currentInputs = useRef<object | null>(null);
   const recovery = useRef<object | null>(null);
   const inputScope = JSON.stringify([

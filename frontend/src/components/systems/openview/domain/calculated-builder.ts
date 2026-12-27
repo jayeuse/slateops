@@ -10,6 +10,7 @@ import {
   plain,
   type SentencePart,
 } from "./guard-words";
+import { isUuidShaped } from "@/lib/value-checks";
 
 // Pure domain helpers for the calculated-field "Build" view
 // (docs/specs/automations-calculated-fields-ui.md section 2b and
@@ -167,8 +168,6 @@ export function formatResultTypeLabel(resultType: string): string {
 }
 
 const VALID_NUMBER_RE = /^\d+(?:\.\d+)?$/;
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isValidBuilderNumber(value: string): boolean {
   return VALID_NUMBER_RE.test(value.trim());
@@ -370,7 +369,7 @@ function tokenizeStored(text: string): StoredToken[] {
       const raw = text.slice(index + 1, end).trim();
       if (raw.startsWith("f:")) {
         const fieldId = raw.slice(2).trim().toLowerCase();
-        if (!UUID_RE.test(fieldId)) {
+        if (!isUuidShaped(fieldId)) {
           throw new StoredParseRefused(
             "It uses a field the builder cannot show.",
           );
@@ -380,13 +379,13 @@ function tokenizeStored(text: string): StoredToken[] {
         const parts = raw.slice(2).split(":");
         const linkId = parts[0]?.trim().toLowerCase() ?? "";
         const direction = parts[1];
-        if (parts.length === 2 && direction === "in" && UUID_RE.test(linkId)) {
+        if (parts.length === 2 && direction === "in" && isUuidShaped(linkId)) {
           tokens.push({ kind: "path", linkId, direction: "in", fieldId: null });
         } else if (
           parts.length === 3 &&
           (direction === "in" || direction === "out") &&
-          UUID_RE.test(linkId) &&
-          UUID_RE.test(parts[2]?.trim() ?? "")
+          isUuidShaped(linkId) &&
+          isUuidShaped(parts[2]?.trim() ?? "")
         ) {
           tokens.push({
             kind: "path",

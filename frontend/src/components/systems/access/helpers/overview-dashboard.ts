@@ -3,6 +3,7 @@ import {
   type WorkspaceRegion,
 } from "@/lib/date-time-display";
 import type { AccessSecurityEvent } from "../adapters/security-events-api";
+import { levelRank } from "@/lib/auth-api";
 import type { AccessGroup, AccessLevel } from "../state/api-contracts";
 import { listTotalText } from "@/lib/list-pagination";
 
@@ -512,8 +513,6 @@ export type DepartmentAccessRow = {
   manage: number;
 };
 
-const rank: Record<AccessLevel, number> = { read: 1, write: 2, manage: 3 };
-
 /**
  * People with access to each department, from the groups' access entries
  * and members. A person counts once, at their highest level from any group;
@@ -539,7 +538,8 @@ export function departmentAccess(
       for (const member of group.member_ids) {
         const level: AccessLevel = guests.has(member) ? "read" : entry.level;
         const current = people.get(member);
-        if (!current || rank[level] > rank[current]) people.set(member, level);
+        if (!current || levelRank[level] > levelRank[current])
+          people.set(member, level);
       }
     }
   }
