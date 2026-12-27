@@ -40,7 +40,6 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 - Most check boxes and choices in Boards have the same look and focus ring as the rest of the app. (#325)
 - A file in a message shows its size in the same words as everywhere else, such as 42 bytes or 1 KB. (#324)
-- Internal: the database tests find Docker Desktop by themselves, with no extra Docker setting. (#341)
 - Internal: the Boards code has one folder for each tab, and one shared folder for the items that the tabs show. (#341)
 - Internal: Windows setup checks the data folder with one set of rules in both places, and saving a report checks the setup folder once. (#340)
 - Internal: the sample data checks share one way to send a request and one strict and one loose ID check. (#339)

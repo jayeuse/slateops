@@ -33,7 +33,6 @@ if __package__:
     from .fullstack_environment import (
         RUNNER_CONCURRENCY_LIMIT,
         api_environment,
-        docker_endpoint,
         runtime_database_environment,
     )
     from .fullstack_summary import summary_path, write_fullstack_summary
@@ -46,7 +45,6 @@ else:
     from fullstack_environment import (
         RUNNER_CONCURRENCY_LIMIT,
         api_environment,
-        docker_endpoint,
         runtime_database_environment,
     )
     from fullstack_summary import summary_path, write_fullstack_summary
@@ -315,9 +313,7 @@ def main(arguments=()):
     browser_lines: list[str] = []
     failure_type = failure_message = None
     result_path = summary_path(BACKEND, FRONTEND, batch=batch, backend_only=backend_only)
-    base_env = {
-        "PATH": os.environ["PATH"], "SLATEOPS_ENV_SOURCE": "process", **docker_endpoint()
-    }
+    base_env = {"PATH": os.environ["PATH"], "SLATEOPS_ENV_SOURCE": "process"}
     if reset_only:
         base_env["SLATEOPS_TEST_RESET_ACCEPTANCE"] = "1"
     # Browser binaries remain in the installer's cache while runtime HOME is private.
