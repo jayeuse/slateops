@@ -330,6 +330,14 @@ test("Report notification refresh retains last good on transient failure and cle
       }),
     });
   });
+  // The server refuses the count and the list for the same reason, so the
+  // count cannot succeed next to a refused list. It fails here, so only the
+  // list's own refusal can show the message.
+  await page.route("**/api/notifications/unread-count", (route) =>
+    responseStatus === 403
+      ? route.fulfill({ status: 503, json: { detail: "Unavailable" } })
+      : route.fallback(),
+  );
   await page.goto("/platform?section=notifications");
   const connected = page.getByRole("region", {
     name: "Notifications",
