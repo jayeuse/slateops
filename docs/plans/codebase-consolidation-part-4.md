@@ -28,7 +28,7 @@ One row is one PR, except where the table says two commits. The Windows card is 
 
 | Order | Card | Size | After | State |
 |---|---|---|---|---|
-| 1 | R19a and R19b Installer parity tests (two commits) | S | D20 | not started |
+| 1 | R19a and R19b Installer parity tests (two commits) | S | | not started |
 | 2 | O3 Small packaging helpers | S | | not started |
 | 3 | O2 Reset lists its tables once | S | | not started |
 | 4 | R20 One reader for sign-in accounts | S | | not started |
@@ -44,17 +44,28 @@ One row is one PR, except where the table says two commits. The Windows card is 
 |---|---|---|---|
 | D7 | May a PR change the CI workflow files? | No. A mistake there can stop every check and every release. The cost is that some setup steps stay repeated | O4 |
 | D14 | The sample packs have different holiday lists. Which one is right? | Each pack keeps its own list. The holidays that all lists hold come from one shared list, and each pack adds its own days. So no sample data changes | R32a |
-| D20 | The Windows job list names `export-trust`, but the engine has no such job. May the PR remove it, and change the one test line that expects it? | Yes. Nothing calls it, and the engine refuses it today | R19b |
+| D19 | May a card join two copies with the same body and no bug? | Yes, but only into a file that already owns the rule | O3, R32b |
 
 ## What this check corrected
 
 | Card | The old card said | The code says |
 |---|---|---|
-| R19b | Remove `export-trust` and compare the lists | The engine also has five jobs that Windows does not start on purpose: `renew-certificate`, `tick`, `runner-recover`, `runner-adopt`, `package-night`. The test names them |
+| R19b | Remove `export-trust` and compare the lists | The [installer plan](windows-installer.md) lists `export-trust`, and `Exec.ps1` says that the engine refuses a job that it does not have yet. So it is planned, not a mistake. It stays, and the test names it. The engine also has five jobs that Windows does not start on purpose: `renew-certificate`, `tick`, `runner-recover`, `runner-adopt`, `package-night` |
 | R20 | Three users of one reader | Yes, but only the reset refuses a repeated ID. The two sample readers get this refusal too |
 | R23 | One listing | The two listings differ. One stops at 10,000 objects in a folder. The other goes into subfolders and checks each ID. The shared one does both |
 | O3 | Export `LOCAL_ENVIRONMENTS` | The lists differ on purpose: `provision_database_role.py` also allows "test". Dropped |
 | R32a | 11 or 13 holidays | Four lists: 11, 13, 13 and 15 fixed dates. Local government adds its own days |
+
+### Items of the old cards that need a word
+
+The old card texts name more items than the search for equal code found. This table gives each one a result. For "Not checked", the card compares the copies first. It joins them only if they are equal, and the PR writes the result.
+
+| Card | Item | Result |
+|---|---|---|
+| O1 | Move the patterns to `Common.ps1` | Stays. Each pattern is written once in PowerShell. R19a compares it with Python |
+| O3 | Tests for constants that must stay copied | R19a does this for the patterns and the container flags. Others: not checked |
+| R32a | `_peso`, `_guest` | Stay, or join only the packs with an equal body |
+| R32b | `SIMPLE_FIELD_KINDS` | Not checked |
 
 ## Cards
 
@@ -64,10 +75,9 @@ Run each count command in the root folder.
 
 PowerShell and Python each hold the rule for an installation name, a host name, a checksum and the container flags. They run on different machines, so they cannot share code.
 
-- **Do:** Commit 1: tests in `packaging/engine/tests` read the patterns from `Uninstall.ps1` and `Exec.ps1`, and compare them with `core.py`, `answers.py` and `status.py`. Commit 2: remove `export-trust`; one test compares the Windows job list with `JOBS` in `cli.py`; one test compares the container flags in `operations/backups/host.py` with those in `packaging/engine/backups.py`.
+- **Do:** Commit 1: tests in `packaging/engine/tests` read the patterns from `Uninstall.ps1` and `Exec.ps1`, and compare them with `core.py`, `answers.py` and `status.py`. Commit 2: one test compares the Windows job list with `JOBS` in `cli.py`, and names the planned job and the five engine jobs; one test compares the container flags in `operations/backups/host.py` with those in `packaging/engine/backups.py`.
 - **Keep:** The copies. `Mdns.ps1`, `joblog.py` and `restore_installation.py` differ on purpose. `host.py`, `packaging/engine` and `packaging/backup` stay standalone.
-- **Done when:** R19-1: each parity test fails when one character of one copy changes, and passes again after that change is undone. R19-2: a Windows job that the engine does not have fails the test.
-- **Count:** `git grep -n "'export-trust'" -- infra/windows`: 2 before, 0 after.
+- **Done when:** R19-1: each parity test fails when one character of one copy changes, and passes again after that change is undone. R19-2: a new Windows job that the engine does not have fails the test. No installer file changes, so there is no count.
 
 ### O3. Small packaging helpers
 

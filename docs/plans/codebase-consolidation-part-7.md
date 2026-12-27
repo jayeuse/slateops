@@ -48,9 +48,10 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 |---|---|---|---|
 | D2 | Which select box stays: `Select` or `NativeSelect`? | Wait. The owner must compare the two on a screen. No card needs the answer | F11 |
 | D12 | May Comms file sizes use the shared words? Do charts and reports keep their operator words? | Yes to both | F4, F1 |
+| D19 | May a card join two copies with the same body and no bug? | Yes, but only into a file that already owns the rule | Most rows |
 | D21 | F10 had nine names, and the list is lost. A new search gives the names in the card. Delete them? | Yes, after one more search before the edit | F10 |
 
-D8 and D10 are accepted, or have the default "Yes" in the main plan.
+D10 is accepted. D8 has the default "Yes" in the main plan. The owner can reverse two results of this check: M2 and F9 are dropped.
 
 ## What this check corrected
 
@@ -69,6 +70,40 @@ D8 and D10 are accepted, or have the default "Yes" in the main plan.
 | F8 | Counts of 1,000 or more get a comma | Not needed. Only copies with the same result join, so nothing changes on screen |
 | F9 | Shared dot, header and skeleton parts | The dots have different sizes and meanings, and the two card headers are two parts with one name. Dropped |
 
+
+### Items of the old cards that need a word
+
+The old card texts name more items than the search for equal code found. This table gives each one a result. For "Not checked", the card compares the copies first. It joins them only if they are equal, and the PR writes the result.
+
+| Card | Item | Result |
+|---|---|---|
+| M1 | `MAX_CONTENT_LINKS` | Not checked |
+| M3 | `build_record_event` | Stays. Each kind of event fills other fields |
+| M3 | Depth and budget constants, `lock_module_fields` | Joined |
+| M6 | `uses_function` | Joined: two equal walks in `formulas.py` |
+| M6 | Decimal helper | Stays. One takes any value, the other takes only text and numbers |
+| M6 | Cached loader, formula loop | Not checked |
+| M7 | `close_and_compact` | Joined: three equal copies |
+| M7 | `after_record_write`, `parse_range_bound`, `select_option_label` | Not checked |
+| M8 | `slug_component` | Joined: two equal copies |
+| M9 | `require_owner` | Done already. One is left |
+| M10 | `apply_event_definition_update`, `require_any_tab` | Stay. The steps and the error parts differ between a card and an event |
+| M10 | `validate_date_window` | Stays. The two checks have other rules and other words |
+| M11 | Mute schemas | Stay. One needs a time with a zone and has no default |
+| M11 | Scope schemas | Stay. Joining them can change the API description |
+| M11 | `load_readable_records`, `lock_actor_membership`, `conversation_scope` | Not checked |
+| M12 | `avatar_url` | Joined: six places build the same address |
+| M12 | `require_current_membership`, `membership_view` | Done already. All callers found use them |
+| M12 | `_authenticate`, `_with_session`, local helpers | Not checked |
+| M13 | IdempotencyKey type | Joined: three headers with the same rule. The report and publish routes have other rules, and stay |
+| M14 | `http_error_message` | Joined: three equal copies |
+| M14 | `DERIVED_TARGETS` | Joined: `planning.py` uses the list of `sync.py`. The list in the workspace model stays |
+| F5 | `replaceUrlParams` | Joined: five places write the address in the same way |
+| F8 | WEEKDAYS | Joined: two equal lists |
+| F8 | Access level names | Joined for People and Profile. Boards and Comms use other words, and stay |
+| F8 | The "unavailable" sentence | Stays. Each one names its own action |
+| F9 | `fileTileClassName`, SkeletonTextarea | Not checked. They go back to a card only if there are three equal copies |
+
 ## Cards
 
 ### Screens
@@ -77,8 +112,8 @@ Run each count command in `frontend/`.
 
 #### F3 and F10. Unused code
 
-- **Do:** Commit 1: a test with a dashboard filter that holds `|`. The hook joins its keys with `|` and splits them again, so such a filter can break it. If the test fails, use a list and not a joined text. If it passes, drop this part. Commit 2: delete `useDashboardRecordSnapshot`, `useSnapshotRead` and `dashboardRecordSnapshotOptions`. Commit 3: delete `mergeFields`, `recordFilesOptions`, `compareTestValues`, `differentValue`, `initialPeople`, `initialRoles`, `useSampleState`, `useSampleStorage`, `useSampleTransaction`, `useSampleRuntime`, and the unused types of `lib/api.ts`.
-- **Keep:** `BreadcrumbEllipsis` and `CardFooter`: they belong to the standard parts. `listWorkspaceLogoFiles`: the list of API routes names it. Types that describe a reply stay. A name that a test uses stays.
+- **Do:** Commit 1: a test with a dashboard filter that holds `|`. The hook joins its keys with `|` and splits them again, so such a filter can break it. If the test fails, use a list and not a joined text. If it passes, drop this part. Commit 2: delete `useDashboardRecordSnapshot`, `useSnapshotRead` and `dashboardRecordSnapshotOptions`. Commit 3: delete `mergeFields`, `recordFilesOptions`, `compareTestValues`, `differentValue`, `initialPeople`, `initialRoles`, `useSampleState`, `useSampleStorage`, `useSampleTransaction`, `useSampleRuntime`, and five types in `lib/api.ts`: `ListResponse`, `RecordEntity`, `RelationshipAvailability`, `LifecycleReopenRequest` and `AuditLog`.
+- **Keep:** `BreadcrumbEllipsis` and `CardFooter`: they belong to the standard parts. `listWorkspaceLogoFiles`: the list of API routes names it. Every other type stays. A name that a test uses stays. No name outside this list goes.
 - **Done when:** F10-1: a search for each deleted name in `src` and `tests` finds nothing. F10-2: `npm run check` and all isolated tests pass. F3-1: a dashboard with timed refresh still refreshes, and stops while the tab is hidden.
 
 #### F1 and F2. OpenView words and type sets
@@ -90,7 +125,7 @@ Run each count command in `frontend/`.
 
 #### F8. Small screen helpers
 
-- **Do:** One UUID check for the copies with the same pattern, one `isRecord`, one `boxesOverlap`, one `counted` for the copies with the same body, and one `subscribeQuery` if R26 left any.
+- **Do:** One UUID check for the copies with the same pattern, one `isRecord`, one `boxesOverlap`, one `counted` for the copies with the same body, one list of weekdays, one set of level names for People and Profile, and one `subscribeQuery` if R26 left any.
 - **Keep:** A stricter or looser pattern stays, for example the ones that check the version digit. A helper that writes 1,000 with a comma stays separate from one that does not.
 - **Done when:** F8-1: a table test covers each shared helper.
 - **Count:** `git grep -nF '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i' -- src`: 10 before, 1 after. `git grep -nP 'function (isRecord|overlaps|boxesOverlap)\(' -- src`: 7 before, 2 after.
@@ -104,10 +139,10 @@ Run each count command in `frontend/`.
 
 #### F5. Query strings
 
-- **Do:** The adapters that build a request address by hand use `queryString()`.
-- **Keep:** Code that reads or changes the address of the page stays, and so does an adapter that sends an empty value on purpose.
+- **Do:** The adapters that build a request address by hand use `queryString()`. The five places that write the page address use one `replaceAddress(url)` in `lib/query-string.ts`.
+- **Keep:** Code that reads the address of the page stays, and so does an adapter that sends an empty value on purpose.
 - **Done when:** F5-1: a test compares the address of each changed request before and after, with and without optional values.
-- **Count:** `git grep -nF 'new URLSearchParams()' -- src`: 11 before, 5 after.
+- **Count:** `git grep -nF 'new URLSearchParams()' -- src`: 11 before, 5 after. `git grep -nF '${url.pathname}${url.search}${url.hash}' -- src`: 5 before, 1 after.
 
 #### F4. File size and time zone
 
@@ -142,21 +177,21 @@ Run each count command in `backend/`.
 
 #### M1, M4, M13 and M14. Shared server helpers
 
-- **Do:** One commit each. M1: one `ACTOR_LABEL_LENGTH` and one installation ID pattern. M4: export `escape_like`; add one read-only snapshot helper and one lock helper. M13: one `trim_text` for the validators with the same body. M14: one `canonical_json_sha256` for the four places with the same bytes, and one `wall_instant`.
+- **Do:** One commit each. M1: one `ACTOR_LABEL_LENGTH` and one installation ID pattern. M4: export `escape_like`; add one read-only snapshot helper and one lock helper. M13: one `trim_text` for the validators with the same body, and one `IdempotencyKey` type. M14: one `canonical_json_sha256` for the four places with the same bytes, one `wall_instant` and one `http_error_message`.
 - **Keep:** M4: the error for a missing person differs, so the caller raises it. The two locks that try once and go on are another rule. M13: a validator that also refuses characters, or turns an empty text into none, stays. M14: every other digest stays.
 - **Done when:** M4-1: a search for `50%`, `a_b` and `c\d` finds only those texts, for each changed search. M14-1: a test holds the digest of one fixed value, written down from the old code. M14-2: a clock change day in New York gives the same times as before.
 - **Count:** `git grep -nP 'replace\(.%., ' -- app`: 9 before, 1 after. `git grep -nF 'isolation_level="REPEATABLE READ"' -- app`: 5 before, 1 after. `git grep -nP '^ACTOR_LABEL_LENGTH = ' -- app`: 2 before, 1 after.
 
 #### M3, M6 and M7. Automations and calculated fields
 
-- **Do:** One commit each. M3: one `record_outer_run`, one audit-context helper, one "finish a timed event". M6: one `is_deadlock_error`, one `path_refs`, one `parse_uuid`, one transaction cache. M7: one group key, and one "groups that a person may manage".
+- **Do:** One commit each. M3: one `record_outer_run`, one audit-context helper, one "finish a timed event", one `lock_module_fields`, and constants for the depth 10 and the budget 100. M6: one `is_deadlock_error`, one `path_refs`, one `parse_uuid`, one transaction cache, one `uses_function`. M7: one `close_and_compact`, one group key, and one "groups that a person may manage".
 - **Keep:** The event path and the timed path stay separate. `clock.py` still takes a fake clock in tests.
 - **Done when:** M3-1: the automation, calculated-field and check tests pass with no change, on PostgreSQL.
 - **Count:** `git grep -nP 'def (_info_dict|_?is_deadlock_error|_path_refs|_record_outer_run)\(' -- app`: 9 before, 4 after.
 
 #### M8 and M9. Exports and sheets
 
-- **Do:** M8: one `BoundedCsvWriter` for records, reports and sheets. M9: `lock_sheet_for_read` and `lock_source` become one.
+- **Do:** M8: one `BoundedCsvWriter` for records, reports and sheets, and one `slug_component`. M9: `lock_sheet_for_read` and `lock_source` become one.
 - **Keep:** The limits and the refusal of each export. The Comms and Audit exports write other formats, and stay.
 - **Done when:** M8-1: an export of 8 MB passes and one byte more is refused, for the three exports. M8-2: the bytes of a small export of each kind are the same as before.
 - **Count:** `git grep -nP 'csv\.writer\(' -- app`: 5 before, 3 after.
@@ -178,10 +213,10 @@ Run each count command in `backend/`.
 
 #### M12. Sign-in and email helpers
 
-- **Do:** One `smtp_configured`, and one `session_cipher` for the places that build it.
-- **Keep:** `core/` does not import access code. The refusal of each caller when the key is wrong.
-- **Done when:** M12-1: a value that the old code wrote can be read by the new code. M12-2: the sign-in, second-step and backup export tests pass with no change.
-- **Count:** `git grep -nP 'def (email|smtp)_configured' -- app`: 2 before, 1 after. `git grep -nF 'supabase_session_encryption_key.get_secret_value' -- app`: 5 before, 1 after.
+- **Do:** One `smtp_configured`, one `avatar_url`, and one `session_cipher` for the three sign-in places.
+- **Keep:** `manage/backups/exports.py` protects an export passphrase with the same key. That is another rule, so its two reads stay. `core/` does not import access code. The refusal of each caller when the key is wrong.
+- **Done when:** M12-1: a value that the old code wrote can be read by the new code. M12-2: the sign-in and second-step tests pass with no change.
+- **Count:** `git grep -nP 'def (email|smtp)_configured' -- app`: 2 before, 1 after. `git grep -nF 'supabase_session_encryption_key.get_secret_value' -- app`: 5 before, 3 after.
 - **Security review.**
 
 ## Main risk

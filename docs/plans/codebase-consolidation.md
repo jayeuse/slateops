@@ -319,7 +319,6 @@ The owner accepted the defaults of D3, D4, D9, D10, D11 and D13 on 2026-12-26. T
 | D13 | Does the short month in `message-timeline.tsx` stay? | Yes | R27 |
 | D14 | The sample packs have different holiday lists. Which one is right? | Each pack keeps its own list, so the sample data does not change | R32a |
 | D19 | May a card join two copies with the same body and no bug? | Yes, but only into a file that already owns the rule. The cost is a few small changes that fix nothing today | Parts 4, 5, 7 and 8 |
-| D20 | May the unknown job `export-trust` go from the Windows job list, with the one test line that expects it? | Yes | R19b |
 | D21 | F10 had nine names, and the list is lost. May the names of the new search go? | Yes, after one more search | F10 |
 
 ## Not doing, and not covered

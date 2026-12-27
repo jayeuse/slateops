@@ -41,7 +41,7 @@ One card is one PR. The bug fixes are first.
 
 ## Decisions
 
-No open decision. A "go" also accepts the six fixes above.
+D19 of the main plan (join two equal copies: yes) applies here. A "go" also accepts the six fixes above. The owner can reverse one result of this check: R28 keeps two of its three parts out.
 
 ## What this check corrected
 
@@ -51,7 +51,7 @@ No open decision. A "go" also accepts the six fixes above.
 | R25b | Fixes bug V3B7 (logo list) | Already fixed. The shared check exists in `lib/list-pagination.ts`, and 12 adapters use it. The other adapters join |
 | R26 | 26 files or more | 34 places in 32 files. 30 of them are the same hook |
 | R28 | One failure recorder with "commit" as an argument, and one password check | Both would need a switch for one caller, and the three password callers have different errors. Dropped. Only the sign-out helper stays |
-| R30a | Share the reference chip | The rule already lives in `lib/reference-search.ts`. Only the pinned-filter rule and its bug remain |
+| R30a | Share the reference chip | The rule already lives in `lib/reference-search.ts`. The two date summaries differ by one word ("Through" and "To"), so they stay. Only the pinned-filter rule and its bug remain |
 | R30b | 8 toast copies and the unguarded calls | 9 unguarded calls: 7 in Boards, 1 in Comms, 1 in Backups. The others already handle a failure |
 
 ## Cards
@@ -125,10 +125,10 @@ Run each count command in `frontend/`, and the ones of R28 and R31 in `backend/`
 
 ### R31. One "do not store" helper
 
-- **Do:** Add `private_no_store` and `no_store` in `common/dependencies/headers.py`. 34 small functions go.
-- **Keep:** The exact value of each route: 27 send `private, no-store` and 7 send `no-store`. The 7 functions that send the Comms header set stay.
+- **Do:** Add `private_no_store` and `no_store` in `common/dependencies/headers.py`. 41 small functions go.
+- **Keep:** The exact value of each route: 34 send `private, no-store` and 7 send `no-store`. Seven of the 34 take the value from a constant `CACHE`, which error replies also use. That constant stays, and the shared helper has the same value.
 - **Done when:** R31-1: the router tests that read the header pass with no change. R31-2: the API description file does not change.
-- **Count:** `git grep -nP '^def _?(private|private_cache|no_store)\(response: Response\)' -- app`: 41 before, 9 after.
+- **Count:** `git grep -nP '^def _?(private|private_cache|no_store)\(response: Response\)' -- app`: 41 before, 2 after.
 
 ### R28. One sign-out helper
 

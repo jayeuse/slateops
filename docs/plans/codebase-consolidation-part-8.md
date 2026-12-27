@@ -34,7 +34,7 @@ One card is one PR.
 
 ## Decisions
 
-No open decision.
+D19 of the main plan (join two equal copies: yes) applies here.
 
 ## What this check corrected
 
@@ -45,6 +45,18 @@ No open decision.
 | K3 | 75 and 35 files | `pageOf` already exists in `tests/helpers/pagination.ts`. Only the local copies with the same reply join |
 | K4 | One barrier helper | `gate()` and `heldResponse()` exist. Nine files still write their own `deferred` |
 | K6 | 14 files | The list is not kept. `rbac/support.py` is first. Then each file that opens a client and does not need the start-up |
+
+### Items of the old cards that need a word
+
+The old card texts name more items than the search for equal code found. This table gives each one a result. For "Not checked", the card compares the copies first. It joins them only if they are equal, and the PR writes the result.
+
+| Card | Item | Result |
+|---|---|---|
+| K4 | `openAdvanced` | A shared one exists. Two of the three local copies can use it. The third opens and does not look first, so compare it |
+| K4 | `openViewField`, `systemStatusBody`, `installCommsWorld` | Not checked |
+| K5 | `compose_support.py` | Not checked. Three runner tests hold a small Compose fake |
+| K5 | `calculated/support.py` | Six files build a field and four build a module. Join the equal ones |
+| K5 | `ok` helper | Three in the Comms tests. Join the equal ones |
 
 ## Cards
 
