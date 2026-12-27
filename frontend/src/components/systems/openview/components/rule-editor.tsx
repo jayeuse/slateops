@@ -46,7 +46,10 @@ import {
   guardOperatorsForType,
   isGuardConditionField,
 } from "../domain/guard-words";
-import { openViewEffectiveFieldType } from "../domain/record-display";
+import {
+  NUMERIC_TYPES,
+  openViewEffectiveFieldType,
+} from "../domain/record-display";
 import {
   applyRulePreset,
   getRulePresets,
@@ -95,12 +98,6 @@ import { RuleSimpleBody, type RuleSimpleOptions } from "./rule-simple-body";
 import { RuleActionsBlock, defaultActionForKind } from "./rule-actions-block";
 import { RuleTryPanel } from "./rule-try-panel";
 import { RuleWhenTime } from "./rule-when-time";
-
-const NUMERIC_TYPES = new Set<OpenViewDataSourceField["type"]>([
-  "number",
-  "decimal",
-  "int",
-]);
 
 export type RuleEditorProps = {
   moduleId: string;

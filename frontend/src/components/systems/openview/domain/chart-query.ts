@@ -15,8 +15,12 @@ import {
   validAggregateBucketWindow,
   type AggregateBucket,
 } from "./aggregate-buckets";
-import { formatFilterValueText, readsExact } from "./server-view-draft";
-import { openViewEffectiveFieldType } from "./record-display";
+import {
+  EMPTY_OPERATORS,
+  formatFilterValueText,
+  readsExact,
+} from "./server-view-draft";
+import { NUMERIC_TYPES, openViewEffectiveFieldType } from "./record-display";
 
 export type ChartType = "bar" | "line" | "pie";
 export type Aggregation =
@@ -43,7 +47,6 @@ export type FilterDraft = {
   value: string;
 };
 
-export const NUMERIC_TYPES = new Set(["number", "decimal", "int"]);
 export const CATEGORICAL_TYPES = new Set([
   "text",
   "long_text",
@@ -52,12 +55,6 @@ export const CATEGORICAL_TYPES = new Set([
   "select",
   "user",
   "boolean",
-]);
-export const EMPTY_OPERATORS = new Set<FilterOperator>([
-  "empty",
-  "not_empty",
-  "blank",
-  "not_blank",
 ]);
 // DR-9.3: one "no value" pair, backed by blank and not_blank.
 export const COMMON_FILTER_OPERATORS: FilterOperator[] = [

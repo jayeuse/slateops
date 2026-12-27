@@ -33,6 +33,7 @@ import {
   type CalculatedLinkContext,
 } from "../domain/calculated-expression";
 import { guardSentence } from "../domain/guard-words";
+import { isCalculatedInRepair } from "../domain/record-display";
 import {
   linkSentence,
   linkUsedByCalculatedFields,
@@ -233,14 +234,6 @@ export function automationsSummaryText({
   return parts.length > 0 ? parts.join(" · ") : "nothing set up yet";
 }
 
-function isInRepair(field: OpenViewDataSourceField): boolean {
-  return (
-    field.config.repair !== null &&
-    field.config.repair !== undefined &&
-    field.config.repair !== false
-  );
-}
-
 /**
  * Manager-only Automations tab page for an OpenView module
  * (`docs/specs/automations-calculated-fields-ui.md` sections 1, 3, and 4).
@@ -389,7 +382,7 @@ export function ModuleAutomations({
                     linkContext,
                   );
                   const formulaId = `${id}-formula-${field.id}`;
-                  const needsRepair = isInRepair(field);
+                  const needsRepair = isCalculatedInRepair(field);
                   return (
                     <li
                       key={field.id}

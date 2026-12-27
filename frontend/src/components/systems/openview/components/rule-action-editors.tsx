@@ -24,7 +24,10 @@ import {
   isGuardConditionField,
   isGuardRequiredTargetField,
 } from "../domain/guard-words";
-import { openViewEffectiveFieldType } from "../domain/record-display";
+import {
+  NUMERIC_TYPES,
+  openViewEffectiveFieldType,
+} from "../domain/record-display";
 import type {
   AutomationActionDraft,
   TemplateChipItem,
@@ -36,12 +39,6 @@ import {
   SelectShellSkeleton,
 } from "./openview-sheet-skeletons";
 import { TemplateTextInput } from "./template-text-input";
-
-const NUMERIC_TYPES = new Set<OpenViewDataSourceField["type"]>([
-  "number",
-  "decimal",
-  "int",
-]);
 
 const ACTION_KIND_LABELS: Record<AutomationActionDraft["kind"], string> = {
   set_field: "Set a field",

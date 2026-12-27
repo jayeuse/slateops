@@ -71,6 +71,7 @@ import {
   RecordPersonCard,
 } from "./live-record-cards";
 import {
+  isCalculatedInRepair,
   openViewEffectiveFieldType,
   openViewRecordFieldValue,
 } from "../domain/record-display";
@@ -568,16 +569,6 @@ function RowCheckbox({
         selection.onToggle(recordId, withShift(details.event))
       }
     />
-  );
-}
-
-function isCalculatedInRepair(
-  field: Pick<OpenViewDataSourceField, "type" | "config">,
-): boolean {
-  return (
-    field.type === "calculated" &&
-    field.config.repair !== null &&
-    field.config.repair !== undefined
   );
 }
 

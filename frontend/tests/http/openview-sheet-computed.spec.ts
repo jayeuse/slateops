@@ -131,10 +131,13 @@ test("a computed column is built from inserted names and functions, previews row
     "{Average}",
   ]);
 
+  // An insert gives the focus and the cursor back one frame later.
   await columns.getByRole("button", { name: "{Quiz 1}" }).click();
+  await expect(expression).toBeFocused();
   await expression.press("End");
   await expression.pressSequentially(", ");
   await columns.getByRole("button", { name: "{Quiz 2}" }).click();
+  await expect(expression).toBeFocused();
   await expression.selectText();
   await popover
     .getByRole("group", { name: "Insert a function" })

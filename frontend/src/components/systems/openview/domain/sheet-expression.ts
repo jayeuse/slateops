@@ -99,10 +99,11 @@ type Token =
   | { kind: "op"; text: "+" | "-" | "*" | "/" }
   | { kind: "open" | "close" | "separator" | "end"; text: string };
 
-const isDigit = (char: string | undefined) =>
+/** The two small readers that the calculated-field formulas share. */
+export const isAsciiDigit = (char: string | undefined) =>
   char !== undefined && char >= "0" && char <= "9";
-const isWordStart = (char: string) => /\p{L}|_/u.test(char);
-const isWordPart = (char: string | undefined) =>
+export const isWordStart = (char: string) => /\p{L}|_/u.test(char);
+export const isWordPart = (char: string | undefined) =>
   char !== undefined && /[\p{L}\p{N}_]/u.test(char);
 
 function tokens(text: string, mark: DecimalMark): Token[] {
@@ -113,12 +114,12 @@ function tokens(text: string, mark: DecimalMark): Token[] {
   while (index < text.length) {
     const char = text[index];
     if (/\s/.test(char)) index += 1;
-    else if (isDigit(char)) {
+    else if (isAsciiDigit(char)) {
       let end = index;
-      while (isDigit(text[end])) end += 1;
-      if (marks.includes(text[end] ?? "") && isDigit(text[end + 1])) {
+      while (isAsciiDigit(text[end])) end += 1;
+      if (marks.includes(text[end] ?? "") && isAsciiDigit(text[end + 1])) {
         end += 1;
-        while (isDigit(text[end])) end += 1;
+        while (isAsciiDigit(text[end])) end += 1;
       }
       found.push({
         kind: "number",

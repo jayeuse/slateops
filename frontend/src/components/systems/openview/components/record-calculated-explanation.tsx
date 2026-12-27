@@ -18,22 +18,13 @@ import type {
   OpenViewRecord,
 } from "../adapters/views-api";
 import {
+  isCalculatedInRepair,
   openViewEffectiveFieldType,
   openViewRecordFieldValue,
 } from "../domain/record-display";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
 import { CalculatedDetailsSkeleton } from "./openview-skeletons";
-
-function isCalculatedInRepair(
-  field: Pick<OpenViewDataSourceField, "type" | "config">,
-): boolean {
-  return (
-    field.type === "calculated" &&
-    field.config.repair !== null &&
-    field.config.repair !== undefined
-  );
-}
 
 function linkSummaryWords(
   link: RecordCalculatedLink,

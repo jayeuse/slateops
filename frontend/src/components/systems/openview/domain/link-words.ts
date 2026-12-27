@@ -1,9 +1,5 @@
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
-import type { SentencePart } from "./guard-words";
-
-const plain = (text: string): SentencePart => ({ text, kind: "plain" });
-const namePart = (text: string): SentencePart => ({ text, kind: "name" });
-const missingPart = (text: string): SentencePart => ({ text, kind: "missing" });
+import { missingPart, namePart, plain, type SentencePart } from "./guard-words";
 
 export type LinkSentenceInput = {
   sourceModuleName: string;

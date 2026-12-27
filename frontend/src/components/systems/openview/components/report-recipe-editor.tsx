@@ -84,7 +84,7 @@ import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
 } from "@/components/systems/shared/runtime/workspace-identity";
-import { readsExact } from "../domain/server-view-draft";
+import { EMPTY_OPERATORS, readsExact } from "../domain/server-view-draft";
 import { openViewEffectiveFieldType } from "../domain/record-display";
 import { selectOptions } from "../domain/record-form";
 import {
@@ -97,12 +97,6 @@ import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-l
 import { useDiscardGuard } from "../../shared/hooks/use-discard-guard";
 
 type FilterOperator = ReportFilterDraft["operator"];
-const VALUELESS = new Set<FilterOperator>([
-  "empty",
-  "not_empty",
-  "blank",
-  "not_blank",
-]);
 const OPERATORS: { value: FilterOperator; label: string }[] = [
   { value: "eq", label: "Is" },
   { value: "neq", label: "Is not" },
@@ -371,7 +365,7 @@ export function ReportRecipeEditor({
 
   const hasValuedUserFilter = draft.filters.some(
     (filter) =>
-      filter.expectedType === "user" && !VALUELESS.has(filter.operator),
+      filter.expectedType === "user" && !EMPTY_OPERATORS.has(filter.operator),
   );
   const assignableUsers = useQuery(
     assignableUsersOptions(moduleId, userSearch, hasValuedUserFilter),
@@ -950,7 +944,7 @@ export function ReportRecipeEditor({
                               ))}
                             </Select>
                           </Field>
-                          {!VALUELESS.has(filter.operator) ? (
+                          {!EMPTY_OPERATORS.has(filter.operator) ? (
                             <Field className="sm:col-span-2">
                               <FieldLabel
                                 htmlFor={`report-filter-value-${filter.key}`}
