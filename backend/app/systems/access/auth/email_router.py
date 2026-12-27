@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 from app.common.dependencies.auth import (
     CurrentIdentity,
     get_account_identity,
+    mfa_required_error,
     require_allowed_source,
 )
 from app.core.database import get_db
 from app.core.integrations import supabase_auth
 from app.systems.access.auth.cookies import set_browser_session
 from app.systems.access.auth.request_security import (
+    identity_access_token,
     require_browser_origin,
     require_completed_identity,
     source,
@@ -57,11 +59,7 @@ def request_email_change(
     require_completed_identity(identity)
     if not email_setup.email_configured():
         raise email_not_configured()  # Auth would accept it and send no confirmation (DEC-0041)
-    token = (
-        request.cookies.get("slateops_access")
-        if identity.cookie_authenticated
-        else request.headers.get("authorization", "").partition(" ")[2]
-    )
+    token = identity_access_token(request, identity)
     if not token:
         raise HTTPException(401, detail="Invalid authentication credentials")
     try:
@@ -91,13 +89,7 @@ def request_email_change(
         raise HTTPException(401, detail="Invalid authentication credentials") from error
     except MFARequired as error:
         db.rollback()
-        raise HTTPException(
-            403,
-            detail={
-                "code": "mfa_required",
-                "message": "Complete multi-factor authentication to continue",
-            },
-        ) from error
+        raise mfa_required_error() from error
     except (
         supabase_auth.SupabaseAuthUnavailable,
         SQLAlchemyError,

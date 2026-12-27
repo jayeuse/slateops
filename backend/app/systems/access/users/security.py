@@ -26,6 +26,7 @@ from app.core.integrations.supabase_auth import (
     get_supabase_auth_client,
     has_verified_totp,
 )
+from app.systems.access.auth.request_security import identity_access_token
 from app.systems.access.identity.mfa import requires_mfa
 from app.systems.access.identity.mfa_observations import (
     commit_bound_observation,
@@ -87,10 +88,7 @@ def presented_actor(db: Session, identity: CurrentIdentity, request: Request) ->
     # End authentication reads before a possible JWKS request. The resulting
     # signed claims must still match fresh locked local admission below.
     db.rollback()
-    token = (
-        request.cookies.get("slateops_access")
-        or request.headers.get("Authorization", "").partition(" ")[2]
-    )
+    token = identity_access_token(request, identity) or ""
     try:
         claims = get_supabase_auth_client().verify_access_token(token)
     except InvalidProviderToken as error:

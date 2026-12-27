@@ -31,6 +31,15 @@ def bearer_credentials(request: Request) -> HTTPAuthorizationCredentials | None:
     return HTTPAuthorizationCredentials(scheme="Bearer", credentials=credentials)
 
 
+def identity_access_token(request: Request, identity: CurrentIdentity) -> str | None:
+    """The access token that signed this person in: the cookie of a browser, else the header."""
+
+    if identity.cookie_authenticated:
+        return request.cookies.get("slateops_access")
+    bearer = bearer_credentials(request)
+    return bearer.credentials if bearer is not None else None
+
+
 def require_completed_identity(identity: CurrentIdentity) -> CurrentIdentity:
     if identity.setup_only:
         raise HTTPException(status_code=401, detail="Invalid authentication credentials")
