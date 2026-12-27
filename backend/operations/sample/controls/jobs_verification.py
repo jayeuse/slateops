@@ -20,8 +20,8 @@ from operations.sample.controls.jobs import (
     PAGE_LIMIT,
     plan_job_controls,
 )
-from operations.sample.controls.request_verification import _canonical_uuid
 from operations.sample.packs.phase_types import PhaseAction
+from operations.sample.phases.actions import _canonical_uuid
 
 KEYS = {
     "step",

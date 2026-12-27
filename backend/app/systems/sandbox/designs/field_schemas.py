@@ -20,6 +20,22 @@ FiniteNumber = Annotated[float, Field(ge=-100_000, le=100_000, allow_inf_nan=Fal
 TypedValue = str | int | Annotated[float, Field(allow_inf_nan=False)] | bool | None
 
 
+# The config kind that belongs to each field type of a design.
+FIELD_KINDS = {
+    "Text": "text",
+    "Long text": "long-text",
+    "Number": "number",
+    "Integer": "integer",
+    "Date": "date",
+    "Date/Time": "datetime",
+    "Checkbox": "checkbox",
+    "Select": "select",
+    "Email": "email",
+    "URL": "url",
+    "User": "user",
+}
+
+
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, populate_by_name=True)
 
@@ -198,20 +214,7 @@ class DesignField(StrictModel):
 
     @model_validator(mode="after")
     def _matching_config(self) -> DesignField:
-        expected_kind = {
-            "Text": "text",
-            "Long text": "long-text",
-            "Number": "number",
-            "Integer": "integer",
-            "Date": "date",
-            "Date/Time": "datetime",
-            "Checkbox": "checkbox",
-            "Select": "select",
-            "Email": "email",
-            "URL": "url",
-            "User": "user",
-        }[self.type]
-        if expected_kind != self.config.kind:
+        if FIELD_KINDS[self.type] != self.config.kind:
             raise ValueError("field type must match config kind")
         if not _field_default_is_valid(self.config):
             raise ValueError("field config defaultValue does not match its field")

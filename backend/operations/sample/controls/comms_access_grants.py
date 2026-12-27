@@ -11,8 +11,8 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _caller,
     _id,
-    _request,
     _result,
 )
 
@@ -81,21 +81,7 @@ def execute_access_grant_control(
     )
     evidence: list[dict[str, object]] = []
 
-    def call(
-        method: str, path: str, step: str, expected: int = 200, **kwargs: Any
-    ) -> httpx.Response:
-        return _request(
-            action,
-            context,
-            evidence,
-            actor_key="admin",
-            method=method,
-            path=path,
-            step=step,
-            expected=expected,
-            on_substep=on_substep,
-            **kwargs,
-        )
+    call = _caller(action, context, evidence, on_substep)
 
     def grants(target: str, step: str) -> tuple[list[dict[str, Any]], str]:
         response = call("GET", target + "/access-grants", step)

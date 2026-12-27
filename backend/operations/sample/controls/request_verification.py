@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
-from uuid import UUID
 
 from operations.sample.blueprint import SampleDataset
 from operations.sample.packs.phase_types import PhaseAction
+from operations.sample.phases.actions import _canonical_uuid
 
 _REVIEW_READ_CHECKS = {
     "review_workspace_appearance": 3,
@@ -40,14 +40,6 @@ _EVIDENCE_KEYS = {
 }
 
 
-def _canonical_uuid(value: object) -> str | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        canonical = str(UUID(value))
-    except ValueError:
-        return None
-    return canonical if canonical == value else None
 
 
 def _repeatable_purge_review(

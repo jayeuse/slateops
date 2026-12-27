@@ -3,25 +3,19 @@
 import json
 from collections.abc import Mapping
 from typing import Any
-from uuid import UUID
 
 from app.systems.sandbox.designs.schemas import VersionDetailResponse, VersionResponse
 from operations.sample.blueprint import SampleDataset
 from operations.sample.client import SampleClient, SampleClientError
 from operations.sample.controls.version_prune import plan_version_prune
+from operations.sample.phases.actions import _receipt_uuid
 from operations.sample.phases.expectations import read_phase_plan
 from operations.sample.verification.core import SampleVerificationError
 
 
-def _uuid(value: object) -> str:
-    if not isinstance(value, str) or str(UUID(value)) != value:
-        raise ValueError("Invalid version-prune identifier")
-    return value
-
-
 def _version(value: dict[str, Any]) -> dict[str, Any]:
     """Validate the complete public metadata DTO, including JSON UUID/date semantics."""
-    _uuid(value.get("id"))
+    _receipt_uuid(value.get("id"))
     return VersionResponse.model_validate_json(json.dumps(value), strict=True).model_dump(
         mode="json", by_alias=True
     )
@@ -47,7 +41,7 @@ def _page(admin: SampleClient) -> list[dict[str, Any]]:
         or metadata.get("hasMore") is not False
     ):
         raise ValueError("Prune readback page is incomplete")
-    identifiers = [_uuid(row.get("id")) for row in items]
+    identifiers = [_receipt_uuid(row.get("id")) for row in items]
     if len(set(identifiers)) != len(identifiers):
         raise ValueError("Prune readback IDs repeat")
     if (
@@ -74,7 +68,7 @@ def _receipt(
     admin_id: str,
     request_ids: set[str],
 ) -> None:
-    request_id = _uuid(receipt.get("request_id"))
+    request_id = _receipt_uuid(receipt.get("request_id"))
     if (
         request_id in request_ids
         or receipt.get("step") != step
@@ -98,7 +92,7 @@ def _receipt(
 def _proof(
     admin: SampleClient, dataset: SampleDataset, manifest: Mapping[str, Any], admin_id: str
 ) -> None:
-    _uuid(admin_id)
+    _receipt_uuid(admin_id)
     actions = read_phase_plan({"phase_plan": manifest.get("control_plan")})
     selected = [action for action in actions if action.values.get("operation") == "prune_versions"]
     if selected != list(plan_version_prune(dataset)) or len(selected) != 1:
@@ -136,7 +130,7 @@ def _proof(
         raise ValueError("Prune identity or receipt list is incomplete")
     owned = [_version(row) for row in owned]
     protected = [_version(row) for row in protected]
-    ids = [_uuid(row.get("id")) for row in owned]
+    ids = [_receipt_uuid(row.get("id")) for row in owned]
     if (
         len(set(ids)) != 49
         or result.get("pruned_ids") != ids[:10]
@@ -170,7 +164,7 @@ def _proof(
     authored = mappings.get("sandbox_versions")
     if not isinstance(authored, Mapping):
         raise ValueError("Prune authored version mappings are missing")
-    protected_ids = {_uuid(row.get("id")) for row in protected}
+    protected_ids = {_receipt_uuid(row.get("id")) for row in protected}
     if (
         protected_ids != {authored.get("initial_checkpoint"), authored.get("published")}
         or len(protected_ids) != 2

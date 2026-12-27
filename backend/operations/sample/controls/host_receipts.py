@@ -11,7 +11,7 @@ from operations.sample.controls.host_environment import require
 from operations.sample.controls.mfa_verification import _factor_inventory, _group_members, _uuid
 from operations.sample.controls.planned_actors import OPERATOR
 from operations.sample.packs.phase_types import PhaseAction
-from operations.sample.phases.actions import _read_json
+from operations.sample.phases.actions import _canonical_uuid, _read_json
 from operations.sample.verification.core import list_all_rows, list_security_events
 
 
@@ -209,7 +209,6 @@ def verify_host_evidence(
 ) -> None:
     """Every host request matches its route, planned account and a fresh request ID."""
     from operations.sample.controls.host_delivery import plan_host_controls
-    from operations.sample.controls.request_verification import _canonical_uuid
     from operations.sample.verification.route_coverage import SEEDER_ROUTES, route_template
 
     evidence_rows = result["request_evidence"]

@@ -23,9 +23,9 @@ from operations.sample.phases.actions import (
     _id,
     _mapped_id,
     _read_json,
-    _request,
     _request_id,
     _result,
+    _route_caller,
 )
 from operations.sample.phases.planning import _manager_key
 from operations.sample.verification.automation_routes import (
@@ -272,29 +272,7 @@ def execute_automation_control(
     evidence: list[dict[str, object]] = []
     routes: set[tuple[str, str]] = set()
 
-    def call(
-        step: str,
-        method: str,
-        path: str,
-        template: str,
-        expected: int,
-        *,
-        actor_key: str | None = None,
-        **options: Any,
-    ) -> Any:
-        routes.add((method, template))
-        return _request(
-            action,
-            context,
-            evidence,
-            actor_key=actor_key or action.actor_key,
-            method=method,
-            path=path,
-            step=step,
-            expected=expected,
-            on_substep=on_substep,
-            **options,
-        )
+    call = _route_caller(action, context, evidence, on_substep, routes, action.actor_key)
 
     targets_step = "list_automation_targets"
     targets_res = call(
@@ -479,7 +457,7 @@ def execute_automation_control(
             f"/api/modules/{cross_module_id}/automations",
             _MODULE_AUTOMATIONS_TEMPLATE,
             201,
-            actor_key=cross_actor,
+            actor=cross_actor,
             json_body={
                 "name": cross_rule_name,
                 "when_kind": "record-created",
@@ -528,7 +506,7 @@ def execute_automation_control(
             f"/api/departments/{cross_department_id}/automation-approvals",
             _DEPARTMENT_APPROVALS_TEMPLATE,
             200,
-            actor_key=cross_approver,
+            actor=cross_approver,
         )
         approvals_body = _read_json(
             approvals_res, step=approvals_step, request_id=_request_id(approvals_res)
@@ -560,7 +538,7 @@ def execute_automation_control(
             f"{cross_rule_id}/approve",
             _DEPARTMENT_APPROVE_TEMPLATE,
             200,
-            actor_key=cross_approver,
+            actor=cross_approver,
             json_body={"fingerprint": item["fingerprint"]},
         )
         approved = _read_json(
@@ -577,7 +555,7 @@ def execute_automation_control(
             f"/api/departments/{cross_department_id}/automation-approvals/{cross_rule_id}",
             _DEPARTMENT_APPROVAL_TEMPLATE,
             204,
-            actor_key=cross_approver,
+            actor=cross_approver,
         )
         call(
             "close_cross_automation",
@@ -585,7 +563,7 @@ def execute_automation_control(
             f"/api/automations/{cross_rule_id}",
             _AUTOMATION_TEMPLATE,
             204,
-            actor_key=cross_actor,
+            actor=cross_actor,
             primary_entity_type="automations",
             primary_entity_id=cross_rule_id,
             primary_action="delete",

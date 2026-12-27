@@ -20,10 +20,10 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _caller,
     _id,
     _mapped_id,
     _record_mapping,
-    _request,
     _result,
 )
 
@@ -85,21 +85,7 @@ def execute_search_control(
     evidence: list[dict[str, object]] = []
     mappings: list[dict[str, str]] = []
 
-    def call(
-        method: str, path: str, step: str, expected: int = 200, **kwargs: Any
-    ) -> httpx.Response:
-        return _request(
-            action,
-            context,
-            evidence,
-            actor_key="admin",
-            method=method,
-            path=path,
-            step=step,
-            expected=expected,
-            on_substep=on_substep,
-            **kwargs,
-        )
+    call = _caller(action, context, evidence, on_substep)
 
     marker = "comms" + uuid4().hex
     body = "🧭 " + marker

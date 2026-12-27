@@ -26,10 +26,10 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _caller,
     _id,
     _mapped_id,
     _read_json,
-    _request,
     _result,
 )
 
@@ -128,19 +128,7 @@ def execute_settings_control(
     evidence: list[dict[str, object]] = []
     baseline: dict[str, dict[str, Any]] = {}
 
-    def call(method: str, path: str, step: str, **kwargs: Any) -> httpx.Response:
-        return _request(
-            action,
-            context,
-            evidence,
-            actor_key="admin",
-            method=method,
-            path=path,
-            step=step,
-            expected=200,
-            on_substep=on_substep,
-            **kwargs,
-        )
+    call = _caller(action, context, evidence, on_substep)
 
     def read(
         path: str, kind: str, scope: dict[str, Any] | None = None

@@ -1,8 +1,8 @@
 """Independent sample MFA receipt, security-event and final-state verification."""
 
 from collections.abc import Mapping
+from functools import partial
 from typing import Any, cast
-from uuid import UUID
 
 from pydantic import ValidationError
 
@@ -11,7 +11,12 @@ from operations.sample.blueprint import SampleDataset
 from operations.sample.client import SampleClient, SampleClientError
 from operations.sample.controls.derived_groups import with_derived
 from operations.sample.packs.phase_types import PhaseAction
-from operations.sample.phases.actions import SamplePhaseActionError, _read_json
+from operations.sample.phases.actions import (
+    SamplePhaseActionError,
+    _canonical_uuid,
+    _read_json,
+    _step_uuid,
+)
 from operations.sample.verification.core import (
     SampleVerificationError,
     list_all_rows,
@@ -29,13 +34,7 @@ CONTROL_ROUTES = frozenset({
 # fmt: on
 
 
-def _uuid(value: object, step: str) -> str:
-    try:
-        if not isinstance(value, str) or str(UUID(value)) != value:
-            raise ValueError
-    except ValueError:
-        raise SamplePhaseActionError("MFA control identity is invalid", step=step) from None
-    return value
+_uuid = partial(_step_uuid, _canonical_uuid, "MFA control identity is invalid")
 
 
 def _require(valid: bool, step: str) -> None:

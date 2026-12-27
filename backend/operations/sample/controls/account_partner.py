@@ -1,21 +1,22 @@
 """The account control's second organization: an in-app invitation, acceptance and switch."""
 
 from collections.abc import Callable, Mapping
-from uuid import UUID
+from functools import partial
 
 import httpx
 
 from operations.sample.blueprint import SampleDataset
 from operations.sample.client import SampleClient
 from operations.sample.packs.phase_types import PhaseAction
-from operations.sample.phases.actions import SamplePhaseActionError, _read_json, _request_id
+from operations.sample.phases.actions import (
+    SamplePhaseActionError,
+    _parsed_uuid,
+    _read_json,
+    _request_id,
+    _step_uuid,
+)
 
-
-def _uuid(value: object, step: str) -> str:
-    try:
-        return str(UUID(str(value)))
-    except ValueError:
-        raise SamplePhaseActionError("Partner identity is invalid", step=step) from None
+_uuid = partial(_step_uuid, _parsed_uuid, "Partner identity is invalid")
 
 
 def join_partner(

@@ -9,7 +9,8 @@ from pydantic import ValidationError
 
 from app.systems.manage.audit.schemas import SecurityEventResponse
 from operations.sample.client import SampleClient, SampleClientError
-from operations.sample.phases.verification_plan import _Step, _uuid
+from operations.sample.phases.actions import _parsed_uuid
+from operations.sample.phases.verification_plan import _Step
 from operations.sample.verification.core import SampleVerificationError, list_all_rows
 
 
@@ -24,8 +25,8 @@ def _verify_session_security_event(
     issues: list[str],
     occurred_before: object,
 ) -> None:
-    request_id = _uuid(evidence.get("request_id"))
-    actor_id, subject_id = _uuid(admin_id), _uuid(rule.security_subject_id)
+    request_id = _parsed_uuid(evidence.get("request_id"))
+    actor_id, subject_id = _parsed_uuid(admin_id), _parsed_uuid(rule.security_subject_id)
     if request_id is None or actor_id is None or subject_id is None:
         issues.append("planned session security event attribution is missing")
         return
@@ -43,7 +44,7 @@ def _verify_session_security_event(
     except (SampleVerificationError, SampleClientError):
         issues.append("phase session security event readback failed")
         return
-    matches = [row for row in rows if _uuid(row.get("request_id")) == request_id]
+    matches = [row for row in rows if _parsed_uuid(row.get("request_id")) == request_id]
     if len(matches) != 1:
         issues.append("phase session request has no unique security event")
         return
@@ -53,7 +54,7 @@ def _verify_session_security_event(
         issues.append("phase session security event is malformed")
         return
     event_id = str(event.id)
-    if event_id in seen or sum(_uuid(row.get("id")) == event_id for row in rows) != 1:
+    if event_id in seen or sum(_parsed_uuid(row.get("id")) == event_id for row in rows) != 1:
         issues.append("phase session security event identity is reused")
         return
     seen.add(event_id)

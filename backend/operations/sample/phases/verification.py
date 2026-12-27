@@ -8,6 +8,7 @@ from typing import Any, cast
 from operations.sample.blueprint import SampleDataset
 from operations.sample.client import SampleClient, SampleClientError
 from operations.sample.packs.phase_types import PhaseAction
+from operations.sample.phases.actions import _parsed_uuid
 from operations.sample.phases.expectations import read_phase_plan
 from operations.sample.phases.plan import phase_expected_projection
 from operations.sample.phases.security_verification import _verify_session_security_event
@@ -19,7 +20,6 @@ from operations.sample.phases.verification_plan import (
     _person_id,
     _rules,
     _Step,
-    _uuid,
 )
 from operations.sample.verification.core import SampleVerificationError, list_all_rows
 
@@ -70,14 +70,14 @@ def _request_matches(
     session_id: str | None = None
     if rule.dynamic_session and isinstance(path, str):
         suffix = path.removeprefix(rule.path)
-        session_id = _uuid(suffix)
+        session_id = _parsed_uuid(suffix)
         if session_id is None:
             expected_path = ""
             valid = False
         else:
             expected_path = f"{rule.path}{session_id}"
             planned = result.get("session_id")
-            if _uuid(planned) != session_id:
+            if _parsed_uuid(planned) != session_id:
                 issues.append("ended session mapping differs from its recorded request")
                 valid = False
     if method != rule.method or path != expected_path:
@@ -88,7 +88,7 @@ def _request_matches(
     if (
         expected_actor is None
         or evidence.get("actor_key") != request_actor
-        or _uuid(evidence.get("actor_id")) != expected_actor
+        or _parsed_uuid(evidence.get("actor_id")) != expected_actor
     ):
         issues.append("phase request actor differs from the planned actor")
         valid = False
@@ -106,7 +106,7 @@ def _request_matches(
     if not write:
         issues.append("phase request evidence contains a read request")
         return session_id
-    request_id = _uuid(evidence.get("request_id"))
+    request_id = _parsed_uuid(evidence.get("request_id"))
     if request_id is None:
         issues.append("phase mutation request has no valid request ID")
         return session_id
@@ -133,7 +133,7 @@ def _request_matches(
             if evidence.get("primary_entity_id") is not None:
                 issues.append("phase no-audit descriptor claims an unexpected entity ID")
                 valid = False
-        elif _uuid(evidence.get("primary_entity_id")) != rule.entity_id:
+        elif _parsed_uuid(evidence.get("primary_entity_id")) != rule.entity_id:
             issues.append("phase request audit descriptor points to another no-audit target")
             valid = False
         related = evidence.get("related_entity_types")
@@ -164,12 +164,12 @@ def _request_matches(
     elif rule.entity is not None and expected_id is None:
         issues.append("planned phase primary entity mapping is missing")
         valid = False
-    elif expected_id is not None and _uuid(descriptor_id) != expected_id:
+    elif expected_id is not None and _parsed_uuid(descriptor_id) != expected_id:
         issues.append("phase mutation primary ID differs from its planned target")
         valid = False
 
     if any(
-        _uuid(row.get("request_id")) != request_id
+        _parsed_uuid(row.get("request_id")) != request_id
         or row.get("performed_by") != expected_actor
         or row.get("request_method") != rule.method
         or row.get("request_path") != expected_path
@@ -187,7 +187,7 @@ def _request_matches(
         valid = False
     else:
         entity_id = primary[0].get("entity_id")
-        if expected_id is not None and _uuid(entity_id) != expected_id:
+        if expected_id is not None and _parsed_uuid(entity_id) != expected_id:
             issues.append("phase primary audit points to another entity")
             valid = False
         if rule.entity == "memberships":
@@ -202,7 +202,7 @@ def _request_matches(
                 issues.append("phase membership audit is not the planned role change")
                 valid = False
         if rule.entity == "sandbox_documents":
-            canonical = _uuid(entity_id)
+            canonical = _parsed_uuid(entity_id)
             if canonical is None:
                 issues.append("phase document primary audit ID is invalid")
                 valid = False
@@ -212,7 +212,7 @@ def _request_matches(
                     issues.append("phase document audits refer to different draft documents")
                     valid = False
     for row in rows:
-        if _uuid(row.get("entity_id")) is None:
+        if _parsed_uuid(row.get("entity_id")) is None:
             issues.append("phase audit row has an invalid entity ID")
             valid = False
     if valid:
@@ -415,7 +415,7 @@ def verify_phases(
             or result.get("actor_key") != action.actor_key
             or result.get("target_key") != action.target_key
             or expected_actor is None
-            or _uuid(result.get("actor_id")) != expected_actor
+            or _parsed_uuid(result.get("actor_id")) != expected_actor
         ):
             issues.append("phase result identity differs from its planned action")
         rules = {

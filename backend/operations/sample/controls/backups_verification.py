@@ -5,7 +5,7 @@ from typing import Any
 
 from operations.sample.blueprint import SampleDataset
 from operations.sample.client import SampleClient, SampleClientError
-from operations.sample.controls.request_verification import _canonical_uuid
+from operations.sample.phases.actions import _canonical_uuid
 from operations.sample.verification.core import SampleVerificationError
 
 

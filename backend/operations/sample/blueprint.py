@@ -7,6 +7,7 @@ from datetime import date, datetime, time, timedelta
 from typing import cast
 from zoneinfo import ZoneInfo
 
+from app.systems.sandbox.designs.field_schemas import FIELD_KINDS
 from app.systems.sandbox.designs.schemas import SandboxDocument
 from app.systems.sandbox.designs.validation import validate_document
 from operations.sample.catalog import _anchor, _doc_id
@@ -110,20 +111,7 @@ def _field_config(
     module_key: str,
     organization: OrganizationPack,
 ) -> dict[str, object]:
-    kind = {
-        "Text": "text",
-        "Long text": "long-text",
-        "Number": "number",
-        "Integer": "integer",
-        "Date": "date",
-        "Date/Time": "datetime",
-        "Checkbox": "checkbox",
-        "Select": "select",
-        "Email": "email",
-        "URL": "url",
-        "User": "user",
-    }[field.type]
-    config: dict[str, object] = {"kind": kind}
+    config: dict[str, object] = {"kind": FIELD_KINDS[field.type]}
     if field.has_default:
         config["defaultValue"] = (
             _option_id(seed, module_key, field.key, cast(str, field.default_value), organization)

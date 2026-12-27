@@ -28,9 +28,9 @@ from operations.sample.phases.actions import (
     _id,
     _mapped_id,
     _read_json,
-    _request,
     _request_id,
     _result,
+    _route_caller,
 )
 from operations.sample.phases.planning import _manager_key
 from operations.sample.verification.guard_routes import GUARD_ROUTES as GUARD_ROUTES
@@ -135,22 +135,7 @@ def execute_guard_control(
     mappings: list[dict[str, str]] = []
     routes: set[tuple[str, str]] = set()
 
-    def call(
-        step: str, method: str, path: str, template: str, expected: int, **options: Any
-    ) -> Any:
-        routes.add((method, template))
-        return _request(
-            action,
-            context,
-            evidence,
-            actor_key=action.actor_key,
-            method=method,
-            path=path,
-            step=step,
-            expected=expected,
-            on_substep=on_substep,
-            **options,
-        )
+    call = _route_caller(action, context, evidence, on_substep, routes, action.actor_key)
 
     create_step = "create_guard"
     created_response = call(

@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
-from uuid import UUID
 
 from operations.sample.packs.phase_types import PhaseAction
+from operations.sample.phases.actions import _parsed_uuid
 
 _OPENVIEW = {
     "view": ("views", "saved_views"),
@@ -32,11 +32,6 @@ class _Step:
     security_subject_id: str | None = None
 
 
-def _uuid(value: object) -> str | None:
-    try:
-        return str(UUID(str(value)))
-    except (TypeError, ValueError):
-        return None
 
 
 def _mappings(
@@ -53,7 +48,7 @@ def _mappings(
                 continue
             output[kind] = {}
             for key, value in rows.items():
-                normalized = _uuid(value)
+                normalized = _parsed_uuid(value)
                 if not isinstance(key, str) or normalized is None:
                     issues.append("manifest mapping contains an invalid server ID")
                     continue
@@ -71,7 +66,7 @@ def _mappings(
                 issues.append("phase result mapping row is invalid")
                 continue
             kind, key, value = item.get("kind"), item.get("logical_id"), item.get("server_id")
-            normalized = _uuid(value)
+            normalized = _parsed_uuid(value)
             if not isinstance(kind, str) or not isinstance(key, str) or normalized is None:
                 issues.append("phase result mapping row is invalid")
                 continue
@@ -82,7 +77,7 @@ def _mappings(
 
 def _mapping(mappings: Mapping[str, Mapping[str, str]], kind: str, key: str) -> str | None:
     value = mappings.get(kind, {}).get(key)
-    return _uuid(value)
+    return _parsed_uuid(value)
 
 
 def _person_id(
@@ -93,16 +88,16 @@ def _person_id(
         return user_id
     people = manifest.get("people")
     person = people.get(key) if isinstance(people, Mapping) else None
-    return _uuid(person.get("user_id")) if isinstance(person, Mapping) else None
+    return _parsed_uuid(person.get("user_id")) if isinstance(person, Mapping) else None
 
 
 def _actor_id(manifest: Mapping[str, Any], admin_id: str, key: str) -> str | None:
     if key == "admin":
-        return _uuid(admin_id)
+        return _parsed_uuid(admin_id)
     actor_ids = manifest.get("actor_ids")
     if not isinstance(actor_ids, Mapping):
         return None
-    return _uuid(actor_ids.get(key))
+    return _parsed_uuid(actor_ids.get(key))
 
 
 def _step(

@@ -22,11 +22,11 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _caller,
     _client,
     _id,
     _mapped_id,
     _record_mapping,
-    _request,
     _result,
 )
 
@@ -182,19 +182,7 @@ def execute_comms_control(
     evidence: list[dict[str, object]] = []
     mappings: list[dict[str, str]] = []
 
-    def call(method: str, path: str, step: str, status: int = 200, **kwargs: Any) -> httpx.Response:
-        return _request(
-            action,
-            context,
-            evidence,
-            actor_key=action.actor_key,
-            method=method,
-            path=path,
-            step=step,
-            expected=status,
-            on_substep=on_substep,
-            **kwargs,
-        )
+    call = _caller(action, context, evidence, on_substep, action.actor_key)
 
     try:
         snapshot = BootstrapResponse.model_validate_json(

@@ -19,7 +19,7 @@ from operations.sample.client import SampleClient, SampleClientError
 from operations.sample.controls.platform_verification import validate_platform_page
 from operations.sample.dummy_files import MEDIA_TYPES, dummy_file, extension_of
 from operations.sample.packs.phase_types import PhaseAction
-from operations.sample.phases.actions import SamplePhaseActionError
+from operations.sample.phases.actions import SamplePhaseActionError, _canonical_uuid
 from operations.sample.verification.core import SampleVerificationError, list_all_rows
 
 
@@ -159,7 +159,6 @@ def _request_contract(
     action: PhaseAction, mappings: Mapping[str, Any], pages: Mapping[str, Any]
 ) -> list[tuple[str, str, str, int]]:
     from operations.sample.controls.files import FILE_KEYS
-    from operations.sample.controls.request_verification import _canonical_uuid
 
     files = mappings.get("generic_files", {})
     expected: list[tuple[str, str, str, int]] = []
@@ -250,7 +249,6 @@ def verify_file_evidence(
     issues: list[str],
 ) -> None:
     from operations.sample.controls.files import EVIDENCE_KEYS, plan_file_controls
-    from operations.sample.controls.request_verification import _canonical_uuid
 
     rows, pages, mappings = (
         result.get("request_evidence"),

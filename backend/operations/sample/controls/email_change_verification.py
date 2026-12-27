@@ -10,9 +10,8 @@ from operations.sample.controls.email_change import (
     EMAIL_WRITES,
     plan_email_change_controls,
 )
-from operations.sample.controls.request_verification import _canonical_uuid
 from operations.sample.packs.phase_types import PhaseAction
-from operations.sample.phases.actions import SamplePhaseActionError, _read_json
+from operations.sample.phases.actions import SamplePhaseActionError, _canonical_uuid, _read_json
 
 _RECEIPT_KEYS = {
     "step", "actor_key", "actor_id", "method", "path",

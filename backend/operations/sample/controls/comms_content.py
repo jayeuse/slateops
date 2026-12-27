@@ -1,9 +1,6 @@
 """S18 API-only thread/file journeys over mapped owned conversations, with current readback."""
 
-from typing import Any
 from uuid import UUID, uuid4
-
-import httpx
 
 from app.common.listing import StandardListResponse
 from app.systems.comms.files.router import CommsFile
@@ -28,10 +25,10 @@ from operations.sample.phases.actions import (
     PhaseExecutionContext,
     PhaseSubstep,
     SamplePhaseActionError,
+    _caller,
     _id,
     _mapped_id,
     _record_mapping,
-    _request,
     _result,
 )
 
@@ -90,21 +87,7 @@ def execute_content_control(
     evidence: list[dict[str, object]] = []
     mappings: list[dict[str, str]] = []
 
-    def call(
-        method: str, url: str, step: str, expected: int = 200, **kwargs: Any
-    ) -> httpx.Response:
-        return _request(
-            action,
-            context,
-            evidence,
-            actor_key="admin",
-            method=method,
-            path=url,
-            step=step,
-            expected=expected,
-            on_substep=on_substep,
-            **kwargs,
-        )
+    call = _caller(action, context, evidence, on_substep)
 
     filename = str(action.values["filename"])
     content = dummy_file(filename)

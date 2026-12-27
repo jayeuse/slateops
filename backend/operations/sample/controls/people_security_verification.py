@@ -2,8 +2,8 @@
 
 import json
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any, cast
-from uuid import UUID
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -22,7 +22,7 @@ from app.systems.manage.audit.schemas import SecurityEventListResponse, Security
 from operations.sample.blueprint import SampleDataset
 from operations.sample.client import SampleClient, SampleClientError
 from operations.sample.packs.phase_types import PhaseAction
-from operations.sample.phases.actions import SamplePhaseActionError
+from operations.sample.phases.actions import SamplePhaseActionError, _canonical_uuid, _step_uuid
 
 Read = Callable[[str, Mapping[str, Any] | None, str], httpx.Response]
 
@@ -32,14 +32,7 @@ def _require(condition: bool, step: str) -> None:
         raise SamplePhaseActionError("People control state differs from its contract", step=step)
 
 
-def _uuid(value: object, step: str) -> str:
-    _require(isinstance(value, str), step)
-    try:
-        parsed = str(UUID(str(value)))
-    except ValueError:
-        raise SamplePhaseActionError("People control identity is invalid", step=step) from None
-    _require(parsed == value, step)
-    return parsed
+_uuid = partial(_step_uuid, _canonical_uuid, "People control identity is invalid")
 
 
 def _dto[T: BaseModel](response: httpx.Response, model: type[T], step: str) -> T:
