@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.base_model import utc_now
 from app.core.database.session import AuditSession, worker_audit_session
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.models import User
 from app.systems.comms.conversations.models import CommsConversation
 from app.systems.comms.messages.admission import authorize_send
@@ -116,7 +117,11 @@ def _mark_refusal_failure(engine: Engine, org: UUID, post_id: UUID) -> None:
             return
         author = db.get(User, post.author_id)
         conv = db.get(CommsConversation, post.conversation_id)
-        person = (author.display_name or author.username) if author is not None else "Poster"
+        person = (
+            user_display_name(author.display_name, author.username)
+            if author is not None
+            else "Poster"
+        )
         channel = conv.name if conv is not None and conv.name else "channel"
         post.state = "failed"
         post.failure = f"Post failed: {person} cannot post in #{channel}"[:500]

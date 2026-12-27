@@ -45,6 +45,7 @@ from app.systems.access.users.directory import (
     membership_view,
 )
 from app.systems.access.users.directory import UserSortField as UserSortField
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.invitation_links import (
     created_invitation_response,
     invitation_refusals,
@@ -164,7 +165,7 @@ def get_person_card(
     target = visible_person(db, actor, user_id)
     response.headers["Cache-Control"] = "private, no-store"
     public = {
-        "display_name": target.display_name or target.username,
+        "display_name": user_display_name(target.display_name, target.username),
         "job_title": target.job_title,
         "avatar_url": f"/api/users/{user_id}/avatar" if target.avatar_file_id else None,
     }
@@ -188,7 +189,7 @@ def get_person_profile(
     target, membership, viewer_role = profile_person(db, actor, user_id)
     response.headers["Cache-Control"] = "private, no-store"
     public = {
-        "display_name": target.display_name or target.username,
+        "display_name": user_display_name(target.display_name, target.username),
         "job_title": target.job_title,
         "avatar_url": f"/api/users/{user_id}/avatar" if target.avatar_file_id else None,
     }

@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.models import User
 from app.systems.manage.audit.context import get_audit_context
 from app.systems.sandbox.automations.conditions import WhoFacts, evaluate_conditions_with_details
@@ -188,7 +189,7 @@ def _who_trial_context(
 ) -> tuple[UUID | None, str | None]:
     has_who = any(isinstance(cond, Mapping) and "who" in cond for cond in conditions)
     if actor is not None:
-        return actor.id, (actor.display_name or actor.username) if has_who else None
+        return actor.id, user_display_name(actor.display_name, actor.username) if has_who else None
     person = (
         get_audit_context(db).performed_by
         if isinstance(getattr(db, "info", None), dict)
@@ -197,7 +198,7 @@ def _who_trial_context(
     if not has_who or person is None:
         return person, None
     user = db.get(User, person)
-    return person, (user.display_name or user.username) if user is not None else None
+    return person, user_display_name(user.display_name, user.username) if user is not None else None
 
 
 def _date_trial_info(

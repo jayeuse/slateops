@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.models import User
 from app.systems.sandbox.automations.models import Automation, AutomationApproval
 from app.systems.sandbox.automations.schemas import (
@@ -358,7 +359,7 @@ def _approver_names(db: Session, user_ids: Sequence[UUID]) -> dict[UUID, str]:
     if not ids:
         return {}
     return {
-        user.id: user.display_name or user.username
+        user.id: user_display_name(user.display_name, user.username)
         for user in db.scalars(select(User).where(User.id.in_(ids))).all()
     }
 

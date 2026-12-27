@@ -2,13 +2,14 @@
 
 from typing import Any, cast
 
-from sqlalchemy import and_, func, literal, or_, select, tuple_
+from sqlalchemy import and_, literal, or_, select, tuple_
 from sqlalchemy.sql import Select
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import ScalarSelect
 
 from app.common.listing import ListQuerySpec
 from app.systems.access.policy.readers import active_account_clause
+from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_membership_join
 from app.systems.access.users.models import Membership, User
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
@@ -21,7 +22,7 @@ def author_name(
     """The name that readers see on the shown version, so a search finds it."""
 
     return (
-        select(func.coalesce(func.nullif(User.display_name, ""), User.username))
+        select(user_display_name_sql())
         .join(Membership, bound_membership_join())
         .where(User.id == source.author_id, active_account_clause())
         .correlate(source)

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -21,6 +21,7 @@ from app.common.listing import (
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.readers import active_account_clause
+from app.systems.access.users.display_names import user_display_name, user_display_name_sql
 from app.systems.access.users.membership import bound_membership_join
 from app.systems.access.users.models import Membership, User
 from app.systems.boards.post_listing import display_join
@@ -56,7 +57,7 @@ class PostAuthorListResponse(StandardListResponse[PostAuthorChoice]):
     pass
 
 
-_AUTHOR_LABEL = func.coalesce(func.nullif(User.display_name, ""), User.username)
+_AUTHOR_LABEL = user_display_name_sql()
 POST_AUTHOR_LIST_SPEC = ListQuerySpec(
     sort_fields={
         PostAuthorSortField.LABEL: cast(ColumnElement[Any], _AUTHOR_LABEL),
@@ -65,7 +66,7 @@ POST_AUTHOR_LIST_SPEC = ListQuerySpec(
     default_sort=PostAuthorSortField.LABEL,
     tie_breaker=cast(ColumnElement[Any], User.id),
     search_fields=(
-        cast(ColumnElement[str], _AUTHOR_LABEL),
+        _AUTHOR_LABEL,
         cast(ColumnElement[str], User.username),
     ),
 )
@@ -110,7 +111,9 @@ def list_post_authors(
     )
     return PostAuthorListResponse(
         items=[
-            PostAuthorChoice(id=author.id, label=author.display_name or author.username)
+            PostAuthorChoice(
+                id=author.id, label=user_display_name(author.display_name, author.username)
+            )
             for author in result.items
         ],
         pagination=result.pagination,

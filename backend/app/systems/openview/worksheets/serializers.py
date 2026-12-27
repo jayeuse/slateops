@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.models import User
 from app.systems.openview.worksheets.access import (
     WorksheetLevel,
@@ -44,7 +45,7 @@ def person_refs(db: Session, user_ids: Iterable[UUID]) -> dict[UUID, SheetPerson
         select(User.id, User.display_name, User.username).where(User.id.in_(ids))
     ).tuples()
     return {
-        user_id: SheetPersonRef(id=user_id, display_name=display_name or username)
+        user_id: SheetPersonRef(id=user_id, display_name=user_display_name(display_name, username))
         for user_id, display_name, username in rows
     }
 

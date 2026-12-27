@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.systems.access.policy.scope import module_reader_ids
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.models import User
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
@@ -114,7 +115,7 @@ class FieldDisplayResolver:
                     all_readers |= module_reader_ids(db, src.module_id)
             if all_readers:
                 self.users = {
-                    str(user_id): display_name or username
+                    str(user_id): user_display_name(display_name, username)
                     for user_id, display_name, username in db.execute(
                         select(User.id, User.display_name, User.username).where(
                             User.id.in_(sorted(all_readers))

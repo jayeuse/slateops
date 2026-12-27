@@ -26,6 +26,7 @@ from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.policy.scope import includes
+from app.systems.access.users.display_names import user_display_name, user_display_name_sql
 from app.systems.access.users.membership import bound_membership_join
 from app.systems.access.users.models import Membership, User
 from app.systems.boards.access import board_level, board_reader_statement
@@ -77,7 +78,7 @@ class PreviewUserListRequest(StandardListRequest[PreviewUserSort]):
 
 
 # The name a person shows: the display name, else the username.
-_DISPLAY_NAME = func.coalesce(func.nullif(User.display_name, ""), User.username)
+_DISPLAY_NAME = user_display_name_sql()
 # A Board manager picks people by the name the chooser shows, or by the username.
 PREVIEW_USER_LIST_SPEC = ListQuerySpec(
     sort_fields={
@@ -87,7 +88,7 @@ PREVIEW_USER_LIST_SPEC = ListQuerySpec(
     default_sort=PreviewUserSort.DISPLAY_NAME,
     tie_breaker=cast(ColumnElement[Any], User.id),
     search_fields=(
-        cast(ColumnElement[str], _DISPLAY_NAME),
+        _DISPLAY_NAME,
         cast(ColumnElement[str], User.username),
     ),
     deleted_field=None,
@@ -120,7 +121,7 @@ BOARD_PERSON_LIST_SPEC = ListQuerySpec(
     sort_fields={BoardPersonSort.DISPLAY_NAME: cast(ColumnElement[Any], func.lower(_DISPLAY_NAME))},
     default_sort=BoardPersonSort.DISPLAY_NAME,
     tie_breaker=cast(ColumnElement[Any], User.id),
-    search_fields=(cast(ColumnElement[str], _DISPLAY_NAME), cast(ColumnElement[str], User.email)),
+    search_fields=(_DISPLAY_NAME, cast(ColumnElement[str], User.email)),
     deleted_field=None,
 )
 
@@ -196,7 +197,7 @@ def list_preview_users(
             PreviewUser(
                 id=user.id,
                 username=user.username,
-                display_name=user.display_name or user.username,
+                display_name=user_display_name(user.display_name, user.username),
             )
             for user in result.items
         ],
@@ -223,7 +224,7 @@ def list_board_people(
         items=[
             BoardPerson(
                 id=person.id,
-                display_name=person.display_name or person.username,
+                display_name=user_display_name(person.display_name, person.username),
                 avatar_url=f"/api/users/{person.id}/avatar" if person.avatar_file_id else None,
             )
             for person in result.items

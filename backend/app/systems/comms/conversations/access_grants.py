@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Response
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
@@ -19,6 +19,7 @@ from app.core.database.session import AuditSession, get_db
 from app.systems.access.policy.models import Group
 from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.policy.scope import effective_levels
+from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_membership_join, bound_organization
 from app.systems.access.users.models import Membership, User
 from app.systems.comms.access import error, fresh_membership, require_conversation_access
@@ -69,7 +70,7 @@ router = APIRouter(
     },
 )
 Target = CommsConversation | CommsCategory
-NAME = func.coalesce(func.nullif(User.display_name, ""), User.username)
+NAME = user_display_name_sql()
 
 
 def _require_manage_channel(db: Session, actor: User, identity: UUID) -> None:

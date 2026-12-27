@@ -291,7 +291,7 @@ def member_page(
     if conversation.kind == "channel":
         return _reader_page(db, viewer, conversation, query)
     m = CommsMember
-    name = func.coalesce(func.nullif(User.display_name, ""), User.username)
+    name = user_display_name_sql()
     result = execute_standard_list(
         db,
         select(m)
@@ -323,7 +323,7 @@ def _reader_page(
     db: Session, viewer: User, conversation: CommsConversation, query: MemberQuery
 ) -> StandardListResponse[MemberResponse]:
     """D44: a channel lists its readers; a member row only adds a role and its join time."""
-    name = func.coalesce(func.nullif(User.display_name, ""), User.username)
+    name = user_display_name_sql()
     readers = conversation_reader_statement(
         select(CommsConversation.id).where(CommsConversation.id == conversation.id),
         organization_member_ids(db),
@@ -365,7 +365,7 @@ def _entries(
         for person, name, created, role, joined_at in db.execute(
             select(
                 Membership.user_id,
-                func.coalesce(func.nullif(User.display_name, ""), User.username),
+                user_display_name_sql(),
                 Membership.created_at,
                 CommsMember.role,
                 CommsMember.joined_at,

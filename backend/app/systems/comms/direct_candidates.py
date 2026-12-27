@@ -5,13 +5,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import Field, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
 from app.core.database.session import get_db
 from app.systems.access.policy.readers import active_account_clause
+from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_membership_join
 from app.systems.access.users.models import Membership, User
 from app.systems.comms.access import error, fresh_membership
@@ -65,7 +66,7 @@ def list_candidates(
         membership = fresh_membership(db, actor)
         if membership is None or membership.role == "guest":
             raise error("comms_post_denied", "Conversation access denied", 403)
-        name = func.coalesce(func.nullif(User.display_name, ""), User.username)
+        name = user_display_name_sql()
         pattern = "%" + query.q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         candidates = db.execute(
             select(

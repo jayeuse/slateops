@@ -14,6 +14,7 @@ from app.systems.access.policy.scope import (
     manageable_group_clause,
     module_reader_ids,
 )
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.models import User
 from app.systems.boards.kanban_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
@@ -149,7 +150,9 @@ def build_targets_response(db: Session, module: Module, actor: User) -> Automati
     people: list[AutomationTargetNamed] = []
     if reader_ids:
         people = [
-            AutomationTargetNamed(id=user.id, name=user.display_name or user.username)
+            AutomationTargetNamed(
+                id=user.id, name=user_display_name(user.display_name, user.username)
+            )
             for user in db.scalars(
                 select(User)
                 .where(User.id.in_(sorted(reader_ids)))

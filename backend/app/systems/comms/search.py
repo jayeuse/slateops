@@ -26,6 +26,7 @@ from app.core.database.organization_scope import bound_organization_column
 from app.core.database.session import get_db
 from app.systems.access.policy.checks import module_filter
 from app.systems.access.policy.models import AccessLevel
+from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.models import User
 from app.systems.comms.access import error, readable_conversation_ids
 from app.systems.comms.avatars import avatar_urls
@@ -256,9 +257,7 @@ def query_messages(
                 ),
                 m.seq,
                 m.author_id,
-                func.coalesce(func.nullif(User.display_name, ""), User.username).label(
-                    "author_name"
-                ),
+                user_display_name_sql().label("author_name"),
                 m.created_at,
                 m.body.label("excerpt"),
                 m.parent_id,

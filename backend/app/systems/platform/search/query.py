@@ -15,6 +15,7 @@ from app.systems.access.policy.checks import module_filter
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.policy.scope import module_reader_statement
+from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_membership_join, require_current_membership
 from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.boards.access import managed_board_clause, visible_board_clause
@@ -246,7 +247,7 @@ def _records(db: Session, actor: User) -> Subquery:
 
 def _people(db: Session, actor: User) -> Subquery:
     administrator = require_current_membership(db, actor).role == UserRole.ADMIN.value
-    title = func.coalesce(func.nullif(User.display_name, ""), User.username)
+    title = user_display_name_sql()
     statement = select(
         User.id.label("id"),
         title.label("title"),

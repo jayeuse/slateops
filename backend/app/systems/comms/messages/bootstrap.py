@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.policy.readers import active_account_clause
+from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_membership_join, bound_organization
 from app.systems.access.users.models import Membership, User
 from app.systems.comms.access import (
@@ -45,7 +46,7 @@ def conversation_people(db: Session, ids: Collection[UUID]) -> defaultdict[UUID,
     name = case(
         (
             active_account_clause(),
-            func.coalesce(func.nullif(User.display_name, ""), User.username),
+            user_display_name_sql(),
         ),
         else_=None,
     )
