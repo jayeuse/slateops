@@ -34,7 +34,7 @@ One row is one PR, except where the table says two commits. The Windows card is 
 | 4 | R20 One reader for sign-in accounts | S | | done, #336 |
 | 5 | R23 Storage names, limits and listing | M | R20 | done, #337 |
 | 6 | R32a Sample packs share their builders | M | D14 | done, #338 |
-| 7 | R32b Sample controls share their helpers | S-M | R32a | not started |
+| 7 | R32b Sample controls share their helpers | S-M | R32a | done, #339 |
 | 8 | O1 Windows data-folder rules | S | | not started |
 | | O4 CI steps as composite actions | | D7 | dropped if D7 is "No" |
 
@@ -65,7 +65,7 @@ The old card texts name more items than the search for equal code found. This ta
 | O1 | Move the patterns to `Common.ps1` | Stays. Each pattern is written once in PowerShell. R19a compares it with Python |
 | O3 | Tests for constants that must stay copied | R19a and R19b do this for the patterns, the job lists and the container flags. No other test was added |
 | R32a | `_peso`, `_guest` | Stay, or join only the packs with an equal body |
-| R32b | `SIMPLE_FIELD_KINDS` | Not checked |
+| R32b | `SIMPLE_FIELD_KINDS` | Three equal copies of the table from field type to config kind. The design schema owns it now as `FIELD_KINDS`, and the sample data reads it there |
 
 ## Cards
 
