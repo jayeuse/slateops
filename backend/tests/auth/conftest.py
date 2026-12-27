@@ -88,6 +88,7 @@ def mfa_context(monkeypatch):
         ProviderTokens,
     )
     from app.systems.access.identity import mfa as service
+    from app.systems.access.identity import session_credentials
 
     key = Fernet.generate_key()
     cipher = Fernet(key)
@@ -155,10 +156,9 @@ def mfa_context(monkeypatch):
         "aal2" if token == "new-access" else context.assurance,
     )
     monkeypatch.setattr(
-        service,
+        session_credentials,
         "get_settings",
         lambda: SimpleNamespace(supabase_session_encryption_key=SecretStr(key.decode())),
-        raising=False,
     )
     monkeypatch.setattr(service, "SupabaseMfaClient", lambda _auth: mfa_client, raising=False)
     # Durable admission is exercised with real PostgreSQL in test_mfa_budget_integration.

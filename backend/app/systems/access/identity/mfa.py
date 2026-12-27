@@ -2,14 +2,13 @@
 
 from uuid import UUID
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import InvalidToken
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.core.config import get_settings
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
     InvalidProviderToken,
@@ -32,6 +31,7 @@ from app.systems.access.identity.mfa_observations import (
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.identity.provider_signout import best_effort_sign_out
 from app.systems.access.identity.provider_user_cache import forget_provider_user
+from app.systems.access.identity.session_credentials import session_cipher
 from app.systems.access.identity.session_revocation import (
     reconcile_session_cap,
     revoke_session,
@@ -226,7 +226,7 @@ def verify_factor(
         _invalidate_after_rotation(db, user_id, session_id, client, tokens.access_token)
         raise InvalidCredentials("Invalid credentials")
     try:
-        cipher = _cipher()
+        cipher = session_cipher()
         session.provider_access_token_encrypted = cipher.encrypt(
             tokens.access_token.encode()
         ).decode()
@@ -341,7 +341,7 @@ def _locked_context(
     if cutoff is not None and presented.issued_at < cutoff:
         raise InvalidCredentials("Invalid credentials")
     try:
-        access = _cipher().decrypt(session.provider_access_token_encrypted.encode()).decode()
+        access = session_cipher().decrypt(session.provider_access_token_encrypted.encode()).decode()
     except (InvalidToken, UnicodeDecodeError) as error:
         raise InvalidCredentials("Invalid credentials") from error
     current = client.verify_access_token(access)
@@ -372,10 +372,6 @@ def _factor(provider_user: ProviderUser, factor_id: UUID) -> ProviderFactor:
         if factor.id == factor_id and factor.factor_type == "totp":
             return factor
     raise MFAFactorUnavailable("MFA factor is unavailable")
-
-
-def _cipher() -> Fernet:
-    return Fernet(get_settings().supabase_session_encryption_key.get_secret_value().encode("ascii"))
 
 
 def _record(

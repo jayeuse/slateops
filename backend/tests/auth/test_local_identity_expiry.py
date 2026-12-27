@@ -67,7 +67,7 @@ def _subject(monkeypatch, *, expired: bool, status=UserStatus.ACTIVE.value):
     client.verify_email_action.return_value = tokens
     client.get_user.return_value = provider_user
     cipher = Fernet(Fernet.generate_key())
-    monkeypatch.setattr(provider_sessions, "_fernet", lambda: cipher)
+    monkeypatch.setattr(provider_sessions, "session_cipher", lambda: cipher)
     monkeypatch.setattr(
         session_credentials, "get_settings", lambda: SimpleNamespace(auth_refresh_token_days=7)
     )

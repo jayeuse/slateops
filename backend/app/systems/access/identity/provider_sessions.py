@@ -43,8 +43,8 @@ from app.systems.access.identity.provider_user_cache import (
 )
 from app.systems.access.identity.session_credentials import (
     _digest,
-    _fernet,
     _provider_session_exists,
+    session_cipher,
 )
 from app.systems.access.identity.session_revocation import (
     _schedule_provider_signout,
@@ -136,7 +136,7 @@ def admit_provider_session(
     selected = memberships[0] if len(memberships) == 1 else None
     csrf = token_urlsafe(32)
     handle = token_urlsafe(48)
-    cipher = _fernet()
+    cipher = session_cipher()
     session = IdentitySession(
         id=uuid7(),
         user_id=user.id,
@@ -343,7 +343,7 @@ def refresh_provider_session(
     if not session.provider_access_token_encrypted or not session.provider_refresh_token_encrypted:
         _revoke_locked_session(db, session, timestamp, provider_signout=False)
         raise InvalidCredentials(reason="provider_tokens_missing")
-    cipher = _fernet()
+    cipher = session_cipher()
     try:
         current_access = cipher.decrypt(session.provider_access_token_encrypted.encode()).decode()
         current_refresh = cipher.decrypt(session.provider_refresh_token_encrypted.encode()).decode()

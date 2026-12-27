@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.systems.access.users.display_names import avatar_url
 from app.systems.access.users.models import User
 from app.systems.access.users.person_visibility import visible_person_ids
 from app.systems.comms.access import fresh_membership
@@ -31,8 +32,6 @@ def avatar_urls(db: Session, viewer: User, person_ids: Collection[UUID]) -> dict
         ).all()
     )
     return {
-        person_id: f"/api/users/{person_id}/avatar"
-        if person_id in visible and photos.get(person_id)
-        else None
+        person_id: avatar_url(person_id, photos.get(person_id)) if person_id in visible else None
         for person_id in ids
     }

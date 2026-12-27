@@ -26,7 +26,11 @@ from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.policy.scope import includes
-from app.systems.access.users.display_names import user_display_name, user_display_name_sql
+from app.systems.access.users.display_names import (
+    avatar_url,
+    user_display_name,
+    user_display_name_sql,
+)
 from app.systems.access.users.membership import bound_membership_join
 from app.systems.access.users.models import Membership, User
 from app.systems.boards.access import board_level, board_reader_statement
@@ -225,7 +229,7 @@ def list_board_people(
             BoardPerson(
                 id=person.id,
                 display_name=user_display_name(person.display_name, person.username),
-                avatar_url=f"/api/users/{person.id}/avatar" if person.avatar_file_id else None,
+                avatar_url=avatar_url(person.id, person.avatar_file_id),
             )
             for person in result.items
         ],

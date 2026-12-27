@@ -29,7 +29,9 @@ def validate_csrf(session: IdentitySession, csrf_token: str) -> bool:
     return bool(csrf_token) and compare_digest(session.csrf_token_digest, _digest(csrf_token))
 
 
-def _fernet() -> Fernet:
+def session_cipher() -> Fernet:
+    """The cipher of the provider tokens that a session row keeps."""
+
     secret = get_settings().supabase_session_encryption_key.get_secret_value()
     return Fernet(secret.encode("ascii"))
 

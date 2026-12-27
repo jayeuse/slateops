@@ -13,7 +13,7 @@ from app.common.dependencies.auth import get_account_user, get_current_membershi
 from app.common.listing.query import escape_like
 from app.core.database.session import get_db
 from app.systems.access.policy.readers import active_account_clause
-from app.systems.access.users.display_names import user_display_name_sql
+from app.systems.access.users.display_names import avatar_url, user_display_name_sql
 from app.systems.access.users.membership import bound_membership_join
 from app.systems.access.users.models import Membership, User
 from app.systems.comms.access import error, fresh_membership
@@ -88,7 +88,7 @@ def list_candidates(
             DirectCandidate(
                 user_id=row.id,
                 display_name=row.display_name,
-                avatar_url=f"/api/users/{row.id}/avatar" if row.avatar_file_id else None,
+                avatar_url=avatar_url(row.id, row.avatar_file_id),
             )
             for row in candidates
             if row.id in admitted
