@@ -36,7 +36,11 @@ import { ManagementTools } from "./tools-management";
 import { ExportTools } from "./tools-export";
 import { ToolAdvanced } from "./tool-advanced";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
-import { datetimeInputToUtc, formatDateTimeLocal } from "@/lib/date-time";
+import {
+  datetimeInputToUtc,
+  formatDateTimeLocal,
+  formatWorkspaceDateTime,
+} from "@/lib/date-time";
 import { useErrorText } from "@/lib/use-error-text";
 import { TextField } from "./message-shared";
 import { useCommsWorkspaceView } from "../state/use-comms-workspace";
@@ -690,6 +694,7 @@ function LifecycleTools({
                   history={resource.data.history}
                   names={names}
                   selectedId={historyId}
+                  region={region}
                   disabled={isPending()}
                   onSelect={(entry) => {
                     latestHistoryId.current = entry.id;
@@ -721,7 +726,10 @@ function LifecycleTools({
                         Changed {selectedHistory.scope.kind} settings
                       </h3>
                       <p className="text-muted-foreground text-xs">
-                        {new Date(selectedHistory.created_at).toLocaleString()}{" "}
+                        {formatWorkspaceDateTime(
+                          selectedHistory.created_at,
+                          region,
+                        )}{" "}
                         ·{" "}
                         {names[selectedHistory.actor_id] ??
                           "Unavailable person"}
@@ -1145,6 +1153,7 @@ function LifecycleTools({
           {view === "moderation" && resource.data && (
             <ModerationFields
               key={moderationChannel}
+              region={region}
               channels={channels}
               people={people}
               messages={[
@@ -1296,6 +1305,7 @@ function LifecycleTools({
             <MessageHistoryFields
               history={resource.data.revisions}
               currentMessage={message}
+              region={region}
             />
           )}
         </FieldGroup>

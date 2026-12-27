@@ -724,6 +724,19 @@ test("settings history selects a row in two panes to show changes and preview re
   ).toBeVisible();
 });
 
+// The browser runs in UTC; the organization works in Manila, 8 hours ahead.
+test("settings history and moderation show times in the workspace time zone", async ({
+  page,
+}) => {
+  await seedTools(page);
+  await page.goto("/comms");
+  const history = await openTool(page, "Settings history");
+  // One time in the row and one above its changes.
+  await expect(history.getByText(/Oct 20, 2026, 8:00\sam/i)).toHaveCount(2);
+  const moderation = await openTool(page, "Moderation");
+  await expect(moderation.getByText(/Sep 11, 2026, 9:00\sam/i)).toBeVisible();
+});
+
 test("settings history switches the right pane when another row is selected and cancels restoration preview", async ({
   page,
 }) => {
