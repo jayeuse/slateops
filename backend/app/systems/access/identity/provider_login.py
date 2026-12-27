@@ -25,6 +25,7 @@ from app.systems.access.identity.contracts import (
 )
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.identity.provider_sessions import admit_provider_session
+from app.systems.access.identity.provider_signout import best_effort_sign_out
 from app.systems.access.users.models import User
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import append_security_event
@@ -144,10 +145,7 @@ def login_with_provider(
                 source_budget=True,
                 subject_id=subject_id,
             )
-        try:
-            client.sign_out(tokens.access_token)
-        except (InvalidProviderCredentials, SupabaseAuthUnavailable):
-            pass
+        best_effort_sign_out(client, tokens.access_token, scope="local")
         _append_failure(db, source, timestamp, subject_id, user_agent)
         raise
     except InvalidProviderToken as error:

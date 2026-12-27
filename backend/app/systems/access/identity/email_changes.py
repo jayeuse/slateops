@@ -24,6 +24,7 @@ from app.systems.access.identity.contracts import (
     InvalidCredentials,
     IssuedSession,
 )
+from app.systems.access.identity.provider_signout import best_effort_sign_out
 from app.systems.access.users.models import User
 from app.systems.manage.audit import security_events
 from app.systems.manage.audit.models import SecurityEventOutcome
@@ -195,14 +196,7 @@ def request_email_change(
         raise
     finally:
         if temporary is not None:
-            _close_new_session(client, temporary.access_token)
-
-
-def _close_new_session(client: SupabaseAuthClient, access_token: str) -> None:
-    try:
-        client.sign_out(access_token, scope="local")
-    except (InvalidProviderCredentials, SupabaseAuthUnavailable):
-        pass
+            best_effort_sign_out(client, temporary.access_token, scope="local")
 
 
 def complete_email_change(
@@ -237,7 +231,7 @@ def complete_email_change(
         security_events.SecurityEventPersistenceError,
     ) as error:
         db.rollback()
-        _close_new_session(client, tokens.access_token)
+        best_effort_sign_out(client, tokens.access_token, scope="local")
         unavailable = isinstance(
             error,
             (

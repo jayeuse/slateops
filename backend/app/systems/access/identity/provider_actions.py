@@ -24,6 +24,7 @@ from app.systems.access.identity.contracts import (
     InvalidCredentials,
 )
 from app.systems.access.identity.eligibility import is_identity_eligible
+from app.systems.access.identity.provider_signout import best_effort_sign_out
 from app.systems.access.identity.session_revocation import revoke_user_sessions
 from app.systems.access.users.acceptance import accept_verified_invitation
 from app.systems.access.users.coordination import InvitationError
@@ -64,17 +65,6 @@ def _verified_action(
     if user.id != tokens.user_id or not user.is_eligible():
         raise ActionTokenInvalid("Email action is invalid")
     return tokens, user
-
-
-def _sign_out_verified_action(
-    client: SupabaseAuthClient, access_token: str, *, scope: str = "global"
-) -> None:
-    # No application session is ever admitted for an email action. Failure to
-    # close this provider-only session does not grant application access.
-    try:
-        client.sign_out(access_token, scope=scope)
-    except (InvalidProviderCredentials, SupabaseAuthUnavailable):
-        pass
 
 
 def _action_event(
@@ -249,7 +239,9 @@ def complete_recovery(
             )
         raise
     finally:
-        _sign_out_verified_action(
+        # No application session is ever admitted for an email action. Failure to
+        # close this provider-only session does not grant application access.
+        best_effort_sign_out(
             client, tokens.access_token, scope="global" if password_updated else "local"
         )
 
@@ -298,7 +290,7 @@ def complete_invitation(
             verified_identity=local.id,
         )
     finally:
-        _sign_out_verified_action(client, tokens.access_token)
+        best_effort_sign_out(client, tokens.access_token, scope="global")
 
 
 def change_password(
@@ -467,7 +459,4 @@ def change_password(
             )
         raise
     finally:
-        try:
-            client.sign_out(temporary.access_token, scope="local")
-        except (InvalidProviderCredentials, SupabaseAuthUnavailable):
-            pass
+        best_effort_sign_out(client, temporary.access_token, scope="local")

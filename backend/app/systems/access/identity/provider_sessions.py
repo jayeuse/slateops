@@ -34,6 +34,7 @@ from app.systems.access.identity.mfa_observations import (
     record_provider_observation,
 )
 from app.systems.access.identity.models import IdentitySession
+from app.systems.access.identity.provider_signout import best_effort_sign_out
 from app.systems.access.identity.provider_user_cache import (
     forget_provider_user,
     recent_provider_user,
@@ -436,10 +437,7 @@ def refresh_provider_session(
         except SQLAlchemyError:
             db.rollback()
         # The provider session is invalidated independently of local recovery.
-        try:
-            client.sign_out(tokens.access_token)
-        except (InvalidProviderCredentials, SupabaseAuthUnavailable):
-            pass
+        best_effort_sign_out(client, tokens.access_token, scope="local")
         raise SupabaseAuthUnavailable("Unable to persist provider refresh") from error
     return IssuedSession(tokens.access_token, refresh_handle, csrf_token or "", session_id, False)
 

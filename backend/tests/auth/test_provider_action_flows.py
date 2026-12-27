@@ -413,7 +413,7 @@ def test_mfa_policy_read_failure_after_rotation_revokes_instead_of_losing_pair(
             c.db, c.user.id, c.session.id, c.factor_id, "123456", "old-access", c.auth
         )
     assert c.session.revoked_at is not None
-    c.auth.sign_out.assert_called_once_with("new-access")
+    c.auth.sign_out.assert_called_once_with("new-access", scope="local")
 
 
 def test_verified_mfa_removal_commit_failure_attempts_durable_revocation(mfa_context):

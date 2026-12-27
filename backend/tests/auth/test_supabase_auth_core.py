@@ -422,7 +422,7 @@ def test_ambiguous_refresh_persistence_failure_revokes_the_local_session(
 
     assert session.revoked_at is not None
     assert db.commit.call_count == 2
-    client.sign_out.assert_called_once_with("new-access")
+    client.sign_out.assert_called_once_with("new-access", scope="local")
 
 
 @pytest.mark.parametrize(

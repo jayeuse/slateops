@@ -99,7 +99,7 @@ def test_password_grant_admits_only_the_bound_application_session(
         provider_login.login_with_provider(
             db, "person@example.test", "password", client, enforce_rate_limit=False
         )
-    client.sign_out.assert_called_once_with("provider-access")
+    client.sign_out.assert_called_once_with("provider-access", scope="local")
 
 
 @pytest.mark.parametrize("refused_by", ["provider", "admission"])
