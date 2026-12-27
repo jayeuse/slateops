@@ -27,7 +27,7 @@ from app.systems.sandbox.designs.service import (
     _locked_document,
     _parse_row_document,
 )
-from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.fields.models import TITLE_FIELD_TYPES, Field, FieldType
 from app.systems.sandbox.fields.validation import validate_module_schema
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.binding_keys import normalize_legacy_field_bindings
@@ -380,17 +380,7 @@ def _apply_title_fields(
             selected is None
             or selected.module_id != module.id
             or (selected.is_deleted and not module.is_deleted)
-            or selected.type
-            not in {
-                FieldType.TEXT,
-                FieldType.LONG_TEXT,
-                FieldType.EMAIL,
-                FieldType.URL,
-                FieldType.INTEGER,
-                FieldType.NUMBER,
-                FieldType.DECIMAL,
-                FieldType.SELECT,
-            }
+            or selected.type not in TITLE_FIELD_TYPES
         ):
             raise PublicationError("title_field_invalid", "Choose an active title field")
         module.title_field_id = selected.id if selected is not None else None

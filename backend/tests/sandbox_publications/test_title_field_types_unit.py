@@ -8,7 +8,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy.orm import Session
 
-from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.fields.models import TITLE_FIELD_TYPES, Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.executor import (
     PublicationError,
@@ -59,6 +59,10 @@ def _module(title_field_id: UUID | None) -> Module:
         title_field_id=title_field_id,
         is_deleted=False,
     )
+
+
+def test_the_list_holds_exactly_the_eight_title_types() -> None:
+    assert sorted(TITLE_FIELD_TYPES) == sorted(TITLES)
 
 
 @pytest.mark.parametrize("kind", [kind.value for kind in FieldType])

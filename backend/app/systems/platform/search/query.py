@@ -33,7 +33,7 @@ from app.systems.platform.search.schemas import (
     SearchSort,
 )
 from app.systems.sandbox.departments.models import Department
-from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.fields.models import TITLE_FIELD_TYPES, Field, FieldType
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.display import UNAVAILABLE_OPTION
 from app.systems.sandbox.records.models import Record
@@ -186,16 +186,6 @@ def _record_title(source: Subquery, numeric_title: ColumnElement[str]) -> Column
 
 
 def _records(db: Session, actor: User) -> Subquery:
-    permitted_types = (
-        FieldType.TEXT,
-        FieldType.LONG_TEXT,
-        FieldType.EMAIL,
-        FieldType.URL,
-        FieldType.INTEGER,
-        FieldType.NUMBER,
-        FieldType.DECIMAL,
-        FieldType.SELECT,
-    )
     raw = Record.data[sql_cast(Field.id, String)]
     source = (
         select(
@@ -217,7 +207,7 @@ def _records(db: Session, actor: User) -> Subquery:
                 Field.id == Module.title_field_id,
                 Field.module_id == Module.id,
                 Field.is_deleted.is_(False),
-                Field.type.in_(permitted_types),
+                Field.type.in_(TITLE_FIELD_TYPES),
             ),
         )
         .where(

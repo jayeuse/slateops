@@ -12,7 +12,7 @@ from app.systems.access.users.models import User
 from app.systems.manage.audit.models import AuditLog
 from app.systems.manage.audit.snapshots import REDACTED
 from app.systems.sandbox.departments.models import Department
-from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.fields.models import TITLE_FIELD_TYPES, Field
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.display import UNAVAILABLE_OPTION, FieldDisplayResolver
 from app.systems.sandbox.records.models import Record
@@ -93,18 +93,7 @@ def target_labels(db: Session, user: User, logs: list[AuditLog]) -> dict[UUID, s
                 Field.is_deleted.is_(False),
                 Field.deleted_at.is_(None),
                 Field.audit_redacted.is_(False),
-                Field.type.in_(
-                    (
-                        FieldType.TEXT,
-                        FieldType.LONG_TEXT,
-                        FieldType.EMAIL,
-                        FieldType.URL,
-                        FieldType.INTEGER,
-                        FieldType.NUMBER,
-                        FieldType.DECIMAL,
-                        FieldType.SELECT,
-                    )
-                ),
+                Field.type.in_(TITLE_FIELD_TYPES),
                 module_filter(db, user, AccessLevel.READ, Module.id),
             )
         ).all()
