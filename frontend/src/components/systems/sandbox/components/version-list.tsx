@@ -16,6 +16,11 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
+import {
+  formatWorkspaceDateTime,
+  type WorkspaceRegion,
+} from "@/lib/date-time-display";
 import { cn } from "@/lib/utils";
 import { versionListGroups } from "../domain/version-history";
 import type { SandboxVersion } from "../state/api";
@@ -74,25 +79,6 @@ function KindIcon({
     case "imported":
       return <FileDown {...props} />;
   }
-}
-
-export function formatVersionTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function formatVersionDay(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  }).format(date);
 }
 
 /** Labels that more than one listed version shares. */
@@ -170,10 +156,12 @@ export function VersionList({
   onOpen: (id: string) => void;
 }) {
   const idPrefix = useId();
+  const region = useWorkspaceDisplayRegion();
   const shared = sharedLabels(versions);
   const groups = versionListGroups(versions, {
     showAutomatic: showAutomatic || searching,
-    dayOf: formatVersionDay,
+    dayOf: (createdAt) =>
+      formatWorkspaceDateTime(createdAt, region, { dateStyle: "long" }),
   }).map((group) =>
     searching
       ? {
@@ -355,6 +343,7 @@ export function VersionList({
                           selected={selectedId === entry.version.id}
                           disabled={rowsDisabled}
                           phone={phone}
+                          region={region}
                           onOpen={onOpen}
                         />
                       </li>
@@ -379,6 +368,7 @@ function VersionRow({
   selected,
   disabled,
   phone,
+  region,
   onOpen,
 }: {
   version: SandboxVersion;
@@ -388,11 +378,14 @@ function VersionRow({
   selected: boolean;
   disabled: boolean;
   phone: boolean;
+  region: WorkspaceRegion | undefined;
   onOpen: (id: string) => void;
 }) {
   const metaId = useId();
   const kind = versionKindWord(version, automatic);
-  const time = formatVersionTime(version.createdAt);
+  const time = formatWorkspaceDateTime(version.createdAt, region, {
+    timeStyle: "short",
+  });
   const meta = `${kind} · ${time} · v${version.sequence}`;
   // A label that already begins with its kind word shows it once; the icon
   // marks the kind, and the description still says it (S26).
