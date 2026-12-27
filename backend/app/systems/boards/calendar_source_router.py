@@ -22,6 +22,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from uuid6 import uuid7
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.core.database import get_db
 from app.core.database.organization_scope import bound_organization_column, session_organization
 from app.systems.access.policy.checks import module_filter, module_level
@@ -38,12 +39,7 @@ from app.systems.boards.kanban_service import (
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
-router = APIRouter(tags=["calendar sources"], dependencies=[Depends(_private_cache)])
+router = APIRouter(tags=["calendar sources"], dependencies=[Depends(private_no_store)])
 Reader = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]
 DATE_TYPES = (FieldType.DATE.value, FieldType.DATETIME.value)

@@ -11,10 +11,11 @@ from dataclasses import asdict
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.common.dependencies.headers import private_no_store
 from app.common.listing.schemas import PaginationMetadata
 from app.systems.boards.access import visible_board_clause
 from app.systems.boards.event_models import BoardEvent
@@ -38,12 +39,7 @@ from app.systems.boards.kanban_models import BoardCard
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.boards.reminder_service import timings_by_event
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
-router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(_private_cache)])
+router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(private_no_store)])
 
 
 def _candidates(

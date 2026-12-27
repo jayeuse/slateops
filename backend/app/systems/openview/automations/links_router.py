@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity
+from app.common.dependencies.headers import private_no_store
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
     forbidden,
@@ -33,12 +34,7 @@ from app.systems.sandbox.relationships.locking import (
     wait_briefly_for_locks,
 )
 
-
-def _private_cache(response: Response) -> None:
-    response.headers.update(service.CACHE)
-
-
-router = APIRouter(tags=["automations"], dependencies=[Depends(_private_cache)])
+router = APIRouter(tags=["automations"], dependencies=[Depends(private_no_store)])
 Identity = Annotated[CurrentIdentity, Depends(get_current_identity)]
 Database = Annotated[Session, Depends(get_db)]
 _managed_module = managed_module

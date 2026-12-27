@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from sqlalchemy import select
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import (
     ListQuerySpec,
     StandardListRequest,
@@ -19,7 +20,7 @@ from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
 from app.systems.comms.access import error, explain_conversation_access, require_conversation_access
 from app.systems.comms.conversations.models import CommsConversation
-from app.systems.comms.conversations.service import private, transaction
+from app.systems.comms.conversations.service import transaction
 from app.systems.comms.messages.interaction_schemas import TimeList, TimeSort
 from app.systems.comms.messages.models import CommsMessage, CommsMessageRevision
 from app.systems.comms.messages.mutations import lock_counter, message_version
@@ -58,7 +59,7 @@ async def no_body(request: Request) -> None:
 def _report_response(
     response: Response, report: CommsReport, message: CommsMessage,
 ) -> CommsReportResponse:
-    private(response)
+    private_no_store(response)
     response.headers["ETag"] = service.report_version(report, message)
     return CommsReportResponse.model_validate(report)
 
@@ -91,7 +92,7 @@ def list_reports(db: DB, actor: Actor, response: Response,
         ListQuerySpec(sort_fields={TimeSort.CREATED: CommsReport.created_at.expression,
                                    TimeSort.UPDATED: CommsReport.updated_at.expression},
                       default_sort=TimeSort.CREATED, tie_breaker=CommsReport.id.expression))
-    private(response)
+    private_no_store(response)
     return StandardListResponse(
         items=[CommsReportResponse.model_validate(row) for row in result.items],
         pagination=result.pagination,
@@ -161,7 +162,7 @@ def _message_action(db: AuditSession, actor: User, conversation_id: UUID, messag
         service.tombstone(db, message, actor, restore=restore)
         db.flush()
         value = project_messages(db, actor.id, [message])[0]
-        private(response)
+        private_no_store(response)
         response.headers["ETag"] = message_version(value)
     return value
 
@@ -196,7 +197,7 @@ def removed_messages(conversation_id: UUID, db: DB, actor: Actor, response: Resp
                      TimeSort.UPDATED: m.deleted_at.expression},
         default_sort=TimeSort.CREATED, tie_breaker=m.id.expression,
     ))
-    private(response)
+    private_no_store(response)
     return StandardListResponse(items=project_messages(db, actor.id, result.items),
                                 pagination=result.pagination)
 
@@ -221,7 +222,7 @@ def revisions(conversation_id: UUID, message_id: UUID, db: DB, actor: Actor, res
                      TimeSort.UPDATED: r.created_at.expression},
         default_sort=TimeSort.CREATED, tie_breaker=r.id.expression,
     ))
-    private(response)
+    private_no_store(response)
     return StandardListResponse(
         items=[RevisionResponse.model_validate(row) for row in result.items],
         pagination=result.pagination,

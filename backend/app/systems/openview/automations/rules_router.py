@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, execute_standard_list
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
@@ -52,14 +53,9 @@ from app.systems.sandbox.relationships.locking import (
     lock_row,
 )
 
-
-def _private_cache(response: Response) -> None:
-    response.headers.update(service.CACHE)
-
-
 router = APIRouter(
     tags=["automations"],
-    dependencies=[Depends(_private_cache), Depends(feature_gate(Feature.AUTOMATIONS))],
+    dependencies=[Depends(private_no_store), Depends(feature_gate(Feature.AUTOMATIONS))],
 )
 Identity = Annotated[CurrentIdentity, Depends(get_current_identity)]
 Database = Annotated[Session, Depends(get_db)]

@@ -3,12 +3,13 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user, require_admin
+from app.common.dependencies.headers import private_no_store
 from app.common.preconditions import stale_revision
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel, Group
@@ -21,12 +22,7 @@ from app.systems.boards.schemas import (
     BoardGroupsResponse,
 )
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
-router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(_private_cache)])
+router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(private_no_store)])
 Reader = Annotated[User, Depends(get_current_user)]
 Admin = Annotated[User, Depends(require_admin)]
 Database = Annotated[Session, Depends(get_db)]

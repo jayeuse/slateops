@@ -6,13 +6,14 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Response
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import StandardListResponse
 from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.membership import current_membership
 from app.systems.access.users.models import User
 from app.systems.comms.access import error
 from app.systems.comms.capabilities import capability_check
-from app.systems.comms.conversations.service import private, transaction
+from app.systems.comms.conversations.service import transaction
 from app.systems.comms.messages import thread_state
 from app.systems.comms.messages.admission import posting_context
 from app.systems.comms.messages.commands import send
@@ -140,7 +141,7 @@ def get_replies(
     request: Annotated[HistoryRequest, Query()],
 ) -> HistoryResponse:
     thread_state.root(db, actor, conversation_id, root_message_id)
-    private(response)
+    private_no_store(response)
     return history(db, actor.id, conversation_id, request, root_message_id=root_message_id)
 
 
@@ -162,7 +163,7 @@ def send_reply(
     response: Response,
 ) -> Any:
     message, replayed = send(db, actor, conversation_id, payload, parent_id=root_message_id)
-    private(response)
+    private_no_store(response)
     response.status_code = 200 if replayed else 201
     if not replayed:
         response.headers["Location"] = (
@@ -194,5 +195,5 @@ def follow_thread(
 def list_threads(
     db: DB, actor: Actor, response: Response, request: Annotated[ThreadList, Query()]
 ) -> Any:
-    private(response)
+    private_no_store(response)
     return thread_state.listing(db, actor, request)

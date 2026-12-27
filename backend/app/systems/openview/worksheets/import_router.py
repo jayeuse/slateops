@@ -10,13 +10,14 @@ read, in one statement; a key matched twice or more is ambiguous.
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, aliased
 from uuid6 import uuid7
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import no_store
 from app.core.database import get_db
 from app.systems.access.policy.checks import module_level
 from app.systems.access.users.membership import bound_organization, current_membership
@@ -36,11 +37,7 @@ PARSED_EVENT = "worksheets.import.file_parsed"
 MAX_TABS = 255
 
 
-def _no_store(response: Response) -> None:
-    response.headers["Cache-Control"] = "no-store"
-
-
-router = APIRouter(tags=["worksheets"], dependencies=[Depends(_no_store)])
+router = APIRouter(tags=["worksheets"], dependencies=[Depends(no_store)])
 Actor = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]
 

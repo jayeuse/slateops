@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity
+from app.common.dependencies.headers import private_no_store
 from app.common.expressions.grammar import parse_stored
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
@@ -33,12 +34,7 @@ from app.systems.sandbox.relationships.locking import (
     lock_row,
 )
 
-
-def _private_cache(response: Response) -> None:
-    response.headers.update(service.CACHE)
-
-
-router = APIRouter(tags=["automations"], dependencies=[Depends(_private_cache)])
+router = APIRouter(tags=["automations"], dependencies=[Depends(private_no_store)])
 Identity = Annotated[CurrentIdentity, Depends(get_current_identity)]
 Database = Annotated[Session, Depends(get_db)]
 IfMatch = Annotated[str | None, Header()]

@@ -10,6 +10,7 @@ from sqlalchemy import func, literal, or_, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import SortOrder, execute_standard_list
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
@@ -61,11 +62,7 @@ from app.systems.platform.scheduling.models import ScheduledWork, WorkKind
 MAX_POSTS = 500
 
 
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
-router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(_private_cache)])
+router = APIRouter(prefix="/boards", tags=["boards"], dependencies=[Depends(private_no_store)])
 Reader = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]
 

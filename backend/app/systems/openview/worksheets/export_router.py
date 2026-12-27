@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.dependencies import CurrentIdentity, get_current_identity, get_current_user
+from app.common.dependencies.headers import no_store
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
 from app.core.database import get_db
 from app.core.database.organization_scope import session_organization
@@ -39,12 +40,7 @@ from app.systems.openview.worksheets.schemas import (
 )
 from app.systems.sandbox.records.models import Record
 
-
-def _no_store(response: Response) -> None:
-    response.headers["Cache-Control"] = "no-store"
-
-
-router = APIRouter(tags=["worksheets"], dependencies=[Depends(_no_store)])
+router = APIRouter(tags=["worksheets"], dependencies=[Depends(no_store)])
 Actor = Annotated[User, Depends(get_current_user)]
 Identity = Annotated[CurrentIdentity, Depends(get_current_identity)]
 Database = Annotated[Session, Depends(get_db)]

@@ -6,11 +6,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Response
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.models import User
 from app.systems.comms.capabilities import channel_creation_check, inspect_capabilities
 from app.systems.comms.conversations.service import (
-    private,
     require_visible_category,
     transaction,
 )
@@ -338,7 +338,7 @@ def set_channel_capabilities(
 
 @router.get("/conversations/{conversation_id}/capabilities", response_model=CapabilityCheck)
 def get_capabilities(conversation_id: UUID, db: DB, actor: Actor, response: Response) -> Any:
-    private(response)
+    private_no_store(response)
     return inspect_capabilities(db, actor, conversation_id)
 
 
@@ -348,7 +348,7 @@ def get_capabilities(conversation_id: UUID, db: DB, actor: Actor, response: Resp
 def check_person(
     conversation_id: UUID, user_id: UUID, db: DB, actor: Actor, response: Response
 ) -> Any:
-    private(response)
+    private_no_store(response)
     return inspect_capabilities(db, actor, conversation_id, user_id=user_id)
 
 
@@ -356,7 +356,7 @@ def check_person(
 def creation(
     db: DB, actor: Actor, response: Response, query: Annotated[CreationQuery, Query()]
 ) -> Any:
-    private(response)
+    private_no_store(response)
     if query.category_id:
         require_visible_category(db, actor, query.category_id)
     scope: Scope = (

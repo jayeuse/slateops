@@ -8,6 +8,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import require_admin, require_fresh_exact_admin, require_non_guest
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import execute_standard_list
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -46,12 +47,7 @@ from app.systems.sandbox.lifecycle.service import (
     verify_challenge,
 )
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
-router = APIRouter(prefix="/boards", tags=["board files"], dependencies=[Depends(_private_cache)])
+router = APIRouter(prefix="/boards", tags=["board files"], dependencies=[Depends(private_no_store)])
 Writer = Annotated[User, Depends(require_non_guest)]
 Admin = Annotated[User, Depends(require_admin)]
 Database = Annotated[Session, Depends(get_db)]

@@ -7,6 +7,7 @@ from fastapi import Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.common.dependencies.headers import private_no_store
 from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
@@ -17,7 +18,7 @@ from app.systems.comms.capabilities import (
     validate_capability_configuration,
 )
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation
-from app.systems.comms.conversations.service import private, require_visible_category
+from app.systems.comms.conversations.service import require_visible_category
 from app.systems.comms.settings.models import CommsCapabilityGrant, CommsSettingLock, CommsSettings
 from app.systems.comms.settings.resolution import (
     Scope,
@@ -129,7 +130,7 @@ def match(db: Session, scope: Scope, value: str | None) -> None:
 
 
 def headers(db: Session, scope: Scope, response: Response) -> None:
-    private(response)
+    private_no_store(response)
     response.headers["ETag"] = version(db, scope)
 
 

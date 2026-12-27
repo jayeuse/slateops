@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.common.dependencies.headers import private_no_store
 from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.users.membership import bound_membership_join
@@ -214,10 +215,6 @@ def match(db: Session, row: CommsCategory | CommsConversation, value: str | None
     require_if_match(value, version(db, row), changed="Resource changed")
 
 
-def private(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 def headers(db: Session, response: Response, row: CommsCategory | CommsConversation) -> None:
-    private(response)
+    private_no_store(response)
     response.headers["ETag"] = version(db, row)

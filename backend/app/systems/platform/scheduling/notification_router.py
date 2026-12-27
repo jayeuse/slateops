@@ -5,13 +5,14 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import (
     ListQuerySpec,
     SortOrder,
@@ -49,13 +50,8 @@ from app.systems.platform.scheduling.notification_sources import (
 )
 from app.systems.platform.scheduling.service import current_user_notification_query
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 router = APIRouter(
-    prefix="/notifications", tags=["notifications"], dependencies=[Depends(_private_cache)]
+    prefix="/notifications", tags=["notifications"], dependencies=[Depends(private_no_store)]
 )
 Reader = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]

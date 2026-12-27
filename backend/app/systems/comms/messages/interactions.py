@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, select
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import (
     ListQuerySpec,
     StandardListRequest,
@@ -19,7 +20,7 @@ from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.models import User
 from app.systems.comms.access import error, require_conversation_access
 from app.systems.comms.capabilities import capability_check
-from app.systems.comms.conversations.service import private, transaction
+from app.systems.comms.conversations.service import transaction
 from app.systems.comms.messages import links
 from app.systems.comms.messages.interaction_models import CommsReaction
 from app.systems.comms.messages.interaction_schemas import (
@@ -101,7 +102,7 @@ def _reaction(
             message_event(db, conversation, message.seq, "reaction")
         db.flush()
         result = project_messages(db, actor.id, [message])[0]
-        private(response)
+        private_no_store(response)
     return result
 
 
@@ -148,7 +149,7 @@ def set_pin(
             message_event(db, conversation_id, message.seq, "pin")
         db.flush()
         result = project_messages(db, actor.id, [message])[0]
-        private(response)
+        private_no_store(response)
     return result
 
 
@@ -183,7 +184,7 @@ def list_pins(
             tie_breaker=m.id.expression,
         ),
     )
-    private(response)
+    private_no_store(response)
     return StandardListResponse(
         items=project_messages(db, actor.id, result.items), pagination=result.pagination
     )
@@ -205,7 +206,7 @@ def get_reference(
     )
     if row is None:
         raise error("comms_not_found", "Record reference not found")
-    private(response)
+    private_no_store(response)
     return links.project_records(db, actor, [row])[row.id]
 
 
@@ -229,7 +230,7 @@ def list_references(
         ),
     )
     projected = links.project_records(db, actor, result.items)
-    private(response)
+    private_no_store(response)
     return StandardListResponse(
         items=[projected[row.id] for row in result.items], pagination=result.pagination
     )

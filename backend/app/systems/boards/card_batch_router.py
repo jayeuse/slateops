@@ -9,11 +9,12 @@ every updated item.
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
@@ -37,13 +38,8 @@ from app.systems.boards.kanban_service import (
 )
 from app.systems.boards.reminder_service import clear_pending_reminder_work
 
-
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 router = APIRouter(
-    prefix="/boards", tags=["board kanban"], dependencies=[Depends(_private_cache)]
+    prefix="/boards", tags=["board kanban"], dependencies=[Depends(private_no_store)]
 )
 Reader = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]

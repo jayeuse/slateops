@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
@@ -33,14 +34,9 @@ from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.relationships.locking import lock_row, wait_briefly_for_locks
 
-
-def _private_cache(response: Response) -> None:
-    response.headers.update(CACHE)
-
-
 router = APIRouter(
     tags=["automations"],
-    dependencies=[Depends(_private_cache), Depends(feature_gate(Feature.AUTOMATIONS))],
+    dependencies=[Depends(private_no_store), Depends(feature_gate(Feature.AUTOMATIONS))],
 )
 Identity = Annotated[CurrentIdentity, Depends(get_current_identity)]
 Database = Annotated[Session, Depends(get_db)]

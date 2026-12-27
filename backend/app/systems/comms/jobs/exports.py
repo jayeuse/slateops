@@ -9,6 +9,7 @@ from sqlalchemy import select
 from uuid6 import uuid7
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import (
     ListQuerySpec,
     StandardListRequest,
@@ -21,7 +22,7 @@ from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
 from app.systems.comms.access import error
-from app.systems.comms.conversations.service import private, transaction
+from app.systems.comms.conversations.service import transaction
 from app.systems.comms.jobs import export_service as service
 from app.systems.comms.jobs.encoding import MAX_BYTES, MIME
 from app.systems.comms.jobs.models import CommsExport, CommsExportSource
@@ -88,7 +89,7 @@ def list_exports(db: DB, actor: Actor, http: Response, params: Annotated[TimeLis
             )
         )
     }
-    private(http)
+    private_no_store(http)
     return StandardListResponse(
         items=[service.response(row, works[row.id]) for row in page.items],
         pagination=page.pagination,
@@ -98,7 +99,7 @@ def list_exports(db: DB, actor: Actor, http: Response, params: Annotated[TimeLis
 @router.get("/{export_id}", response_model=CommsExportResponse, response_model_exclude_unset=True)
 def get_export(export_id: UUID, db: DB, actor: Actor, http: Response) -> CommsExportResponse:
     admin(db, actor)
-    private(http)
+    private_no_store(http)
     return service.response(*service.load(db, export_id))
 
 
@@ -155,7 +156,7 @@ def create(payload: CommsExportCreate, db: DB, actor: Actor, http: Response) -> 
         )
         db.add(work)
         db.flush()
-        private(http)
+        private_no_store(http)
         http.headers["Location"] = f"/api/comms/exports/{job.id}"
         result = service.response(job, work)
     return result

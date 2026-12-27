@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import no_store
 from app.common.listing import (
     DeletedFilter,
     ListQuerySpec,
@@ -82,11 +83,7 @@ BLANK_STRUCTURE = {
 }
 
 
-def _no_store(response: Response) -> None:
-    response.headers["Cache-Control"] = "no-store"
-
-
-router = APIRouter(tags=["worksheets"], dependencies=[Depends(_no_store)])
+router = APIRouter(tags=["worksheets"], dependencies=[Depends(no_store)])
 # The OpenAPI header documentation, as in the access policy routes.
 _ETAG: dict[str, dict[str, Any]] = {"ETag": {"schema": {"type": "string"}}}
 _CONDITIONAL: dict[int | str, dict[str, Any]] = {

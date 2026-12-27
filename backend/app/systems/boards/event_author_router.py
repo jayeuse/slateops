@@ -3,11 +3,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import execute_standard_list
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
@@ -26,14 +27,10 @@ Reader = Annotated[User, Depends(get_current_user)]
 Database = Annotated[Session, Depends(get_db)]
 
 
-def _private_cache(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 @router.get(
     "/{board_id}/events/mine",
     response_model=EventListResponse,
-    dependencies=[Depends(_private_cache)],
+    dependencies=[Depends(private_no_store)],
 )
 def list_my_board_events(
     board_id: UUID,

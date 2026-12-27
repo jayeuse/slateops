@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import (
     ListQuerySpec,
     StandardListRequest,
@@ -23,7 +24,7 @@ from app.systems.access.policy.models import Group
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
 from app.systems.comms.access import error
-from app.systems.comms.conversations.service import private, transaction
+from app.systems.comms.conversations.service import transaction
 from app.systems.comms.jobs.protected import admin
 from app.systems.comms.messages.interaction_schemas import TimeList, TimeSort
 from app.systems.comms.moderation.service import match
@@ -149,7 +150,7 @@ def list_templates(
             tie_breaker=CommsTemplate.id.expression,
         ),
     )
-    private(http)
+    private_no_store(http)
     return StandardListResponse(
         items=[response(row) for row in page.items], pagination=page.pagination
     )
@@ -159,7 +160,7 @@ def list_templates(
 def get_template(template_id: UUID, db: DB, actor: Actor, http: Response) -> TemplateResponse:
     admin(db, actor)
     row = load(db, template_id)
-    private(http)
+    private_no_store(http)
     http.headers["ETag"] = version(row)
     return response(row)
 
@@ -186,7 +187,7 @@ def create(
         )
         db.add(row)
         db.flush()
-        private(http)
+        private_no_store(http)
         http.headers.update({"Location": f"/api/comms/templates/{row.id}", "ETag": version(row)})
         value = response(row)
         organization_event(db, "structure")
@@ -220,7 +221,7 @@ def save(
             row.revision += 1
             db.flush()
             organization_event(db, "structure")
-        private(http)
+        private_no_store(http)
         http.headers["ETag"] = version(row)
         value = response(row)
     return value
@@ -238,7 +239,7 @@ def preview(
     row = load(db, template_id, lock=True)
     validate_document(db, TemplateImport.model_validate(row.document))
     proposal = application.plan(db, actor, row, payload)
-    private(http)
+    private_no_store(http)
     http.headers["ETag"] = proposal.etag
     return proposal.preview
 
@@ -264,5 +265,5 @@ def apply_template(
         match(if_match, proposal.etag)
         if application.apply(db, actor, proposal):
             organization_event(db, "grants")
-        private(http)
+        private_no_store(http)
     return proposal.result

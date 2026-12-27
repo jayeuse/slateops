@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.dependencies import get_current_user, require_admin, require_fresh_exact_admin
+from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
 from app.core.database import get_db
 from app.systems.access.policy.checks import forbidden
@@ -174,10 +175,6 @@ def _visible_group(db: Session, user: User, group_id: UUID) -> Group:
     return row
 
 
-def _private(response: Response) -> None:
-    response.headers["Cache-Control"] = "private, no-store"
-
-
 def _group_response(
     row: Group,
     member_ids: list[UUID],
@@ -219,7 +216,7 @@ def list_groups(
     params: Annotated[GroupListRequest, Query()],
 ) -> GroupListResponse:
     visible = _visible_groups(db, user)
-    _private(response)
+    private_no_store(response)
     try:
         statement = select(Group).where(visible)
         if params.member_id is not None:
@@ -271,7 +268,7 @@ def get_group_route(
     response: Response,
 ) -> GroupResponse:
     row = _visible_group(db, user, group_id)
-    _private(response)
+    private_no_store(response)
     response.headers["ETag"] = group_etag(row)
     return _single_group_response(db, row)
 
@@ -290,7 +287,7 @@ def create_group_route(
 ) -> GroupResponse:
     _exact_admin(db, admin)
     row = create_group(db, payload, admin.id)
-    _private(response)
+    private_no_store(response)
     response.headers["ETag"] = group_etag(row)
     response.headers["Location"] = f"/api/access/groups/{row.id}"
     return _single_group_response(db, row)
@@ -311,7 +308,7 @@ def update_group_route(
 ) -> GroupResponse:
     _exact_admin(db, admin)
     row = update_group(db, group_id, payload, if_match, admin.id)
-    _private(response)
+    private_no_store(response)
     response.headers["ETag"] = group_etag(row)
     return _single_group_response(db, row)
 
@@ -337,7 +334,7 @@ def replace_group_members_route(
     """Replace every member of the group."""
 
     row = replace_members(db, group_id, payload.member_ids, if_match, user)
-    _private(response)
+    private_no_store(response)
     response.headers["ETag"] = group_etag(row)
     return _single_group_response(db, row)
 
@@ -352,7 +349,7 @@ def list_member_candidates(
     """Non-administrator accounts that a group member can be chosen from."""
 
     visible = _visible_groups(db, user)
-    _private(response)
+    private_no_store(response)
     try:
         if (
             require_current_membership(db, user).role != UserRole.ADMIN.value
@@ -427,7 +424,7 @@ def replace_group_access_route(
 
     _exact_admin(db, admin)
     row = replace_group_access(db, group_id, payload.access, if_match, admin.id)
-    _private(response)
+    private_no_store(response)
     response.headers["ETag"] = group_etag(row)
     return _single_group_response(db, row)
 
