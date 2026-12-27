@@ -7,6 +7,8 @@ from uuid import UUID
 
 import pytest
 
+from tests.relationships_integration.relationship_http_support import edge_payload
+
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
@@ -17,14 +19,6 @@ pytestmark = [
 pytest_plugins = ("tests.relationships_integration.relationship_http_support",)
 
 
-def _payload(field_id: object, source_id: object, target_id: object) -> dict[str, str]:
-    return {
-        "field_id": str(field_id),
-        "source_record_id": str(source_id),
-        "target_record_id": str(target_id),
-    }
-
-
 def test_admin_creates_lists_replaces_and_deletes_a_cross_department_link(
     relationship_http_fixture,
 ) -> None:
@@ -33,7 +27,7 @@ def test_admin_creates_lists_replaces_and_deletes_a_cross_department_link(
     with relationship_http_fixture.client() as client:
         created = client.post(
             "/api/relationships",
-            json=_payload(graph.cross_field_id, graph.source_id, graph.cross_target_id),
+            json=edge_payload(graph.cross_field_id, graph.source_id, graph.cross_target_id),
         )
         assert created.status_code == 201
         edge = created.json()
@@ -83,7 +77,7 @@ def test_writer_without_access_to_the_other_department_cannot_see_or_change_its_
     with relationship_http_fixture.client(relationship_http_fixture.actor) as client:
         created = client.post(
             "/api/relationships",
-            json=_payload(graph.cross_field_id, graph.source_id, graph.cross_target_id),
+            json=edge_payload(graph.cross_field_id, graph.source_id, graph.cross_target_id),
         )
         assert created.status_code == 201
     cross_edge_id = created.json()["id"]
@@ -92,7 +86,7 @@ def test_writer_without_access_to_the_other_department_cannot_see_or_change_its_
         # Control: the writer can change links inside its own department.
         own = client.post(
             "/api/relationships",
-            json=_payload(graph.field_id, graph.source_id, graph.target_id),
+            json=edge_payload(graph.field_id, graph.source_id, graph.target_id),
         )
         assert own.status_code == 201
         for query in (
@@ -111,7 +105,7 @@ def test_writer_without_access_to_the_other_department_cannot_see_or_change_its_
         assert client.get(f"/api/relationships/{cross_edge_id}").status_code == 404
         linked = client.post(
             "/api/relationships",
-            json=_payload(graph.cross_field_id, graph.source_id, graph.cross_replacement_id),
+            json=edge_payload(graph.cross_field_id, graph.source_id, graph.cross_replacement_id),
         )
         assert linked.status_code == 404
         assign_url = f"/api/relationships/fields/{graph.cross_field_id}/sources/{graph.source_id}"
@@ -139,7 +133,7 @@ def test_cardinality_conflict_with_a_hidden_cross_department_link_reveals_no_rec
     with relationship_http_fixture.client() as client:
         created = client.post(
             "/api/relationships",
-            json=_payload(graph.cross_field_id, graph.source_id, graph.cross_target_id),
+            json=edge_payload(graph.cross_field_id, graph.source_id, graph.cross_target_id),
         )
         assert created.status_code == 201
     hidden_edge_id = created.json()["id"]
@@ -151,7 +145,9 @@ def test_cardinality_conflict_with_a_hidden_cross_department_link_reveals_no_rec
 
             conflict = client.post(
                 "/api/relationships",
-                json=_payload(graph.cross_field_id, graph.source_id, graph.cross_replacement_id),
+                json=edge_payload(
+                    graph.cross_field_id, graph.source_id, graph.cross_replacement_id
+                ),
             )
     finally:
         relationship_http_fixture.restore_target(graph.cross_target_id)

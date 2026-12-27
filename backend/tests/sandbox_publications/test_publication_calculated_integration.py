@@ -28,7 +28,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -45,6 +45,8 @@ from tests.sandbox_publications.support import (
     bound_department,
     bound_field,
     bound_module,
+    next_position,
+    number_field,
     publish_saved,
     publish_structure,
     publishable_document,
@@ -64,30 +66,8 @@ def _stored(value: Decimal) -> str:
     return _canonical_decimal(str(value), "value")
 
 
-def _number(field_id: str, name: str) -> dict[str, object]:
-    return {
-        "id": field_id,
-        "name": name,
-        "type": "Number",
-        "required": False,
-        "closed": False,
-        "config": {"kind": "number", "defaultValue": None},
-    }
-
-
 def _ref(item: Field) -> str:
     return f"{{f:{item.id}}}"
-
-
-def _next_position(db: Session, module_id: UUID) -> int:
-    return int(
-        db.scalar(
-            select(func.count())
-            .select_from(Field)
-            .where(Field.module_id == module_id, Field.is_deleted.is_(False))
-        )
-        or 0
-    )
 
 
 def _calculated(
@@ -99,7 +79,7 @@ def _calculated(
 ) -> Field:
     """A manager-added formula, as the OpenView route stores one (spec 1.1, D2)."""
 
-    position = _next_position(db, module.id)
+    position = next_position(db, module.id)
     item = Field(
         org_id=module.org_id,
         module_id=module.id,
@@ -157,8 +137,8 @@ def _published_paylist(db: Session) -> Paylist:
     paylist = next(module for module in document.design.modules if module.id == PAYLIST)
     paylist.fields.extend(
         [
-            DesignField.model_validate(_number(SALARY_ID, "Salary")),
-            DesignField.model_validate(_number(TAX_ID, "Tax")),
+            DesignField.model_validate(number_field(SALARY_ID, "Salary")),
+            DesignField.model_validate(number_field(TAX_ID, "Tax")),
         ]
     )
     publisher, published = publish_structure(db, document)
@@ -324,7 +304,7 @@ def test_closing_a_module_repairs_a_live_reader_with_module_closed(
 
     document = publishable_document()
     next(module for module in document.design.modules if module.id == PAYLIST).fields.append(
-        DesignField.model_validate(_number(SALARY_ID, "Salary"))
+        DesignField.model_validate(number_field(SALARY_ID, "Salary"))
     )
     publisher, _ = publish_structure(integration_owner_db, document)
     equipment = bound_module(integration_owner_db, "sample-equipment")

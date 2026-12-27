@@ -7,7 +7,6 @@ totals and the export show the same computed value.
 
 import csv
 import io
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -23,15 +22,6 @@ from tests.worksheets.support import SheetWorld, Students, add_students, sheet_w
 pytestmark = pytest.mark.integration
 NAMES = ["Student", "Score", "Quiz 1", "Quiz 2", "Total", "Stats", "Ratio", "Ratio plus",
          "Most", "Least", "Sum"]
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 def _columns(students: Students) -> list[dict[str, Any]]:

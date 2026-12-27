@@ -6,7 +6,6 @@ the sheet topic, with a join grant that expires with it. A hidden sheet answers 
 per-person budget. Presence writes no audit row and publishes no sheet event.
 """
 
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -25,24 +24,10 @@ from app.systems.manage.audit.models import AuditLog
 from app.systems.openview.worksheets.models import WorksheetRealtimeGrant, WorksheetShare
 from tests.rbac.support import _client
 from tests.realtime.test_realtime_tokens import _public_key
-from tests.worksheets.support import SheetWorld, sheet_world
+from tests.worksheets.support import SheetWorld
 
 pytestmark = pytest.mark.integration
 PATH = "/api/worksheets/{}/presence-token"
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
-
-
-@pytest.fixture
-def world(integration_db: Session) -> SheetWorld:
-    return sheet_world(integration_db)
 
 
 def _issue(application: FastAPI, db: Session, person: Any, sheet_id: UUID) -> Any:

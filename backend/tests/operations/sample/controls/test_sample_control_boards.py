@@ -1,21 +1,15 @@
 from __future__ import annotations
 
 from datetime import date
-from pathlib import Path
-from typing import Any
-from uuid import uuid4
 
-import httpx
 import pytest
 
-from operations.sample.client import SampleClient
 from operations.sample.controls.board_kanban import KANBAN_ROUTES
 from operations.sample.controls.boards import (
     CONTROL_ROUTES,
     plan_board_controls,
 )
 from operations.sample.packs.registry import get_pack
-from operations.sample.phases.actions import PhaseExecutionContext
 from operations.sample.scenario import build_dataset
 from operations.sample.verification.route_coverage import SEEDER_ROUTES
 
@@ -27,47 +21,6 @@ WIDGET_IDS = (
     "b4ad5c26-991c-4de9-955f-902c22ce388e",
     "d917973e-b6f0-42a9-96d7-18645d5f2094",
 )
-
-
-def _response(status: int, body: object | None = None, *, headers: dict[str, str] | None = None):
-    response_headers = dict(headers or {})
-    if status in {200, 201, 204}:
-        response_headers["X-Request-ID"] = str(uuid4())
-    if status == 204:
-        return httpx.Response(status, headers=response_headers)
-    return httpx.Response(status, headers=response_headers, json=body)
-
-
-def _context(
-    tmp_path: Path,
-    actor_key: str,
-    handler: Any,
-    *,
-    mappings: dict[str, dict[str, str]],
-) -> PhaseExecutionContext:
-    client = SampleClient(
-        "http://sample.test",
-        "http://localhost",
-        tmp_path / "board-control-requests.jsonl",
-        transport=httpx.MockTransport(handler),
-    )
-    assert client.login("sample@example.test", "fixture-only").status_code == 200
-    return PhaseExecutionContext(
-        clients={actor_key: client},
-        user_ids={actor_key: ACTOR_ID},
-        group_ids={},
-        department_ids={},
-        module_ids={},
-        field_ids={},
-        mappings=mappings,
-        admin_password="fixture-only",
-    )
-
-
-def _action(dataset, operation: str):
-    return next(
-        action for action in plan_board_controls(dataset) if action.values["operation"] == operation
-    )
 
 
 @pytest.mark.parametrize("pack_key", ("harbor", "school"))

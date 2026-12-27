@@ -19,7 +19,6 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from typing import Any
-from uuid import UUID
 
 import pytest
 from fastapi import FastAPI
@@ -59,6 +58,7 @@ from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import create_record, update_record
 from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
 from app.systems.sandbox.relationships.models import RelationshipEdge
+from tests.automations.support import create_and_enable_rule
 from tests.conftest import create_member, create_organization, guarded_create_engine
 from tests.licensing.support import install, install_edition, license_text, use_development_key
 from tests.live_session_support import with_live_session
@@ -102,20 +102,6 @@ class _OutsideWorld:
         app.include_router(notification_router, prefix="/api")
         app.dependency_overrides[get_db] = lambda: self.db
         return with_live_session(TestClient(app), self.db, user)
-
-
-def _create_and_enable_rule(client: TestClient, module_id: UUID, body: dict[str, Any]) -> UUID:
-    created = client.post(f"/api/modules/{module_id}/automations", json=body)
-    assert created.status_code == 201, created.text
-    rule_id = UUID(created.json()["id"])
-    updated_at = created.json()["updated_at"]
-    enabled = client.patch(
-        f"/api/automations/{rule_id}",
-        json={"enabled": True},
-        headers={"If-Match": f'"{updated_at}"'},
-    )
-    assert enabled.status_code == 200, enabled.text
-    return rule_id
 
 
 @pytest.fixture
@@ -413,7 +399,7 @@ def test_notify_threshold_filters_readers_dedupes_and_hides_after_revocation(
     drain_claims(w.db, max_steps=10)
 
     with w.rules_client(w.dept_manager) as mgr:
-        rule_id = _create_and_enable_rule(
+        rule_id = create_and_enable_rule(
             mgr,
             w.paylist.id,
             {
@@ -560,7 +546,7 @@ def test_cross_department_save_and_runtime_refusal_and_board_cards(
         assert bad_stage.json()["detail"]["reason"] == "outside_department"
 
         # Valid Board card rule (default first stage) + second action with explicit stage.
-        card_rule_id = _create_and_enable_rule(
+        card_rule_id = create_and_enable_rule(
             mgr,
             w.paylist.id,
             {

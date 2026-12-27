@@ -8,26 +8,26 @@ either direction, so a mismatch hides the index. `alembic check` never compares
 
 import importlib
 import json
-import os
 import re
 import subprocess
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 from uuid import UUID
 
 import pytest
-from sqlalchemy import Connection, Engine, event, select, text
+from sqlalchemy import Connection, Engine, select, text
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import NullPool
 from sqlalchemy.sql import Select
 
 from app.core.database import Base
 from app.systems.openview.views.models import SavedView
 from app.systems.sandbox.relationships.models import RelationshipEdge
-from tests.conftest import alembic_heads, guarded_create_engine
-from tests.database_pool import dispose_process_engines
-from tests.operations.migration_support import guarded_migration_environment, run_alembic
+from tests.operations.migration_support import (
+    MigratedDatabase,
+    migrated_database,
+    migration_statements,
+    run_alembic,
+)
 
 # Base.metadata holds only the models that something imported.
 importlib.import_module("app.core.database.model_registry")
@@ -212,18 +212,10 @@ def test_a_boolean_filter_reads_the_partial_index_and_filters_nothing_again(
 
 
 @pytest.fixture
-def migration() -> Iterator[tuple[dict[str, str], Engine]]:
+def migration() -> Iterator[MigratedDatabase]:
     """Each test starts at the swap revision and hands the database back at the head."""
-    environment = guarded_migration_environment()
-    [head] = alembic_heads()
-    dispose_process_engines()
-    engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
-    run_alembic(environment, "downgrade", REVISION)
-    try:
-        yield environment, engine
-    finally:
-        run_alembic(environment, "upgrade", head)
-        engine.dispose()
+    with migrated_database(REVISION) as database:
+        yield database
 
 
 def _read_catalog(engine: Engine) -> dict[str, CatalogIndex]:
@@ -236,23 +228,9 @@ def _version(engine: Engine) -> str | None:
         return connection.scalar(text("SELECT version_num FROM alembic_version"))
 
 
-@contextmanager
-def _statements() -> Iterator[list[str]]:
-    seen: list[str] = []
-
-    def record(_conn, _cursor, statement, _parameters, _context, _executemany) -> None:
-        seen.append(statement)
-
-    event.listen(Engine, "before_cursor_execute", record)
-    try:
-        yield seen
-    finally:
-        event.remove(Engine, "before_cursor_execute", record)
-
-
 @integration
 def test_upgrade_and_downgrade_change_only_the_predicates(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration
     swapped = _read_catalog(engine)
@@ -279,13 +257,13 @@ def test_upgrade_and_downgrade_change_only_the_predicates(
 
 @integration
 def test_each_index_is_built_concurrently_before_its_old_index_is_dropped(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration
     run_alembic(environment, "downgrade", PREVIOUS)
     names = sorted(_soft_delete_predicates(_read_catalog(engine)))
 
-    with _statements() as seen:
+    with migration_statements() as seen:
         run_alembic(environment, "upgrade", REVISION)
 
     index_statements = [
@@ -316,7 +294,7 @@ def test_each_index_is_built_concurrently_before_its_old_index_is_dropped(
 
 @integration
 def test_a_stopped_upgrade_keeps_every_unique_rule_and_a_rerun_finishes(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     # A real stop: the writer on `modules` outlasts the 5 s lock limit, so the concurrent
     # build fails after its catalog row exists and leaves an INVALID index.
@@ -365,7 +343,7 @@ def test_a_stopped_upgrade_keeps_every_unique_rule_and_a_rerun_finishes(
 @integration
 @pytest.mark.parametrize("old_index_is_gone", [False, True])
 def test_a_rerun_keeps_a_valid_swap_index_and_only_renames_it(
-    migration: tuple[dict[str, str], Engine], old_index_is_gone: bool
+    migration: MigratedDatabase, old_index_is_gone: bool
 ) -> None:
     environment, engine = migration
     name = "uq_departments_name_active"

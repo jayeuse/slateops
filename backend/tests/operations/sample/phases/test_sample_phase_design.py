@@ -12,9 +12,7 @@ from operations.sample.packs.phase_types import PhaseAction
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.phases.design import execute_design_phase_action
 from operations.sample.phases.plan import phase_version_documents, plan_phases
-from tests.operations.sample.phases.sample_phase_http_helpers import (
-    sample_login_response as _login_response,
-)
+from tests.operations.sample.client_support import login_response
 from tests.operations.sample.sample_datasets import sample_dataset
 
 ADMIN_ID = "6e6a48f9-77c2-44cc-8c4d-2f87a73d47e8"
@@ -101,7 +99,7 @@ def test_edit_publish_then_add_module_publish_records_only_planned_mappings(tmp_
 
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal live_document, revision, publish_sequence
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(request)
@@ -253,7 +251,7 @@ def test_close_empty_module_stops_before_document_write_when_records_exist(tmp_p
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(request)
@@ -303,7 +301,7 @@ def test_restore_published_version_uses_checkpoint_restore_preview_publish_and_r
         )
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(request)

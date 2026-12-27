@@ -5,7 +5,6 @@ second, and 1,000 characters of nested brackets give 422, never a recursion erro
 """
 
 import time
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -16,15 +15,6 @@ from tests.rbac.support import _client
 from tests.worksheets.support import SheetWorld, sheet_world
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 def _save(application: FastAPI, db: Session, world: SheetWorld,

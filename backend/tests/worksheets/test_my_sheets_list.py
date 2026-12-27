@@ -1,6 +1,5 @@
 """My sheets, the record Sheets tab and the module sheet list (routes 1, 2, 2a; P2, P4, R6)."""
 
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -19,15 +18,6 @@ from tests.worksheets.support import SheetWorld, add_sheet, share, sheet_world
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
-
-
 def _as(application: FastAPI, db: Session, person: User) -> TestClient:
     return _client(application, person, db)
 
@@ -39,11 +29,6 @@ def _ids(response: Any) -> set[str]:
 
 def _deleted(sheet: Worksheet) -> None:
     sheet.is_deleted, sheet.deleted_at = True, utc_now()
-
-
-@pytest.fixture
-def world(integration_db: Session) -> SheetWorld:
-    return sheet_world(integration_db)
 
 
 def test_my_sheets_lists_owned_and_shared_sheets_but_not_an_open_sheet_never_shared(

@@ -18,6 +18,12 @@ from operations.sample.controls.openview import execute_openview_control, plan_o
 from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_reply
+from tests.operations.sample.controls.board_request_support import (
+    board_action,
+    board_context,
+    board_response,
+)
 from tests.operations.sample.controls.sample_purge_wire import (
     ADMIN_ID,
     BOARD_ID,
@@ -26,15 +32,6 @@ from tests.operations.sample.controls.sample_purge_wire import (
     PASSWORD,
     TOKEN,
     SamplePurgeWire,
-)
-from tests.operations.sample.controls.test_sample_control_board_requests import (
-    _action as _board_copy_action,
-)
-from tests.operations.sample.controls.test_sample_control_board_requests import (
-    _context as _board_copy_context,
-)
-from tests.operations.sample.controls.test_sample_control_board_requests import (
-    _response as _board_copy_response,
 )
 
 
@@ -245,21 +242,17 @@ def test_board_copy_purge_submits_preview_name_and_rejects_unbound_preview(
     tmp_path: Path, operation: str, fault: str
 ) -> None:
     dataset = build_dataset("small", 42, date(2026, 10, 1), organization=get_pack("harbor"))
-    action = _board_copy_action(dataset, operation)
+    action = board_action(dataset, operation)
     path = f"/api/boards/{BOARD_ID}"
     name = "Archived  Board / Résumé"
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/auth/login":
-            return httpx.Response(
-                200,
-                headers={"Set-Cookie": "slateops_csrf=fixture; Path=/"},
-                json={"ok": True},
-            )
+            return login_reply()
         seen.append(request)
         if request.method == "GET" and request.url.path == path:
-            return _board_copy_response(
+            return board_response(
                 200,
                 {
                     "id": BOARD_ID,
@@ -271,10 +264,10 @@ def test_board_copy_purge_submits_preview_name_and_rejects_unbound_preview(
             )
         if request.method == "POST" and request.url.path == f"{path}/archive":
             assert json.loads(request.content) == {"revision": 7}
-            return _board_copy_response(200, {"id": BOARD_ID, "status": "archived", "revision": 8})
+            return board_response(200, {"id": BOARD_ID, "status": "archived", "revision": 8})
         if request.method == "POST" and request.url.path == f"{path}/purge/preview":
             assert not request.content
-            return _board_copy_response(
+            return board_response(
                 200,
                 {
                     "token": "private-board-preview",
@@ -295,12 +288,12 @@ def test_board_copy_purge_submits_preview_name_and_rejects_unbound_preview(
                 "confirmation_name": name,
                 "password": "fixture-only",
             }
-            return _board_copy_response(
+            return board_response(
                 200, {"impact": {"target_id": BOARD_ID, "operation": "purge"}}
             )
         raise AssertionError(f"Unexpected request: {request.method} {request.url.path}")
 
-    context = _board_copy_context(
+    context = board_context(
         tmp_path,
         action.actor_key,
         handler,

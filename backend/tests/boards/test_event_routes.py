@@ -27,8 +27,7 @@ from app.systems.boards.reminder_models import BoardEventReminder
 from app.systems.platform.scheduling.materializer import materialize_event_reminders
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
 from tests.boards.kanban_support import add_stage, kanban
-from tests.boards.support import admin, client, grant, member, project_board
-from tests.conftest import create_member, create_organization
+from tests.boards.support import admin, client, foreign_member, grant, member, project_board
 
 
 def _client(db: Session, actor: User) -> TestClient:
@@ -542,17 +541,6 @@ def test_every_reader_sees_every_event_and_outsiders_see_none(
     assert _client(db, outsider).get(root).status_code == 404
 
 
-def _foreign_member(db: Session) -> User:
-    foreign = create_organization(db)
-    user, _membership = create_member(
-        db, foreign, "member",
-        email=f"foreign-{foreign.id.hex[:8]}@example.test",
-        username=f"foreign_{foreign.id.hex[:8]}",
-    )
-    db.commit()
-    return user
-
-
 @pytest.mark.integration
 def test_event_create_syncs_to_kanban_and_gantt_with_one_card(
     integration_owner_db: Session,
@@ -741,7 +729,7 @@ def test_event_patch_sync_permissions_and_tab_lifecycle(
         root,
         json={"board_revision": board.revision, "event_revision": 1, "in_kanban": True},
     ).status_code == 403
-    foreign = _foreign_member(db)
+    foreign = foreign_member(db)
     assert _client(db, foreign).patch(
         root,
         json={"board_revision": board.revision, "event_revision": 1, "in_kanban": True},
@@ -1000,7 +988,7 @@ def test_event_archive_and_restore_update_event_and_card_together(
     db.add(work)
     db.commit()
     detail = f"{root}/{event_id}"
-    foreign = _foreign_member(db)
+    foreign = foreign_member(db)
     revision = {"board_revision": created.json()["board_revision"], "event_revision": 1}
 
     assert _client(db, writer).post(

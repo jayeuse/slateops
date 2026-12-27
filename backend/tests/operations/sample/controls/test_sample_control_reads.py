@@ -17,6 +17,7 @@ from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.phases.plan import plan_phases
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_response
 
 ADMIN_ID = "6e6a48f9-77c2-44cc-8c4d-2f87a73d47e8"
 TARGET_ID = "e40862a7-fbb7-4e71-a590-90e11f4e893d"
@@ -141,19 +142,6 @@ def _page(session: bool) -> dict[str, object]:
     }
 
 
-def _login_response(request: httpx.Request) -> httpx.Response | None:
-    if request.url.path != "/api/auth/login":
-        return None
-    return httpx.Response(
-        200,
-        headers=[
-            ("Set-Cookie", "slateops_csrf=fixture-csrf; Path=/; SameSite=Lax"),
-            ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly; SameSite=Lax"),
-        ],
-        json={"authenticated": True},
-    )
-
-
 def test_bulk_session_control_lists_before_and_after_and_sends_exact_delete(
     tmp_path: Path,
 ) -> None:
@@ -164,7 +152,7 @@ def test_bulk_session_control_lists_before_and_after_and_sends_exact_delete(
 
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal revoked
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(request)
@@ -214,7 +202,7 @@ def test_bulk_session_control_refuses_missing_live_sessions_before_delete(
     seen_methods: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen_methods.append(request.method)
@@ -238,7 +226,7 @@ def test_bulk_session_control_refuses_ambiguous_target_mapping_before_read(
     seen_methods: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen_methods.append(request.method)
@@ -260,7 +248,7 @@ def test_bulk_session_control_refuses_missing_target_mapping_before_read(tmp_pat
     action = plan_read_controls(dataset)[0]
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         return login if login is not None else httpx.Response(404)
 
     context = _context(tmp_path, dataset, handler)
@@ -279,7 +267,7 @@ def test_bulk_session_control_fails_when_post_readback_is_not_empty(tmp_path: Pa
     seen_methods: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen_methods.append(request.method)

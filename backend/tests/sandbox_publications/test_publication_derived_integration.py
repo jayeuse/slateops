@@ -26,11 +26,11 @@ from app.systems.openview.dashboards.service import stage_dashboard
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.derived.models import SandboxDerivedObject
 from app.systems.sandbox.designs.schemas import DepartmentDocument, SandboxDocument
-from app.systems.sandbox.designs.service import read_document, replace_document
 from app.systems.sandbox.publications.executor import PublicationError
-from app.systems.sandbox.publications.planner import PublicationPlan, publication_plan
+from app.systems.sandbox.publications.planner import PublicationPlan
 from app.systems.sandbox.publications.schemas import PublicationChange, PublicationCounts
 from tests.rbac.support import add_user, organization
+from tests.sandbox_publications.derived_support import review_draft
 from tests.sandbox_publications.support import (
     bound_department,
     publish_saved,
@@ -49,14 +49,6 @@ def _with_department(
         deep=True
     )
     return changed
-
-
-def _review(db: Session, publisher: User, document: SandboxDocument) -> tuple[Any, PublicationPlan]:
-    current = read_document(db)
-    saved = replace_document(
-        db, actor_id=publisher.id, expected_revision=current.revision, document=document
-    )
-    return saved, publication_plan(db, saved.document)
 
 
 def _publish(db: Session, publisher: User, saved: Any, review: PublicationPlan, key: str) -> None:
@@ -103,7 +95,7 @@ def test_sd_c1_review_lists_the_derived_set_under_a_new_department(
     db = integration_owner_db
     publisher, document = _published(db)
 
-    _saved, review = _review(db, publisher, _with_department(document, "dep-sales", "Sales"))
+    _saved, review = review_draft(db, publisher, _with_department(document, "dep-sales", "Sales"))
 
     assert not review.blockers
     assert list(review.changes) == [
@@ -134,7 +126,7 @@ def test_sd_c2_c3_publish_creates_the_set_with_its_links_and_comms_events(
         real_event(session, kind)
 
     monkeypatch.setattr(derived_planning, "organization_event", record_event)
-    saved, review = _review(db, publisher, _with_department(document, "dep-sales", "Sales"))
+    saved, review = review_draft(db, publisher, _with_department(document, "dep-sales", "Sales"))
     _publish(db, publisher, saved, review, "sales")
 
     sales = bound_department(db, "dep-sales")
@@ -243,7 +235,7 @@ def test_sd_c4_existing_departments_without_links_get_nothing(
 
     changed = _with_department(document, "dep-sales", "Sales")
     changed.design.modules[0].name = "Requests renamed"
-    saved, review = _review(db, publisher, changed)
+    saved, review = review_draft(db, publisher, changed)
     # SD5: the review itself derives nothing for departments this publish does not create.
     assert {
         change.sandbox_id.split("#")[0]
@@ -278,7 +270,7 @@ def test_sd_c5_a_failed_derived_step_rolls_back_the_whole_publish(
     db = integration_owner_db
     publisher, document = _published(db)
     before = _derived_counts(db)
-    saved, review = _review(db, publisher, _with_department(document, "dep-sales", "Sales"))
+    saved, review = review_draft(db, publisher, _with_department(document, "dep-sales", "Sales"))
 
     def fail(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("category helper failed")
@@ -299,7 +291,7 @@ def test_sd_c6_an_active_group_name_blocks_the_review(integration_owner_db: Sess
     db.add(taken)
     db.flush()
 
-    _saved, review = _review(db, publisher, _with_department(document, "dep-sales", "Sales"))
+    _saved, review = review_draft(db, publisher, _with_department(document, "dep-sales", "Sales"))
 
     assert [(b.code, b.target_id, b.message) for b in review.blockers] == [
         (
@@ -318,7 +310,7 @@ def test_sd_c8_a_new_closed_department_derives_only_its_board(
     before = _derived_counts(db)
     changed = _with_department(document, "dep-sales", "Sales", closed=True)
 
-    saved, review = _review(db, publisher, changed)
+    saved, review = review_draft(db, publisher, changed)
     assert [(c.kind, c.sandbox_id, c.action) for c in review.changes] == [
         ("board", "dep-sales#board", "create"),
         ("department", "dep-sales", "create"),
@@ -337,7 +329,7 @@ def test_sd_c21_two_new_departments_with_one_group_name_block_the_review(
         _with_department(document, "dep-sales", "Sales"), "dep-sales-lower", "sales"
     )
 
-    _saved, review = _review(db, publisher, changed)
+    _saved, review = review_draft(db, publisher, changed)
 
     assert [(b.code, b.target_id, b.message) for b in review.blockers] == [
         (
@@ -355,7 +347,7 @@ def test_sd_c26_the_publish_refuses_a_sync_that_made_more_than_its_review(
     db = integration_owner_db
     publisher, document = _published(db)
     before = _derived_counts(db)
-    saved, review = _review(db, publisher, _with_department(document, "dep-sales", "Sales"))
+    saved, review = review_draft(db, publisher, _with_department(document, "dep-sales", "Sales"))
     real = derived_planning.create_derived_items
 
     def one_more(session: Session, changes: Any, departments: Any, actor_id: Any) -> Any:

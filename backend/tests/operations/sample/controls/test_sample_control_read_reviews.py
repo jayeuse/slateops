@@ -21,6 +21,7 @@ from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.population.boards import project_board_logical_id
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.controls.sample_manage_wire import _id, _manage_run, _workspace_profile
 
 
@@ -64,7 +65,7 @@ def test_authored_reviews_follow_server_ids_and_frontend_queries(tmp_path: Path,
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if path == "/api/auth/login":
-            return httpx.Response(200, headers={"Set-Cookie": "slateops_csrf=c; Path=/"})
+            return login_reply()
         assert request.method == "GET" and not request.content
         requests[path] = dict(request.url.params)
         body: object = {"items": []}
@@ -219,7 +220,7 @@ def test_board_review_stops_when_access_or_selected_revision_is_invalid(
     def handler(request: httpx.Request) -> httpx.Response:
         paths.append(request.url.path)
         if request.url.path == "/api/auth/login":
-            return httpx.Response(200, headers={"Set-Cookie": "slateops_csrf=c; Path=/"})
+            return login_reply()
         if request.url.path.endswith("/my-access"):
             return httpx.Response(
                 200, json={"read": True, "manage": True, "write": True, "level": "manage"}

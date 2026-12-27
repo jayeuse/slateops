@@ -1,17 +1,18 @@
 """Per-table storage parameters, which `alembic check` does not compare (F12, F18)."""
 
-import os
 import subprocess
 from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import NullPool
 
-from tests.conftest import alembic_heads, guarded_create_engine
-from tests.database_pool import dispose_process_engines
-from tests.operations.migration_support import guarded_migration_environment, run_alembic
+from tests.conftest import alembic_heads
+from tests.operations.migration_support import (
+    MigratedDatabase,
+    migrated_database,
+    run_alembic,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -106,21 +107,14 @@ def test_each_audit_partition_has_its_own_storage_parameters(
 
 
 @pytest.fixture
-def migration() -> Iterator[tuple[dict[str, str], Engine]]:
+def migration() -> Iterator[MigratedDatabase]:
     """The test starts at the head and hands the database back at the head."""
-    environment = guarded_migration_environment()
-    [head] = alembic_heads()
-    dispose_process_engines()
-    engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
-    try:
-        yield environment, engine
-    finally:
-        run_alembic(environment, "upgrade", head)
-        engine.dispose()
+    with migrated_database() as database:
+        yield database
 
 
 def test_downgrade_resets_the_parameters_and_upgrade_restores_them(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration
     [head] = alembic_heads()
@@ -152,7 +146,7 @@ def _index_validity(engine: Engine) -> dict[str, bool]:
 
 
 def test_a_stopped_downgrade_rebuilds_its_invalid_index_on_the_rerun(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     # A real stop: a writer on `comms_presence` outlasts the 5 s lock limit, so the
     # concurrent build fails after its catalog row exists and leaves an INVALID index.

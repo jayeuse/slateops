@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import asdict
 from datetime import date
 
@@ -14,7 +13,8 @@ from operations.sample.board_text import post_text
 from operations.sample.controls.actions import plan_controls
 from operations.sample.packs.clinic import PACK, automations
 from operations.sample.scenario import build_dataset
-from tests.operations.sample.test_sample_text import MARKERS, RESERVED_DOMAIN, RUN_MARKERS
+from tests.operations.sample.packs.pack_support import marked, strings
+from tests.operations.sample.test_sample_text import RUN_MARKERS
 
 ANCHOR = date(2026, 9, 30)
 _FAMILIES = {
@@ -42,23 +42,6 @@ def _content_text() -> list[str]:
     return [value for value in values if value]
 
 
-def _marked(value: str) -> bool:
-    cleaned = RESERVED_DOMAIN.sub(" ", value)
-    for phrase in PACK.text.trade_phrases:
-        cleaned = re.sub(re.escape(phrase), " ", cleaned, flags=re.IGNORECASE)
-    return bool(MARKERS.search(cleaned))
-
-
-def _strings(value: object) -> list[str]:
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [text for item in value.values() for text in _strings(item)]
-    if isinstance(value, list | tuple):
-        return [text for item in value for text in _strings(item)]
-    return []
-
-
 def test_clinic_small_plans_every_control_family_from_its_own_people_and_records() -> None:
     dataset = build_dataset("small", 83, date(2026, 10, 2), organization=PACK)
     actions = plan_controls(dataset)
@@ -66,8 +49,8 @@ def test_clinic_small_plans_every_control_family_from_its_own_people_and_records
     assert len({action.key for action in actions}) == len(actions)
     actors = {person.key for person in PACK.actors.people} | {"admin", "operator"}
     assert {action.actor_key for action in actions} <= actors
-    texts = _strings([asdict(action) for action in actions])
-    assert [text for text in texts if _marked(text) or RUN_MARKERS.search(text)] == []
+    texts = strings([asdict(action) for action in actions])
+    assert [text for text in texts if marked(PACK, text) or RUN_MARKERS.search(text)] == []
 
 
 def test_all_clinic_generated_text_passes_the_marker_rule() -> None:
@@ -87,7 +70,7 @@ def test_all_clinic_generated_text_passes_the_marker_rule() -> None:
                             *(label for f in module.fields for label in f.options))]  # fmt: skip
     SandboxDocument.model_validate(dataset.document)
     values += [rule.name for rule in automations.AUTOMATIONS]
-    assert [value for value in values if _marked(value)] == []
+    assert [value for value in values if marked(PACK, value)] == []
     emails = [value for value in values if "@" in value and not value.startswith("@user:")]
     assert emails
     assert [value for value in emails if not value.rsplit("@", 1)[1].endswith(".example")] == []

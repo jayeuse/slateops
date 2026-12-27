@@ -18,7 +18,7 @@ from app.systems.boards.post_models import BoardPostRevision, publication_conten
 from app.systems.boards.post_router import router as post_router
 from app.systems.boards.post_schemas import PostCreate
 from app.systems.manage.audit.models import AuditAction, AuditLog
-from tests.boards.support import client, grant, member, project_board
+from tests.boards.support import client, grant, member, post_payload, project_board
 
 
 def _event_payload(board_revision: int, **changes: object) -> dict[str, object]:
@@ -34,19 +34,10 @@ def _event_payload(board_revision: int, **changes: object) -> dict[str, object]:
     }
 
 
-def _post_payload(board_revision: int, **changes: object) -> dict[str, object]:
-    return {
-        "board_revision": board_revision,
-        "title": "Opening notice",
-        "body": "The office is open.",
-        **changes,
-    }
-
-
 def test_external_link_contract_accepts_bounded_http_urls_and_rejects_credentials() -> None:
     link = {"label": " Guide ", "url": "https://example.org/docs?topic=boards"}
     event = EventCreate.model_validate(_event_payload(1, links=[link]))
-    post = PostCreate.model_validate(_post_payload(1, links=[link]))
+    post = PostCreate.model_validate(post_payload(1, links=[link]))
     assert event.links[0].label == "Guide"
     assert post.links[0].url == "https://example.org/docs?topic=boards"
     for invalid in (
@@ -61,13 +52,13 @@ def test_external_link_contract_accepts_bounded_http_urls_and_rejects_credential
         with pytest.raises(ValidationError):
             EventCreate.model_validate(_event_payload(1, links=[invalid]))
         with pytest.raises(ValidationError):
-            PostCreate.model_validate(_post_payload(1, links=[invalid]))
+            PostCreate.model_validate(post_payload(1, links=[invalid]))
     with pytest.raises(ValidationError):
         EventCreate.model_validate(_event_payload(1, links=[link] * 21))
     with pytest.raises(ValidationError):
-        PostCreate.model_validate(_post_payload(1, links=[link] * 21))
+        PostCreate.model_validate(post_payload(1, links=[link] * 21))
     with pytest.raises(ValidationError):
-        PostCreate.model_validate(_post_payload(1, audience={"kind": "everyone"}))
+        PostCreate.model_validate(post_payload(1, audience={"kind": "everyone"}))
 
 
 def test_the_publication_fingerprint_changes_with_links_and_nothing_else() -> None:
@@ -138,7 +129,7 @@ def test_post_links_are_immutable_in_publications_and_bind_retry_key(
     root = f"/api/boards/{board.id}/posts"
     first_link = {"label": "Policy", "url": "https://example.org/policy-v1"}
     second_link = {"label": "Policy", "url": "https://example.org/policy-v2"}
-    created = api.post(root, json=_post_payload(1, links=[first_link]))
+    created = api.post(root, json=post_payload(1, links=[first_link]))
     assert created.status_code == 201
     item_id = created.json()["id"]
     publish = {"board_revision": 2, "post_revision": 1, "publication_key": str(uuid7())}

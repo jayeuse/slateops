@@ -3,25 +3,16 @@
 
 import yaml
 
+from tests.compose_support import load_compose
 from tests.repository import REPOSITORY_ROOT
 
 ROOT = REPOSITORY_ROOT
 SUPABASE = ROOT / "infra/supabase"
 
 
-class ComposeLoader(yaml.SafeLoader):
-    pass
-
-
-ComposeLoader.add_constructor("!reset", lambda loader, node: loader.construct_sequence(node))
-
-
 def test_application_network_cannot_reach_meta_or_studio() -> None:
     base = yaml.safe_load((SUPABASE / "compose.yaml").read_text(encoding="utf-8"))
-    production = yaml.load(
-        (SUPABASE / "compose.production.yaml").read_text(encoding="utf-8"),
-        Loader=ComposeLoader,
-    )
+    production = load_compose(SUPABASE / "compose.production.yaml")
     services = base["services"]
     networks = {name: set(service.get("networks", [])) for name, service in services.items()}
     networks["api"] = set(production["services"]["api"]["networks"])
@@ -59,10 +50,7 @@ def test_gateway_explicitly_denies_metadata_paths_before_studio_fallback() -> No
 
 
 def test_api_mounts_only_logs_and_the_read_only_finished_export_root() -> None:
-    production = yaml.load(
-        (SUPABASE / "compose.production.yaml").read_text(encoding="utf-8"),
-        Loader=ComposeLoader,
-    )
+    production = load_compose(SUPABASE / "compose.production.yaml")
     api = production["services"]["api"]
     mounts = api["volumes"]
     assert {mount["target"] for mount in mounts} == {

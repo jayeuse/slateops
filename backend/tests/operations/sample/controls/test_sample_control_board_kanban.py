@@ -8,7 +8,6 @@ from secrets import token_urlsafe
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -31,7 +30,6 @@ from app.systems.platform.files import board_router as board_files
 from app.systems.platform.files.models import File
 from app.systems.platform.files.providers import transfer_admission
 from app.systems.platform.files.storage import get_storage
-from operations.sample.client import SampleClient
 from operations.sample.controls.board_kanban import KANBAN_ROUTES
 from operations.sample.controls.boards import execute_board_control, plan_board_controls
 from operations.sample.packs.registry import get_pack
@@ -44,6 +42,7 @@ from tests.boards.support import grant, member, project_board
 from tests.conftest import create_member
 from tests.fake_provider_support import install_fake_provider
 from tests.files.test_integration import Store
+from tests.operations.sample.client_support import app_client
 from tests.organization_scope_support import scoped_override
 from tests.rbac.support import organization
 
@@ -71,26 +70,6 @@ def _api(db: Session, actor: User, store: Store) -> TestClient:
         return response
 
     return TestClient(app)
-
-
-def _client(api: TestClient, journal: Path) -> SampleClient:
-    def forward(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/api/auth/login":
-            return httpx.Response(200, json={"ok": True}, headers=[
-                ("Set-Cookie", "slateops_csrf=fixture; Path=/"),
-                ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly"),
-            ])  # fmt: skip
-        headers = {key: value for key, value in request.headers.items() if key != "host"}
-        response = api.request(request.method, str(request.url), content=request.content,
-                               headers=headers)  # fmt: skip
-        return httpx.Response(
-            response.status_code, headers=response.headers, content=response.content
-        )
-
-    client = SampleClient("http://testserver", "http://localhost:3000", journal,
-                          transport=httpx.MockTransport(forward))  # fmt: skip
-    assert client.login("fixture@example.test", "fixture-only").status_code == 200
-    return client
 
 
 def _admin(db: Session, password: str, monkeypatch: pytest.MonkeyPatch) -> User:
@@ -136,8 +115,8 @@ def test_kanban_controls_cover_every_board_kanban_route_and_leave_no_card_conten
     journals = {"manager": tmp_path / "manager.jsonl", "admin": tmp_path / "admin.jsonl"}
     manager_key = kanban[0].actor_key
     context = PhaseExecutionContext(
-        clients={manager_key: _client(_api(db, manager, store), journals["manager"]),
-                 "admin": _client(_api(db, admin, store), journals["admin"])},
+        clients={manager_key: app_client(_api(db, manager, store), journals["manager"]),
+                 "admin": app_client(_api(db, admin, store), journals["admin"])},
         user_ids={manager_key: str(manager.id), "admin": str(admin.id)},
         group_ids={}, department_ids={}, module_ids={}, field_ids={},
         mappings={

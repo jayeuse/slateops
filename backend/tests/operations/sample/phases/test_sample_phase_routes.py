@@ -10,9 +10,7 @@ import httpx
 from operations.sample.client import SampleClient
 from operations.sample.packs.phase_types import PhaseAction
 from operations.sample.phases.actions import PhaseExecutionContext, execute_phase_action
-from tests.operations.sample.phases.sample_phase_http_helpers import (
-    sample_login_response as _login_response,
-)
+from tests.operations.sample.client_support import login_response
 from tests.operations.sample.phases.sample_phase_http_helpers import sample_phase_context
 
 ADMIN_ID = "6e6a48f9-77c2-44cc-8c4d-2f87a73d47e8"
@@ -67,7 +65,7 @@ def test_openview_archive_and_restore_use_owner_revision_and_real_audit_actions(
 
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal is_deleted, revision
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(request)
@@ -122,7 +120,7 @@ def test_end_session_reads_the_target_client_and_revokes_only_its_current_sessio
     seen: list[tuple[str, httpx.Request]] = []
 
     def target_handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(("target", request))
@@ -136,7 +134,7 @@ def test_end_session_reads_the_target_client_and_revokes_only_its_current_sessio
         )
 
     def admin_handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(("admin", request))
@@ -166,7 +164,7 @@ def test_end_session_reads_the_target_client_and_revokes_only_its_current_sessio
 
 def test_expected_role_refusal_records_no_primary_audit(tmp_path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         return httpx.Response(

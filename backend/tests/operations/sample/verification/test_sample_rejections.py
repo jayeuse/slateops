@@ -14,6 +14,7 @@ from operations.sample.verification.rejections import (
     invalid_record_data,
     outcome_matches,
 )
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.sample_datasets import sample_dataset
 
 
@@ -119,9 +120,7 @@ def test_stale_post_edit_reads_the_published_post_and_sends_its_previous_revisio
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/auth/login":
-            return httpx.Response(
-                200, json={}, headers=[("set-cookie", "slateops_csrf=c; Path=/")]
-            )
+            return login_reply()
         if request.method == "GET" and request.url.path == f"/api/boards/{board_id}":
             return httpx.Response(200, json={"id": board_id, "revision": 7})
         if request.method == "GET":

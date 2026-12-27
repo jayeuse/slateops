@@ -15,9 +15,7 @@ from operations.sample.phases.actions import (
     SamplePhaseActionError,
     execute_phase_action,
 )
-from tests.operations.sample.phases.sample_phase_http_helpers import (
-    sample_login_response as _login_response,
-)
+from tests.operations.sample.client_support import login_response
 from tests.operations.sample.phases.sample_phase_http_helpers import sample_phase_context
 
 ADMIN_ID = "6e6a48f9-77c2-44cc-8c4d-2f87a73d47e8"
@@ -50,7 +48,7 @@ def _context(tmp_path, handlers: Mapping[str, Any], *, mappings=None) -> PhaseEx
 
 def test_phase_execution_context_repr_redacts_admin_password(tmp_path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         assert login is not None
         return login
 
@@ -85,7 +83,7 @@ def test_promote_user_sends_only_planned_role_change_and_returns_safe_attributio
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(request)
@@ -120,7 +118,7 @@ def test_group_member_replacement_uses_live_revision_and_complete_member_list(tm
     group_body = {"id": GROUP_ID, "revision": 7, "member_ids": [TARGET_ID, MEMBER_ID]}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(request)
@@ -156,7 +154,7 @@ def test_group_access_replacement_stops_if_live_grant_differs_from_plan(tmp_path
     department_id = "56af8be1-8862-47a8-9906-1717395ccf20"
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(request)
@@ -196,7 +194,7 @@ def test_group_access_replacement_uses_planned_baseline_and_current_revision(tmp
     department_id = "56af8be1-8862-47a8-9906-1717395ccf20"
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(request)
@@ -245,7 +243,7 @@ def test_board_purge_preview_and_purge_keep_challenge_and_password_out_of_eviden
     confirmation_name = "Phase purge Board / Résumé"
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         seen.append(request)
@@ -318,7 +316,7 @@ def test_board_purge_preview_and_purge_keep_challenge_and_password_out_of_eviden
 
 def test_board_creation_rejects_non_string_server_id_as_safe_phase_error(tmp_path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         return httpx.Response(
@@ -344,7 +342,7 @@ def test_unknown_write_outcome_is_not_replayed(tmp_path) -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal write_count
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         if request.method == "GET":

@@ -5,7 +5,6 @@ gets new column keys, never the source's shares; a template creates nothing when
 refused.
 """
 
-from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 
@@ -35,15 +34,6 @@ from tests.worksheets.support import (
 )
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 class World:

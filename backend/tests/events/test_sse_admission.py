@@ -1,7 +1,6 @@
 """SSE admission contracts at the response boundary."""
 
 import asyncio
-from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -10,6 +9,7 @@ from uuid6 import uuid7
 from app.systems.platform.events import router as events_router
 from app.systems.platform.events.hub import EventHub, EventViewer
 from app.systems.platform.events.router import BoundedSSEStreamingResponse, EventPrincipal
+from tests.events.support import request_with_hub
 
 
 def test_events_endpoint_reserves_capacity_before_response_and_releases_on_start_failure(
@@ -17,7 +17,7 @@ def test_events_endpoint_reserves_capacity_before_response_and_releases_on_start
 ) -> None:
     async def exercise() -> None:
         hub = EventHub(max_subscribers=1)
-        request = _request_with_hub(hub)
+        request = request_with_hub(hub)
         principal = EventPrincipal("access-token")
         never = asyncio.Event()
 
@@ -70,5 +70,3 @@ def _user() -> object:
     return EventViewer(user_id=uuid7(), role="member", module_ids=frozenset())
 
 
-def _request_with_hub(hub: EventHub) -> object:
-    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(events_hub=hub)))

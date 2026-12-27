@@ -1,6 +1,5 @@
 """Sheet changes are audited with IDs only and no department (H1, H2, D5.1, D5.2; SH-45)."""
 
-from collections.abc import Iterator
 
 import pytest
 from fastapi import FastAPI
@@ -15,15 +14,6 @@ pytestmark = pytest.mark.integration
 SHEET_TABLES = (
     "worksheets", "worksheet_rows", "worksheet_row_links", "worksheet_row_revisions",
 )
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 def test_sheet_audit_rows_show_ids_but_no_title_values_columns_or_targets(

@@ -11,6 +11,7 @@ from operations.sample.packs.interface import PackLinks
 from operations.sample.packs.types import FieldSpec
 from operations.sample.population.activity import create_data
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.packs.test_sample_packs import _TINY_PACK, _tiny_value
 
 
@@ -135,7 +136,7 @@ def test_a_followup_waits_for_the_flag_and_stops_if_it_does_not_arrive(
     def handler(request):
         nonlocal parent_id, polls
         if request.url.path == "/api/auth/login":
-            return httpx.Response(200, json={}, headers={"set-cookie": "slateops_csrf=c; Path=/"})
+            return login_reply()
         body = json.loads(request.content) if request.content else {}
         if request.method == "POST" and request.url.path == "/api/records":
             if body["module_id"] == dataset.module_ids["updates"]:

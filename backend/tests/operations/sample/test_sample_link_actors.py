@@ -17,6 +17,7 @@ from operations.sample.population.activity import run_activity
 from operations.sample.scenario import build_dataset
 from operations.sample.verification.core import verify_records_and_relationships
 from operations.seed_sample_data import build_plan_summary
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.packs.test_school_access import _LEVEL_RANK, _module_level
 from tests.operations.sample.sample_datasets import sample_dataset
 from tests.operations.sample.test_sample_actor_access import _restricted_pack
@@ -188,14 +189,7 @@ def test_activity_uses_the_link_writer_client_for_writes_reconciliation_and_mapp
         def request(request):
             nonlocal attempted_busy
             if request.url.path == "/api/auth/login":
-                return httpx.Response(
-                    200,
-                    json={"authenticated": True},
-                    headers=[
-                        ("set-cookie", "slateops_access=opaque; Path=/"),
-                        ("set-cookie", "slateops_csrf=csrf; Path=/"),
-                    ],
-                )
+                return login_reply()
             if request.url.path == "/api/records" and request.method == "POST":
                 payload = json.loads(request.content)
                 record = queues[payload["module_id"]].pop(0)

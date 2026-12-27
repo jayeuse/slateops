@@ -6,8 +6,7 @@ base command and adds the six settings, and development keeps PostgreSQL's defau
 
 from typing import Any
 
-import yaml
-
+from tests.compose_support import load_compose
 from tests.repository import REPOSITORY_ROOT
 
 SUPABASE = REPOSITORY_ROOT / "infra/supabase"
@@ -21,15 +20,8 @@ PRODUCTION_SETTINGS = [
 ]
 
 
-class _ComposeLoader(yaml.SafeLoader):
-    pass
-
-
-_ComposeLoader.add_constructor("!reset", lambda loader, node: loader.construct_sequence(node))
-
-
 def _db(name: str) -> dict[str, Any]:
-    document = yaml.load((SUPABASE / name).read_text(encoding="utf-8"), Loader=_ComposeLoader)
+    document = load_compose(SUPABASE / name)
     service: dict[str, Any] = document["services"]["db"]
     return service
 

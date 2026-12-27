@@ -15,12 +15,15 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
+from typing import NamedTuple
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, event, text
+from sqlalchemy.pool import NullPool
 
-from tests.conftest import _guard_integration_database
+from tests.conftest import _guard_integration_database, alembic_heads, guarded_create_engine
+from tests.database_pool import dispose_process_engines
 
 _SCRIPT_LOCATION = str(Path(__file__).resolve().parents[2] / "migrations")
 # alembic.ini's console format for the ``alembic`` logger.
@@ -211,3 +214,43 @@ def run_alembic(environment: dict[str, str], operation: str, revision: str | Non
         raise subprocess.CalledProcessError(
             1, [sys.executable, "-m", "alembic", *arguments], stderr=str(error)
         ) from error
+
+
+class MigratedDatabase(NamedTuple):
+    environment: dict[str, str]
+    engine: Engine
+
+
+@contextmanager
+def migrated_database(start: str | None = None) -> Iterator[MigratedDatabase]:
+    """The database at revision `start`, or at the head without one.
+
+    It goes back to the head afterwards, where Alembic must find no difference from the models.
+    """
+    environment = guarded_migration_environment()
+    [head] = alembic_heads()
+    dispose_process_engines()
+    engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
+    try:
+        if start is not None:
+            run_alembic(environment, "downgrade", start)
+        yield MigratedDatabase(environment, engine)
+    finally:
+        run_alembic(environment, "upgrade", head)
+        run_alembic(environment, "check")
+        engine.dispose()
+
+
+@contextmanager
+def migration_statements() -> Iterator[list[str]]:
+    """Each statement that any engine runs, as Alembic opens its own."""
+    seen: list[str] = []
+
+    def record(_conn, _cursor, statement, _parameters, _context, _executemany) -> None:
+        seen.append(statement.strip())
+
+    event.listen(Engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(Engine, "before_cursor_execute", record)

@@ -40,15 +40,6 @@ NS = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 HEADER = ["Student", "Name", "Note", "Points", "Mark", "Status", "Teacher", "Done", "Due"]
 
 
-@pytest.fixture(scope="module")
-def application() -> Any:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
-
-
 @pytest.fixture
 def world(integration_db: Session, application: FastAPI) -> tuple[SheetWorld, Students]:
     """Two rows written through route 10: a linked student and an unlinked one."""

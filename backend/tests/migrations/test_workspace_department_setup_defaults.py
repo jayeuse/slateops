@@ -1,18 +1,14 @@
 """The setup-defaults revision gives every existing organization all four items, refuses any
 other shape at the database, and its downgrade removes only the column (BE-SD6)."""
 
-import os
 from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.pool import NullPool
 from uuid6 import uuid7
 
-from tests.conftest import alembic_heads, guarded_create_engine
-from tests.database_pool import dispose_process_engines
-from tests.operations.migration_support import guarded_migration_environment, run_alembic
+from tests.operations.migration_support import MigratedDatabase, migrated_database, run_alembic
 
 pytestmark = pytest.mark.integration
 
@@ -30,19 +26,10 @@ REFUSED_VALUES = (
 
 
 @pytest.fixture
-def migration() -> Iterator[tuple[dict[str, str], Engine]]:
+def migration() -> Iterator[MigratedDatabase]:
     """The test starts at the previous revision and hands the database back at the head."""
-    environment = guarded_migration_environment()
-    [head] = alembic_heads()
-    dispose_process_engines()
-    engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
-    run_alembic(environment, "downgrade", PREVIOUS)
-    try:
-        yield environment, engine
-    finally:
-        run_alembic(environment, "upgrade", head)
-        run_alembic(environment, "check")
-        engine.dispose()
+    with migrated_database(PREVIOUS) as database:
+        yield database
 
 
 def _defaults(connection: Connection, org_id: object) -> object:
@@ -61,7 +48,7 @@ def _defaults(connection: Connection, org_id: object) -> object:
 
 
 def test_upgrade_sets_all_four_items_on_existing_organizations_and_downgrade_drops_them(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration
     org_id = uuid7()

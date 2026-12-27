@@ -26,6 +26,7 @@ from operations.sample.population.automations import (
     validate_automation_candidates,
 )
 from operations.sample.population.run import SamplePopulationError
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.sample_datasets import sample_dataset
 
 
@@ -76,7 +77,7 @@ def test_automation_record_edit_uses_the_read_revision_like_the_frontend(
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/auth/login":
-            return httpx.Response(200, headers={"Set-Cookie": "slateops_csrf=fixture; Path=/"})
+            return login_reply()
         if request.method == "GET" and request.url.path.startswith("/api/automations/"):
             return httpx.Response(
                 200,
@@ -154,7 +155,7 @@ def test_automation_readback_requires_succeeded_run_and_action_result(tmp_path: 
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal polls
         if request.url.path == "/api/auth/login":
-            return httpx.Response(200, headers={"Set-Cookie": "slateops_csrf=fixture; Path=/"})
+            return login_reply()
         if request.url.path == f"/api/automations/{automation_id}/runs":
             polls += 1
             return httpx.Response(
@@ -212,7 +213,7 @@ def test_matching_record_value_without_succeeded_run_is_not_completion(tmp_path:
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal run_polls
         if request.url.path == "/api/auth/login":
-            return httpx.Response(200, headers={"Set-Cookie": "slateops_csrf=fixture; Path=/"})
+            return login_reply()
         if request.url.path == f"/api/automations/{automation_id}/runs":
             run_polls += 1
             return httpx.Response(
@@ -255,7 +256,7 @@ def test_create_sample_automations_starts_off_then_switches_on(tmp_path: Path) -
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/auth/login":
-            return httpx.Response(200, headers={"Set-Cookie": "slateops_csrf=fixture; Path=/"})
+            return login_reply()
         calls.append((request.method, request.url.path))
         body = json.loads(request.content)
         if request.method == "POST":
@@ -295,7 +296,7 @@ def test_create_sample_automations_refuses_a_pool_that_stays_on(tmp_path: Path) 
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/auth/login":
-            return httpx.Response(200, headers={"Set-Cookie": "slateops_csrf=fixture; Path=/"})
+            return login_reply()
         return httpx.Response(
             201, json={"id": str(uuid4()), "enabled": True, "updated_at": "2026-10-02T00:00:00Z"}
         )

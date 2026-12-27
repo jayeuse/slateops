@@ -13,9 +13,12 @@ from contextlib import contextmanager
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, func, select, text
+from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.core.database.organization_scope import scope_session
+from app.systems.manage.audit.models import AuditLog, SecurityEvent
 from app.systems.manage.workspace.models import WorkspaceProfile
 from tests.conftest import guarded_pooled_engine
 
@@ -167,3 +170,12 @@ def written_counts() -> tuple[int, int]:
             int(connection.scalar(text("SELECT count(*) FROM public.audit_logs")) or 0),
             int(connection.scalar(text("SELECT count(*) FROM public.security_events")) or 0),
         )
+
+
+def organization_written_counts(db: Session, org_id: UUID) -> tuple[int, int]:
+    # Count under one fixed organization binding; each request rebinds the shared session.
+    scope_session(db, org_id)
+    return (
+        db.scalar(select(func.count()).select_from(AuditLog)) or 0,
+        db.scalar(select(func.count()).select_from(SecurityEvent)) or 0,
+    )

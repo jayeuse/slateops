@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import date
-
-from operations.sample.blueprint import SampleDataset, SampleRecord
-from operations.sample.packs.types import JsonValue
+from operations.sample.blueprint import SampleDataset
+from tests.operations.sample.packs.pack_support import field_day
 
 # Relationship, parent date field, child date field, and whether the dates are equal.
 # The parent is the relationship end created first.
@@ -38,11 +36,6 @@ _PAST = (
 )
 
 
-def _day(dataset: SampleDataset, record: SampleRecord, field_key: str) -> date | None:
-    value: JsonValue = record.data.get(dataset.field_ids[record.module_key][field_key])
-    return date.fromisoformat(value[:10]) if isinstance(value, str) else None
-
-
 def validate_dates(dataset: SampleDataset) -> None:
     records = {record.logical_id: record for record in dataset.records}
     relationships = {spec.key: spec for spec in dataset.organization.catalog.relationships}
@@ -55,7 +48,8 @@ def validate_dates(dataset: SampleDataset) -> None:
         for edge in edges:
             source, target = records[edge.source_record_id], records[edge.target_record_id]
             parent, child = (target, source) if spec.child == "source" else (source, target)
-            earlier, later = _day(dataset, parent, parent_field), _day(dataset, child, child_field)
+            earlier = field_day(dataset, parent, parent_field)
+            later = field_day(dataset, child, child_field)
             if earlier is None or later is None:
                 continue  # A draft claim is not submitted yet.
             assert (earlier == later) if same_day else (earlier <= later), (
@@ -66,8 +60,8 @@ def validate_dates(dataset: SampleDataset) -> None:
     for module_key, field_key in _PAST:
         for record in dataset.records:
             if record.module_key == module_key:
-                day = _day(dataset, record, field_key)
+                day = field_day(dataset, record, field_key)
                 assert day is None or day <= dataset.anchor_date, (record.logical_id, field_key)
-    excursion = _day(dataset, records["temperature_logs:000001"], "check_date")
-    incident = _day(dataset, records["incident_reports:000001"], "occurred_on")
+    excursion = field_day(dataset, records["temperature_logs:000001"], "check_date")
+    incident = field_day(dataset, records["incident_reports:000001"], "occurred_on")
     assert excursion == incident

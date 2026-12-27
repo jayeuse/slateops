@@ -24,7 +24,6 @@ from tests.comms.routes.message_support import (
     _bootstrap,
     _edit,
     _error,
-    _etag,
     _live,
     _ok,
     _payload,
@@ -34,8 +33,9 @@ from tests.comms.routes.message_support import (
     _tombstone,
     _unread,
 )
+from tests.comms.routes.structure_support import _tag
 from tests.race_support import WAIT, backend_pid, wait_until_blocked_by
-from tests.relationships_integration.test_statement_budgets import _statements
+from tests.statement_support import recorded_statements
 
 pytestmark = pytest.mark.integration
 
@@ -107,7 +107,7 @@ def test_send_replays_the_current_edited_or_deleted_resource_without_message_pre
     assert created.headers["location"] == location
     current = api.get(location)
     assert _ok(current) == first
-    old_etag = _etag(current)
+    old_etag = _tag(current)
     assert _ok(api.post(path, json=original)) == first
 
     edit_body = _edit()
@@ -118,7 +118,7 @@ def test_send_replays_the_current_edited_or_deleted_resource_without_message_pre
     _timestamp(edited["edited_at"])
     current = api.get(location)
     assert _ok(current) == edited
-    assert _etag(current) != old_etag
+    assert _tag(current) != old_etag
     assert _ok(api.post(path, json=original)) == edited
     _error(
         api.post(path, json={**original, "body": "Different original payload"}),
@@ -183,7 +183,7 @@ def test_sparse_timeline_has_exclusive_cursors_and_flat_page_queries(message_rou
     # Both sizes include a live root with thread metadata and populated mentions;
     # an optional enrichment query appearing only in the larger page is not N+1.
     for limit, expected in ((1, [1]), (4, [1, 3, 7, 9])):
-        with _statements(case.world.runtime) as statements:
+        with recorded_statements(case.world.runtime) as statements:
             page = _ok(api.get(path, params={"limit": limit, "after_seq": 0}))
         counts.append(len(statements))
         assert [item["seq"] for item in page["items"]] == expected

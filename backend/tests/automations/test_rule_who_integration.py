@@ -13,7 +13,6 @@ Covers:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
 from uuid import UUID
 
 import pytest
@@ -36,6 +35,7 @@ from app.systems.sandbox.record_events.models import RecordEvent, RecordEventSta
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import router as records_router
 from app.systems.sandbox.relationships.router import router as relationships_router
+from tests.automations.support import create_and_enable_rule
 from tests.licensing.support import install_edition, use_development_key
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
@@ -78,20 +78,6 @@ class _WhoWorld:
         app.include_router(relationships_router, prefix="/api")
         app.dependency_overrides[get_db] = lambda: self.db
         return with_live_session(TestClient(app), self.db, user)
-
-
-def _create_and_enable_rule(client: TestClient, module_id: UUID, body: dict[str, Any]) -> UUID:
-    created = client.post(f"/api/modules/{module_id}/automations", json=body)
-    assert created.status_code == 201, created.text
-    rule_id = UUID(created.json()["id"])
-    updated_at = created.json()["updated_at"]
-    enabled = client.patch(
-        f"/api/automations/{rule_id}",
-        json={"enabled": True},
-        headers={"If-Match": f'"{updated_at}"'},
-    )
-    assert enabled.status_code == 200, enabled.text
-    return rule_id
 
 
 @pytest.fixture
@@ -359,7 +345,7 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
 
     w = who_world
     with w.client(w.dept_manager) as mgr:
-        rule_is_approver = _create_and_enable_rule(
+        rule_is_approver = create_and_enable_rule(
             mgr,
             w.requests.id,
             {
@@ -376,7 +362,7 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
                 ],
             },
         )
-        rule_not_requester = _create_and_enable_rule(
+        rule_not_requester = create_and_enable_rule(
             mgr,
             w.requests.id,
             {
@@ -393,7 +379,7 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
                 ],
             },
         )
-        _create_and_enable_rule(
+        create_and_enable_rule(
             mgr,
             w.requests.id,
             {
@@ -561,7 +547,7 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
 
     w = who_world
     with w.client(w.dept_manager) as mgr:
-        recv_rule = _create_and_enable_rule(
+        recv_rule = create_and_enable_rule(
             mgr,
             w.receivable.id,
             {
@@ -578,7 +564,7 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
                 ],
             },
         )
-        _create_and_enable_rule(
+        create_and_enable_rule(
             mgr,
             w.paylist.id,
             {

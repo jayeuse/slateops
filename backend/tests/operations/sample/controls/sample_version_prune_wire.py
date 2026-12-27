@@ -7,6 +7,8 @@ from uuid import NAMESPACE_URL, uuid5
 
 import httpx
 
+from tests.operations.sample.client_support import login_reply
+
 ADMIN_ID = "6e6a48f9-77c2-44cc-8c4d-2f87a73d47e8"
 RUN_ID = "4e2f9a7c" * 4
 DOCUMENT_ID = "76697e42-5d48-48a5-8ca6-c378e1cf9880"
@@ -193,13 +195,7 @@ class VersionPruneWire:
         path, method = request.url.path, request.method
         body = json.loads(request.content) if request.content else {}
         if path == "/api/auth/login":
-            return httpx.Response(
-                200,
-                json={"authenticated": True},
-                headers={
-                    "Set-Cookie": "slateops_csrf=fixture; Path=/; SameSite=Lax",
-                },
-            )
+            return login_reply()
         if path == "/api/auth/me":
             return httpx.Response(
                 200,

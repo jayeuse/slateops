@@ -12,7 +12,7 @@ import pytest
 
 import operations.sample.controls.access as access_controls
 from operations.sample.blueprint import SampleDataset
-from operations.sample.client import SampleClient, SampleWriteOutcomeUnknown
+from operations.sample.client import SampleWriteOutcomeUnknown
 from operations.sample.controls.access import (
     CONTROL_ROUTES,
     execute_access_control,
@@ -25,6 +25,7 @@ from operations.sample.packs import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.phases.plan import plan_phases
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_response, signed_in_client
 from tests.operations.sample.controls.access_invitation_fixtures import (
     INVITATION_CASES,
     LINK,
@@ -64,33 +65,12 @@ def _guest_key(dataset: SampleDataset) -> str:
     )
 
 
-def _login_response(request: httpx.Request) -> httpx.Response | None:
-    if request.url.path != "/api/auth/login":
-        return None
-    return httpx.Response(
-        200,
-        headers=[
-            ("Set-Cookie", "slateops_csrf=fixture-csrf; Path=/; SameSite=Lax"),
-            ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly; SameSite=Lax"),
-        ],
-        json={"authenticated": True},
-    )
-
-
-def _client(tmp_path: Path, handler) -> SampleClient:
-    client = SampleClient(
-        "http://sample.test",
-        "http://localhost",
-        tmp_path / "requests.jsonl",
-        transport=httpx.MockTransport(handler),
-    )
-    assert client.login("sample@example.test", "fixture-only").status_code == 200
-    return client
-
-
 def _context(tmp_path: Path, dataset: SampleDataset, handler) -> PhaseExecutionContext:
     return PhaseExecutionContext(
-        clients={"admin": _client(tmp_path, handler), "operator": _client(tmp_path, handler)},
+        clients={
+            "admin": signed_in_client(tmp_path, handler),
+            "operator": signed_in_client(tmp_path, handler),
+        },
         user_ids={
             "admin": ADMIN_ID,
             "operator": OPERATOR_ID,
@@ -242,7 +222,7 @@ def test_access_controls_call_ui_routes_and_restore_the_planned_state(
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal group, group_revision, group_deleted, guest_deleted, invitation_revoked
         nonlocal reads_since_write, fault_hit
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         requests.append(request)
@@ -490,7 +470,7 @@ def test_group_rename_fails_closed_without_a_current_etag(tmp_path: Path) -> Non
     requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         requests.append(request)
@@ -521,13 +501,13 @@ def test_access_verifier_reports_malformed_recorded_plan(tmp_path: Path) -> None
     dataset = _dataset()
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         pytest.fail(f"Unexpected request while rejecting malformed plan: {request.url.path}")
 
     counts, issues = verify_access_controls(
-        _client(tmp_path, handler),
+        signed_in_client(tmp_path, handler),
         dataset,
         {"control_plan": [{}], "control_results": []},
         admin_id=ADMIN_ID,

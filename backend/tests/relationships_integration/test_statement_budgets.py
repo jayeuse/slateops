@@ -25,15 +25,13 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import event, select, text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -41,6 +39,7 @@ from app.common.dependencies import CurrentIdentity, get_current_identity
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.users.models import Membership
 from tests.organization_scope_support import scoped_override
+from tests.statement_support import recorded_statements
 
 pytestmark = [
     pytest.mark.integration,
@@ -68,22 +67,6 @@ BUDGETS = {
     "POST /api/records/batch-update (1 item)": 22,
     "POST /api/records/batch-update (3 items)": 38,
 }
-
-
-@contextmanager
-def _statements(engine: Any) -> Iterator[list[str]]:
-    executed: list[str] = []
-
-    def record(_connection: object, _cursor: object, statement: str, *_args: object) -> None:
-        # Binding the transaction to its organization is infrastructure, not route work.
-        if "set_config('slateops.org_id'" not in statement:
-            executed.append(" ".join(statement.split())[:160])
-
-    event.listen(engine, "before_cursor_execute", record)
-    try:
-        yield executed
-    finally:
-        event.remove(engine, "before_cursor_execute", record)
 
 
 @dataclass(frozen=True)
@@ -190,7 +173,7 @@ def _measure(fixture: Any) -> dict[str, list[str]]:
     engine = fixture.runtime_engine
     measured: dict[str, list[str]] = {}
     with fixture.client(fixture.writer) as client:
-        with _statements(engine) as executed:
+        with recorded_statements(engine) as executed:
             created = client.post(
                 "/api/records",
                 json={
@@ -204,12 +187,12 @@ def _measure(fixture: Any) -> dict[str, list[str]]:
         fixture._all_ids.add(UUID(record["id"]))
         measured["POST /api/records"] = executed
 
-        with _statements(engine) as executed:
+        with recorded_statements(engine) as executed:
             read = client.get(f"/api/records/{record['id']}")
         assert read.status_code == 200, read.text
         measured["GET /api/records/{record_id}"] = executed
 
-        with _statements(engine) as executed:
+        with recorded_statements(engine) as executed:
             # The edit hands the record to another reader, who is notified.
             edited = client.patch(
                 f"/api/records/{record['id']}",
@@ -220,7 +203,7 @@ def _measure(fixture: Any) -> dict[str, list[str]]:
         assert edited.json()["display_values"] == {owner: fixture.guest.username, status: "Done"}
         measured["PATCH /api/records/{record_id}"] = executed
 
-        with _statements(engine) as executed:
+        with recorded_statements(engine) as executed:
             linked = client.post(
                 "/api/relationships",
                 json={
@@ -232,7 +215,7 @@ def _measure(fixture: Any) -> dict[str, list[str]]:
         assert linked.status_code == 201, linked.text
         measured["POST /api/relationships"] = executed
 
-        with _statements(engine) as executed:
+        with recorded_statements(engine) as executed:
             assigned = client.put(
                 f"/api/relationships/fields/{graph.field_id}/sources/{graph.source_id}",
                 json={"target_record_id": str(graph.target_id)},
@@ -242,13 +225,13 @@ def _measure(fixture: Any) -> dict[str, list[str]]:
 
         # Two resolutions of the same access each today (K43): one condition holds two
         # module filters, and the delete checks the link and then the change.
-        with _statements(engine) as executed:
+        with recorded_statements(engine) as executed:
             listed = client.get(f"/api/relationships?field_id={link_field}")
         assert listed.status_code == 200, listed.text
         assert [item["id"] for item in listed.json()["items"]] == [linked.json()["id"]]
         measured["GET /api/relationships"] = executed
 
-        with _statements(engine) as executed:
+        with recorded_statements(engine) as executed:
             removed = client.delete(f"/api/relationships/{linked.json()['id']}")
         assert removed.status_code == 204, removed.text
         measured["DELETE /api/relationships/{relationship_id}"] = executed
@@ -263,10 +246,10 @@ def _measure(fixture: Any) -> dict[str, list[str]]:
             fixture._all_ids.add(UUID(more.json()["id"]))
             rows.append(more.json())
         _batch_identity(fixture)
-        with _statements(engine) as executed:
+        with recorded_statements(engine) as executed:
             rows[0] = _batch(client, graph.source_module_id, text_field, rows[:1], "one")[0]
         measured["POST /api/records/batch-update (1 item)"] = executed
-        with _statements(engine) as executed:
+        with recorded_statements(engine) as executed:
             _batch(client, graph.source_module_id, text_field, rows, "three")
         measured["POST /api/records/batch-update (3 items)"] = executed
     return measured

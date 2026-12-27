@@ -7,7 +7,6 @@ stored; the grid, the sort, the totals, the export and computed columns read the
 
 import csv
 import io
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -23,15 +22,6 @@ from tests.worksheets.support import SheetWorld, Students, add_sheet, add_studen
 pytestmark = pytest.mark.integration
 BLANK = {"value": None}
 NO_ACCESS = {"state": "no_access"}
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 def _link(students: Students, key: str = "c1", name: str = "Student") -> dict[str, Any]:

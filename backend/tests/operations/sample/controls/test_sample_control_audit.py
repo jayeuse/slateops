@@ -17,6 +17,7 @@ from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.scenario import build_dataset
 from operations.sample.verification.route_coverage import read_route_evidence
+from tests.operations.sample.client_support import login_reply
 
 HEADERS = ["Date", "User", "Entity", "Action", "Target", "Before", "After"]
 
@@ -54,7 +55,7 @@ def _execute(tmp_path: Path, *, operation="audit_review", pack_key="harbor", fau
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/auth/login":
-            return httpx.Response(200, headers={"Set-Cookie": "slateops_csrf=fixture; Path=/"})
+            return login_reply()
         assert request.method == "GET"
         seen.append(request)
         if request.url.path == "/api/audit-logs":

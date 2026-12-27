@@ -6,7 +6,6 @@ what that person sees now, masked. A cell the person sees as No access cannot be
 
 import json
 import time
-from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
@@ -36,20 +35,6 @@ from tests.worksheets.support import (
 )
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
-
-
-@pytest.fixture
-def world(integration_db: Session) -> SheetWorld:
-    return sheet_world(integration_db)
 
 
 @pytest.fixture

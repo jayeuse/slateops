@@ -11,9 +11,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from app.systems.manage.workspace.models import PlatformSettings
+from tests.compose_support import load_compose
 from tests.postgres_runtime import DisposablePostgres
 from tests.repository import REPOSITORY_ROOT
 
@@ -26,15 +25,8 @@ LIMIT_SETTINGS = ("GOTRUE_SESSIONS_INACTIVITY_TIMEOUT", "GOTRUE_DB_CLEANUP_ENABL
 BASE_ONLY = (*LIMIT_SETTINGS, "GOTRUE_AUDIT_LOG_DISABLE_POSTGRES")
 
 
-class _ComposeLoader(yaml.SafeLoader):
-    pass
-
-
-_ComposeLoader.add_constructor("!reset", lambda loader, node: loader.construct_sequence(node))
-
-
 def _auth_environment(path: Path) -> dict[str, Any]:
-    document = yaml.load(path.read_text(encoding="utf-8"), Loader=_ComposeLoader)
+    document = load_compose(path)
     environment = document.get("services", {}).get("auth", {}).get("environment", {})
     if isinstance(environment, list):
         environment = dict(item.split("=", 1) for item in environment)

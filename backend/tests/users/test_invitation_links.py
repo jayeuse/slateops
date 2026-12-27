@@ -24,7 +24,6 @@ from app.core.database import get_db
 from app.core.integrations.supabase_admin_accounts import generate_invitation_link
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
-    SupabaseAuthClient,
     SupabaseAuthUnavailable,
 )
 from app.systems.access.auth import router as auth_routes
@@ -40,21 +39,13 @@ from app.systems.access.users.coordination import (
 from app.systems.access.users.email_setup import EmailNotConfigured
 from app.systems.access.users.models import UserStatus
 from app.systems.manage.workspace.models import WorkspaceProfile
-from tests.auth.provider_jwt_support import provider_settings
 from tests.conftest import create_member
 from tests.organization_scope_support import scoped_override
+from tests.users.user_support import answering_provider
 
 PROVIDER_ID = UUID("0192f0c1-0000-7000-8000-000000000001")
 HASH = "a" * 56
 EMAIL = "person@example.test"
-
-
-def _provider(status: int, body: object, seen: list[httpx.Request]) -> SupabaseAuthClient:
-    def respond(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return httpx.Response(status, json=body)
-
-    return SupabaseAuthClient(provider_settings(), transport=httpx.MockTransport(respond))
 
 
 def test_ac_l1_generate_link_asks_auth_for_an_invite_link_and_sends_no_email() -> None:
@@ -62,7 +53,7 @@ def test_ac_l1_generate_link_asks_auth_for_an_invite_link_and_sends_no_email() -
     body = {"id": str(PROVIDER_ID), "email": EMAIL, "hashed_token": HASH,
             "verification_type": "invite", "action_link": "http://auth/verify?token=x"}
 
-    link = generate_invitation_link(_provider(200, body, seen), EMAIL)
+    link = generate_invitation_link(answering_provider(200, body, seen), EMAIL)
 
     assert (link.user.id, link.hashed_token) == (PROVIDER_ID, HASH)
     assert [(request.method, request.url.path) for request in seen] == [
@@ -93,7 +84,7 @@ def test_ac_l1_generate_link_fails_closed_on_a_refused_or_unexpected_answer(
     status: int, body: object, error: type[Exception]
 ) -> None:
     with pytest.raises(error):
-        generate_invitation_link(_provider(status, body, []), EMAIL)
+        generate_invitation_link(answering_provider(status, body, []), EMAIL)
 
 
 def test_ac_l1_the_link_lands_on_the_invitation_completion_page() -> None:

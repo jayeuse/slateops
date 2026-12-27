@@ -25,15 +25,6 @@ from tests.worksheets.support import (
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture(scope="module")
-def application() -> Any:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
-
-
 class History:
     def __init__(self, application: FastAPI, db: Session, world: SheetWorld,
                  students: Students) -> None:

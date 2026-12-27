@@ -8,28 +8,17 @@ plan's shape, so it stays out.
 
 from typing import Any
 
-import yaml
-
+from tests.compose_support import load_compose
 from tests.repository import REPOSITORY_ROOT
 
 PROFILES = ("development", "production")
 PLANNER_SETTINGS = ("random_page_cost", "effective_cache_size", "work_mem")
 
 
-class _ComposeLoader(yaml.SafeLoader):
-    pass
-
-
-_ComposeLoader.add_constructor("!reset", lambda loader, node: loader.construct_sequence(node))
-
-
 def production_planner_values() -> dict[str, str]:
     """The planner values of the production overlay's `db` command (`-c name=value`)."""
 
-    overlay = yaml.load(
-        (REPOSITORY_ROOT / "infra/supabase/compose.production.yaml").read_text(encoding="utf-8"),
-        Loader=_ComposeLoader,
-    )
+    overlay = load_compose(REPOSITORY_ROOT / "infra/supabase/compose.production.yaml")
     command = overlay["services"]["db"].get("command", [])
     values = dict(
         argument.split("=", 1)

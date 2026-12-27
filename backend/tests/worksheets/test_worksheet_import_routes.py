@@ -21,15 +21,6 @@ pytestmark = pytest.mark.integration
 PATH = "/api/worksheet-import-files"
 
 
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
-
-
 @pytest.fixture
 def events(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     found: list[Any] = []

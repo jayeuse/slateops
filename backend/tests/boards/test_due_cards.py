@@ -1,11 +1,8 @@
 """My calendar's "My cards · Due": the viewer's due cards across every Board they read."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import UTC, date, datetime
 
 import pytest
-from sqlalchemy import event as sqlalchemy_event
 from sqlalchemy.orm import Session
 
 from app.systems.access.policy.models import AccessLevel
@@ -22,6 +19,7 @@ from tests.boards.kanban_support import (
     record_source,
 )
 from tests.boards.support import client, grant, member, project_board
+from tests.statement_support import recorded_statements
 
 ROOT = "/api/boards/cards/due"
 CALENDAR_ROOT = "/api/boards/cards/calendar"
@@ -34,22 +32,6 @@ def _due(db: Session, actor: User, **params: str | int):
 
 def _calendar(db: Session, actor: User, **params: str | int):
     return client(db, actor, due_router).get(CALENDAR_ROOT, params={**NOVEMBER, **params})
-
-
-@contextmanager
-def _statements(db: Session) -> Iterator[list[str]]:
-    executed: list[str] = []
-    engine = db.get_bind().engine
-
-    def record(_connection: object, _cursor: object, statement: str, *_args: object) -> None:
-        if "set_config('slateops.org_id'" not in statement:
-            executed.append(" ".join(statement.split())[:160])
-
-    sqlalchemy_event.listen(engine, "before_cursor_execute", record)
-    try:
-        yield executed
-    finally:
-        sqlalchemy_event.remove(engine, "before_cursor_execute", record)
 
 
 @pytest.mark.parametrize(
@@ -190,7 +172,7 @@ def test_the_statement_count_does_not_grow_with_the_number_of_boards(
     db.commit()
 
     def count(limit: int) -> int:
-        with _statements(db) as executed:
+        with recorded_statements(db.get_bind().engine) as executed:
             response = _due(db, me, limit=limit)
         assert response.status_code == 200, response.text
         return len(executed)
@@ -337,7 +319,7 @@ def test_calendar_cards_statement_count_does_not_grow_with_the_number_of_boards(
     db.commit()
 
     def count(limit: int) -> int:
-        with _statements(db) as executed:
+        with recorded_statements(db.get_bind().engine) as executed:
             response = _calendar(db, me, limit=limit)
         assert response.status_code == 200, response.text
         return len(executed)

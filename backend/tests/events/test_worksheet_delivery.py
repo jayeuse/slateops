@@ -48,6 +48,7 @@ from app.systems.platform.events.models import (
 )
 from app.systems.platform.events.router import EventPrincipal, event_stream
 from tests.conftest import membership_of
+from tests.events.support import never_disconnected
 from tests.rbac.support import add_user, make_group_access
 from tests.worksheets.support import add_sheet, sheet_world
 
@@ -272,10 +273,6 @@ def test_t3_another_worksheet_table_publishes_nothing() -> None:
         )
 
 
-async def _not_disconnected() -> bool:
-    return False
-
-
 def _authorizer(*viewers: EventViewer):
     answers = iter(viewers)
 
@@ -287,7 +284,7 @@ def _authorizer(*viewers: EventViewer):
 
 def _stream(viewers: tuple[EventViewer, ...], hub: EventHub) -> Any:
     return event_stream(
-        SimpleNamespace(is_disconnected=_not_disconnected), hub, EventPrincipal("token"),
+        SimpleNamespace(is_disconnected=never_disconnected), hub, EventPrincipal("token"),
         # Every step queues its event first, so no heartbeat is due; this bounds a hang.
         heartbeat_seconds=30, reauthorize=_authorizer(*viewers),
     )

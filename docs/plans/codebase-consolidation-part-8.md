@@ -29,7 +29,7 @@ One card is one PR.
 | 2 | K2 License and password fakes | S-M | | done, #314 |
 | 3 | K4 Small screen-test helpers | S | | done, #315 |
 | 4 | K3 List replies | S | | done, #316 |
-| 5 | K5 Small server-test helpers | S | | not started |
+| 5 | K5 Small server-test helpers | S | | done, #317 |
 | 6 | K6 Lighter app for route tests | S | | not started |
 
 ## Decisions
@@ -54,9 +54,12 @@ The old card texts name more items than the search for equal code found. This ta
 |---|---|---|
 | K4 | `openAdvanced` | Two local copies joined. The third, in `boards-live-management.spec.ts`, stays: it clicks without a look, so it also proves that the block starts closed |
 | K4 | `openViewField`, `systemStatusBody`, `installCommsWorld` | Nothing to join: the first two names are gone, and the third has one copy |
-| K5 | `compose_support.py` | Not checked. Three runner tests hold a small Compose fake |
-| K5 | `calculated/support.py` | Six files build a field and four build a module. Join the equal ones |
-| K5 | `ok` helper | Three in the Comms tests. Join the equal ones |
+| K5 | `compose_support.py` | Four server tests read the Compose files with the same loader, so they share `load_compose`. The Compose fakes of the runner tests stay, because each fakes another command |
+| K5 | `calculated/support.py` | Nothing to join: the builders have other parameters, defaults and IDs |
+| K5 | `ok` helper | The three Comms copies are one now, and the two ETag checks too |
+| K5 | Sample sign-in | 42 fake sign-in replies and five signed-in clients were equal or almost equal. They are one now, in `client_support.py` |
+| K5 | Migration tests | Ten tests open and restore the database with one helper. It always runs `alembic check` at the end, as the strictest copies did |
+| K5 | What stays | Equal helpers of one or two lines, and builders of rows that use the IDs of their own file |
 
 ## Cards
 

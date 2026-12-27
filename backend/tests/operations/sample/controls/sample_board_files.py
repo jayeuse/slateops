@@ -13,6 +13,7 @@ import httpx
 from operations.sample.client import SampleClient
 from operations.sample.dummy_files import dummy_file
 from operations.sample.phases.actions import PhaseExecutionContext
+from tests.operations.sample.client_support import login_reply
 
 ADMIN_ID = "91e28191-4492-4fb9-8bf8-42bd2a985123"
 
@@ -33,14 +34,7 @@ FILE_IDS = ("0d8b4f0e-31f4-4b7e-9f39-4f5f2d0f6a11", "5c1a9d8e-0b9f-4e31-8f0a-1c7
 
 
 def _login(request: httpx.Request) -> httpx.Response:
-    return httpx.Response(
-        200,
-        headers=[
-            ("Set-Cookie", "slateops_csrf=fixture; Path=/"),
-            ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly"),
-        ],
-        json={"ok": True},
-    )
+    return login_reply()
 
 
 def _ok(status: int, body: object | None = None, **headers: str) -> httpx.Response:

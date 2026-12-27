@@ -3,7 +3,6 @@
 SH-24, SH-26, SH-27, SH-29, SH-30 (a real publish, close and reopen).
 """
 
-from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -28,15 +27,6 @@ pytestmark = pytest.mark.integration
 NOT_FOUND = {"detail": {"code": "worksheet_not_found", "message": "Sheet not found"}}
 EXCELLENT = "0190a000-0000-7000-8000-00000000e001"
 BLANK = {"value": None}
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 @dataclass(frozen=True)

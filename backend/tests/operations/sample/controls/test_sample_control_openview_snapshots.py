@@ -14,6 +14,7 @@ from operations.sample.controls.openview_queries import plan_openview_query_cont
 from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.controls.sample_openview_snapshots import snapshot_response
 
 
@@ -57,9 +58,7 @@ def _journey(tmp_path, pack_key, *, fault="none", neutral=False):
 
     def handler(request):
         if request.url.path == "/api/auth/login":
-            return httpx.Response(
-                200, headers={"Set-Cookie": "slateops_csrf=fixture; Path=/"}, json={"ok": True}
-            )
+            return login_reply()
         requests.append(request)
         return snapshot_response(request, fault=fault)
 
