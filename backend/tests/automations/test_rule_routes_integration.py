@@ -42,10 +42,7 @@ from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation, CommsMember
 from app.systems.comms.settings.models import CommsSettings
 from app.systems.manage.audit.models import AuditLog
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
-from app.systems.manage.licensing.models import InstallationLicense
-from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.openview.automations.rules_router import router as automation_rules_router
 from app.systems.platform.scheduling.models import InAppNotification, NotificationKind
@@ -58,7 +55,11 @@ from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
 from tests.calculated.test_repair_lifecycle_integration import _published_paylist
 from tests.conftest import guarded_create_engine
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import (
+    install_edition,
+    remove_licenses,
+    use_development_key,
+)
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
 
@@ -100,10 +101,9 @@ class _AutomationWorld:
 def automation_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[_AutomationWorld]:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
     db = integration_owner_db
-    install(db, license_text(Edition.OFFICE))
+    use_development_key(monkeypatch)
+    install_edition(db, Edition.OFFICE)
 
     suffix = uuid7().hex[-8:]
     dept = add_department(db, f"Payroll {suffix}")
@@ -336,10 +336,8 @@ def automation_world(
             outsider=outsider,
         )
     finally:
-        for row in db.scalars(select(InstallationLicense)).all():
-            db.delete(row)
+        remove_licenses(db)
         db.commit()
-        forget_cached_state()
 
 
 def _create_rule(
@@ -512,11 +510,7 @@ def test_crud_if_match_permissions_department_index_and_desk_gate(
     with w.client(w.admin) as admin_client:
         assert admin_client.get(f"/api/departments/{w.dept.id}/automations").status_code == 200
 
-    for row in w.db.scalars(select(InstallationLicense)).all():
-        w.db.delete(row)
-    w.db.commit()
-    forget_cached_state()
-    install(w.db, license_text(Edition.DESK))
+    install_edition(w.db, Edition.DESK)
     w.db.commit()
     with w.client(w.dept_manager) as mgr:
         desk_res = mgr.get(f"/api/modules/{w.paylist.id}/automations")

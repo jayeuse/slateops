@@ -20,9 +20,7 @@ from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation, CommsMember
 from app.systems.comms.settings.models import CommsSettings
 from app.systems.manage.audit.models import AuditLog
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
-from app.systems.manage.licensing.models import InstallationLicense
 from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.platform.scheduling.models import InAppNotification, NotificationKind
@@ -54,7 +52,11 @@ from app.systems.sandbox.records.mutation_validation import (
     RecordValidationIssue,
 )
 from app.systems.sandbox.relationships.errors import RelationshipConflict, RelationshipInvalid
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import (
+    install_edition,
+    remove_licenses,
+    use_development_key,
+)
 from tests.rbac.support import add_department, add_module, add_user, make_group_access, organization
 
 pytestmark = pytest.mark.integration
@@ -107,13 +109,9 @@ def _drain_time_work(
 def schedule_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[_ScheduleWorld]:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
     db = integration_owner_db
-    for row in db.scalars(select(InstallationLicense)).all():
-        db.delete(row)
-    db.flush()
-    install(db, license_text(Edition.OFFICE))
+    use_development_key(monkeypatch)
+    install_edition(db, Edition.OFFICE)
 
     org = organization(db)
     org.timezone = "Asia/Manila"
@@ -266,10 +264,8 @@ def schedule_world(
             outsider=outsider,
         )
     finally:
-        for row in db.scalars(select(InstallationLicense)).all():
-            db.delete(row)
+        remove_licenses(db)
         db.commit()
-        forget_cached_state()
 
 
 def _add_schedule_rule(
@@ -555,10 +551,7 @@ def test_schedule_runtime_reach_disabled_terminal_failure_and_desk_gate(
     assert fail_run.message == "Stopped after 5 failed attempts"
 
     # 4. Desk edition queues nothing.
-    for row in w.db.scalars(select(InstallationLicense)).all():
-        w.db.delete(row)
-    w.db.flush()
-    install(w.db, license_text(Edition.DESK))
+    install_edition(w.db, Edition.DESK)
     w.db.commit()
     forget_cached_state()
     assert enqueue_time_work(w.db, now=_manila_utc(2027, 2, 16, 9, 0)) == 0

@@ -11,17 +11,13 @@ from uuid import UUID
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
-from app.systems.manage.licensing.models import InstallationLicense
-from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.openview.automations.router import router as automations_router
 from app.systems.sandbox.calculated import clock
@@ -32,7 +28,11 @@ from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.query import query_records
 from app.systems.sandbox.records.query_schemas import QueryDefinition, RecordQuery
 from app.systems.sandbox.records.router import router as records_router
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import (
+    install_edition,
+    remove_licenses,
+    use_development_key,
+)
 from tests.live_session_support import with_live_session
 from tests.rbac.support import (
     add_department,
@@ -70,13 +70,12 @@ class _TimeWorld:
 def time_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[_TimeWorld]:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
     db = integration_owner_db
     org = organization(db)
     org.timezone = "Asia/Manila"
     db.flush()
-    install(db, license_text(Edition.OFFICE))
+    use_development_key(monkeypatch)
+    install_edition(db, Edition.OFFICE)
 
     suffix = uuid7().hex[-8:]
     dept = add_department(db, f"Ops {suffix}")
@@ -155,10 +154,8 @@ def time_world(
             manager=manager,
         )
     finally:
-        for row in db.scalars(select(InstallationLicense)).all():
-            db.delete(row)
+        remove_licenses(db)
         db.commit()
-        forget_cached_state()
 
 
 def _stored_value(db: Session, org_id: UUID, record_id: UUID, field_id: UUID) -> Any:
@@ -306,11 +303,7 @@ def test_time_formula_save_refusals_and_desk_edition_ac_t8(time_world: _TimeWorl
         assert ok_rollup.status_code == 201, ok_rollup.text
 
     # Switch to Desk edition: TODAY() is refused with office_only, DAYS(Start, Due) is accepted
-    for row in w.db.scalars(select(InstallationLicense)).all():
-        w.db.delete(row)
-    w.db.commit()
-    forget_cached_state()
-    install(w.db, license_text(Edition.DESK))
+    install_edition(w.db, Edition.DESK)
     w.db.commit()
 
     with w.client() as client:

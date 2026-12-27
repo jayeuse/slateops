@@ -26,10 +26,7 @@ from uuid6 import uuid7
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel, Group
 from app.systems.access.users.models import User, UserRole
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
-from app.systems.manage.licensing.models import InstallationLicense
-from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.openview.automations.rules_router import router as automation_rules_router
 from app.systems.sandbox.automations.models import AutomationRun
 from app.systems.sandbox.departments.models import Department
@@ -39,7 +36,7 @@ from app.systems.sandbox.record_events.models import RecordEvent, RecordEventSta
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import router as records_router
 from app.systems.sandbox.relationships.router import router as relationships_router
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import install_edition, use_development_key
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
 from tests.record_versions import record_version
@@ -101,13 +98,9 @@ def _create_and_enable_rule(client: TestClient, module_id: UUID, body: dict[str,
 def who_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> _WhoWorld:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
     db = integration_owner_db
-    for row in db.scalars(select(InstallationLicense)).all():
-        db.delete(row)
-    db.flush()
-    install(db, license_text(Edition.OFFICE))
+    use_development_key(monkeypatch)
+    install_edition(db, Edition.OFFICE)
 
     suffix = uuid7().hex[-8:]
     dept = add_department(db, f"Payroll {suffix}")

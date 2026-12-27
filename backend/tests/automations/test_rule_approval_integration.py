@@ -42,10 +42,7 @@ from app.systems.boards.kanban_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation
 from app.systems.manage.audit.models import AuditLog
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
-from app.systems.manage.licensing.models import InstallationLicense
-from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.openview.automations import approvals_router as approvals_router_module
 from app.systems.openview.automations.approvals_router import router as approvals_router
@@ -59,7 +56,7 @@ from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import create_record
 from app.systems.sandbox.records.schemas import RecordCreate
 from tests.conftest import guarded_create_engine
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import install_edition, remove_licenses, use_development_key
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
 from tests.sandbox_record_events.support import drain_claims
@@ -104,10 +101,9 @@ class _ApprovalWorld:
 def approval_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[_ApprovalWorld]:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
     db = integration_owner_db
-    install(db, license_text(Edition.OFFICE))
+    use_development_key(monkeypatch)
+    install_edition(db, Edition.OFFICE)
 
     suffix = uuid7().hex[-8:]
     dept = add_department(db, f"Payroll {suffix}")
@@ -270,10 +266,8 @@ def approval_world(
             finance_grant=finance_grant,
         )
     finally:
-        for row in db.scalars(select(InstallationLicense)).all():
-            db.delete(row)
+        remove_licenses(db)
         db.commit()
-        forget_cached_state()
 
 
 def _cross_rule(

@@ -23,10 +23,7 @@ from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation, CommsMember
 from app.systems.comms.settings.models import CommsSettings
 from app.systems.manage.audit.models import AuditLog
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
-from app.systems.manage.licensing.models import InstallationLicense
-from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.openview.automations.rules_router import router as automation_rules_router
 from app.systems.platform.scheduling.models import InAppNotification
 from app.systems.sandbox.automations.models import (
@@ -43,7 +40,11 @@ from app.systems.sandbox.record_events.models import RecordEvent
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import create_record
 from app.systems.sandbox.records.schemas import RecordCreate
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import (
+    install_edition,
+    remove_licenses,
+    use_development_key,
+)
 from tests.live_session_support import with_live_session
 from tests.rbac.support import (
     add_department,
@@ -93,13 +94,9 @@ class _TrialWorld:
 def trial_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> _TrialWorld:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
     db = integration_owner_db
-    for row in db.scalars(select(InstallationLicense)).all():
-        db.delete(row)
-    db.flush()
-    install(db, license_text(Edition.OFFICE))
+    use_development_key(monkeypatch)
+    install_edition(db, Edition.OFFICE)
 
     suffix = uuid7().hex[-8:]
     dept = add_department(db, f"Payroll {suffix}")
@@ -298,10 +295,8 @@ def trial_world(
             paylist_record=paylist_record,
         )
     finally:
-        for row in db.scalars(select(InstallationLicense)).all():
-            db.delete(row)
+        remove_licenses(db)
         db.commit()
-        forget_cached_state()
 
 
 def _table_counts(db: Session) -> dict[str, int]:
@@ -499,11 +494,7 @@ def test_trial_access_validation_hidden_record_and_desk_gate(trial_world: _Trial
         assert invalid_res.json()["detail"]["reason"] == "outside_department"
 
     # Desk edition -> 403 edition_required
-    for row in w.db.scalars(select(InstallationLicense)).all():
-        w.db.delete(row)
-    w.db.commit()
-    forget_cached_state()
-    install(w.db, license_text(Edition.DESK))
+    install_edition(w.db, Edition.DESK)
     w.db.commit()
     with w.client(w.dept_manager) as mgr:
         desk_res = mgr.post(f"/api/modules/{w.paylist.id}/automation-trials", json=payload)

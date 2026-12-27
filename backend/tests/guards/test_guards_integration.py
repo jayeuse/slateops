@@ -24,17 +24,13 @@ from uuid import UUID
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
-from app.systems.manage.licensing import license_file
 from app.systems.manage.licensing.editions import Edition
-from app.systems.manage.licensing.models import InstallationLicense
-from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.openview.automations.guards_router import router as guards_router
 from app.systems.openview.automations.links_router import router as links_router
 from app.systems.openview.automations.router import router as automations_router
@@ -49,7 +45,7 @@ from app.systems.sandbox.records.import_router import router as import_router
 from app.systems.sandbox.records.router import router as records_router
 from app.systems.sandbox.relationships.router import router as relationships_router
 from tests.calculated.test_repair_lifecycle_integration import _published_paylist
-from tests.licensing.support import development_public_key, install, license_text
+from tests.licensing.support import install, license_text, remove_licenses, use_development_key
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
 
@@ -92,8 +88,7 @@ class _PayrollWorld:
 def payroll_world(
     integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[_PayrollWorld]:
-    monkeypatch.setattr(license_file, "DEVELOPMENT_PUBLIC_KEY", development_public_key())
-    forget_cached_state()
+    use_development_key(monkeypatch)
     db = integration_owner_db
     dept = add_department(db, f"Payroll {uuid7().hex[-8:]}")
     receivable = add_module(db, dept, f"Receivable {uuid7().hex[-8:]}")
@@ -177,10 +172,8 @@ def payroll_world(
             outsider=outsider,
         )
     finally:
-        for row in db.scalars(select(InstallationLicense)).all():
-            db.delete(row)
+        remove_licenses(db)
         db.commit()
-        forget_cached_state()
 
 
 def _create_guard(
