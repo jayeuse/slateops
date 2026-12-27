@@ -13,6 +13,7 @@ from app.systems.access.users.models import User
 from app.systems.boards import lifecycle_router
 from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.event_router import router as event_router
+from app.systems.boards.group_router import router as group_router
 from app.systems.boards.models import Board, BoardStatus
 from app.systems.boards.post_models import BoardPost
 from app.systems.boards.post_router import router as post_router
@@ -110,6 +111,9 @@ def test_archive_and_restore_refuse_the_wrong_state_and_a_stale_revision(
     archived_again = api.post(f"{path}/archive", json={"revision": 2})
     assert archived_again.status_code == 409
     assert _code(archived_again) == "board_archived"
+    edited = api.patch(path, json={"revision": 2, "name": "Lost edit"})
+    assert edited.status_code == 409
+    assert _code(edited) == "board_archived"
     stale_restore = api.post(f"{path}/restore", json={"revision": 1})
     assert stale_restore.status_code == 409
     assert _code(stale_restore) == "stale_revision"
@@ -135,6 +139,18 @@ def test_a_reader_is_forbidden_and_an_outsider_cannot_find_the_board_to_archive(
     assert hidden.status_code == 404
     assert hidden.json() == {"detail": "Board not found"}
     assert _state(db, board.id) == (BoardStatus.ACTIVE, 1)
+
+
+def test_company_and_department_boards_have_no_groups(integration_owner_db: Session) -> None:
+    db = integration_owner_db
+    administrator = admin(db)
+    boards = (company_board(db), department_board(db))
+    db.commit()
+
+    for board in boards:
+        refused = client(db, administrator, group_router).get(f"/api/boards/{board.id}/groups")
+        assert refused.status_code == 409
+        assert _code(refused) == "board_scope_fixed"
 
 
 def test_company_and_department_boards_cannot_be_restored(

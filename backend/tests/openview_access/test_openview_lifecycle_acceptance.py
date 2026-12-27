@@ -125,6 +125,8 @@ def test_view_archive_and_restore_reject_repeat_and_stale_revisions(
     assert client.delete(path, params={"revision": 1}).status_code == 204
     archived_again = client.delete(path, params={"revision": 2})
     assert _conflict_code(archived_again) == "view_archived"
+    edited = client.patch(path, json={"revision": 2, "name": "Lost edit"})
+    assert _conflict_code(edited) == "view_archived"
     stale_restore = client.post(f"{path}/restore", json={"revision": 1})
     assert _conflict_code(stale_restore) == "stale_revision"
     assert stale_restore.json()["detail"]["current_revision"] == 2
@@ -154,6 +156,8 @@ def test_dashboard_rejects_repeat_archive_and_restore_of_active_dashboard(
     assert client.delete(path, params={"revision": 1}).status_code == 204
     archived_again = client.delete(path, params={"revision": 2})
     assert _conflict_code(archived_again) == "dashboard_archived"
+    edited = client.patch(path, json={"revision": 2, "name": "Lost edit"})
+    assert _conflict_code(edited) == "dashboard_archived"
 
     reread = client.get(path).json()
     assert reread["is_deleted"] is True
@@ -187,6 +191,8 @@ def test_report_rejects_restore_of_active_report_and_repeat_archive(
     assert client.delete(path, params={"revision": 1}).status_code == 204
     archived_again = client.delete(path, params={"revision": 2})
     assert _conflict_code(archived_again) == "report_archived"
+    edited = client.patch(path, json={"revision": 2, "name": "Lost edit"})
+    assert _conflict_code(edited) == "report_archived"
 
     reread = client.get(path).json()
     assert reread["is_deleted"] is True
