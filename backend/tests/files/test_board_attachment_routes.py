@@ -283,6 +283,74 @@ def test_viewer_can_read_linked_event_attachment_after_board_archive_but_cannot_
     assert refused_write.status_code == 409
 
 
+@pytest.mark.parametrize("change", ["access", "bytes"])
+def test_a_download_that_changes_while_the_file_loads_gives_nothing(
+    guarded_db, actor, monkeypatch, change
+):
+    db = guarded_db
+    viewer, _membership = create_member(db, organization(db),
+        id=uuid4(),
+        email=f"losing-{uuid4().hex}@example.test",
+        username=f"losing_{uuid4().hex[:12]}",
+        status="active",
+        role="member",
+    )
+    board = Board(org_id=organization(db).id, scope="project", name="Closing", status="active")
+    db.add_all((viewer, board))
+    db.flush()
+    access = board_group(db, board, [viewer], "read")
+    event = BoardEvent(
+        org_id=board.org_id, board_id=board.id, author_id=actor.id, title="Plan", all_day=True,
+        start_date=date(2026, 9, 24), end_date=date(2026, 9, 24), timezone_name="Asia/Manila",
+    )
+    content = b"private board bytes"
+    file = File(
+        org_id=board.org_id, purpose="board_attachment", board_id=board.id, record_id=None,
+        creator_id=actor.id, filename="plan.pdf", expected_size=len(content),
+        actual_size=len(content), digest=sha256(content).hexdigest(), object_key=uuid4().hex,
+        media_type="application/pdf", state="ready",
+    )
+    db.add_all((event, file))
+    db.flush()
+    db.add(BoardAttachment(org_id=board.org_id,
+                           board_id=board.id, file_id=file.id, event_id=event.id))
+    db.commit()
+    events = []
+    monkeypatch.setattr(
+        "app.systems.boards.attachment_router.append_committed_security_event",
+        lambda event, **_kwargs: events.append(event),
+    )
+
+    class ChangingStore(Store):
+        changed = False
+
+        def download(self, key):
+            found = super().download(key)
+            if not self.changed:
+                return found
+            if change == "bytes":
+                return b"PRIVATE board bytes"
+            db.delete(db.merge(access))
+            db.commit()
+            return found
+
+    store = ChangingStore(db)
+    store.objects[file.object_key] = content
+    path = f"/api/boards/{board.id}/events/{event.id}/attachments/{file.id}/content"
+    with _client(db, viewer, store) as client:
+        allowed = client.get(path)
+        store.changed = True
+        refused = client.get(path)
+
+    assert allowed.status_code == 200 and allowed.content == content
+    assert refused.status_code == (404 if change == "access" else 503)
+    assert refused.json()["detail"]["code"] == (
+        "file_not_found" if change == "access" else "file_integrity_error"
+    )
+    # Only the allowed read is on record, with its own source.
+    assert [item.source for item in events] == ["board_attachments"]
+
+
 def test_archived_board_attachment_stays_hidden_from_outsiders(
     guarded_db, actor, monkeypatch
 ):
