@@ -18,6 +18,7 @@ from app.core.integrations.supabase_auth import (
     ProviderUser,
     SupabaseAuthClient,
     SupabaseAuthUnavailable,
+    has_verified_totp,
 )
 from app.core.integrations.supabase_mfa import SupabaseMfaClient, TotpEnrollment
 from app.systems.access.identity import rate_limits
@@ -63,10 +64,7 @@ class MFAFactorUnavailable(RuntimeError):
 def requires_mfa(
     profile: WorkspaceProfile | None, user: Membership | None, provider_user: ProviderUser
 ) -> bool:
-    if any(
-        factor.factor_type == "totp" and factor.status == "verified"
-        for factor in provider_user.factors
-    ):
+    if has_verified_totp(provider_user):
         return True
     if profile is None or user is None or not mfa_role_required(profile, user.role):
         return False
@@ -212,10 +210,7 @@ def verify_factor(
     started_at = observation_started_at()
     try:
         after_provider = _provider_actor(client, tokens.access_token, user)
-        if not any(
-            factor.factor_type == "totp" and factor.status == "verified"
-            for factor in after_provider.factors
-        ):
+        if not has_verified_totp(after_provider):
             raise SupabaseAuthUnavailable("Unable to confirm MFA verification")
     except (InvalidCredentials, SupabaseAuthUnavailable) as error:
         _invalidate_after_rotation(db, user_id, session_id, client, tokens.access_token)

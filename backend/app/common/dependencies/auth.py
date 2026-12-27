@@ -21,6 +21,7 @@ from app.core.integrations.supabase_auth import (
     InvalidProviderToken,
     SupabaseAuthUnavailable,
     get_supabase_auth_client,
+    has_verified_totp,
 )
 from app.core.middleware.request_context import RequestContext, get_current_request_context
 from app.systems.access.identity.mfa import MFARequired, requires_mfa
@@ -304,10 +305,7 @@ def resolve_membership(
             raise _unauthorized() from error
     if requires_mfa(org, membership, provider_user) and (
         identity.assurance_level != "aal2"
-        or not any(
-            factor.factor_type == "totp" and factor.status == "verified"
-            for factor in provider_user.factors
-        )
+        or not has_verified_totp(provider_user)
     ):
         raise HTTPException(
             403,

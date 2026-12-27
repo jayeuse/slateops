@@ -20,6 +20,7 @@ from app.core.integrations.supabase_auth import (
     InvalidProviderToken,
     SupabaseAuthUnavailable,
     get_supabase_auth_client,
+    has_verified_totp,
 )
 from app.systems.access.identity.mfa import MFARequired, requires_mfa
 from app.systems.access.identity.provider_sessions import resolve_provider_session
@@ -287,10 +288,7 @@ def _reauthorize_in_database(principal: EventPrincipal) -> EventViewer | None:
                 requires_mfa(organization, membership, provider_user)
                 and (
                     claims.assurance_level != "aal2"
-                    or not any(
-                        factor.factor_type == "totp" and factor.status == "verified"
-                        for factor in provider_user.factors
-                    )
+                    or not has_verified_totp(provider_user)
                 )
             ):
                 return None

@@ -96,6 +96,15 @@ class ProviderUser:
         return self.banned_until is None or self.banned_until <= (now or datetime.now(UTC))
 
 
+def has_verified_totp(provider_user: ProviderUser) -> bool:
+    """Whether the account holds an authenticator app that the provider has verified."""
+
+    return any(
+        factor.factor_type == "totp" and factor.status == "verified"
+        for factor in provider_user.factors
+    )
+
+
 class SupabaseAuthClient:
     """No mutable user session or privileged key is shared between requests."""
 

@@ -8,7 +8,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
-from app.core.integrations.supabase_auth import ProviderUser, SupabaseAuthUnavailable
+from app.core.integrations.supabase_auth import (
+    ProviderUser,
+    SupabaseAuthUnavailable,
+    has_verified_totp,
+)
 from app.systems.access.identity.models import IdentityMfaObservation
 from app.systems.access.users.models import User
 
@@ -58,10 +62,7 @@ def record_provider_observation(
         db,
         user_id,
         provider_user.id,
-        any(
-            factor.factor_type == "totp" and factor.status == "verified"
-            for factor in provider_user.factors
-        ),
+        has_verified_totp(provider_user),
         started_at,
     )
 
