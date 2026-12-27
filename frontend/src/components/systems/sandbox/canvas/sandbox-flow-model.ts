@@ -7,6 +7,7 @@ import {
   type SandboxState,
 } from "@/lib/sandbox/model";
 import {
+  boxesOverlap,
   departmentPosition,
   departmentSize,
   departmentTone,
@@ -161,15 +162,6 @@ export type CanvasOverlaps = {
   departments: [string, string][];
   modules: [string, string][];
 };
-
-function boxesOverlap(a: CanvasBox, b: CanvasBox): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
 
 /**
  * Department frames that overlap other frames, and module tables that

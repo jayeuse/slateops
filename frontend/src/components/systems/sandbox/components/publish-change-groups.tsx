@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { counted } from "@/lib/counted";
 import { cn } from "@/lib/utils";
 import type { DepartmentSetup } from "../domain/model";
 import type { SandboxPublicationChange } from "../state/api";
@@ -123,10 +124,6 @@ function setupRank(change: Change): number {
 // Groups longer than this show a "Show all" control.
 const VISIBLE_ROWS = 5;
 
-function counted(count: number, [one, many]: readonly [string, string]) {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 const SHARED_ACTION_WORDS: Partial<Record<Change["action"], string>> = {
   create: "new",
   close: "closed",
@@ -173,7 +170,7 @@ export function departmentComesWith(setup: readonly Change[]): string | null {
           ? "chat channel"
           : null;
   const parts = [
-    groups ? counted(groups, ["access group", "access groups"]) : null,
+    groups ? counted(groups, "access group", "access groups") : null,
     has("dashboard") ? "home dashboard" : null,
     has("board") ? "Announcements board" : null,
     chat,
@@ -382,7 +379,9 @@ export function ChangeGroup<T>({
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
         >
-          {expanded ? "Show fewer" : `Show all ${counted(items.length, noun)}`}
+          {expanded
+            ? "Show fewer"
+            : `Show all ${counted(items.length, ...noun)}`}
         </Button>
       ) : null}
     </section>
@@ -396,7 +395,7 @@ export function ChangeGroup<T>({
 function ModuleChanges({ entry }: { entry: ModuleEntry }) {
   const showActions = useContext(ShowActions);
   const [fieldsOpen, setFieldsOpen] = useState(false);
-  const fieldCount = counted(entry.fields.length, KIND_NOUNS.field);
+  const fieldCount = counted(entry.fields.length, ...KIND_NOUNS.field);
   return (
     <>
       <div className="flex items-center gap-2">

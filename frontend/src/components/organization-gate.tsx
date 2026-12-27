@@ -12,17 +12,11 @@ import {
   openRefusalMessage,
   type OpenRefusalKind,
 } from "@/lib/last-organization";
-import type {
-  AccountRole,
-  OrganizationMembership,
-  PendingInvitation,
+import {
+  membershipRoleLabels,
+  type OrganizationMembership,
+  type PendingInvitation,
 } from "@/lib/auth-api";
-
-const roleLabels: Record<AccountRole, string> = {
-  admin: "Administrator",
-  member: "Member",
-  guest: "Guest",
-};
 
 const expiryFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -76,7 +70,7 @@ export function PendingInvitationList({
             <div className="min-w-0 flex-1">
               <p className="font-medium wrap-anywhere">{invitation.name}</p>
               <p className="text-muted-foreground mt-1 text-xs">
-                {roleLabels[invitation.role]} ·{" "}
+                {membershipRoleLabels[invitation.role]} ·{" "}
                 {expiryLabel(invitation.expiresAt)}
               </p>
             </div>
@@ -218,7 +212,7 @@ export function OrganizationGate({
                     <span className="text-muted-foreground block text-xs">
                       {opening === organization.orgId
                         ? "Opening…"
-                        : roleLabels[organization.role]}
+                        : membershipRoleLabels[organization.role]}
                     </span>
                   </span>
                   <ChevronRight

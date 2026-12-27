@@ -23,6 +23,7 @@ import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/
 
 import { afterAccessUserChange } from "../adapters/access-queries";
 import type { ConflictChoice, FieldConflict } from "../helpers/editor-helpers";
+import { membershipRoleLabels } from "@/lib/auth-api";
 import {
   dateInputValue,
   draftFromUser,
@@ -35,7 +36,6 @@ import {
   personName,
   personPatch,
   resolvePersonDraft,
-  roleLabels,
   samePersonDraft,
   usernameError,
   type PersonDraft,
@@ -252,7 +252,7 @@ export function PersonDetails({
   function describe(field: PersonDraftField, value: string): string {
     if (field === "role")
       return value === "admin" || value === "member" || value === "guest"
-        ? roleLabels[value]
+        ? membershipRoleLabels[value]
         : value;
     if (field === "sponsor_user_id") {
       const match = peopleById.get(value);
@@ -527,7 +527,7 @@ export function PersonDetails({
               Role
             </p>
             <p className="flex min-h-11 items-center text-sm md:min-h-10">
-              {roleLabels.guest}
+              {membershipRoleLabels.guest}
             </p>
             <p className="text-muted-foreground text-sm md:col-start-2">
               A guest stays a guest. To give more access, invite them as a
@@ -543,8 +543,8 @@ export function PersonDetails({
             disabled={pending}
             error={errors.role}
             options={[
-              { value: "member", label: roleLabels.member },
-              { value: "admin", label: roleLabels.admin },
+              { value: "member", label: membershipRoleLabels.member },
+              { value: "admin", label: membershipRoleLabels.admin },
             ]}
             description={
               values.role === "admin" && current.role !== "admin"
@@ -657,7 +657,9 @@ export function PersonDetails({
         title="Change your role?"
         description={
           <>
-            {edit ? `Your role becomes ${roleLabels[edit.draft.role]}. ` : ""}
+            {edit
+              ? `Your role becomes ${membershipRoleLabels[edit.draft.role]}. `
+              : ""}
             You will lose access to Access.
           </>
         }

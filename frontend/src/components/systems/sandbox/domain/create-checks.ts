@@ -1,4 +1,5 @@
 import {
+  boxesOverlap,
   DEPARTMENT_WIDTH,
   MODULE_TABLE,
   departmentPosition,
@@ -182,15 +183,6 @@ export function insideCanvas(box: CanvasBox): boolean {
   );
 }
 
-function overlaps(a: CanvasBox, b: CanvasBox): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
-
 /** Space between two department frames, as the canvas places them. */
 const DEPARTMENT_GAP =
   departmentPosition(1).x - departmentPosition(0).x - DEPARTMENT_WIDTH;
@@ -251,7 +243,7 @@ function nextModuleBox(design: Design, departmentId: string): CanvasBox {
       width: MODULE_TABLE.width,
       height,
     };
-    if (!taken.some((other) => overlaps(box!, other))) break;
+    if (!taken.some((other) => boxesOverlap(box!, other))) break;
   }
   return box!;
 }

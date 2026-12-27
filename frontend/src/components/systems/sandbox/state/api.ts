@@ -11,6 +11,7 @@ import {
   pageAnswers,
   pageHoldsRows,
 } from "@/lib/list-pagination";
+import { isRecord } from "@/lib/value-checks";
 import {
   trackSandboxHistoryList,
   trackSandboxHistoryVersion,
@@ -93,10 +94,6 @@ type VersionMetadataUpdate =
 
 const defaultExportFilename = "slateops-sandbox.json";
 export const SANDBOX_REQUEST_BODY_LIMIT_BYTES = 5 * 1024 * 1024;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 const sandboxDocumentSchema = z.unknown().transform((value, context) => {
   if (

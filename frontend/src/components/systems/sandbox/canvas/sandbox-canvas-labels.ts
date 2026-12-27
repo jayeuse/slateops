@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { getSmoothStepPath, Position } from "@xyflow/react";
 
-import type { CanvasBox } from "@/lib/sandbox/canvas-geometry";
+import { boxesOverlap, type CanvasBox } from "@/lib/sandbox/canvas-geometry";
 import {
   absoluteBoxes,
   PORT_SIZE,
@@ -105,15 +105,6 @@ function crossed(box: CanvasBox, samples: readonly Point[]): boolean {
   );
 }
 
-function overlaps(a: CanvasBox, b: CanvasBox): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  );
-}
-
 /**
  * Line labels default to the middle of their line, where lines often share a
  * corridor and the labels stack or get struck through. Each label takes the
@@ -143,7 +134,7 @@ export function placeLineLabels(
       };
     };
     const clearOfLabels = (box: CanvasBox) =>
-      !placed.some((other) => overlaps(box, other));
+      !placed.some((other) => boxesOverlap(box, other));
     const stop =
       LABEL_STOPS.find((share) => {
         const box = boxAt(share);
@@ -153,7 +144,7 @@ export function placeLineLabels(
             (other) =>
               other.id !== line.id && crossed(box, samples.get(other.id) ?? []),
           ) &&
-          !tables.some((table) => overlaps(box, table))
+          !tables.some((table) => boxesOverlap(box, table))
         );
       }) ??
       LABEL_STOPS.find((share) => clearOfLabels(boxAt(share))) ??

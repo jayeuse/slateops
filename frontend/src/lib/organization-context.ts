@@ -1,3 +1,5 @@
+import { isUuidShaped } from "./value-checks";
+
 /**
  * The organization this tab works in. Each tab keeps its own choice in
  * session storage; a tab without one follows the session's active
@@ -7,16 +9,13 @@ const ORGANIZATION_KEY = "slateops-organization";
 // The last organization opened in this browser. Not secret: the signed-out
 // pages ask for its look, so an administrator's change shows at next sign-in.
 const LAST_ORGANIZATION_KEY = "slateops-last-organization";
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 let loaded = false;
 let current: string | null = null;
 
 function readStoredOrganization(): string | null {
   try {
     const value = sessionStorage.getItem(ORGANIZATION_KEY);
-    return value && UUID_PATTERN.test(value) ? value.toLowerCase() : null;
+    return value && isUuidShaped(value) ? value.toLowerCase() : null;
   } catch {
     return null;
   }
@@ -34,7 +33,7 @@ export function currentOrganizationId(): string | null {
 
 /** Sets (or clears) the tab's organization. Storage failure keeps it in memory. */
 export function setCurrentOrganizationId(orgId: string | null): void {
-  const next = orgId && UUID_PATTERN.test(orgId) ? orgId.toLowerCase() : null;
+  const next = orgId && isUuidShaped(orgId) ? orgId.toLowerCase() : null;
   loaded = true;
   current = next;
   try {
@@ -56,7 +55,7 @@ export function setCurrentOrganizationId(orgId: string | null): void {
 export function lastOrganizationId(): string | null {
   try {
     const value = localStorage.getItem(LAST_ORGANIZATION_KEY);
-    return value && UUID_PATTERN.test(value) ? value.toLowerCase() : null;
+    return value && isUuidShaped(value) ? value.toLowerCase() : null;
   } catch {
     return null;
   }

@@ -17,7 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 
-import { formatDate, roleLabels, type DirectoryRow } from "../helpers/people";
+import { membershipRoleLabels } from "@/lib/auth-api";
+import { formatDate, type DirectoryRow } from "../helpers/people";
 import type { AccessDirectoryUser, AccessUser } from "../state/api";
 import type { PersonMemberships } from "../hooks/use-people-memberships";
 import { useAccessDraftNavigation } from "../state/draft-navigation";
@@ -133,7 +134,9 @@ export function PersonPanel({
                   {person.job_title ? ` · ${person.job_title}` : ""}
                 </SheetDescription>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Badge variant="secondary">{roleLabels[person.role]}</Badge>
+                  <Badge variant="secondary">
+                    {membershipRoleLabels[person.role]}
+                  </Badge>
                   <Badge variant={row.state.tone}>{row.state.label}</Badge>
                   {row.state.expiresSoon ? (
                     <Badge variant="warning">

@@ -17,13 +17,13 @@ import {
   catalogGroups,
   type AccessCatalogSearch,
 } from "../hooks/use-access-catalog";
+import { membershipRoleLabels } from "@/lib/auth-api";
 import {
   defaultDirectoryFilters,
   inactiveDaysError,
   parseInactiveDays,
   quickStatusFilters,
   rareStatusFilters,
-  roleLabels,
   type DirectoryFilters,
   type DirectoryStatusFilter,
 } from "../helpers/people";
@@ -77,9 +77,9 @@ const roleFilterOptions: readonly {
   label: string;
 }[] = [
   { id: "all", label: "Any role" },
-  { id: "admin", label: roleLabels.admin },
-  { id: "member", label: roleLabels.member },
-  { id: "guest", label: roleLabels.guest },
+  { id: "admin", label: membershipRoleLabels.admin },
+  { id: "member", label: membershipRoleLabels.member },
+  { id: "guest", label: membershipRoleLabels.guest },
 ];
 
 /** Role: any, administrator, member, or guest. */

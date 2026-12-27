@@ -45,7 +45,7 @@ import {
   type SentencePart,
 } from "./guard-words";
 import { openViewEffectiveFieldType } from "./record-display";
-import { ordinal } from "./report-words";
+import { ordinal, WEEKDAYS } from "./report-words";
 
 export type { SentencePart };
 
@@ -67,16 +67,6 @@ export type RuleLookupContext = {
   >;
   recordless?: boolean;
 };
-
-export const ISO_WEEKDAYS = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-] as const;
 
 export type ScheduleDraft = {
   cadence: ScheduleCadence;
@@ -438,7 +428,7 @@ function scheduleWhenParts(
       schedule.weekday !== null &&
       schedule.weekday >= 1 &&
       schedule.weekday <= 7
-        ? ISO_WEEKDAYS[schedule.weekday - 1]!
+        ? WEEKDAYS[schedule.weekday - 1]!
         : null;
     const dayPart = dayName ? namePart(dayName) : missingPart("a weekday");
     return [plain("Every "), dayPart, plain(" at "), timePart];

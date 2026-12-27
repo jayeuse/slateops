@@ -32,7 +32,7 @@ import {
   setModuleLevel,
   type DepartmentSummary,
 } from "../helpers/groups";
-import { levelLabels } from "../helpers/people";
+import { levelLabels } from "@/lib/auth-api";
 import { AccessLevelBadge } from "./access-level-badge";
 import { useDepartmentOrder } from "./people-row-parts";
 import type {

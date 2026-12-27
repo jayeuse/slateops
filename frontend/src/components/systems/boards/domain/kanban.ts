@@ -10,6 +10,7 @@ import {
   type WorkspaceRegion,
 } from "@/lib/date-time";
 import { addDays, startOfWeek, type WeekStart } from "./calendar-dates";
+import { isUuidShaped } from "@/lib/value-checks";
 
 /**
  * The board Kanban's rules (BR61–BR68): card names, stage sorting and
@@ -239,9 +240,6 @@ export const NO_FILTERS: KanbanFilters = {
   group: null,
 };
 
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** The viewer's filters, from the URL (BR68); unknown words are ignored. */
 export function parseKanbanFilters(search: string): KanbanFilters {
   const params = new URLSearchParams(search);
@@ -250,9 +248,9 @@ export function parseKanbanFilters(search: string): KanbanFilters {
   const group = params.get("group");
   return {
     search: (params.get("search") ?? "").slice(0, 100),
-    assignee: assignee && uuidPattern.test(assignee) ? assignee : null,
+    assignee: assignee && isUuidShaped(assignee) ? assignee : null,
     labels: [
-      ...new Set(params.getAll("label").filter((id) => uuidPattern.test(id))),
+      ...new Set(params.getAll("label").filter((id) => isUuidShaped(id))),
     ].slice(0, 20),
     due: due === "overdue" || due === "week" ? due : null,
     group: group === "assignee" || group === "label" ? group : null,

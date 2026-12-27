@@ -1,5 +1,6 @@
 import { personInitials } from "@/components/person-avatar";
 import { personLineColor } from "@/lib/person-color";
+import { isUuidShaped } from "@/lib/value-checks";
 
 // Sheet presence (docs/specs/sheets.md PR1-PR6, D13, D14): who has a sheet
 // open now, and which cell each person is on. A person's state on the
@@ -28,7 +29,6 @@ export type PresencePayload = {
   column_key: string | null;
 };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLUMN_KEY = /^c[0-9a-z]{1,8}$/;
 
 export function presencePayload(cell: PresenceCell | null): PresencePayload {
@@ -46,7 +46,7 @@ function position(meta: unknown): PresencePayload {
   if (!meta || typeof meta !== "object" || Array.isArray(meta)) return none;
   const { row_id, column_key } = meta as Record<string, unknown>;
   return typeof row_id === "string" &&
-    UUID.test(row_id) &&
+    isUuidShaped(row_id) &&
     typeof column_key === "string" &&
     COLUMN_KEY.test(column_key)
     ? { row_id, column_key }

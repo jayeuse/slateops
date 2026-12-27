@@ -17,7 +17,8 @@ import {
   memberOptionsFromCandidates,
   type MemberOption,
 } from "../helpers/groups";
-import { personName, roleLabels } from "../helpers/people";
+import { membershipRoleLabels } from "@/lib/auth-api";
+import { personName } from "../helpers/people";
 
 import { usePeopleSearch } from "../hooks/use-people-search";
 import { useWorkspaceInteractionSuspended } from "@/components/systems/shared/runtime/workspace-identity";
@@ -31,7 +32,7 @@ function PersonLine({ option }: { option: MemberOption }) {
       <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <span className="break-all">{option.email}</span>
         {option.role === "guest" ? (
-          <Badge variant="secondary">{roleLabels.guest}</Badge>
+          <Badge variant="secondary">{membershipRoleLabels.guest}</Badge>
         ) : null}
         {option.statusLabel ? (
           <Badge variant={option.blocked ? "outline" : "warning"}>

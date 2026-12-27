@@ -1,4 +1,5 @@
 import type { SecuritySettingsFormFields } from "../adapters/security-api";
+import { counted } from "@/lib/counted";
 import { listCountText } from "@/lib/list-pagination";
 
 /**
@@ -59,10 +60,6 @@ export function policySummaryParts(
   ];
 }
 
-function plural(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 /**
  * The consequence line of End all remote sessions. `more` means the read
  * held only the first page, so the people are a lower bound.
@@ -78,7 +75,7 @@ export function endAllSessionsSentence(
 ): string {
   const stays = "Your current session stays.";
   if (count === null) return `Signs out every other session. ${stays}`;
-  const people = plural(count.people, "person", "people");
+  const people = counted(count.people, "person", "people");
   return `Signs out ${listCountText(count.sessions, count.sessionsCapped ?? false, "session", "sessions")} on ${
     count.more ? "at least " : ""
   }${people}. ${stays}`;

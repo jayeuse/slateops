@@ -91,6 +91,18 @@ export function requestSessionRecheck() {
   window.dispatchEvent(new Event(sessionRecheckEvent));
 }
 export type AccessLevel = z.output<typeof accessLevel>;
+/** The access level as people read it. */
+export const levelLabels: Record<AccessLevel, string> = {
+  read: "Read",
+  write: "Write",
+  manage: "Manage",
+};
+/** Each level includes the ones with a lower rank. */
+export const levelRank: Record<AccessLevel, number> = {
+  read: 1,
+  write: 2,
+  manage: 3,
+};
 /** A module entry wins over its department entry. An admin has no entries. */
 export type AccessEntry = {
   departmentId: string;

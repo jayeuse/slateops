@@ -11,12 +11,12 @@ import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { cn } from "@/lib/utils";
 
 import { accessCatalogOptions } from "../hooks/use-access-catalog";
+import { membershipRoleLabels } from "@/lib/auth-api";
 import {
   endsInLabel,
   formatDateTime,
   lastActiveLabel,
   lastSeenAt,
-  roleLabels,
   type DirectoryRow,
   type NamedItem,
 } from "../helpers/people";
@@ -65,10 +65,10 @@ export function RoleWord({ role }: { role: AccessDirectoryUser["role"] }) {
       variant="default"
       className="h-5 bg-[var(--action-tint)] text-[var(--action-text)]"
     >
-      {roleLabels.admin}
+      {membershipRoleLabels.admin}
     </Badge>
   ) : (
-    <span>{roleLabels[role]}</span>
+    <span>{membershipRoleLabels[role]}</span>
   );
 }
 

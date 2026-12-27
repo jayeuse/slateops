@@ -1,11 +1,11 @@
 import { apiRequest } from "@/lib/api";
 import type { WorkspaceInvalidation } from "./invalidation-events";
+import { isUuidShaped } from "@/lib/value-checks";
 
 export type ConnectionFailure = {
   kind: "network" | "authentication" | "limit";
   retryAfter?: number;
 };
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const boards = new Set([
   "boards",
   "board_posts",
@@ -39,7 +39,7 @@ export function parseWorkspaceInvalidation(
         ) ||
         !("board_id" in value) ||
         typeof value.board_id !== "string" ||
-        !uuid.test(value.board_id)
+        !isUuidShaped(value.board_id)
       )
         return null;
       return {
@@ -58,7 +58,7 @@ export function parseWorkspaceInvalidation(
         ) ||
         !("entity_id" in value) ||
         typeof value.entity_id !== "string" ||
-        !uuid.test(value.entity_id)
+        !isUuidShaped(value.entity_id)
       )
         return null;
       return {
@@ -69,7 +69,7 @@ export function parseWorkspaceInvalidation(
     }
     if (!("module_id" in value) || value.module_id === undefined)
       return { type: "invalidate", entity: value.entity };
-    return typeof value.module_id === "string" && uuid.test(value.module_id)
+    return typeof value.module_id === "string" && isUuidShaped(value.module_id)
       ? { type: "invalidate", entity: value.entity, moduleId: value.module_id }
       : null;
   } catch {

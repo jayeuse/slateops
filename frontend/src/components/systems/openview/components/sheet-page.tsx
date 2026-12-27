@@ -105,12 +105,12 @@ import {
   type GridFormat,
   type RowStore,
 } from "../domain/sheet-grid";
+import { isUuidShaped } from "@/lib/value-checks";
 
 // A sheet's own page (docs/specs/sheets.md P3, P6, F7, N4, N6 to N8, L2,
 // L7, L10; Screens 3, 5 and 9): a header with the actions the viewer may use
 // over one grid pane that scrolls alone. Import and Make a copy arrive in F7.
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SEARCH_DELAY_MS = 300;
 function isNotFound(error: unknown) {
   return error instanceof ApiError && error.status === 404;
@@ -634,7 +634,7 @@ function SheetView({ sheet }: { sheet: WorksheetDetail }) {
     if (!params.has("row") && !params.has("n")) return null;
     const rowId = params.get("row") ?? "";
     const n = Number(params.get("n"));
-    return UUID.test(rowId) && Number.isSafeInteger(n) && n >= 1
+    return isUuidShaped(rowId) && Number.isSafeInteger(n) && n >= 1
       ? { rowId, index: n - 1 }
       : { rowId, index: -1 };
   });
@@ -987,7 +987,7 @@ function cardData(
 /** `/openview?sheet=<id>`: the same not-found page for a missing or hidden sheet (P6). */
 export default function SheetPage({ sheetId }: { sheetId: string }) {
   const client = useQueryClient();
-  const valid = UUID.test(sheetId);
+  const valid = isUuidShaped(sheetId);
   const detail = useQuery({
     ...worksheetDetailOptions(sheetId),
     enabled: valid,

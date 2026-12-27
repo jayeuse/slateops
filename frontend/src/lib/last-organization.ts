@@ -1,3 +1,5 @@
+import { isUuidShaped } from "./value-checks";
+
 /**
  * Which organization a sign-in opens without asking (docs/specs/
  * ux-friction-pass.md, DR-13.1 to DR-13.3). The server still checks the open
@@ -7,9 +9,6 @@ type Membership = { orgId: string; name: string };
 
 /** Why the server refused the automatic open. */
 export type OpenRefusalKind = "mfa" | "network" | "other";
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The organization this browser opened last, when it is one of this
@@ -22,8 +21,7 @@ export function lastOrganizationToOpen(
   stored: string | null,
   memberships: readonly Membership[],
 ): string | null {
-  if (!stored || !UUID_PATTERN.test(stored) || memberships.length < 2)
-    return null;
+  if (!stored || !isUuidShaped(stored) || memberships.length < 2) return null;
   const wanted = stored.toLowerCase();
   return (
     memberships.find((membership) => membership.orgId.toLowerCase() === wanted)
