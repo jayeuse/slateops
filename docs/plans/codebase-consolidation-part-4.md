@@ -1,6 +1,6 @@
 # Codebase consolidation, Part 4: operations, installer and sample data
 
-> **Status: approved (2026-12-27). No card has started.** The defaults of all decisions apply.
+> **Status: in progress (approved 2026-12-27).** The defaults of all decisions apply.
 
 This plan replaces the Part 4 cards of [codebase-consolidation](codebase-consolidation.md). The common contract, criteria C-1 to C-8 and the rules for work without the owner are in [that plan](codebase-consolidation.md#parts-4-5-7-and-8-common-contract). Card text before this check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 
@@ -28,7 +28,7 @@ One row is one PR, except where the table says two commits. The Windows card is 
 
 | Order | Card | Size | After | State |
 |---|---|---|---|---|
-| 1 | R19a and R19b Installer parity tests (two commits) | S | | not started |
+| 1 | R19a and R19b Installer parity tests (two commits) | S | | done, #333 |
 | 2 | O3 Small packaging helpers | S | | not started |
 | 3 | O2 Reset lists its tables once | S | | not started |
 | 4 | R20 One reader for sign-in accounts | S | | not started |
