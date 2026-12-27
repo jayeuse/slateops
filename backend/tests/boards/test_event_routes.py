@@ -348,6 +348,11 @@ def test_event_revisioned_author_and_manager_lifecycle(
         f"{root}/{event_id}", json={"board_revision": 6, "event_revision": 4, "title": "No"}
     )
     assert no_edit.json()["detail"]["code"] == "event_archived"
+    archived_again = editor_client.post(
+        f"{root}/{event_id}/archive", json={"board_revision": 6, "event_revision": 4}
+    )
+    assert archived_again.status_code == 409
+    assert archived_again.json()["detail"]["code"] == "event_archived"
     restored = editor_client.post(
         f"{root}/{event_id}/restore", json={"board_revision": 6, "event_revision": 4}
     )

@@ -15,7 +15,7 @@ from app.common.listing import (
     ListQuerySpec,
     execute_standard_list,
 )
-from app.common.preconditions import stale_revision
+from app.common.preconditions import conflict, stale_revision
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.scope import includes
@@ -60,13 +60,6 @@ def _forbidden() -> HTTPException:
     return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
 
-def _conflict(code: str, message: str, **extra: int) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_409_CONFLICT,
-        detail={"code": code, "message": message, **extra},
-    )
-
-
 def _board_with_access(
     db: Session,
     actor: User,
@@ -100,7 +93,7 @@ def _commit(db: Session, code: str, message: str) -> None:
         db.commit()
     except IntegrityError as error:
         db.rollback()
-        raise _conflict(code, message) from error
+        raise conflict(code, message) from error
 
 
 def _response(db: Session, actor: User, board: Board) -> BoardResponse:
@@ -187,11 +180,11 @@ def update_board(
     if board.revision != payload.revision:
         raise stale_revision("Board", board.revision)
     if board.status == BoardStatus.ARCHIVED:
-        raise _conflict("board_archived", "Restore the Board before editing it")
+        raise conflict("board_archived", "Restore the Board before editing it")
 
     changes = payload.model_fields_set - {"revision"}
     if "name" in changes and board.scope == BoardScope.DEPARTMENT.value:
-        raise _conflict(
+        raise conflict(
             "board_name_fixed", "A department Board has the name of its department"
         )
     name = payload.name if payload.name is not None else board.name
@@ -209,7 +202,7 @@ def update_board(
 
 def _project_board(board: Board) -> None:
     if board.scope != BoardScope.PROJECT.value:
-        raise _conflict(
+        raise conflict(
             "board_scope_fixed",
             "Company and department Boards follow the workspace and their department",
         )
@@ -227,7 +220,7 @@ def archive_board(
     if board.revision != payload.revision:
         raise stale_revision("Board", board.revision)
     if board.status == BoardStatus.ARCHIVED:
-        raise _conflict("board_archived", "The Board is already archived")
+        raise conflict("board_archived", "The Board is already archived")
     board.status = BoardStatus.ARCHIVED
     board.revision += 1
     _commit(db, "board_invalid", "Unable to archive Board")
@@ -247,7 +240,7 @@ def restore_board(
     if board.revision != payload.revision:
         raise stale_revision("Board", board.revision)
     if board.status != BoardStatus.ARCHIVED:
-        raise _conflict("board_not_archived", "The Board is not archived")
+        raise conflict("board_not_archived", "The Board is not archived")
     board.status = BoardStatus.ACTIVE
     board.revision += 1
     _commit(db, "board_invalid", "Unable to restore Board")

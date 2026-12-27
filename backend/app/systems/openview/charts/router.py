@@ -14,7 +14,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
 from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
-from app.common.preconditions import stale_revision
+from app.common.preconditions import private_conflict, stale_revision
 from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.systems.access.policy.checks import module_filter
@@ -128,7 +128,7 @@ def update_chart(
         chart, source, actor = service.locked_chart(db, identity, chart_id)
         _revision(chart, payload.revision)
         if chart.is_deleted:
-            raise service.conflict("chart_archived", "Restore the Chart before editing it")
+            raise private_conflict("chart_archived", "Restore the Chart before editing it")
         kind = payload.chart_type if payload.chart_type is not None else chart.chart_type
         query = service.validate_query(
             db, actor, source.id, kind, payload.query if payload.query is not None else chart.query
@@ -159,10 +159,10 @@ def archive_chart(
         chart, _, actor = service.locked_chart(db, identity, chart_id, active=False)
         _revision(chart, revision)
         if chart.is_deleted:
-            raise service.conflict("chart_archived", "The Chart is already archived")
+            raise private_conflict("chart_archived", "The Chart is already archived")
         if service.in_use(db, chart.id):
             usages = service.usage(db, actor, chart.id, ChartUsageRequest())
-            raise service.conflict(
+            raise private_conflict(
                 "chart_in_use",
                 "The Chart is used in other locations",
                 usage=usages.model_dump(mode="json"),
@@ -182,7 +182,7 @@ def restore_chart(
         chart, source, _ = service.locked_chart(db, identity, chart_id)
         _revision(chart, payload.revision)
         if not chart.is_deleted:
-            raise service.conflict("chart_not_archived", "The Chart is already active")
+            raise private_conflict("chart_not_archived", "The Chart is already active")
         chart.is_deleted = False
         chart.deleted_at = None
         chart.department_id = source.department_id

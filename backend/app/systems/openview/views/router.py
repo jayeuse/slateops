@@ -17,7 +17,7 @@ from app.common.listing import (
     StandardListResponse,
     execute_standard_list,
 )
-from app.common.preconditions import stale_revision
+from app.common.preconditions import conflict, stale_revision
 from app.core.database import get_db
 from app.systems.access.policy.checks import require_module_access
 from app.systems.access.policy.models import AccessLevel
@@ -78,13 +78,6 @@ VIEW_SPEC = ListQuerySpec(
 
 def _not_found() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, detail="View not found")
-
-
-def _conflict(code: str, message: str, **extra: int) -> HTTPException:
-    return HTTPException(
-        status.HTTP_409_CONFLICT,
-        detail={"code": code, "message": message, **extra},
-    )
 
 
 def _active_module(db: Session, module_id: UUID) -> Module:
@@ -216,7 +209,7 @@ def commit(
         db.commit()
     except IntegrityError as error:
         db.rollback()
-        raise _conflict(code, message) from error
+        raise conflict(code, message) from error
 
 
 @router.get("", response_model=StandardListResponse[ViewResponse])
@@ -294,7 +287,7 @@ def update_view(
     if view.revision != payload.revision:
         raise stale_revision("View", view.revision)
     if view.is_deleted:
-        raise _conflict("view_archived", "Restore the view before editing it")
+        raise conflict("view_archived", "Restore the view before editing it")
 
     definition = (
         payload.definition
@@ -351,7 +344,7 @@ def archive_view(
     if view.revision != revision:
         raise stale_revision("View", view.revision)
     if view.is_deleted:
-        raise _conflict("view_archived", "The view is already archived")
+        raise conflict("view_archived", "The view is already archived")
     # An archived view is no longer the module's default.
     view.is_default = False
     view.is_deleted = True
@@ -375,7 +368,7 @@ def restore_view(
     if view.revision != payload.revision:
         raise stale_revision("View", view.revision)
     if not view.is_deleted:
-        raise _conflict("view_not_archived", "The view is already active")
+        raise conflict("view_not_archived", "The view is already active")
     view.is_deleted = False
     view.deleted_at = None
     view.revision += 1

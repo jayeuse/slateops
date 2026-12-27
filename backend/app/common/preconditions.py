@@ -1,4 +1,4 @@
-"""The refusals of a save that is based on an old copy of a row."""
+"""The refusals of a save that does not fit the current state of a row."""
 
 from collections.abc import Mapping
 from datetime import datetime
@@ -28,6 +28,20 @@ def require_updated_at_match(
         revision = None
     if revision is None or revision.tzinfo is None or revision != updated_at:
         raise HTTPException(412, detail=changed, headers=extra)
+
+
+def conflict(code: str, message: str, **extra: object) -> HTTPException:
+    """The 409 of a request that the current state refuses; ``extra`` goes into the detail."""
+
+    return HTTPException(409, detail={"code": code, "message": message, **extra})
+
+
+def private_conflict(code: str, message: str, **extra: object) -> HTTPException:
+    """A ``conflict`` that no cache may keep."""
+
+    error = conflict(code, message, **extra)
+    error.headers = {"Cache-Control": "private, no-store"}
+    return error
 
 
 def stale_revision(

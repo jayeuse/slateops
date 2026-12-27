@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field, StrictBool, field_validator, model_validator
 
-from app.systems.comms.messages.schemas import SendRequest, Watermark, WireModel
+from app.systems.comms.messages.schemas import SendRequest, Watermark, WireModel, check_date_order
 
 
 class CommsScheduleRequest(SendRequest):
@@ -124,8 +124,7 @@ class CommsExportRequest(WireModel):
 
     @model_validator(mode="after")
     def ordered_dates(self) -> Self:
-        if self.after is not None and self.before is not None and self.after >= self.before:
-            raise ValueError("after must precede before")
+        check_date_order(self.after, self.before)
         return self
 
 

@@ -58,6 +58,7 @@ from app.systems.boards.kanban_service import (
     place,
 )
 from app.systems.boards.models import Board, BoardStatus
+from app.systems.boards.post_service import conflict
 from app.systems.boards.reminder_service import (
     TIMING_FIELDS,
     clear_pending_reminder_work,
@@ -100,13 +101,6 @@ EVENT_LIST_SPEC = ListQuerySpec(
 )
 
 
-def _conflict(code: str, message: str, current_revision: int | None = None) -> HTTPException:
-    detail: dict[str, str | int] = {"code": code, "message": message}
-    if current_revision is not None:
-        detail["current_revision"] = current_revision
-    return HTTPException(status.HTTP_409_CONFLICT, detail=detail)
-
-
 def _not_found() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, detail="Board event not found")
 
@@ -144,7 +138,7 @@ def event_definition(event: BoardEvent) -> EventDefinition:
                     values[key] = value.astimezone(UTC)
         return EventDefinition.model_validate(values)
     except (OSError, OverflowError, TypeError, ValueError, ValidationError) as error:
-        raise _conflict("event_invalid", "Stored Board event is invalid") from error
+        raise conflict("event_invalid", "Stored Board event is invalid") from error
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,16 +202,16 @@ def _mutation(
 
 def _check_board(board: Board, revision: int) -> None:
     if board.revision != revision:
-        raise _conflict(
+        raise conflict(
             "stale_board_revision", "Board changed; reload before saving", board.revision
         )
     if board.status != BoardStatus.ACTIVE:
-        raise _conflict("board_archived", "Restore the Board before changing events")
+        raise conflict("board_archived", "Restore the Board before changing events")
 
 
 def _check_event(event: BoardEvent, revision: int) -> None:
     if event.revision != revision:
-        raise _conflict(
+        raise conflict(
             "stale_event_revision", "Event changed; reload before saving", event.revision
         )
 
@@ -234,7 +228,7 @@ def check_event_capacity(db: Session, board: Board) -> None:
         )
     )
     if count is None or count >= MAX_SERIES_CANDIDATES:
-        raise _conflict("event_limit_reached", "The Board has 500 active events")
+        raise conflict("event_limit_reached", "The Board has 500 active events")
 
 
 def set_event_definition(event: BoardEvent, definition: EventDefinition) -> None:
@@ -248,7 +242,7 @@ def _commit(db: Session) -> None:
         db.commit()
     except IntegrityError as error:
         db.rollback()
-        raise _conflict("event_conflict", "Unable to save Board event") from error
+        raise conflict("event_conflict", "Unable to save Board event") from error
     except SQLAlchemyError:
         db.rollback()
         raise
@@ -352,7 +346,7 @@ def list_event_occurrences(
         db.scalars(statement.order_by(BoardEvent.id).limit(MAX_SERIES_CANDIDATES + 1)).all()
     )
     if len(candidates) > MAX_SERIES_CANDIDATES:
-        raise _conflict("event_candidate_limit", "Too many visible event series; archive events")
+        raise conflict("event_candidate_limit", "Too many visible event series; archive events")
     expanded = expand_candidates(
         candidates,
         timings_by_event(db, (event.id for event in candidates)),
@@ -362,7 +356,7 @@ def list_event_occurrences(
         params.window_end,
     )
     if expanded is None:
-        raise _conflict("event_occurrence_limit", "Event occurrences exceed the window limit")
+        raise conflict("event_occurrence_limit", "Event occurrences exceed the window limit")
     items = [
         OccurrenceResponse(**asdict(item), event=event_response)
         for item, event_response in expanded.occurrences
@@ -466,7 +460,7 @@ def update_board_event(
         raise event_forbidden()
     _check_event(event, payload.event_revision)
     if event.archived:
-        raise _conflict("event_archived", "Restore the event before editing it")
+        raise conflict("event_archived", "Restore the event before editing it")
     previous_definition = event_definition(event).model_dump()
     values = dict(previous_definition)
     values.update(
@@ -494,7 +488,7 @@ def update_board_event(
         payload.in_calendar is True if "in_calendar" in changes else event.in_calendar
     )
     if not (new_in_kanban or new_in_gantt or new_in_calendar):
-        raise _conflict(
+        raise conflict(
             "last_tab", "A card stays in at least one tab. Remove it or delete it instead."
         )
     if definition.recurrence != "none" and (
@@ -506,7 +500,7 @@ def update_board_event(
             if event.recurrence == "none" and (old_in_kanban or old_in_gantt)
             else "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt."
         )
-        raise _conflict("recurring_event_sync_unsupported", message)
+        raise conflict("recurring_event_sync_unsupported", message)
     if not new_in_kanban and payload.stage_id is not None:
         raise _stage_without_kanban()
     previous_timings = tuple(getattr(event, key) for key in TIMING_FIELDS)
@@ -611,7 +605,7 @@ def archive_board_event(
 ) -> EventMutationResponse:
     board, event, card = _lifecycle_event(db, board_id, event_id, actor, payload)
     if event.archived:
-        raise _conflict("event_archived", "The event is already archived")
+        raise conflict("event_archived", "The event is already archived")
     event.archived = True
     clear_pending_reminder_work(db, event.id)
     event.revision += 1
@@ -633,7 +627,7 @@ def restore_board_event(
 ) -> EventMutationResponse:
     board, event, card = _lifecycle_event(db, board_id, event_id, actor, payload)
     if not event.archived:
-        raise _conflict("event_not_archived", "Archive the event before restoring it")
+        raise conflict("event_not_archived", "Archive the event before restoring it")
     check_event_capacity(db, board)
     if card is not None and card.archived_at is not None and (
         card.in_kanban or card.in_gantt
@@ -641,7 +635,7 @@ def restore_board_event(
         destination = None
         if card.in_kanban:
             if card.stage_id is None:
-                raise _conflict("stage_unavailable", "The stage is archived or not on this Board")
+                raise conflict("stage_unavailable", "The stage is archived or not on this Board")
             destination = active_stage(db, board.id, payload.stage_id or card.stage_id)
         elif payload.stage_id is not None:
             raise _stage_without_kanban()

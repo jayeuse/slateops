@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
 from app.common.dependencies.headers import private_no_store
+from app.common.preconditions import private_conflict
 from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.systems.access.policy.checks import (
@@ -22,7 +23,7 @@ from app.systems.access.users.models import User
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import feature_gate
 from app.systems.openview.automations.router import _database_errors
-from app.systems.openview.automations.service import CACHE, conflict
+from app.systems.openview.automations.service import CACHE
 from app.systems.sandbox.automations import approvals
 from app.systems.sandbox.automations.models import Automation, AutomationApproval
 from app.systems.sandbox.automations.schemas import (
@@ -135,13 +136,13 @@ def approve_department_automation(
             db, department, automation_id, lock=True
         )
         if rule.repair is not None:
-            raise conflict(
+            raise private_conflict(
                 "automation_needs_repair",
                 "Repair this automation before enabling it",
             )
         current = approvals.fingerprint(crossed)
         if payload.fingerprint != current:
-            raise conflict(
+            raise private_conflict(
                 "approval_stale",
                 "The automation changed after you reviewed it",
             )
@@ -173,7 +174,7 @@ def approve_department_automation(
         )
         if item is None:
             # A concurrent save removed the cross action after the review (A8).
-            raise conflict(
+            raise private_conflict(
                 "approval_stale",
                 "The automation changed after you reviewed it",
             )

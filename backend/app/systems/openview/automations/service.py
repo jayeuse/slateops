@@ -60,10 +60,6 @@ _LOOKUP_RESULT_MAP: dict[FieldType, str] = {
 }
 
 
-def conflict(code: str, message: str, **extra: object) -> HTTPException:
-    return HTTPException(409, detail={"code": code, "message": message, **extra}, headers=CACHE)
-
-
 def expression_invalid(error: ExpressionError) -> HTTPException:
     return HTTPException(
         status_code=422,

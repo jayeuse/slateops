@@ -110,6 +110,9 @@ def test_report_run_list_shows_runs_to_module_readers_and_respects_archive_state
     denied = fixture.client.get(path, headers=fixture.headers())
     assert denied.status_code == 409
     assert denied.json()["detail"]["code"] == "report_archived"
+    not_run = fixture.client.post(path, headers=fixture.headers(key=uuid7()))
+    assert not_run.status_code == 409
+    assert not_run.json()["detail"]["code"] == "report_archived"
 
 
 @pytest.mark.parametrize("query", ["limit=101", "sort_order=asc"])

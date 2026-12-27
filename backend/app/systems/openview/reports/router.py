@@ -23,7 +23,7 @@ from app.common.dependencies import (
 )
 from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
-from app.common.preconditions import stale_revision
+from app.common.preconditions import conflict, stale_revision
 from app.core.database import get_db
 from app.core.database.organization_scope import session_organization
 from app.systems.access.policy.checks import (
@@ -85,15 +85,8 @@ def _not_found() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, detail="Report not found")
 
 
-def _conflict(code: str, message: str, **extra: int) -> HTTPException:
-    return HTTPException(
-        status.HTTP_409_CONFLICT,
-        detail={"code": code, "message": message, **extra},
-    )
-
-
 def _invalid_report() -> HTTPException:
-    return _conflict("report_invalid", "The Report source or selected fields are unavailable")
+    return conflict("report_invalid", "The Report source or selected fields are unavailable")
 
 
 def _readable(db: Session, user: User) -> ColumnElement[bool]:
@@ -196,7 +189,7 @@ def update_report(
     if report.revision != payload.revision:
         raise stale_revision("Report", report.revision)
     if report.is_deleted:
-        raise _conflict("report_archived", "Restore the Report before editing it")
+        raise conflict("report_archived", "Restore the Report before editing it")
     module_id = payload.module_id if payload.module_id is not None else report.module_id
     if module_id != report.module_id:
         require_module_access(db, user, module_id, AccessLevel.MANAGE)
@@ -233,7 +226,7 @@ def archive_report(
     if report.revision != revision:
         raise stale_revision("Report", report.revision)
     if report.is_deleted:
-        raise _conflict("report_archived", "The Report is already archived")
+        raise conflict("report_archived", "The Report is already archived")
     report.is_deleted = True
     report.deleted_at = datetime.now(UTC)
     report.revision += 1
@@ -252,7 +245,7 @@ def restore_report(
     if report.revision != payload.revision:
         raise stale_revision("Report", report.revision)
     if not report.is_deleted:
-        raise _conflict("report_not_archived", "The Report is already active")
+        raise conflict("report_not_archived", "The Report is already active")
     report.is_deleted = False
     report.deleted_at = None
     report.revision += 1
@@ -276,7 +269,7 @@ def create_report_run(
 ) -> ReportRunResponse:
     report = _report(db, user, report_id)
     if report.is_deleted:
-        raise _conflict("report_archived", "Restore the Report before running it")
+        raise conflict("report_archived", "Restore the Report before running it")
     existing = db.scalar(
         select(ReportRun).where(
             ReportRun.report_id == report.id,
@@ -308,7 +301,7 @@ def create_report_run(
     )
     report = _report(db, fresh_actor, report_id)
     if report.is_deleted:
-        raise _conflict("report_archived", "Restore the Report before running it")
+        raise conflict("report_archived", "Restore the Report before running it")
     existing = db.scalar(
         select(ReportRun).where(
             ReportRun.report_id == report.id,
@@ -324,7 +317,7 @@ def create_report_run(
         or report.module_id != snapshot.module_id
         or report.recipe != snapshot.recipe
     ):
-        raise _conflict(
+        raise conflict(
             "stale_revision",
             "Report changed while the run was being prepared",
             current_revision=report.revision,
@@ -361,7 +354,7 @@ def create_report_run(
         db.commit()
     except IntegrityError as error:
         db.rollback()
-        raise _conflict(
+        raise conflict(
             "report_source_changed", "The Report source changed while the run was saved"
         ) from error
     db.refresh(run)
