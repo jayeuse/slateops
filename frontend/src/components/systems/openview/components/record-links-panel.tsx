@@ -1077,24 +1077,7 @@ function LinkPicker({
           </TableBody>
         </Table>
       )}
-      <InfiniteListEnd
-        hasMore={searchList.hasMore}
-        loadingMore={searchList.loadingMore}
-        error={searchList.error}
-        loadedPages={searchList.loadedPages}
-        itemCount={candidates.length}
-        stalled={searchList.stalled}
-        hasUpdates={searchList.hasUpdates}
-        sentinelRef={searchList.sentinelRef}
-        loadMoreButtonRef={searchList.loadMoreButtonRef}
-        containerRef={searchList.endContainerRef}
-        statusRef={searchList.statusRef}
-        endRef={searchList.endRef}
-        retryTargetRef={searchList.retryTargetRef}
-        onLoadMore={() => void searchList.loadMore()}
-        onRetry={() => void searchList.retry()}
-        onRefresh={() => void searchList.refresh()}
-      />
+      <InfiniteListEnd list={searchList} itemCount={candidates.length} />
       {multi && picked.length > 0 ? (
         <div
           role="group"
@@ -1863,24 +1846,7 @@ export function RecordLinksPanel({
         ))}
       </div>
       {fieldsEndActive ? (
-        <InfiniteListEnd
-          hasMore={fieldsList.hasMore}
-          loadingMore={fieldsList.loadingMore}
-          error={fieldsList.error}
-          loadedPages={fieldsList.loadedPages}
-          itemCount={fieldItems.length}
-          stalled={fieldsList.stalled}
-          hasUpdates={fieldsList.hasUpdates}
-          sentinelRef={fieldsList.sentinelRef}
-          loadMoreButtonRef={fieldsList.loadMoreButtonRef}
-          containerRef={fieldsList.endContainerRef}
-          statusRef={fieldsList.statusRef}
-          endRef={fieldsList.endRef}
-          retryTargetRef={fieldsList.retryTargetRef}
-          onLoadMore={() => void fieldsList.loadMore()}
-          onRetry={() => void fieldsList.retry()}
-          onRefresh={() => void fieldsList.refresh()}
-        />
+        <InfiniteListEnd list={fieldsList} itemCount={fieldItems.length} />
       ) : null}
       {incoming.length > 0 ? (
         <section className="flex min-w-0 flex-col gap-2 border-t py-3">
@@ -1908,24 +1874,7 @@ export function RecordLinksPanel({
         </section>
       ) : null}
       {linksEndActive ? (
-        <InfiniteListEnd
-          hasMore={linksList.hasMore}
-          loadingMore={linksList.loadingMore}
-          error={linksList.error}
-          loadedPages={linksList.loadedPages}
-          itemCount={linksList.items.length}
-          stalled={linksList.stalled}
-          hasUpdates={linksList.hasUpdates}
-          sentinelRef={linksList.sentinelRef}
-          loadMoreButtonRef={linksList.loadMoreButtonRef}
-          containerRef={linksList.endContainerRef}
-          statusRef={linksList.statusRef}
-          endRef={linksList.endRef}
-          retryTargetRef={linksList.retryTargetRef}
-          onLoadMore={() => void linksList.loadMore()}
-          onRetry={() => void linksList.retry()}
-          onRefresh={() => void linksList.refresh()}
-        />
+        <InfiniteListEnd list={linksList} itemCount={linksList.items.length} />
       ) : null}
     </div>
   );

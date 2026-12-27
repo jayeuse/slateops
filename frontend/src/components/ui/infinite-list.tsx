@@ -14,7 +14,10 @@ import { ReadError } from "@/components/ui/read-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listCountText } from "@/lib/list-pagination";
 import { cn } from "@/lib/utils";
-import type { InfiniteListError } from "@/components/ui/use-infinite-list";
+import type {
+  InfiniteListError,
+  useInfiniteList,
+} from "@/components/ui/use-infinite-list";
 
 /** Live-update notice shown above a frozen list until the user clicks Refresh. */
 export function InfiniteListUpdates({
@@ -62,31 +65,7 @@ function DefaultLoadingRows() {
   );
 }
 
-/**
- * End region placed inside the scroll container directly after the rows.
- * Renders the auto-load sentinel, loading rows, retryable error, keyboard
- * "Load more" button, stalled notice, or "End of list" (>1 page).
- */
-export function InfiniteListEnd({
-  hasMore,
-  loadingMore,
-  error,
-  loadedPages,
-  itemCount,
-  stalled = false,
-  hasUpdates = false,
-  sentinelRef,
-  loadMoreButtonRef,
-  containerRef,
-  statusRef,
-  endRef,
-  retryTargetRef,
-  loadingSkeleton,
-  onLoadMore,
-  onRetry,
-  onRefresh,
-  className,
-}: {
+type EndValues = {
   hasMore: boolean;
   loadingMore: boolean;
   error: InfiniteListError | null;
@@ -106,7 +85,84 @@ export function InfiniteListEnd({
   onRetry: () => void;
   onRefresh?: () => void;
   className?: string;
-}) {
+};
+
+/** A list from `useInfiniteList`, and what it does not know itself. */
+type EndOfList = {
+  list: Pick<
+    ReturnType<typeof useInfiniteList>,
+    | "hasMore"
+    | "loadingMore"
+    | "error"
+    | "loadedPages"
+    | "stalled"
+    | "hasUpdates"
+    | "sentinelRef"
+    | "loadMoreButtonRef"
+    | "endContainerRef"
+    | "statusRef"
+    | "endRef"
+    | "retryTargetRef"
+    | "loadMore"
+    | "retry"
+    | "refresh"
+  >;
+} & Pick<
+  EndValues,
+  "itemCount" | "loadingSkeleton" | "onRefresh" | "className"
+>;
+
+/**
+ * End region placed inside the scroll container directly after the rows.
+ * Renders the auto-load sentinel, loading rows, retryable error, keyboard
+ * "Load more" button, stalled notice, or "End of list" (>1 page). A caller
+ * gives its list; one that keeps its own state gives the separate values.
+ */
+export function InfiniteListEnd(props: EndOfList | EndValues) {
+  if (!("list" in props)) return <ListEnd {...props} />;
+  const { list, ...own } = props;
+  return (
+    <ListEnd
+      hasMore={list.hasMore}
+      loadingMore={list.loadingMore}
+      error={list.error}
+      loadedPages={list.loadedPages}
+      stalled={list.stalled}
+      hasUpdates={list.hasUpdates}
+      sentinelRef={list.sentinelRef}
+      loadMoreButtonRef={list.loadMoreButtonRef}
+      containerRef={list.endContainerRef}
+      statusRef={list.statusRef}
+      endRef={list.endRef}
+      retryTargetRef={list.retryTargetRef}
+      onLoadMore={() => void list.loadMore()}
+      onRetry={() => void list.retry()}
+      onRefresh={() => void list.refresh()}
+      {...own}
+    />
+  );
+}
+
+function ListEnd({
+  hasMore,
+  loadingMore,
+  error,
+  loadedPages,
+  itemCount,
+  stalled = false,
+  hasUpdates = false,
+  sentinelRef,
+  loadMoreButtonRef,
+  containerRef,
+  statusRef,
+  endRef,
+  retryTargetRef,
+  loadingSkeleton,
+  onLoadMore,
+  onRetry,
+  onRefresh,
+  className,
+}: EndValues) {
   if (itemCount === 0) return null;
 
   const observeSentinel = hasMore && !loadingMore && !error && !stalled;

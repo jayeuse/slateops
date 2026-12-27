@@ -653,22 +653,8 @@ export function ServerBoardRecordLinks(props: Props) {
               ))}
             </ul>
             <InfiniteListEnd
-              hasMore={linksList.hasMore}
-              loadingMore={linksList.loadingMore}
-              error={linksList.error}
-              loadedPages={linksList.loadedPages}
+              list={linksList}
               itemCount={items.length}
-              stalled={linksList.stalled}
-              hasUpdates={linksList.hasUpdates}
-              sentinelRef={linksList.sentinelRef}
-              loadMoreButtonRef={linksList.loadMoreButtonRef}
-              containerRef={linksList.endContainerRef}
-              statusRef={linksList.statusRef}
-              endRef={linksList.endRef}
-              retryTargetRef={linksList.retryTargetRef}
-              onLoadMore={() => void linksList.loadMore()}
-              onRetry={() => void linksList.retry()}
-              onRefresh={() => void linksList.refresh()}
               className="px-0"
             />
           </>

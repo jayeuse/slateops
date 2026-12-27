@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: the end of a long list (Load more, Try again, Refresh) takes its values from one place. (#306)
 - Internal: every screen reads the screen size through one shared hook. (#305)
 - Internal: plans for the last four parts of the code cleanup are ready for a decision. (#301)
 - Internal: a module's automations now have their own files, apart from the Records screen. (#300)
