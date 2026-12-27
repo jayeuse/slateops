@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: the save and archived views dialogs of the Records screen now have their own file. (#299)
 - Internal: the Records screen now updates its list of saved views with one rule. (#298)
 - Internal: the plan for shared screen rules is complete, and a plan to split the records screen is ready for a decision. (#297)
 - Internal: a board's calendar and My calendar now read record dates with the same code. (#296)

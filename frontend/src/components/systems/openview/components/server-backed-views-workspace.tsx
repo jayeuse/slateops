@@ -48,7 +48,6 @@ import { PageHeader } from "@/components/page-header";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { cn } from "@/lib/utils";
 import {
-  DialogFrameFooter,
   DialogFrameHeader,
   dialogFrameContentClass,
 } from "@/components/ui/dialog-frame";
@@ -131,7 +130,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
@@ -141,8 +139,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import {
   DropdownMenu,
@@ -164,7 +161,6 @@ import { serializeOpenViewUrl } from "../domain/model";
 import { canManageOpenView, openViewLevel } from "../domain/manage-access";
 import {
   appliedDefinition,
-  changedSavedViewFields,
   draftForView,
   duplicateViewName,
   emptyDefinition,
@@ -285,6 +281,13 @@ import {
 import type { OpenViewReport } from "../adapters/reports-api";
 import type { ReportViewSource } from "./report-draft";
 import { ExportDialog } from "./export-dialog";
+import {
+  ArchivedViewsDialog,
+  SAVING_VIEW,
+  SaveViewDialog,
+  UPDATING_VIEW,
+  type SaveConflict,
+} from "./saved-view-dialogs";
 import { useOpenViewAccessDenied } from "../adapters/openview-access";
 import {
   useVerifiedWorkspaceUserId,
@@ -303,11 +306,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-type SaveConflict = {
-  base: OpenViewSavedView;
-  latest: OpenViewSavedView;
-  local: SavedDraft;
-};
 /** Table and Grid (BR77, N7); each can group its records. */
 type SavedViewLayout = OpenViewSavedView["presentation"]["layout"];
 const GROUP_PAGE_SIZE = FULL_PAGE_SIZE;
@@ -360,8 +358,6 @@ function useWideScreen(): boolean {
 const RecordAppearsIn = lazy(() => import("./sheet-appears-in"));
 // The running view action, also the meta line's status. A button that
 // starts one compares against it to show its own busy state (TASK-0061).
-const UPDATING_VIEW = "Updating saved view…";
-const SAVING_VIEW = "Saving saved view…";
 const ARCHIVING_VIEW = "Archiving saved view…";
 // A view action blocks every other view button until it ends.
 const WAIT_FOR_ACTION = "Wait for the current action to finish.";
@@ -643,14 +639,12 @@ export default function ServerBackedViewsWorkspace({
   const [recordActionsSlot, setRecordActionsSlot] =
     useState<HTMLDivElement | null>(null);
   const [saveErrorFailure, setSaveError] = useErrorText();
-  const saveError = saveErrorFailure?.message ?? "";
   const [saveConflict, setSaveConflict] = useState<SaveConflict | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveErrorFailure, setArchiveError] = useErrorText();
   const archiveError = archiveErrorFailure?.message ?? "";
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archivedErrorFailure, setArchivedError] = useErrorText();
-  const archivedError = archivedErrorFailure?.message ?? "";
   const [archivedNotice, setArchivedNotice] = useState("");
   const editRevision = useRef(0);
   const [filterRowKeyState, setFilterRowKeyState] = useState<{
@@ -5829,7 +5823,7 @@ export default function ServerBackedViewsWorkspace({
               )}
             </LoadingRegion>
 
-            <Dialog
+            <SaveViewDialog
               open={saveOpen}
               onOpenChange={(open) => {
                 if (!pendingAction && (!saveConflict || open)) {
@@ -5837,167 +5831,26 @@ export default function ServerBackedViewsWorkspace({
                   setSaveError("");
                 }
               }}
-            >
-              <DialogContent className={dialogFrameContentClass}>
-                <DialogFrameHeader
-                  title={
-                    <DialogTitle>
-                      {saveConflict
-                        ? "Update saved view"
-                        : renameTarget
-                          ? "Rename view"
-                          : "Save view"}
-                    </DialogTitle>
-                  }
-                  description={
-                    <DialogDescription>
-                      {renameTarget ? "Rename" : "Save"} this view for everyone
-                      who can read this module in the{" "}
-                      <DepartmentName
-                        departmentId={source?.departmentId}
-                        fallback="current"
-                      />{" "}
-                      department. Record access still follows each person’s
-                      access.
-                    </DialogDescription>
-                  }
-                  closeLabel="Close without saving"
-                  closeDisabled={
-                    Boolean(pendingAction) || Boolean(saveConflict)
-                  }
-                  onClose={() => setSaveOpen(false)}
+              onClose={() => setSaveOpen(false)}
+              renaming={Boolean(renameTarget)}
+              department={
+                <DepartmentName
+                  departmentId={source?.departmentId}
+                  fallback="current"
                 />
-                {saveConflict ? (
-                  <Alert
-                    role="alert"
-                    variant="destructive"
-                    className="flex flex-col gap-3"
-                  >
-                    <p className="font-medium">
-                      Another edit was saved at revision{" "}
-                      {saveConflict.latest.revision}.
-                    </p>
-                    <p>
-                      Latest saved fields changed:{" "}
-                      {changedSavedViewFields(
-                        saveConflict.base,
-                        saveConflict.latest,
-                      ).join(", ")}
-                      .
-                    </p>
-                    <p>
-                      Your local version remains open: “
-                      {saveConflict.local.name}
-                      ”, local search “
-                      {saveConflict.local.definition.search ?? "none"}”,{" "}
-                      {saveConflict.local.definition.filters.length} filters,{" "}
-                      {saveConflict.local.definition.sort.length} sort rules,
-                      and {saveConflict.local.presentation.layout} layout with{" "}
-                      {saveConflict.local.presentation.columnFieldIds.length}{" "}
-                      columns.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={Boolean(pendingAction)}
-                        onClick={reloadConflictLatest}
-                      >
-                        Reload latest
-                      </Button>
-                      <DisabledReason
-                        stable
-                        reason={
-                          pendingAction
-                            ? null
-                            : !saveName.trim()
-                              ? "Name the view first."
-                              : incompleteFilters
-                                ? "Complete or remove the unfinished filter first."
-                                : null
-                        }
-                      >
-                        <Button
-                          type="button"
-                          disabled={!saveName.trim() || incompleteFilters}
-                          pending={Boolean(pendingAction)}
-                          pendingLabel={UPDATING_VIEW}
-                          onClick={saveMyVersionOverLatest}
-                        >
-                          Keep my changes
-                        </Button>
-                      </DisabledReason>
-                    </div>
-                  </Alert>
-                ) : null}
-                {saveError ? (
-                  <Alert
-                    role="alert"
-                    variant="destructive"
-                    reference={saveErrorFailure?.reference}
-                  >
-                    {saveError}
-                  </Alert>
-                ) : null}
-                <FieldGroup>
-                  <Field>
-                    <FieldLabel htmlFor="openview-save-name">
-                      View name
-                    </FieldLabel>
-                    <Input
-                      id="openview-save-name"
-                      maxLength={200}
-                      value={saveName}
-                      disabled={Boolean(pendingAction)}
-                      onChange={(event) => setSaveName(event.target.value)}
-                    />
-                  </Field>
-                </FieldGroup>
-                <DialogFrameFooter>
-                  <DialogFooter className="mt-0">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={Boolean(pendingAction) || Boolean(saveConflict)}
-                      onClick={() => setSaveOpen(false)}
-                    >
-                      Cancel
-                    </Button>
-                    {!saveConflict ? (
-                      <DisabledReason
-                        stable
-                        reason={
-                          pendingAction
-                            ? null
-                            : !saveName.trim()
-                              ? "Name the view first."
-                              : incompleteFilters
-                                ? "Complete or remove the unfinished filter first."
-                                : null
-                        }
-                      >
-                        <Button
-                          type="button"
-                          disabled={incompleteFilters || !saveName.trim()}
-                          pending={Boolean(pendingAction)}
-                          pendingLabel={
-                            renameTarget ? UPDATING_VIEW : SAVING_VIEW
-                          }
-                          onClick={() =>
-                            void saveView(
-                              renameTarget ? "update" : "create",
-                              saveName,
-                            )
-                          }
-                        >
-                          {renameTarget ? "Rename view" : "Save view"}
-                        </Button>
-                      </DisabledReason>
-                    ) : null}
-                  </DialogFooter>
-                </DialogFrameFooter>
-              </DialogContent>
-            </Dialog>
+              }
+              name={saveName}
+              onNameChange={setSaveName}
+              busy={Boolean(pendingAction)}
+              incompleteFilters={incompleteFilters}
+              error={saveErrorFailure}
+              conflict={saveConflict}
+              onReloadLatest={reloadConflictLatest}
+              onKeepMine={saveMyVersionOverLatest}
+              onSave={() =>
+                void saveView(renameTarget ? "update" : "create", saveName)
+              }
+            />
 
             <ConfirmDialog
               open={archiveOpen}
@@ -6029,7 +5882,7 @@ export default function ServerBackedViewsWorkspace({
               onConfirm={() => confirmDraftDiscard(() => void archiveView())}
             />
 
-            <Dialog
+            <ArchivedViewsDialog
               open={archivedOpen}
               onOpenChange={(open) => {
                 if (!pendingAction) {
@@ -6037,72 +5890,16 @@ export default function ServerBackedViewsWorkspace({
                   setArchivedError("");
                 }
               }}
-            >
-              <DialogContent className={dialogFrameContentClass}>
-                <DialogFrameHeader
-                  title={<DialogTitle>Archived views</DialogTitle>}
-                  description={
-                    <DialogDescription>
-                      Only your archived saved views can be restored here.
-                    </DialogDescription>
-                  }
-                  closeLabel="Close archived views"
-                  closeDisabled={Boolean(pendingAction)}
-                  onClose={() => setArchivedOpen(false)}
-                />
-                {archivedError ? (
-                  <Alert
-                    role="alert"
-                    variant="destructive"
-                    reference={archivedErrorFailure?.reference}
-                  >
-                    {archivedError}
-                  </Alert>
-                ) : null}
-                {archivedNotice ? (
-                  <Alert role="status">{archivedNotice}</Alert>
-                ) : null}
-                {archivedViews.length ? (
-                  <ul className="flex max-h-[min(24rem,60vh)] flex-col gap-2 overflow-y-auto">
-                    {archivedViews.map((view) => (
-                      <li
-                        key={view.id}
-                        className="bg-popover rounded-concentric flex flex-wrap items-center justify-between gap-3 border p-3 shadow-xs [--r-border:1px] [--r-inset:20px] [--r-parent:var(--radius-overlay)]"
-                      >
-                        <div>
-                          <p className="font-medium">{view.name}</p>
-                          <p className="text-muted-foreground text-xs">
-                            Revision {view.revision}
-                          </p>
-                        </div>
-                        {canManageViews && view.canEdit ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={Boolean(pendingAction)}
-                            aria-label={`Restore ${view.name}`}
-                            onClick={() =>
-                              confirmDraftDiscard(() => void restoreView(view))
-                            }
-                          >
-                            Restore {view.name}
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <Empty>
-                    <EmptyHeader>
-                      <EmptyTitle>No archived views</EmptyTitle>
-                      <EmptyDescription>
-                        Your archived saved views will appear here.
-                      </EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
-                )}
-              </DialogContent>
-            </Dialog>
+              onClose={() => setArchivedOpen(false)}
+              views={archivedViews}
+              canManage={canManageViews}
+              busy={Boolean(pendingAction)}
+              error={archivedErrorFailure}
+              notice={archivedNotice}
+              onRestore={(view) =>
+                confirmDraftDiscard(() => void restoreView(view))
+              }
+            />
 
             <ConfirmDialog
               open={pendingNavigation !== null}
