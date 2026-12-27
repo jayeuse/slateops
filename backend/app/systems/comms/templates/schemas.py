@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import Field, StrictBool, field_validator, model_validator
 
+from app.common.normalization import trim_text
 from app.systems.comms.capabilities import (
     CONVERSATION_CAPABILITIES,
     GROUP_SCOPES,
@@ -48,7 +49,7 @@ class TemplateImport(WireModel):
     @field_validator("name", mode="before")
     @classmethod
     def name_text(cls, value: object) -> object:
-        return value.strip() if isinstance(value, str) else value
+        return trim_text(value)
 
     @field_validator("settings")
     @classmethod

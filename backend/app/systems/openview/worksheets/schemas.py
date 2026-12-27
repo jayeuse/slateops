@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
 
 from app.common.listing import SortOrder, StandardListRequest
+from app.common.normalization import trim_text
 from app.systems.openview.worksheets.access import WorksheetLevel
 from app.systems.openview.worksheets.structure import (
     Column,
@@ -18,10 +19,6 @@ from app.systems.openview.worksheets.structure import (
 from app.systems.openview.worksheets.template_schema import SheetTemplate
 
 Title = Annotated[str, Field(min_length=1, max_length=200)]
-
-
-def _trimmed(value: object) -> object:
-    return value.strip() if isinstance(value, str) else value
 
 
 class WorksheetSort(StrEnum):
@@ -87,7 +84,7 @@ class WorksheetCreate(BaseModel):
     @field_validator("title", mode="before")
     @classmethod
     def _title(cls, value: object) -> object:
-        return _trimmed(value)
+        return trim_text(value)
 
     @model_validator(mode="after")
     def _one_anchor(self) -> "WorksheetCreate":
@@ -104,7 +101,7 @@ class WorksheetRename(BaseModel):
     @field_validator("title", mode="before")
     @classmethod
     def _title(cls, value: object) -> object:
-        return _trimmed(value)
+        return trim_text(value)
 
 
 class SheetPersonRef(BaseModel):
@@ -212,7 +209,7 @@ class SheetRowsQuery(BaseModel):
     @field_validator("search", mode="before")
     @classmethod
     def _search(cls, value: object) -> object:
-        trimmed = _trimmed(value)
+        trimmed = trim_text(value)
         return trimmed or None
 
 

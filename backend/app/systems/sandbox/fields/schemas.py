@@ -4,16 +4,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.common.normalization import trim_text
 from app.systems.sandbox.fields.models import FieldType
 from app.systems.sandbox.fields.validation import field_config
 
 
 def validate_field_config(field_type: FieldType, config: dict[str, Any]) -> dict[str, Any]:
     return field_config(field_type, config)
-
-
-def _trim_name(value: Any) -> Any:
-    return value.strip() if isinstance(value, str) else value
 
 
 class FieldResponse(BaseModel):
@@ -41,7 +38,7 @@ class FieldResponse(BaseModel):
     @field_validator("name", mode="before")
     @classmethod
     def trim_name(cls, value: Any) -> Any:
-        return _trim_name(value)
+        return trim_text(value)
 
     @model_validator(mode="after")
     def validate_config(self) -> "FieldResponse":

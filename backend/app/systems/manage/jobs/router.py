@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.common.dependencies import get_current_user, require_fresh_exact_admin
+from app.common.dependencies.headers import IdempotencyKey
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
 from app.core.database import get_db
 from app.systems.access.users.membership import is_platform_operator
@@ -106,11 +107,8 @@ def retry_job(
     db: Database,
     response: Response,
     idempotency_key: Annotated[
-        str | None,
+        IdempotencyKey | None,
         Header(
-            min_length=1,
-            max_length=128,
-            pattern=r"^[A-Za-z0-9._:-]+$",
             description="Required for backup retry; scheduled retries use a state guard",
         ),
     ] = None,

@@ -2,6 +2,12 @@ from typing import Any
 from unicodedata import category
 
 
+def trim_text(value: Any) -> Any:
+    """The text without the space around it; any other value goes to the check of its type."""
+
+    return value.strip() if isinstance(value, str) else value
+
+
 def normalize_email(value: Any) -> Any:
     if not isinstance(value, str):
         return value

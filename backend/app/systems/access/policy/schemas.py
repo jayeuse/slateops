@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.common.listing import DeletedFilter, StandardListRequest
+from app.common.normalization import trim_text
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import UserRole, UserStatus
 
@@ -48,7 +49,7 @@ class GroupCreate(_StrictModel):
     @field_validator("name", "description", mode="before")
     @classmethod
     def trim_text(cls, value: Any) -> Any:
-        return value.strip() if isinstance(value, str) else value
+        return trim_text(value)
 
 
 class GroupUpdate(_StrictModel):
@@ -60,7 +61,7 @@ class GroupUpdate(_StrictModel):
     @field_validator("name", "description", mode="before")
     @classmethod
     def trim_text(cls, value: Any) -> Any:
-        return value.strip() if isinstance(value, str) else value
+        return trim_text(value)
 
 
 class GroupMembersReplace(_StrictModel):

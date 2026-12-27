@@ -16,7 +16,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.common.normalization import normalize_email
+from app.common.normalization import normalize_email, trim_text
 from app.core.config import get_settings
 
 _LOCALE_TAG_PATTERN = re.compile(
@@ -101,7 +101,7 @@ class WorkspaceUpdate(_WorkspaceRequest):
     @field_validator("mark", "business_hours", mode="before")
     @classmethod
     def trim_organization_text(cls, value: Any) -> Any:
-        return value.strip() if isinstance(value, str) else value
+        return trim_text(value)
 
     @field_validator("currency", mode="before")
     @classmethod

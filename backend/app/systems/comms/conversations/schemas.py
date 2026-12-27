@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import Field, field_validator, model_validator
 
 from app.common.listing import SortOrder, StandardListRequest
+from app.common.normalization import trim_text
 from app.systems.comms.messages.schemas import Watermark, WireModel
 
 
@@ -62,7 +63,7 @@ class NamedRequest(WireModel):
     @field_validator("name", mode="before")
     @classmethod
     def normalize_name(cls, value: object) -> object:
-        return value.strip() if isinstance(value, str) else value
+        return trim_text(value)
 
 
 class CategoryRequest(NamedRequest):
@@ -101,7 +102,7 @@ class ChannelPatch(WireModel):
     @field_validator("name", mode="before")
     @classmethod
     def normalize_name(cls, value: object) -> object:
-        return value.strip() if isinstance(value, str) else value
+        return trim_text(value)
 
     @model_validator(mode="after")
     def nonnullable_fields(self) -> "ChannelPatch":

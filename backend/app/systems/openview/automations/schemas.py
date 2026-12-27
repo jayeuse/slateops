@@ -15,9 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-
-def _trim_name(value: Any) -> Any:
-    return value.strip() if isinstance(value, str) else value
+from app.common.normalization import trim_text
 
 
 class CalculatedFieldCheckRequest(BaseModel):
@@ -31,7 +29,7 @@ class CalculatedFieldCheckRequest(BaseModel):
     @field_validator("name", "expression", mode="before")
     @classmethod
     def trim(cls, value: Any) -> Any:
-        return _trim_name(value)
+        return trim_text(value)
 
 
 class CalculatedFieldCreateRequest(BaseModel):
@@ -43,7 +41,7 @@ class CalculatedFieldCreateRequest(BaseModel):
     @field_validator("name", "expression", mode="before")
     @classmethod
     def trim(cls, value: Any) -> Any:
-        return _trim_name(value)
+        return trim_text(value)
 
 
 class CalculatedFieldUpdateRequest(BaseModel):
@@ -57,7 +55,7 @@ class CalculatedFieldUpdateRequest(BaseModel):
     @field_validator("name", "expression", mode="before")
     @classmethod
     def trim(cls, value: Any) -> Any:
-        return _trim_name(value)
+        return trim_text(value)
 
     @model_validator(mode="after")
     def require_one_change(self) -> "CalculatedFieldUpdateRequest":
@@ -102,7 +100,7 @@ class LinkCreateRequest(BaseModel):
     @field_validator("name", mode="before")
     @classmethod
     def trim(cls, value: Any) -> Any:
-        return _trim_name(value)
+        return trim_text(value)
 
 
 class RecordCalculatedOperand(BaseModel):
