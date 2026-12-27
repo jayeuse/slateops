@@ -133,8 +133,8 @@ LINE_EXCEPTIONS: tuple[tuple[str, str, str], ...] = (
     ),
     # SQL triggers live in provider code, never in product tables.
     ("backend/migrations/AGENTS.md", r"Preserve the triggers", "SQL trigger guidance"),
-    ("backend/app/systems/boards/post_models.py", r"database trigger", "SQL trigger"),
-    ("backend/app/systems/boards/post_service.py", r"triggers read this revision", "SQL trigger"),
+    ("backend/app/systems/boards/posts/models.py", r"database trigger", "SQL trigger"),
+    ("backend/app/systems/boards/posts/service.py", r"triggers read this revision", "SQL trigger"),
     (
         "backend/tests/boards/test_post_storage.py",
         r"pg_trigger|tgname|db_trigger",

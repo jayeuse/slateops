@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
 from app.systems.access.policy.models import AccessLevel
-from app.systems.boards.kanban_models import (
+from app.systems.boards.items.card_models import (
     BoardCard,
     BoardCardChecklistItem,
     BoardCardLabel,

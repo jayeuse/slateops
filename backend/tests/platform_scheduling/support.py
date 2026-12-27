@@ -17,11 +17,11 @@ from app.common.dependencies.auth import get_current_user
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel, GroupAccess
 from app.systems.access.users.models import User, UserStatus
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_router import router as event_router
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_router import router as event_router
+from app.systems.boards.items.reminder_models import BoardEventReminder
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import BoardPost
-from app.systems.boards.reminder_models import BoardEventReminder
+from app.systems.boards.posts.models import BoardPost
 from app.systems.openview.reports.eligibility import capture_run_eligible_users
 from app.systems.openview.reports.models import Report, ReportRun, ReportRunEligibleUser
 from app.systems.platform.scheduling.models import (

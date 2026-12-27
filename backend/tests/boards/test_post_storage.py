@@ -10,7 +10,7 @@ from uuid6 import uuid7
 
 from app.core.database import Base, model_registry  # noqa: F401
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import (
+from app.systems.boards.posts.models import (
     BoardPost,
     BoardPostRevision,
     publication_content_fingerprint,

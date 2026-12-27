@@ -9,14 +9,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-import app.systems.boards.post_router as post_routes
+import app.systems.boards.posts.router as post_routes
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.post_pin_router import router as pin_router
-from app.systems.boards.post_router import router
-from app.systems.boards.post_schemas import PostCreate, PostSchedule
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.pin_router import router as pin_router
+from app.systems.boards.posts.router import router
+from app.systems.boards.posts.schemas import PostCreate, PostSchedule
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from tests.boards.support import client, grant, member, post_payload, project_board
 
@@ -59,7 +59,7 @@ def test_post_input_rejects_audiences_unknown_fields_and_non_utc_timing() -> Non
         PostSchedule.model_validate(
             {"board_revision": 1, "post_revision": 1, "publish_at": "2026-09-25T10:00:00"}
         )
-    from app.systems.boards.post_schemas import PostPin
+    from app.systems.boards.posts.schemas import PostPin
 
     assert PostPin.model_validate(
         {"board_revision": 1, "post_revision": 1, "pinned": True}

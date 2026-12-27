@@ -37,7 +37,7 @@ from app.core.database import get_db
 from app.core.database.organization_scope import apply_connection_scope
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
-from app.systems.boards.kanban_models import BoardStage
+from app.systems.boards.items.card_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsCategory, CommsConversation, CommsMember
 from app.systems.comms.settings.models import CommsSettings

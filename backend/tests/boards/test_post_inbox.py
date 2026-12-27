@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.post_service import publish_locked
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.service import publish_locked
 from app.systems.platform.scheduling.models import (
     InAppNotification,
     ScheduledWork,

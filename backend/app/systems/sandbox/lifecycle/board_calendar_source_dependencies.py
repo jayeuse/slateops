@@ -12,7 +12,7 @@ from uuid import UUID
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.systems.boards.calendar_source_models import BoardCalendarSource
+from app.systems.boards.calendar.source_models import BoardCalendarSource
 from app.systems.sandbox.lifecycle.planning_scope import row_state
 from app.systems.sandbox.lifecycle.schemas import LifecycleRowState
 

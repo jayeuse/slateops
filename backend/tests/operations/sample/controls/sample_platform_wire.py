@@ -7,8 +7,8 @@ from uuid import UUID, uuid4
 import httpx
 
 from app.systems.access.users.schemas import UserResponse
-from app.systems.boards.event_schemas import EventResponse
-from app.systems.boards.post_schemas import PostResponse
+from app.systems.boards.items.event_schemas import EventResponse
+from app.systems.boards.posts.schemas import PostResponse
 from app.systems.boards.schemas import BoardResponse
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.records.import_router import RecordImportRequest

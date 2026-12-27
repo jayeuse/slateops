@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.systems.boards import lifecycle_router
+from app.systems.boards.management import lifecycle_router
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.lifecycle.challenge_store import issue_challenge

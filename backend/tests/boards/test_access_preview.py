@@ -10,7 +10,7 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserStatus
-from app.systems.boards.access_preview_router import router
+from app.systems.boards.management.access_preview_router import router
 from app.systems.boards.models import Board
 from tests.boards.support import board_group, project_board
 from tests.boards.support import client as board_client

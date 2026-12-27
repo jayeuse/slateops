@@ -14,9 +14,9 @@ from uuid6 import uuid7
 from app.core.database.organization_scope import worker_organization
 from app.core.database.session import AuditSession
 from app.systems.access.policy.models import Group, GroupMember
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
 from app.systems.boards.models import Board, BoardGroup
-from app.systems.boards.reminder_models import BoardEventReminder
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.platform.scheduling import reminder_execution
 from app.systems.platform.scheduling.models import (

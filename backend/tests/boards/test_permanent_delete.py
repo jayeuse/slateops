@@ -13,17 +13,17 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import Group
 from app.systems.access.users.models import User
-from app.systems.boards import lifecycle_router
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_router import router as event_router
-from app.systems.boards.kanban_models import (
+from app.systems.boards.items.card_models import (
     BoardCard,
     BoardCardChecklistItem,
     BoardCardLabel,
     BoardLabel,
 )
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_router import router as event_router
+from app.systems.boards.management import lifecycle_router
 from app.systems.boards.models import Board, BoardGroup
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
 from app.systems.manage.audit.context import set_audit_actor
 from app.systems.manage.audit.models import AuditLog
 from app.systems.sandbox.departments.models import Department
@@ -461,7 +461,7 @@ def test_event_purge_lists_and_deletes_a_linked_event_card_and_its_children(
     password = token_urlsafe(18)
     admin = _actor(db, admin=True, password=password)
     monkeypatch.setattr(
-        "app.systems.boards.event_purge_router.get_settings",
+        "app.systems.boards.items.event_purge_router.get_settings",
         lambda: SimpleNamespace(lifecycle_purge_enabled=True),
     )
     monkeypatch.setattr(

@@ -11,19 +11,19 @@ from sqlalchemy.orm import Session
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
-from app.systems.boards.event_author_router import router as author_router
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_occurrences import expand_board_event_occurrences
-from app.systems.boards.event_router import router
-from app.systems.boards.event_schemas import EventCreate
-from app.systems.boards.kanban_models import (
+from app.systems.boards.items.card_models import (
     BoardCard,
     BoardCardChecklistItem,
     BoardCardLabel,
     BoardLabel,
 )
+from app.systems.boards.items.event_author_router import router as author_router
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_occurrences import expand_board_event_occurrences
+from app.systems.boards.items.event_router import router
+from app.systems.boards.items.event_schemas import EventCreate
+from app.systems.boards.items.reminder_models import BoardEventReminder
 from app.systems.boards.models import Board
-from app.systems.boards.reminder_models import BoardEventReminder
 from app.systems.platform.scheduling.materializer import materialize_event_reminders
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
 from tests.boards.kanban_support import add_stage, kanban
@@ -376,7 +376,7 @@ def test_event_revisioned_author_and_manager_lifecycle(
     purger = admin(db)
     db.commit()
     monkeypatch.setattr(
-        "app.systems.boards.event_purge_router.get_settings",
+        "app.systems.boards.items.event_purge_router.get_settings",
         lambda: type("Settings", (), {"lifecycle_purge_enabled": True})(),
     )
     monkeypatch.setattr(

@@ -16,8 +16,8 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.kanban_models import BoardCard, BoardStage
+from app.systems.boards.items.card_models import BoardCard, BoardStage
+from app.systems.boards.items.event_models import BoardEvent
 from app.systems.boards.models import Board, BoardScope
 from tests.race_support import WAIT, StatementPause, join, start, wait_until_blocked_by
 from tests.relationships_integration.relationship_http_support import RelationshipHTTPFixture

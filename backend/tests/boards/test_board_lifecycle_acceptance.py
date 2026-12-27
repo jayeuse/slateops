@@ -10,13 +10,13 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
-from app.systems.boards import lifecycle_router
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_router import router as event_router
-from app.systems.boards.group_router import router as group_router
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_router import router as event_router
+from app.systems.boards.management import lifecycle_router
+from app.systems.boards.management.group_router import router as group_router
 from app.systems.boards.models import Board, BoardStatus
-from app.systems.boards.post_models import BoardPost
-from app.systems.boards.post_router import router as post_router
+from app.systems.boards.posts.models import BoardPost
+from app.systems.boards.posts.router import router as post_router
 from app.systems.boards.router import router
 from app.systems.manage.audit.context import set_audit_actor
 from app.systems.manage.audit.models import AuditAction, AuditLog

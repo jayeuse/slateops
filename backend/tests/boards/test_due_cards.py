@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
-from app.systems.boards.due_card_router import router as due_router
-from app.systems.boards.kanban_models import BoardCard
+from app.systems.boards.calendar.due_card_router import router as due_router
+from app.systems.boards.items.card_models import BoardCard
 from app.systems.boards.models import BoardStatus
 from tests.boards.kanban_support import (
     add_event,

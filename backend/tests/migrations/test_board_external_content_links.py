@@ -9,7 +9,7 @@ from sqlalchemy.exc import DBAPIError
 from uuid6 import uuid7
 
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
 from tests.conftest import create_member, create_organization
 
 SUPABASE_DATABASE_ROLES = ("anon", "authenticated", "service_role")

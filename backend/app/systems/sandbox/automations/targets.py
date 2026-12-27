@@ -16,7 +16,7 @@ from app.systems.access.policy.scope import (
 )
 from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.models import User
-from app.systems.boards.kanban_models import BoardStage
+from app.systems.boards.items.card_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.comms.conversations.models import CommsConversation
 from app.systems.sandbox.automations import approvals

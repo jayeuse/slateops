@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.systems.boards.kanban_models import BoardCard
-from app.systems.boards.kanban_service import active_stage, place
+from app.systems.boards.items.card_models import BoardCard
+from app.systems.boards.items.card_service import active_stage, place
 from app.systems.boards.models import Board, BoardStatus
 from app.systems.platform.scheduling.models import InAppNotification, NotificationKind
 from app.systems.sandbox.automations.models import (

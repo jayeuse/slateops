@@ -10,13 +10,13 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
-from app.systems.boards.attachment_models import (
+from app.systems.boards.attachments.models import (
     BoardAttachment,
     BoardPostRevisionAttachment,
 )
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.post_service import publish_locked
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.service import publish_locked
 from app.systems.platform.files.access import require_unlinked
 from app.systems.platform.files.models import File
 from tests.boards.support import grant, member, project_board

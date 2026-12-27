@@ -8,8 +8,8 @@ from uuid6 import uuid7
 
 from app.systems.access.users.models import User, UserStatus
 from app.systems.boards.models import Board
-from app.systems.boards.post_author_router import router
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.author_router import router
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
 from tests.boards.support import client as board_client
 from tests.boards.support import grant, member, writable_board
 from tests.conftest import create_member, membership_of

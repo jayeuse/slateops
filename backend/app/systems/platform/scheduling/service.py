@@ -16,11 +16,11 @@ from app.systems.access.policy.scope import module_reader_ids
 from app.systems.access.users.eligibility import is_active_account
 from app.systems.access.users.models import User, UserStatus
 from app.systems.boards.access import managed_board_clause, visible_board_clause
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
 from app.systems.boards.models import Board, BoardStatus
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.post_service import published_expiry
-from app.systems.boards.reminder_models import BoardEventReminder
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.service import published_expiry
 from app.systems.manage.audit.context import ACTOR_LABEL_LENGTH, get_audit_context
 from app.systems.openview.reports.models import Report, ReportRun, ReportRunEligibleUser
 from app.systems.platform.scheduling.claims import (

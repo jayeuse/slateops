@@ -8,8 +8,8 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel, Group
 from app.systems.access.users.models import User
-from app.systems.boards.activity_router import router
-from app.systems.boards.group_router import router as group_router
+from app.systems.boards.management.activity_router import router
+from app.systems.boards.management.group_router import router as group_router
 from app.systems.manage.audit.context import set_audit_actor
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from tests.boards.support import admin, board_group, client, member, project_board

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.systems.access.policy.models import AccessLevel
-from app.systems.boards.event_router import router as event_router
+from app.systems.boards.items.event_router import router as event_router
 from app.systems.platform.scheduling import reminder_execution
 from app.systems.platform.scheduling.materializer import materialize_event_reminders
 from app.systems.platform.scheduling.models import (

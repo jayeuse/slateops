@@ -23,10 +23,10 @@ from app.common.listing import (
 from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.systems.access.users.models import User
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.post_models import BoardPost
-from app.systems.boards.reminder_models import BoardEventReminder
-from app.systems.boards.reminder_service import occurrence_at
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
+from app.systems.boards.items.reminder_service import occurrence_at
+from app.systems.boards.posts.models import BoardPost
 from app.systems.comms.notifications import (
     COMMS_KINDS,
     CommsNotificationResponse,

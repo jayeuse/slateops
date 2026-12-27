@@ -6,8 +6,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.systems.boards.attachment_models import BoardAttachment
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.attachments.models import BoardAttachment
+from app.systems.boards.items.event_models import BoardEvent
 from app.systems.boards.models import Board
 from app.systems.platform.files.models import File
 from tests.rbac.support import organization

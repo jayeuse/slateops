@@ -14,7 +14,7 @@ from app.common.dependencies.auth import get_current_user
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel, Group, GroupMember
 from app.systems.access.users.models import User, UserRole
-from app.systems.boards.department_boards import sync_department_board
+from app.systems.boards.management.department_boards import sync_department_board
 from app.systems.boards.models import Board, BoardGroup, BoardScope
 from app.systems.sandbox.departments.models import Department
 from tests.conftest import create_member, create_organization

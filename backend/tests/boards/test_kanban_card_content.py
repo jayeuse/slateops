@@ -18,12 +18,12 @@ from app.common.dependencies import get_current_user
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
-from app.systems.boards.attachment_models import BoardAttachment
-from app.systems.boards.attachment_router import router as attachment_router
-from app.systems.boards.kanban_models import BoardCard
+from app.systems.boards.attachments.models import BoardAttachment
+from app.systems.boards.attachments.router import router as attachment_router
+from app.systems.boards.items.card_models import BoardCard
 from app.systems.boards.models import Board
-from app.systems.boards.record_link_models import BoardRecordLink
-from app.systems.boards.record_link_router import router as record_link_router
+from app.systems.boards.record_links.models import BoardRecordLink
+from app.systems.boards.record_links.router import router as record_link_router
 from app.systems.platform.files.models import File
 from app.systems.platform.files.providers import transfer_admission
 from app.systems.platform.files.storage import get_storage

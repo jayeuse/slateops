@@ -6,8 +6,8 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.record_link_models import (
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.record_links.models import (
     BoardPostRevisionRecordLink,
     BoardRecordLink,
 )

@@ -9,11 +9,11 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import UserRole
-from app.systems.boards.post_author_router import router as author_router
-from app.systems.boards.post_manage_state_router import router as manage_state_router
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.post_revision_router import router as revision_router
-from app.systems.boards.post_router import router as post_router
+from app.systems.boards.posts.author_router import router as author_router
+from app.systems.boards.posts.manage_state_router import router as manage_state_router
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.revision_router import router as revision_router
+from app.systems.boards.posts.router import router as post_router
 from app.systems.platform.scheduling.models import InAppNotification, ScheduledWork, WorkKind
 from tests.boards.support import client, grant, member, project_board
 from tests.conftest import membership_of

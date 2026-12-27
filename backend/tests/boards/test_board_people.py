@@ -11,8 +11,8 @@ from uuid6 import uuid7
 from app.core.base_model import utc_now
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole, UserStatus
-from app.systems.boards.access_preview_router import router as people_router
-from app.systems.boards.card_router import router as card_router
+from app.systems.boards.items.card_router import router as card_router
+from app.systems.boards.management.access_preview_router import router as people_router
 from app.systems.boards.models import Board
 from tests.boards.kanban_support import add_stage
 from tests.boards.support import client, department_board, grant, project_board

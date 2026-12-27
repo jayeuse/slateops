@@ -11,9 +11,9 @@ from uuid6 import uuid7
 
 from app.systems.access.users.models import User
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.post_pin_router import router as pin_router
-from app.systems.boards.post_router import router
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.pin_router import router as pin_router
+from app.systems.boards.posts.router import router
 from app.systems.platform.scheduling.models import (
     InAppNotification,
     ScheduledWork,

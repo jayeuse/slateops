@@ -9,8 +9,8 @@ from uuid6 import uuid7
 from app.core.database.session import AuditSession
 from app.systems.access.users.models import User, UserStatus
 from app.systems.boards.models import BoardGroup
-from app.systems.boards.post_models import BoardPostRevision
-from app.systems.boards.post_service import manager
+from app.systems.boards.posts.models import BoardPostRevision
+from app.systems.boards.posts.service import manager
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.openview.reports.models import Report
 from app.systems.platform.scheduling import post_execution

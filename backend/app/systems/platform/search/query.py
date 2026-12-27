@@ -19,11 +19,11 @@ from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_membership_join, require_current_membership
 from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.boards.access import managed_board_clause, visible_board_clause
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.items.event_models import BoardEvent
 from app.systems.boards.models import Board, BoardStatus
-from app.systems.boards.post_listing import display_join
-from app.systems.boards.post_models import BoardPost, BoardPostRevision
-from app.systems.boards.post_service import published_expiry
+from app.systems.boards.posts.listing import display_join
+from app.systems.boards.posts.models import BoardPost, BoardPostRevision
+from app.systems.boards.posts.service import published_expiry
 from app.systems.platform.search.files import library_files, separators_as_spaces
 from app.systems.platform.search.schemas import (
     SearchItem,

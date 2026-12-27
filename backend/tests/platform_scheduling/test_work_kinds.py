@@ -9,14 +9,14 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import UserStatus
-from app.systems.boards.event_models import BoardEvent
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.reminder_models import BoardEventReminder
 from app.systems.boards.models import Board
-from app.systems.boards.post_models import (
+from app.systems.boards.posts.models import (
     BoardPost,
     BoardPostRevision,
     publication_content_fingerprint,
 )
-from app.systems.boards.reminder_models import BoardEventReminder
 from app.systems.openview.reports.models import Report
 from app.systems.platform.scheduling.models import ScheduledWork, WorkState
 from app.systems.platform.scheduling.service import (

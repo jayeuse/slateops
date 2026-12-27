@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from app.systems.boards.calendar_source_router import CalendarSourceResponse
-from app.systems.boards.due_card_router import DueCardListResponse
-from app.systems.boards.event_schemas import CrossBoardOccurrenceListResponse
-from app.systems.boards.kanban_schemas import (
+from app.systems.boards.calendar.due_card_router import DueCardListResponse
+from app.systems.boards.calendar.source_router import CalendarSourceResponse
+from app.systems.boards.items.card_schemas import (
     CardActivityListResponse,
     CardBatchDatesResponse,
     CardDetail,
@@ -20,7 +19,8 @@ from app.systems.boards.kanban_schemas import (
     StageListResponse,
     StageResponse,
 )
-from app.systems.boards.record_link_router import RecordLinkResponse
+from app.systems.boards.items.event_schemas import CrossBoardOccurrenceListResponse
+from app.systems.boards.record_links.router import RecordLinkResponse
 from app.systems.platform.files.schemas import FileResponse
 from app.systems.sandbox.lifecycle.schemas import LifecyclePurgePreviewResponse
 from operations.sample.controls.board_kanban import _Kanban

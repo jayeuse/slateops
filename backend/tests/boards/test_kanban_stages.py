@@ -8,8 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.systems.access.policy.models import AccessLevel
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.kanban_models import BoardCard, BoardCardLabel, BoardLabel, BoardStage
+from app.systems.boards.items.card_models import BoardCard, BoardCardLabel, BoardLabel, BoardStage
+from app.systems.boards.items.event_models import BoardEvent
 from tests.boards.kanban_support import (
     add_event,
     add_event_card,

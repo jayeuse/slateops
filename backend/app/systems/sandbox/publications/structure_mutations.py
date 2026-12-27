@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.systems.access.policy.models import Group, GroupAccess
-from app.systems.boards.department_boards import sync_department_board
+from app.systems.boards.management.department_boards import sync_department_board
 from app.systems.boards.models import Board, BoardScope, BoardStatus
 from app.systems.openview.charts.models import Chart
 from app.systems.sandbox.departments.models import Department

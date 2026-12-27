@@ -13,7 +13,7 @@ from app.systems.access.users.eligibility import is_active_account
 from app.systems.access.users.membership import bound_organization, current_membership
 from app.systems.access.users.models import User, UserRole
 from app.systems.boards.access import board_level
-from app.systems.boards.attachment_models import (
+from app.systems.boards.attachments.models import (
     BoardAttachment,
     BoardPostRevisionAttachment,
 )

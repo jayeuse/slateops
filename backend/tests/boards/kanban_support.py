@@ -12,16 +12,16 @@ from uuid6 import uuid7
 
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
-from app.systems.boards.card_activity_router import router as activity_router
-from app.systems.boards.card_batch_router import router as batch_router
-from app.systems.boards.card_router import router as card_router
-from app.systems.boards.checklist_router import router as checklist_router
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.event_router import router as event_router
-from app.systems.boards.kanban_models import BoardCard, BoardStage
-from app.systems.boards.label_router import router as label_router
+from app.systems.boards.gantt.batch_dates_router import router as batch_router
+from app.systems.boards.items.card_activity_router import router as activity_router
+from app.systems.boards.items.card_models import BoardCard, BoardStage
+from app.systems.boards.items.card_router import router as card_router
+from app.systems.boards.items.checklist_router import router as checklist_router
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.items.event_router import router as event_router
+from app.systems.boards.items.label_router import router as label_router
+from app.systems.boards.kanban.stage_router import router as stage_router
 from app.systems.boards.models import Board
-from app.systems.boards.stage_router import router as stage_router
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module

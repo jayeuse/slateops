@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from app.systems.boards.kanban_schemas import (
+from app.systems.boards.items.card_schemas import (
     CardBatchDates,
     CardCreate,
     CardListRequest,

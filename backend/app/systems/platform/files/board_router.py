@@ -13,7 +13,7 @@ from app.common.listing import execute_standard_list
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.systems.access.users.models import User
-from app.systems.boards.attachment_models import (
+from app.systems.boards.attachments.models import (
     BoardAttachment,
     BoardPostRevisionAttachment,
 )

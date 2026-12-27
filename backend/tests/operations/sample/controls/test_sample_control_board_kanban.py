@@ -18,13 +18,13 @@ from app.common.dependencies import get_current_user
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
-from app.systems.boards.access_preview_router import router as people_router
-from app.systems.boards.attachment_router import router as attachment_router
-from app.systems.boards.calendar_source_router import router as source_router
-from app.systems.boards.cross_board_occurrence_router import router as occurrence_router
-from app.systems.boards.due_card_router import router as due_router
-from app.systems.boards.event_models import BoardEvent
-from app.systems.boards.record_link_router import router as record_link_router
+from app.systems.boards.attachments.router import router as attachment_router
+from app.systems.boards.calendar.cross_board_router import router as occurrence_router
+from app.systems.boards.calendar.due_card_router import router as due_router
+from app.systems.boards.calendar.source_router import router as source_router
+from app.systems.boards.items.event_models import BoardEvent
+from app.systems.boards.management.access_preview_router import router as people_router
+from app.systems.boards.record_links.router import router as record_link_router
 from app.systems.boards.router import router as boards_router
 from app.systems.platform.files import board_router as board_files
 from app.systems.platform.files.models import File

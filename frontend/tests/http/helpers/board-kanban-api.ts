@@ -794,7 +794,7 @@ export async function installKanbanApi(
         place(card, stageId, body.position as number | undefined);
       return reply(201, detail(card));
     }
-    // The Gantt's Save changes, as card_batch_router.py answers it: a card
+    // The Gantt's Save changes, as batch_dates_router.py answers it: a card
     // that is gone, archived or locked is forbidden; a changed revision is
     // stale; equal dates keep the revision.
     if (path === "/cards/batch-dates" && method === "POST") {
