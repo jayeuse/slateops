@@ -57,17 +57,19 @@ test("a failed first load of Comms is one error block with its code and Try agai
 }) => {
   const server = await installCommsLiveApi(page);
   let failing = true;
-  await page.route("**/api/comms/bootstrap", (route) =>
-    failing
-      ? route.fulfill({
-          status: 500,
-          headers: answeredHeaders,
-          json: { detail: "Unavailable" },
-        })
-      : route.fallback(),
-  );
-  // The live connection reads again when it starts, and that read can clear the
-  // block before the click. Refuse it, so only the click reads again.
+  let failedReads = 0;
+  await page.route("**/api/comms/bootstrap", async (route) => {
+    if (!failing) return route.fallback();
+    await route.fulfill({
+      status: 500,
+      headers: answeredHeaders,
+      json: { detail: "Unavailable" },
+    });
+    failedReads += 1;
+  });
+  // A read that succeeds before the click clears the block. The live connection
+  // reads again when it starts, so refuse it. Opening Comms reads twice, so the
+  // server recovers only after both reads failed.
   await page.route("**/api/realtime/token", (route) =>
     route.fulfill({ status: 403, json: { detail: "Not allowed" } }),
   );
@@ -76,6 +78,7 @@ test("a failed first load of Comms is one error block with its code and Try agai
     const failure = page
       .getByRole("region", { name: "OpenComms", exact: true })
       .locator('[data-slot="alert"]');
+    await expect.poll(() => failedReads).toBe(2);
     await expect(answeredCode(failure)).toBeVisible();
     failing = false;
     await failure
