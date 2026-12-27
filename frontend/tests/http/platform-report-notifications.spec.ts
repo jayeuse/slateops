@@ -1212,6 +1212,32 @@ for (const count of [0, 8, 125]) {
   });
 }
 
+test("a bell row keeps its height while its title is checked", async ({
+  page,
+}) => {
+  await installNotificationJourney(page, 8);
+  const title = heldResponse();
+  await page.route(`**/api/reports/${reportId}`, async (route) => {
+    title.enter();
+    await title.released;
+    await route.fallback();
+  });
+  await page.goto("/platform");
+  const popup = await notificationPopover(page);
+  await title.entered;
+  const row = popup.getByRole("listitem").first();
+  await expect(row.getByText("Checking title…", { exact: true })).toBeVisible();
+  // The layout height: the opening popup is scaled while it moves.
+  const layoutHeight = () =>
+    row.evaluate((element) => (element as HTMLElement).offsetHeight);
+  const height = await layoutHeight();
+  title.release();
+  await expect(
+    row.getByText("Operations review", { exact: true }),
+  ).toBeVisible();
+  expect(await layoutHeight()).toBe(height);
+});
+
 test("the notification center shows a capped total as 10,000+ while it loads more", async ({
   page,
 }) => {

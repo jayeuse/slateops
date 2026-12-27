@@ -166,7 +166,12 @@ export function NotificationBody({
                 The title couldn’t be loaded.
               </Alert>
             ) : (
-              <p className="text-muted-foreground text-sm/6">Checking title…</p>
+              // As high as the title that takes its place, so the row stays still.
+              <p>
+                <span className="text-muted-foreground text-sm">
+                  Checking title…
+                </span>
+              </p>
             )}
             {title !== label && (
               <p className="text-muted-foreground text-sm">{label}</p>
