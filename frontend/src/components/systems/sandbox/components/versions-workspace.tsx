@@ -70,11 +70,8 @@ import type {
   SandboxVersion,
   SandboxVersionDetail,
 } from "../state/api";
-import {
-  apiErrorReference,
-  isTransientApiError,
-  type ApiErrorText,
-} from "@/lib/api-errors";
+import { apiErrorReference, isTransientApiError } from "@/lib/api-errors";
+import { useReadyErrorText } from "@/lib/use-error-text";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 // History (docs/specs/sandbox-relayout.md S8 to S10): the version list and
@@ -425,10 +422,8 @@ export function VersionsWorkspace({
   }
   const [comparing, setComparing] = useState(false);
   // Each message keeps its failed request's reference (D1.6).
-  const [actionFailure, setActionFailure] = useState<ApiErrorText | null>(null);
+  const [actionFailure, setActionError] = useReadyErrorText();
   const actionError = actionFailure?.message ?? "";
-  const setActionError = (message: string, reference?: string) =>
-    setActionFailure(message ? { message, reference } : null);
   const [checkpointLabelEdit, setCheckpointLabelEdit] =
     useState<CheckpointLabelEdit | null>(null);
   const [confirm, setConfirm] = useState<{
@@ -456,12 +451,8 @@ export function VersionsWorkspace({
     setCompareError("");
   }
   const [comparePending, setComparePending] = useState(false);
-  const [compareFailure, setCompareFailure] = useState<ApiErrorText | null>(
-    null,
-  );
+  const [compareFailure, setCompareError] = useReadyErrorText();
   const compareError = compareFailure?.message ?? "";
-  const setCompareError = (message: string, reference?: string) =>
-    setCompareFailure(message ? { message, reference } : null);
   const comparisonHeading = useRef<HTMLHeadingElement | null>(null);
   const comparisonShown =
     comparing &&

@@ -22,3 +22,21 @@ export function useErrorText(): readonly [
   );
   return [failure, setError] as const;
 }
+
+/**
+ * The same state for a caller that already has the words and the reference,
+ * for example when a helper made both from the failure. `setError("")` clears
+ * it.
+ */
+export function useReadyErrorText(): readonly [
+  ApiErrorText | null,
+  (message: string, reference?: string) => void,
+] {
+  const [failure, setFailure] = useState<ApiErrorText | null>(null);
+  const setError = useCallback(
+    (message: string, reference?: string) =>
+      setFailure(message ? { message, reference } : null),
+    [],
+  );
+  return [failure, setError] as const;
+}

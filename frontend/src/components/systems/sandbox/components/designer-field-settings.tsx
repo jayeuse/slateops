@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils";
 import { fieldAdvancedSummary } from "../domain/build-summary";
 import { PropertyRow } from "./designer-properties";
 import { ErrorReference } from "@/components/ui/error-reference";
-import type { ApiErrorText } from "@/lib/api-errors";
+import { useReadyErrorText } from "@/lib/use-error-text";
 
 type FieldDraft = {
   name: string;
@@ -411,10 +411,8 @@ export function FieldSettings({
   );
   const selectOptions = selectOptionsForDraft(field, draft);
   // The message keeps its failed request's reference (D1.6).
-  const [failure, setFailure] = useState<ApiErrorText | null>(null);
+  const [failure, setError] = useReadyErrorText();
   const error = failure?.message ?? "";
-  const setError = (message: string, reference?: string) =>
-    setFailure(message ? { message, reference } : null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     setDraft(draftForField(field));

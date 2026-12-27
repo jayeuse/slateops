@@ -44,7 +44,8 @@ import {
   VersionCapacityBanner,
   type VersionCapacityActions,
 } from "./version-capacity-banner";
-import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
+import { apiErrorReference } from "@/lib/api-errors";
+import { useReadyErrorText } from "@/lib/use-error-text";
 import { saveFile } from "@/lib/save-file";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 
@@ -126,10 +127,8 @@ export function SandboxHeaderActions({
   const [staged, setStaged] = useState<SandboxDocument | null>(null);
   const [stagedName, setStagedName] = useState("");
   // The message and its failed request's reference stay together (D1.6).
-  const [failure, setFailure] = useState<ApiErrorText | null>(null);
+  const [failure, setError] = useReadyErrorText();
   const error = failure?.message ?? "";
-  const setError = (message: string, reference?: string) =>
-    setFailure(message ? { message, reference } : null);
   const [busy, setBusy] = useState(false);
   const [includeVersions, setIncludeVersions] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);

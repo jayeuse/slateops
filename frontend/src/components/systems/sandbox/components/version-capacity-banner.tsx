@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SkeletonText } from "@/components/ui/skeleton-parts";
 import type { SandboxCommandResult } from "../state/commands";
-import type { ApiErrorText } from "@/lib/api-errors";
+import { useReadyErrorText } from "@/lib/use-error-text";
 
 export type VersionCapacityActions = {
   state:
@@ -27,10 +27,8 @@ export function VersionCapacityBanner({
 }: VersionCapacityActions) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<ApiErrorText | null>(null);
+  const [failure, setError] = useReadyErrorText();
   const error = failure?.message ?? "";
-  const setError = (message: string, reference?: string) =>
-    setFailure(message ? { message, reference } : null);
   const submitting = useRef(false);
   async function prune() {
     if (submitting.current || pending || state.status !== "ready") return;
