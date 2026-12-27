@@ -9,10 +9,9 @@ import {
   useState,
   type RefObject,
 } from "react";
-import type { Route } from "next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
-import { apiErrorReference, isApiAccessLoss } from "@/lib/api-errors";
+import { apiErrorReference } from "@/lib/api-errors";
 import { reportDone, reportError } from "@/lib/feedback";
 import {
   DEFAULT_OVERLAP,
@@ -26,18 +25,17 @@ import {
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
-import { Alert } from "@/components/ui/alert";
 import { Action, Panel } from "../../shared/components/ui";
 import { ReadError } from "@/components/ui/read-error";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { useDisplayRegion } from "@/components/use-display-region";
-import {
-  formatWorkspaceDateTime,
-  type WorkspaceRegion,
-} from "@/lib/date-time-display";
 import { cn } from "@/lib/utils";
+import {
+  NotificationBody,
+  NotificationTime,
+  type NotificationDateFormat,
+} from "./notification-items";
 import { NotificationInboxSkeleton } from "./platform-loading-skeletons";
 import {
   beginNotificationCommand,
@@ -49,7 +47,6 @@ import {
   notificationPageOptions,
   notificationReadRefused,
   notificationRefusalOptions,
-  notificationTitleOptions,
   readNotificationPage,
   refreshNotificationReads,
   refuseNotificationReads,
@@ -62,10 +59,7 @@ import {
   type Notification,
 } from "../../shared/adapters/notifications-api";
 import { useInfiniteListLiveUpdates } from "../../shared/adapters/use-infinite-list-live-updates";
-import {
-  useVerifiedWorkspaceUserId,
-  useWorkspaceInteractionSuspended,
-} from "../../shared/runtime/workspace-identity";
+import { useWorkspaceInteractionSuspended } from "../../shared/runtime/workspace-identity";
 import { manageWorkspaceOptions } from "../../manage/adapters/manage-queries";
 import {
   readStamp,
@@ -90,9 +84,6 @@ type InboxCommands = {
   markOne: (id: string) => void;
   markAll: () => void;
 };
-
-type DateFormat =
-  { state: "ready"; region: WorkspaceRegion } | { state: "pending" | "error" };
 
 export default function ConnectedReportNotifications() {
   const client = useQueryClient();
@@ -361,13 +352,12 @@ function InboxNotificationList({
 }) {
   "use no memo"; // TanStack's mutable virtualizer must be read on every range update.
   const suspended = useWorkspaceInteractionSuspended();
-  const userId = useVerifiedWorkspaceUserId();
   const workspace = useQuery({
     ...manageWorkspaceOptions(),
     enabled: !suspended,
   });
   const displayRegion = useDisplayRegion(workspace.data);
-  const format: DateFormat = displayRegion
+  const format: NotificationDateFormat = displayRegion
     ? { state: "ready", region: displayRegion }
     : { state: workspace.isError ? "error" : "pending" };
   const listRef = useRef<HTMLUListElement>(null);
@@ -439,143 +429,23 @@ function InboxNotificationList({
               item={item}
               commands={commands}
               format={format}
-              userId={userId}
+              schedule={
+                item.scheduledFor !== null && (
+                  <>
+                    {" "}
+                    · {notificationPresentation(item).timeLabel}{" "}
+                    <NotificationTime
+                      value={item.scheduledFor}
+                      format={format}
+                    />
+                  </>
+                )
+              }
             />
           </li>
         );
       })}
     </ul>
-  );
-}
-
-function NotificationTime({
-  value,
-  format,
-}: {
-  value: string;
-  format: DateFormat;
-}) {
-  return (
-    <time dateTime={value}>
-      {format.state === "ready"
-        ? formatWorkspaceDateTime(value, format.region, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          })
-        : format.state === "error"
-          ? "Date unavailable"
-          : "…"}
-    </time>
-  );
-}
-
-function NotificationBody({
-  item,
-  commands,
-  format,
-  userId,
-}: {
-  item: Notification;
-  commands: InboxCommands;
-  format: DateFormat;
-  userId: string;
-}) {
-  const suspended = useWorkspaceInteractionSuspended();
-  const source = useQuery({
-    ...notificationTitleOptions(item, userId),
-    enabled: !suspended,
-  });
-  const title =
-    !source.isFetching && !source.isError ? source.data?.title : undefined;
-  const refused = isApiAccessLoss(source.error);
-  const { label, href, actionLabel, timeLabel } =
-    notificationPresentation(item);
-  const unread = item.status === "unread";
-  return (
-    <>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2">
-          <span
-            aria-hidden="true"
-            className={`mt-2 size-2 shrink-0 rounded-full ${unread ? "bg-primary" : "bg-transparent"}`}
-          />
-          <div className="min-w-0">
-            {title ? (
-              <p
-                className={`break-words ${unread ? "font-semibold" : "font-medium"}`}
-              >
-                {title}
-              </p>
-            ) : refused ? (
-              <p className="text-muted-foreground text-sm">
-                You no longer have access to this item.
-              </p>
-            ) : source.isError ? (
-              <Alert
-                role="alert"
-                variant="destructive"
-                reference={apiErrorReference(source.error)}
-              >
-                The title couldn’t be loaded.
-              </Alert>
-            ) : (
-              <p className="text-muted-foreground text-sm/6">Checking title…</p>
-            )}
-            {title !== label && (
-              <p className="text-muted-foreground text-sm">{label}</p>
-            )}
-          </div>
-        </div>
-        <span
-          className={`shrink-0 text-sm ${unread ? "text-foreground font-medium" : "text-muted-foreground"}`}
-        >
-          {unread ? "Unread" : "Read"}
-        </span>
-      </div>
-      <p className="text-muted-foreground pl-4 text-xs">
-        Delivered <NotificationTime value={item.createdAt} format={format} />
-        {item.scheduledFor !== null && (
-          <>
-            {" "}
-            · {timeLabel}{" "}
-            <NotificationTime value={item.scheduledFor} format={format} />
-          </>
-        )}
-      </p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-4">
-        {title && href && (
-          <GuardedWorkspaceLink
-            href={href as Route}
-            organizationId={
-              item.subjectType === "comms_message" ? item.orgId : undefined
-            }
-            className="text-primary focus-visible:outline-ring inline-flex min-h-11 items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-8"
-          >
-            {actionLabel}
-          </GuardedWorkspaceLink>
-        )}
-        {source.isError && !refused && (
-          <Action
-            type="button"
-            size="sm"
-            disabled={source.isFetching}
-            onClick={() => void source.refetch()}
-          >
-            Try again
-          </Action>
-        )}
-        {item.status === "unread" && (
-          <Action
-            type="button"
-            size="sm"
-            disabled={Boolean(commands.pending)}
-            onClick={() => void commands.markOne(item.id)}
-          >
-            {commands.pending === item.id ? "Marking as read…" : "Mark as read"}
-          </Action>
-        )}
-      </div>
-    </>
   );
 }
 

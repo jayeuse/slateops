@@ -1,7 +1,7 @@
 "use client";
 import { useDisplayRegion } from "@/components/use-display-region";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import { ApiError } from "@/lib/api";
@@ -89,15 +89,15 @@ export function useNotificationCommands() {
   };
 }
 
-type DateFormat =
+export type NotificationDateFormat =
   { state: "ready"; region: WorkspaceRegion } | { state: "pending" | "error" };
 
-function NotificationTime({
+export function NotificationTime({
   value,
   format,
 }: {
   value: string;
-  format: DateFormat;
+  format: NotificationDateFormat;
 }) {
   return (
     <time dateTime={value}>
@@ -113,18 +113,19 @@ function NotificationTime({
   );
 }
 
-function NotificationItem({
+/** One notification, as the bell and the inbox show it. `schedule` follows the delivery time. */
+export function NotificationBody({
   item,
-  compact,
-  onNavigate,
   commands,
   format,
+  schedule,
+  onNavigate,
 }: {
   item: Notification;
-  compact: boolean;
+  commands: { pending: string | null; markOne: (id: string) => void };
+  format: NotificationDateFormat;
+  schedule?: ReactNode;
   onNavigate?: () => void;
-  commands: ReturnType<typeof useNotificationCommands>;
-  format: DateFormat;
 }) {
   const suspended = useWorkspaceInteractionSuspended();
   const userId = useVerifiedWorkspaceUserId();
@@ -135,15 +136,10 @@ function NotificationItem({
   const title =
     !source.isFetching && !source.isError ? source.data?.title : undefined;
   const refused = isApiAccessLoss(source.error);
-  const { label, href, actionLabel, timeLabel } =
-    notificationPresentation(item);
+  const { label, href, actionLabel } = notificationPresentation(item);
   const unread = item.status === "unread";
   return (
-    <li
-      className={
-        compact ? "space-y-2 py-3" : "space-y-2 py-4 first:pt-0 last:pb-0"
-      }
-    >
+    <>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2">
           <span
@@ -170,7 +166,12 @@ function NotificationItem({
                 The title couldn’t be loaded.
               </Alert>
             ) : (
-              <p className="text-muted-foreground text-sm">Checking title…</p>
+              // As high as the title that takes its place, so the row stays still.
+              <p>
+                <span className="text-muted-foreground text-sm">
+                  Checking title…
+                </span>
+              </p>
             )}
             {title !== label && (
               <p className="text-muted-foreground text-sm">{label}</p>
@@ -185,13 +186,7 @@ function NotificationItem({
       </div>
       <p className="text-muted-foreground pl-4 text-xs">
         Delivered <NotificationTime value={item.createdAt} format={format} />
-        {!compact && item.scheduledFor !== null && (
-          <>
-            {" "}
-            · {timeLabel}{" "}
-            <NotificationTime value={item.scheduledFor} format={format} />
-          </>
-        )}
+        {schedule}
       </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-4">
         {title && href && (
@@ -227,19 +222,17 @@ function NotificationItem({
           </Action>
         )}
       </div>
-    </li>
+    </>
   );
 }
 
 export function NotificationItems({
   items,
-  compact = false,
   onNavigate,
   commands,
 }: {
   items: Notification[];
-  compact?: boolean;
-  onNavigate?: () => void;
+  onNavigate: () => void;
   commands: ReturnType<typeof useNotificationCommands>;
 }) {
   const suspended = useWorkspaceInteractionSuspended();
@@ -248,20 +241,20 @@ export function NotificationItems({
     enabled: !suspended,
   });
   const displayRegion = useDisplayRegion(workspace.data);
-  const format: DateFormat = displayRegion
+  const format: NotificationDateFormat = displayRegion
     ? { state: "ready", region: displayRegion }
     : { state: workspace.isError ? "error" : "pending" };
   return (
     <ul className="divide-y" aria-label="Notifications">
       {items.map((item) => (
-        <NotificationItem
-          key={item.id}
-          item={item}
-          compact={compact}
-          onNavigate={onNavigate}
-          commands={commands}
-          format={format}
-        />
+        <li key={item.id} className="space-y-2 py-3">
+          <NotificationBody
+            item={item}
+            onNavigate={onNavigate}
+            commands={commands}
+            format={format}
+          />
+        </li>
       ))}
     </ul>
   );
