@@ -35,7 +35,7 @@ from app.systems.comms.messages.interaction_models import CommsThread
 from app.systems.comms.messages.link_models import CommsMessageAttachment, CommsMessageRecordLink
 from app.systems.comms.messages.models import CommsMessage
 from app.systems.comms.messages.schemas import Sequence as MessageSequence
-from app.systems.comms.messages.schemas import Watermark, WireModel
+from app.systems.comms.messages.schemas import Watermark, WireModel, check_date_order
 from app.systems.platform.files.models import File
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
@@ -83,8 +83,7 @@ class CommsSearchRequest(WireModel):
 
     @model_validator(mode="after")
     def ordered_dates(self) -> Self:
-        if self.after is not None and self.before is not None and self.after >= self.before:
-            raise ValueError("after must precede before")
+        check_date_order(self.after, self.before)
         return self
 
 

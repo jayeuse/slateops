@@ -1,6 +1,6 @@
 """Message-family wire shapes. Files and record-link admission remain with S18."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -14,6 +14,13 @@ Sequence = Annotated[int, Field(ge=1, le=9007199254740991)]
 
 class WireModel(BaseModel):
     model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+
+def check_date_order(after: date | None, before: date | None) -> None:
+    """Refuse two limits of days that no day can meet."""
+
+    if after is not None and before is not None and after >= before:
+        raise ValueError("after must precede before")
 
 
 class MessageContent(WireModel):
