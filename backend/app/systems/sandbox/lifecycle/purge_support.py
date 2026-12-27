@@ -4,16 +4,30 @@ import hashlib
 import json
 from datetime import datetime
 
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.base_model import BaseModel
+from app.core.config import Settings
 from app.systems.manage.backups.models import BackupRun
 from app.systems.manage.backups.service import installation_id
 from app.systems.platform.scheduling.models import ScheduledWork
+from app.systems.sandbox.lifecycle.exceptions import LifecycleError, LifecyclePurgeDisabled
 from app.systems.sandbox.lifecycle.schemas import LifecycleRowState
 
 PURGE_DISABLED_MESSAGE = "Permanent delete is turned off for this installation."
+
+
+def require_purge_enabled(settings: Settings) -> None:
+    """Refuse a permanent delete while the installation has it turned off."""
+    if not settings.lifecycle_purge_enabled:
+        raise LifecyclePurgeDisabled(PURGE_DISABLED_MESSAGE)
+
+
+def lifecycle_http_error(exc: LifecycleError) -> HTTPException:
+    """The answer for a refused lifecycle step: its status, code and message."""
+    return HTTPException(exc.status_code, detail={"code": str(exc.code), "message": exc.detail})
 
 
 def last_successful_backup_at(db: Session) -> datetime | None:

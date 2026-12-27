@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
@@ -34,6 +34,7 @@ from app.systems.sandbox.lifecycle.exceptions import LifecycleError
 from app.systems.sandbox.lifecycle.purge_support import (
     PURGE_DISABLED_MESSAGE,
     last_successful_backup_at,
+    lifecycle_http_error,
 )
 from app.systems.sandbox.lifecycle.schemas import (
     LifecyclePurgePreviewResponse,
@@ -168,10 +169,6 @@ def reconcile_unlinked_board_file(
         return service.reconcile(db, actor.id, file_id, storage, board_id=board_id)
 
 
-def _mapped(exc: LifecycleError) -> HTTPException:
-    return HTTPException(exc.status_code, detail={"code": str(exc.code), "message": exc.detail})
-
-
 @router.post(
     "/{board_id}/files/{file_id}/purge/preview", response_model=LifecyclePurgePreviewResponse
 )
@@ -183,7 +180,7 @@ def preview_board_file_purge(
     try:
         issued = issue_challenge(db, actor.id, "purge", "file", file_id, impact.impact_digest)
     except LifecycleError as exc:
-        raise _mapped(exc) from exc
+        raise lifecycle_http_error(exc) from exc
     return LifecyclePurgePreviewResponse(
         impact=impact,
         token=issued.token,
@@ -223,7 +220,7 @@ def execute_board_file_purge(
             )
             expected = challenge.impact_digest
         except LifecycleError as exc:
-            raise _mapped(exc) from exc
+            raise lifecycle_http_error(exc) from exc
 
         def validate_locked() -> None:
             impact = purge_impact(db, actor.id, file_id, board_id=board_id)

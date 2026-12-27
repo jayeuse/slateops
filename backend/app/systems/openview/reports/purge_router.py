@@ -28,14 +28,14 @@ from app.systems.sandbox.lifecycle.exceptions import (
     LifecycleError,
     LifecycleNotFound,
     LifecyclePlanDriftError,
-    LifecyclePurgeDisabled,
     LifecyclePurgePreconditionError,
 )
 from app.systems.sandbox.lifecycle.planner import canonical_lifecycle_digest
 from app.systems.sandbox.lifecycle.purge_support import (
-    PURGE_DISABLED_MESSAGE,
     last_successful_backup_at,
+    lifecycle_http_error,
     purge_row_state,
+    require_purge_enabled,
 )
 from app.systems.sandbox.lifecycle.schemas import (
     LifecycleImpactResponse,
@@ -55,15 +55,6 @@ from app.systems.sandbox.lifecycle.service import (
 router = APIRouter(tags=["reports"])
 Admin = Annotated[User, Depends(require_admin)]
 Database = Annotated[Session, Depends(get_db)]
-
-
-def _enabled() -> None:
-    if not get_settings().lifecycle_purge_enabled:
-        raise LifecyclePurgeDisabled(PURGE_DISABLED_MESSAGE)
-
-
-def _mapped(exc: LifecycleError) -> HTTPException:
-    return HTTPException(exc.status_code, detail={"code": str(exc.code), "message": exc.detail})
 
 
 def _report(db: Session, report_id: UUID, *, lock: bool = False) -> Report:
@@ -178,7 +169,7 @@ def preview_report_purge(
 ) -> LifecyclePurgePreviewResponse:
     response.headers["Cache-Control"] = "no-store"
     try:
-        _enabled()
+        require_purge_enabled(get_settings())
         require_fresh_exact_admin(db, user.id)
         report = _report(db, report_id)
         impact = _impact(db, user.id, report)
@@ -193,7 +184,7 @@ def preview_report_purge(
         )
     except LifecycleError as exc:
         db.rollback()
-        raise _mapped(exc) from exc
+        raise lifecycle_http_error(exc) from exc
 
 
 @router.post("/{report_id}/purge", response_model=LifecycleMutationResponse)
@@ -203,7 +194,7 @@ def purge_report(
     response.headers["Cache-Control"] = "no-store"
     actor_id, email = user.id, user.email
     try:
-        _enabled()
+        require_purge_enabled(get_settings())
         require_fresh_exact_admin(db, actor_id)
         report = _report(db, report_id)
         if payload.confirmation_name != report.name:
@@ -221,7 +212,7 @@ def purge_report(
             payload.password,
         )
         # Password verification commits internally. Reacquire every authority and row lock.
-        _enabled()
+        require_purge_enabled(get_settings())
         require_fresh_exact_admin(db, actor_id)
         report = _report(db, report_id, lock=True)
         impact = _impact(db, actor_id, report, lock=True)
@@ -236,7 +227,7 @@ def purge_report(
         )
     except LifecycleError as exc:
         db.rollback()
-        raise _mapped(exc) from exc
+        raise lifecycle_http_error(exc) from exc
     except (IntegrityError, OperationalError) as exc:
         db.rollback()
         raise HTTPException(

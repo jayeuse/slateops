@@ -42,13 +42,13 @@ from app.systems.sandbox.lifecycle.exceptions import (
     LifecycleError,
     LifecycleNotFound,
     LifecyclePlanDriftError,
-    LifecyclePurgeDisabled,
     LifecyclePurgePreconditionError,
 )
 from app.systems.sandbox.lifecycle.planner import canonical_lifecycle_digest
 from app.systems.sandbox.lifecycle.purge_support import (
-    PURGE_DISABLED_MESSAGE,
     last_successful_backup_at,
+    lifecycle_http_error,
+    require_purge_enabled,
 )
 from app.systems.sandbox.lifecycle.purge_support import purge_row_state as _row_state
 from app.systems.sandbox.lifecycle.schemas import (
@@ -87,20 +87,8 @@ _CHILD_MODELS = (
 _CARD_CHILDREN = (BoardCardLabel, BoardCardChecklistItem, BoardCalendarSource)
 
 
-def _error(exc: LifecycleError) -> HTTPException:
-    return HTTPException(
-        status_code=exc.status_code,
-        detail={"code": str(exc.code), "message": exc.detail},
-    )
-
-
 class BoardScopeFixed(LifecycleError):
     code = "board_scope_fixed"
-
-
-def _require_purge_enabled() -> None:
-    if not get_settings().lifecycle_purge_enabled:
-        raise LifecyclePurgeDisabled(PURGE_DISABLED_MESSAGE)
 
 
 def _require_project_board(db: Session, board_id: UUID) -> None:
@@ -287,7 +275,7 @@ def preview_board_purge(
 ) -> LifecyclePurgePreviewResponse:
     response.headers["Cache-Control"] = "no-store"
     try:
-        _require_purge_enabled()
+        require_purge_enabled(get_settings())
         require_fresh_exact_admin(db, user.id)
         _require_project_board(db, board_id)
         impact, board, _ = _impact(db, user.id, board_id)
@@ -300,7 +288,7 @@ def preview_board_purge(
             last_successful_backup_at=last_successful_backup_at(db),
         )
     except LifecycleError as exc:
-        raise _error(exc) from exc
+        raise lifecycle_http_error(exc) from exc
 
 
 @router.post("/{board_id}/purge", response_model=LifecycleMutationResponse)
@@ -313,7 +301,7 @@ def purge_board(
 ) -> LifecycleMutationResponse:
     response.headers["Cache-Control"] = "no-store"
     try:
-        _require_purge_enabled()
+        require_purge_enabled(get_settings())
         _require_project_board(db, board_id)
         board = db.get(Board, board_id)
         if board is None:
@@ -332,7 +320,7 @@ def purge_board(
             user.email,
             payload.password,
         )
-        _require_purge_enabled()
+        require_purge_enabled(get_settings())
         require_fresh_exact_admin(db, user.id)
         impact, board, children = _impact(db, user.id, board_id, lock=True)
         if impact.impact_digest != challenge.impact_digest:
@@ -391,7 +379,7 @@ def purge_board(
         )
     except LifecycleError as exc:
         db.rollback()
-        raise _error(exc) from exc
+        raise lifecycle_http_error(exc) from exc
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(

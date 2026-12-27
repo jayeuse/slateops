@@ -5,7 +5,7 @@ import json
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,7 @@ from app.systems.sandbox.lifecycle.planner import canonical_lifecycle_digest
 from app.systems.sandbox.lifecycle.purge_support import (
     PURGE_DISABLED_MESSAGE,
     last_successful_backup_at,
+    lifecycle_http_error,
 )
 from app.systems.sandbox.lifecycle.schemas import (
     LifecycleImpactResponse,
@@ -117,10 +118,6 @@ def purge_impact(
     )
 
 
-def _mapped(exc: LifecycleError) -> HTTPException:
-    return HTTPException(exc.status_code, detail={"code": str(exc.code), "message": exc.detail})
-
-
 @router.post("/{file_id}/purge/preview", response_model=LifecyclePurgePreviewResponse)
 def preview(
     file_id: UUID, user: Actor, db: DB, response: Response
@@ -131,7 +128,7 @@ def preview(
     try:
         issued = issue_challenge(db, actor_id, "purge", "file", file_id, impact.impact_digest)
     except LifecycleError as exc:
-        raise _mapped(exc) from exc
+        raise lifecycle_http_error(exc) from exc
     return LifecyclePurgePreviewResponse(
         impact=impact,
         token=issued.token,
@@ -174,7 +171,7 @@ def execute(
             )
             expected = challenge.impact_digest
         except LifecycleError as exc:
-            raise _mapped(exc) from exc
+            raise lifecycle_http_error(exc) from exc
 
         # purge_confirmed invokes this under the same locks as its state transition.
         def validate_locked() -> None:
