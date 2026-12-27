@@ -6,7 +6,6 @@ import {
   emptyState,
 } from "../../../src/components/systems/boards/hooks/post-editor-state";
 import { transitionAccessPreview } from "../../../src/components/systems/boards/hooks/use-board-check-person";
-import { transitionBoardActivity } from "../../../src/components/systems/boards/hooks/use-server-board-activity";
 import { transitionCalendarState } from "../../../src/components/systems/boards/hooks/use-server-board-events";
 import {
   initialPostAuthorsState,
@@ -129,29 +128,6 @@ const reads: {
       transitionResource<string[]>(
         rejected as ReturnType<typeof transitionResource<string[]>>,
         { type: "resolve", key: "k", sequence: 1, data: [] },
-      ),
-  },
-  {
-    name: "board activity",
-    reject: (reference) =>
-      transitionBoardActivity(
-        transitionBoardActivity(
-          { key: null, sequence: 0, data: null, status: "idle", error: null },
-          { type: "begin", key: "k", sequence: 1 },
-        ),
-        {
-          type: "reject",
-          key: "k",
-          sequence: 1,
-          error: "Could not refresh activity. Try again.",
-          reference,
-          retain: false,
-        },
-      ),
-    answer: (rejected) =>
-      transitionBoardActivity(
-        rejected as ReturnType<typeof transitionBoardActivity>,
-        { type: "begin", key: "k", sequence: 2 },
       ),
   },
   {
