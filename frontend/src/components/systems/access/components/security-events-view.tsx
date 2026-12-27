@@ -9,7 +9,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type MouseEvent,
   type RefObject,
 } from "react";
@@ -90,6 +89,7 @@ import {
   SecurityEventsTableSkeleton,
 } from "./table-skeleton";
 import { apiErrorReference } from "@/lib/api-errors";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 type Detail =
   | { id: string; status: "loading" }
@@ -103,12 +103,6 @@ type SecurityEventsViewProps = {
 };
 
 const fullQuery = "(min-width: 80rem)";
-function subscribeFull(notify: () => void) {
-  const query = window.matchMedia(fullQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
 const getEventId = (event: AccessSecurityEvent) => event.id;
 
 /** The instant a calendar day starts in the workspace (or this device's) zone. */
@@ -243,11 +237,7 @@ export function SecurityEventsView({
   );
   const [renderedIds, setRenderedIds] = useState<string[]>([]);
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
-  const wide = useSyncExternalStore(
-    subscribeFull,
-    () => window.matchMedia(fullQuery).matches,
-    () => false,
-  );
+  const wide = useMediaQuery(fullQuery, false);
   const detailController = useRef<AbortController | null>(null);
   const detailOpener = useRef<HTMLElement | null>(null);
   const fallbackFocus = useRef<HTMLElement | null>(null);

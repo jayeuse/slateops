@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -48,6 +47,7 @@ import {
   apiErrorReference,
   isApiAccessLoss,
 } from "@/lib/api-errors";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { useWorkspaceNavigationRequest } from "@/components/workspace-navigation-guard";
 import {
   useVerifiedWorkspaceUserId,
@@ -169,12 +169,6 @@ import {
 import { laterUpcomingGroups } from "../domain/calendar-items";
 
 const desktopQuery = "(min-width: 80rem)";
-function subscribeDesktop(notify: () => void) {
-  const query = window.matchMedia(desktopQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
 export function canEditBoardEvent(
   event: BoardEvent,
   boardId: string,
@@ -452,11 +446,7 @@ export function ServerBackedBoardCalendar({
   const [archivedReset, setArchivedReset] = useState(0);
   const [archivedScrollElement, setArchivedScrollElement] =
     useState<HTMLDivElement | null>(null);
-  const archivedDesktop = useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(desktopQuery).matches,
-    () => true,
-  );
+  const archivedDesktop = useMediaQuery(desktopQuery, true);
   const archivedTopRef = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
     setArchivedDenied(null);

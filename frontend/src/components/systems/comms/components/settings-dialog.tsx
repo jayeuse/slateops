@@ -89,6 +89,7 @@ import {
 } from "../state/runtime";
 import { useErrorText } from "@/lib/use-error-text";
 import { apiErrorReference } from "@/lib/api-errors";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 export interface CommsSettingsDialogProps {
   scope: CommsScope | "personal";
@@ -462,7 +463,7 @@ function LoadedCommsSettingsDialog({
     Record<string, "member" | "manager">
   >({});
   const confirmedRoles = useRef<Record<string, "member" | "manager">>({});
-  const [verticalTabs, setVerticalTabs] = useState(false);
+  const verticalTabs = useMediaQuery("(min-width: 768px)", false);
   const [showMore, setShowMore] = useState(false);
   const searchInputId = useId();
   const sectionSelectId = useId();
@@ -474,13 +475,6 @@ function LoadedCommsSettingsDialog({
   useEffect(() => {
     if (showMore) searchInputRef.current?.focus();
   }, [showMore]);
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 768px)");
-    const update = () => setVerticalTabs(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
   const channel =
     target.kind === "channel"
       ? channels.find((item) => item.id === target.id)

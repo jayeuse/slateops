@@ -12,7 +12,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type MouseEvent,
   type RefObject,
 } from "react";
@@ -56,6 +55,7 @@ import {
   type InfinitePage,
 } from "@/lib/infinite-list-state";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { tintRowClassName } from "../../shared/components/row-open-button";
 import { sessionDetail, sessionDeviceWords } from "../helpers/security-policy";
 import {
@@ -89,15 +89,6 @@ const SESSION_STATUS_OPTIONS: readonly {
 
 const mdQuery = "(min-width: 48rem)";
 const fullQuery = "(min-width: 80rem)";
-function subscribeQuery(media: string) {
-  return (notify: () => void) => {
-    const query = window.matchMedia(media);
-    query.addEventListener("change", notify);
-    return () => query.removeEventListener("change", notify);
-  };
-}
-const subscribeMd = subscribeQuery(mdQuery);
-const subscribeFull = subscribeQuery(fullQuery);
 
 const getSessionId = (session: AccessAdminSession) => session.id;
 
@@ -396,16 +387,8 @@ export function SecurityPanel({
   const searchId = useId();
   const [openFilter, setOpenFilter] = useState<SessionFilterKey | null>(null);
   const wide = useFilterBarWideScreen();
-  const md = useSyncExternalStore(
-    subscribeMd,
-    () => window.matchMedia(mdQuery).matches,
-    () => true,
-  );
-  const full = useSyncExternalStore(
-    subscribeFull,
-    () => window.matchMedia(fullQuery).matches,
-    () => false,
-  );
+  const md = useMediaQuery(mdQuery, true);
+  const full = useMediaQuery(fullQuery, false);
   const rootRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const pendingFocusIdRef = useRef<string | null>(null);

@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -72,6 +71,7 @@ import {
 import { isSearchAdmissionError } from "../helpers/search-failure";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { apiErrorReference } from "@/lib/api-errors";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 type SearchProps = {
   query: string;
@@ -224,12 +224,6 @@ function writeSavedList(
 }
 
 const desktopQuery = "(min-width: 80rem)";
-function subscribeDesktop(notify: () => void) {
-  const query = window.matchMedia(desktopQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
 export default function Search({ query, onQueryChange }: SearchProps) {
   const search = query.trim();
   // "Show all results" opens this page with the panel's words in `q`; they
@@ -430,11 +424,7 @@ function SearchCard({
 }) {
   const client = useQueryClient();
   const suspended = useWorkspaceInteractionSuspended();
-  const desktop = useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(desktopQuery).matches,
-    () => true,
-  );
+  const desktop = useMediaQuery(desktopQuery, true);
   const sectionRef = useRef<HTMLElement>(null);
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
     null,

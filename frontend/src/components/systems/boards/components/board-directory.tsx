@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import type { Route } from "next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -71,6 +70,7 @@ import {
 } from "@/components/boards-navigation-model";
 import { tintRowClassName } from "@/components/systems/shared/components/row-open-button";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { BoardLevelChip } from "./board-page-header";
 import { DirectoryRowsSkeleton } from "./board-loading-skeletons";
 import { BoardEmpty } from "./ui";
@@ -88,12 +88,6 @@ const STATUS_OPTIONS = [
 
 const SEARCH_DELAY_MS = 250;
 const desktopQuery = "(min-width: 80rem)";
-function subscribeDesktop(notify: () => void) {
-  const query = window.matchMedia(desktopQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
 type SavedDirectoryState = {
   userId: string;
   organizationId: string | null;
@@ -271,11 +265,7 @@ export function BoardDirectory({
   const userId = useVerifiedWorkspaceUserId();
   const organizationId = useAdmittedWorkspaceScope()?.org_id ?? null;
   const suspended = useWorkspaceInteractionSuspended();
-  const desktop = useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(desktopQuery).matches,
-    () => true,
-  );
+  const desktop = useMediaQuery(desktopQuery, true);
   const [status, setStatus] = useState<"active" | "archived">("active");
   const [statusOpen, setStatusOpen] = useState(false);
   const [draft, setDraft] = useState("");

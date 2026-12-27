@@ -1,39 +1,17 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 /**
  * The calendar's two layout breakpoints (BR52, BR59), shared by a board's
  * Calendar tab and My calendar: phones (below 768px) and the rail (1440px).
  */
-const phoneQuery = "(max-width: 47.99rem)";
-const railQuery = "(min-width: 90rem)";
-function subscribeQuery(media: string) {
-  return (notify: () => void) => {
-    const query = window.matchMedia(media);
-    query.addEventListener("change", notify);
-    return () => query.removeEventListener("change", notify);
-  };
-}
-const subscribePhone = subscribeQuery(phoneQuery);
-const subscribeRail = subscribeQuery(railQuery);
-function useMedia(
-  query: string,
-  subscribe: (notify: () => void) => () => void,
-) {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-}
-
 export function useCalendarPhone(): boolean {
-  return useMedia(phoneQuery, subscribePhone);
+  return useMediaQuery("(max-width: 47.99rem)", false);
 }
 
 export function useCalendarRail(): boolean {
-  return useMedia(railQuery, subscribeRail);
+  return useMediaQuery("(min-width: 90rem)", false);
 }
 
 /** The minute of the day now in the zone, for Week's now line. */

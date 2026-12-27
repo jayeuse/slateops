@@ -6,7 +6,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent,
 } from "react";
 
@@ -21,6 +20,7 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 import {
   addElement,
   createEntryKey,
@@ -87,19 +87,9 @@ export type CreateEntryProps = {
 
 const WIDE_QUERY = "(min-width: 48rem)";
 
-function subscribeWide(onChange: () => void) {
-  const query = window.matchMedia(WIDE_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
 /** True at the md breakpoint and wider; the first render assumes wide. */
 function useWideScreen(): boolean {
-  return useSyncExternalStore(
-    subscribeWide,
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => true,
-  );
+  return useMediaQuery(WIDE_QUERY, true);
 }
 
 const KIND_WORD: Record<CreateKind, string> = {

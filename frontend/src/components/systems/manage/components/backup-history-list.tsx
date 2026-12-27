@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type Ref,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,6 +24,7 @@ import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
 import { FULL_PAGE_SIZE, type InfinitePage } from "@/lib/infinite-list-state";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 import {
   ChoiceFilterList,
@@ -101,20 +101,6 @@ export type BackupListBody = "none" | "rows" | "empty" | "no-match" | "no-page";
 const getBackupId = (run: ManageBackupRun) => run.id;
 
 const DESKTOP_QUERY = "(min-width: 80rem)";
-
-function subscribeDesktop(onChange: () => void) {
-  const query = window.matchMedia(DESKTOP_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-function useDesktop(): boolean {
-  return useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(DESKTOP_QUERY).matches,
-    () => true,
-  );
-}
 
 export function BackupHistoryList({
   onListElement,
@@ -200,7 +186,7 @@ export function BackupHistoryList({
     },
     [onListElement],
   );
-  const desktop = useDesktop();
+  const desktop = useMediaQuery(DESKTOP_QUERY, true);
   useLayoutEffect(() => {
     focusTopRef.current =
       rootRef.current?.querySelector<HTMLElement>('input[type="search"]') ??

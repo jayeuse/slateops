@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import {
@@ -80,15 +73,10 @@ import {
 } from "./overview-blocks";
 import { apiErrorReference } from "@/lib/api-errors";
 import { listCountText, listTotalText } from "@/lib/list-pagination";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 /** From 1280px the page is still and the feed scrolls inside its panel. */
 const stillQuery = "(min-width: 80rem)";
-function subscribeStill(notify: () => void) {
-  const query = window.matchMedia(stillQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
 const getSignInId = (row: SignInRow) => row.id;
 
 /** The people one names lookup covers: the feed page and the first chips. */
@@ -213,11 +201,7 @@ export function OverviewView() {
     );
   }, []);
 
-  const still = useSyncExternalStore(
-    subscribeStill,
-    () => window.matchMedia(stillQuery).matches,
-    () => false,
-  );
+  const still = useMediaQuery(stillQuery, false);
   const feedScrollElement = still ? feedBodyElement : frameScrollElement;
 
   // One-row totals, shared with the People status filters.

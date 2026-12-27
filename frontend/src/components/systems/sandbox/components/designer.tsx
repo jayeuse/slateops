@@ -155,6 +155,7 @@ import {
   type SandboxViewPreferences,
 } from "../helpers/view-preferences";
 import type { ApiErrorText } from "@/lib/api-errors";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 function ResponsiveDesignerTabPanel({
   wide,
@@ -426,7 +427,7 @@ export function Designer({
       return next;
     });
   }, []);
-  const [wide, setWide] = useState(false);
+  const wide = useMediaQuery("(min-width: 1280px)", false);
   // Wide screens show one workbench beside the canvas. It opens on
   // Properties: the selected item, or with nothing selected, the summary.
   const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>("Inspector");
@@ -478,13 +479,6 @@ export function Designer({
   const deleteOpener = useRef<HTMLElement | null>(null);
   const deleteFallbackId = useRef<string | null>(null);
   const viewPreferencesRef = useRef(viewPreferences);
-  useEffect(() => {
-    const query = window.matchMedia("(min-width: 1280px)");
-    const update = () => setWide(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
   const patchViewPreferences = (
     patch: Partial<SandboxViewPreferences>,
   ): void => {

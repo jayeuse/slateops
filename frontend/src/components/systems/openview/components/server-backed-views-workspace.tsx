@@ -15,7 +15,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   useTransition,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -292,17 +291,8 @@ type GroupedGroup = OpenViewGroupedRecordsResult["groups"][number];
 type RecordList = ReturnType<typeof useInfiniteList<OpenViewRecord>>;
 type GroupsList = ReturnType<typeof useInfiniteList<GroupedGroup>>;
 const WIDE_QUERY = "(min-width: 80rem)";
-function subscribeWide(onChange: () => void) {
-  const query = window.matchMedia(WIDE_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
 function useWideScreen(): boolean {
-  return useSyncExternalStore(
-    subscribeWide,
-    () => window.matchMedia(WIDE_QUERY).matches,
-    () => true,
-  );
+  return useMediaQuery(WIDE_QUERY, true);
 }
 
 // The record panel's Appears in, apart from OpenView's first load (F8).
@@ -383,6 +373,7 @@ import {
 } from "../hooks/use-openview-catalog";
 import { useErrorText } from "@/lib/use-error-text";
 import { listCountText } from "@/lib/list-pagination";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 function DepartmentName({
   departmentId,

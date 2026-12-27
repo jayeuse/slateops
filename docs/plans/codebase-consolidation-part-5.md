@@ -30,7 +30,7 @@ One card is one PR. The bug fixes are first.
 | 1 | R27 Dates and numbers in the workspace format | S-M | | done, #302 |
 | 2 | R30b One safe copy helper | S | | done, #303 |
 | 3 | R30a Pinned filters | M | | done, #304 |
-| 4 | R26 One screen-size hook | S-M | | not started |
+| 4 | R26 One screen-size hook | S-M | | done, #305 |
 | 5 | R24 End-of-list block takes the list | M | | not started |
 | 6 | R29 One search for the scrolling parent | S | R24 | not started |
 | 7 | R25a One loop that reads all pages | S-M | | not started |
@@ -84,7 +84,7 @@ Run each count command in `frontend/`, and the ones of R28 and R31 in `backend/`
 - **Do:** Add `useMediaQuery(query, serverMatch)` in `lib/use-media-query.ts`. The 30 copies use it, and so do the Comms panel and the Comms settings dialog.
 - **Keep:** The first value of each caller. It differs on purpose: "desktop" starts as yes, "phone" and "reduced motion" start as no. `theme-provider.tsx`, and code that reads the size once, stay.
 - **Done when:** R26-1: at 1440px the first paint of Comms and of its settings is the desktop layout. The test fails first. R26-2: the PR lists each caller with its first value before and after, and all are equal. R26-3: no hydration warning on any changed route.
-- **Count:** `git grep -nF 'addEventListener("change"' -- src`: 34 before. After: the hook, plus the places that the PR names as different.
+- **Count:** `git grep -nF 'addEventListener("change"' -- src`: 34 before. After: 5. The hook, `theme-provider.tsx` (2), `use-infinite-rows.ts` (it also follows printing) and `live-usage.tsx` (it picks a scroll container).
 
 ### R24. End-of-list block takes the list
 

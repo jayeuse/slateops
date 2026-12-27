@@ -1095,6 +1095,34 @@ for (const { width, minHeight, maxHeight } of [
   });
 }
 
+test("Comms and its settings never draw the phone layout first on a desktop", async ({
+  page,
+}) => {
+  // Notes each phone-only state that reaches the page, also for one frame.
+  await page.addInitScript(() => {
+    const seen = new Set<string>();
+    new MutationObserver(() => {
+      if (
+        document.getElementById("channels") &&
+        !document.querySelector('[aria-label="Resize channels"]')
+      )
+        seen.add("one Comms panel");
+      for (const label of document.querySelectorAll("label"))
+        if (label.textContent === "Settings section")
+          seen.add("settings section list");
+      document.documentElement.dataset.phoneLayouts = [...seen].join(", ");
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await seedSettings(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/comms");
+  const workspace = await workspaceSettings(page);
+  await expect(
+    workspace.getByRole("tab", { name: "Messaging", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-phone-layouts", "");
+});
+
 test("searching capabilities finds them from other sections without showing empty state, and personal preferences omit them", async ({
   page,
 }) => {

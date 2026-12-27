@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -76,6 +75,7 @@ import {
   isTransientApiError,
   type ApiErrorText,
 } from "@/lib/api-errors";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 // History (docs/specs/sandbox-relayout.md S8 to S10): the version list and
 // one version's detail. The detail holds Restore in its head, the facts as
@@ -158,12 +158,6 @@ export function versionCompareHint(
 }
 
 const phoneQuery = "(max-width: 639px)";
-function subscribePhone(notify: () => void) {
-  const query = window.matchMedia(phoneQuery);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
 export function VersionsWorkspace({
   versionCapacity,
   refreshKey,
@@ -180,11 +174,7 @@ export function VersionsWorkspace({
   const viewerId = useVerifiedWorkspaceUserId();
   const rootRef = useRef<HTMLDivElement>(null);
   // Phones show the list or one version's detail, with Back.
-  const phone = useSyncExternalStore(
-    subscribePhone,
-    () => window.matchMedia(phoneQuery).matches,
-    () => false,
-  );
+  const phone = useMediaQuery(phoneQuery, false);
   const [phoneView, setPhoneView] = useState<"list" | "detail">("list");
   const [wasPhone, setWasPhone] = useState(phone);
   if (phone !== wasPhone) {
