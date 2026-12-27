@@ -22,7 +22,8 @@ from app.systems.sandbox.automations.schemas import (
 from app.systems.sandbox.automations.templates import TemplateInvalidError, parse_template
 from app.systems.sandbox.automations.validate_actions import automation_invalid, available_field
 from app.systems.sandbox.calculated.formulas import time_based_ids
-from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.fields.condition_types import DATE_TYPES
+from app.systems.sandbox.fields.models import Field
 
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 _MONTH_DAYS_MSG = "Choose 1 to 28, or Last day, so the rule runs every month"
@@ -202,7 +203,7 @@ def validate_time_rule(
                 reason="field_unavailable",
             )
         field = available_field(own_fields_by_id, payload.when_field_id, path="when_field_id")
-        if field.type not in {FieldType.DATE, FieldType.DATETIME}:
+        if field.type not in DATE_TYPES:
             raise automation_invalid(
                 f"{field.name} must be a stored date or datetime field",
                 path="when_field_id",

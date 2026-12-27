@@ -23,6 +23,7 @@ from app.common.expressions.grammar import (
 from app.systems.manage.licensing.editions import Feature
 from app.systems.sandbox.calculated import rollups, settle_effects
 from app.systems.sandbox.designs.date_values import parse_datetime
+from app.systems.sandbox.fields.condition_types import NUMERIC_TYPES
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.models import ModuleGuard, enforced_guard_clause
@@ -237,7 +238,7 @@ def _compare_condition(
     if right_val is None:
         return False
 
-    if left_type in {FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER}:
+    if left_type in NUMERIC_TYPES:
         d_left = settle_effects.operand_decimal(left_val)
         d_right = settle_effects.operand_decimal(right_val)
         if d_left is None or d_right is None:

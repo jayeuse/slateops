@@ -15,11 +15,9 @@ from app.common.expressions.grammar import (
     references,
 )
 from app.systems.sandbox.calculated.formulas import time_based_ids, uses_today
+from app.systems.sandbox.fields.condition_types import DATE_TYPES, NUMERIC_TYPES
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
-
-NUMERIC_OPERANDS = frozenset({FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER})
-DATE_OPERANDS = frozenset({FieldType.DATE, FieldType.DATETIME})
 
 
 def _resolve_own_field(by_id: Mapping[str, Field], key: str) -> Field:
@@ -43,11 +41,11 @@ def _check_node(node: Node, by_id: Mapping[str, Field], *, in_days: bool) -> Non
             return
         item = _resolve_own_field(by_id, node.key)
         if in_days:
-            if effective_type(item) not in DATE_OPERANDS:
+            if effective_type(item) not in DATE_TYPES:
                 raise ExpressionError(
                     node.key, "days_needs_dates", f"{{{item.name}}} is not a date"
                 )
-        elif effective_type(item) not in NUMERIC_OPERANDS:
+        elif effective_type(item) not in NUMERIC_TYPES:
             raise ExpressionError(node.key, "not_numeric", f"{{{item.name}}} is not a number")
         return
     if isinstance(node, Negate):

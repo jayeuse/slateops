@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date
-from decimal import Decimal
-from math import isfinite
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -30,10 +27,14 @@ from app.core.base_model import utc_now
 from app.systems.manage.licensing.editions import Feature
 from app.systems.openview.automations import service as calc_service
 from app.systems.sandbox.calculated import rollups
-from app.systems.sandbox.designs.date_values import parse_datetime
+from app.systems.sandbox.fields.condition_types import (
+    NUMERIC_TYPES,
+    ORDER_INCOMPATIBLE,
+    types_compatible,
+    validate_literal,
+)
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
-from app.systems.sandbox.fields.validation import _canonical_decimal, validate_field_value
 from app.systems.sandbox.guards.evaluate import (
     _active_module_guards,
     evaluate_guards_for_record,
@@ -50,9 +51,6 @@ if TYPE_CHECKING:
 CACHE = calc_service.CACHE
 GUARD_LIMIT = 50
 POSITION_STAGE = 10_000_000
-_NUMERIC_TYPES = frozenset({FieldType.NUMBER, FieldType.DECIMAL, FieldType.INTEGER})
-_TEXT_TYPES = frozenset({FieldType.TEXT, FieldType.LONG_TEXT, FieldType.EMAIL, FieldType.URL})
-_ORDER_INCOMPATIBLE = frozenset({FieldType.BOOLEAN, FieldType.SELECT, FieldType.USER})
 
 
 def guard_invalid(message: str, *, reason: str | None = None) -> HTTPException:
@@ -211,70 +209,6 @@ def require_current_guard_revision(guard: ModuleGuard, if_match: str | None) -> 
     require_updated_at_match(guard.updated_at, if_match, changed="Guard changed", headers=CACHE)
 
 
-def _select_config_for(db: Session | None, field: Field | None) -> dict[str, Any]:
-    if field is None:
-        return {}
-    if field.type == FieldType.SELECT:
-        return dict(field.config)
-    if (
-        field.type == FieldType.CALCULATED
-        and field.config.get("kind") == "lookup"
-        and db is not None
-    ):
-        raw_src = field.config.get("source_field_id")
-        if isinstance(raw_src, str):
-            try:
-                src = db.get(Field, UUID(raw_src))
-            except ValueError:
-                src = None
-            if src is not None and src.type == FieldType.SELECT:
-                return dict(src.config)
-    return {}
-
-
-def _validate_literal(
-    db: Session | None,
-    left_type: FieldType,
-    left_field: Field | None,
-    raw_literal: Any,
-) -> Any:
-    if raw_literal is None:
-        raise guard_invalid("Condition literal cannot be null; use empty or not_empty")
-    if left_type is FieldType.DECIMAL:
-        if isinstance(raw_literal, bool):
-            raise guard_invalid("Decimal literal cannot be boolean")
-        if isinstance(raw_literal, (int, float)):
-            if isinstance(raw_literal, float) and not isfinite(raw_literal):
-                raise guard_invalid("Decimal literal must be finite")
-            raw_literal = str(raw_literal)
-        try:
-            return _canonical_decimal(raw_literal, "literal")
-        except ValueError as error:
-            raise guard_invalid(str(error)) from error
-    if left_type is FieldType.SELECT and left_field is None:
-        raise guard_invalid("Select literal requires a select field operand")
-    config = _select_config_for(db, left_field) if left_type is FieldType.SELECT else {}
-    validator = Field(
-        id=left_field.id if left_field is not None else UUID(int=0),
-        type=left_type,
-        required=False,
-        config=config,
-    )
-    try:
-        normalized = validate_field_value(validator, raw_literal)
-    except ValueError as error:
-        raise guard_invalid(str(error)) from error
-    if left_type is FieldType.DATE and isinstance(normalized, str):
-        date.fromisoformat(normalized)
-    elif left_type is FieldType.DATETIME and isinstance(normalized, str):
-        if parse_datetime(normalized) is None:
-            raise guard_invalid("Condition literal must be a valid ISO datetime")
-    elif left_type in {FieldType.NUMBER, FieldType.INTEGER}:
-        if isinstance(normalized, Decimal):
-            return float(normalized)
-    return normalized
-
-
 def _parse_module_expr(
     raw: str,
     adapter: calc_service._StoredOrNamed,
@@ -316,14 +250,6 @@ def _validate_numeric_tree(
         calc_service._require_numeric_operands(fields, node)
     except ExpressionError as error:
         raise guard_invalid(error.message) from None
-
-
-def _types_compatible(left_type: FieldType, right_type: FieldType) -> bool:
-    if left_type in _NUMERIC_TYPES and right_type in _NUMERIC_TYPES:
-        return True
-    if left_type in _TEXT_TYPES and right_type in _TEXT_TYPES:
-        return True
-    return left_type is right_type
 
 
 def validate_guard_definition(
@@ -411,7 +337,7 @@ def validate_guard_definition(
 
         if cond.right is None:
             raise guard_invalid(f"Operator {cond.operator} requires a right-hand value")
-        if cond.operator in {"<", "<=", ">", ">="} and left_type in _ORDER_INCOMPATIBLE:
+        if cond.operator in {"<", "<=", ">", ">="} and left_type in ORDER_INCOMPATIBLE:
             raise guard_invalid(f"Operator {cond.operator} is not valid for {left_type.value}")
 
         stored_right: Any
@@ -426,16 +352,21 @@ def validate_guard_definition(
                 )
             except ValidationError:
                 raise guard_invalid("The right-hand value must be {\"literal\": <value>}") from None
-            stored_right = {"literal": _validate_literal(db, left_type, left_field, lit_val)}
+            try:
+                stored_right = {
+                    "literal": validate_literal(db, left_type, left_field, lit_val)
+                }
+            except ValueError as error:
+                raise guard_invalid(str(error)) from error
         elif isinstance(cond.right, str):
             right_node = _parse_module_expr(cond.right, adapter)
             if isinstance(right_node, Ref):
                 right_field = _check_operand_field(fields_by_id, right_node.key)
                 right_type = effective_type(right_field)
-                if not _types_compatible(left_type, right_type):
+                if not types_compatible(left_type, right_type):
                     raise guard_invalid("Condition operands must have compatible types")
             else:
-                if left_type not in _NUMERIC_TYPES:
+                if left_type not in NUMERIC_TYPES:
                     raise guard_invalid("Numeric expression requires a numeric left operand")
                 _validate_numeric_tree(live_fields, fields_by_id, right_node)
             stored_right = stored_text(right_node)

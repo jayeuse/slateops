@@ -6,7 +6,6 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
-from fastapi import HTTPException
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -35,15 +34,19 @@ from app.systems.sandbox.automations.schemas import (
     WhoGroupConditionInput,
 )
 from app.systems.sandbox.automations.validate_actions import (
-    NUMERIC_TYPES,
     automation_invalid,
     available_field,
     validate_numeric_expr,
     validate_same_record_expr,
 )
+from app.systems.sandbox.fields.condition_types import (
+    NUMERIC_TYPES,
+    ORDER_INCOMPATIBLE,
+    types_compatible,
+    validate_literal,
+)
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
-from app.systems.sandbox.guards import service as guard_service
 from app.systems.sandbox.modules.models import Module
 
 _manageable_group_ids = validate_actions._manageable_group_ids_default
@@ -235,7 +238,7 @@ def _validate_condition(
             path=f"{path}.right",
             reason="expression_invalid",
         )
-    if cond.operator in {"<", "<=", ">", ">="} and left_type in guard_service._ORDER_INCOMPATIBLE:
+    if cond.operator in {"<", "<=", ">", ">="} and left_type in ORDER_INCOMPATIBLE:
         raise automation_invalid(
             f"Operator {cond.operator} is not valid for {left_type.value}",
             path=f"{path}.operator",
@@ -259,11 +262,10 @@ def _validate_condition(
                 reason="expression_invalid",
             ) from None
         try:
-            normalized_lit = guard_service._validate_literal(db, left_type, left_field, lit_val)
-        except HTTPException as error:
-            msg = error.detail["message"] if isinstance(error.detail, dict) else str(error.detail)
+            normalized_lit = validate_literal(db, left_type, left_field, lit_val)
+        except ValueError as error:
             raise automation_invalid(
-                msg, path=f"{path}.right", reason="expression_invalid"
+                str(error), path=f"{path}.right", reason="expression_invalid"
             ) from None
         stored_right = {"literal": normalized_lit}
     elif isinstance(cond.right, str):
@@ -281,7 +283,7 @@ def _validate_condition(
                 own_fields_by_id, right_node.key[2:], path=f"{path}.right"
             )
             right_type = effective_type(right_field)
-            if not guard_service._types_compatible(left_type, right_type):
+            if not types_compatible(left_type, right_type):
                 raise automation_invalid(
                     "Condition operands must have compatible types",
                     path=f"{path}.right",

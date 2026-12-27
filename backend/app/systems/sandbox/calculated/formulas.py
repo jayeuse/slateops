@@ -26,10 +26,9 @@ from app.systems.sandbox.calculated.settle_effects import (
     stored_decimal as _stored_decimal,
 )
 from app.systems.sandbox.designs.date_values import parse_datetime, valid_date
+from app.systems.sandbox.fields.condition_types import DATE_TYPES
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
-
-_DATE_TYPES = frozenset({FieldType.DATE, FieldType.DATETIME})
 
 
 def uses_today(node: Node) -> bool:
@@ -145,7 +144,7 @@ def _date_lookup(
         field_type: FieldType | None = None
         if target is not None:
             field_type = effective_type(target)
-            if field_type not in _DATE_TYPES:
+            if field_type not in DATE_TYPES:
                 return None
         raw = data[field_id] if field_id in data else fallback.get(field_id)
         return operand_date(raw, field_type, zone)
