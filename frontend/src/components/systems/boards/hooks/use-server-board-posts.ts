@@ -244,35 +244,6 @@ export const defaultPostFeedQuery: PostFeedQueryOptions = {
   sortOrder: "desc",
 };
 
-export type PostFeedState = {
-  key: string | null;
-  sequence: number;
-  data: BoardPostPage | null;
-  status: "idle" | "loading" | "ready" | "error";
-  error: string | null;
-  /** The failed read's request ID, shown under `error` (D1.6). */
-  reference?: string;
-  /** The server refused this list: nothing read before may stay on screen. */
-  refused?: boolean;
-};
-
-export type PostFeedEvent =
-  | { type: "begin"; key: string; sequence: number }
-  | {
-      type: "resolve";
-      key: string;
-      sequence: number;
-      data: BoardPostPage;
-    }
-  | {
-      type: "reject";
-      key: string;
-      sequence: number;
-      error: string;
-      reference?: string;
-      retain: boolean;
-    };
-
 export function postFeedFailure(error: unknown): {
   error: string;
   reference: string | undefined;
@@ -289,72 +260,6 @@ export function postFeedFailure(error: unknown): {
       };
 }
 
-export function transitionPostFeed(
-  state: PostFeedState,
-  event: PostFeedEvent,
-): PostFeedState {
-  if (event.type === "begin")
-    return {
-      key: event.key,
-      sequence: event.sequence,
-      data: state.key === event.key ? state.data : null,
-      status: "loading",
-      error: null,
-      reference: undefined,
-      refused: undefined,
-    };
-  if (state.key !== event.key || state.sequence !== event.sequence)
-    return state;
-  if (event.type === "resolve")
-    return {
-      ...state,
-      data: event.data,
-      status: "ready",
-      error: null,
-      reference: undefined,
-    };
-  const data = event.retain ? state.data : null;
-  return {
-    ...state,
-    data,
-    status: data ? "ready" : "error",
-    error: event.error,
-    reference: event.reference,
-    refused: event.retain ? undefined : true,
-  };
-}
-
-const initialState: PostFeedState = {
-  key: null,
-  sequence: 0,
-  data: null,
-  status: "idle",
-  error: null,
-};
-
-export function postFeedKey(
-  boardId: string,
-  offset: number,
-  actorId: string,
-  appliedSearch = "",
-  authorId: string | null = null,
-  options: PostFeedQueryOptions = defaultPostFeedQuery,
-  state: PostListState = "published",
-): string {
-  return JSON.stringify([
-    boardId,
-    actorId,
-    state,
-    offset,
-    normalizePublishedPostSearch(appliedSearch),
-    authorId,
-    options.limit,
-    options.sortBy,
-    options.sortOrder,
-    state,
-  ]);
-}
-
 export function normalizePublishedPostSearch(draft: string): string {
   return draft.slice(0, 100).trim();
 }
@@ -365,6 +270,7 @@ export async function loadPublishedPostFeed(
   appliedSearch = "",
   authorId: string | null = null,
   options: PostFeedQueryOptions = defaultPostFeedQuery,
+  signal?: AbortSignal,
 ): Promise<BoardPostPage> {
   return listBoardPosts(boardId, {
     view: "published",
@@ -374,6 +280,7 @@ export async function loadPublishedPostFeed(
     sortOrder: options.sortOrder,
     search: normalizePublishedPostSearch(appliedSearch) || undefined,
     authorId: authorId ?? undefined,
+    signal,
   });
 }
 
@@ -395,6 +302,7 @@ export async function loadDraftCollection(
     PostFeedQueryOptions,
     "sortBy" | "sortOrder"
   > = defaultPostFeedQuery,
+  signal?: AbortSignal,
 ): Promise<{ items: BoardPost[]; boardRevision: number }> {
   const items: BoardPost[] = [];
   let boardRevision = 0;
@@ -407,6 +315,7 @@ export async function loadDraftCollection(
       sortOrder: options.sortOrder,
       search: normalizePublishedPostSearch(appliedSearch) || undefined,
       authorId: authorId ?? undefined,
+      signal,
     });
     items.push(...page.items);
     boardRevision = page.boardRevision;
@@ -446,6 +355,7 @@ export async function loadPostList(
   appliedSearch = "",
   authorId: string | null = null,
   options: PostFeedQueryOptions = defaultPostFeedQuery,
+  signal?: AbortSignal,
 ): Promise<BoardPostPage> {
   if (state === "published")
     return loadPublishedPostFeed(
@@ -454,6 +364,7 @@ export async function loadPostList(
       appliedSearch,
       authorId,
       options,
+      signal,
     );
   if (state === "archived")
     return listBoardPosts(boardId, {
@@ -464,12 +375,14 @@ export async function loadPostList(
       sortOrder: options.sortOrder,
       search: normalizePublishedPostSearch(appliedSearch) || undefined,
       authorId: authorId ?? undefined,
+      signal,
     });
   const collection = await loadDraftCollection(
     boardId,
     appliedSearch,
     authorId,
     options,
+    signal,
   );
   return pageOfCollection(
     collection.items.filter((post) => postMatchesState(post, state)),
@@ -477,102 +390,4 @@ export async function loadPostList(
     offset,
     options.limit,
   );
-}
-
-export function useServerBoardPosts(
-  boardId: string,
-  offset: number,
-  refreshKey: number,
-  appliedSearch = "",
-  authorId: string | null = null,
-  enabled = true,
-  options: PostFeedQueryOptions = defaultPostFeedQuery,
-  listState: PostListState = "published",
-) {
-  const actorId = useVerifiedWorkspaceUserId();
-  const [state, setState] = useState<PostFeedState>(initialState);
-  const [retryKey, setRetryKey] = useState(0);
-  const sequence = useRef(0);
-  const normalizedSearch = normalizePublishedPostSearch(appliedSearch);
-  const key = postFeedKey(
-    boardId,
-    offset,
-    actorId,
-    normalizedSearch,
-    authorId,
-    options,
-    listState,
-  );
-
-  useEffect(() => {
-    if (!enabled) {
-      sequence.current += 1;
-      setState(initialState);
-      return;
-    }
-    const request = ++sequence.current;
-    setState((current) =>
-      transitionPostFeed(current, {
-        type: "begin",
-        key,
-        sequence: request,
-      }),
-    );
-    void loadPostList(
-      boardId,
-      listState,
-      offset,
-      normalizedSearch,
-      authorId,
-      options,
-    )
-      .then((page) => {
-        if (request !== sequence.current) return;
-        setState((current) =>
-          transitionPostFeed(current, {
-            type: "resolve",
-            key,
-            sequence: request,
-            data: page,
-          }),
-        );
-      })
-      .catch((error: unknown) => {
-        if (request !== sequence.current) return;
-        setState((current) =>
-          transitionPostFeed(current, {
-            type: "reject",
-            key,
-            sequence: request,
-            ...postFeedFailure(error),
-          }),
-        );
-      });
-    return () => {
-      sequence.current += 1;
-    };
-  }, [
-    actorId,
-    authorId,
-    boardId,
-    enabled,
-    key,
-    normalizedSearch,
-    offset,
-    refreshKey,
-    retryKey,
-    options.limit,
-    options.sortBy,
-    options.sortOrder,
-    listState,
-  ]);
-
-  return {
-    state: !enabled
-      ? initialState
-      : state.key === key
-        ? state
-        : { ...initialState, key, status: "loading" as const },
-    retry: () => setRetryKey((value) => value + 1),
-  };
 }

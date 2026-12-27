@@ -42,7 +42,6 @@ import {
 import type { WorkspaceRegion } from "@/lib/date-time";
 import type { BoardManagementBoard } from "../adapters/board-management-api";
 import {
-  listBoardPosts,
   readBoardPost,
   type BoardPost,
   type BoardPostPage,
@@ -53,11 +52,9 @@ import {
   parsePostShow,
   postAudienceLine,
   postListEmpty,
-  postMatchesState,
   postStatesFor,
   postViewForState,
   postingReason,
-  type PostListState,
   type PostMenuAction,
   type PostViewer,
 } from "../domain/post-list";
@@ -65,8 +62,8 @@ import { useServerBoardPostEditor } from "../hooks/use-server-board-post-editor"
 import { useBoardPostActions } from "../hooks/use-server-board-post-lifecycle";
 import {
   defaultPostFeedQuery,
+  loadPostList,
   normalizePublishedPostSearch,
-  pageOfCollection,
   postFeedFailure,
   useServerBoardPostAuthorLabels,
 } from "../hooks/use-server-board-posts";
@@ -75,8 +72,7 @@ import { BoardPostWall } from "./board-post-wall";
 import { BoardPostEditorDialog } from "./server-backed-board-post-editor";
 import { ServerBoardPostHistory } from "./server-board-post-history";
 
-const DRAFT_COLLECTION_LIMIT = 500;
-const DRAFT_COLLECTION_PAGE = 100;
+const POST_LIST_QUERY = { ...defaultPostFeedQuery, limit: FULL_PAGE_SIZE };
 const desktopQuery = "(min-width: 80rem)";
 function subscribeDesktop(notify: () => void) {
   const query = window.matchMedia(desktopQuery);
@@ -85,60 +81,6 @@ function subscribeDesktop(notify: () => void) {
 }
 
 const getPostId = (post: BoardPost) => post.id;
-
-async function fetchPostListPage(
-  boardId: string,
-  state: PostListState,
-  offset: number,
-  limit: number,
-  appliedSearch: string,
-  signal?: AbortSignal,
-): Promise<BoardPostPage> {
-  const search = normalizePublishedPostSearch(appliedSearch) || undefined;
-  if (state === "published")
-    return listBoardPosts(boardId, {
-      view: "published",
-      limit,
-      offset,
-      sortBy: defaultPostFeedQuery.sortBy,
-      sortOrder: defaultPostFeedQuery.sortOrder,
-      search,
-      signal,
-    });
-  if (state === "archived")
-    return listBoardPosts(boardId, {
-      view: "archive",
-      limit,
-      offset,
-      sortBy: defaultPostFeedQuery.sortBy,
-      sortOrder: defaultPostFeedQuery.sortOrder,
-      search,
-      signal,
-    });
-  const items: BoardPost[] = [];
-  let boardRevision = 0;
-  for (let start = 0; start < DRAFT_COLLECTION_LIMIT;) {
-    const page = await listBoardPosts(boardId, {
-      view: "draft",
-      limit: DRAFT_COLLECTION_PAGE,
-      offset: start,
-      sortBy: defaultPostFeedQuery.sortBy,
-      sortOrder: defaultPostFeedQuery.sortOrder,
-      search,
-      signal,
-    });
-    items.push(...page.items);
-    boardRevision = page.boardRevision;
-    if (!page.pagination.hasMore || page.pagination.count === 0) break;
-    start += page.pagination.count;
-  }
-  return pageOfCollection(
-    items.filter((post) => postMatchesState(post, state)),
-    boardRevision,
-    offset,
-    limit,
-  );
-}
 
 export type PostParams = {
   post?: string | null;
@@ -315,12 +257,13 @@ function ScopedServerBackedBoardPosts({
   const feedQuery = useQuery({
     queryKey,
     queryFn: ({ signal }) =>
-      fetchPostListPage(
+      loadPostList(
         boardId,
         state,
         0,
-        FULL_PAGE_SIZE,
         appliedSearch,
+        null,
+        POST_LIST_QUERY,
         signal,
       ),
     enabled: !suspended && deniedError === null,
@@ -348,12 +291,13 @@ function ScopedServerBackedBoardPosts({
       cursor: string | null;
       signal: AbortSignal;
     }): Promise<InfinitePage<BoardPost>> => {
-      const next = await fetchPostListPage(
+      const next = await loadPostList(
         boardId,
         state,
         offset,
-        FULL_PAGE_SIZE,
         appliedSearch,
+        null,
+        POST_LIST_QUERY,
         signal,
       );
       const p = next.pagination;
