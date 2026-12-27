@@ -4,6 +4,13 @@
 
 `server-backed-views-workspace.tsx` holds 6,200 lines. One component, `ServerBackedViewsWorkspace`, holds about 5,700 of them. [frontend-consolidation](frontend-consolidation.md) left it alone because of its request-order guards, and [codebase-consolidation](codebase-consolidation.md) deferred the split.
 
+Two earlier decisions touch this file:
+
+| Decision | What it says | This plan |
+|---|---|---|
+| OD15 in [openview-relayout](../specs/openview-relayout.md) | Take out only the header, toolbar and record sheet. The state stays where it is | OD15 set the limits of that redesign. The automations came later. V1 and V3 follow OD15. **V2 goes past it, because the automations state moves too.** D19 asks the owner |
+| Open items in [frontend-consolidation](frontend-consolidation.md) | Take out one dialog at a time | V3 follows it. V2 goes past it |
+
 ## Contract
 
 - **Outcome:** a change to automations, or to a saved view dialog, no longer needs work inside the main screen file. The rule "put this saved view in the list" has one copy.
@@ -17,7 +24,7 @@ A part is a good cut when few of its values are used outside it. "Gives out" cou
 
 | Part of the component | Lines | Gives out | Takes in | Decision |
 |---|---|---|---|---|
-| Automations (calculated fields, connections, checks, workflows) | 926 | 9 | 28 | Move out: V2 |
+| Automations (calculated fields, connections, checks, workflows) | 926 | 9 (8 after V2) | 28 | Move out: V2 |
 | Save dialog | 170 | 0 | 15 | Move out: V3 |
 | Archived views dialog | 75 | 0 | 11 | Move out: V3 |
 | Saved view commands, header buttons and all saved view dialogs together | 955 | 2 | 50 | Stay, except the two dialogs of V3 |
@@ -29,7 +36,7 @@ A part is a good cut when few of its values are used outside it. "Gives out" cou
 
 The parts that stay share the same draft, list and request guards. If they move, each one needs long lists of values from the others. The code then becomes harder to follow, not easier.
 
-After the three cards the file has about 5,000 lines. It is still large, because it is one screen with one shared state.
+After the three cards the file has about 5,000 lines. It is still large, because it is one screen with one shared state. The gain is that work on automations or on a dialog has its own file, not that the main file is small.
 
 ## Criteria for every card
 
@@ -63,16 +70,17 @@ One card is one PR, in this order. Paths start at `frontend/src/components/syste
 
 After a save, reload, archive, restore, default change, copy or deep link, the screen puts the new version of a view in the list. The same check and update is written eight times: seven times in the same form, and one time in a longer form for the default change.
 
-- **Do:** Add one `putView(view)` in the component. It changes the list only when the list is still for the same module, and it updates the view from a deep link when it is the same view.
+- **Do:** `acceptSavedView(view, false)` in the component already does this, but only the normal save uses it. The other places call it too. It changes the list only when the list is still for the same module, and it updates the view from a deep link when it is the same view. No new helper is needed.
 - **Keep:** The default change first clears the old default in the list, so it keeps its own update. A reload after a conflict and a deep link always set the linked view. They keep that extra step.
 - **Known difference:** a copy does not update the linked view today. A copy has a new ID, so the shared rule does nothing there.
-- **Done when:** V1-1: the seven equal places use `putView`. V1-2: a late save of module A does not change the list of module B. If no test covers this, add one first.
+- **Done when:** V1-1: the seven equal places use `acceptSavedView`. V1-2: a late save of module A does not change the list of module B. If no test covers this, add one first.
 - **Count:** `git grep -nF 'upsertSavedView(previous.views, ' -- src` in `frontend/`: 7 before, 1 after.
 - **Tests:** `openview-views-api` in `tests/http/`.
 
 ### V2. Automations in their own files
 
-- **Do:** Move the reads, the open editors, the commands and the "show the new column" steps to `hooks/use-module-automations.ts`. Move the list, the editors, the delete dialogs and the runs panel to `components/module-automations-panels.tsx`. The main file gets back the nine values that it uses: the three counts, whether the tab is open, the calculated fields, the connections, and the add, edit and delete commands of a calculated field.
+- **Do:** Move the reads, the open editors, the commands and the "show the new column" steps to `hooks/use-module-automations.ts`. Move the list, the editors, the delete dialogs and the runs panel to `components/module-automations-panels.tsx`. The main file gets back eight values: the three counts, the calculated fields, the connections, and the add, edit and delete commands of a calculated field.
+- **Interface:** The hook takes in about 28 values, such as the open module, its fields, the visible columns and the right to manage. This is the cost of the card. `automationsActive` stays in the main file, because `otherViewActive` needs it and the hook needs both.
 - **Keep:** Each read starts only in the cases where it starts today. A lost access hides the data at once. Each editor gives focus back to the button that opened it. The editors stay mounted in the same place, so a refused read does not drop an unsaved draft. The address `add=rule` opens the panel one time.
 - **Done when:** V2-1: no import from an automations, checks, connections or calculated-field command file stays in the main file, except types and column helpers. V2-2: the tests below pass with no change.
 - **Tests:** `openview-calculated-fields`, `openview-calculated-links`, `openview-calculated-survival`, `openview-calculation-builder`, `openview-connection-builder`, `openview-guards`, `openview-guard-builder`, `openview-rules`, `openview-rules-smoke`, `openview-rules-time`, `openview-workflow-builder`, `openview-automation-approvals`, `openview-query-cache` and `openview-views-api` in `tests/http/`.
@@ -88,7 +96,7 @@ After a save, reload, archive, restore, default change, copy or deep link, the s
 
 | ID | Question | Default | Other choice |
 |---|---|---|---|
-| D19 | How much of the split? | All three cards | V1 only. It removes the repeated rule and has almost no risk, but automations stay in the main file |
+| D19 | How much of the split? V2 also needs a yes to go past OD15 | All three cards | V1 and V3 only. This keeps OD15 and has a low risk, but automations stay in the main file |
 
 ## Main risk
 
