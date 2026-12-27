@@ -1,8 +1,8 @@
 # Split of the OpenView records screen
 
-> **Status: in progress (2026-12-27).** The owner approved all three cards, with a report after each card.
+> **Status: done (2026-12-27).** All three cards are merged: #298, #299 and #300.
 
-`server-backed-views-workspace.tsx` holds 6,200 lines. One component, `ServerBackedViewsWorkspace`, holds about 5,700 of them. [frontend-consolidation](frontend-consolidation.md) left it alone because of its request-order guards, and [codebase-consolidation](codebase-consolidation.md) deferred the split.
+Before this plan, `server-backed-views-workspace.tsx` held 6,200 lines. One component, `ServerBackedViewsWorkspace`, held about 5,700 of them. The file now holds about 5,040. [frontend-consolidation](frontend-consolidation.md) left it alone because of its request-order guards, and [codebase-consolidation](codebase-consolidation.md) deferred the split.
 
 Two earlier decisions touch this file:
 
@@ -63,8 +63,8 @@ One card is one PR. The order is V1, V3, V2, so that the riskiest card starts fr
 | Card | Size | State |
 |---|---|---|
 | V1 One rule to put a saved view in the list | S | Merged: #298 |
-| V3 The two saved view dialogs in their own file | S | PR open: #299 |
-| V2 Automations in their own files | L | Not started |
+| V3 The two saved view dialogs in their own file | S | Merged: #299 |
+| V2 Automations in their own files | L | Merged: #300 |
 
 ### V1. One rule to put a saved view in the list
 
@@ -80,7 +80,7 @@ After a save, reload, archive, restore, default change, copy or deep link, the s
 ### V2. Automations in their own files
 
 - **Do:** Move the reads, the open editors, the commands and the "show the new column" steps to `hooks/use-module-automations.ts`. Move the list, the editors, the delete dialogs and the runs panel to `components/module-automations-panels.tsx`. The main file gets back eight values: the three counts, the calculated fields, the connections, and the add, edit and delete commands of a calculated field.
-- **Interface:** The hook takes in about 28 values, such as the open module, its fields, the visible columns and the right to manage. This is the cost of the card. `automationsActive` stays in the main file, because `otherViewActive` needs it and the hook needs both.
+- **Interface:** The hook takes in 21 values, such as the open module, its fields, the visible columns and the right to manage. This is the cost of the card. `automationsActive` stays in the main file, because `otherViewActive` needs it and the hook needs both.
 - **Keep:** Each read starts only in the cases where it starts today. A lost access hides the data at once. Each editor gives focus back to the button that opened it. The editors stay mounted in the same place, so a refused read does not drop an unsaved draft. The address `add=rule` opens the panel one time.
 - **Done when:** V2-1: no import from an automations, checks, connections or calculated-field command file stays in the main file, except types and column helpers. V2-2: the tests below pass with no change.
 - **Tests:** `openview-calculated-fields`, `openview-calculated-links`, `openview-calculated-survival`, `openview-calculation-builder`, `openview-connection-builder`, `openview-guards`, `openview-guard-builder`, `openview-rules`, `openview-rules-smoke`, `openview-rules-time`, `openview-workflow-builder`, `openview-automation-approvals`, `openview-query-cache` and `openview-views-api` in `tests/http/`.

@@ -19,15 +19,10 @@ import {
   useTransition,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import { ApiContractError, ApiError } from "@/lib/api";
-import {
-  apiErrorMessage,
-  apiErrorReference,
-  isEditionRefusal,
-  type ApiErrorText,
-} from "@/lib/api-errors";
+import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import {
   ChevronDown,
   ChevronUp,
@@ -70,11 +65,8 @@ import {
   type OpenViewSavedView,
 } from "../adapters/views-api";
 import {
-  allFieldsOptions,
   authMeOptions,
   invalidatesRecords,
-  moduleFieldKeys,
-  openViewKeys,
   readStamp,
   recordListDenial,
 } from "../adapters/openview-queries";
@@ -90,24 +82,6 @@ import {
   isAccessLossStatus,
   type InfinitePage,
 } from "@/lib/infinite-list-state";
-import {
-  departmentModulesOptions,
-  moduleGuardsOptions,
-  relationshipFieldsAllOptions,
-} from "../adapters/automations-queries";
-import {
-  invalidateAutomationRuleQueries,
-  moduleRulesOptions,
-  ruleTargetsOptions,
-} from "../adapters/rules-queries";
-import type { CalculatedField } from "../adapters/calculated-fields-api";
-import type { ModuleGuard } from "../adapters/guards-api";
-import {
-  getModuleAutomation,
-  getModuleAutomationRefusal,
-  updateModuleAutomation,
-  type ModuleAutomation,
-} from "../adapters/rules-api";
 import {
   subscribeWorkspaceCalendar,
   workspaceCalendarQueryOptions,
@@ -153,10 +127,6 @@ import {
   GuardedWorkspaceLink,
   useWorkspaceNavigationGuard,
 } from "@/components/workspace-navigation-guard";
-import {
-  createPostLinkTotalDraft,
-  type BuilderDraft,
-} from "../domain/calculated-builder";
 import { serializeOpenViewUrl } from "../domain/model";
 import { canManageOpenView, openViewLevel } from "../domain/manage-access";
 import {
@@ -183,6 +153,7 @@ import {
   parseTemporaryView,
   TEMPORARY_VIEW_PARAM,
 } from "../domain/temporary-view";
+import { useModuleAutomations } from "../hooks/use-module-automations";
 import { useServerViewsResource } from "../hooks/use-server-views-resource";
 import { LiveGroupedResults } from "./live-grouped-results";
 import {
@@ -236,29 +207,9 @@ import {
 import { useCreatedRecord } from "../hooks/use-created-record";
 import { RecordCreateDialog } from "./record-create-dialog";
 import { ModulePageSwitch } from "./module-page-switch";
-import {
-  automationsSummaryText,
-  ModuleAutomations,
-} from "./module-automations";
-import {
-  CalculatedFieldEditor,
-  type CalculatedFieldEditorField,
-} from "./calculated-field-editor";
-import { CalculatedLinkEditor } from "./calculated-link-editor";
-import {
-  CalculatedFieldDeleteDialog,
-  type CalculatedFieldDeleteTarget,
-} from "./calculated-field-delete-dialog";
-import { GuardDeleteDialog, GuardEditor } from "./guard-editor";
-import { RuleDeleteDialog } from "./module-rules-section";
-import { RuleEditor } from "./rule-editor";
-import { RuleRunsPanel } from "./rule-runs-panel";
-import type { DepartmentLinkField } from "../adapters/calculated-links-api";
-import {
-  afterCreateColumnOutcome,
-  appendCalculatedColumnToDefinition,
-  resolveDisplayFields,
-} from "../domain/calculated-column-steps";
+import { automationsSummaryText } from "./module-automations";
+import { ModuleAutomationsPanels } from "./module-automations-panels";
+import { resolveDisplayFields } from "../domain/calculated-column-steps";
 import {
   ModuleSheets,
   RecordSheetsPanel,
@@ -430,7 +381,6 @@ import {
   useOpenViewDepartmentNames,
   useOpenViewSelectedFields,
 } from "../hooks/use-openview-catalog";
-import { toast } from "@/components/ui/toast";
 import { useErrorText } from "@/lib/use-error-text";
 import { listCountText } from "@/lib/list-pagination";
 
@@ -613,10 +563,6 @@ export default function ServerBackedViewsWorkspace({
     useState<PendingNavigation>(null);
   const [pendingAction, setPendingAction] = useState("");
   const [notice, setNotice] = useState("");
-  // Confirmations of calculated fields, links, guards and rules appear as a
-  // toast, so they never push the page content down.
-  const announce = (message: string) =>
-    toast.add({ title: message, type: "success", appearance: "tinted" });
   const [actionErrorFailure, setActionError] = useErrorText();
   const actionError = actionErrorFailure?.message ?? "";
   const [saveOpen, setSaveOpen] = useState(false);
@@ -2225,6 +2171,7 @@ export default function ServerBackedViewsWorkspace({
   ]);
 
   const navigationGuard = useCallback(
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- dependencies are listed explicitly
     (href: string, resume: () => void) => {
       if (pendingAction) return false;
       if (!dirty) return true;
@@ -3179,216 +3126,6 @@ export default function ServerBackedViewsWorkspace({
     sheetCountQuery.data && !exportAccessDenied
       ? sheetCountQuery.data.total
       : null;
-  const [calculatedEditor, setCalculatedEditor] = useState<{
-    moduleId: string;
-    moduleName: string;
-    mode: "create" | "edit";
-    existingField?: CalculatedFieldEditorField;
-    initialCreateDraft?: { name: string; draft: BuilderDraft };
-  } | null>(null);
-  const [pendingCalculatedDraft, setPendingCalculatedDraft] = useState<{
-    sourceModuleId: string;
-    moduleId: string;
-    name: string;
-    draft: BuilderDraft;
-  } | null>(null);
-  const [linkEditor, setLinkEditor] = useState<{
-    moduleId: string;
-    moduleName: string;
-    departmentId: string;
-  } | null>(null);
-  const [guardEditor, setGuardEditor] = useState<{
-    moduleId: string;
-    moduleName: string;
-    mode: "create" | "edit";
-    existingGuard?: ModuleGuard;
-  } | null>(null);
-  const [calculatedDelete, setCalculatedDelete] = useState<{
-    kind: "calculated" | "link";
-    moduleId: string;
-    moduleName: string;
-    field: CalculatedFieldDeleteTarget;
-  } | null>(null);
-  const [guardDelete, setGuardDelete] = useState<{
-    moduleId: string;
-    moduleName: string;
-    guard: ModuleGuard;
-  } | null>(null);
-  const [ruleEditor, setRuleEditor] = useState<{
-    moduleId: string;
-    moduleName: string;
-    mode: "create" | "edit";
-    existingRule?: ModuleAutomation;
-  } | null>(null);
-  const allFieldsQuery = useQuery({
-    ...allFieldsOptions(moduleId ?? ""),
-    enabled: Boolean(
-      moduleId &&
-      canManageCalculated &&
-      (automationsTab ||
-        calculatedEditor !== null ||
-        linkEditor !== null ||
-        calculatedDelete !== null ||
-        guardEditor !== null ||
-        ruleEditor !== null),
-    ),
-  });
-  const linksQuery = useQuery({
-    ...relationshipFieldsAllOptions(),
-    enabled: Boolean(
-      moduleId &&
-      canManageCalculated &&
-      (automationsTab ||
-        calculatedEditor !== null ||
-        linkEditor !== null ||
-        calculatedDelete !== null ||
-        ruleEditor !== null),
-    ),
-  });
-  const hasAutomations = useHasFeature("automations");
-  const automationsReady = useFeatureReady("automations");
-  const guardsQuery = useQuery({
-    ...moduleGuardsOptions(moduleId ?? ""),
-    enabled: Boolean(
-      moduleId &&
-      canManageCalculated &&
-      (automationsTab || guardEditor !== null) &&
-      automationsReady,
-    ),
-  });
-  const rulesQuery = useQuery({
-    ...moduleRulesOptions(moduleId ?? ""),
-    enabled: Boolean(
-      moduleId && canManageCalculated && automationsTab && automationsReady,
-    ),
-  });
-  const allModuleFields = useMemo(
-    () =>
-      allFieldsQuery.data && !exportAccessDenied ? allFieldsQuery.data : [],
-    [allFieldsQuery.data, exportAccessDenied],
-  );
-  const allLinks = useMemo(
-    () => (linksQuery.data && !exportAccessDenied ? linksQuery.data : []),
-    [linksQuery.data, exportAccessDenied],
-  );
-  const moduleOutgoingLinks = useMemo(
-    () =>
-      moduleId
-        ? allLinks.filter(
-            (link) =>
-              link.moduleId === moduleId && link.addedByDepartmentId !== null,
-          )
-        : [],
-    [allLinks, moduleId],
-  );
-  const calculatedFields = useMemo(
-    () => allModuleFields.filter((field) => field.type === "calculated"),
-    [allModuleFields],
-  );
-  const moduleGuards = useMemo(
-    () => (guardsQuery.data && !exportAccessDenied ? guardsQuery.data : []),
-    [guardsQuery.data, exportAccessDenied],
-  );
-  const guardsEditionRequired =
-    !hasAutomations ||
-    (guardsQuery.isError && isEditionRefusal(guardsQuery.error));
-  const visibleGuardsCount = guardsEditionRequired ? 0 : moduleGuards.length;
-  const moduleRules = useMemo(
-    () => (rulesQuery.data && !exportAccessDenied ? rulesQuery.data.items : []),
-    [rulesQuery.data, exportAccessDenied],
-  );
-  const rulesEditionRequired =
-    !hasAutomations ||
-    (rulesQuery.isError && isEditionRefusal(rulesQuery.error));
-  const visibleRulesCount = rulesEditionRequired
-    ? 0
-    : (rulesQuery.data?.pagination.total ?? moduleRules.length);
-  const automationsCount =
-    canManageCalculated && allFieldsQuery.data && !exportAccessDenied
-      ? calculatedFields.length +
-        moduleOutgoingLinks.length +
-        visibleGuardsCount +
-        visibleRulesCount
-      : null;
-  const [ruleDelete, setRuleDelete] = useState<{
-    moduleId: string;
-    moduleName: string;
-    rule: ModuleAutomation;
-  } | null>(null);
-  const [ruleRuns, setRuleRuns] = useState<{
-    moduleId: string;
-    moduleName: string;
-    rule: ModuleAutomation;
-  } | null>(null);
-  const [togglingRuleIds, setTogglingRuleIds] = useState<Set<string>>(
-    () => new Set(),
-  );
-  const [ruleToggleErrors, setRuleToggleErrors] = useState<
-    Record<string, ApiErrorText>
-  >({});
-  const calculatedEditorOpenerRef = useRef<HTMLElement | null>(null);
-  const linkEditorOpenerRef = useRef<HTMLElement | null>(null);
-  const calculatedDeleteOpenerRef = useRef<HTMLElement | null>(null);
-  const guardEditorOpenerRef = useRef<HTMLElement | null>(null);
-  const guardDeleteOpenerRef = useRef<HTMLElement | null>(null);
-  const ruleEditorOpenerRef = useRef<HTMLElement | null>(null);
-  const ruleDeleteOpenerRef = useRef<HTMLElement | null>(null);
-  const ruleRunsOpenerRef = useRef<HTMLElement | null>(null);
-  const departmentModulesQuery = useQuery(
-    departmentModulesOptions(
-      linkEditor?.departmentId ?? "",
-      Boolean(linkEditor?.departmentId),
-    ),
-  );
-  const ruleTargetsQuery = useQuery({
-    ...ruleTargetsOptions(
-      moduleId ?? "",
-      Boolean(
-        moduleId &&
-        canManageCalculated &&
-        (automationsTab || ruleEditor !== null || guardEditor !== null) &&
-        automationsReady &&
-        hasAutomations,
-      ),
-    ),
-  });
-  // The department page's "Add a rule" lands here and opens the new-rule panel.
-  const addRuleRequested = searchParams.get("add") === "rule";
-  useEffect(() => {
-    if (!addRuleRequested || !automationsTab) return;
-    if (!canManageCalculated || !automationsReady || !hasAutomations) return;
-    if (!moduleId || !moduleName || requestedModule !== moduleId) return;
-    ruleEditorOpenerRef.current = null;
-    setRuleEditor({ moduleId, moduleName, mode: "create" });
-    // Used once: closing the panel or reloading must not reopen it.
-    const url = new URL(window.location.href);
-    url.searchParams.delete("add");
-    window.history.replaceState(null, "", url);
-  }, [
-    addRuleRequested,
-    automationsTab,
-    canManageCalculated,
-    automationsReady,
-    hasAutomations,
-    moduleId,
-    moduleName,
-    requestedModule,
-  ]);
-  const [pendingCreatedField, setPendingCreatedField] = useState<{
-    moduleId: string;
-    field: CalculatedField;
-    phase: "append-column" | "show-column";
-    focusHeader: boolean;
-  } | null>(null);
-  const [pendingFocusFieldId, setPendingFocusFieldId] = useState<string | null>(
-    null,
-  );
-  useEffect(() => {
-    setPendingFocusFieldId(null);
-    setPendingCreatedField((current) =>
-      current && current.moduleId === moduleId ? current : null,
-    );
-  }, [moduleId]);
   const reportsActive = Boolean(reportsTab && moduleId && moduleName);
   // Only the module the address names: a module the person cannot read keeps
   // the Records view's notice, never another module's sheets (SH-67).
@@ -3402,387 +3139,47 @@ export default function ServerBackedViewsWorkspace({
     requestedModule === moduleId &&
     canManageCalculated,
   );
-  useEffect(() => {
-    if (!pendingCalculatedDraft) return;
-    if (
-      moduleId &&
-      moduleId !== pendingCalculatedDraft.sourceModuleId &&
-      moduleId !== pendingCalculatedDraft.moduleId
-    ) {
-      setPendingCalculatedDraft(null);
-      return;
-    }
-    if (
-      pendingCalculatedDraft.moduleId !== moduleId ||
-      !moduleName ||
-      !automationsActive ||
-      !canManageCalculated
-    ) {
-      return;
-    }
-    calculatedEditorOpenerRef.current = null;
-    setCalculatedEditor({
-      moduleId,
-      moduleName,
-      mode: "create",
-      initialCreateDraft: {
-        name: pendingCalculatedDraft.name,
-        draft: pendingCalculatedDraft.draft,
-      },
-    });
-    setPendingCalculatedDraft(null);
-  }, [
-    pendingCalculatedDraft,
-    moduleId,
-    moduleName,
-    automationsActive,
-    canManageCalculated,
-  ]);
   // Reports, Sheets, or Automations: the Records view's list, statuses and actions rest.
   const otherViewActive = reportsActive || sheetsActive || automationsActive;
   const departmentId = source?.departmentId ?? null;
-  const linkedModuleIds = useMemo(() => {
-    if (
-      !moduleId ||
-      !canManageCalculated ||
-      (!automationsActive &&
-        !calculatedEditor &&
-        !calculatedDelete &&
-        !ruleEditor)
-    ) {
-      return [];
-    }
-    const ids = new Set<string>();
-    for (const link of allLinks) {
-      if (link.isDeleted || !link.targetModuleId) continue;
-      if (link.moduleId === moduleId && link.targetModuleId !== moduleId) {
-        const target = catalog?.find((item) => item.id === link.targetModuleId);
-        if (!departmentId || target?.departmentId === departmentId) {
-          ids.add(link.targetModuleId);
-        }
-      } else if (
-        link.targetModuleId === moduleId &&
-        link.moduleId !== moduleId
-      ) {
-        const sourceMod = catalog?.find((item) => item.id === link.moduleId);
-        if (!departmentId || sourceMod?.departmentId === departmentId) {
-          ids.add(link.moduleId);
-        }
-      }
-    }
-    return [...ids];
-  }, [
-    moduleId,
-    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- dependencies are listed explicitly
-    canManageCalculated,
-    automationsActive,
-    calculatedEditor,
-    calculatedDelete,
-    ruleEditor,
-    allLinks,
-    catalog,
-    departmentId,
-  ]);
-  const linkedModuleFieldQueries = useQueries({
-    queries: linkedModuleIds.map((linkedId) => allFieldsOptions(linkedId)),
-  });
-  const linkedFieldsByModule = useMemo(() => {
-    const map: Record<string, OpenViewDataSourceField[]> = {};
-    if (moduleId) map[moduleId] = allModuleFields;
-    linkedModuleIds.forEach((linkedId, index) => {
-      const data = linkedModuleFieldQueries[index]?.data;
-      if (data) map[linkedId] = data;
-    });
-    return map;
-  }, [moduleId, allModuleFields, linkedModuleIds, linkedModuleFieldQueries]);
-  const moduleNamesById = useMemo(
-    () => new Map((catalog ?? []).map((item) => [item.id, item.name])),
-    [catalog],
-  );
-  const automationsLinkContext = useMemo(
-    () =>
-      moduleId && allLinks.length > 0
-        ? {
-            moduleId,
-            links: allLinks,
-            fieldsByModule: linkedFieldsByModule,
-            modules: catalog ?? [],
-          }
-        : undefined,
-    [moduleId, allLinks, linkedFieldsByModule, catalog],
-  );
-  useEffect(() => {
-    if (!pendingCreatedField || pendingCreatedField.moduleId !== moduleId) {
-      return;
-    }
-    if (pendingCreatedField.phase === "append-column") {
-      updateDefinition((current) =>
-        appendCalculatedColumnToDefinition(current, pendingCreatedField.field),
-      );
-      setPendingCreatedField((current) =>
-        current ? { ...current, phase: "show-column" } : null,
-      );
-      return;
-    }
-    const outcome = afterCreateColumnOutcome({
-      field: pendingCreatedField.field,
-      columnFieldIds: draft.presentation.columnFieldIds,
-      visibleFieldIds: visibleFields.map((field) => field.id),
-    });
-    updatePresentationFieldVisibility(pendingCreatedField.field.id, true);
+  // The department page's "Add a rule" lands here and opens the new-rule panel.
+  const addRuleRequested = searchParams.get("add") === "rule";
+  const refreshOwnRecords = () => {
+    void activeListRef.current.refresh({ own: true });
     setRecordChanges((value) => value + 1);
-    if (outcome.statusMessage) {
-      announce(outcome.statusMessage);
-    } else if (
-      pendingCreatedField.focusHeader &&
-      !isCardPresentation &&
-      !narrowList
-    ) {
-      setPendingFocusFieldId(pendingCreatedField.field.id);
-    }
-    setPendingCreatedField(null);
-  }, [pendingCreatedField, moduleId]);
-
-  useEffect(() => {
-    if (!pendingFocusFieldId) return;
-    const trigger = document.querySelector<HTMLElement>(
-      `[data-calculated-field-trigger="${CSS.escape(pendingFocusFieldId)}"]`,
-    );
-    if (!trigger) return;
-    setPendingFocusFieldId(null);
-    if (trigger.getClientRects().length > 0) {
-      trigger.focus();
-    }
-  }, [pendingFocusFieldId, tableFields, otherViewActive]);
-
-  const resolveCalculatedTrigger = (trigger: HTMLElement | null) =>
-    trigger ??
-    (typeof document !== "undefined" &&
-    document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null);
-
-  const openAddCalculated = (trigger: HTMLElement | null) => {
-    if (!canManageCalculated || !moduleId || !moduleName) return;
-    calculatedEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setCalculatedEditor({ moduleId, moduleName, mode: "create" });
   };
-
-  const openEditCalculated = (
-    field: CalculatedFieldEditorField,
-    trigger: HTMLElement | null,
-  ) => {
-    if (!canManageCalculated || !moduleId || !moduleName) return;
-    calculatedEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setCalculatedEditor({
-      moduleId,
-      moduleName,
-      mode: "edit",
-      existingField: field,
-    });
-  };
-
-  const openDeleteCalculated = (
-    field: CalculatedFieldDeleteTarget,
-    trigger: HTMLElement | null,
-    kind: "calculated" | "link" = "calculated",
-  ) => {
-    if (!canManageCalculated || !moduleId || !moduleName) return;
-    calculatedDeleteOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setCalculatedDelete({ kind, moduleId, moduleName, field });
-  };
-
-  const openAddLink = (trigger: HTMLElement | null) => {
-    if (!canManageCalculated || !moduleId || !moduleName || !departmentId)
-      return;
-    linkEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setLinkEditor({ moduleId, moduleName, departmentId });
-  };
-
-  const handleLinkSaved = async (created: DepartmentLinkField) => {
-    await Promise.all([
-      ...moduleFieldKeys(created.moduleId).map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey }),
-      ),
-      queryClient.invalidateQueries({
-        queryKey: openViewKeys.relationshipFieldsAll(),
-      }),
-    ]);
-    announce(`${created.name} connection added.`);
-  };
-
-  const openAddGuard = (trigger: HTMLElement | null) => {
-    if (!canManageCalculated || !moduleId || !moduleName) return;
-    guardEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setGuardEditor({ moduleId, moduleName, mode: "create" });
-  };
-
-  const openEditGuard = (guard: ModuleGuard, trigger: HTMLElement | null) => {
-    if (!canManageCalculated || !moduleId || !moduleName) return;
-    guardEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setGuardEditor({
-      moduleId,
-      moduleName,
-      mode: "edit",
-      existingGuard: guard,
-    });
-  };
-
-  const openDeleteGuard = (guard: ModuleGuard, trigger: HTMLElement | null) => {
-    if (!canManageCalculated || !moduleId || !moduleName) return;
-    guardDeleteOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setGuardDelete({ moduleId, moduleName, guard });
-  };
-
-  const handleGuardSaved = async (
-    saved: ModuleGuard,
-    mode: "create" | "edit",
-  ) => {
-    await queryClient.invalidateQueries({
-      queryKey: openViewKeys.moduleGuards(saved.moduleId),
-    });
-    announce(
-      mode === "create" ? `${saved.name} created.` : `${saved.name} saved.`,
-    );
-  };
-
-  const openAddRule = (trigger: HTMLElement | null) => {
-    if (!canManageCalculated || !moduleId || !moduleName) return;
-    ruleEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setRuleEditor({ moduleId, moduleName, mode: "create" });
-  };
-
-  const openEditRule = (
-    rule: ModuleAutomation,
-    trigger: HTMLElement | null,
-  ) => {
-    if (!canManageCalculated || !moduleId || !moduleName) return;
-    ruleEditorOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setRuleEditor({
-      moduleId,
-      moduleName,
-      mode: "edit",
-      existingRule: rule,
-    });
-  };
-
-  const openDeleteRule = (
-    rule: ModuleAutomation,
-    trigger: HTMLElement | null,
-  ) => {
-    if (!canManageCalculated || !moduleId || !moduleName) return;
-    ruleDeleteOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setRuleDelete({ moduleId, moduleName, rule });
-  };
-
-  const openRuleRuns = (
-    rule: ModuleAutomation,
-    trigger: HTMLElement | null,
-  ) => {
-    if (!canManageCalculated || !moduleId || !moduleName) return;
-    ruleRunsOpenerRef.current = resolveCalculatedTrigger(trigger);
-    setRuleRuns({ moduleId, moduleName, rule });
-  };
-
-  const handleRuleSaved = async (
-    saved: ModuleAutomation,
-    mode: "create" | "edit",
-  ) => {
-    await invalidateAutomationRuleQueries(queryClient, {
-      moduleId: saved.moduleId,
-      departmentId: departmentId ?? undefined,
-      automationId: saved.id,
-    });
-    announce(
-      mode === "create" ? `${saved.name} created.` : `${saved.name} saved.`,
-    );
-  };
-
-  const handleToggleRuleEnabled = async (
-    rule: ModuleAutomation,
-    nextEnabled: boolean,
-  ) => {
-    if (!canManageCalculated || togglingRuleIds.has(rule.id)) return;
-    setTogglingRuleIds((current) => {
-      const next = new Set(current);
-      next.add(rule.id);
-      return next;
-    });
-    setRuleToggleErrors((current) => {
-      if (!(rule.id in current)) return current;
-      const next = { ...current };
-      delete next[rule.id];
-      return next;
-    });
-    try {
-      const updated = await updateModuleAutomation({
-        automationId: rule.id,
-        updatedAt: rule.updatedAt,
-        enabled: nextEnabled,
-      });
-      await invalidateAutomationRuleQueries(queryClient, {
-        moduleId: updated.moduleId,
-        departmentId: departmentId ?? undefined,
-        automationId: updated.id,
-      });
-      announce(
-        updated.enabled
-          ? `${updated.name} turned on.`
-          : `${updated.name} turned off.`,
-      );
-    } catch (error) {
-      const refusal = getModuleAutomationRefusal(error);
-      let message = apiErrorMessage(
-        error,
-        `${rule.name} could not be updated. Try again.`,
-      );
-      if (refusal?.kind === "stale_automation") {
-        void rulesQuery.refetch();
-        message = "Someone changed this workflow. Reloaded the latest state.";
-      } else if (refusal?.kind === "approval_required") {
-        void rulesQuery.refetch();
-        message =
-          "This workflow needs another department's approval before it can turn on.";
-      } else if (refusal) {
-        message = refusal.message;
-      }
-      // A refusal says what to do; only a failure carries its error code.
-      const reference = refusal ? undefined : apiErrorReference(error);
-      setRuleToggleErrors((current) => ({
-        ...current,
-        [rule.id]: { message, reference },
-      }));
-    } finally {
-      setTogglingRuleIds((current) => {
-        const next = new Set(current);
-        next.delete(rule.id);
-        return next;
-      });
-    }
-  };
-
-  const handleCalculatedSaved = async (
-    saved: CalculatedField,
-    mode: "create" | "edit",
-  ) => {
-    const targetModuleId = saved.moduleId;
-    await Promise.all(
-      moduleFieldKeys(targetModuleId).map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey }),
-      ),
-    );
-    if (mode === "create") {
-      setPendingCreatedField({
-        moduleId: targetModuleId,
-        field: saved,
-        phase: "append-column",
-        focusHeader: !otherViewActive,
-      });
-    } else {
-      void activeListRef.current.refresh({ own: true });
-      setRecordChanges((value) => value + 1);
-    }
-  };
+  const automations = useModuleAutomations({
+    moduleId,
+    moduleName,
+    requestedModule,
+    departmentId,
+    catalog,
+    canManageCalculated,
+    exportAccessDenied,
+    automationsTab,
+    automationsActive,
+    otherViewActive,
+    addRuleRequested,
+    visibleFields,
+    tableFields,
+    columnFieldIds: draft.presentation.columnFieldIds,
+    isCardPresentation,
+    narrowList,
+    updateDefinition,
+    showField: (fieldId) => updatePresentationFieldVisibility(fieldId, true),
+    onColumnAdded: () => setRecordChanges((value) => value + 1),
+    onRecordsChanged: refreshOwnRecords,
+  });
+  const {
+    moduleOutgoingLinks,
+    calculatedFields,
+    visibleGuardsCount,
+    visibleRulesCount,
+    automationsCount,
+    openAddCalculated,
+    openEditCalculated,
+    openDeleteCalculated,
+  } = automations;
   // The dialog keeps its module and name, so a refused read that hides the
   // catalog does not close it or drop the draft.
   const [reportDialog, setReportDialog] = useState<{
@@ -4452,334 +3849,34 @@ export default function ServerBackedViewsWorkspace({
           canCreate={identity.data ? identity.data.role !== "guest" : false}
         />
       ) : null}
-      {automationsActive && moduleId && moduleName ? (
-        <ModuleAutomations
-          key={moduleId}
-          moduleName={moduleName}
-          calculatedFields={calculatedFields}
-          allFields={allModuleFields}
-          linkContext={automationsLinkContext}
-          loading={allFieldsQuery.isPending}
-          error={allFieldsQuery.isError ? allFieldsQuery.error : null}
-          onRetry={() => void allFieldsQuery.refetch()}
-          onAdd={() => openAddCalculated(null)}
-          onEdit={(field) => openEditCalculated(field, null)}
-          onDelete={(field) => openDeleteCalculated(field, null, "calculated")}
-          links={moduleOutgoingLinks}
-          moduleNamesById={moduleNamesById}
-          linksLoading={linksQuery.isPending}
-          linksError={linksQuery.isError ? linksQuery.error : null}
-          onRetryLinks={() => void linksQuery.refetch()}
-          onAddLink={() => openAddLink(null)}
-          onDeleteLink={(link) =>
-            openDeleteCalculated({ id: link.id, name: link.name }, null, "link")
-          }
-          showGuards
-          guards={moduleGuards}
-          guardsLoading={guardsQuery.isPending}
-          guardsError={guardsQuery.isError ? guardsQuery.error : null}
-          guardsEditionRequired={guardsEditionRequired}
-          onRetryGuards={() => void guardsQuery.refetch()}
-          onAddGuard={() => openAddGuard(null)}
-          onEditGuard={(guard) => openEditGuard(guard, null)}
-          onDeleteGuard={(guard) => openDeleteGuard(guard, null)}
-          showRules
-          rules={moduleRules}
-          rulesLoading={rulesQuery.isPending}
-          rulesError={rulesQuery.isError ? rulesQuery.error : null}
-          rulesEditionRequired={rulesEditionRequired}
-          rulesTargets={ruleTargetsQuery.data}
-          rulesLinks={allLinks}
-          rulesLinkedFieldsByModule={linkedFieldsByModule}
-          togglingRuleIds={togglingRuleIds}
-          ruleToggleErrors={ruleToggleErrors}
-          region={displayRegion}
-          onRetryRules={() => void rulesQuery.refetch()}
-          onAddRule={openAddRule}
-          onEditRule={openEditRule}
-          onDeleteRule={openDeleteRule}
-          onToggleRuleEnabled={(rule, nextEnabled) =>
-            void handleToggleRuleEnabled(rule, nextEnabled)
-          }
-          onViewRuleRuns={openRuleRuns}
-        />
-      ) : null}
-      {calculatedEditor &&
-      canManageCalculated &&
-      calculatedEditor.moduleId === moduleId ? (
-        <CalculatedFieldEditor
-          moduleId={calculatedEditor.moduleId}
-          moduleName={calculatedEditor.moduleName}
-          departmentId={departmentId ?? undefined}
-          fields={allModuleFields}
-          links={allLinks}
-          modules={catalog ?? []}
-          linkedFieldsByModule={linkedFieldsByModule}
-          rows={listRows}
-          primaryFieldId={draft.presentation.primaryFieldId}
-          region={displayRegion}
-          mode={calculatedEditor.mode}
-          existingField={calculatedEditor.existingField}
-          initialCreateDraft={calculatedEditor.initialCreateDraft}
-          fieldsLoading={allFieldsQuery.isPending}
-          fieldsError={allFieldsQuery.isError && !allFieldsQuery.data}
-          onRetryFields={() => void allFieldsQuery.refetch()}
-          onSaved={(saved) =>
-            void handleCalculatedSaved(saved, calculatedEditor.mode)
-          }
-          onClose={() => setCalculatedEditor(null)}
-          onReloadField={async () => {
-            await Promise.all(
-              moduleFieldKeys(calculatedEditor.moduleId).map((queryKey) =>
-                queryClient.invalidateQueries({ queryKey }),
-              ),
-            );
-          }}
-          returnFocus={calculatedEditorOpenerRef}
-        />
-      ) : null}
-      {linkEditor && canManageCalculated && linkEditor.moduleId === moduleId ? (
-        <CalculatedLinkEditor
-          moduleId={linkEditor.moduleId}
-          moduleName={linkEditor.moduleName}
-          departmentName={departmentName}
-          targetModules={
-            departmentModulesQuery.data ??
-            (catalog ?? [])
-              .filter((item) => item.departmentId === linkEditor.departmentId)
-              .map((item) => ({
-                id: item.id,
-                departmentId: item.departmentId,
-                name: item.name,
-              }))
-          }
-          modulesLoading={departmentModulesQuery.isPending}
-          modulesError={
-            departmentModulesQuery.isError && !departmentModulesQuery.data
-          }
-          onRetryModules={() => void departmentModulesQuery.refetch()}
-          onSaved={(created) => void handleLinkSaved(created)}
-          canAddTotal={(targetId) => {
-            const targetMod = (
-              departmentModulesQuery.data ??
-              catalog ??
-              []
-            ).find((item) => item.id === targetId);
-            const targetDeptId =
-              targetMod?.departmentId ?? linkEditor.departmentId;
-            return canManageOpenView(identity.data, targetDeptId);
-          }}
-          onAddTotal={(created) => {
-            if (!created.targetModuleId) return;
-            const targetId = created.targetModuleId;
-            setPendingCalculatedDraft({
-              sourceModuleId: created.moduleId,
-              moduleId: targetId,
-              name: `Total of ${linkEditor.moduleName}`,
-              draft: createPostLinkTotalDraft(created.id, allModuleFields),
-            });
-            startNavigation(() =>
-              router.push(
-                serializeOpenViewUrl({
-                  section: "views",
-                  module: targetId,
-                  tab: "automations",
-                }) as Route,
-                { scroll: false },
-              ),
-            );
-          }}
-          onClose={() => setLinkEditor(null)}
-          returnFocus={linkEditorOpenerRef}
-        />
-      ) : null}
-      <CalculatedFieldDeleteDialog
-        kind={calculatedDelete?.kind ?? "calculated"}
-        field={
-          canManageCalculated &&
-          calculatedDelete &&
-          calculatedDelete.moduleId === moduleId
-            ? calculatedDelete.field
-            : null
+      <ModuleAutomationsPanels
+        automations={automations}
+        automationsActive={automationsActive}
+        moduleId={moduleId}
+        moduleName={moduleName}
+        departmentId={departmentId}
+        departmentName={departmentName}
+        catalog={catalog}
+        canManageCalculated={canManageCalculated}
+        canManageDepartment={(id) => canManageOpenView(identity.data, id)}
+        fields={fields}
+        rows={listRows}
+        primaryFieldId={draft.presentation.primaryFieldId}
+        region={displayRegion}
+        onOpenAutomations={(targetId) =>
+          startNavigation(() =>
+            router.push(
+              serializeOpenViewUrl({
+                section: "views",
+                module: targetId,
+                tab: "automations",
+              }) as Route,
+              { scroll: false },
+            ),
+          )
         }
-        moduleName={calculatedDelete?.moduleName ?? moduleName ?? ""}
-        onClose={() => setCalculatedDelete(null)}
-        onDeleted={async (_field, statusMessage) => {
-          const targetModuleId = calculatedDelete?.moduleId ?? moduleId;
-          setCalculatedDelete(null);
-          if (targetModuleId) {
-            await Promise.all(
-              moduleFieldKeys(targetModuleId).map((queryKey) =>
-                queryClient.invalidateQueries({ queryKey }),
-              ),
-            );
-          }
-          void activeListRef.current.refresh({ own: true });
-          setRecordChanges((value) => value + 1);
-          announce(statusMessage);
-        }}
-        onEditDependent={(dependent) => {
-          if (!moduleId || !moduleName) return;
-          const target =
-            allModuleFields.find(
-              (candidate) => candidate.id === dependent.id,
-            ) ?? fields.find((candidate) => candidate.id === dependent.id);
-          setCalculatedDelete(null);
-          if (!target) {
-            for (const [modId, modFields] of Object.entries(
-              linkedFieldsByModule,
-            )) {
-              const crossModuleField = modFields.find(
-                (candidate) => candidate.id === dependent.id,
-              );
-              if (crossModuleField) {
-                startNavigation(() =>
-                  router.push(
-                    serializeOpenViewUrl({
-                      section: "views",
-                      module: modId,
-                      tab: "automations",
-                    }) as Route,
-                    { scroll: false },
-                  ),
-                );
-                return;
-              }
-            }
-          }
-          calculatedEditorOpenerRef.current = calculatedDeleteOpenerRef.current;
-          setCalculatedEditor({
-            moduleId,
-            moduleName,
-            mode: "edit",
-            existingField: target ?? {
-              id: dependent.id,
-              moduleId,
-              name: dependent.name,
-              type: "calculated",
-              required: false,
-              position: 0,
-              config: {},
-            },
-          });
-        }}
-        returnFocus={calculatedDeleteOpenerRef}
+        onRecordsChanged={refreshOwnRecords}
       />
-      {guardEditor &&
-      canManageCalculated &&
-      guardEditor.moduleId === moduleId ? (
-        <GuardEditor
-          moduleId={guardEditor.moduleId}
-          moduleName={guardEditor.moduleName}
-          allFields={allModuleFields}
-          mode={guardEditor.mode}
-          existingGuard={guardEditor.existingGuard}
-          existingGuards={moduleGuards}
-          targets={ruleTargetsQuery.data}
-          targetsLoading={ruleTargetsQuery.isPending}
-          targetsError={ruleTargetsQuery.isError && !ruleTargetsQuery.data}
-          onRetryTargets={() => void ruleTargetsQuery.refetch()}
-          onSaved={(saved) => void handleGuardSaved(saved, guardEditor.mode)}
-          onClose={() => setGuardEditor(null)}
-          onReloadGuard={async () => {
-            const targetId = guardEditor.existingGuard?.id;
-            const targetModuleId = guardEditor.moduleId;
-            await queryClient.invalidateQueries({
-              queryKey: openViewKeys.moduleGuards(targetModuleId),
-            });
-            const result = await guardsQuery.refetch();
-            return targetId
-              ? result.data?.find((item) => item.id === targetId)
-              : undefined;
-          }}
-          returnFocus={guardEditorOpenerRef}
-        />
-      ) : null}
-      <GuardDeleteDialog
-        guard={
-          canManageCalculated &&
-          guardDelete &&
-          guardDelete.moduleId === moduleId
-            ? guardDelete.guard
-            : null
-        }
-        moduleName={guardDelete?.moduleName ?? moduleName ?? ""}
-        onClose={() => setGuardDelete(null)}
-        onDeleted={async (_guard, statusMessage) => {
-          const targetModuleId = guardDelete?.moduleId ?? moduleId;
-          setGuardDelete(null);
-          if (targetModuleId) {
-            await queryClient.invalidateQueries({
-              queryKey: openViewKeys.moduleGuards(targetModuleId),
-            });
-          }
-          announce(statusMessage);
-        }}
-        returnFocus={guardDeleteOpenerRef}
-      />
-      {ruleEditor && canManageCalculated && ruleEditor.moduleId === moduleId ? (
-        <RuleEditor
-          moduleId={ruleEditor.moduleId}
-          moduleName={ruleEditor.moduleName}
-          departmentId={departmentId ?? undefined}
-          allFields={allModuleFields}
-          links={allLinks}
-          modules={catalog ?? []}
-          linkedFieldsByModule={linkedFieldsByModule}
-          primaryFieldId={draft.presentation.primaryFieldId}
-          region={displayRegion}
-          mode={ruleEditor.mode}
-          existingRule={ruleEditor.existingRule}
-          targets={ruleTargetsQuery.data}
-          targetsLoading={ruleTargetsQuery.isPending}
-          targetsError={ruleTargetsQuery.isError && !ruleTargetsQuery.data}
-          onRetryTargets={() => void ruleTargetsQuery.refetch()}
-          onSaved={(saved, savedMode) => void handleRuleSaved(saved, savedMode)}
-          onClose={() => setRuleEditor(null)}
-          onReloadRule={async () => {
-            const targetId = ruleEditor.existingRule?.id;
-            if (!targetId) return;
-            const fresh = await getModuleAutomation(targetId);
-            await invalidateAutomationRuleQueries(queryClient, {
-              moduleId: fresh.moduleId,
-              departmentId: departmentId ?? undefined,
-              automationId: fresh.id,
-            });
-            return fresh;
-          }}
-          returnFocus={ruleEditorOpenerRef}
-        />
-      ) : null}
-      <RuleDeleteDialog
-        rule={
-          canManageCalculated && ruleDelete && ruleDelete.moduleId === moduleId
-            ? ruleDelete.rule
-            : null
-        }
-        moduleName={ruleDelete?.moduleName ?? moduleName ?? ""}
-        onClose={() => setRuleDelete(null)}
-        onDeleted={async (_rule, statusMessage) => {
-          const targetModuleId = ruleDelete?.moduleId ?? moduleId;
-          setRuleDelete(null);
-          if (targetModuleId) {
-            await invalidateAutomationRuleQueries(queryClient, {
-              moduleId: targetModuleId,
-              departmentId: departmentId ?? undefined,
-            });
-          }
-          announce(statusMessage);
-        }}
-        returnFocus={ruleDeleteOpenerRef}
-      />
-      {ruleRuns && canManageCalculated && ruleRuns.moduleId === moduleId ? (
-        <RuleRunsPanel
-          rule={ruleRuns.rule}
-          moduleName={ruleRuns.moduleName}
-          region={displayRegion}
-          onClose={() => setRuleRuns(null)}
-          returnFocus={ruleRunsOpenerRef}
-        />
-      ) : null}
       {reportDialog ? (
         <ReportRecipeEditor
           moduleId={reportDialog.moduleId}

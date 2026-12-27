@@ -69,7 +69,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [frontend-consolidation](plans/frontend-consolidation.md) | done (F19 not decided) | #164, #165, #167 to #174, #179, #180, #182, #183, #184, #186, #187 |
 | [mutation-survivors](plans/mutation-survivors.md) | reference (read by `mutation.yml`) | — |
 | [opencomms](plans/opencomms.md) | in progress (S32, S34, S35 open) | #56 |
-| [openview-workspace-split](plans/openview-workspace-split.md) | in progress | — |
+| [openview-workspace-split](plans/openview-workspace-split.md) | done | #298 to #300 |
 | [product-concurrency-fixes](plans/product-concurrency-fixes.md) | done | #71, #73 |
 | [rebrand-slate-operations](plans/rebrand-slate-operations.md) | done | #84, #85 |
 | [sample-organization-packs](plans/sample-organization-packs.md) | done | #71 |
