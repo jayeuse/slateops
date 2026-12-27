@@ -7,6 +7,7 @@ from datetime import date
 
 from operations.sample.actors import assignee_key
 from operations.sample.blueprint import _option_id
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.harbor.catalog import SPECIAL_STATUSES
 from operations.sample.packs.harbor.dates import activity_date, related_datetime
 from operations.sample.packs.harbor.links import (
@@ -48,9 +49,6 @@ from operations.sample.realism import (
 )
 
 # Records below this index carry named business cases; the realism rules leave them alone.
-PINNED = 10
-
-
 # The service request that exercises the "Start urgent requests" rule (Open and Urgent).
 URGENT_REQUEST = 2
 

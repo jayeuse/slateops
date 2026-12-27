@@ -8,10 +8,15 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.manufacturer import plan_base as base
 from operations.sample.packs.manufacturer import plan_sales as sales
 from operations.sample.packs.manufacturer import plan_supply as supply
-from operations.sample.packs.manufacturer.plan_base import PINNED, Counts, Frozen, rng
+from operations.sample.packs.manufacturer.plan_base import (
+    Counts,
+    Frozen,
+    rng,
+)
 from operations.sample.packs.manufacturer.realism import CREDIT_LIMIT, FREIGHT, INVOICE
 from operations.sample.realism import long_tail_amount
 

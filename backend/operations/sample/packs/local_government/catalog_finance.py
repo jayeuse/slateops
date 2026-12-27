@@ -3,6 +3,13 @@ payment, with each certifying signature in the office that owns it (research §1
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _module,
+    _money,
+)
 from operations.sample.packs.local_government.catalog_fields import (
     EXPENSE_CLASSES,
     FUND_SOURCES,
@@ -12,11 +19,6 @@ from operations.sample.packs.local_government.catalog_fields import (
     RECEIPT_MODES,
     RECEIPT_NATURES,
     RELEASE_MODES,
-    _check,
-    _choice,
-    _field,
-    _module,
-    _peso,
 )
 
 TREASURY = (
@@ -33,9 +35,9 @@ TREASURY = (
             _field("assessed_on", "Assessed on", "Date", "assessed_on", required=True),
             _choice("source", "Source", OOP_SOURCES, required=True, value_kind="oop_source"),
             _field("payor", "Payor", "Text", "payor", required=True),
-            _peso("amount_due", "Amount due ₱", "amount_due", required=True),
-            _peso("surcharge", "Surcharge and interest ₱", "surcharge"),
-            _peso("balance", "Balance ₱", "oop_balance", required=True),
+            _money("amount_due", "Amount due ₱", "amount_due", required=True),
+            _money("surcharge", "Surcharge and interest ₱", "surcharge"),
+            _money("balance", "Balance ₱", "oop_balance", required=True),
             _field("due_on", "Pay by", "Date", "due_on"),
             _field("assessed_by", "Assessed by", "User", "assessor", required=True),
             _field("fee_breakdown", "Fee breakdown", "Long text", "fee_breakdown"),
@@ -53,7 +55,7 @@ TREASURY = (
             _field("or_no", "OR number", "Text", "reference", required=True),
             _field("issued_on", "Issued on", "Date", "issued_on", required=True),
             _field("payor", "Payor", "Text", "payor", required=True),
-            _peso("amount", "Amount ₱", "receipt_amount", required=True),
+            _money("amount", "Amount ₱", "receipt_amount", required=True),
             _choice(
                 "mode", "Mode of payment", RECEIPT_MODES, required=True, value_kind="receipt_mode"
             ),  # fmt: skip
@@ -81,8 +83,8 @@ TREASURY = (
             _field("collector", "Collector", "User", "collector", required=True),
             _field("or_from", "OR from", "Text", "or_from", required=True),
             _field("or_to", "OR to", "Text", "or_to", required=True),
-            _peso("total_collected", "Total collected ₱", "total_collected", required=True),
-            _peso("deposited_amount", "Deposited ₱", "deposited_amount"),
+            _money("total_collected", "Total collected ₱", "total_collected", required=True),
+            _money("deposited_amount", "Deposited ₱", "deposited_amount"),
             _field("deposit_date", "Deposit date", "Date", "deposit_date"),
         ),
     ),
@@ -98,7 +100,7 @@ TREASURY = (
             _field("check_no", "Check or ADA number", "Text", "reference", required=True),
             _field("prepared_on", "Prepared on", "Date", "prepared_on", required=True),
             _field("payee", "Payee", "Text", "payee", required=True),
-            _peso("net_amount", "Net amount ₱", "release_amount", required=True),
+            _money("net_amount", "Net amount ₱", "release_amount", required=True),
             _choice("mode", "Mode", RELEASE_MODES, required=True, value_kind="release_mode"),
             _check("funds_certified", "Funds available certified"),
             _field("released_on", "Released on", "Date", "released_on"),
@@ -136,8 +138,8 @@ BUDGET = (
                 required=True,
                 value_kind="expense_class",
             ),  # fmt: skip
-            _peso("appropriated_amount", "Appropriated ₱", "appropriated_amount", required=True),
-            _peso("allotted_amount", "Allotted to date ₱", "allotted_amount"),
+            _money("appropriated_amount", "Appropriated ₱", "appropriated_amount", required=True),
+            _money("allotted_amount", "Allotted to date ₱", "allotted_amount"),
             _choice("fund_source", "Source", FUND_SOURCES, value_kind="fund_source"),
         ),
     ),
@@ -168,7 +170,7 @@ BUDGET = (
             ),  # fmt: skip
             _field("payee", "Payee", "Text", "payee", required=True),
             _field("particulars", "Particulars", "Long text", "particulars", required=True),
-            _peso("amount", "Amount ₱", "obr_amount", required=True),
+            _money("amount", "Amount ₱", "obr_amount", required=True),
             _field("budget_officer", "Budget officer", "User", "budget_officer"),
         ),
     ),
@@ -195,9 +197,9 @@ BUDGET = (
             _field("received_on", "Received on", "Date", "received_on", required=True),
             _field("payee", "Payee", "Text", "payee", required=True),
             _field("particulars", "Particulars", "Long text", "particulars", required=True),
-            _peso("gross_amount", "Gross amount ₱", "gross_amount", required=True),
-            _peso("tax_withheld", "Tax withheld ₱", "tax_withheld"),
-            _peso("net_amount", "Net amount ₱", "net_amount", required=True),
+            _money("gross_amount", "Gross amount ₱", "gross_amount", required=True),
+            _money("tax_withheld", "Tax withheld ₱", "tax_withheld"),
+            _money("net_amount", "Net amount ₱", "net_amount", required=True),
             _choice("fund", "Fund", FUNDS, required=True, value_kind="fund"),
             _field(
                 "claim_certified_by", "Claim certified by", "Text", "claim_certifier", required=True

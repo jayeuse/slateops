@@ -11,6 +11,7 @@ import random
 from collections.abc import Callable, Mapping
 from functools import cache, lru_cache, wraps
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.manufacturer import vocabulary as words
 from operations.sample.packs.manufacturer.realism import (
     CUSTOMER_CHANNELS,
@@ -21,7 +22,6 @@ from operations.sample.realism import skewed_parent, weighted_label
 
 Counts = Mapping[str, int]
 Frozen = tuple[tuple[str, int], ...]
-PINNED = 10
 
 
 def rng(*parts: object) -> random.Random:

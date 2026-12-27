@@ -5,7 +5,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal
+from functools import partial
 from typing import Any
+
+from operations.sample.packs import builders
+from operations.sample.packs.builders import board_kind
 
 # Eight posts per Board, keyed by Board kind. Order follows the post life cycle:
 # drafts, published, scheduled, archived (two each).
@@ -162,13 +166,6 @@ _LAYOUT_NAMES = {
 }
 
 
-def board_kind(board: Mapping[str, Any]) -> str:
-    department = board.get("department_key")
-    if department is None:
-        return "company"
-    return f"project:{department}" if board.get("scope") == "project" else str(department)
-
-
 def post_text(
     board: Mapping[str, Any], index: int, invoice_total: Decimal, paid: Decimal
 ) -> tuple[str, str]:
@@ -203,11 +200,4 @@ def view_name(module_key: str, layout: str) -> str:
     return _LAYOUT_NAMES[layout].format(module=_module_label(module_key))
 
 
-def dashboard_name(department_name: str) -> str:
-    return f"{department_name} overview"
-
-
-def report_names(module_key: str, cadence: str, group_name: str | None) -> tuple[str, str]:
-    title = f"{cadence.title()} {_module_label(module_key).lower()} summary"
-    subtitle = f"Grouped by {group_name.lower()}" if group_name else "All records with row count"
-    return title, subtitle
+report_names = partial(builders.report_names, _module_label)

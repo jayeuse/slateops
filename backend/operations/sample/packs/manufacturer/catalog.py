@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
+from operations.sample.packs.builders import _link, _names
 from operations.sample.packs.manufacturer.catalog_commercial import PLANNING, SALES
 from operations.sample.packs.manufacturer.catalog_plant import MANUFACTURING, QUALITY, WAREHOUSE
 from operations.sample.packs.manufacturer.catalog_support import FINANCE, MAINTENANCE
-from operations.sample.packs.types import RelationshipSpec, SampleProfile
-
-Cardinality = Literal["one-to-one", "one-to-many", "many-to-many"]
+from operations.sample.packs.types import SampleProfile
 
 _DEPARTMENTS = (
     ("sales", "Sales and Customer Service"),
@@ -22,21 +19,6 @@ _DEPARTMENTS = (
 )
 
 _MODULES = (*SALES, *PLANNING, *WAREHOUSE, *MANUFACTURING, *QUALITY, *MAINTENANCE, *FINANCE)
-
-
-def _link(key: str, name: str, source: str, target: str) -> RelationshipSpec:
-    """A one-to-many link inside one department: the later (target) record links itself."""
-    return RelationshipSpec(key, name, source, target, "one-to-many")
-
-
-def _names(
-    key: str, name: str, source: str, target: str, cardinality: Cardinality = "many-to-many"
-) -> RelationshipSpec:
-    """The record that names another one links itself once both exist (plan rule 11).
-
-    A child that names one parent with several children stays many-to-many (contract rule 5).
-    """
-    return RelationshipSpec(key, name, source, target, cardinality, child="source")
 
 
 _RELATIONSHIPS = (

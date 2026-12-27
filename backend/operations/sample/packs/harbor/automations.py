@@ -7,15 +7,14 @@ record) and were dropped.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 from operations.sample.blueprint import SampleDataset
 from operations.sample.packs.automation_kit import (
     PackAutomation,
-    ResolvedPackAutomation,
     resolve_automations,
 )
-from operations.sample.packs.interface import OrganizationPack
 from operations.sample.population.run import SamplePopulationError
 
 AUTOMATIONS: tuple[PackAutomation, ...] = (
@@ -87,13 +86,8 @@ PATCH_KEYS = AUTOMATION_KEYS[2:6]
 DROPPED_SCHEDULE_KEYS = ("daily-stock-review", "weekly-maintenance-review")
 
 
-def build_automations(
-    organization: OrganizationPack,
-    seed: int,
-    field_ids: dict[str, dict[str, str]] | Any,
-) -> list[ResolvedPackAutomation]:
-    """Resolve every kept rule against one id mapping (document or live ids)."""
-    return resolve_automations(AUTOMATIONS, organization, seed, field_ids)
+# Every kept rule, resolved against one id mapping (document or live ids).
+build_automations = partial(resolve_automations, AUTOMATIONS)
 
 
 def automation_mutation(dataset: SampleDataset, key: str) -> tuple[str, str, Any]:

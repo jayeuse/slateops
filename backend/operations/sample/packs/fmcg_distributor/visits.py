@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.fmcg_distributor.links import (
-    PINNED,
     _key,
     delivered_orders,
     outlet_beat,

@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from datetime import date, timedelta
 from functools import lru_cache
 
+from operations.sample.packs.builders import _frozen
 from operations.sample.packs.nonprofit import dates, links
 from operations.sample.packs.nonprofit import links_finance as finance
 from operations.sample.packs.nonprofit.catalog_fields import AWARDED
@@ -19,7 +20,7 @@ _PERIOD_MONTHS = {"Monthly": 1, "Quarterly": 3, "Semiannual": 6, "Annual": 6}
 
 def business_day(module_key: str, field_key: str, index: int, seed: int, anchor: date,
                  counts: Mapping[str, int]) -> date | None:  # fmt: skip
-    return _day(module_key, field_key, index, seed, anchor, links._frozen(counts))
+    return _day(module_key, field_key, index, seed, anchor, _frozen(counts))
 
 
 def before(day: date, key: str, low: int, high: int, anchor: date) -> date:

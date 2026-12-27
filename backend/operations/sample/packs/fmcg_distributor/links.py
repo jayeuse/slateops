@@ -12,11 +12,11 @@ from collections.abc import Callable, Mapping
 from functools import lru_cache
 from itertools import accumulate
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.fmcg_distributor.realism import STATUS_WEIGHTS
 from operations.sample.realism import pareto_weights, weighted_label
 
 # Records below this index carry named business cases; the realism rules leave them alone.
-PINNED = 10
 SPAN = 91  # One quarter of distribution work (plan: span).
 
 # The named follow-ups: a short-delivery claim after receipt 5, a call after invoice 5.
@@ -443,4 +443,3 @@ def trip_vehicle(trip: int, counts: Mapping[str, int]) -> int:
 
 def tour_vehicle(tour: int, counts: Mapping[str, int]) -> int:
     return tour % van_count(counts)
-

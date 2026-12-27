@@ -8,13 +8,6 @@ from operations.sample.packs.interface import OrganizationPack
 from operations.sample.packs.registry import default_pack
 
 
-def board_kind(board: Mapping[str, Any]) -> str:
-    department = board.get("department_key")
-    if department is None:
-        return "company"
-    return f"project:{department}" if board.get("scope") == "project" else str(department)
-
-
 def post_text(
     board: Mapping[str, Any],
     index: int,

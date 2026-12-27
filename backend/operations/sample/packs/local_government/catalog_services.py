@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _choice,
+    _field,
+    _flag,
+    _module,
+    _optional_choice,
+)
 from operations.sample.packs.local_government.catalog_fields import (
     ACTIONS_REQUIRED,
     BARANGAYS,
@@ -15,11 +22,6 @@ from operations.sample.packs.local_government.catalog_fields import (
     PRIORITIES,
     SERVICE_TYPES,
     WORK_TYPES,
-    _choice,
-    _field,
-    _flag,
-    _module,
-    _optional_choice,
 )
 
 PUBLIC_WORKS = (

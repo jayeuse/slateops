@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _flag,
+    _module,
+    _optional_choice,
+)
 from operations.sample.packs.clinic.catalog_fields import (
     DISPOSITIONS,
     EM_CODES,
@@ -14,12 +22,6 @@ from operations.sample.packs.clinic.catalog_fields import (
     RESULT_FLAGS,
     SPECIMEN_TYPES,
     VISIT_TYPES,
-    _check,
-    _choice,
-    _field,
-    _flag,
-    _module,
-    _optional_choice,
 )
 
 CLINICAL = (

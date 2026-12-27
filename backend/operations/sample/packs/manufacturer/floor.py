@@ -5,12 +5,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.manufacturer import dates, money
 from operations.sample.packs.manufacturer import plan_base as base
 from operations.sample.packs.manufacturer import plan_plant as plant
 from operations.sample.packs.manufacturer import plan_quality as quality
 from operations.sample.packs.manufacturer import vocabulary as words
-from operations.sample.packs.manufacturer.plan_base import PINNED, rng
+from operations.sample.packs.manufacturer.plan_base import (
+    rng,
+)
 from operations.sample.packs.manufacturer.text import supplier_invoice_no
 from operations.sample.packs.manufacturer.values import capa_problem, mwo_task
 from operations.sample.packs.types import OMIT, FieldSpec, JsonValue, ModuleSpec
@@ -197,5 +200,3 @@ def _support_value(
     if kind == "payment_amount":
         return money.payment_amount(index, counts)
     raise ValueError(f"Unsupported sauce plant field {key}.{field.key}")
-
-

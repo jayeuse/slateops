@@ -33,7 +33,7 @@ One row is one PR, except where the table says two commits. The Windows card is 
 | 3 | O2 Reset lists its tables once | S | | done, #335 |
 | 4 | R20 One reader for sign-in accounts | S | | done, #336 |
 | 5 | R23 Storage names, limits and listing | M | R20 | done, #337 |
-| 6 | R32a Sample packs share their builders | M | D14 | not started |
+| 6 | R32a Sample packs share their builders | M | D14 | done, #338 |
 | 7 | R32b Sample controls share their helpers | S-M | R32a | not started |
 | 8 | O1 Windows data-folder rules | S | | not started |
 | | O4 CI steps as composite actions | | D7 | dropped if D7 is "No" |
@@ -120,6 +120,7 @@ Seven sample packs each hold their own copy of the same small builders.
 - **Keep:** A builder that differs stays in its pack. No builder gets a mode for one pack. Harbor differs in several places.
 - **Done when:** R32a-1: P4-2 passes for all 7 packs. R32a-2: the pack tests pass with no change.
 - **Count:** `git grep -nP 'def (_field|_choice|_member|_email|_module|_field_value|build_automations|report_names)\(' -- backend/operations/sample/packs`. 54 before. After: 8 in `builders.py`, plus the packs that differ. The PR names them.
+- **Changed at the work:** 12 after: 7 in `builders.py` and 5 in Harbor and School, which differ. `build_automations` needs no function: each pack binds its rules to `resolve_automations`. The search also found equal copies of 14 smaller builders, the list of link kinds, and the number of named first records. They moved too. One-line functions around a pack's own data stay in the pack.
 
 ### R32b. Sample controls share their helpers
 

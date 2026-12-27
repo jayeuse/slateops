@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _flag,
+    _module,
+)
 from operations.sample.packs.nonprofit.catalog_fields import (
     ACKNOWLEDGEMENTS,
     CAMPAIGN_TYPES,
@@ -13,11 +20,6 @@ from operations.sample.packs.nonprofit.catalog_fields import (
     PAYMENT_METHODS,
     REPORT_TYPES,
     RESTRICTIONS,
-    _check,
-    _choice,
-    _field,
-    _flag,
-    _module,
     _peso,
 )
 

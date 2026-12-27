@@ -12,9 +12,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.fmcg_distributor import ledger, links
 from operations.sample.packs.fmcg_distributor.catalog_fields import TERM_DAYS
-from operations.sample.packs.fmcg_distributor.links import FOLLOWED_INVOICE, PINNED, SPAN, rng
+from operations.sample.packs.fmcg_distributor.links import (
+    FOLLOWED_INVOICE,
+    SPAN,
+    rng,
+)
 from operations.sample.packs.fmcg_distributor.realism import STATUS_WEIGHTS
 from operations.sample.realism import weighted_label
 

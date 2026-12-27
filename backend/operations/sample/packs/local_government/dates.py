@@ -5,8 +5,10 @@ from __future__ import annotations
 import random
 from collections.abc import Mapping
 from datetime import date, datetime, time, timedelta
+from functools import partial
 from zoneinfo import ZoneInfo
 
+from operations.sample.packs import builders
 from operations.sample.packs.local_government.realism import date_cluster, holidays
 from operations.sample.realism import entry_time, working_day
 
@@ -26,12 +28,8 @@ def city_day(day: date, anchor: date) -> date:
     return working_day(day, holidays(anchor), low, high)
 
 
-def last_working_day(anchor: date) -> date:
-    """Today, or the last day city hall was open if it is closed today."""
-    day = anchor
-    while day.weekday() >= 5 or day in holidays(anchor):
-        day -= timedelta(days=1)
-    return day
+# Today, or the last day city hall was open if it is closed today.
+last_working_day = partial(builders.last_working_day, holidays)
 
 
 def after(day: date, key: str, low: int, high: int, anchor: date) -> date:

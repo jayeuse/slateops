@@ -10,6 +10,7 @@ import random
 from collections.abc import Mapping
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED, _frozen
 from operations.sample.packs.nonprofit import vocabulary
 from operations.sample.packs.nonprofit.catalog_fields import AWARDED, ORG_ROLES
 from operations.sample.packs.nonprofit.realism import (
@@ -21,7 +22,6 @@ from operations.sample.packs.nonprofit.realism import (
 from operations.sample.realism import skewed_parent, weighted_label
 
 # Records below this index carry named business cases; the realism rules leave them alone.
-PINNED = 10
 REFERENCE_FIELDS: tuple[tuple[str, str], ...] = ()
 
 # The named follow-ups: Fund 1 for the newly awarded Grant 3, and Feedback Case 1 for the
@@ -55,10 +55,6 @@ def rng(*parts: object) -> random.Random:
 
 def pick(key: str, child: int, pool: tuple[int, ...]) -> int:
     return pool[skewed_parent(key, child, len(pool))]
-
-
-def _frozen(counts: Mapping[str, int]) -> Counts:
-    return tuple(sorted(counts.items()))
 
 
 def status(module_key: str, index: int, counts: Mapping[str, int]) -> str:
@@ -423,4 +419,3 @@ def result_slot(result: int, counts: Mapping[str, int]) -> tuple[int, int]:
     keep = {key: counts[key] for key in ("indicators", "projects")}
     slots = _result_slots(_frozen(keep))
     return slots[result % len(slots)]
-

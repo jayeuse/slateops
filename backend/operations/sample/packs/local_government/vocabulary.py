@@ -6,10 +6,7 @@ and streets of a fictional city.
 
 from __future__ import annotations
 
-
-def _words(value: str) -> tuple[str, ...]:
-    return tuple(part.strip() for part in value.split("|"))
-
+from operations.sample.packs.builders import _words
 
 # Real uses of the marker words in city hall work (plan rule 10).
 TRADE_PHRASES = ("soil test", "concrete cylinder test", "water sample", "bacteriological test")

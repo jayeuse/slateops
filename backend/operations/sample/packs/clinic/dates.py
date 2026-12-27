@@ -5,9 +5,10 @@ from __future__ import annotations
 import random
 from collections.abc import Mapping
 from datetime import date, datetime, time, timedelta
-from functools import lru_cache
+from functools import lru_cache, partial
 from zoneinfo import ZoneInfo
 
+from operations.sample.packs import builders
 from operations.sample.packs.clinic import links
 from operations.sample.packs.clinic.realism import date_cluster, holidays
 from operations.sample.realism import entry_time, working_day
@@ -41,12 +42,8 @@ def clinic_day(day: date, anchor: date) -> date:
     return working_day(day, holidays(anchor), low, high)
 
 
-def last_working_day(anchor: date) -> date:
-    """Today for an open visit; the last day the clinic was open if today it is closed."""
-    day = anchor
-    while day.weekday() >= 5 or day in holidays(anchor):
-        day -= timedelta(days=1)
-    return day
+# Today for an open visit; the last day the clinic was open if today it is closed.
+last_working_day = partial(builders.last_working_day, holidays)
 
 
 def _after(day: date, low: int, high: int, rng: random.Random, anchor: date) -> date:

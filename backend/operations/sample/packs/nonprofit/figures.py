@@ -8,7 +8,11 @@ from datetime import date
 
 from operations.sample.packs.nonprofit import dates, links, text, vocabulary
 from operations.sample.packs.nonprofit.catalog_fields import AWARDED
-from operations.sample.packs.nonprofit.links import PERIODS, PINNED, rng, status
+from operations.sample.packs.nonprofit.links import (
+    PERIODS,
+    rng,
+    status,
+)
 from operations.sample.packs.nonprofit.realism import ITEM_VALUES
 from operations.sample.packs.nonprofit.timeline import business_day
 from operations.sample.packs.nonprofit.values import assistance_type, procurement_method
@@ -263,4 +267,4 @@ def _later_fields(
     raise ValueError(f"Unsupported Fairhaven field generator {key}.{name}")
 
 
-__all__ = ["PINNED", "field_value", "period_label"]
+__all__ = ["field_value", "period_label"]

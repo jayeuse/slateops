@@ -6,6 +6,14 @@ and the production floor reads them.
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _flag,
+    _module,
+    _money,
+)
 from operations.sample.packs.manufacturer.catalog_fields import (
     ALLERGENS,
     CHANNELS,
@@ -16,13 +24,7 @@ from operations.sample.packs.manufacturer.catalog_fields import (
     PRIORITIES,
     SUPPLIER_CATEGORIES,
     UNITS,
-    _check,
-    _choice,
     _count,
-    _field,
-    _flag,
-    _module,
-    _money,
 )
 
 SALES = (

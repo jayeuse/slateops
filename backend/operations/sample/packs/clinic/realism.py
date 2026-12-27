@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from functools import lru_cache
+from functools import lru_cache, partial
 
-from operations.sample.realism import AmountShape, DateCluster, DateShape, nth_weekday
+from operations.sample.packs import builders
+from operations.sample.realism import AmountShape, nth_weekday
 
 # R1. Most records sit in the module's normal end state (research §8); the rest form a tail.
 STATUS_WEIGHTS: dict[str, dict[str, float]] = {
@@ -124,17 +125,9 @@ SEASONS: dict[str, dict[int, float]] = {
 GO_LIVE_SHARE = 0.04
 
 
-@lru_cache(maxsize=256)
-def date_cluster(module_key: str, anchor: date, earliest: int, latest: int) -> DateCluster:
-    return DateCluster(
-        DateShape(
-            start=anchor + timedelta(days=earliest),
-            end=anchor + timedelta(days=latest),
-            holidays=holidays(anchor),
-            seasons=SEASONS.get(module_key, {}),
-            go_live_share=GO_LIVE_SHARE,
-        )
-    )
+date_cluster = lru_cache(maxsize=256)(
+    partial(builders.date_cluster, holidays, SEASONS, GO_LIVE_SHARE)
+)
 
 
 # R9. Every department board has a Kanban whose stages fit the department's work.

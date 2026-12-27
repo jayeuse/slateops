@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import random
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.local_government import vocabulary
-from operations.sample.packs.local_government.links import PINNED
 
 _SIGNS_BY_TYPE = (
     (("Builders", "Construction", "Asphalt", "Concrete", "Sand and Gravel"),

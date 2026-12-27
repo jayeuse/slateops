@@ -3,13 +3,7 @@ scenario has a child record (plan decision); the research has no payment module.
 
 from __future__ import annotations
 
-from operations.sample.packs.manufacturer.catalog_fields import (
-    CRITICALITY,
-    FAILURE_CODES,
-    INVOICE_TYPES,
-    MWO_PRIORITIES,
-    MWO_TYPES,
-    PAYMENT_METHODS,
+from operations.sample.packs.builders import (
     _check,
     _choice,
     _field,
@@ -17,6 +11,14 @@ from operations.sample.packs.manufacturer.catalog_fields import (
     _module,
     _money,
     _optional_choice,
+)
+from operations.sample.packs.manufacturer.catalog_fields import (
+    CRITICALITY,
+    FAILURE_CODES,
+    INVOICE_TYPES,
+    MWO_PRIORITIES,
+    MWO_TYPES,
+    PAYMENT_METHODS,
 )
 
 MAINTENANCE = (

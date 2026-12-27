@@ -6,6 +6,7 @@ import random
 import re
 from collections.abc import Mapping
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.local_government import items, links, vocabulary
 from operations.sample.packs.local_government import links_finance as finance
 from operations.sample.packs.local_government.catalog_fields import (
@@ -73,7 +74,7 @@ def direction(communication: int) -> str:
 
 
 def measure_kind(measure: int) -> str:
-    if measure < links.PINNED:
+    if measure < PINNED:
         return "Ordinance" if measure % 3 != 1 else "Resolution"
     return weighted_label(_rng("measure-kind", measure),
                           {"Resolution": 55, "Ordinance": 33, "Revenue ordinance": 8,
@@ -86,7 +87,7 @@ def person_name(index: int, seed: int, salt: str = "person") -> str:
 
 
 def line_of_business(establishment: int) -> str:
-    if establishment < links.PINNED:
+    if establishment < PINNED:
         return LINES_OF_BUSINESS[establishment * 3 % len(LINES_OF_BUSINESS)]
     return weighted_label(_rng("line", establishment), _LINE_WEIGHTS)
 
@@ -111,7 +112,7 @@ def _base_name(establishment: int, seed: int) -> str:
 
 def business_name(establishment: int, seed: int) -> str:
     """Now and then a business re-registers under a name close to another one (spec R6)."""
-    if establishment >= 2 * links.PINNED and _rng("twin", establishment).random() < 0.02:
+    if establishment >= 2 * PINNED and _rng("twin", establishment).random() < 0.02:
         return _base_name(establishment - 11, seed).replace("Corporation", "Corp.")
     return _base_name(establishment, seed)
 

@@ -14,6 +14,7 @@ from operations.sample.blueprint import (
     NamedScenario,
     _option_id,
 )
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.interface import OrganizationPack
 from operations.sample.packs.school import dates, text, vocabulary
 from operations.sample.packs.school.catalog_fields import YEAR_GROUPS
@@ -36,8 +37,6 @@ from operations.sample.realism import (
 )
 
 # Records below this index carry named business cases; the realism rules leave them alone.
-PINNED = 10
-
 NAMED_SCENARIOS = (
     NamedScenario(
         key="fee-assessment-part-payment",

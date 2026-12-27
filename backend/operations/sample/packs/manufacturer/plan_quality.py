@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from functools import cache, lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.manufacturer import plan_plant as plant
 from operations.sample.packs.manufacturer import plan_supply as supply
 from operations.sample.packs.manufacturer import vocabulary as words
 from operations.sample.packs.manufacturer.plan_base import (
-    PINNED,
     Counts,
     Frozen,
     between,

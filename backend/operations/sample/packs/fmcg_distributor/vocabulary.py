@@ -3,10 +3,7 @@
 
 from __future__ import annotations
 
-
-def _words(value: str) -> tuple[str, ...]:
-    return tuple(part.strip() for part in value.split("|"))
-
+from operations.sample.packs.builders import _words
 
 # Real uses of the marker words in distribution work (plan rule 10).
 TRADE_PHRASES = ("free samples",)
@@ -196,4 +193,3 @@ VARIANCE_NOTES = _words(
     "Price variance ₱2.50 a case, ask principal.|Invoice shows 2 cs more than the GRN."
     "|Old price used; principal to send a credit memo."
 )
-

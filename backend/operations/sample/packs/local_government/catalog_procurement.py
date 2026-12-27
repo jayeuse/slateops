@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _module,
+    _money,
+    _optional_choice,
+)
 from operations.sample.packs.local_government.catalog_fields import (
     EVALUATIONS,
     OFFICES,
     PROCUREMENT_MODES,
     SUPPLIER_TYPES,
     TIMELINE_FLAGS,
-    _check,
-    _choice,
-    _field,
-    _module,
-    _optional_choice,
-    _peso,
 )
 
 PROCUREMENT = (
@@ -61,7 +63,7 @@ PROCUREMENT = (
             _choice("office", "Office", OFFICES, required=True, value_kind="requesting_office"),
             _field("purpose", "Purpose", "Long text", "pr_purpose", required=True),
             _field("item_summary", "Items", "Text", "item_summary", required=True),
-            _peso("abc_amount", "Approved budget (ABC) ₱", "abc_amount", required=True),
+            _money("abc_amount", "Approved budget (ABC) ₱", "abc_amount", required=True),
             _check("in_plan", "In procurement plan"),
             _field("requested_by", "Requested by", "User", "requester", required=True),
             _optional_choice(
@@ -96,7 +98,7 @@ PROCUREMENT = (
             _field("reference_no", "Reference number", "Text", "reference", required=True),
             _field("posted_on", "Posted on", "Date", "posted_on"),
             _choice("mode", "Mode", PROCUREMENT_MODES, required=True, value_kind="mode"),
-            _peso("abc_total", "ABC total ₱", "project_abc", required=True),
+            _money("abc_total", "ABC total ₱", "project_abc", required=True),
             _field("bid_opening", "Bid opening", "Date/Time", "bid_opening"),
             _field(
                 "days_since_opening",
@@ -121,7 +123,7 @@ PROCUREMENT = (
         190,
         (
             _field("submitted_on", "Submitted on", "Date", "submitted_on", required=True),
-            _peso("bid_amount", "Bid amount ₱", "bid_amount", required=True),
+            _money("bid_amount", "Bid amount ₱", "bid_amount", required=True),
             _choice(
                 "eligibility",
                 "Eligibility",
@@ -153,7 +155,7 @@ PROCUREMENT = (
         (
             _field("po_no", "PO number", "Text", "reference", required=True),
             _field("po_date", "PO date", "Date", "po_date", required=True),
-            _peso("amount", "Contract amount ₱", "po_amount", required=True),
+            _money("amount", "Contract amount ₱", "po_amount", required=True),
             _field(
                 "delivery_days",
                 "Delivery period (days)",

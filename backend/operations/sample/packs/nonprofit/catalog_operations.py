@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _flag,
+    _module,
+)
 from operations.sample.packs.nonprofit.catalog_fields import (
     DELIVERY_SITES,
     DISBURSEMENT_TYPES,
@@ -11,11 +18,6 @@ from operations.sample.packs.nonprofit.catalog_fields import (
     RESTRICTION_CLASSES,
     SKILLS,
     SUPPLIER_CATEGORIES,
-    _check,
-    _choice,
-    _field,
-    _flag,
-    _module,
     _peso,
 )
 

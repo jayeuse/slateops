@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from collections.abc import Mapping
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.clinic import links, vocabulary
 
 _PREFIXES = {
@@ -43,7 +44,7 @@ def reference_code(module_key: str, index: int, _seed: int) -> str | None:
 
 def _name_index(patient: int) -> int:
     """A few patients were registered twice; the second chart repeats an earlier name."""
-    if patient >= 2 * links.PINNED and random.Random(f"clinic:dup:{patient}").random() < 0.02:
+    if patient >= 2 * PINNED and random.Random(f"clinic:dup:{patient}").random() < 0.02:
         return patient - 7
     return patient
 
@@ -101,7 +102,7 @@ def supplier_name(index: int) -> str:
 
 def _lab(order: int) -> tuple[str, str, str, str, str]:
     menu = vocabulary.LAB_MENU
-    if order < links.PINNED:
+    if order < PINNED:
         return menu[order % len(menu)]
     rng = random.Random(f"clinic:lab-menu:{order}")
     return rng.choices(menu, weights=[(rank + 1) ** -0.8 for rank in range(len(menu))])[0]
@@ -224,7 +225,7 @@ def incident(index: int) -> tuple[str, str, str]:
         return _PINNED_INCIDENTS[index]
     choices = vocabulary.INCIDENTS
     summary, kind, harm = choices[(index * 5) % len(choices)]
-    if index >= links.PINNED and index % 6 == 1:
+    if index >= PINNED and index % 6 == 1:
         return "BP monitor showed an error during triage", "Medical device", "No harm"
     return summary, kind, harm
 

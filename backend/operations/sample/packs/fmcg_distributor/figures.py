@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from datetime import date
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.fmcg_distributor import (
     dates,
     ledger,
@@ -16,7 +17,9 @@ from operations.sample.packs.fmcg_distributor import (
     visits,
 )
 from operations.sample.packs.fmcg_distributor import vocabulary as words
-from operations.sample.packs.fmcg_distributor.links import PINNED, rng
+from operations.sample.packs.fmcg_distributor.links import (
+    rng,
+)
 from operations.sample.packs.fmcg_distributor.realism import (
     CLAIM_AMOUNT,
     CREDIT_LIMIT,

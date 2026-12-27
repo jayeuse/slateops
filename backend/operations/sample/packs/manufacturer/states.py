@@ -6,12 +6,17 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.manufacturer import plan_base as base
 from operations.sample.packs.manufacturer import plan_plant as plant
 from operations.sample.packs.manufacturer import plan_quality as quality
 from operations.sample.packs.manufacturer import plan_sales as sales
 from operations.sample.packs.manufacturer import plan_supply as supply
-from operations.sample.packs.manufacturer.plan_base import PINNED, Counts, Frozen, draw
+from operations.sample.packs.manufacturer.plan_base import (
+    Counts,
+    Frozen,
+    draw,
+)
 from operations.sample.packs.manufacturer.realism import (
     CAPA_STATUS,
     SUPPLIER_IDLE,
