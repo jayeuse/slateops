@@ -76,7 +76,11 @@ import {
   apiErrorReference,
   type ApiErrorText,
 } from "@/lib/api-errors";
-import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
+import {
+  formatWorkspaceDateTime,
+  formatWorkspaceNumber,
+  type WorkspaceRegion,
+} from "@/lib/date-time";
 import { cn } from "@/lib/utils";
 
 import {
@@ -207,51 +211,26 @@ const trafficChartConfig = {
   failed: { label: "Failed (5xx)", color: "var(--chart-5)" },
 } satisfies ChartConfig;
 
-// Formatting helpers: the workspace region when it is known, the device
-// format otherwise.
 function formatTime(
   value: string,
   region: WorkspaceRegion | undefined,
 ): string {
-  return region
-    ? formatWorkspaceDateTime(value, region, { timeStyle: "medium" })
-    : new Intl.DateTimeFormat(undefined, { timeStyle: "medium" }).format(
-        new Date(value),
-      );
+  return formatWorkspaceDateTime(value, region, { timeStyle: "medium" });
 }
 
 function formatClock(
   value: string,
   region: WorkspaceRegion | undefined,
 ): string {
-  return region
-    ? formatWorkspaceDateTime(value, region, { timeStyle: "short" })
-    : new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(
-        new Date(value),
-      );
-}
-
-function formatStamp(
-  value: string,
-  region: WorkspaceRegion | undefined,
-): string {
-  return region
-    ? formatWorkspaceDateTime(value, region, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
-    : new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date(value));
+  return formatWorkspaceDateTime(value, region, { timeStyle: "short" });
 }
 
 /** A day on a long-range axis, such as "Nov 2". */
 function formatDay(value: number, region: WorkspaceRegion | undefined): string {
-  const options = { month: "short", day: "numeric" } as const;
-  return region
-    ? formatWorkspaceDateTime(new Date(value).toISOString(), region, options)
-    : new Intl.DateTimeFormat(undefined, options).format(new Date(value));
+  return formatWorkspaceDateTime(new Date(value).toISOString(), region, {
+    month: "short",
+    day: "numeric",
+  });
 }
 
 const DAY_MS = 86_400_000;
@@ -274,10 +253,6 @@ function dayTicks(
     if (tick === max) break;
   }
   return ticks;
-}
-
-function countText(value: number, region: WorkspaceRegion | undefined): string {
-  return new Intl.NumberFormat(region?.locale).format(value);
 }
 
 function percentText(value: number): string {
@@ -436,8 +411,8 @@ function MachineAreaTooltip({
         {formatClock(sample.at, region)}
       </p>
       <p className="tabular-nums">
-        CPU {percentText(sample.cpu_percent)} ({countText(cpuCount, region)}{" "}
-        cores)
+        CPU {percentText(sample.cpu_percent)} (
+        {formatWorkspaceNumber(cpuCount, region)} cores)
       </p>
       <p className="tabular-nums">
         Memory {sizeText(memoryUsedBytes, region)} /{" "}
@@ -469,10 +444,11 @@ function RouteBarTooltip({
         {row.method} {row.route}
       </p>
       <p className="text-muted-foreground tabular-nums">
-        {countText(row.count, region)} requests · usually{" "}
+        {formatWorkspaceNumber(row.count, region)} requests · usually{" "}
         {msText(row.p50_ms, region)} (p50) · slowest 1 in 20 took{" "}
         {msText(row.p95_ms, region)} or more (p95) · max{" "}
-        {msText(row.max_ms, region)} · {countText(row.failed, region)} failed
+        {msText(row.max_ms, region)} ·{" "}
+        {formatWorkspaceNumber(row.failed, region)} failed
       </p>
     </div>
   );
@@ -509,7 +485,7 @@ function DatabaseAreaTooltip({
   return (
     <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-3 py-2 text-xs shadow-xl">
       <p className="font-medium tabular-nums">
-        {formatStamp(point.at, region)}
+        {formatWorkspaceDateTime(point.at, region)}
       </p>
       <p className="tabular-nums">
         Database {sizeText(point.database_bytes, region)}
@@ -560,12 +536,13 @@ function TrafficBarTooltip({
   return (
     <div className="border-border/50 bg-background grid min-w-[11rem] items-start gap-1 rounded-lg border px-3 py-2 text-xs shadow-xl">
       <p className="font-medium tabular-nums">
-        {formatClock(point.at, region)} · {countText(total, region)} requests
+        {formatClock(point.at, region)} · {formatWorkspaceNumber(total, region)}{" "}
+        requests
       </p>
       <p className="text-muted-foreground tabular-nums">
-        OK {countText(point.ok, region)} · Rejected{" "}
-        {countText(point.client_error, region)} · Failed{" "}
-        {countText(point.failed, region)} ({errorPct}% non-2xx)
+        OK {formatWorkspaceNumber(point.ok, region)} · Rejected{" "}
+        {formatWorkspaceNumber(point.client_error, region)} · Failed{" "}
+        {formatWorkspaceNumber(point.failed, region)} ({errorPct}% non-2xx)
       </p>
     </div>
   );
@@ -744,7 +721,7 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
                 value={machine ? percentText(machine.cpu_percent) : "—"}
                 detail={
                   machine
-                    ? `${machine.cpu_percent >= HIGH_PERCENT ? "High · " : ""}${countText(machine.cpu_count, region)} cores`
+                    ? `${machine.cpu_percent >= HIGH_PERCENT ? "High · " : ""}${formatWorkspaceNumber(machine.cpu_count, region)} cores`
                     : "—"
                 }
                 warn={machine !== null && machine.cpu_percent >= HIGH_PERCENT}
@@ -764,21 +741,23 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
               <Tile
                 label="Active jobs"
                 value={
-                  jobsRunning !== null ? countText(jobsRunning, region) : "—"
+                  jobsRunning !== null
+                    ? formatWorkspaceNumber(jobsRunning, region)
+                    : "—"
                 }
                 detail={
                   jobsWaiting !== null
-                    ? `${countText(jobsWaiting, region)} waiting`
+                    ? `${formatWorkspaceNumber(jobsWaiting, region)} waiting`
                     : "—"
                 }
               />
               <Tile
                 label="Requests (15 min)"
-                value={data ? countText(requestTotal, region) : "—"}
+                value={data ? formatWorkspaceNumber(requestTotal, region) : "—"}
                 detail={
                   data
                     ? requestFailed > 0
-                      ? `${countText(requestFailed, region)} failed`
+                      ? `${formatWorkspaceNumber(requestFailed, region)} failed`
                       : "No failures"
                     : "—"
                 }
@@ -817,7 +796,8 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
             ) : null}
             {data && data.process_count > 1 ? (
               <p className="text-muted-foreground text-xs">
-                Figures from 1 of {countText(data.process_count, region)} server
+                Figures from 1 of{" "}
+                {formatWorkspaceNumber(data.process_count, region)} server
                 processes
               </p>
             ) : null}
@@ -1001,7 +981,7 @@ function ProcessRow({
     0,
     (nowMs - Date.parse(process.started_at)) / 60_000,
   );
-  const title = `${process.label}: CPU ${percentText(process.cpu_percent)}, memory ${sizeText(process.memory_bytes, region)}, started ${formatStamp(process.started_at, region)}`;
+  const title = `${process.label}: CPU ${percentText(process.cpu_percent)}, memory ${sizeText(process.memory_bytes, region)}, started ${formatWorkspaceDateTime(process.started_at, region)}`;
   return (
     <li
       title={title}
@@ -1061,8 +1041,8 @@ function Connections({
               {rows.map((connection) => {
                 const detail =
                   connection.busy === null
-                    ? `${countText(connection.open, region)} open connections; active state hidden for provider role`
-                    : `${countText(connection.open, region)} open connections, ${countText(connection.busy, region)} busy now`;
+                    ? `${formatWorkspaceNumber(connection.open, region)} open connections; active state hidden for provider role`
+                    : `${formatWorkspaceNumber(connection.open, region)} open connections, ${formatWorkspaceNumber(connection.busy, region)} busy now`;
                 return (
                   <li
                     key={`${part}:${connection.label}`}
@@ -1071,10 +1051,10 @@ function Connections({
                   >
                     <span className="min-w-0 truncate">{connection.label}</span>
                     <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                      {countText(connection.open, region)} open ·{" "}
+                      {formatWorkspaceNumber(connection.open, region)} open ·{" "}
                       {connection.busy === null
                         ? "—"
-                        : `${countText(connection.busy, region)} busy`}
+                        : `${formatWorkspaceNumber(connection.busy, region)} busy`}
                     </span>
                   </li>
                 );
@@ -1205,7 +1185,8 @@ function MachineJobsCard({
                   )}
                   {worker?.state === "not_seen" && worker.last_seen_at ? (
                     <span className="text-muted-foreground basis-full text-right text-xs tabular-nums">
-                      Last seen {formatStamp(worker.last_seen_at, region)}
+                      Last seen{" "}
+                      {formatWorkspaceDateTime(worker.last_seen_at, region)}
                     </span>
                   ) : null}
                 </li>
@@ -1229,7 +1210,7 @@ function MachineJobsCard({
                   >
                     <span className="min-w-0 truncate">{job.kind}</span>
                     <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                      {countText(job.count, region)} {job.state}
+                      {formatWorkspaceNumber(job.count, region)} {job.state}
                     </span>
                   </li>
                 ))}
@@ -1946,7 +1927,7 @@ function DatabaseStorageCard({
       label: "DB pool",
       value:
         storage && storage.pool_open !== null
-          ? `${countText(storage.pool_open, region)} / ${countText(storage.pool_max, region)}`
+          ? `${formatWorkspaceNumber(storage.pool_open, region)} / ${formatWorkspaceNumber(storage.pool_max, region)}`
           : "—",
       warn: false,
     },

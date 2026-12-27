@@ -12,13 +12,7 @@ export function formatBackupTime(
   value: string | null,
   region?: WorkspaceRegion,
 ): string {
-  if (value === null) return "—";
-  const options = { dateStyle: "medium", timeStyle: "short" } as const;
-  if (region) return formatWorkspaceDateTime(value, region, options);
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf())
-    ? value
-    : new Intl.DateTimeFormat(undefined, options).format(date);
+  return value === null ? "—" : formatWorkspaceDateTime(value, region);
 }
 
 export function useWorkspaceRegion(): WorkspaceRegion | undefined {

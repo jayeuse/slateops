@@ -121,24 +121,12 @@ export function columnsWords(
     : columns;
 }
 
-function dateParts(
-  value: string,
-  region: WorkspaceRegion | undefined,
-  options: Omit<Intl.DateTimeFormatOptions, "timeZone">,
-): string {
-  if (region) return formatWorkspaceDateTime(value, region, options);
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf())
-    ? value
-    : new Intl.DateTimeFormat(undefined, options).format(date);
-}
-
 /** "Mon, Oct 20", in the viewer's display region. */
 export function shortDate(
   value: string,
   region: WorkspaceRegion | undefined,
 ): string {
-  return dateParts(value, region, {
+  return formatWorkspaceDateTime(value, region, {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -150,6 +138,9 @@ export function copyDate(
   value: string,
   region: WorkspaceRegion | undefined,
 ): string {
-  const time = dateParts(value, region, { hour: "numeric", minute: "2-digit" });
+  const time = formatWorkspaceDateTime(value, region, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
   return `${shortDate(value, region)} at ${time}`;
 }

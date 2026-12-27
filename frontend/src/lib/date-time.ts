@@ -4,6 +4,7 @@ export {
   formatWorkspaceClockTime,
   formatWorkspaceDate,
   formatWorkspaceDateTime,
+  formatWorkspaceNumber,
   isIanaTimezone,
   isSupportedWorkspaceLocale,
   type WorkspaceRegion,

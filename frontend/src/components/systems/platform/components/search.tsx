@@ -312,15 +312,7 @@ export default function Search({ query, onQueryChange }: SearchProps) {
   const region = useWorkspaceDisplayRegion();
   const formatDate = useCallback(
     (value: string) =>
-      region
-        ? formatWorkspaceDate(value, region, {
-            month: "short",
-            day: "numeric",
-          })
-        : new Intl.DateTimeFormat(undefined, {
-            month: "short",
-            day: "numeric",
-          }).format(new Date(value)),
+      formatWorkspaceDate(value, region, { month: "short", day: "numeric" }),
     [region],
   );
   const cards = CARDS.filter(

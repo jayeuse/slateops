@@ -76,3 +76,28 @@ test("formats invalid stored locales with the en-US fallback", () => {
     ).toContain("Dec 31, 2025");
   }
 });
+
+test("uses this device's format until the workspace region is known", async () => {
+  const { formatWorkspaceDate, formatWorkspaceDateTime } =
+    await import("../../../src/lib/date-time");
+  const at = "2026-10-20T03:05:00Z";
+  const options = { month: "short", day: "numeric", hour: "numeric" } as const;
+  expect(formatWorkspaceDateTime(at, undefined, options)).toBe(
+    new Intl.DateTimeFormat(undefined, options).format(new Date(at)),
+  );
+  // A plain calendar date has no time zone, so the device cannot move it.
+  expect(formatWorkspaceDate("2026-10-20", undefined, { day: "numeric" })).toBe(
+    "20",
+  );
+  expect(formatWorkspaceDate("no date", undefined)).toBe("no date");
+  expect(formatWorkspaceDateTime("no date", undefined)).toBe("no date");
+});
+
+test("writes a number the way the workspace language does", async () => {
+  const { formatWorkspaceNumber } = await import("../../../src/lib/date-time");
+  const region = { timezone: "UTC", locale: "de-DE" };
+  expect(formatWorkspaceNumber(1234.5, region)).toBe("1.234,5");
+  expect(formatWorkspaceNumber(1234.5, undefined)).toBe(
+    new Intl.NumberFormat().format(1234.5),
+  );
+});
