@@ -31,6 +31,7 @@ import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { usePendingFocus } from "@/components/ui/use-pending-focus";
 import {
   DEFAULT_OVERLAP,
   FULL_PAGE_SIZE,
@@ -307,19 +308,16 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
     focusTopRef,
   });
   const rows = allowed ? list.items : [];
-  useEffect(() => {
-    if (!pendingFocusId) return;
+  usePendingFocus(pendingFocusId, setPendingFocusId, rows, (id) => {
     const row = rootRef.current?.querySelector<HTMLElement>(
-      `[data-job-id="${CSS.escape(pendingFocusId)}"]`,
+      `[data-job-id="${CSS.escape(id)}"]`,
     );
-    if (!row) return;
-    const target =
-      row.querySelector<HTMLElement>(
+    return (
+      row?.querySelector<HTMLElement>(
         'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ) ?? row;
-    target.focus();
-    setPendingFocusId(null);
-  }, [pendingFocusId, rows]);
+      ) ?? row
+    );
+  });
   const readingFailed = Boolean(readError || query.error);
   const readPending = readBusy || query.isFetching;
   const commandsBlocked =
