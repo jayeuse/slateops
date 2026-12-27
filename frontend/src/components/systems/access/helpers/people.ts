@@ -573,10 +573,7 @@ export function formatDate(
   if (!value) return "None";
   const date = new Date(value);
   if (!Number.isFinite(date.valueOf())) return "Unavailable";
-  if (region) return formatWorkspaceDate(value, region);
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
-    date,
-  );
+  return formatWorkspaceDate(value, region);
 }
 
 export function formatDateTime(
@@ -585,11 +582,7 @@ export function formatDateTime(
 ): string {
   const date = new Date(value);
   if (!Number.isFinite(date.valueOf())) return "Unavailable";
-  if (region) return formatWorkspaceDateTime(value, region);
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  return formatWorkspaceDateTime(value, region);
 }
 
 // The person editor

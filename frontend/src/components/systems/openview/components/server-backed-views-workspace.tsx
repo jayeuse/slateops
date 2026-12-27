@@ -850,6 +850,8 @@ export default function ServerBackedViewsWorkspace({
   );
   const restoredDraftKey = useRef<string | null>(null);
   const mirroredChanges = useRef<string | null>(null);
+  // The last value this page wrote to the address, and the View it was for.
+  const writtenChanges = useRef<{ key: string; value: string | null }>(null);
   useEffect(() => {
     if (!draftBaseReady || navigationPending) return;
     const address = new URLSearchParams(window.location.search);
@@ -887,6 +889,11 @@ export default function ServerBackedViewsWorkspace({
       const arrived =
         addressChanges !== null &&
         addressChanges !== mirroredChanges.current &&
+        // A draft reverted before Next read it back is still in the address.
+        !(
+          writtenChanges.current?.value === addressChanges &&
+          writtenChanges.current.key !== draftKey
+        ) &&
         draftState?.key !== draftKey;
       const restored = arrived
         ? decodeTemporaryView(addressChanges, baseDraft, fields)
@@ -898,8 +905,10 @@ export default function ServerBackedViewsWorkspace({
       }
     }
     mirroredChanges.current = temporaryChanges;
-    if (temporaryChanges !== requestedChanges)
+    if (temporaryChanges !== requestedChanges) {
+      writtenChanges.current = { key: draftKey, value: temporaryChanges };
       replaceTemporaryChanges(temporaryChanges);
+    }
   }, [
     baseDraft,
     draftBaseReady,

@@ -111,9 +111,7 @@ export function signInWhen(
   region: WorkspaceRegion | undefined,
 ): { day: string | null; time: string } {
   const format = (at: string, options: Intl.DateTimeFormatOptions) =>
-    region
-      ? formatWorkspaceDateTime(at, region, options)
-      : new Intl.DateTimeFormat(undefined, options).format(new Date(at));
+    formatWorkspaceDateTime(at, region, options);
   const dayOf = (at: number) =>
     format(new Date(at).toISOString(), { dateStyle: "short" });
   const time = format(value, { timeStyle: "short" });

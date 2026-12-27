@@ -704,13 +704,9 @@ export function OverviewView() {
             <span className="text-muted-foreground text-sm tabular-nums">
               As of{" "}
               <time dateTime={month.data.as_of}>
-                {region
-                  ? formatWorkspaceDateTime(month.data.as_of, region, {
-                      timeStyle: "short",
-                    })
-                  : new Intl.DateTimeFormat(undefined, {
-                      timeStyle: "short",
-                    }).format(new Date(month.data.as_of))}
+                {formatWorkspaceDateTime(month.data.as_of, region, {
+                  timeStyle: "short",
+                })}
               </time>
             </span>
           ) : null

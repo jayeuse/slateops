@@ -65,10 +65,10 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [codebase-consolidation](plans/codebase-consolidation.md) | in progress (Parts 1, 2, 3 and 6 done) | — |
 | [codebase-consolidation-part-2](plans/codebase-consolidation-part-2.md) | done | #276 to #289 |
 | [codebase-consolidation-part-3](plans/codebase-consolidation-part-3.md) | done | #290 to #296 |
-| [codebase-consolidation-part-4](plans/codebase-consolidation-part-4.md) | proposed | — |
-| [codebase-consolidation-part-5](plans/codebase-consolidation-part-5.md) | proposed | — |
-| [codebase-consolidation-part-7](plans/codebase-consolidation-part-7.md) | proposed | — |
-| [codebase-consolidation-part-8](plans/codebase-consolidation-part-8.md) | proposed | — |
+| [codebase-consolidation-part-4](plans/codebase-consolidation-part-4.md) | approved | — |
+| [codebase-consolidation-part-5](plans/codebase-consolidation-part-5.md) | in progress | — |
+| [codebase-consolidation-part-7](plans/codebase-consolidation-part-7.md) | approved | — |
+| [codebase-consolidation-part-8](plans/codebase-consolidation-part-8.md) | approved | — |
 | [database-improvements](plans/database-improvements.md) | done | #81 to #99 |
 | [frontend-consolidation](plans/frontend-consolidation.md) | done (F19 not decided) | #164, #165, #167 to #174, #179, #180, #182, #183, #184, #186, #187 |
 | [mutation-survivors](plans/mutation-survivors.md) | reference (read by `mutation.yml`) | — |

@@ -1,4 +1,8 @@
-import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
+import {
+  formatWorkspaceDateTime,
+  formatWorkspaceNumber,
+  type WorkspaceRegion,
+} from "@/lib/date-time";
 
 /**
  * What System health says (docs/specs/system-health.md, R1 to R3 and D2):
@@ -167,19 +171,9 @@ export function systemHeadline(parts: readonly SystemPart[]): {
   return { sentence: sentences.join(" "), tone };
 }
 
-function formatter(
-  region: WorkspaceRegion | undefined,
-  options: Intl.DateTimeFormatOptions,
-): (value: string) => string {
-  return region
-    ? (value) => formatWorkspaceDateTime(value, region, options)
-    : (value) =>
-        new Intl.DateTimeFormat(undefined, options).format(new Date(value));
-}
-
 /** The check time in local time with no seconds (D2.2). */
 export function checkTime(value: string, region?: WorkspaceRegion): string {
-  return formatter(region, { timeStyle: "short" })(value);
+  return formatWorkspaceDateTime(value, region, { timeStyle: "short" });
 }
 
 /** The time alone when `value` is from today, else its date and time. */
@@ -188,14 +182,18 @@ function dayAndTime(
   now: Date,
   region: WorkspaceRegion | undefined,
 ): { today: boolean; date: string; time: string } {
-  const day = formatter(region, {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+  const day = (at: string) =>
+    formatWorkspaceDateTime(at, region, {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
   return {
     today: day(value) === day(now.toISOString()),
-    date: formatter(region, { month: "short", day: "numeric" })(value),
+    date: formatWorkspaceDateTime(value, region, {
+      month: "short",
+      day: "numeric",
+    }),
     time: checkTime(value, region),
   };
 }
@@ -453,10 +451,6 @@ export function backupsRow(
   };
 }
 
-function count(value: number, region: WorkspaceRegion | undefined): string {
-  return new Intl.NumberFormat(region?.locale).format(value);
-}
-
 /** The Failed jobs line (D8.4, D13 item 1 for a count it cannot read). */
 export function failedJobsText(
   failed: number | null,
@@ -466,7 +460,7 @@ export function failedJobsText(
   if (failed === 0) return "No failed jobs in the last 7 days";
   return failed === 1
     ? "1 job failed in the last 7 days"
-    : `${count(failed, region)} jobs failed in the last 7 days`;
+    : `${formatWorkspaceNumber(failed, region)} jobs failed in the last 7 days`;
 }
 
 /** The Sign-in activity line (D8.5): each nonzero count, joined by "and". */
@@ -478,11 +472,13 @@ export function signInActivityText(
   const named = [
     ...(failedSignIns
       ? [
-          `${count(failedSignIns, region)} failed sign-in${failedSignIns === 1 ? "" : "s"}`,
+          `${formatWorkspaceNumber(failedSignIns, region)} failed sign-in${failedSignIns === 1 ? "" : "s"}`,
         ]
       : []),
     ...(lockouts
-      ? [`${count(lockouts, region)} lockout${lockouts === 1 ? "" : "s"}`]
+      ? [
+          `${formatWorkspaceNumber(lockouts, region)} lockout${lockouts === 1 ? "" : "s"}`,
+        ]
       : []),
   ];
   if (!named.length) return "No failed sign-ins or lockouts in the last 7 days";
@@ -514,7 +510,7 @@ export function periodLength(
 ): string {
   const total = Math.max(1, Math.round(minutes));
   const unit = (value: number, name: string) =>
-    `${count(value, region)} ${name}${value === 1 ? "" : "s"}`;
+    `${formatWorkspaceNumber(value, region)} ${name}${value === 1 ? "" : "s"}`;
   const join = (
     major: number,
     majorName: string,
@@ -545,7 +541,8 @@ function sentenceDay(
   now: Date,
   region: WorkspaceRegion | undefined,
 ): string {
-  const dayOf = formatter(region, { dateStyle: "short" });
+  const dayOf = (at: string) =>
+    formatWorkspaceDateTime(at, region, { dateStyle: "short" });
   const date = dayOf(value);
   const back = [0, 1, 2, 3, 4, 5, 6].find(
     (days) =>
@@ -554,8 +551,8 @@ function sentenceDay(
   if (back === 0) return "today";
   if (back === 1) return "yesterday";
   if (back !== undefined)
-    return `on ${formatter(region, { weekday: "long" })(value)}`;
-  return `on ${formatter(region, { month: "short", day: "numeric" })(value)}`;
+    return `on ${formatWorkspaceDateTime(value, region, { weekday: "long" })}`;
+  return `on ${formatWorkspaceDateTime(value, region, { month: "short", day: "numeric" })}`;
 }
 
 export type PeriodRow = {
@@ -603,7 +600,8 @@ export function periodRow(
       : "did not work";
   const start = dayAndTime(period.started_at, now, region);
   const end = dayAndTime(period.ended_at, now, region);
-  const dayOf = formatter(region, { dateStyle: "short" });
+  const dayOf = (at: string) =>
+    formatWorkspaceDateTime(at, region, { dateStyle: "short" });
   const sameDay = dayOf(period.started_at) === dayOf(period.ended_at);
   return {
     key,
@@ -632,9 +630,10 @@ export function timelineEmptyText(
   if (oldestSampleAt === null) return "No history is recorded yet.";
   if (now.getTime() - Date.parse(oldestSampleAt) >= FULL_HISTORY_MS)
     return "No problems in the last 30 days.";
-  const date = formatter(region, { month: "short", day: "numeric" })(
-    oldestSampleAt,
-  );
+  const date = formatWorkspaceDateTime(oldestSampleAt, region, {
+    month: "short",
+    day: "numeric",
+  });
   return `No problems since ${date}.`;
 }
 

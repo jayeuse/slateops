@@ -3,6 +3,10 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import {
+  formatWorkspaceDateTime,
+  type WorkspaceRegion,
+} from "@/lib/date-time-display";
 import type {
   ConfigurationHistory,
   ConfigurationSnapshot,
@@ -13,8 +17,10 @@ import type { Message } from "../domain/view-model";
 export function MessageHistoryFields({
   history,
   currentMessage,
+  region,
 }: {
   history: MessageRevision[];
+  region: WorkspaceRegion | undefined;
   currentMessage?: Message;
 }) {
   return (
@@ -34,7 +40,7 @@ export function MessageHistoryFields({
           <div className="flex flex-wrap items-baseline gap-2">
             <h3 className="text-sm font-semibold">Version {index + 1}</h3>
             <span className="text-muted-foreground text-xs">
-              {new Date(message.created_at).toLocaleString()}
+              {formatWorkspaceDateTime(message.created_at, region)}
             </span>
           </div>
           <p className="text-sm break-words whitespace-pre-wrap">
@@ -57,12 +63,14 @@ export function ConfigurationHistoryFields({
   history,
   names,
   selectedId,
+  region,
   disabled = false,
   onSelect,
 }: {
   history: ConfigurationHistory[];
   names: Record<string, string>;
   selectedId: string;
+  region: WorkspaceRegion | undefined;
   disabled?: boolean;
   onSelect: (entry: ConfigurationHistory) => void;
 }) {
@@ -95,7 +103,7 @@ export function ConfigurationHistoryFields({
                 {names[entry.actor_id] ?? "Unavailable person"}
               </span>
               <span className="text-muted-foreground ml-auto shrink-0 text-xs">
-                {new Date(entry.created_at).toLocaleString()}
+                {formatWorkspaceDateTime(entry.created_at, region)}
               </span>
             </span>
           </button>

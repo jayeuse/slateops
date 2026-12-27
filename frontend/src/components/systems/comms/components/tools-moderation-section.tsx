@@ -13,6 +13,10 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Separator } from "@/components/ui/separator";
+import {
+  formatWorkspaceDateTime,
+  type WorkspaceRegion,
+} from "@/lib/date-time-display";
 import type { Person } from "../../shared/data/sample-people";
 import type { Channel, Message } from "../domain/view-model";
 import type { Report, Tombstone, Settings } from "../contract/types";
@@ -40,6 +44,7 @@ export function ModerationFields({
   removeReportedMessage,
   restoreMessage,
   pending,
+  region,
 }: {
   channels: Channel[];
   people: Person[];
@@ -61,6 +66,7 @@ export function ModerationFields({
   removeReportedMessage: (report: Report) => void;
   restoreMessage: (message: Tombstone) => void;
   pending: boolean;
+  region: WorkspaceRegion | undefined;
 }) {
   const [slow, setSlow] = useState<number | null>(null);
   return (
@@ -143,7 +149,7 @@ export function ModerationFields({
                 </p>
                 <p className="text-muted-foreground text-xs">
                   Message removed ·{" "}
-                  {new Date(message.created_at).toLocaleString()}
+                  {formatWorkspaceDateTime(message.created_at, region)}
                 </p>
               </div>
               <Button

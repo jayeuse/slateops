@@ -11,6 +11,7 @@ import {
   configuredSandboxDesign,
   sandboxDocumentFromDesign,
 } from "../helpers/sandbox-fixtures";
+import { wireWorkspace } from "../helpers/wire";
 
 // History (docs/specs/sandbox-relayout.md S8, S9, S10): a version list of
 // 40px rows grouped by day, with automatic saves folded, and a version detail
@@ -132,6 +133,30 @@ test("the version list shows 40px rows with a kind word, grouped by day", async 
   await expect(
     inspector.getByRole("heading", { level: 2, name: longName, exact: true }),
   ).toBeVisible();
+});
+
+// The browser runs in UTC; the organization works in Manila, 8 hours ahead.
+test("version days and times follow the workspace time zone", async ({
+  page,
+}) => {
+  await openAuthenticatedSandbox(page, configuredSandboxDesign, { versions });
+  await page.route("**/api/workspace", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: wireWorkspace({ timezone: "Asia/Manila", today: "2026-10-18" }),
+        })
+      : route.fallback(),
+  );
+  await page.goto("/sandbox?section=history");
+  const { timeline, inspector } = historyRegions(page);
+  // 16:31 UTC on October 17 is already October 18 in Manila.
+  const row = timeline.getByRole("button", {
+    name: "View Departments drafted",
+    exact: true,
+  });
+  await expect(row).toContainText("12:31 AM");
+  await row.click();
+  await expect(inspector).toContainText("Oct 18, 2026, 12:31 AM");
 });
 
 test("quick filters replace the kind select and still filter on the server", async ({

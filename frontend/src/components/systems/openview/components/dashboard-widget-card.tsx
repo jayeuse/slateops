@@ -35,7 +35,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 import { serializeCsv } from "@/lib/csv";
+import { formatWorkspaceNumber } from "@/lib/date-time-display";
 import { cn } from "@/lib/utils";
 import { saveFile } from "@/lib/save-file";
 import { ApiError, ApiContractError } from "@/lib/api";
@@ -680,6 +682,30 @@ function stackedHeight(kind: WidgetKind): string {
   return "h-72";
 }
 
+function NumberFigure({
+  value,
+  counts,
+  links,
+}: {
+  value: number;
+  counts: boolean;
+  links: CardLinks | null;
+}) {
+  const figure = formatWorkspaceNumber(value, useWorkspaceDisplayRegion());
+  if (!links?.figureHref) return figure;
+  // SI-6.1: the figure opens the records it counts. The 44 px target
+  // overlaps its margins, so the card keeps its layout.
+  return (
+    <Link
+      href={links.figureHref as Route}
+      aria-label={figureName(figure, counts, links)}
+      className="-my-2 inline-flex min-h-11 items-center rounded-sm underline-offset-4 hover:underline focus-visible:underline xl:my-0 xl:min-h-0"
+    >
+      {figure}
+    </Link>
+  );
+}
+
 function WidgetBody({
   widget,
   kind,
@@ -795,23 +821,11 @@ function WidgetBody({
           <p className="text-muted-foreground text-sm">No values yet</p>
         ) : (
           <p className="font-display text-3xl leading-none font-semibold tracking-tight tabular-nums">
-            {links?.figureHref ? (
-              // SI-6.1: the figure opens the records it counts. The 44 px
-              // target overlaps its margins, so the card keeps its layout.
-              <Link
-                href={links.figureHref as Route}
-                aria-label={figureName(
-                  value.toLocaleString(),
-                  query?.aggregation === "count",
-                  links,
-                )}
-                className="-my-2 inline-flex min-h-11 items-center rounded-sm underline-offset-4 hover:underline focus-visible:underline xl:my-0 xl:min-h-0"
-              >
-                {value.toLocaleString()}
-              </Link>
-            ) : (
-              value.toLocaleString()
-            )}
+            <NumberFigure
+              value={value}
+              counts={query?.aggregation === "count"}
+              links={links}
+            />
           </p>
         )}
         {numberCaption(moduleName, query) ? (

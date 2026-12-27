@@ -10,8 +10,10 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
+import { formatWorkspaceDateTime } from "@/lib/date-time-display";
 import { cn } from "@/lib/utils";
-import { formatSavedTime, isAutomaticSave } from "../domain/version-history";
+import { isAutomaticSave } from "../domain/version-history";
 import type { SandboxCommandResult } from "../state/commands";
 import type { SandboxVersion } from "../state/api";
 import { versionKindWord } from "./version-list";
@@ -76,6 +78,7 @@ export function VersionDetail({
   /** Compare, between the facts and Advanced. */
   children: ReactNode;
 }) {
+  const region = useWorkspaceDisplayRegion();
   return (
     <section
       aria-label="Selected version"
@@ -135,7 +138,7 @@ export function VersionDetail({
               <dt className="text-muted-foreground">Saved</dt>
               <dd title={version.createdAt}>
                 <time dateTime={version.createdAt}>
-                  {formatSavedTime(version.createdAt)}
+                  {formatWorkspaceDateTime(version.createdAt, region)}
                 </time>
                 {/* The page knows no other account's name. */}
                 {version.performedBy === viewerId ? " · You" : ""}

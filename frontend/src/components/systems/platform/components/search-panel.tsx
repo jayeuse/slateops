@@ -192,12 +192,7 @@ function PanelBody({
     placeholderData: keepPreviousData,
   });
   const formatDate = (value: string) =>
-    region
-      ? formatWorkspaceDate(value, region, { month: "short", day: "numeric" })
-      : new Intl.DateTimeFormat(undefined, {
-          month: "short",
-          day: "numeric",
-        }).format(new Date(value));
+    formatWorkspaceDate(value, region, { month: "short", day: "numeric" });
   const groups = PANEL_GROUPS.map((group) => {
     if (group.kind === "message")
       return {

@@ -1,6 +1,6 @@
 # Codebase consolidation
 
-> **Status: in progress (2026-12-27). Part 1, Part 2, Part 3 and Part 6 are done.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
+> **Status: in progress (2026-12-27). Part 1, Part 2, Part 3 and Part 6 are done.** The owner approved Parts 5, 8, 7 and 4 on 2026-12-27, in that order.
 
 ## Problem
 
@@ -114,14 +114,14 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 ### Parts 4, 5, 7 and 8: common contract
 
-Each part has its own plan. The owner approves each part. The proposed order is 5, 8, 7, 4: the visible fixes come first, the test helpers come before the automation code that they protect, and the installer is last.
+Each part has its own plan. The owner approved all four parts on 2026-12-27, with the default of each decision. The order is 5, 8, 7, 4: the visible fixes come first, the test helpers come before the automation code that they protect, and the installer is last.
 
 | Part | Plan | Pull requests | State |
 |---|---|---|---|
-| 5 | [Rules that many screens and routes repeat](codebase-consolidation-part-5.md) | 11 | not approved |
-| 8 | [Test helpers](codebase-consolidation-part-8.md) | 6 | not approved |
-| 7 | [Small helpers](codebase-consolidation-part-7.md) | 14 | not approved |
-| 4 | [Operations, installer and sample data](codebase-consolidation-part-4.md) | 8 | not approved |
+| 5 | [Rules that many screens and routes repeat](codebase-consolidation-part-5.md) | 11 | in progress |
+| 8 | [Test helpers](codebase-consolidation-part-8.md) | 6 | approved |
+| 7 | [Small helpers](codebase-consolidation-part-7.md) | 14 | approved |
+| 4 | [Operations, installer and sample data](codebase-consolidation-part-4.md) | 8 | approved |
 
 The counts in these plans come from a read of the code at `3d016fd4c`. Card text before that check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 

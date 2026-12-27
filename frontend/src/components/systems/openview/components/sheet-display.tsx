@@ -96,12 +96,7 @@ export function sheetShortDate(
   value: string,
   region: WorkspaceRegion | undefined,
 ) {
-  const options = { month: "short", day: "numeric" } as const;
-  if (region) return formatWorkspaceDate(value, region, options);
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf())
-    ? value
-    : new Intl.DateTimeFormat(undefined, options).format(date);
+  return formatWorkspaceDate(value, region, { month: "short", day: "numeric" });
 }
 
 export function sheetRowsWords(count: number) {

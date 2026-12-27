@@ -15,10 +15,12 @@ export function isIanaTimezone(value: string): boolean {
   }
 }
 
+/** The workspace's format, or this device's until the region is known. */
 function displayFormat(
-  region: WorkspaceRegion,
+  region: WorkspaceRegion | undefined,
   options: Intl.DateTimeFormatOptions,
 ): Intl.DateTimeFormat {
+  if (!region) return new Intl.DateTimeFormat(undefined, options);
   let locale = workspaceLocale(region.locale);
   const effective = { ...options };
   if ((effective.timeStyle || effective.hour) && effective.hour12 === undefined)
@@ -73,7 +75,7 @@ function workspaceLocale(locale: string): string {
 
 export function formatWorkspaceDateTime(
   value: string,
-  region: WorkspaceRegion,
+  region: WorkspaceRegion | undefined,
   options: Omit<Intl.DateTimeFormatOptions, "timeZone"> = {
     dateStyle: "medium",
     timeStyle: "short",
@@ -83,13 +85,13 @@ export function formatWorkspaceDateTime(
   if (Number.isNaN(date.getTime())) return value;
   return displayFormat(region, {
     ...options,
-    timeZone: region.timezone,
+    timeZone: region?.timezone,
   }).format(date);
 }
 
 export function formatWorkspaceDate(
   value: string,
-  region: WorkspaceRegion,
+  region: WorkspaceRegion | undefined,
   options: Omit<Intl.DateTimeFormatOptions, "timeZone"> = {
     dateStyle: "medium",
   },
@@ -99,8 +101,18 @@ export function formatWorkspaceDate(
   if (Number.isNaN(date.getTime())) return value;
   return displayFormat(region, {
     ...options,
-    timeZone: dateOnly ? "UTC" : region.timezone,
+    timeZone: dateOnly ? "UTC" : region?.timezone,
   }).format(date);
+}
+
+/** A number in the workspace's language, or this device's until it is known. */
+export function formatWorkspaceNumber(
+  value: number,
+  region: Pick<WorkspaceRegion, "locale"> | undefined,
+): string {
+  return new Intl.NumberFormat(region && workspaceLocale(region.locale)).format(
+    value,
+  );
 }
 
 /** A wall-clock "HH:MM" time in the workspace's 12- or 24-hour convention. */

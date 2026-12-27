@@ -73,15 +73,7 @@ export function eventName(event: AccessSecurityEvent) {
 }
 /** Workspace-local time; this device's zone until the workspace region loads. */
 export function localTime(value: string, region: WorkspaceRegion | undefined) {
-  if (region)
-    return formatWorkspaceDateTime(value, region, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  return formatWorkspaceDateTime(value, region);
 }
 function utcTitle(value: string) {
   return `${new Intl.DateTimeFormat(undefined, {
