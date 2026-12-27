@@ -26,7 +26,9 @@ from app.systems.sandbox.designs.models import SandboxVersion
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.publications.models import SandboxBinding, SandboxPublication
+from app.systems.sandbox.record_events.execution import claim_due_events
 from app.systems.sandbox.record_events.models import RecordEvent
+from app.systems.sandbox.record_events.runner import execute_claim
 from tests.rbac.support import organization
 from tests.sandbox_designs.fixtures import create_document
 
@@ -203,3 +205,19 @@ def cleanup_committed_publication(
         connection.execute(delete(User).where(User.id == actor_id))
         connection.execute(delete(SandboxDocumentRow).where(SandboxDocumentRow.id == baseline.id))
         connection.execute(delete(WorkspaceProfile).where(WorkspaceProfile.id == baseline.org_id))
+
+
+def drain_claims(db: Session, *, max_steps: int) -> int:
+    """Claim and run the due events, at most `max_steps` rounds; every claim has to run."""
+
+    ran = 0
+    for _ in range(max_steps):
+        claims = claim_due_events(db)
+        db.commit()
+        if not claims:
+            break
+        for claim in claims:
+            assert execute_claim(db, claim), f"Event {claim.id} did not run"
+            db.commit()
+            ran += 1
+    return ran

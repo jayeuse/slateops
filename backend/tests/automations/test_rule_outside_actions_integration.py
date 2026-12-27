@@ -65,7 +65,7 @@ from tests.licensing.support import development_public_key, install, license_tex
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
 from tests.record_versions import record_version
-from tests.sandbox_record_events.support import option_id
+from tests.sandbox_record_events.support import drain_claims, option_id
 
 pytestmark = pytest.mark.integration
 
@@ -103,20 +103,6 @@ class _OutsideWorld:
         app.include_router(notification_router, prefix="/api")
         app.dependency_overrides[get_db] = lambda: self.db
         return with_live_session(TestClient(app), self.db, user)
-
-
-def _drain_claims(db: Session, *, max_steps: int = 10) -> int:
-    total = 0
-    for _ in range(max_steps):
-        claims = claim_due_events(db)
-        if not claims:
-            break
-        db.commit()
-        for claim in claims:
-            assert execute_claim(db, claim)
-            db.commit()
-            total += 1
-    return total
 
 
 def _create_and_enable_rule(client: TestClient, module_id: UUID, body: dict[str, Any]) -> UUID:
@@ -429,7 +415,7 @@ def test_notify_threshold_filters_readers_dedupes_and_hides_after_revocation(
         )
     )
     w.db.commit()
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=10)
 
     with w.rules_client(w.dept_manager) as mgr:
         rule_id = _create_and_enable_rule(
@@ -477,7 +463,7 @@ def test_notify_threshold_filters_readers_dedupes_and_hides_after_revocation(
         if_match=record_version(w.db, rec.id),
     )
     w.db.commit()
-    assert _drain_claims(w.db) == 1
+    assert drain_claims(w.db, max_steps=10) == 1
 
     # Second save staying below limit (50 -> 40) does NOT fire a second run (AC-15).
     update_record(
@@ -488,7 +474,7 @@ def test_notify_threshold_filters_readers_dedupes_and_hides_after_revocation(
         if_match=record_version(w.db, rec.id),
     )
     w.db.commit()
-    assert _drain_claims(w.db) == 1
+    assert drain_claims(w.db, max_steps=10) == 1
 
     runs = list(
         w.db.scalars(select(AutomationRun).where(AutomationRun.automation_id == rule_id)).all()
@@ -603,14 +589,14 @@ def test_cross_department_save_and_runtime_refusal_and_board_cards(
         RecordCreate(module_id=w.paylist.id, data={str(w.notes.id): "Pay A"}), w.writer, w.db
     )
     w.db.commit()
-    assert _drain_claims(w.db) == 1
+    assert drain_claims(w.db, max_steps=10) == 1
 
     # Second record creates two more objective cards on the same Board without conflict (Q11).
     create_record(
         RecordCreate(module_id=w.paylist.id, data={str(w.notes.id): "Pay B"}), w.writer, w.db
     )
     w.db.commit()
-    assert _drain_claims(w.db) == 1
+    assert drain_claims(w.db, max_steps=10) == 1
 
     cards = list(
         w.db.scalars(
@@ -650,7 +636,7 @@ def test_cross_department_save_and_runtime_refusal_and_board_cards(
         RecordCreate(module_id=w.paylist.id, data={str(w.notes.id): "Moved"}), w.writer, w.db
     )
     w.db.commit()
-    assert _drain_claims(w.db) == 1
+    assert drain_claims(w.db, max_steps=10) == 1
 
     refused_run = w.db.scalar(
         select(AutomationRun).where(

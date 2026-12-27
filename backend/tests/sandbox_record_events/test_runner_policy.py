@@ -5,12 +5,14 @@ from typing import Any
 from unittest.mock import Mock
 from uuid import UUID
 
+import pytest
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 import app.systems.sandbox.record_events.runner as runner
 from app.systems.sandbox.record_events.execution import ClaimedRecordEvent
 from app.systems.sandbox.record_events.models import RecordEventState
+from tests.sandbox_record_events import support
 
 
 def _claimed_event(claim: ClaimedRecordEvent, *, record_id: UUID | None) -> SimpleNamespace:
@@ -116,3 +118,12 @@ def test_a_gone_claim_runs_nothing(monkeypatch) -> None:
     assert runner.execute_claim(db, claim) is False
 
     automated.assert_not_called()
+
+
+def test_the_shared_test_loop_fails_when_a_claimed_event_does_not_run(monkeypatch) -> None:
+    claim = ClaimedRecordEvent(id=uuid7(), lease_token=uuid7())
+    monkeypatch.setattr(support, "claim_due_events", Mock(side_effect=[[claim], []]))
+    monkeypatch.setattr(support, "execute_claim", Mock(return_value=False))
+
+    with pytest.raises(AssertionError, match=f"Event {claim.id} did not run"):
+        support.drain_claims(Mock(spec=Session), max_steps=2)

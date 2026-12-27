@@ -35,9 +35,7 @@ from app.systems.sandbox.automations.models import AutomationRun
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_events.execution import claim_due_events
 from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
-from app.systems.sandbox.record_events.runner import execute_claim
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.router import router as records_router
 from app.systems.sandbox.relationships.router import router as relationships_router
@@ -45,6 +43,7 @@ from tests.licensing.support import development_public_key, install, license_tex
 from tests.live_session_support import with_live_session
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
 from tests.record_versions import record_version
+from tests.sandbox_record_events.support import drain_claims
 
 pytestmark = pytest.mark.integration
 
@@ -82,20 +81,6 @@ class _WhoWorld:
         app.include_router(relationships_router, prefix="/api")
         app.dependency_overrides[get_db] = lambda: self.db
         return with_live_session(TestClient(app), self.db, user)
-
-
-def _drain_claims(db: Session, *, max_steps: int = 12) -> int:
-    total = 0
-    for _ in range(max_steps):
-        claims = claim_due_events(db)
-        if not claims:
-            break
-        db.commit()
-        for claim in claims:
-            assert execute_claim(db, claim)
-            db.commit()
-            total += 1
-    return total
 
 
 def _create_and_enable_rule(client: TestClient, module_id: UUID, body: dict[str, Any]) -> UUID:
@@ -459,7 +444,7 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
     )
     assert create_ev is not None
     assert create_ev.performed_by == w.member_b.id
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=12)
 
     # A changes Status to submitted (and also tries changing Approver to B in same save ->
     # SP-D3/SQ8 reads Approver from previous_values = A, so both rules succeed).
@@ -478,7 +463,7 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
             headers={"If-Match": record_version(w.db, rec_id)},
         )
         assert edit_a.status_code == 200, edit_a.text
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=12)
 
     rec = w.db.get(Record, rec_id)
     w.db.refresh(rec)
@@ -502,7 +487,7 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
             headers={"If-Match": record_version(w.db, rec_id)},
         )
         assert reset.status_code == 200, reset.text
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=12)
 
     with w.client(w.member_b) as client_b:
         rec = w.db.get(Record, rec_id)
@@ -513,7 +498,7 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
             headers={"If-Match": record_version(w.db, rec_id)},
         )
         assert edit_b.status_code == 200, edit_b.text
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=12)
 
     b_runs = list(
         w.db.scalars(
@@ -539,7 +524,7 @@ def test_ac_sp13_who_field_conditions_on_user_save_and_rule_chain(
             headers={"If-Match": record_version(w.db, rec_id)},
         )
         assert cause_save.status_code == 200, cause_save.text
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=12)
 
     child_ev = w.db.scalar(
         select(RecordEvent)
@@ -646,7 +631,7 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
             },
         )
         assert link_res.status_code == 201, link_res.text
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=12)
 
     # 1. Member A (in Leads) updates Paylist Salary -> D6b event on Receivable has performed_by = A.
     with w.client(w.member_a) as client_a:
@@ -667,7 +652,7 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
     )
     assert d6b_a is not None
     assert d6b_a.performed_by == w.member_a.id
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=12)
 
     recv_rec = w.db.get(Record, recv_id)
     w.db.refresh(recv_rec)
@@ -693,7 +678,7 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
     )
     assert d6b_b is not None
     assert d6b_b.performed_by == w.member_b.id
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=12)
 
     b_run = w.db.scalar(
         select(AutomationRun).where(
@@ -715,7 +700,7 @@ def test_ac_sp14_d6b_event_person_and_group_condition_and_trial(
             headers={"If-Match": record_version(w.db, pay_id)},
         )
         assert edit_auto.status_code == 200, edit_auto.text
-    _drain_claims(w.db)
+    drain_claims(w.db, max_steps=12)
 
     d6b_rule = w.db.scalar(
         select(RecordEvent)
