@@ -33,6 +33,7 @@ import {
   InfiniteListFooter,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { usePendingFocus } from "@/components/ui/use-pending-focus";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SecurityEventsView } from "../../access/components/security-events-view";
 import { AuditActivitySkeleton } from "./manage-loading-skeletons";
@@ -599,17 +600,13 @@ export default function ManageAudit({
   useLayoutEffect(() => {
     entriesRef.current = entries;
   });
-  useEffect(() => {
-    if (!pendingFocusId) return;
-    const selector =
-      pendingFocusId === SYSTEM_FOCUS_ID
+  usePendingFocus(pendingFocusId, setPendingFocusId, entries, (id) =>
+    rootRef.current?.querySelector<HTMLElement>(
+      id === SYSTEM_FOCUS_ID
         ? "[data-audit-system-row] button"
-        : `[data-audit-id="${CSS.escape(pendingFocusId)}"] button`;
-    const button = rootRef.current?.querySelector<HTMLElement>(selector);
-    if (!button) return;
-    button.focus();
-    setPendingFocusId(null);
-  }, [entries, pendingFocusId]);
+        : `[data-audit-id="${CSS.escape(id)}"] button`,
+    ),
+  );
   // Relative times count from the moment this page was read.
   const listReadTime = new Date(listQuery.dataUpdatedAt);
   const unformatted = workspaceQuery.isPending

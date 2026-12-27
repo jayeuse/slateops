@@ -1178,6 +1178,20 @@ async function loadAndScrollRecords(page: Page) {
   return scroller;
 }
 
+test("Load more with the keyboard moves the focus to the first new search result", async ({
+  page,
+}) => {
+  await makeLongSearch(page);
+  await page.goto("/platform?section=search&q=harbor");
+  const records = card(page, "Records");
+  await records
+    .getByRole("button", { name: "Load more", exact: true })
+    .press("Enter");
+  await expect(
+    records.getByRole("link", { name: /^Harbor record 26\b/ }),
+  ).toBeFocused();
+});
+
 test("FX-SR-8 a saved Search list stays out of web storage and clears on sign-out even with a pending scroll", async ({
   page,
 }) => {

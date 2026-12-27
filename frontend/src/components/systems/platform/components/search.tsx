@@ -28,6 +28,7 @@ import {
   InfiniteListFooter,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { usePendingFocus } from "@/components/ui/use-pending-focus";
 import { PersonCardPopover } from "@/components/person-card";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { requestSessionRecheck } from "@/lib/auth-api";
@@ -723,18 +724,15 @@ function SearchCard({
   const data = !waiting && !failed ? firstPage : null;
   const title = TITLES[kind];
   const rows = list.items;
-  useEffect(() => {
-    if (!pendingFocusId) return;
+  usePendingFocus(pendingFocusId, setPendingFocusId, rows, (id) => {
     const row = sectionRef.current?.querySelector<HTMLElement>(
-      `[data-search-row-id="${CSS.escape(pendingFocusId)}"]`,
+      `[data-search-row-id="${CSS.escape(id)}"]`,
     );
-    const target =
+    return (
       row?.querySelector<HTMLElement>("a") ??
-      row?.querySelector<HTMLElement>("button");
-    if (!target) return;
-    target.focus();
-    setPendingFocusId(null);
-  }, [pendingFocusId, rows]);
+      row?.querySelector<HTMLElement>("button")
+    );
+  });
   const rowList = (
     <ul className="divide-y">
       {rows.map((row) => {

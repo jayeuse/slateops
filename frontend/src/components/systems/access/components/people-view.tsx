@@ -34,6 +34,7 @@ import {
   InfiniteListUpdates,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { usePendingFocus } from "@/components/ui/use-pending-focus";
 import { InfiniteTable } from "@/components/ui/infinite-table";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
 import {
@@ -518,16 +519,15 @@ export function PeopleView() {
         : catalogUser
       : (catalogUser ?? page1User);
 
-  // Move focus only after React renders the target row.
-  useEffect(() => {
-    if (!pendingFocusId || !rows || selectedId !== null) return;
-    const button = rootRef.current?.querySelector<HTMLElement>(
-      `[data-person-id="${CSS.escape(pendingFocusId)}"] button`,
-    );
-    if (!button) return;
-    button.focus();
-    setPendingFocusId(null);
-  }, [pendingFocusId, rows, selectedId]);
+  usePendingFocus(
+    pendingFocusId,
+    setPendingFocusId,
+    selectedId === null ? rows : null,
+    (id) =>
+      rootRef.current?.querySelector<HTMLElement>(
+        `[data-person-id="${CSS.escape(id)}"] button`,
+      ),
+  );
 
   const sponsorNames = usePeopleSearch({
     selectedIds: selected?.user.sponsor_user_id

@@ -1,6 +1,6 @@
 # Codebase consolidation, Part 7: small helpers
 
-> **Status: in progress (approved 2026-12-27).** The defaults of all decisions apply.
+> **Status: done (2026-12-27).** All 14 rows are merged, with the defaults of all decisions. Two check boxes of F7 wait for the owner. F11 waits for the owner.
 
 This plan replaces the Part 7 cards of [codebase-consolidation](codebase-consolidation.md). The common contract, criteria C-1 to C-8 and the rules for work without the owner are in [that plan](codebase-consolidation.md#parts-4-5-7-and-8-common-contract). Card text before this check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 
@@ -37,7 +37,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 11 | M10 and M11 Error replies | S | | done, #329 |
 | 12 | M5 Board downloads | S | | done, #330 |
 | 13 | M12 Sign-in and email helpers | S | | done, #331 |
-| 14 | F12 Focus after Load more in tables | M | | not started |
+| 14 | F12 Focus after Load more in tables | M | | done, #332 (seven tables) |
 | | F11 One select box | L | D2 | waits for the owner |
 | | M2 Capped list counts | | | dropped by this check |
 | | F9 Status dots and card header | | | dropped by this check |
@@ -103,7 +103,7 @@ The old card texts name more items than the search for equal code found. This ta
 | F8 | WEEKDAYS | Joined: two equal lists |
 | F8 | Access level names | Joined for People and Profile. Boards and Comms use other words, and stay |
 | F8 | The "unavailable" sentence | Stays. Each one names its own action |
-| F9 | `fileTileClassName`, SkeletonTextarea | Not checked. They go back to a card only if there are three equal copies |
+| F9 | `fileTileClassName`, SkeletonTextarea | Stay. There are not three equal copies |
 
 ## Cards
 
@@ -168,6 +168,8 @@ Run each count command in `frontend/`.
 - **Keep:** Focus never moves if the person has already gone to another place. Audit and Security events have their own extra targets.
 - **Done when:** F12-1: with the keyboard only, Load more puts the focus on the first new row in each changed table.
 - **Stop:** if the trial needs a mode, drop the card and write the reason.
+
+- **Result:** Groups, People, Backup history, Jobs, Audit, Search and saved versions share `usePendingFocus`. Five places keep their own step: Security events and Sessions do not scroll when they focus, and Files, notifications and OpenView wait some frames for the row, each in its own way. One shared step for them needs a mode.
 
 #### F11. One select box (waits)
 

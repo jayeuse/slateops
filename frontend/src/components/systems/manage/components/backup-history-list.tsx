@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -21,6 +20,7 @@ import {
   InfiniteListUpdates,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { usePendingFocus } from "@/components/ui/use-pending-focus";
 import { useInfiniteRows } from "@/components/ui/use-infinite-rows";
 import { FULL_PAGE_SIZE, type InfinitePage } from "@/lib/infinite-list-state";
 import { cn } from "@/lib/utils";
@@ -299,15 +299,11 @@ export function BackupHistoryList({
     });
   }, [list]);
 
-  useEffect(() => {
-    if (!pendingFocusId) return;
-    const button = rootRef.current?.querySelector<HTMLElement>(
-      `[data-backup-id="${CSS.escape(pendingFocusId)}"] button`,
-    );
-    if (!button) return;
-    button.focus();
-    setPendingFocusId(null);
-  }, [list.items, pendingFocusId]);
+  usePendingFocus(pendingFocusId, setPendingFocusId, list.items, (id) =>
+    rootRef.current?.querySelector<HTMLElement>(
+      `[data-backup-id="${CSS.escape(id)}"] button`,
+    ),
+  );
   const windowRows = useInfiniteRows({
     items: list.items,
     getId: getBackupId,

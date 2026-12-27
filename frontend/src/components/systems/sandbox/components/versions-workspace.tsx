@@ -21,6 +21,7 @@ import {
   InfiniteListFooter,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
+import { usePendingFocus } from "@/components/ui/use-pending-focus";
 import {
   DEFAULT_OVERLAP,
   FULL_PAGE_SIZE,
@@ -362,15 +363,11 @@ export function VersionsWorkspace({
     }),
   ]);
   const versions = items.filter((version) => !invalidTargets.has(version.id));
-  useEffect(() => {
-    if (!pendingFocusId) return;
-    const target = listRef.current?.querySelector<HTMLElement>(
-      `[data-version-id="${CSS.escape(pendingFocusId)}"]`,
-    );
-    if (!target) return;
-    target.focus();
-    setPendingFocusId(null);
-  }, [pendingFocusId, versions]);
+  usePendingFocus(pendingFocusId, setPendingFocusId, versions, (id) =>
+    listRef.current?.querySelector<HTMLElement>(
+      `[data-version-id="${CSS.escape(id)}"]`,
+    ),
+  );
   const knownVersions = denied
     ? []
     : [
