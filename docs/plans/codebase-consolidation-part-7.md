@@ -25,7 +25,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | Order | Card | Size | After | State |
 |---|---|---|---|---|
 | 1 | F3 and F10 Unused code | S | D21 | done, #319 |
-| 2 | F1 and F2 OpenView words and type sets | S | | not started |
+| 2 | F1 and F2 OpenView words and type sets | S | | done, #320 |
 | 3 | F8 Small screen helpers | S | | not started |
 | 4 | F6 Sandbox error state | S | | not started |
 | 5 | F5 Query strings | S | | not started |
