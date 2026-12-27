@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: plans for the last four parts of the code cleanup are ready for a decision. (#301)
 - Internal: a module's automations now have their own files, apart from the Records screen. (#300)
 - Internal: the save and archived views dialogs of the Records screen now have their own file. (#299)
 - Internal: the Records screen now updates its list of saved views with one rule. (#298)

@@ -20,7 +20,7 @@ A new shared part needs all three points under "Test for 'consolidate or leave'"
 
 ## What this file does not hold
 
-Five cards of Part 1, two bugs, and decision D1 are not here. Rule SEC-R1 keeps their details out of a public repository. The owner has them with the full evidence for each card. An evidence number such as `V2#5` points to that evidence. This file is the state log for all other cards, except the cards of Part 2 and Part 3.
+Five cards of Part 1, two bugs, and decision D1 are not here. Rule SEC-R1 keeps their details out of a public repository. The owner has them with the full evidence for each card. An evidence number such as `V2#5` points to that evidence. This file is the state log for all other cards, except the cards of Parts 2, 3, 4, 5, 7 and 8. Those plans hold their own state.
 
 ## State
 
@@ -102,7 +102,7 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 ## Parts 2 to 8
 
-**Only Part 2, Part 3, Part 6 and card R17a are approved. Do not start the others.** The order is a proposal, with high risk first. Line counts are estimates.
+**Only Part 2, Part 3, Part 6 and card R17a are approved. Do not start the others.**
 
 ### Part 2: server, high risk (done)
 
@@ -112,141 +112,43 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 [codebase-consolidation-part-3](codebase-consolidation-part-3.md) holds cards R15a, R15b, R16, R17b, R21, R22a and R22b, with their criteria, order and state. Card R17a is done: #269.
 
-### Part 4: operations and installer (not approved)
+### Parts 4, 5, 7 and 8: common contract
 
-#### R19a. Tests compare installer rules across languages
+Each part has its own plan. The owner approves each part. The proposed order is 5, 8, 7, 4: the visible fixes come first, the test helpers come before the automation code that they protect, and the installer is last.
 
-- **Do:** Keep the copies. Add parity tests in `packaging/engine/tests` (`test_answers.py`, `test_contract.py`) that read the PowerShell and shell patterns.
-- **Keep:** `Mdns.ps1:28`, `joblog.py:16` and `restore_installation.py:44` differ on purpose.
-- **Users see:** None for valid input.
-- **Size:** S. **Evidence:** V3#2
+| Part | Plan | Pull requests | State |
+|---|---|---|---|
+| 5 | [Rules that many screens and routes repeat](codebase-consolidation-part-5.md) | 11 | not approved |
+| 8 | [Test helpers](codebase-consolidation-part-8.md) | 6 | not approved |
+| 7 | [Small helpers](codebase-consolidation-part-7.md) | 14 | not approved |
+| 4 | [Operations, installer and sample data](codebase-consolidation-part-4.md) | 8 | not approved |
 
-#### R19b. Tests compare the job list and the container flags
+The counts in these plans come from a read of the code at `3d016fd4c`. Card text before that check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 
-- **Do:** Remove export-trust from `Exec.ps1:15` and Exec.Tests.ps1:117. Add a test that compares the jobs with `cli.py`, and one that compares the bridge flags of `host.py` and `engine/backups.py`.
-- **Keep:** `host.py`, `packaging/engine` and `packaging/backup` stay standalone. The missing Host header in `compose.py` is not a bug.
-- **Size:** S. **Evidence:** V3#5, V3#18
+**Criteria for every card of these parts:**
 
-#### R20. One reader for sign-in accounts
+| ID | Criterion | Proof |
+|---|---|---|
+| C-1 | One concern in each PR, one commit for each card | The commit list |
+| C-2 | No existing assertion changes, except where a decision names it | `python3 scripts/assertion_guard.py --base <base-ref>` |
+| C-3 | The copies are gone | The count command of the card gives the "after" number. If not, the PR names each copy that stays, and why |
+| C-4 | A shared part has its own test | For a refactor, the test passes on the old code and on the new code. For a fix, it fails first |
+| C-5 | The static checks and the focused tests pass | The commands in `AGENTS.md`, for the side that changed. Never both sides at the same time |
+| C-6 | A changed screen works | A person or an agent opens it at 1440x900 and 390x844 on the development stack, with a testing account |
+| C-7 | A protected control is as strict as before | One review of the diff against the Controls table of `SECURITY.md`, for the cards marked "Security review" |
+| C-8 | The PR merges only when each CI check is green | The check list of the last commit |
 
-- **Do:** Add ResetAuth.iter_accounts() in `operations/reset/auth.py` for its 3 users.
-- **Keep:** Stop on duplicate IDs and on an empty email, as the reset does today.
-- **Size:** S, about 35 lines. **Evidence:** V3#6
+**Two copies.** The test "consolidate or leave" asks for three copies, or two with a bug. Decision D19 lets a card join two copies with the same body, but only into a file that already owns the rule. A card never adds a new file for two copies.
 
-#### R23. Storage names, limits and listing have one home
+**Work without the owner.** When one of these things happens, **park the card**: leave it unmerged, write the reason in the state column, and continue with the next card that does not depend on it.
 
-- **Do:** Export the bucket names; import `MAX_BYTES` and `LOGO_BYTES`; one iterative listing with both the seen-names check and the folder cap in `operations/storage/listing.py`.
-- **Keep:** SupabaseStorage in app/ stays separate from the reset client.
-- **Size:** M, about 60 lines. **After:** R20. **Evidence:** V3#8
+1. An existing assertion fails or needs a change that no decision names.
+2. Two copies give different results, and the card does not name the difference.
+3. The shared part needs a switch for one caller. First leave that caller as it is. Park the card only if fewer than two callers remain.
+4. The card needs a new API field, a database change, or a change to a CI workflow.
+5. The same CI check fails twice for the same reason. Do not run it again until it passes by chance.
 
-#### O1. Windows data-folder rules have one home
-
-- **Do:** Initialize-DataFolder calls Test-DataFolderChoice; move the patterns to `Common.ps1`; reuse one Test-StateFolder result.
-- **Keep:** `Mdns.ps1:28` and `Checks.ps1:265` differ on purpose.
-- **Size:** S, about 30 lines. **Evidence:** V3#19, bug V3B8
-
-#### O2. Reset lists its tables once
-
-- **Do:** Build the lock statement from `(alembic_version, *APPLICATION_TABLES)`.
-- **Keep:** Never build it from `DELETE_ORDER`: preserved tables must stay locked.
-- **Size:** S, about 110 lines. **Evidence:** V3#21
-
-#### O3. Small helpers in packaging, release scripts and operations
-
-- **Do:** Move `_folder`, `_json_tail` and `_unescape` to `packaging/engine/core.py`; share `_ActionsFormatter`; export `LOCAL_ENVIRONMENTS`; add drift tests for the constants that must stay copied.
-- **Keep:** sys.path.insert stays in runnable scripts. Two scripts allow the test environment on purpose.
-- **Size:** S, about 73 lines. **After:** D8. **Evidence:** V3#25, V3#26, V3#27
-
-#### O4. CI steps as local composite actions
-
-- **Do:** Move the repeated Python, Node, cosign and Inno Setup steps to .github/actions/.
-- **Keep:** An exact uv version in release builds can be on purpose. Needs D7.
-- **Size:** M, about 180 lines. **After:** D7. **Evidence:** V3#23
-
-#### R32a. Sample packs share their builders
-
-- **Do:** New `operations/sample/packs/builders.py` for `_field`, `_choice`, `_peso`, `_guest`, `build_automations` and the holidays.
-- **Keep:** Differences pass as arguments. The holiday lists differ today (11 or 13 dates): ask which is right.
-- **Size:** M, about 700 lines. **Evidence:** V3#11
-
-#### R32b. Sample controls share the route call, UUID check and app rules
-
-- **Do:** `call_route` and `require_uuid` in `phases/actions.py`; use scope.rank; export `SIMPLE_FIELD_KINDS`; reuse `_canonical_document`.
-- **Keep:** Controls check the product from outside. Do not copy a product bug into the check.
-- **Size:** S-M, about 330 lines. **After:** R32a. **Evidence:** V3#12, V3#20
-
-### Part 5: medium risk (not approved)
-
-#### R24. End-of-list block takes the list itself
-
-- **Do:** Let InfiniteListEnd accept list, with optional overrides.
-- **Keep:** `rule-runs-panel.tsx:446` and `record-links-panel.tsx:1096` pass their own values.
-- **Size:** M, about 450 lines. **After:** R6. **Evidence:** V1#8
-
-#### R25a. One loop that reads all pages
-
-- **Do:** New `collectAllPages(read, { pageSize, maxPages, onOverflow })` in `lib/list-pagination.ts` for 14 loops.
-- **Keep:** Each caller keeps its policy: throw or stop.
-- **Size:** S-M, about 115 lines. **Evidence:** V1#13
-
-#### R25b. One check for a list page
-
-- **Do:** Export `checkedWirePaginationSchema` and `isValidListPage`.
-- **Keep:** `board-files-api.ts` and `board-record-links-api.ts` have no total on purpose.
-- **Users see:** None for valid replies.
-- **Size:** M, about 130 lines. **After:** R25a. **Evidence:** V1#15, V3#15, bug V3B7
-
-#### R26. One screen-size hook
-
-- **Do:** New `useMediaQuery(query, serverMatch)` in `lib/use-media-query.ts` for 26 files or more.
-- **Keep:** The first-render value differs on purpose. Check the hydration of each caller.
-- **Users see:** Comms no longer flashes the phone layout on desktop.
-- **Size:** S-M, about 220 lines. **Evidence:** V1#10, bug V6B3
-
-#### R27. Dates follow the workspace region
-
-- **Do:** Let the formatters in `lib/date-time-display.ts` accept no region; export `createWorkspaceDateTimeFormat`. Then fix the Comms tools, Sandbox History and the Number widget.
-- **Keep:** Keep Unavailable in `people.ts` and the short month in `message-timeline.tsx` (D13).
-- **Users see:** The three bug fixes show dates and numbers in the workspace format.
-- **Size:** S-M, about 110 lines. **Evidence:** V1#5, bug V1B1, bug V1B2, bug V1B9
-
-#### R28. Password failure, sign-out and recheck helpers
-
-- **Do:** `best_effort_sign_out` in `provider_sessions.py`; one failure recorder with commit as an argument; `verify_actor_password` in `sandbox/lifecycle/password.py`.
-- **Keep:** `provider_login.py` must not commit there. Each route keeps its scope and its error words. Read SECURITY.md first.
-- **Size:** S, about 90 lines. **Evidence:** V5#4, V5#5, V5#10
-
-#### R29. One search for the scrolling parent
-
-- **Do:** Export `findScrollParent` from `components/ui/use-infinite-list.ts` or `infinite-list.tsx` for 12 copies.
-- **Keep:** `board-card-checklist.tsx:307` looks for a tab panel on purpose.
-- **Size:** S, about 70 lines. **After:** R24. **Evidence:** V1#14
-
-#### R30a. Filter bar overflow, reference chip and date text
-
-- **Do:** Export `partitionPinnedFilterKeys`, ReferenceFilterChip and `dateRangeSummary` from `shared/components/filter-bar.tsx`.
-- **Keep:** Through and To stay different.
-- **Users see:** An open pinned filter no longer shows twice on narrow screens.
-- **Size:** M, about 130 lines. **Evidence:** V3#13, bug V3B6
-
-#### R30b. Copy buttons share one safe helper
-
-- **Do:** Move `useCopyText` to `lib/use-copy-text.ts`; add `copyTextWithFeedback` in `lib/feedback.ts`; use them in 8 toast copies and the unguarded calls.
-- **Keep:** `live-usage.tsx` tracks which row was copied. Two OpenView places show an inline notice.
-- **Users see:** A clear message when the browser blocks copying.
-- **Size:** S, about 75 lines. **Evidence:** V3#14, V6#3, bug V3B5, bug V6B2
-
-#### R30c. Shared table shell
-
-- **Do:** VirtualizedDataTable for three tables; TableSpacerRow for the others.
-- **Keep:** Audit and Jobs keep their extra rows and focus code.
-- **Size:** M, about 80 lines. **Evidence:** V3#16
-
-#### R31. One helper for do-not-cache headers
-
-- **Do:** New `common/dependencies/headers.py`: `private_no_store` and `no_store`.
-- **Keep:** Each route keeps its exact value: router tests check it.
-- **Size:** S, about 85 lines. **Evidence:** V2#4
+Stop all work, and wait for the owner, when a copy looks like a security weakness (tell the owner in private, SEC-R1), when a merged card broke `main`, or when three cards in a row are parked. No release, version bump or publish is part of this work. Report after each part.
 
 ### Part 6: bugs and rules without a row (approved)
 
@@ -354,208 +256,6 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 - **Users see:** An impossible date is refused at once.
 - **Size:** S, about 39 lines. **Evidence:** V6#6, V6#11, bug V6B6
 
-### Part 7: small and low risk (not approved)
-
-#### M1. Same-rule constants
-
-- **Do:** Import each value from its owner; add `MAX_CONTENT_LINKS` and `INSTALLATION_ID_PATTERN`.
-- **Keep:** Logo and avatar limits stay separate. A constraint text in a model must not change, or Alembic needs a migration.
-- **Size:** M, about 48 lines. **After:** D8. **Evidence:** V2#13, V5#8, V5#9
-
-#### M2. List queries use the shared list helper
-
-- **Do:** TimeList extends StandardListRequest; four lists use the capped count.
-- **Keep:** Exact record counts stay (older owner decision K61). Needs D5.
-- **Users see:** Four lists stop counting at 10,000.
-- **Size:** M, about 65 lines. **After:** D5. **Evidence:** V2#14
-
-#### M3. Record events have one builder
-
-- **Do:** `build_record_event`, the depth and budget constants, `finish_record_event` and `lock_module_fields`.
-- **Keep:** The event path and the timed path stay separate.
-- **Size:** S, about 70 lines. **Evidence:** V2#15, V5#7
-
-#### M4. Database helpers: LIKE text, snapshot, advisory lock
-
-- **Do:** Export `escape_like`; add `repeatable_read_session` and `advisory_xact_lock` in `core/database/organization_scope.py`.
-- **Keep:** The error for a missing person differs per caller.
-- **Size:** S, about 55 lines. **After:** D8. **Evidence:** V2#17, V2#18, V2#23
-
-#### M5. Board attachments use the shared download
-
-- **Do:** Reuse `read_content` and `record_download` with a source argument.
-- **Keep:** `visible_file` and `expire_all` before the recheck stay. Read SECURITY.md first.
-- **Size:** S, about 25 lines. **Evidence:** V2#19
-
-#### M6. Calculated engine helpers
-
-- **Do:** One transaction cache, one cached loader, one formula loop, one decimal helper, `path_refs` and `uses_function`.
-- **Keep:** `clock.py` supports test doubles.
-- **Users see:** A value that is not a finite number gives an empty result.
-- **Size:** M, about 179 lines. **After:** X1. **Evidence:** V2#21, V2#25, V2#26, V2#27, V2#36
-
-#### M7. Record helpers
-
-- **Do:** `close_and_compact`, `after_record_write`, `parse_range_bound`, UUID helpers, `format_group_key` and `select_option_label`.
-- **Keep:** The importer normalizes UUIDs on purpose. Batch and import run inside savepoints.
-- **Size:** S, about 102 lines. **After:** D8. **Evidence:** V2#22, V2#29, V2#37, V2#38, V2#39, V2#46
-
-#### M8. Export helpers
-
-- **Do:** BoundedCsvWriter and `slug_component`.
-- **Keep:** The fallback names differ.
-- **Size:** S, about 30 lines. **Evidence:** V2#28, V2#45
-
-#### M9. Sheet helpers
-
-- **Do:** `check_graph` gets nouns; one `require_owner`.
-- **Keep:** The words columns and computed columns stay.
-- **Size:** S, about 35 lines. **Evidence:** V2#24, V2#47
-
-#### M10. Boards server helpers
-
-- **Do:** `apply_event_definition_update`, `require_any_tab` and `validate_date_window`.
-- **Keep:** Error codes stay.
-- **Size:** M, about 53 lines. **Evidence:** V2#30, V2#43
-
-#### M11. Comms server helpers
-
-- **Do:** `load_readable_records`, `validate_trimmed_text`, shared mute and scope schemas, `lock_actor_membership` and `conversation_scope`.
-- **Keep:** MuteOff keeps its default in replies. Check the differences between Boards and Comms first.
-- **Size:** S, about 86 lines. **After:** D8. **Evidence:** V2#32, V2#33, V2#35, V2#42, V2#48
-
-#### M12. Access server helpers
-
-- **Do:** `_authenticate`, `_with_session`, `avatar_url`, local helpers, `smtp_configured`, `session_fernet`, `require_current_membership` and `membership_view`.
-- **Keep:** Do not import access code into `core/readiness.py`. Read SECURITY.md first.
-- **Size:** S, about 97 lines. **After:** R13b. **Evidence:** V2#34, V2#40, V2#41, V2#50, V5#12, V5#14, V5#15, V5#16
-
-#### M13. Manage and shared text helpers
-
-- **Do:** `trim_text` and an IdempotencyKey type.
-- **Keep:** `manage/workspace/schemas.py` turns empty into none.
-- **Size:** S, about 14 lines. **Evidence:** V2#44, V2#49
-
-#### M14. Digest, automation message, local time and derived targets
-
-- **Do:** `canonical_json_sha256`, `http_error_message`, `wall_instant` and `DERIVED_TARGETS`.
-- **Keep:** Never change the bytes of a stored digest. `locks.py` leaves out Group on purpose (SD19).
-- **Size:** S, about 45 lines. **After:** D8. **Evidence:** V5#6, V5#11, V5#13, V5#17
-
-#### F1. OpenView filter words and field-type sets
-
-- **Do:** Share `EMPTY_OPERATORS`, one operator label helper, the type sets, `calculatedInRepair` and the sentence parts.
-- **Keep:** The allowed-operator tables differ on purpose. Charts and Reports keep their words (D12).
-- **Size:** S, about 220 lines. **After:** X3. **Evidence:** V1#11, V1#17, V1#25, V1#26
-
-#### F2. One expression parser core
-
-- **Do:** New `openview/domain/expression-core.ts` with the noun and functions as arguments.
-- **Keep:** Sheets allow local separators. The limits match the server.
-- **Size:** M, about 140 lines. **Evidence:** V1#18
-
-#### F3. Dashboard snapshot timing
-
-- **Do:** One `useSnapshotCadenceLifecycle`; stop joining keys with a pipe character.
-- **Keep:** The pause and refusal rules (D23) stay.
-- **Size:** S, about 25 lines. **Evidence:** V1#24
-
-#### F4. File size, notices and time zones
-
-- **Do:** Comms uses `formatFileSize`, `lib/feedback.ts` and one `canonicalIanaTimezone`.
-- **Keep:** Manage sizes use units of 1,000 on purpose.
-- **Users see:** Comms sizes read 42 bytes and 1 KB (D12).
-- **Size:** S, about 46 lines. **After:** D12. **Evidence:** V1#27, V1#31, V1#32
-
-#### F5. Query strings use one helper
-
-- **Do:** `queryString()` at 51 sites; `replaceUrlParams` in `lib/query-string.ts`.
-- **Keep:** Some adapters keep an empty search or return the object. `replaceState` needs a null state for Next.js.
-- **Size:** M, about 105 lines. **Evidence:** V1#16, V3#31
-
-#### F6. Error text state uses useErrorText
-
-- **Do:** 22 sites in 16 files.
-- **Keep:** Sites that get a ready message and reference stay.
-- **Size:** S, about 30 lines. **Evidence:** V1#21
-
-#### F7. Boards check boxes use the shared parts
-
-- **Do:** 10 inputs use Checkbox or RadioGroup.
-- **Keep:** Two color swatches stay.
-- **Users see:** Same look and focus ring everywhere in Boards.
-- **Size:** S-M, about 50 lines. **After:** D10. **Evidence:** V1#29
-
-#### F8. Small screen helpers
-
-- **Do:** `isUuid`, `isRecord`, WEEKDAYS, count text, access level names, the unavailable sentence and `boxesOverlap`.
-- **Keep:** Three UUID checks are stricter on purpose.
-- **Users see:** Counts of 1,000 or more get a comma in some places.
-- **Size:** S, about 155 lines. **After:** D8. **Evidence:** V1#33, V3#22, V6#7, V6#9, V6#13
-
-#### F9. Status dots, card header and skeleton parts
-
-- **Do:** A neutral tone and PersonStatusWord; rename ManageCardHeader; `fileTileClassName` and SkeletonTextarea.
-- **Keep:** `files.tsx:1258` has a 24px inset. Broad skeleton work is deferred.
-- **Size:** S, about 60 lines. **After:** D8. **Evidence:** V3#17, V3#30, V6#12
-
-#### F10. Delete nine unused exports
-
-- **Do:** Delete only the nine names in the evidence, after a new search.
-- **Keep:** 26 exports that tests use stay.
-- **Size:** S, about 140 lines. **Evidence:** V6#14
-
-#### F11. One select box and no old wrapper file
-
-- **Do:** Pick one select component (D2), then remove `shared/components/ui.tsx`.
-- **Keep:** Action adds tooltips by itself. Toggle is 44px on desktop today.
-- **Users see:** Depends on D2.
-- **Size:** L, about 130 lines. **After:** D2, X6. **Evidence:** V3#3, V1#35, V3#24
-
-#### F12. Focus after Load more in Access and Manage tables
-
-- **Do:** Check if `useInfiniteList` can own the focus of a row that the table has not drawn yet; if yes, remove the `pendingFocusId` copies in 10 virtualized files.
-- **Keep:** The tables draw only visible rows, so `onFocusItem` alone can find no row. `audit.tsx` has `SYSTEM_FOCUS_ID`; `security-events-view.tsx` waits for a closed detail. If the hook needs a mode switch, drop this item.
-- **Size:** M. **After:** R6. **Evidence:** the audit list of row R6
-
-### Part 8: test cleanup (not approved)
-
-#### K1. Tests that can hide a lost claim or a closed socket
-
-- **Do:** Use `fakeRealtimeSockets`; share `drain_claims`, which checks the result.
-- **Keep:** Assertions stay.
-- **Size:** S, about 105 lines. **Evidence:** V4#7, V4#8
-
-#### K2. License and password fakes
-
-- **Do:** `install_edition` in `licensing/support.py`; extend `patch_password_boundary`.
-- **Keep:** `test_concurrency_integration.py` keeps its own classes.
-- **Size:** S-M, about 105 lines. **Evidence:** V4#9, V4#11
-
-#### K3. List pages and catalog fakes
-
-- **Do:** First the 9 files with local wrappers; the rest only when other work touches them.
-- **Keep:** 75 and 35 files are too many for one PR.
-- **Size:** M, about 330 lines. **After:** R2c. **Evidence:** V4#10, V4#12
-
-#### K4. Small screen-test helpers
-
-- **Do:** One barrier helper, `installFetch` in 4 Boards specs, `openViewField`, `systemStatusBody`, `installCommsWorld` and `openAdvanced`.
-- **Keep:** api-fetch-session and auth-api specs stay local.
-- **Size:** S, about 270 lines. **Evidence:** V4#13, V4#14, V4#15, V4#16, V4#18
-
-#### K5. Small server-test helpers
-
-- **Do:** `git_support.py`, `compose_support.py`, `calculated/support.py` and helpers.ok.
-- **Keep:** `backend/tests` and `tests/tooling` stay separate.
-- **Size:** S, about 64 lines. **Evidence:** V4#17, V4#19, V4#20, V4#21
-
-#### K6. Route tests start a lighter app
-
-- **Do:** `route_app()` in 14 files, `rbac/support.py` first.
-- **Keep:** Tests that need the full start-up stay.
-- **Size:** S. **Evidence:** V4#22
-
 ## Bugs
 
 The bugs of the R4, R6 and R7 cards were in Part 1. The state table shows which cards are done.
@@ -588,7 +288,7 @@ The bugs of the R4, R6 and R7 cards were in Part 1. The state table shows which 
 | V3B4 | Wrong error copy for delegated group managers when license is read-only | R7c |
 | V3B5 | Uncaught `TypeError` copying backup snapshot ID when Clipboard API is unavailable | R30b |
 | V3B6 | Open pinned filter stays listed in narrow-screen "Add filter" overflow menu | R30a |
-| V3B7 | Weak pagination upper-bound check in workspace-logo adapter | R25b |
+| V3B7 | Weak pagination upper-bound check in workspace-logo adapter | Already fixed |
 | V3B8 | Redundant state-tree ACL walk in Windows Save report | O1 |
 | V5B1 | Adding an already-active multi-organization user with a pending org invitation to a group fails with 409 | X4 |
 | V6B1 | Kanban card read failure drops its D1.4 `ErrorReference` and omits destructive `Alert` | X13 |
@@ -608,16 +308,19 @@ The owner accepted the defaults of D3, D4, D9, D10, D11 and D13 on 2026-12-26. T
 | D2 | Which select box stays: `Select` or `NativeSelect`? | Decide with a screen comparison | F11 |
 | D3 | Is a required text of only spaces valid? | No | X10 |
 | D4 | Do authors keep notifications of expired posts? | Yes | X11 |
-| D5 | May four lists stop their count at 10,000? | Yes, like the other lists | M2 |
+| D5 | May four lists stop their count at 10,000? | No longer needed: M2 is dropped | |
 | D6 | May the tests of two unused Boards hooks go with the hooks? | Yes, after a new search | R22a |
-| D7 | May a PR change the CI workflow files? | No | O4 |
-| D8 | May one PR hold several tiny helpers of one area, with one commit each? | Yes | O3, M1, M4, M7, M11, M14, F8, F9 |
+| D7 | May a PR change the CI workflow files? | No, so O4 is dropped | O4 |
+| D8 | May one PR hold several tiny helpers of one area, with one commit each? | Yes | Part 7, O3 |
 | D9 | Boards words: one text for an archived board, and "Cancel" or "Keep editing" | Keep the current words | R17a, X14 |
 | D10 | One look for close buttons and check boxes? | Yes, the shared look | X14, F7 |
 | D11 | Comms thread title: name first, or first message first? | The order of the sidebar | X12 |
 | D12 | May Comms file sizes use the words of the shared helper? Do charts and reports keep their operator words? | Yes to both | F4, F1 |
 | D13 | Does the short month in `message-timeline.tsx` stay? | Yes | R27 |
-| D14 | The sample holiday lists have 11 or 13 dates. Which one is right? | Ask the owner | R32a |
+| D14 | The sample packs have different holiday lists. Which one is right? | Each pack keeps its own list, so the sample data does not change | R32a |
+| D19 | May a card join two copies with the same body and no bug? | Yes, but only into a file that already owns the rule. The cost is a few small changes that fix nothing today | Parts 4, 5, 7 and 8 |
+| D20 | May the unknown job `export-trust` go from the Windows job list, with the one test line that expects it? | Yes | R19b |
+| D21 | F10 had nine names, and the list is lost. May the names of the new search go? | Yes, after one more search | F10 |
 
 ## Not doing, and not covered
 
