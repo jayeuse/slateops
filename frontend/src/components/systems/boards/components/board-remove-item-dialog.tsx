@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,8 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useErrorText } from "@/lib/use-error-text";
-import { cn } from "@/lib/utils";
 import { kanbanErrorMessage } from "../adapters/board-kanban-api";
 import { CARD_TAB_NAMES, type CardTab } from "../domain/kanban";
 
@@ -46,7 +46,8 @@ export function BoardRemoveItemDialog({
   onCancel: () => void;
   onConfirm: (choice: "remove" | "delete") => Promise<void>;
 }) {
-  const id = useId();
+  const removeOption = useRef<HTMLElement>(null);
+  const deleteOption = useRef<HTMLElement>(null);
   const [choice, setChoice] = useState<"remove" | "delete">("remove");
   const [pending, setPending] = useState(false);
   const [errorFailure, setError] = useErrorText();
@@ -86,7 +87,7 @@ export function BoardRemoveItemDialog({
         role="alertdialog"
         className="slim-ui"
         initialFocus={() =>
-          document.getElementById(`${id}-${canRemove ? "remove" : "delete"}`)
+          canRemove ? removeOption.current : deleteOption.current
         }
         finalFocus={finalFocus ? () => finalFocus() ?? true : undefined}
       >
@@ -104,32 +105,23 @@ export function BoardRemoveItemDialog({
                 : `Remove this item from ${name} only.`}
           </DialogDescription>
         </DialogHeader>
-        <div className="mt-4 flex flex-col gap-1">
+        <RadioGroup
+          aria-label="What to do with this item"
+          value={effectiveChoice}
+          disabled={pending}
+          onValueChange={(next) => {
+            setChoice(next as typeof choice);
+            setError(null);
+          }}
+          className="mt-4 flex flex-col gap-1"
+        >
           {canRemove ? (
             <label className={option}>
-              <input
-                id={`${id}-remove`}
-                type="radio"
-                name={`${id}-choice`}
-                className="peer sr-only"
-                checked={effectiveChoice === "remove"}
-                disabled={pending}
-                onChange={() => {
-                  setChoice("remove");
-                  setError(null);
-                }}
+              <RadioGroupItem
+                ref={removeOption}
+                value="remove"
+                className="mt-1"
               />
-              <span
-                aria-hidden="true"
-                className="peer-focus-visible:outline-ring mt-1 grid size-4 shrink-0 place-items-center rounded-full border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
-              >
-                <span
-                  className={cn(
-                    "size-2 rounded-full bg-[var(--action)]",
-                    effectiveChoice !== "remove" && "invisible",
-                  )}
-                />
-              </span>
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium">Remove from {name} only</span>
                 <span className="text-muted-foreground text-xs">
@@ -145,29 +137,11 @@ export function BoardRemoveItemDialog({
           ) : null}
           {showDelete ? (
             <label className={option}>
-              <input
-                id={`${id}-delete`}
-                type="radio"
-                name={`${id}-choice`}
-                className="peer sr-only"
-                checked={effectiveChoice === "delete"}
-                disabled={pending}
-                onChange={() => {
-                  setChoice("delete");
-                  setError(null);
-                }}
+              <RadioGroupItem
+                ref={deleteOption}
+                value="delete"
+                className="mt-1"
               />
-              <span
-                aria-hidden="true"
-                className="peer-focus-visible:outline-ring mt-1 grid size-4 shrink-0 place-items-center rounded-full border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
-              >
-                <span
-                  className={cn(
-                    "size-2 rounded-full bg-[var(--action)]",
-                    effectiveChoice !== "delete" && "invisible",
-                  )}
-                />
-              </span>
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium">Delete everywhere</span>
                 <span className="text-muted-foreground text-xs">
@@ -176,7 +150,7 @@ export function BoardRemoveItemDialog({
               </span>
             </label>
           ) : null}
-        </div>
+        </RadioGroup>
         {error ? (
           <div>
             <p role="alert" className="text-danger-text mt-4 text-sm">

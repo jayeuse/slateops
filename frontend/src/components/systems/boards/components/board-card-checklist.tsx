@@ -36,6 +36,7 @@ import {
 } from "@/lib/infinite-list-state";
 import { cn } from "@/lib/utils";
 import { SkeletonText, skeletonWidth } from "@/components/ui/skeleton-parts";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   readStamp,
   recordListDenial,
@@ -152,14 +153,10 @@ export function CardChecklist({ context }: { context: CardFieldContext }) {
                 />
               ) : (
                 <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-sm xl:min-h-8">
-                  <input
-                    type="checkbox"
-                    className="accent-foreground size-4 shrink-0"
+                  <Checkbox
                     checked={ticking.get(item.id) ?? item.done}
                     disabled={!canWrite || ticking.has(item.id)}
-                    onChange={(event) =>
-                      tick(item, event.currentTarget.checked)
-                    }
+                    onCheckedChange={(checked) => tick(item, checked)}
                   />
                   <span
                     className={cn(
