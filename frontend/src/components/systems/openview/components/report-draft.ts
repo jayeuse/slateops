@@ -4,6 +4,7 @@ import type {
   OpenViewReportRecipe,
 } from "../adapters/reports-api";
 import {
+  EMPTY_OPERATORS,
   formatFilterValueText,
   isFilterReady,
 } from "../domain/server-view-draft";
@@ -45,13 +46,6 @@ export function emptyReportDraft(moduleId = ""): ReportDraft {
     includeRowCount: false,
   };
 }
-
-const VALUELESS_OPERATORS = new Set([
-  "empty",
-  "not_empty",
-  "blank",
-  "not_blank",
-]);
 
 export function reportDraftFrom(report: OpenViewReport): ReportDraft {
   return draftFromRecipe(
@@ -185,7 +179,7 @@ function filterValue(filter: ReportFilterDraft) {
   ) {
     return filter.originalValue;
   }
-  if (VALUELESS_OPERATORS.has(filter.operator)) return null;
+  if (EMPTY_OPERATORS.has(filter.operator)) return null;
   const value = filter.value.trim();
   if (!value || value.length > 4000) {
     throw new ReportDraftError("Enter a value for each Report filter");

@@ -48,8 +48,15 @@ export function openViewEffectiveFieldType(
     : "text";
 }
 
+/** The types whose values are numbers, for a field's effective type. */
+export const NUMERIC_TYPES: ReadonlySet<string> = new Set([
+  "number",
+  "decimal",
+  "int",
+]);
+
 /** Whether a calculated field's inputs closed, so it shows no value (D16). */
-function calculatedInRepair(
+export function isCalculatedInRepair(
   field: Pick<OpenViewDataSourceField, "type" | "config">,
 ): boolean {
   if (field.type !== "calculated") return false;
@@ -63,7 +70,7 @@ export function openViewRecordFieldValue(
 ): unknown {
   if (field.type === "calculated") {
     // A field in repair shows no value, and `data` never holds the key (D6).
-    if (calculatedInRepair(field)) return undefined;
+    if (isCalculatedInRepair(field)) return undefined;
     const raw = record.calculated?.[field.id];
     if (raw === null || raw === undefined || raw === "") return raw;
     const label = record.displayValues[field.id];

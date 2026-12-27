@@ -69,7 +69,6 @@ import {
   editorFilterValidation,
   isCategoricalField,
   isNumericField,
-  NUMERIC_TYPES,
   type Aggregation,
   type ChartEditorDraft,
   type FilterDraft,
@@ -93,7 +92,10 @@ import {
   type WidgetKind,
 } from "../domain/dashboard-grid";
 import { widgetTitle } from "../domain/dashboard-widget-text";
-import { openViewEffectiveFieldType } from "../domain/record-display";
+import {
+  NUMERIC_TYPES,
+  openViewEffectiveFieldType,
+} from "../domain/record-display";
 import { ChartFilterControls } from "./chart-filter-controls";
 import { DashboardSavedCharts } from "./dashboard-saved-charts";
 import { PreviewCard } from "./dashboard-preview-card";

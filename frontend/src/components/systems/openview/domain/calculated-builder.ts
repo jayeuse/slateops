@@ -4,6 +4,12 @@ import {
   operandOptions,
   type CalculatedFieldLike,
 } from "./calculated-expression";
+import {
+  missingPart as missing,
+  namePart as named,
+  plain,
+  type SentencePart,
+} from "./guard-words";
 
 // Pure domain helpers for the calculated-field "Build" view
 // (docs/specs/automations-calculated-fields-ui.md section 2b and
@@ -101,11 +107,6 @@ export type BuilderCatalog = {
 
 export type ParseStoredFormulaResult =
   { ok: true; formula: BuilderFormula } | { ok: false; reason: string };
-
-export type SentencePart = {
-  text: string;
-  kind: "plain" | "name" | "missing";
-};
 
 export const BUILDER_OPERATOR_OPTIONS: readonly {
   value: BuilderOperator;
@@ -967,10 +968,6 @@ export function formulaFromDraft(
 // ---------------------------------------------------------------------------
 // One-sentence summary
 // ---------------------------------------------------------------------------
-
-const plain = (text: string): SentencePart => ({ text, kind: "plain" });
-const named = (text: string): SentencePart => ({ text, kind: "name" });
-const missing = (text: string): SentencePart => ({ text, kind: "missing" });
 
 function operandSentencePart(
   operand: BuilderOperand | BuilderOperandDraft,

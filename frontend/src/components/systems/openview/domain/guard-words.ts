@@ -8,7 +8,11 @@ import type {
   StatusMove,
 } from "../adapters/guards-api";
 import type { OpenViewDataSourceField } from "../adapters/views-schemas";
-import { openViewEffectiveFieldType } from "./record-display";
+import {
+  isCalculatedInRepair,
+  NUMERIC_TYPES,
+  openViewEffectiveFieldType,
+} from "./record-display";
 import { selectOptions } from "./record-form";
 
 /** A segment of a generated plain-English rule sentence. */
@@ -22,17 +26,18 @@ export type GuardFieldLookup =
   | readonly OpenViewDataSourceField[]
   | ReadonlyMap<string, OpenViewDataSourceField>;
 
-const plain = (text: string): SentencePart => ({ text, kind: "plain" });
-const namePart = (text: string): SentencePart => ({ text, kind: "name" });
-const missingPart = (text: string): SentencePart => ({ text, kind: "missing" });
+export const plain = (text: string): SentencePart => ({ text, kind: "plain" });
+export const namePart = (text: string): SentencePart => ({
+  text,
+  kind: "name",
+});
+export const missingPart = (text: string): SentencePart => ({
+  text,
+  kind: "missing",
+});
 
-const FIELD_REF_RE = /^\{f:([0-9a-f-]{36})\}$/i;
-const ANY_FIELD_REF_RE = /\{f:([0-9a-f-]{36})\}/gi;
-const NUMERIC_TYPES = new Set<OpenViewDataSourceField["type"]>([
-  "number",
-  "decimal",
-  "int",
-]);
+export const FIELD_REF_RE = /^\{f:([0-9a-f-]{36})\}$/i;
+export const ANY_FIELD_REF_RE = /\{f:([0-9a-f-]{36})\}/gi;
 const TEXT_TYPES = new Set<OpenViewDataSourceField["type"]>([
   "text",
   "long_text",
@@ -86,24 +91,12 @@ export const GUARD_OPERATOR_WORDS: Record<GuardOperator, string> = {
   not_empty: "is not empty",
 };
 
-/** Whether a calculated field is currently flagged as Needs repair. */
-export function isCalculatedFieldInRepair(
-  field: Pick<OpenViewDataSourceField, "type" | "config">,
-): boolean {
-  return (
-    field.type === "calculated" &&
-    field.config.repair !== null &&
-    field.config.repair !== undefined &&
-    field.config.repair !== false
-  );
-}
-
 /** Live module fields that may appear in a guard condition (excludes repaired calculated fields and links). */
 export function isGuardConditionField(
   field: Pick<OpenViewDataSourceField, "type" | "config">,
 ): boolean {
   if ((field.type as string) === "relationship") return false;
-  return !isCalculatedFieldInRepair(field);
+  return !isCalculatedInRepair(field);
 }
 
 /** Writable module fields that `required_when` may require. */
@@ -184,7 +177,7 @@ function formatExprWords(
   );
 }
 
-function formatLiteralWords(
+export function formatLiteralWords(
   value: unknown,
   leftField: OpenViewDataSourceField | undefined,
 ): string {
@@ -269,7 +262,7 @@ export function guardConditionSummary(
   return conditionsText;
 }
 
-function normalizeFieldList(
+export function normalizeFieldList(
   fields: GuardFieldLookup,
 ): readonly OpenViewDataSourceField[] {
   return Array.isArray(fields)
@@ -279,7 +272,7 @@ function normalizeFieldList(
       );
 }
 
-function lookupFieldById(
+export function lookupFieldById(
   fieldId: string,
   fields: GuardFieldLookup,
 ): OpenViewDataSourceField | undefined {
@@ -294,7 +287,7 @@ function lookupFieldById(
   );
 }
 
-function fieldSentencePart(
+export function fieldSentencePart(
   fieldId: string | null | undefined,
   fields: GuardFieldLookup,
 ): { part: SentencePart; field: OpenViewDataSourceField | undefined } {
@@ -306,7 +299,7 @@ function fieldSentencePart(
     : { part: missingPart("Removed field"), field: undefined };
 }
 
-function joinedSentenceParts(
+export function joinedSentenceParts(
   groups: SentencePart[][],
   word: string,
 ): SentencePart[] {

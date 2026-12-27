@@ -26,16 +26,25 @@ import {
   type CalculatedLinkContext,
 } from "./calculated-expression";
 import {
+  ANY_FIELD_REF_RE,
   conditionDraftFromWire,
   conditionWireFromDraft,
+  FIELD_REF_RE,
+  fieldSentencePart,
+  formatLiteralWords,
   GUARD_OPERATOR_WORDS,
   isGuardConditionField,
+  joinedSentenceParts,
+  lookupFieldById,
+  missingPart,
+  namePart,
+  normalizeFieldList,
+  plain,
   type GuardConditionDraft,
   type GuardFieldLookup,
   type SentencePart,
 } from "./guard-words";
 import { openViewEffectiveFieldType } from "./record-display";
-import { selectOptions } from "./record-form";
 import { ordinal } from "./report-words";
 
 export type { SentencePart };
@@ -171,12 +180,6 @@ export type AutomationRuleDraft = {
   actions: AutomationActionDraft[];
 };
 
-const plain = (text: string): SentencePart => ({ text, kind: "plain" });
-const namePart = (text: string): SentencePart => ({ text, kind: "name" });
-const missingPart = (text: string): SentencePart => ({ text, kind: "missing" });
-
-const FIELD_REF_RE = /^\{f:([0-9a-f-]{36})\}$/i;
-const ANY_FIELD_REF_RE = /\{f:([0-9a-f-]{36})\}/gi;
 const LINK_OUT_RE = /^\{l:([0-9a-f-]{36}):out:([0-9a-f-]{36})\}$/i;
 const TODAY_CALL_RE = /\bTODAY\s*\(\s*\)/i;
 const SCHEDULE_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -230,77 +233,15 @@ export function timeBasedFieldIds(
   return timeBased;
 }
 
-function normalizeFields(
-  fields: GuardFieldLookup,
-): readonly OpenViewDataSourceField[] {
-  return Array.isArray(fields)
-    ? fields
-    : Array.from(
-        (fields as ReadonlyMap<string, OpenViewDataSourceField>).values(),
-      );
-}
-
-function lookupField(
-  fieldId: string,
-  fields: GuardFieldLookup,
-): OpenViewDataSourceField | undefined {
-  if (!Array.isArray(fields)) {
-    const direct = (fields as ReadonlyMap<string, OpenViewDataSourceField>).get(
-      fieldId,
-    );
-    if (direct) return direct;
-  }
-  const lowered = fieldId.toLowerCase();
-  return normalizeFields(fields).find(
-    (field) => field.id.toLowerCase() === lowered,
-  );
-}
-
-function fieldPart(
-  fieldId: string | null | undefined,
-  fields: GuardFieldLookup,
-): { part: SentencePart; field: OpenViewDataSourceField | undefined } {
-  const trimmed = fieldId?.trim() ?? "";
-  if (!trimmed) return { part: missingPart("a field"), field: undefined };
-  const match = lookupField(trimmed, fields);
-  return match
-    ? { part: namePart(match.name), field: match }
-    : { part: missingPart("Removed field"), field: undefined };
-}
-
 function formatExpr(expr: string, fields: GuardFieldLookup): string {
-  const all = normalizeFields(fields);
+  const all = normalizeFieldList(fields);
   const single = FIELD_REF_RE.exec(expr.trim());
   if (single) {
-    return lookupField(single[1]!, fields)?.name ?? "Removed field";
+    return lookupFieldById(single[1]!, fields)?.name ?? "Removed field";
   }
   return expr.replace(
     ANY_FIELD_REF_RE,
-    (_whole, id: string) => lookupField(id, all)?.name ?? "Removed field",
-  );
-}
-
-function formatLiteral(
-  value: unknown,
-  leftField: OpenViewDataSourceField | undefined,
-): string {
-  if (value === null || value === undefined) return "empty";
-  if (leftField) {
-    const effective = openViewEffectiveFieldType(leftField);
-    if (effective === "select" && typeof value === "string") {
-      const option = selectOptions(leftField).find((opt) => opt.id === value);
-      if (option) return option.label;
-    }
-    if (effective === "boolean" && typeof value === "boolean") {
-      return value ? "On" : "Off";
-    }
-  }
-  return String(value);
-}
-
-function joinedParts(groups: SentencePart[][], word: string): SentencePart[] {
-  return groups.flatMap((group, index) =>
-    index ? [plain(word), ...group] : group,
+    (_whole, id: string) => lookupFieldById(id, all)?.name ?? "Removed field",
   );
 }
 
@@ -350,7 +291,7 @@ function resolveWireConditionLeft(
   if (!trimmed) return { part: missingPart("a field"), field: undefined };
   const fieldMatch = FIELD_REF_RE.exec(trimmed);
   if (fieldMatch) {
-    return fieldPart(fieldMatch[1], context.fields);
+    return fieldSentencePart(fieldMatch[1], context.fields);
   }
   if (LINK_OUT_RE.test(trimmed)) {
     return resolveLinkPathLeft(trimmed, context);
@@ -371,7 +312,7 @@ function resolveWireRightPart(
     if (!trimmed) return missingPart("a value");
     const fieldMatch = FIELD_REF_RE.exec(trimmed);
     return fieldMatch
-      ? fieldPart(fieldMatch[1], fields).part
+      ? fieldSentencePart(fieldMatch[1], fields).part
       : namePart(formatExpr(trimmed, fields));
   }
   if (right !== null && typeof right === "object" && "literal" in right) {
@@ -383,7 +324,7 @@ function resolveWireRightPart(
     ) {
       return missingPart("a value");
     }
-    return namePart(formatLiteral(lit, leftField));
+    return namePart(formatLiteralWords(lit, leftField));
   }
   return missingPart("a value");
 }
@@ -453,7 +394,7 @@ function dateReachedParts(
   context: RuleLookupContext,
 ): SentencePart[] {
   const mod = context.moduleName?.trim() ?? "";
-  const { part } = fieldPart(whenFieldId, context.fields);
+  const { part } = fieldSentencePart(whenFieldId, context.fields);
   const lead = mod
     ? [plain("When a "), namePart(mod), plain("'s "), part, plain(" ")]
     : [plain("When "), part, plain(" ")];
@@ -532,7 +473,7 @@ function wireWhenParts(
         ? [plain("When any field on a "), namePart(mod), plain(" changes")]
         : [plain("When any field changes")];
     }
-    const { part } = fieldPart(rule.whenFieldId, context.fields);
+    const { part } = fieldSentencePart(rule.whenFieldId, context.fields);
     return mod
       ? [plain("When a "), namePart(mod), plain("'s "), part, plain(" changes")]
       : [plain("When "), part, plain(" changes")];
@@ -543,7 +484,7 @@ function wireWhenParts(
   if (rule.whenKind === "schedule") {
     return scheduleWhenParts(rule.schedule);
   }
-  const { part: whenFieldPart, field: whenField } = fieldPart(
+  const { part: whenFieldPart, field: whenField } = fieldSentencePart(
     rule.whenFieldId,
     context.fields,
   );
@@ -594,7 +535,7 @@ function whoConditionParts(
     }
     case "is_field":
     case "is_not_field": {
-      const { part } = fieldPart(input.fieldId, context.fields);
+      const { part } = fieldSentencePart(input.fieldId, context.fields);
       return [
         plain(
           input.who === "is_field"
@@ -645,10 +586,10 @@ function wireActionValuePart(
         ? namePart("empty")
         : missingPart("a value");
     }
-    return namePart(formatLiteral(value.literal, targetField));
+    return namePart(formatLiteralWords(value.literal, targetField));
   }
   if ("copy" in value) {
-    return fieldPart(value.copy, fields).part;
+    return fieldSentencePart(value.copy, fields).part;
   }
   const trimmed = value.expression.trim();
   return trimmed
@@ -678,11 +619,11 @@ function notifyRecipientParts(
   for (const fid of action.userFieldIds) {
     entries.push([
       plain("the person in "),
-      fieldPart(fid, context.fields).part,
+      fieldSentencePart(fid, context.fields).part,
     ]);
   }
   if (entries.length === 0) return [missingPart("recipients")];
-  if (entries.length <= 2) return joinedParts(entries, ", ");
+  if (entries.length <= 2) return joinedSentenceParts(entries, ", ");
   return [
     ...entries[0]!,
     plain(", "),
@@ -697,7 +638,7 @@ function wireActionParts(
 ): SentencePart[] {
   switch (action.kind) {
     case "set_field": {
-      const { part: targetPart, field: targetField } = fieldPart(
+      const { part: targetPart, field: targetField } = fieldSentencePart(
         action.fieldId,
         context.fields,
       );
@@ -778,7 +719,7 @@ function draftConditionParts(
   let leftPart: SentencePart;
   let leftField: OpenViewDataSourceField | undefined;
   if (cond.leftFieldId.trim()) {
-    ({ part: leftPart, field: leftField } = fieldPart(
+    ({ part: leftPart, field: leftField } = fieldSentencePart(
       cond.leftFieldId,
       context.fields,
     ));
@@ -798,7 +739,7 @@ function draftConditionParts(
 
   let rightPart: SentencePart;
   if (cond.rightMode === "field") {
-    rightPart = fieldPart(cond.rightFieldId, context.fields).part;
+    rightPart = fieldSentencePart(cond.rightFieldId, context.fields).part;
   } else {
     const trimmed = cond.rightLiteral.trim();
     if (!trimmed) {
@@ -809,7 +750,7 @@ function draftConditionParts(
     ) {
       rightPart = namePart(trimmed === "true" ? "On" : "Off");
     } else {
-      rightPart = namePart(formatLiteral(trimmed, leftField));
+      rightPart = namePart(formatLiteralWords(trimmed, leftField));
     }
   }
   return { parts: [leftPart, plain(` ${opWord} `), rightPart], leftField };
@@ -831,7 +772,7 @@ function draftWhenParts(
         ? [plain("When any field on a "), namePart(mod), plain(" changes")]
         : [plain("When any field changes")];
     }
-    const { part } = fieldPart(draft.whenFieldId, context.fields);
+    const { part } = fieldSentencePart(draft.whenFieldId, context.fields);
     return mod
       ? [plain("When a "), namePart(mod), plain("'s "), part, plain(" changes")]
       : [plain("When "), part, plain(" changes")];
@@ -842,7 +783,7 @@ function draftWhenParts(
   if (draft.whenKind === "schedule") {
     return scheduleWhenParts(draft.schedule);
   }
-  const { part: whenFieldPart, field: whenField } = fieldPart(
+  const { part: whenFieldPart, field: whenField } = fieldSentencePart(
     draft.whenFieldId,
     context.fields,
   );
@@ -856,7 +797,7 @@ function draftWhenParts(
   let rightPart: SentencePart | null = null;
   if (cond.operator !== "empty" && cond.operator !== "not_empty") {
     if (cond.rightMode === "field") {
-      rightPart = fieldPart(cond.rightFieldId, context.fields).part;
+      rightPart = fieldSentencePart(cond.rightFieldId, context.fields).part;
     } else if (cond.rightMode === "expression") {
       const trimmed = cond.rightLiteral.trim();
       rightPart = trimmed
@@ -865,7 +806,7 @@ function draftWhenParts(
     } else {
       const trimmed = cond.rightLiteral.trim();
       rightPart = trimmed
-        ? namePart(formatLiteral(trimmed, whenField))
+        ? namePart(formatLiteralWords(trimmed, whenField))
         : missingPart("a value");
     }
   }
@@ -878,7 +819,7 @@ function draftActionParts(
 ): SentencePart[] {
   switch (action.kind) {
     case "set_field": {
-      const { part: targetPart, field: targetField } = fieldPart(
+      const { part: targetPart, field: targetField } = fieldSentencePart(
         action.fieldId,
         context.fields,
       );
@@ -888,7 +829,7 @@ function draftActionParts(
           plain("set "),
           targetPart,
           plain(" to the value of "),
-          fieldPart(action.copyFieldId, context.fields).part,
+          fieldSentencePart(action.copyFieldId, context.fields).part,
         ];
       }
       if (action.valueMode === "expression") {
@@ -899,7 +840,7 @@ function draftActionParts(
       } else {
         const trimmed = action.literal.trim();
         valuePart = trimmed
-          ? namePart(formatLiteral(trimmed, targetField))
+          ? namePart(formatLiteralWords(trimmed, targetField))
           : missingPart("a value");
       }
       return [plain("set "), targetPart, plain(" to "), valuePart];
@@ -977,13 +918,13 @@ export function ruleSentenceParts(
     wireConditionParts(cond, effectiveContext),
   );
   const condClause = condGroups.length
-    ? [plain(", if "), ...joinedParts(condGroups, joinWord)]
+    ? [plain(", if "), ...joinedSentenceParts(condGroups, joinWord)]
     : [];
   const actionGroups = rule.actions.map((action) =>
     wireActionParts(action, effectiveContext),
   );
   const thenClause = actionGroups.length
-    ? joinedParts(actionGroups, " and ")
+    ? joinedSentenceParts(actionGroups, " and ")
     : [missingPart("no action yet")];
   return [...when, ...condClause, plain(" → "), ...thenClause];
 }
@@ -1025,13 +966,13 @@ export function ruleDraftSentenceParts(
     (cond) => draftConditionParts(cond, effectiveContext).parts,
   );
   const condClause = condGroups.length
-    ? [plain(", if "), ...joinedParts(condGroups, joinWord)]
+    ? [plain(", if "), ...joinedSentenceParts(condGroups, joinWord)]
     : [];
   const actionGroups = draft.actions.map((action) =>
     draftActionParts(action, effectiveContext),
   );
   const thenClause = actionGroups.length
-    ? joinedParts(actionGroups, " and ")
+    ? joinedSentenceParts(actionGroups, " and ")
     : [missingPart("no action yet")];
   return [...when, ...condClause, plain(" → "), ...thenClause];
 }

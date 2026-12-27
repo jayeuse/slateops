@@ -17,16 +17,18 @@ import { assignableUsersOptions } from "../adapters/openview-queries";
 import type { OpenViewDataSourceField } from "../adapters/views-api";
 import {
   COMMON_FILTER_OPERATORS,
-  EMPTY_OPERATORS,
-  NUMERIC_TYPES,
   operatorLabel,
   operatorsFor,
   type FilterDraft,
   type FilterLogic,
   type FilterOperator,
 } from "../domain/chart-query";
-import { openViewEffectiveFieldType } from "../domain/record-display";
+import {
+  NUMERIC_TYPES,
+  openViewEffectiveFieldType,
+} from "../domain/record-display";
 import { selectOptions } from "../domain/record-form";
+import { EMPTY_OPERATORS } from "../domain/server-view-draft";
 
 type ChartFilterControlsProps = {
   moduleId: string;
