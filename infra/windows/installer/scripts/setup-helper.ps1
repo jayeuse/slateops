@@ -519,11 +519,10 @@ try {
             if ($InputFile) { $innoLog = Assert-InsideRoot $InputFile }
             $bundle = Join-Path $helperRoot ('linux-{0}.tar.gz' -f $RunId)
             $staging = Join-Path $helperRoot ('report-{0}' -f $RunId)
-            $trusted = ((Test-StateFolder -Layout $layout -ServiceSid $serviceSid).code -eq 'safe')
+            $stateCode = (Test-StateFolder -Layout $layout -ServiceSid $serviceSid).code
             $version = ''
             try { $version = (Read-HelperVersion).version } catch { $version = '' }
-            $absent = ((Test-StateFolder -Layout $layout -ServiceSid $serviceSid).code -eq 'absent')
-            $made = New-ReportStaging -Layout $layout -StagingDir $staging -RunId $RunId -InnoLog $innoLog -LinuxBundle $bundle -SetupVersion $version -StateTrusted:$trusted -StateAbsent:$absent -HelperLogs (Join-Path $helperRoot 'logs')
+            $made = New-ReportStaging -Layout $layout -StagingDir $staging -RunId $RunId -InnoLog $innoLog -LinuxBundle $bundle -SetupVersion $version -StateTrusted:($stateCode -eq 'safe') -StateAbsent:($stateCode -eq 'absent') -HelperLogs (Join-Path $helperRoot 'logs')
             $result = New-StepResult -Code 'collected' -MessageKey 'report.collected' -Values $made
         }
         'report-zip' {
