@@ -105,27 +105,48 @@ function Get-VhdSizeGB {
     return [int]$size
 }
 
-function Test-DataFolderChoice {
-    # DEC-0041 (AC-W1): S07 checks the chosen folder on Next with the rules of
-    # Initialize-DataFolder and writes nothing; prepare-data checks it again on S12, right before
-    # it writes. Codes: ready, path_invalid, data_folder_parent_unsafe, drive_not_fixed_ntfs,
-    # not_empty.
+function Get-DataFolderFact {
+    # The rules for the data folder: S07 uses them on Next, and prepare-data uses them again right
+    # before it writes. "problems" holds the unsafe folders above it, which each caller logs.
+    # "disk" is the drive, once the check got that far. Writes nothing.
     param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$DataRoot, [switch]$AllowKept)
-    if (-not (Test-DataRootPath $DataRoot)) { return New-StepResult -Code 'path_invalid' -MessageKey 'setup.data.path_invalid' }
-    $parents = @(Get-FolderParentProblem -Path $DataRoot)
-    if ($parents.Count -gt 0) {
-        foreach ($problem in $parents) { Write-RunLog 'setup.data' 'INFO' ('S07 check: {0}' -f $problem) }
-        return New-StepResult -Code 'data_folder_parent_unsafe' -MessageKey 'setup.data.data_folder_parent_unsafe' -Values @{ reason = ($parents[0] -split ':')[0] }
+    $fact = @{ step = $null; problems = @(); disk = $null }
+    if (-not (Test-DataRootPath $DataRoot)) {
+        $fact.step = New-StepResult -Code 'path_invalid' -MessageKey 'setup.data.path_invalid'
+        return $fact
     }
-    $disk = Get-CimInstance -ClassName Win32_LogicalDisk -Filter ("DeviceID='{0}'" -f $DataRoot.Substring(0, 2))
-    if ((-not $disk) -or ([int]$disk.DriveType -ne 3) -or ([string]$disk.FileSystem -ne 'NTFS')) { return New-StepResult -Code 'drive_not_fixed_ntfs' -MessageKey 'setup.data.drive_not_fixed_ntfs' }
+    # S91-2: every folder above the data folder must keep it in place (W8 writes the copy).
+    $fact.problems = @(Get-FolderParentProblem -Path $DataRoot)
+    if ($fact.problems.Count -gt 0) {
+        $fact.step = New-StepResult -Code 'data_folder_parent_unsafe' -MessageKey 'setup.data.data_folder_parent_unsafe' -Values @{ reason = ($fact.problems[0] -split ':')[0] }
+        return $fact
+    }
+    $fact.disk = Get-CimInstance -ClassName Win32_LogicalDisk -Filter ("DeviceID='{0}'" -f $DataRoot.Substring(0, 2))
+    if ((-not $fact.disk) -or ([int]$fact.disk.DriveType -ne 3) -or ([string]$fact.disk.FileSystem -ne 'NTFS')) {
+        $fact.step = New-StepResult -Code 'drive_not_fixed_ntfs' -MessageKey 'setup.data.drive_not_fixed_ntfs'
+        return $fact
+    }
     if (Test-Path -LiteralPath $DataRoot) {
         $allowed = @('distro', 'payload')
         if ($AllowKept) { $allowed += 'kept' }
         $owned = @(Get-ChildItem -LiteralPath $DataRoot -Force | Where-Object { $allowed -notcontains $_.Name })
-        if ($owned.Count -gt 0) { return New-StepResult -Code 'not_empty' -MessageKey 'setup.data.not_empty' }
+        if ($owned.Count -gt 0) {
+            $fact.step = New-StepResult -Code 'not_empty' -MessageKey 'setup.data.not_empty'
+            return $fact
+        }
     }
-    return New-StepResult -Code 'ready' -MessageKey 'setup.data.ready'
+    $fact.step = New-StepResult -Code 'ready' -MessageKey 'setup.data.ready'
+    return $fact
+}
+
+function Test-DataFolderChoice {
+    # DEC-0041 (AC-W1): S07 checks the chosen folder on Next and writes nothing; prepare-data
+    # checks it again on S12, right before it writes. Codes: ready, path_invalid,
+    # data_folder_parent_unsafe, drive_not_fixed_ntfs, not_empty.
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$DataRoot, [switch]$AllowKept)
+    $fact = Get-DataFolderFact -DataRoot $DataRoot -AllowKept:$AllowKept
+    foreach ($problem in $fact.problems) { Write-RunLog 'setup.data' 'INFO' ('S07 check: {0}' -f $problem) }
+    return $fact.step
 }
 
 function Initialize-DataFolder {
@@ -141,30 +162,17 @@ function Initialize-DataFolder {
         # DEC-0039: the label of <label>.local (the S08 short name), frozen here for the install.
         [string]$Label = ''
     )
-    if (-not (Test-DataRootPath $DataRoot)) { return New-StepResult -Code 'path_invalid' -MessageKey 'setup.data.path_invalid' }
+    $fact = Get-DataFolderFact -DataRoot $DataRoot -AllowKept:$AllowKept
+    foreach ($problem in $fact.problems) { Write-RunLog 'setup.data' 'FAIL' $problem }
+    if ($fact.step.code -ne 'ready') { return $fact.step }
     if ($Label -and -not (Test-AddressLabel $Label)) { return New-StepResult -Code 'label_invalid' -MessageKey 'setup.data.label_invalid' }
-    # S91-2: every folder above the data folder must keep it in place (W8 writes the copy).
-    $parents = @(Get-FolderParentProblem -Path $DataRoot)
-    if ($parents.Count -gt 0) {
-        foreach ($problem in $parents) { Write-RunLog 'setup.data' 'FAIL' $problem }
-        return New-StepResult -Code 'data_folder_parent_unsafe' -MessageKey 'setup.data.data_folder_parent_unsafe' -Values @{ reason = ($parents[0] -split ':')[0] }
-    }
-    $drive = $DataRoot.Substring(0, 2)
-    $disk = Get-CimInstance -ClassName Win32_LogicalDisk -Filter ("DeviceID='{0}'" -f $drive)
-    if ((-not $disk) -or ([int]$disk.DriveType -ne 3) -or ([string]$disk.FileSystem -ne 'NTFS')) { return New-StepResult -Code 'drive_not_fixed_ntfs' -MessageKey 'setup.data.drive_not_fixed_ntfs' }
-    if ((Test-Path -LiteralPath $DataRoot) -and (@(Get-ChildItem -LiteralPath $DataRoot -Force).Count -gt 0)) {
-        $allowed = @('distro', 'payload')
-        if ($AllowKept) { $allowed += 'kept' }
-        $owned = @(Get-ChildItem -LiteralPath $DataRoot -Force | Where-Object { $allowed -notcontains $_.Name })
-        if ($owned.Count -gt 0) { return New-StepResult -Code 'not_empty' -MessageKey 'setup.data.not_empty' }
-    }
     Set-LayoutDataRoot -Layout $Layout -DataRoot $DataRoot
     $problems = @(Initialize-ProtectedTree -Tree $Layout.DataTree -ServiceSid $ServiceSid)
     if ($problems.Count -gt 0) {
         foreach ($problem in $problems) { Write-RunLog 'setup.data' 'FAIL' $problem }
         return New-StepResult -Code 'unsafe' -MessageKey 'setup.data.unsafe'
     }
-    $size = Get-VhdSizeGB -FreeBytes ([long]$disk.FreeSpace)
+    $size = Get-VhdSizeGB -FreeBytes ([long]$fact.disk.FreeSpace)
     # TASK-0097 AC-1: a run again on the same folder (every resume before the background
     # preparation finished) keeps the recorded disk limit; a disk already imported has that size.
     if (Test-Path -LiteralPath $Layout.StateFile -PathType Leaf) {
