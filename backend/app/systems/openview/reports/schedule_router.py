@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import CurrentIdentity, get_current_identity, get_current_user
+from app.common.preconditions import stale_revision
 from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.systems.access.policy.checks import module_filter, require_fresh_module_access
@@ -240,11 +241,7 @@ def update_report_schedule(
     if policy is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Report schedule not found")
     if policy.revision != payload.revision:
-        raise _conflict(
-            "stale_revision",
-            "Schedule changed; reload before saving",
-            current_revision=policy.revision,
-        )
+        raise stale_revision("Schedule", policy.revision)
     values: dict[str, object] = {
         "enabled": policy.enabled,
         "cadence": policy.cadence,

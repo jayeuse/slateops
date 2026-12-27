@@ -17,6 +17,7 @@ from app.common.listing import (
     StandardListResponse,
     execute_standard_list,
 )
+from app.common.preconditions import stale_revision
 from app.core.database import get_db
 from app.systems.access.policy.checks import require_module_access
 from app.systems.access.policy.models import AccessLevel
@@ -83,14 +84,6 @@ def _conflict(code: str, message: str, **extra: int) -> HTTPException:
     return HTTPException(
         status.HTTP_409_CONFLICT,
         detail={"code": code, "message": message, **extra},
-    )
-
-
-def _stale_revision(current_revision: int) -> HTTPException:
-    return _conflict(
-        "stale_revision",
-        "View changed; reload before saving",
-        current_revision=current_revision,
     )
 
 
@@ -299,7 +292,7 @@ def update_view(
     _active_module(db, current.module_id)
     view = get_view(db, user, view_id, write=True)
     if view.revision != payload.revision:
-        raise _stale_revision(view.revision)
+        raise stale_revision("View", view.revision)
     if view.is_deleted:
         raise _conflict("view_archived", "Restore the view before editing it")
 
@@ -356,7 +349,7 @@ def archive_view(
     _active_module(db, current.module_id)
     view = get_view(db, user, view_id, write=True)
     if view.revision != revision:
-        raise _stale_revision(view.revision)
+        raise stale_revision("View", view.revision)
     if view.is_deleted:
         raise _conflict("view_archived", "The view is already archived")
     # An archived view is no longer the module's default.
@@ -380,7 +373,7 @@ def restore_view(
     _active_module(db, current.module_id)
     view = get_view(db, user, view_id, write=True)
     if view.revision != payload.revision:
-        raise _stale_revision(view.revision)
+        raise stale_revision("View", view.revision)
     if not view.is_deleted:
         raise _conflict("view_not_archived", "The view is already active")
     view.is_deleted = False

@@ -26,6 +26,10 @@ import {
 } from "./openview-access";
 import type { OpenViewPage } from "./views-api";
 import {
+  parseStaleRevisionConflict,
+  type OpenViewConflict,
+} from "./views-schemas";
+import {
   filterOperatorSchema,
   filterValueSchema,
   serializeOpenViewQueryDefinition,
@@ -348,12 +352,6 @@ const revisionInputSchema = z
   .object({ id: uuidSchema, revision: z.number().int().min(1) })
   .strict();
 
-const reportConflictDetailSchema = z
-  .object({
-    code: z.literal("stale_revision"),
-    current_revision: z.number().int().min(1).optional(),
-  })
-  .passthrough();
 const reportErrorCodeSchema = z.enum([
   "report_invalid",
   "report_archived",
@@ -382,11 +380,7 @@ export type OpenViewReportRun = z.output<typeof wireReportRunSchema>;
 export type OpenViewSharedReportRun = z.output<
   typeof wireSharedReportRunSchema
 >;
-export type OpenViewReportConflict = {
-  code: "stale_revision";
-  message?: string;
-  currentRevision?: number;
-};
+export type OpenViewReportConflict = OpenViewConflict;
 export type OpenViewReportCsv = { blob: Blob; filename: string };
 export type OpenViewReportListOptions = z.input<typeof listOptionsSchema>;
 export type OpenViewReportCreateInput = z.input<typeof createInputSchema>;
@@ -744,16 +738,8 @@ export async function downloadOpenViewReportRunCsv(
 export function getOpenViewReportConflict(
   error: unknown,
 ): OpenViewReportConflict | null {
-  if (!(error instanceof ApiError) || error.status !== 409) return null;
-  const parsed = reportConflictDetailSchema.safeParse(error.details);
-  if (!parsed.success) return null;
-  return {
-    code: parsed.data.code,
-    message: reportErrorMessages.stale_revision,
-    ...(parsed.data.current_revision === undefined
-      ? {}
-      : { currentRevision: parsed.data.current_revision }),
-  };
+  const stale = parseStaleRevisionConflict(error);
+  return stale && { ...stale, message: reportErrorMessages.stale_revision };
 }
 
 export async function previewReportPurge(

@@ -13,6 +13,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
+from app.common.preconditions import stale_revision
 from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.systems.access.policy.checks import module_filter
@@ -76,9 +77,7 @@ def _database_errors(db: Session) -> Iterator[None]:
 
 def _revision(chart: Chart, revision: int) -> None:
     if chart.revision != revision:
-        raise service.conflict(
-            "stale_revision", "Chart changed; reload before saving", current_revision=chart.revision
-        )
+        raise stale_revision("Chart", chart.revision, service.CACHE)
 
 
 @router.get("", response_model=StandardListResponse[ChartResponse], operation_id="list_charts")

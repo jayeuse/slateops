@@ -14,6 +14,7 @@ from app.common.listing import (
     ListQuerySpec,
     execute_standard_list,
 )
+from app.common.preconditions import stale_revision
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.scope import includes
@@ -67,14 +68,6 @@ def _conflict(code: str, message: str, **extra: int) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
         detail={"code": code, "message": message, **extra},
-    )
-
-
-def _stale_revision(current_revision: int) -> HTTPException:
-    return _conflict(
-        "stale_revision",
-        "Board changed; reload before saving",
-        current_revision=current_revision,
     )
 
 
@@ -196,7 +189,7 @@ def update_board(
 ) -> BoardResponse:
     board = _board_with_access(db, user, board_id, AccessLevel.MANAGE, lock=True)
     if board.revision != payload.revision:
-        raise _stale_revision(board.revision)
+        raise stale_revision("Board", board.revision)
     if board.status == BoardStatus.ARCHIVED:
         raise _conflict("board_archived", "Restore the Board before editing it")
 
@@ -236,7 +229,7 @@ def archive_board(
     board = _board_with_access(db, user, board_id, AccessLevel.MANAGE, lock=True)
     _project_board(board)
     if board.revision != payload.revision:
-        raise _stale_revision(board.revision)
+        raise stale_revision("Board", board.revision)
     if board.status == BoardStatus.ARCHIVED:
         raise _conflict("board_archived", "The Board is already archived")
     board.status = BoardStatus.ARCHIVED
@@ -256,7 +249,7 @@ def restore_board(
     board = _board_with_access(db, user, board_id, AccessLevel.MANAGE, lock=True)
     _project_board(board)
     if board.revision != payload.revision:
-        raise _stale_revision(board.revision)
+        raise stale_revision("Board", board.revision)
     if board.status != BoardStatus.ARCHIVED:
         raise _conflict("board_not_archived", "The Board is not archived")
     board.status = BoardStatus.ACTIVE

@@ -82,6 +82,7 @@ def test_manager_creates_lists_reads_and_updates_a_report_with_stale_revision(
         stale = client.patch(f"/api/reports/{report_id}", json={"revision": 1, "name": "Stale"})
         assert stale.status_code == 409
         assert stale.json()["detail"]["code"] == "stale_revision"
+        assert stale.json()["detail"]["message"] == "Report changed; reload before saving"
         assert stale.json()["detail"]["current_revision"] == 2
 
     stored = db.get(Report, report_id)

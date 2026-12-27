@@ -57,7 +57,7 @@ One card is one PR. Report to the owner after each group, then continue.
 | 3. Edit conflicts | R10a Match by time | S | | PR open: #280 |
 | | R10b Match of sheets and rows | S | | PR open: #281 |
 | | R10c Match in Comms | S | | PR open: #282 |
-| | R10d "Someone changed this first" reply | S | | not started |
+| | R10d "Someone changed this first" reply | S | | PR open: #283 |
 | 4. Automations | R11 Shared locks and database errors | M | | not started |
 | | R12 Shared condition types | S | R11 | not started |
 | 5. Sign-in | R13a One authenticator check | S | | not started |

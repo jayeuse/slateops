@@ -44,6 +44,9 @@ def test_department_manager_creates_reads_pages_edits_archives_and_restores(char
             f"/api/charts/{identifier}", json={"revision": 1, "name": "Lost update"}
         )
         assert stale.status_code == 409 and stale.json()["detail"]["code"] == "stale_revision"
+        assert stale.json()["detail"]["message"] == "Chart changed; reload before saving"
+        assert stale.json()["detail"]["current_revision"] == 2
+        assert stale.headers["Cache-Control"] == "private, no-store"
         archived = client.delete(f"/api/charts/{identifier}", params={"revision": 2})
         assert archived.status_code == 204 and archived.content == b""
         assert (
