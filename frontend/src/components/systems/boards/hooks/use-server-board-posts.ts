@@ -365,6 +365,7 @@ export async function loadPublishedPostFeed(
   appliedSearch = "",
   authorId: string | null = null,
   options: PostFeedQueryOptions = defaultPostFeedQuery,
+  signal?: AbortSignal,
 ): Promise<BoardPostPage> {
   return listBoardPosts(boardId, {
     view: "published",
@@ -374,6 +375,7 @@ export async function loadPublishedPostFeed(
     sortOrder: options.sortOrder,
     search: normalizePublishedPostSearch(appliedSearch) || undefined,
     authorId: authorId ?? undefined,
+    signal,
   });
 }
 
@@ -395,6 +397,7 @@ export async function loadDraftCollection(
     PostFeedQueryOptions,
     "sortBy" | "sortOrder"
   > = defaultPostFeedQuery,
+  signal?: AbortSignal,
 ): Promise<{ items: BoardPost[]; boardRevision: number }> {
   const items: BoardPost[] = [];
   let boardRevision = 0;
@@ -407,6 +410,7 @@ export async function loadDraftCollection(
       sortOrder: options.sortOrder,
       search: normalizePublishedPostSearch(appliedSearch) || undefined,
       authorId: authorId ?? undefined,
+      signal,
     });
     items.push(...page.items);
     boardRevision = page.boardRevision;
@@ -446,6 +450,7 @@ export async function loadPostList(
   appliedSearch = "",
   authorId: string | null = null,
   options: PostFeedQueryOptions = defaultPostFeedQuery,
+  signal?: AbortSignal,
 ): Promise<BoardPostPage> {
   if (state === "published")
     return loadPublishedPostFeed(
@@ -454,6 +459,7 @@ export async function loadPostList(
       appliedSearch,
       authorId,
       options,
+      signal,
     );
   if (state === "archived")
     return listBoardPosts(boardId, {
@@ -464,12 +470,14 @@ export async function loadPostList(
       sortOrder: options.sortOrder,
       search: normalizePublishedPostSearch(appliedSearch) || undefined,
       authorId: authorId ?? undefined,
+      signal,
     });
   const collection = await loadDraftCollection(
     boardId,
     appliedSearch,
     authorId,
     options,
+    signal,
   );
   return pageOfCollection(
     collection.items.filter((post) => postMatchesState(post, state)),
