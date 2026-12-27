@@ -9,16 +9,17 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import Numeric, Select, and_, cast, event, func, literal_column, select
+from sqlalchemy import Numeric, Select, and_, cast, func, literal_column, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.common.expressions.grammar import Binary, Call, Negate, Node, PathRef
+from app.core.database.transaction_cache import TransactionCache
 from app.systems.manage.licensing.limits import has_feature as has_feature
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.records.models import Record
-from app.systems.sandbox.relationships.locking import wait_briefly_for_locks
+from app.systems.sandbox.relationships.locking import is_deadlock_error, wait_briefly_for_locks
 from app.systems.sandbox.relationships.models import RelationshipEdge
 
 _CALC_CACHE_KEY = "slateops.org_calculated_fields"
@@ -64,60 +65,20 @@ def has_rollup_or_lookup(fields: Sequence[Field]) -> bool:
     )
 
 
-def _info_dict(db: Session) -> dict[str, Any] | None:
-    info = getattr(db, "info", None)
-    return info if isinstance(info, dict) else None
+_calculated_cache = TransactionCache[list[Field]](_CALC_CACHE_KEY, source=Field)
 
 
 def remember_org_calculated_fields(db: Session, org_id: UUID, fields: Sequence[Field]) -> None:
     """Cache the organization's live calculated fields for the active transaction."""
 
-    info = _info_dict(db)
-    tx = db.get_transaction() if info is not None and isinstance(db, Session) else None
-    if info is None or tx is None:
-        return
-    info[_CALC_CACHE_KEY] = (tx, org_id, list(fields))
+    _calculated_cache.remember(db, org_id, list(fields))
 
 
 def recall_org_calculated_fields(db: Session, org_id: UUID) -> list[Field] | None:
     """Return cached live calculated fields for this transaction, or ``None``."""
 
-    info = _info_dict(db)
-    if info is None or not isinstance(db, Session):
-        return None
-    cached = info.get(_CALC_CACHE_KEY)
-    if cached is None:
-        return None
-    tx, cached_org, fields = cached
-    if tx is not db.get_transaction() or cached_org != org_id:
-        info.pop(_CALC_CACHE_KEY, None)
-        return None
-    return list(fields)
-
-
-def clear_org_calculated_cache(db: Session) -> None:
-    info = _info_dict(db)
-    if info is not None:
-        info.pop(_CALC_CACHE_KEY, None)
-
-
-@event.listens_for(Session, "after_commit")
-def _clear_calc_after_commit(session: Session) -> None:
-    if not session.in_nested_transaction():
-        clear_org_calculated_cache(session)
-
-
-@event.listens_for(Session, "after_rollback")
-def _clear_calc_after_rollback(session: Session) -> None:
-    clear_org_calculated_cache(session)
-
-
-@event.listens_for(Session, "before_flush")
-def _clear_calc_on_field_write(session: Session, _ctx: Any, _instances: Any) -> None:
-    for item in (*session.new, *session.dirty, *session.deleted):
-        if isinstance(item, Field):
-            clear_org_calculated_cache(session)
-            break
+    fields = _calculated_cache.recall(db, org_id)
+    return None if fields is None else list(fields)
 
 
 def org_calculated_fields(db: Session, org_id: UUID) -> list[Field]:
@@ -464,10 +425,6 @@ def fetch_existing_values(
             )
         ).all()
     }
-
-
-def is_deadlock_error(error: OperationalError) -> bool:
-    return getattr(getattr(error, "orig", None), "pgcode", None) == "40P01"
 
 
 def run_with_deadlock_retry[T](

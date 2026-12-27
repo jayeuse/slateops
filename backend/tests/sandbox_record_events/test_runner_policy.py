@@ -55,7 +55,7 @@ def _staged(
     monkeypatch.setattr(runner, "locked_claim", lock_claim)
     monkeypatch.setattr(runner, "_locked_root", lock_root)
     monkeypatch.setattr(runner, "lock_event_modules", lock_modules)
-    monkeypatch.setattr(runner, "_lock_module_fields", lock_fields)
+    monkeypatch.setattr(runner, "lock_module_fields", lock_fields)
 
     def lock_record(_db: Session, _event: object) -> Any:
         steps.append("record-lock")

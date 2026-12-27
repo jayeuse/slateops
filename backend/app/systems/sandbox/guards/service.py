@@ -23,7 +23,6 @@ from app.common.expressions.grammar import (
     stored_text,
 )
 from app.common.preconditions import require_updated_at_match
-from app.core.base_model import utc_now
 from app.systems.manage.licensing.editions import Feature
 from app.systems.openview.automations import service as calc_service
 from app.systems.sandbox.calculated import rollups
@@ -50,7 +49,6 @@ if TYPE_CHECKING:
 
 CACHE = calc_service.CACHE
 GUARD_LIMIT = 50
-POSITION_STAGE = 10_000_000
 
 
 def guard_invalid(message: str, *, reason: str | None = None) -> HTTPException:
@@ -190,19 +188,6 @@ def guard_dependents(db: Session, org_id: UUID, field: Field) -> list[dict[str, 
         for g in guards
         if field.id in condition_referenced_field_ids(g)
     ]
-
-
-def close_and_compact_guard(
-    db: Session, target: ModuleGuard, guards: Sequence[ModuleGuard]
-) -> None:
-    target.is_deleted = True
-    target.deleted_at = utc_now()
-    later = [g for g in guards if g.id != target.id and g.position > target.position]
-    for g in later:
-        g.position += POSITION_STAGE
-    db.flush()
-    for g in later:
-        g.position -= POSITION_STAGE + 1
 
 
 def require_current_guard_revision(guard: ModuleGuard, if_match: str | None) -> None:

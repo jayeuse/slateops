@@ -45,8 +45,8 @@ def test_status_path_definition_refuses_bad_shape_and_move_shapes(
     status = _select_field()
     approver = _field(uuid7(), "Approver", FieldType.USER)
     fields = [status, approver]
-    original_group_ids = sp._manageable_group_ids
-    monkeypatch.setattr(sp, "_manageable_group_ids", lambda *args, **kwargs: [])
+    original_group_ids = sp.manageable_group_ids
+    monkeypatch.setattr(sp, "manageable_group_ids", lambda *args, **kwargs: [])
 
     def _expect(reason: str, **overrides: Any) -> None:
         kwargs: dict[str, Any] = {

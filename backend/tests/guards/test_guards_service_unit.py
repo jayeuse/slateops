@@ -3,7 +3,7 @@
 Covers the branches the route-level tests do not reach:
 - ``condition_referenced_field_ids``: required field, malformed conditions, bad refs
 - ``record_warnings_for_query_rows``: warn guards over stored and calculated values
-- ``guard_dependents``, ``close_and_compact_guard``, ``require_current_guard_revision``
+- ``guard_dependents``, ``close_and_compact``, ``require_current_guard_revision``
 - Condition operands by field type: numeric, text, boolean, date, datetime, select
   (direct and through a select lookup), literals, malformed literals, numeric
   expressions, cross-field comparison and required-field rules.
@@ -24,6 +24,7 @@ from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards import service
 from app.systems.sandbox.guards.models import ModuleGuard
 from app.systems.sandbox.guards.schemas import GuardConditionInput
+from app.systems.sandbox.positions import close_and_compact
 
 ORG_ID = UUID("018f0000-0000-7000-8000-0000000e0001")
 DEPT_ID = UUID("018f0000-0000-7000-8000-0000000e0002")
@@ -286,7 +287,7 @@ def test_close_and_compact_guard_soft_closes_and_keeps_positions_dense() -> None
             self.flushes += 1
 
     db = _CompactDB()
-    service.close_and_compact_guard(db, target, [first, target, last])
+    close_and_compact(db, target, [first, target, last])
 
     assert target.is_deleted is True
     assert target.deleted_at is not None

@@ -1,6 +1,6 @@
 """Bounded record groups for OpenView layouts."""
 
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -16,6 +16,7 @@ from app.systems.access.users.models import User
 from app.systems.sandbox.designs.date_values import parse_datetime
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
+from app.systems.sandbox.records.aggregation import group_key
 from app.systems.sandbox.records.display import FieldDisplayResolver
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.query import (
@@ -32,18 +33,6 @@ from app.systems.sandbox.records.query_schemas import (
     RecordGroup,
     UnspecifiedGroupSelector,
 )
-
-
-def _group_value(value: Any) -> str | None:
-    if value is None:
-        return None
-    if isinstance(value, (date, datetime)):
-        return value.isoformat()
-    if isinstance(value, bool):
-        return str(value).lower()
-    if isinstance(value, Decimal):
-        return format(value, "f")
-    return str(value)
 
 
 def _typed_group_value(field: Field, value: str) -> Any:
@@ -120,7 +109,7 @@ def query_grouped_records(
     group_field = fields[payload.group_by.field_id]
     groups = [
         RecordGroup(
-            value=_group_value(row.value),
+            value=group_key(row.value),
             label=(
                 "Unspecified" if row.value is None else resolver.label(group_field, row.value)
             ),

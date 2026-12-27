@@ -21,7 +21,12 @@ from app.systems.sandbox.calculated import rollups
 from app.systems.sandbox.calculated.models import CalculatedValue
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.validation import _canonical_decimal
-from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
+from app.systems.sandbox.record_events.models import (
+    EVENT_ACTION_BUDGET,
+    MAX_AUTOMATION_DEPTH,
+    RecordEvent,
+    RecordEventState,
+)
 from app.systems.sandbox.records.models import Record
 
 if TYPE_CHECKING:
@@ -156,7 +161,7 @@ def emit_dependent_effects(
     else:
         root_id = None
         depth = 0
-        budget = 100
+        budget = EVENT_ACTION_BUDGET
 
     actor_id = get_audit_context(db).performed_by if isinstance(info, dict) else None
 
@@ -174,13 +179,13 @@ def emit_dependent_effects(
                 performed_by=actor_id,
                 root_event_id=None,
                 depth=0,
-                action_budget=100,
+                action_budget=EVENT_ACTION_BUDGET,
                 state=RecordEventState.PENDING,
                 next_attempt_at=utc_now(),
             )
         )
 
-    if not changed_dependents or depth > 10 or budget <= 0:
+    if not changed_dependents or depth > MAX_AUTOMATION_DEPTH or budget <= 0:
         return
     if root_id is not None and ref_event is not None:
         db.flush()

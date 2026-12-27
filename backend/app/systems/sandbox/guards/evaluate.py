@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import event, exists, select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.common.expressions.evaluate import evaluate
@@ -20,6 +20,7 @@ from app.common.expressions.grammar import (
     Ref,
     parse_stored,
 )
+from app.core.database.transaction_cache import TransactionCache
 from app.systems.manage.licensing.editions import Feature
 from app.systems.sandbox.calculated import rollups, settle_effects
 from app.systems.sandbox.designs.date_values import parse_datetime
@@ -43,56 +44,10 @@ from app.systems.sandbox.guards.schemas import (
 _GUARD_CACHE_KEY = "slateops.org_has_guards"
 
 
-def _info_dict(db: Session) -> dict[str, Any] | None:
-    info = getattr(db, "info", None)
-    return info if isinstance(info, dict) else None
-
-
-def remember_org_has_guards(db: Session, org_id: UUID, has_guards: bool) -> None:
-    info = _info_dict(db)
-    tx = db.get_transaction() if info is not None and isinstance(db, Session) else None
-    if info is None or tx is None:
-        return
-    info[_GUARD_CACHE_KEY] = (tx, org_id, has_guards)
-
-
-def recall_org_has_guards(db: Session, org_id: UUID) -> bool | None:
-    info = _info_dict(db)
-    if info is None or not isinstance(db, Session):
-        return None
-    cached = info.get(_GUARD_CACHE_KEY)
-    if cached is None:
-        return None
-    tx, cached_org, has_guards = cached
-    if tx is not db.get_transaction() or cached_org != org_id:
-        info.pop(_GUARD_CACHE_KEY, None)
-        return None
-    return bool(has_guards)
-
-
-def clear_org_guards_cache(db: Session) -> None:
-    info = _info_dict(db)
-    if info is not None:
-        info.pop(_GUARD_CACHE_KEY, None)
-
-
-@event.listens_for(Session, "after_commit")
-def _clear_guards_after_commit(session: Session) -> None:
-    if not session.in_nested_transaction():
-        clear_org_guards_cache(session)
-
-
-@event.listens_for(Session, "after_rollback")
-def _clear_guards_after_rollback(session: Session) -> None:
-    clear_org_guards_cache(session)
-
-
-@event.listens_for(Session, "before_flush")
-def _clear_guards_on_write(session: Session, _ctx: Any, _instances: Any) -> None:
-    for item in (*session.new, *session.dirty, *session.deleted):
-        if isinstance(item, ModuleGuard):
-            clear_org_guards_cache(session)
-            break
+_guards_cache = TransactionCache[bool](_GUARD_CACHE_KEY, source=ModuleGuard)
+remember_org_has_guards = _guards_cache.remember
+recall_org_has_guards = _guards_cache.recall
+clear_org_guards_cache = _guards_cache.clear
 
 
 def has_org_guards(db: Session, org_id: UUID) -> bool:

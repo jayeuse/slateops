@@ -204,7 +204,7 @@ def test_validate_status_path_definition_checks_and_normalizes(
     deleted_user = _field(uuid7(), "Old user", FieldType.USER, deleted=True, position=5)
     fields = [status, approver, requested_by, text_field, lookup_select, deleted_user]
 
-    monkeypatch.setattr(sp, "_manageable_group_ids", lambda _db, _org, _actor, gids: list(gids))
+    monkeypatch.setattr(sp, "manageable_group_ids", lambda _db, _org, _actor, gids: list(gids))
 
     valid = service.validate_guard_definition(
         fields=fields,
@@ -305,13 +305,13 @@ def test_validate_status_path_definition_checks_and_normalizes(
         ],
     )
 
-    monkeypatch.setattr(sp, "_manageable_group_ids", lambda _db, _org, _actor, _gids: [])
+    monkeypatch.setattr(sp, "manageable_group_ids", lambda _db, _org, _actor, _gids: [])
     _expect_reason(
         "group_not_manageable",
         moves=[{"from": None, "to": OPT_DRAFT, "who": {"group_ids": [GROUP_LEADS]}}],
     )
 
-    monkeypatch.setattr(sp, "_manageable_group_ids", lambda _db, _org, _actor, gids: list(gids))
+    monkeypatch.setattr(sp, "manageable_group_ids", lambda _db, _org, _actor, gids: list(gids))
     _expect_reason(
         "group_not_manageable",
         moves=[{"from": None, "to": OPT_DRAFT, "who": {"group_ids": [uuid7() for _ in range(11)]}}],
@@ -1038,7 +1038,7 @@ def test_router_rejects_kind_change_and_sets_message_to_name(
     monkeypatch.setattr(router_mod, "lock_row", lambda *_a, **_kw: guard)
     monkeypatch.setattr(calc_service, "active_fields", lambda _db, _mid: [status])
     monkeypatch.setattr(rollups, "has_feature", lambda _db, _f: True)
-    monkeypatch.setattr(sp, "_manageable_group_ids", lambda _db, _org, _act, gids: list(gids))
+    monkeypatch.setattr(sp, "manageable_group_ids", lambda _db, _org, _act, gids: list(gids))
 
     client = TestClient(app)
 

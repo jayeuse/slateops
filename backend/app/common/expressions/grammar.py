@@ -463,6 +463,23 @@ def references(node: Node) -> list[str]:
     return []
 
 
+def path_refs(node: Node) -> list[PathRef]:
+    """Every link path that the tree reads."""
+
+    found: list[PathRef] = []
+    if isinstance(node, PathRef):
+        found.append(node)
+    elif isinstance(node, Negate):
+        found.extend(path_refs(node.operand))
+    elif isinstance(node, Binary):
+        found.extend(path_refs(node.left))
+        found.extend(path_refs(node.right))
+    elif isinstance(node, Call):
+        for argument in node.arguments:
+            found.extend(path_refs(argument))
+    return found
+
+
 def check_graph(parsed: Mapping[str, Parsed], names: Mapping[str, str]) -> None:
     """Loops, the chain depth and the expanded size, each named by its field (D8)."""
 

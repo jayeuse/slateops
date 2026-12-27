@@ -12,8 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.systems.access.policy import service as policy_service
-from app.systems.access.policy.models import Group
-from app.systems.access.policy.scope import effective_levels, manageable_group_clause
+from app.systems.access.policy.scope import manageable_group_ids
 from app.systems.access.users.models import User
 from app.systems.manage.audit.context import get_audit_context
 from app.systems.manage.licensing.editions import Feature
@@ -34,23 +33,6 @@ def _guard_invalid(message: str, *, reason: str) -> HTTPException:
         status_code=422,
         detail={"code": "guard_invalid", "message": message, "reason": reason},
         headers=_CACHE,
-    )
-
-
-def _manageable_group_ids(
-    db: Session, org_id: UUID, actor: User, group_ids: Sequence[UUID]
-) -> list[UUID]:
-    if not group_ids:
-        return []
-    return list(
-        db.scalars(
-            select(Group.id).where(
-                Group.org_id == org_id,
-                Group.is_deleted.is_(False),
-                Group.id.in_(sorted(set(group_ids))),
-                manageable_group_clause(effective_levels(db, actor)),
-            )
-        ).all()
     )
 
 
@@ -172,7 +154,7 @@ def validate_status_path_definition(
                 "Status path groups must fall inside departments you manage",
                 reason="group_not_manageable",
             )
-        allowed_groups = set(_manageable_group_ids(db, status_field.org_id, actor, unique_groups))
+        allowed_groups = set(manageable_group_ids(db, status_field.org_id, actor, unique_groups))
         if any(gid not in allowed_groups for gid in unique_groups):
             raise _guard_invalid(
                 "Status path groups must fall inside departments you manage",

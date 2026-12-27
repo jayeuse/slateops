@@ -12,20 +12,16 @@ from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column, session_organization
+from app.core.database.transaction_cache import info_dict
 from app.systems.manage.workspace.models import WorkspaceProfile
 
 _ZONE_CACHE_KEY = "slateops.org_timezone"
 
 
-def _info_dict(db: Session) -> dict[str, Any] | None:
-    info = getattr(db, "info", None)
-    return info if isinstance(info, dict) else None
-
-
 def clear_zone_cache(db: Session) -> None:
     """Drop the transaction-cached time zone for ``db``."""
 
-    info = _info_dict(db)
+    info = info_dict(db)
     if info is not None:
         info.pop(_ZONE_CACHE_KEY, None)
 
@@ -63,7 +59,7 @@ def organization_zone(db: Session) -> ZoneInfo:
     if org_id is None:
         return ZoneInfo("UTC")
 
-    info = _info_dict(db)
+    info = info_dict(db)
     get_tx = getattr(db, "get_transaction", None)
     tx = get_tx() if info is not None and callable(get_tx) else None
     if info is not None and tx is not None:

@@ -19,21 +19,16 @@ from app.systems.sandbox.calculated import clock, formulas, settle_effects
 from app.systems.sandbox.fields.condition_types import DATE_TYPES
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_events.execution import release_schedule_continuation
-from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
+from app.systems.sandbox.record_events.execution import finish_event, release_schedule_continuation
+from app.systems.sandbox.record_events.models import (
+    EVENT_ACTION_BUDGET,
+    RecordEvent,
+    RecordEventState,
+)
 from app.systems.sandbox.records.models import Record
 
 DAILY_RECORD_CHUNK = 100
 DAILY_EVENT_LIMIT = 500
-
-
-def _complete_daily_event(db: Session, event: RecordEvent) -> None:
-    event.state = RecordEventState.SUCCEEDED
-    event.lease_token = None
-    event.lease_expires_at = None
-    event.values = {}
-    event.previous_values = {}
-    db.flush()
 
 
 def _recompute_record_time_fields(
@@ -75,7 +70,7 @@ def run_daily_check(db: Session, event: RecordEvent, _root: RecordEvent) -> None
         ).all()
     )
     if mod is None or mod.is_deleted or event.schedule_upper_record_id is None:
-        _complete_daily_event(db, event)
+        finish_event(db, event)
         return
 
     statement = select(Record).where(
@@ -87,7 +82,7 @@ def run_daily_check(db: Session, event: RecordEvent, _root: RecordEvent) -> None
     statement = statement.where(Record.id <= event.schedule_upper_record_id).order_by(Record.id)
     records = list(db.scalars(statement.limit(DAILY_RECORD_CHUNK).with_for_update()).all())
     if not records:
-        _complete_daily_event(db, event)
+        finish_event(db, event)
         return
 
     raw_today = event.values.get("today") if isinstance(event.values, dict) else None
@@ -207,7 +202,7 @@ def run_daily_check(db: Session, event: RecordEvent, _root: RecordEvent) -> None
                 previous_values={},
                 performed_by=None,
                 depth=0,
-                action_budget=100,
+                action_budget=EVENT_ACTION_BUDGET,
                 schedule_key=f"d:{rule.id}:{record.id}:{target.isoformat()}",
                 state=RecordEventState.PENDING,
                 next_attempt_at=now,
@@ -244,4 +239,4 @@ def run_daily_check(db: Session, event: RecordEvent, _root: RecordEvent) -> None
         release_schedule_continuation(event)
         db.flush()
     else:
-        _complete_daily_event(db, event)
+        finish_event(db, event)

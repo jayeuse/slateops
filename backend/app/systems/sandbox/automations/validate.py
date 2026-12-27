@@ -19,6 +19,7 @@ from app.common.expressions.grammar import (
     references,
     stored_text,
 )
+from app.systems.access.policy.scope import manageable_group_ids
 from app.systems.access.policy.scope import module_reader_ids as module_reader_ids
 from app.systems.access.users.models import User
 from app.systems.openview.automations import service as calc_service
@@ -49,7 +50,7 @@ from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
 
-_manageable_group_ids = validate_actions._manageable_group_ids_default
+_manageable_group_ids = manageable_group_ids
 _active_department_board = validate_actions._active_department_board_default
 _CONDITION_ADAPTER: TypeAdapter[AutomationConditionInput] = TypeAdapter(AutomationConditionInput)
 
