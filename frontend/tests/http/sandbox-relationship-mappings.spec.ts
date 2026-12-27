@@ -5441,6 +5441,12 @@ test("History deletion of the last-row version selects an available version and 
   });
   await loadMore.focus();
   await page.keyboard.press("Enter");
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 5",
+      exact: true,
+    }),
+  ).toBeFocused();
   await timeline
     .getByRole("button", { name: "View Saved checkpoint 1", exact: true })
     .click();
