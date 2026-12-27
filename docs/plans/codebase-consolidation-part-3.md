@@ -15,7 +15,6 @@ This plan replaces the Part 3 cards of [codebase-consolidation](codebase-consoli
 
 | Card | Change |
 |---|---|
-| R21 | In the bell, the line "Checking title…" is 24px high in place of 20px, as in the inbox |
 | All others | Nothing |
 
 ### Criteria for every card
@@ -131,8 +130,8 @@ Sign-in and Profile read the same reply, `/auth/me`, and each one describes it.
 #### R21. One notification row
 
 - **Do:** Export `NotificationTime` and `NotificationBody` from `platform/components/notification-items.tsx`. The inbox uses them. Delete the branch of the bell list that is not compact, because no screen uses it.
-- **Keep:** The scheduled time shows only in the inbox: the caller gives that line to the shared part. The bell closes when a person opens a link: the caller gives `onNavigate`. The inbox keeps its list, focus and commands. The text size `text-sm/6` from #239 stays. The loading skeleton keeps its two sizes, because both are in use.
-- **Done when:** R21-1: at 1440px and 390px the bell and the inbox look as before, except the "Checking title…" line in the bell, which is 24px high. R21-2: a refused title, a failed title with "Try again", and "Mark as read" work in both places. R21-3: the bell shows no scheduled time.
+- **Keep:** The scheduled time shows only in the inbox: the caller gives that line to the shared part. The bell closes when a person opens a link: the caller gives `onNavigate`. The inbox keeps its list, focus and commands. The line "Checking title…" is as high as the title in each place: 24px in the inbox (#239) and 20px in the bell. It takes the height from its place. The loading skeleton keeps its two sizes, because both are in use.
+- **Done when:** R21-1: at 1440px and 390px the bell and the inbox look as before, and a row keeps its height while its title is checked. R21-2: a refused title, a failed title with "Try again", and "Mark as read" work in both places. R21-3: the bell shows no scheduled time.
 - **Count:** `git grep -nE '^(export )?function Notification(Time|Body)\(' -- src`: 3 before, 2 after. `git grep -nF 'Checking title' -- src`: 2 before, 1 after.
 - **Tests:** `tests/isolated/platform/notification-items.spec.ts`, `tests/http/platform-report-notifications.spec.ts`.
 - **Evidence:** V3#9
