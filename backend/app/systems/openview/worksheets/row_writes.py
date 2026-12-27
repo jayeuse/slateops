@@ -41,7 +41,7 @@ from app.systems.openview.worksheets.models import (
     WorksheetRowRevision,
 )
 from app.systems.openview.worksheets.projection import link_column_hidden
-from app.systems.openview.worksheets.query import read_rows
+from app.systems.openview.worksheets.query import read_rows, row_etag
 from app.systems.openview.worksheets.schemas import (
     SheetCellChange,
     SheetLinkCell,
@@ -69,6 +69,15 @@ Conflict = Literal["cell_changed", "row_changed"]
 
 def error(status_code: int, code: str, message: str, **extra: Any) -> HTTPException:
     return HTTPException(status_code, detail={"code": code, "message": message, **extra})
+
+
+def require_if_match(value: str | None) -> str:
+    """The 428, before any lock; the caller compares the version under the lock."""
+
+    if value is None:
+        raise error(status.HTTP_428_PRECONDITION_REQUIRED, "precondition_required",
+                    "If-Match is required")
+    return value
 
 
 def _not_found() -> HTTPException:
@@ -471,14 +480,12 @@ def delete_row(db: Session, user: User, worksheet_id: UUID, row_id: UUID,
     found = db.get(WorksheetRow, row_id)
     if found is None or found.worksheet_id != sheet.id or found.is_deleted:
         raise row_not_found()
-    if if_match is None:
-        raise error(status.HTTP_428_PRECONDITION_REQUIRED, "precondition_required",
-                    "If-Match is required")
+    expected = require_if_match(if_match)
     seen = link_targets(db, [row_id])
     sheet = lock_and_recheck(db, user, sheet, {t for t in seen[row_id].values() if t})
     context = Context.read(db, user, sheet)
     row = locked_rows(db, context, [row_id], seen)[row_id]
-    if if_match != f'"{row.id}:{row.revision}"':
+    if expected != row_etag(row.id, row.revision):
         raise error(status.HTTP_412_PRECONDITION_FAILED, "row_changed",
                     "The row changed; reload it")
     row.is_deleted, row.deleted_at = True, utc_now()

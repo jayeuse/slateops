@@ -33,6 +33,7 @@ from app.systems.openview.worksheets.row_writes import (
     authorize_edit,
     error,
     lock_and_recheck,
+    require_if_match,
 )
 from app.systems.openview.worksheets.schemas import SheetStructureUpdate
 from app.systems.openview.worksheets.serializers import worksheet_etag
@@ -191,11 +192,9 @@ def save_structure(
     if_match: str | None,
 ) -> Worksheet:
     sheet = authorize_edit(db, user, worksheet_id)
-    if if_match is None:
-        raise error(status.HTTP_428_PRECONDITION_REQUIRED, "precondition_required",
-                    "If-Match is required")
+    expected = require_if_match(if_match)
     sheet = lock_and_recheck(db, user, sheet, set())
-    if if_match != worksheet_etag(sheet):
+    if expected != worksheet_etag(sheet):
         raise error(status.HTTP_412_PRECONDITION_FAILED, "worksheet_changed",
                     "The sheet changed; reload it")
     if len(payload.columns) > MAX_COLUMNS:

@@ -40,6 +40,10 @@ from app.systems.openview.worksheets.sheet_lookup_cost import Budget
 from app.systems.openview.worksheets.structure import WorksheetStructure
 
 
+def row_etag(row_id: UUID, revision: int) -> str:
+    return f'"{row_id}:{revision}"'
+
+
 def _like(text: str) -> str:
     escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
@@ -83,7 +87,7 @@ def projected_cell(row: Any, key: str) -> Cell:
 
 def _view(row: Any, keys: list[str]) -> SheetRow:
     return SheetRow(
-        id=row["id"], revision=row["revision"], etag=f'"{row["id"]}:{row["revision"]}"',
+        id=row["id"], revision=row["revision"], etag=row_etag(row["id"], row["revision"]),
         position=row["position"], cells={key: projected_cell(row, key) for key in keys},
     )
 
