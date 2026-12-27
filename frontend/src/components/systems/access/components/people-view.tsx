@@ -127,6 +127,7 @@ import { PersonAvatar } from "@/components/person-avatar";
 import { apiErrorReference } from "@/lib/api-errors";
 import { listTotalText } from "@/lib/list-pagination";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { replaceAddress } from "@/lib/query-string";
 
 const sortOptions: readonly { value: DirectorySort; label: string }[] = [
   { value: "name", label: "Name" },
@@ -143,11 +144,7 @@ function replaceUserParam(userId: string | null) {
   url.searchParams.set("view", "people");
   if (userId) url.searchParams.set("user", userId);
   else url.searchParams.delete("user");
-  window.history.replaceState(
-    null,
-    "",
-    `${url.pathname}${url.search}${url.hash}`,
-  );
+  replaceAddress(url);
 }
 
 /** Keep the directory filters in the URL, so a reload or a link keeps them. */
@@ -167,11 +164,7 @@ function replaceDirectoryParams(filters: DirectoryFilters) {
   url.searchParams.set("view", "people");
   for (const [key, value] of directoryParams(filters))
     url.searchParams.set(key, value);
-  window.history.replaceState(
-    null,
-    "",
-    `${url.pathname}${url.search}${url.hash}`,
-  );
+  replaceAddress(url);
 }
 
 function matchesDirectoryRoleStatus(

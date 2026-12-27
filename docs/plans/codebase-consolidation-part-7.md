@@ -28,7 +28,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 2 | F1 and F2 OpenView words and type sets | S | | done, #320 |
 | 3 | F8 Small screen helpers | S | | done, #321 |
 | 4 | F6 Sandbox error state | S | | done, #322 |
-| 5 | F5 Query strings | S | | not started |
+| 5 | F5 Query strings | S | | done, #323 |
 | 6 | F4 File size and time zone | S | D12 | not started |
 | 7 | F7 Boards check boxes | S-M | D10 | not started |
 | 8 | M1, M4, M13 and M14 Shared server helpers | S | | not started |
@@ -142,7 +142,7 @@ Run each count command in `frontend/`.
 - **Do:** The adapters that build a request address by hand use `queryString()`. The five places that write the page address use one `replaceAddress(url)` in `lib/query-string.ts`.
 - **Keep:** Code that reads the address of the page stays, and so does an adapter that sends an empty value on purpose.
 - **Done when:** F5-1: a test compares the address of each changed request before and after, with and without optional values.
-- **Count:** `git grep -nF 'new URLSearchParams()' -- src`: 11 before, 5 after. `git grep -nF '${url.pathname}${url.search}${url.hash}' -- src`: 5 before, 1 after.
+- **Count:** `git grep -nF 'new URLSearchParams()' -- src`: 11 before, 6 after. The sixth writes the address of a Boards page. `git grep -nF '${url.pathname}${url.search}${url.hash}' -- src`: 5 before, 1 after.
 
 #### F4. File size and time zone
 

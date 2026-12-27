@@ -13,3 +13,15 @@ export function queryString(values: Record<string, QueryStringValue>): string {
   }
   return query.toString();
 }
+
+/**
+ * Shows `url` in the address bar without a navigation or a history entry.
+ * Next syncs `useSearchParams` only for calls without its own history state.
+ */
+export function replaceAddress(url: URL): void {
+  window.history.replaceState(
+    null,
+    "",
+    `${url.pathname}${url.search}${url.hash}`,
+  );
+}

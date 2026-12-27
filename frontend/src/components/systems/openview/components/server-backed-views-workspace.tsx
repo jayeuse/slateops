@@ -358,12 +358,7 @@ function replaceTemporaryChanges(value: string | null) {
   const url = new URL(window.location.href);
   if (value) url.searchParams.set(TEMPORARY_VIEW_PARAM, value);
   else url.searchParams.delete(TEMPORARY_VIEW_PARAM);
-  // Next syncs useSearchParams only for calls without its own history state.
-  window.history.replaceState(
-    null,
-    "",
-    `${url.pathname}${url.search}${url.hash}`,
-  );
+  replaceAddress(url);
 }
 
 import {
@@ -374,6 +369,7 @@ import {
 import { useErrorText } from "@/lib/use-error-text";
 import { listCountText } from "@/lib/list-pagination";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { replaceAddress } from "@/lib/query-string";
 
 function DepartmentName({
   departmentId,

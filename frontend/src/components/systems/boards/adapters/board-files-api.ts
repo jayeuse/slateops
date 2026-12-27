@@ -22,6 +22,7 @@ import {
   uploadFileContent,
 } from "../../shared/adapters/files-api";
 import { checkedPaginationSchema as pagination } from "@/lib/list-pagination-schema";
+import { queryString } from "@/lib/query-string";
 
 export const MAX_BOARD_ATTACHMENT_BYTES = MAX_FILE_BYTES;
 
@@ -172,12 +173,12 @@ export async function listBoardAttachments(
   const { boardId } = ids(target);
   const { signal, ...optionInput } = rawOptions;
   const options = listOptions.parse(optionInput);
-  const query = new URLSearchParams();
-  if (target.kind === "post") query.set("view", target.view);
-  query.set("limit", String(options.limit));
-  query.set("offset", String(options.offset));
+  const query = queryString({
+    view: target.kind === "post" ? target.view : undefined,
+    ...options,
+  });
   const page = await apiFetch(
-    `${contentPath(target)}?${query.toString()}`,
+    `${contentPath(target)}?${query}`,
     attachmentListWire,
     { cache: "no-store", signal },
   );
