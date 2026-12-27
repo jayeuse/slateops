@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
+  canonicalIanaTimezone,
   createOpenViewReportSchedule,
   getOpenViewReportScheduleConflict,
   updateOpenViewReportSchedule,
@@ -30,16 +31,6 @@ export type ReportScheduleDraft = {
 };
 
 class ReportScheduleDraftError extends Error {}
-
-function canonicalIanaTimezone(value: string): string | null {
-  if (!/^[A-Za-z][A-Za-z0-9._+/-]*$/.test(value)) return null;
-  try {
-    return new Intl.DateTimeFormat("en", { timeZone: value }).resolvedOptions()
-      .timeZone;
-  } catch {
-    return null;
-  }
-}
 
 export function defaultReportScheduleDraft(
   browserTimezone: string,
