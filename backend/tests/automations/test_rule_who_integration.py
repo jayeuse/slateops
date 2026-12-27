@@ -92,7 +92,7 @@ def _drain_claims(db: Session, *, max_steps: int = 12) -> int:
             break
         db.commit()
         for claim in claims:
-            execute_claim(db, claim)
+            assert execute_claim(db, claim)
             db.commit()
             total += 1
     return total
