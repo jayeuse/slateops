@@ -2,20 +2,13 @@
 
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Download,
-  FileDown,
-  MoreHorizontal,
-  RotateCcw,
-  Save,
-  Upload,
-} from "lucide-react";
+import { Download, FileDown, MoreHorizontal, Save, Upload } from "lucide-react";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { reportDone } from "@/lib/feedback";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AlertDialogFooter } from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -561,52 +554,26 @@ export function SandboxHeaderActions({
           </DialogFrameFooter>
         </DialogContent>
       </Dialog>
-      <Dialog
+      <ConfirmDialog
         open={discardOpen}
-        onOpenChange={(open) => !busy && setDiscardOpen(open)}
-      >
-        <DialogContent className={dialogFrameContentClass}>
-          <DialogFrameHeader
-            title={<DialogTitle>Discard draft changes?</DialogTitle>}
-            closeLabel="Close without discarding"
-            closeDisabled={busy}
-            onClose={() => setDiscardOpen(false)}
-          />
-          <DialogDescription>
-            {hasPublish
-              ? "Saves a checkpoint, then resets the draft to the last publish. Live data stays."
-              : "Saves a checkpoint, then clears the draft. Live data stays."}
-          </DialogDescription>
-          {error ? (
-            <Alert variant="destructive" reference={failure?.reference}>
-              {error}
-            </Alert>
-          ) : null}
-          <DialogFrameFooter>
-            <AlertDialogFooter className="mt-0">
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => setDiscardOpen(false)}
-              >
-                Cancel
-              </Button>
-              <DisabledReason stable reason={savingReason}>
-                <Button
-                  variant="destructive"
-                  disabled={pending || saving}
-                  pending={busy}
-                  pendingLabel="Discarding…"
-                  onClick={() => void discard()}
-                >
-                  <RotateCcw />
-                  Discard draft
-                </Button>
-              </DisabledReason>
-            </AlertDialogFooter>
-          </DialogFrameFooter>
-        </DialogContent>
-      </Dialog>
+        title="Discard draft changes?"
+        description={
+          hasPublish
+            ? "Saves a checkpoint, then resets the draft to the last publish. Live data stays."
+            : "Saves a checkpoint, then clears the draft. Live data stays."
+        }
+        confirmLabel="Discard draft"
+        tone="destructive"
+        pending={busy}
+        pendingLabel="Discarding…"
+        disabledReason={
+          savingReason ?? (pending ? "Wait for the change to finish." : null)
+        }
+        error={error}
+        errorReference={failure?.reference}
+        onCancel={() => setDiscardOpen(false)}
+        onConfirm={() => void discard()}
+      />
     </>
   );
 }
