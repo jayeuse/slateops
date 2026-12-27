@@ -28,6 +28,10 @@ import { openedSheet } from "./helpers/settled";
 import { rowContentOverHeads } from "./helpers/table-heads";
 import { wireSheetSummary } from "./helpers/openview-sheets-api";
 import { makeSeededRule } from "./helpers/openview-rules-api";
+import {
+  calculatedFieldIds,
+  installCalculatedFieldsApi,
+} from "./helpers/openview-calculated-fields-api";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -4954,6 +4958,62 @@ test("stale conflict can reload the authoritative saved version without losing i
     page.getByRole("button", { name: "Save view", exact: true }),
   ).toHaveCount(0);
   expect(api.saved().definition.search).toBe("external edit");
+});
+
+test("a save that ends after Back to another module never adds its view to that module's list", async ({
+  page,
+}) => {
+  await installCalculatedFieldsApi(page, { includeReceivable: true });
+  const { view, receivableModule, receivableView } = calculatedFieldIds;
+  const save = gate();
+  await page.route(`**/api/views/${view}`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    save.signalStarted();
+    await save.wait;
+    return route.fulfill({
+      status: 409,
+      json: {
+        detail: {
+          code: "stale_revision",
+          message: "View changed; reload before saving",
+          current_revision: 2,
+        },
+      },
+    });
+  });
+  await page.goto(
+    `/openview?section=views&module=${receivableModule}&view=${receivableView}`,
+  );
+  await expect(selectedView(page)).toHaveText(/^All receivables/);
+  await page.getByRole("link", { name: "Paylist", exact: true }).click();
+  await expect(selectedView(page)).toHaveText(/^All paylists/);
+  await page.getByRole("searchbox", { name: "Search Paylist" }).fill("late");
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await save.started;
+  // Back until the first module shows: the draft may hold its own entry.
+  await expect(async () => {
+    await page.goBack();
+    expect(new URL(page.url()).searchParams.get("module")).toBe(
+      receivableModule,
+    );
+  }).toPass();
+  await expect(selectedView(page)).toHaveText(/^All receivables/);
+  const latest = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `/api/views/${view}` &&
+      response.request().method() === "GET",
+  );
+  save.release();
+  await latest;
+  await settleReact(page);
+  await expect(
+    page.locator("#openview-saved-view option", { hasText: "All paylists" }),
+  ).toHaveCount(0);
+  await expect(page.locator("#openview-saved-view option")).toHaveText([
+    "All records",
+    "All receivables · default",
+  ]);
+  expect(new URL(page.url()).searchParams.get("module")).toBe(receivableModule);
 });
 
 test("a saved view beyond the first page loads through its UUID deep link", async ({
