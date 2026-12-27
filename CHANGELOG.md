@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: every account page now reads the sign-in token and asks for the second step in one way. (#287)
 - Internal: every sign-in check now uses one rule for a verified authenticator app. (#286)
 - Internal: checks and automations now use one list of the field types that they can compare. (#285)
 - Internal: the four sets of department manager rules now share one access check, one lock and one reply to database errors. (#284)
