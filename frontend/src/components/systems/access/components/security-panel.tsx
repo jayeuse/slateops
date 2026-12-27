@@ -22,6 +22,7 @@ import {
   ChoiceFilterList,
   FilterBar,
   FilterChip,
+  partitionPinnedFilterKeys,
   useFilterBarWideScreen,
   type FilterBarAddItem,
 } from "../../shared/components/filter-bar";
@@ -583,20 +584,12 @@ export function SecurityPanel({
   const deviceSummary = deviceActive ? request.device : "Any";
   const isActive = (key: SessionFilterKey) =>
     key === "status" ? statusActive : deviceActive;
-  const firstInactivePinned =
-    (["status", "device"] as const).find((key) => !isActive(key)) ?? null;
-  const visibleFilters = wide
-    ? (["status", "device"] as const)
-    : (["status", "device"] as const).filter(
-        (key) =>
-          isActive(key) || key === firstInactivePinned || openFilter === key,
-      );
-  const overflowFilters = wide
-    ? []
-    : (["status", "device"] as const).filter(
-        (key) =>
-          !isActive(key) && key !== firstInactivePinned && openFilter !== key,
-      );
+  const { visible: visibleFilters, overflow: overflowFilters } =
+    partitionPinnedFilterKeys(["status", "device"] as const, {
+      wide,
+      isActive,
+      openFilter,
+    });
   const addItems: FilterBarAddItem[] = overflowFilters.map((key) => ({
     key,
     label: key === "status" ? "Status" : "Device",

@@ -84,6 +84,7 @@ import { AccessHeaderActions } from "./access-header-actions";
 import {
   FilterBar,
   FilterChip,
+  partitionPinnedFilterKeys,
   useFilterBarWideScreen,
   type FilterBarAddItem,
 } from "../../shared/components/filter-bar";
@@ -872,19 +873,12 @@ export function PeopleView() {
   const isActive = (key: FilterKey) => Boolean(chipFor(key));
   const pinnedKeys: readonly FilterKey[] = ["status", "role", "group"];
   const extraKeys: readonly FilterKey[] = ["department", "mfa", "history"];
-  const firstInactivePinned = pinnedKeys.find((key) => !isActive(key)) ?? null;
-  const visiblePinnedKeys = filterWide
-    ? pinnedKeys
-    : pinnedKeys.filter(
-        (key) =>
-          isActive(key) || key === firstInactivePinned || openFilter === key,
-      );
-  const overflowPinnedKeys = filterWide
-    ? []
-    : pinnedKeys.filter(
-        (key) =>
-          !isActive(key) && key !== firstInactivePinned && openFilter !== key,
-      );
+  const { visible: visiblePinnedKeys, overflow: overflowPinnedKeys } =
+    partitionPinnedFilterKeys(pinnedKeys, {
+      wide: filterWide,
+      isActive,
+      openFilter,
+    });
   const visibleExtraKeys = extraKeys.filter(
     (key) => isActive(key) || openFilter === key,
   );

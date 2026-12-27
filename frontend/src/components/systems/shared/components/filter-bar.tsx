@@ -95,6 +95,33 @@ export function useFilterBarWideScreen(): boolean {
   );
 }
 
+/**
+ * Which pinned filters show in the row, and which ones "+ Filter" offers. A
+ * narrow screen keeps the active filters, the open one, and the first one
+ * that is not active.
+ */
+export function partitionPinnedFilterKeys<Key extends string>(
+  keys: readonly Key[],
+  {
+    wide,
+    isActive,
+    openFilter,
+  }: {
+    wide: boolean;
+    isActive: (key: Key) => boolean;
+    openFilter: string | null;
+  },
+): { visible: readonly Key[]; overflow: readonly Key[] } {
+  if (wide) return { visible: keys, overflow: [] };
+  const firstInactive = keys.find((key) => !isActive(key));
+  const shows = (key: Key) =>
+    isActive(key) || key === firstInactive || key === openFilter;
+  return {
+    visible: keys.filter(shows),
+    overflow: keys.filter((key) => !shows(key)),
+  };
+}
+
 export const filterChipBaseClass =
   "focus-visible:outline-ring inline-flex min-h-11 max-w-[300px] items-center gap-1 text-sm outline-none focus-visible:outline-2 xl:min-h-8";
 const INACTIVE_CHIP_CLASS =

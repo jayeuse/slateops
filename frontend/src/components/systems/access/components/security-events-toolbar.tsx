@@ -21,6 +21,7 @@ import {
   FilterBar,
   FilterChip,
   SearchableFilterList,
+  partitionPinnedFilterKeys,
   useFilterBarWideScreen,
   type ChoiceFilterOption,
   type FilterBarAddItem,
@@ -251,19 +252,8 @@ export function SecurityEventsToolbar({
     "person",
   ];
   const extraKeys: readonly SecurityEventFilterKey[] = ["date", "reference"];
-  const firstInactivePinned = pinnedKeys.find((key) => !isActive(key)) ?? null;
-  const visiblePinnedKeys = wide
-    ? pinnedKeys
-    : pinnedKeys.filter(
-        (key) =>
-          isActive(key) || key === firstInactivePinned || openFilter === key,
-      );
-  const overflowPinnedKeys = wide
-    ? []
-    : pinnedKeys.filter(
-        (key) =>
-          !isActive(key) && key !== firstInactivePinned && openFilter !== key,
-      );
+  const { visible: visiblePinnedKeys, overflow: overflowPinnedKeys } =
+    partitionPinnedFilterKeys(pinnedKeys, { wide, isActive, openFilter });
   const visibleExtraKeys = extraKeys.filter(
     (key) => isActive(key) || openFilter === key,
   );

@@ -1973,7 +1973,8 @@ test("Jobs shows Status first with no + Filter at 1440px, overflows Kind on phon
     exact: true,
   });
   await expect(kindDialog).toBeVisible();
-  await expect(addFilter).toBeVisible();
+  // The open filter shows as its chip, so the menu no longer offers it.
+  await expect(addFilter).toHaveCount(0);
   await expect(
     kindDialog.getByRole("radio", { name: "Any kind", exact: true }),
   ).toBeFocused();

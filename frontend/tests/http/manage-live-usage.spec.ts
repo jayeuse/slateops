@@ -1033,7 +1033,8 @@ test("Live usage request log filters by Status and Speed chips with counts in li
       exact: true,
     });
     await expect(speedPhoneDialog).toBeVisible();
-    await expect(addFilter).toBeVisible();
+    // The open filter shows as its chip, so the menu no longer offers it.
+    await expect(addFilter).toHaveCount(0);
     await expect(
       speedPhoneDialog.getByRole("radio", { name: /All/ }),
     ).toBeFocused();
