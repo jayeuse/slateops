@@ -118,7 +118,7 @@ Each part has its own plan. The owner approved all four parts on 2026-12-27, wit
 |---|---|---|---|
 | 5 | [Rules that many screens and routes repeat](codebase-consolidation-part-5.md) | 11 | done |
 | 8 | [Test helpers](codebase-consolidation-part-8.md) | 6 | done |
-| 7 | [Small helpers](codebase-consolidation-part-7.md) | 14 | approved |
+| 7 | [Small helpers](codebase-consolidation-part-7.md) | 14 | in progress |
 | 4 | [Operations, installer and sample data](codebase-consolidation-part-4.md) | 8 | approved |
 
 The counts in these plans come from a read of the code at `3d016fd4c`. Card text before that check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.

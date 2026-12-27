@@ -8,23 +8,6 @@ export function changed(a: unknown, b: unknown) {
   return JSON.stringify(a) !== JSON.stringify(b);
 }
 
-export function mergeFields<T extends object>(
-  current: T,
-  baseline: T,
-  draft: T,
-): T {
-  const result = { ...current };
-  for (const key of new Set([
-    ...Object.keys(baseline),
-    ...Object.keys(draft),
-  ]) as Set<keyof T>) {
-    if (!changed(baseline[key], draft[key])) continue;
-    if (Object.hasOwn(draft, key)) result[key] = draft[key];
-    else delete result[key];
-  }
-  return result;
-}
-
 export function cleanSettings(
   settings: Partial<CommsSettings>,
 ): Partial<CommsSettings> {

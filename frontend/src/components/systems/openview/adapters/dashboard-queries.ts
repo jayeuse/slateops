@@ -89,29 +89,6 @@ export function dashboardSnapshotSignature(
     : signature;
 }
 
-export const dashboardRecordSnapshotOptions = (
-  dashboardId: string,
-  widget: DraftWidget | undefined,
-  page: number,
-  pageSize: number,
-) =>
-  queryOptions<DashboardWidgetData>({
-    queryKey: [
-      ...dashboardKeys.dashboardSnapshots(dashboardId),
-      widget?.config?.query.moduleId ?? "",
-      widget?.key ?? "",
-      dashboardSnapshotSignature(widget, page, pageSize),
-    ],
-    // Snapshots change through the stream, the saved cadence, or Refresh now.
-    // A visibility transition must not commit or repeat a canceled hidden read.
-    staleTime: Infinity,
-    enabled: Boolean(dashboardId && widget),
-    queryFn: ({ signal }) => {
-      if (!widget) throw new Error("Choose a saved Dashboard widget.");
-      return queryDashboardWidgetData(widget, page, pageSize, signal);
-    },
-  });
-
 /**
  * The first page of a records widget, loaded 20 rows at a time. It sits
  * under the dashboards area (so leaving the page marks it stale) but outside

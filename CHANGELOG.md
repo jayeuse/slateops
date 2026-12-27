@@ -24,6 +24,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Office: department managers can run a rule when a date arrives or on a daily, weekly or monthly schedule, add a calculated field that counts days to or from today, and set a status path that lists the allowed status moves and who may make each one. (#149)
 - The Linked records tab shows records in a table, and you can pick several records and link them at once. (#146)
 - A workflow can create a record in another department once that department's manager approves it, and organization templates add starter workflows, switched off. (#155)
+- Internal: screen code that nothing used is gone. (#319)
 - Internal: the server tests keep each small helper in one place. (#317)
 - Internal: server tests that do not need the start-up of the app skip it, so they run faster. (#318)
 - Internal: the screen tests build their list replies in one place. (#316)
@@ -172,6 +173,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- A dashboard that refreshes on a timer now opens when a widget filters by a text with a `|` in it. (#319)
 - On a phone, "+ Filter" in Jobs and in the Live usage request log no longer offers the filter that is already open. (#304)
 - When your browser does not allow copying, "Copy link" on boards and in Comms, and the snapshot ID of a backup, now say so instead of doing nothing. (#303)
 - The Comms admin tools and the Sandbox history show times in your workspace time zone, and number widgets use your workspace number format. (#302)

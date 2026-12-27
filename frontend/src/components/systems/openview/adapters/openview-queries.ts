@@ -6,7 +6,6 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
-import { isApiAccessLoss } from "@/lib/api-errors";
 import { getAuthMe } from "@/lib/auth-api";
 import { collectAllPages } from "@/lib/list-pagination";
 import { listOpenViewCharts } from "./charts-api";
@@ -14,7 +13,6 @@ import {
   getOpenViewDepartment,
   listOpenViewDepartments,
 } from "./departments-api";
-import { listRecordFiles } from "./record-files-api";
 import {
   getOpenViewDataSource,
   getOpenViewDataSourceField,
@@ -347,32 +345,6 @@ export const authMeOptions = () =>
   queryOptions({
     queryKey: openViewKeys.authMe(),
     queryFn: ({ signal }) => getAuthMe(signal),
-  });
-
-export const recordFilesOptions = (recordId: string) =>
-  queryOptions({
-    queryKey: openViewKeys.recordFileList(recordId),
-    queryFn: async ({ signal, client }) => {
-      try {
-        return await listRecordFiles(recordId, {
-          limit: 25,
-          offset: 0,
-          signal,
-        });
-      } catch (error) {
-        if (isApiAccessLoss(error))
-          recordPageDenial(
-            client,
-            [
-              error.status === 404
-                ? openViewKeys.recordFileList(recordId)
-                : openViewKeys.recordFiles,
-            ],
-            error,
-          );
-        throw error;
-      }
-    },
   });
 
 const CATALOG_ENTITIES = new Set([

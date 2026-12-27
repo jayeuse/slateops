@@ -3,11 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
   useQueries,
-  useQuery,
   useQueryClient,
   type Query,
   type QueryKey,
-  type UseQueryOptions,
 } from "@tanstack/react-query";
 import {
   apiErrorMessage,
@@ -19,8 +17,6 @@ import { isOpenViewAccessDenied } from "../adapters/openview-access";
 import {
   dashboardKeys,
   dashboardAggregateSnapshotOptions,
-  dashboardRecordSnapshotOptions,
-  dashboardSnapshotSignature,
 } from "../adapters/dashboard-queries";
 import type { OpenViewDashboard } from "../adapters/dashboards-api";
 import {
@@ -98,68 +94,6 @@ export function useDashboardVisibility() {
     return () => document.removeEventListener("visibilitychange", update);
   }, [client]);
   return visible;
-}
-
-/** One lifecycle for the cohort and each independently authorized records page.
- * D23 counts from completion; hidden/dirty time pauses cadence, not explicit reads. */
-function useSnapshotRead<T>(
-  options: UseQueryOptions<T>,
-  dashboard: OpenViewDashboard | null,
-  enabled: boolean,
-  dirty: boolean,
-) {
-  const client = useQueryClient();
-  const interval = cadenceInterval(dashboard);
-  const automatic = enabled && !dirty && !dashboard?.isDeleted && interval > 0;
-  const query = useQuery<T>({
-    ...options,
-    enabled: (candidate) => enabled && !refused(candidate.state.error),
-    refetchIntervalInBackground: false,
-    refetchInterval: (candidate) => nextRefresh(candidate, automatic, interval),
-  });
-  const eligibleKey = automatic ? JSON.stringify(options.queryKey) : "";
-  const previousEligibleKey = useRef("");
-  useEffect(() => {
-    const returning =
-      Boolean(eligibleKey) && previousEligibleKey.current !== eligibleKey;
-    previousEligibleKey.current = eligibleKey;
-    const finished = Math.max(query.dataUpdatedAt, query.errorUpdatedAt);
-    if (
-      returning &&
-      !refused(query.error) &&
-      !query.isFetching &&
-      finished > 0 &&
-      Date.now() - finished >= interval
-    )
-      void query.refetch();
-  }, [
-    eligibleKey,
-    interval,
-    query.dataUpdatedAt,
-    query.errorUpdatedAt,
-    query.error,
-    query.isFetching,
-    query.refetch,
-  ]);
-  useEffect(
-    () => () => {
-      // The shared refusal latch cancels its own failing read. Do not let that
-      // reverted last-good cache reappear when an unrelated metadata read recovers.
-      if (isOpenViewAccessDenied())
-        client.removeQueries({ queryKey: options.queryKey, exact: true });
-    },
-    [client, options.queryKey],
-  );
-  return {
-    data: refused(query.error) ? undefined : query.data,
-    loading: enabled && query.isFetching,
-    error: readError(query.error, query.isFetching),
-    reference: readReference(query.error, query.isFetching),
-    locked: lockedRead(query.error),
-    refresh: () => {
-      if (enabled && !query.isFetching) void query.refetch();
-    },
-  };
 }
 
 export function savedWidgetUnchanged(
@@ -253,12 +187,15 @@ export function useDashboardAggregateSnapshots(
         nextRefresh(candidate, automatic, interval),
     })),
   });
-  const keys = cohorts.map((cohort) =>
-    JSON.stringify(
-      dashboardAggregateSnapshotOptions(dashboard?.id ?? "", cohort).queryKey,
-    ),
-  );
-  const keyList = keys.join("|");
+  const keyList = cohorts.length
+    ? JSON.stringify(
+        cohorts.map(
+          (cohort) =>
+            dashboardAggregateSnapshotOptions(dashboard?.id ?? "", cohort)
+              .queryKey,
+        ),
+      )
+    : "";
   const eligibleKey = automatic ? keyList : "";
   const previousEligibleKey = useRef("");
   useEffect(() => {
@@ -267,8 +204,7 @@ export function useDashboardAggregateSnapshots(
     previousEligibleKey.current = eligibleKey;
     if (!returning) return;
     // A cohort overdue while hidden or edited reads once on return (D23).
-    for (const key of eligibleKey.split("|").filter(Boolean)) {
-      const queryKey = JSON.parse(key) as QueryKey;
+    for (const queryKey of JSON.parse(eligibleKey) as QueryKey[]) {
       if (overdue(client.getQueryState(queryKey), interval))
         void client.refetchQueries({ queryKey, exact: true });
     }
@@ -277,9 +213,9 @@ export function useDashboardAggregateSnapshots(
     () => () => {
       // The shared refusal latch cancels its own failing read. Do not let that
       // reverted last-good cache reappear when an unrelated read recovers.
-      if (isOpenViewAccessDenied())
-        for (const key of keyList.split("|").filter(Boolean))
-          client.removeQueries({ queryKey: JSON.parse(key), exact: true });
+      if (keyList && isOpenViewAccessDenied())
+        for (const queryKey of JSON.parse(keyList) as QueryKey[])
+          client.removeQueries({ queryKey, exact: true });
     },
     [client, keyList],
   );
@@ -309,30 +245,4 @@ export function useDashboardAggregateSnapshots(
         if (!result.isFetching) void result.refetch();
     },
   };
-}
-
-export function useDashboardRecordSnapshot(
-  dashboard: OpenViewDashboard | null,
-  widget: DraftWidget,
-  visible: boolean,
-  dirty: boolean,
-  page: number,
-  pageSize: number,
-) {
-  const persisted = savedWidgetUnchanged(dashboard, widget);
-  const query = useSnapshotRead(
-    dashboardRecordSnapshotOptions(dashboard?.id ?? "", widget, page, pageSize),
-    dashboard,
-    visible && persisted,
-    dirty,
-  );
-  const snapshot: SnapshotState | null =
-    persisted && query.data
-      ? {
-          widgetKey: widget.key,
-          configSignature: dashboardSnapshotSignature(widget, page, pageSize),
-          data: query.data,
-        }
-      : null;
-  return { ...query, snapshot, persisted };
 }

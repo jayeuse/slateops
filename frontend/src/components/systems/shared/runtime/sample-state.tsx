@@ -4,14 +4,11 @@ import {
   createContext,
   Component,
   useCallback,
-  useContext,
   useEffect,
   useState,
   useRef,
   useSyncExternalStore,
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
 } from "react";
 import {
   createSampleRuntime,
@@ -335,52 +332,4 @@ function SampleProviderForUser({
       )}
     </SampleContext.Provider>
   );
-}
-
-export function useSampleState<T>(
-  key: string,
-  initial: T,
-): [T, Dispatch<SetStateAction<T>>] {
-  const context = useContext(SampleContext);
-  if (!context) throw new Error("Sample state requires SampleProvider");
-  const [defaults] = useState(() => initial);
-  const { values, update } = context;
-  const stored = values[key];
-  const value = decodeSampleStoredValue(key, stored, defaults);
-  const setValue = useCallback<Dispatch<SetStateAction<T>>>(
-    (action) => {
-      update(key, (previous) => {
-        const current = decodeSampleStoredValue(key, previous, defaults);
-        return typeof action === "function"
-          ? (action as (value: T) => T)(current)
-          : action;
-      });
-    },
-    [key, update, defaults],
-  );
-  return [value, setValue];
-}
-
-export function useSampleStorage(): Pick<
-  SampleContextValue,
-  "resetKeys" | "storageUnavailable"
-> {
-  const context = useContext(SampleContext);
-  if (!context) throw new Error("Sample storage requires SampleProvider");
-  return {
-    resetKeys: context.resetKeys,
-    storageUnavailable: context.storageUnavailable,
-  };
-}
-
-export function useSampleTransaction(): SampleRuntime["commit"] {
-  const context = useContext(SampleContext);
-  if (!context) throw new Error("Sample transaction requires SampleProvider");
-  return context.transact;
-}
-
-export function useSampleRuntime(): SampleRuntime {
-  const context = useContext(SampleContext);
-  if (!context) throw new Error("Sample runtime requires SampleProvider");
-  return context.runtime;
 }
