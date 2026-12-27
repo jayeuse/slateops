@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from functools import partial
+
+from operations.sample.packs import builders
+from operations.sample.packs.builders import _rows
 from operations.sample.packs.types import PersonSpec
 
 INTERNAL_DOMAIN = "school.example"
@@ -71,12 +75,6 @@ _FINANCE_MODULES = (
     "collection_cases",
 )
 _ACADEMIC_READ_MODULES = ("students", "courses", "class_sections", "report_card_batches")
-
-
-def _rows(
-    department: str, modules: tuple[str, ...], level: str
-) -> tuple[tuple[str, str | None, str], ...]:
-    return tuple((department, module, level) for module in modules)
 
 
 GROUP_ACCESS: dict[str, tuple[tuple[str, str | None, str], ...]] = {
@@ -178,32 +176,7 @@ PENDING_KEY = "internal_pending_01"
 DISABLED_KEY = "internal_disabled_01"
 
 
-def _email(name: str, domain: str) -> tuple[str, str]:
-    first, last = name.lower().split()
-    return f"{first}.{last}@{domain}", f"{first}_{last}"
-
-
-def _member(
-    key: str,
-    name: str,
-    title: str,
-    groups: tuple[str, ...],
-    *,
-    status: str = "active",
-    actor: str | None = None,
-) -> PersonSpec:
-    email, username = _email(name, INTERNAL_DOMAIN)
-    return PersonSpec(
-        key=key,
-        email=email,
-        username=username,
-        name=name,
-        title=title,
-        role="member",
-        status=status,
-        groups=groups,
-        actor=actor,
-    )
+_member = partial(builders._member, INTERNAL_DOMAIN)
 
 
 def _active_people() -> tuple[PersonSpec, ...]:
@@ -237,19 +210,7 @@ def _active_people() -> tuple[PersonSpec, ...]:
     return tuple(people)
 
 
-def _guest(key: str, name: str, title: str, domain: str, group: str) -> PersonSpec:
-    email, username = _email(name, domain)
-    return PersonSpec(
-        key=key,
-        email=email,
-        username=username,
-        name=name,
-        title=title,
-        role="guest",
-        status="active",
-        groups=(group,),
-        sponsor="internal_hr_lead",
-    )
+_guest = partial(builders._guest, sponsor="internal_hr_lead")
 
 
 PEOPLE = (

@@ -1,82 +1,13 @@
-"""Typed field and module builders plus the foundation's option lists."""
+"""The foundation's option lists."""
 
 from __future__ import annotations
 
-from operations.sample.packs.types import FieldSpec, FieldType, JsonValue, ModuleSpec
-
-
-def _field(
-    key: str,
-    name: str,
-    type_: FieldType,
-    value_kind: str,
-    *,
-    required: bool = False,
-    options: tuple[str, ...] = (),
-    default: JsonValue = None,
-    has_default: bool = False,
-    minimum: int | float | None = None,
-    maximum: int | float | None = None,
-    step: int | float | None = None,
-) -> FieldSpec:
-    return FieldSpec(
-        key, name, type_, value_kind, required, options, default, has_default, minimum, maximum,
-        step,
-    )  # fmt: skip
-
-
-def _choice(
-    key: str,
-    name: str,
-    options: tuple[str, ...],
-    *,
-    required: bool = False,
-    value_kind: str = "choice",
-) -> FieldSpec:
-    """A Select with the first option as its default."""
-    return _field(
-        key, name, "Select", value_kind, required=required, options=options, default=options[0],
-        has_default=True,
-    )  # fmt: skip
-
-
-def _optional_choice(key: str, name: str, options: tuple[str, ...], value_kind: str) -> FieldSpec:
-    """A Select that stays empty until it applies."""
-    return _field(key, name, "Select", value_kind, options=options)
-
-
-def _flag(key: str, name: str) -> FieldSpec:
-    """A follow-up flag that a Set-field rule turns on; people leave it off."""
-    return _field(key, name, "Checkbox", "flag", default=False, has_default=True)
-
-
-def _check(key: str, name: str) -> FieldSpec:
-    return _field(key, name, "Checkbox", "boolean", default=False, has_default=True)
+from operations.sample.packs.builders import _field
+from operations.sample.packs.types import FieldSpec
 
 
 def _peso(key: str, name: str, kind: str, *, required: bool = False) -> FieldSpec:
     return _field(key, name, "Number", kind, required=required, minimum=0)
-
-
-def _module(
-    key: str,
-    name: str,
-    department: str,
-    prefix: str,
-    date_name: str,
-    statuses: tuple[str, ...],
-    standard_count: int,
-    fields: tuple[FieldSpec, ...],
-) -> ModuleSpec:
-    common = (
-        _field("name", "Name", "Text", "title", required=True),
-        _choice("status", "Status", statuses, required=True, value_kind="status"),
-        _field("owner", "Assigned to", "User", "owner"),
-        _field("notes", "Notes", "Long text", "notes", default="", has_default=True),
-    )
-    return ModuleSpec(
-        key, name, department, prefix, date_name, statuses, standard_count, (*common, *fields)
-    )
 
 
 AWARDED = "Awarded – contracting"

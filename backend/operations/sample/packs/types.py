@@ -21,6 +21,7 @@ FieldType = Literal[
     "URL",
     "User",
 ]
+Cardinality = Literal["one-to-one", "one-to-many", "many-to-many"]
 OMIT = object()
 
 
@@ -57,7 +58,7 @@ class RelationshipSpec:
     name: str
     source: str
     target: str
-    cardinality: Literal["one-to-one", "one-to-many", "many-to-many"]
+    cardinality: Cardinality
     # The end created later, which links itself to the other end once it exists.
     child: Literal["source", "target"] = "target"
 

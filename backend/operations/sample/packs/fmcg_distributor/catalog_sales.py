@@ -2,19 +2,21 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _flag,
+    _module,
+    _money,
+    _optional_choice,
+)
 from operations.sample.packs.fmcg_distributor.catalog_fields import (
     CHANNELS,
     NO_ORDER_REASONS,
     PAYMENT_TERMS,
     SCHEME_TYPES,
     WEEKDAYS,
-    _check,
-    _choice,
-    _field,
-    _flag,
-    _module,
-    _optional_choice,
-    _peso,
 )
 
 SALES = (
@@ -37,7 +39,7 @@ SALES = (
             _field("address", "Address", "Long text", "address"),
             _choice("payment_terms", "Payment terms", PAYMENT_TERMS, required=True,
                     value_kind="payment_terms"),  # fmt: skip
-            _peso("credit_limit", "Credit limit ₱", "credit_limit"),
+            _money("credit_limit", "Credit limit ₱", "credit_limit"),
             _field("customer_since", "Customer since", "Integer", "year", minimum=1990),
         ),
     ),
@@ -100,7 +102,7 @@ SALES = (
             _field("booked_by", "Booked by", "User", "booked_by", required=True),
             _choice("payment_terms", "Payment terms", PAYMENT_TERMS, required=True,
                     value_kind="payment_terms"),  # fmt: skip
-            _peso("order_total", "Order total ₱", "order_total", required=True),
+            _money("order_total", "Order total ₱", "order_total", required=True),
             _check("scheme_applied", "Scheme applied"),
             _flag("credit_check_required", "Credit check needed"),
         ),
@@ -116,11 +118,11 @@ SALES = (
         (
             _field("cases", "Cases", "Integer", "cases", required=True, minimum=0),
             _field("pieces", "Loose pieces", "Integer", "pieces", minimum=0),
-            _peso("unit_price", "Unit price per case ₱", "unit_price", required=True),
+            _money("unit_price", "Unit price per case ₱", "unit_price", required=True),
             _field("discount_pct", "Discount %", "Number", "discount_pct", minimum=0,
                    maximum=50, step=0.5),  # fmt: skip
             _field("free_goods", "Free goods (pieces)", "Integer", "free_goods", minimum=0),
-            _peso("line_total", "Line total ₱", "line_total", required=True),
+            _money("line_total", "Line total ₱", "line_total", required=True),
         ),
     ),
     _module(
@@ -136,9 +138,9 @@ SALES = (
             _field("tour_no", "Tour number", "Text", "reference", required=True),
             _field("tour_date", "Tour date", "Date", "tour_date", required=True),
             _field("van_salesman", "Van salesman", "User", "van_salesman", required=True),
-            _peso("load_value", "Load value ₱", "load_value"),
-            _peso("sales_value", "Sales value ₱", "sales_value"),
-            _peso("cash_remitted", "Cash remitted ₱", "cash_remitted"),
+            _money("load_value", "Load value ₱", "load_value"),
+            _money("sales_value", "Sales value ₱", "sales_value"),
+            _money("cash_remitted", "Cash remitted ₱", "cash_remitted"),
             _field("cash_variance", "Cash variance ₱", "Number", "cash_variance", step=0.01),
             _field("stock_variance", "Stock variance (cases)", "Integer", "stock_variance"),
             _flag("variance_review", "Variance review needed"),

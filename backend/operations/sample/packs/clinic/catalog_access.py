@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from operations.sample.packs.clinic.catalog_fields import (
-    PAYER_CLASSES,
-    VISIT_TYPES,
+from operations.sample.packs.builders import (
     _check,
     _choice,
     _field,
     _module,
     _optional_choice,
+)
+from operations.sample.packs.clinic.catalog_fields import (
+    PAYER_CLASSES,
+    VISIT_TYPES,
 )
 
 MODULES = (

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from datetime import date, timedelta
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.fmcg_distributor import (
     dates,
     lines,
@@ -18,7 +19,10 @@ from operations.sample.packs.fmcg_distributor.catalog_fields import (
     NEAR_EXPIRY,
     WEEKDAYS,
 )
-from operations.sample.packs.fmcg_distributor.links import PINNED, SPAN, rng
+from operations.sample.packs.fmcg_distributor.links import (
+    SPAN,
+    rng,
+)
 from operations.sample.packs.types import FieldSpec, ModuleSpec
 from operations.sample.realism import ordered_skew, weighted_label
 

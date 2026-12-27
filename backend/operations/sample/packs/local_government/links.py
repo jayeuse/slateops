@@ -11,12 +11,11 @@ import random
 from collections.abc import Mapping
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.local_government.realism import OOP_CLASSES, STATUS_WEIGHTS
 from operations.sample.realism import skewed_parent, weighted_label
 
 # Records below this index carry named business cases; the realism rules leave them alone.
-PINNED = 10
-
 # A typed code that repeats a link the department already has as a relationship.
 REFERENCE_FIELDS = (("official_receipts", "oop_reference"),)
 

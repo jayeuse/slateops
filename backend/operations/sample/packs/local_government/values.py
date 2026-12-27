@@ -5,9 +5,9 @@ from __future__ import annotations
 import random
 from collections.abc import Mapping
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.local_government import items, links, money, states, text
 from operations.sample.packs.local_government import links_finance as finance
-from operations.sample.packs.local_government.links import PINNED
 from operations.sample.packs.types import FieldSpec, ModuleSpec
 from operations.sample.realism import ordered_skew, weighted_label
 

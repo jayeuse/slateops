@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _flag,
+    _module,
+    _optional_choice,
+)
 from operations.sample.packs.clinic.catalog_fields import (
     CARC_CODES,
     CREDENTIAL_BANDS,
@@ -11,12 +19,6 @@ from operations.sample.packs.clinic.catalog_fields import (
     HARM_LEVELS,
     INCIDENT_TYPES,
     LOT_LOCATIONS,
-    _check,
-    _choice,
-    _field,
-    _flag,
-    _module,
-    _optional_choice,
 )
 
 PHARMACY = (

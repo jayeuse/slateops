@@ -7,9 +7,9 @@ from collections.abc import Mapping
 from datetime import date, time, timedelta
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED, _frozen
 from operations.sample.packs.clinic import dates, ledger, links, text
 from operations.sample.packs.clinic.catalog_fields import EM_CODES
-from operations.sample.packs.clinic.links import PINNED
 from operations.sample.packs.types import OMIT, FieldSpec, ModuleSpec
 from operations.sample.realism import ordered_skew, weighted_label
 
@@ -26,10 +26,6 @@ _DENIALS = ("CO-16 Claim lacks information", "CO-197 Authorization missing",
             "service", "CO-22 Another payer may cover", "CO-31 Patient not identified")  # fmt: skip
 
 type Counts = tuple[tuple[str, int], ...]
-
-
-def _frozen(counts: Mapping[str, int]) -> Counts:
-    return tuple(sorted(counts.items()))
 
 
 def _weighted(seed: int, module: str, index: int, field: str, weights: Mapping[str, float]) -> str:

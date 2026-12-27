@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.manufacturer import plan_base as base
 from operations.sample.packs.manufacturer import plan_plant as plant
 from operations.sample.packs.manufacturer import plan_quality as quality
@@ -17,7 +18,10 @@ from operations.sample.packs.manufacturer.catalog_fields import (
     REASON_CODES,
     REASON_LOSS,
 )
-from operations.sample.packs.manufacturer.plan_base import PINNED, draw, rng
+from operations.sample.packs.manufacturer.plan_base import (
+    draw,
+    rng,
+)
 from operations.sample.packs.types import FieldSpec, ModuleSpec
 from operations.sample.realism import ordered_skew
 

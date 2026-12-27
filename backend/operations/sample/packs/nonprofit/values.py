@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.nonprofit import ledger, links, text, vocabulary
 from operations.sample.packs.nonprofit import links_finance as finance
 from operations.sample.packs.nonprofit.catalog_fields import SAFEGUARDING
-from operations.sample.packs.nonprofit.links import PINNED, rng
+from operations.sample.packs.nonprofit.links import (
+    rng,
+)
 from operations.sample.packs.types import FieldSpec, ModuleSpec
 from operations.sample.realism import ordered_skew, weighted_label
 

@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-
-def _words(value: str) -> tuple[str, ...]:
-    return tuple(part.strip() for part in value.split("|"))
-
+from operations.sample.packs.builders import _words
 
 TRADE_PHRASES = (
     "unit test",

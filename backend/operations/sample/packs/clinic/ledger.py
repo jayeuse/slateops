@@ -10,8 +10,8 @@ import random
 from collections.abc import Mapping
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.clinic import links
-from operations.sample.packs.clinic.links import PINNED
 from operations.sample.packs.clinic.realism import (
     APPOINTMENT_UNSEEN,
     CHARGE,

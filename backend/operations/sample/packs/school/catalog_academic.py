@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _choice,
+    _field,
+    _module,
+)
 from operations.sample.packs.school.catalog_fields import (
     ATTENDANCE_CODES,
     TERMS,
     YEAR_GROUPS,
-    _choice,
-    _field,
-    _module,
 )
 
 MODULES = (

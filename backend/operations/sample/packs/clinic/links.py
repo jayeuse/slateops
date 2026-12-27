@@ -10,6 +10,7 @@ import random
 from collections.abc import Mapping
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.clinic.realism import (
     CLAIM_CLASSES,
     DECIDED_CLASSES,
@@ -18,8 +19,6 @@ from operations.sample.packs.clinic.realism import (
 from operations.sample.realism import skewed_parent, weighted_label
 
 # Records below this index carry named business cases; the realism rules leave them alone.
-PINNED = 10
-
 # Typed codes that repeat a link the department already has as a relationship.
 REFERENCE_FIELDS = (("dispenses", "lot_reference"), ("payments", "claim_reference"))
 

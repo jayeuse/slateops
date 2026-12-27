@@ -5,8 +5,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
+from operations.sample.packs import builders
+from operations.sample.packs.builders import board_kind
 from operations.sample.packs.nonprofit.catalog import _MODULES
 
 POSTS: dict[str, tuple[tuple[str, str], ...]] = {
@@ -183,13 +186,6 @@ LAYOUT_NAMES = {
 _MODULE_NAMES = {module.key: module.name for module in _MODULES}
 
 
-def _board_kind(board: Mapping[str, Any]) -> str:
-    department = board.get("department_key")
-    if department is None:
-        return "company"
-    return f"project:{department}" if board.get("scope") == "project" else str(department)
-
-
 def _module_label(module_key: str) -> str:
     if module_key not in _MODULE_NAMES:
         raise ValueError("Unknown Fairhaven module")
@@ -200,7 +196,7 @@ def post_text(
     board: Mapping[str, Any], index: int, pledge_total: Decimal, paid: Decimal
 ) -> tuple[str, str]:
     """Return an announcement, including the named pledge part-payment."""
-    if _board_kind(board) == "resource_mobilization" and index == 2:
+    if board_kind(board) == "resource_mobilization" and index == 2:
         balance = pledge_total - paid
         return (
             "First pledge payment received",
@@ -208,7 +204,7 @@ def post_text(
             f"installments. The first payment of ₱{paid:,.0f} came in this week, leaving "
             f"₱{balance:,.0f} due. Review the pledge and the gift together.",
         )
-    title, body = POSTS[_board_kind(board)][index]
+    title, body = POSTS[board_kind(board)][index]
     return title[:100], body[:2000]
 
 
@@ -227,11 +223,4 @@ def view_name(module_key: str, layout: str) -> str:
     return LAYOUT_NAMES[layout].format(module=_module_label(module_key))
 
 
-def dashboard_name(department_name: str) -> str:
-    return f"{department_name} overview"
-
-
-def report_names(module_key: str, cadence: str, group_name: str | None) -> tuple[str, str]:
-    title = f"{cadence.title()} {_module_label(module_key).lower()} summary"
-    subtitle = f"Grouped by {group_name.lower()}" if group_name else "All records with row count"
-    return title, subtitle
+report_names = partial(builders.report_names, _module_label)

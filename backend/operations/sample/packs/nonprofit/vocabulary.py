@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-
-def _words(value: str) -> tuple[str, ...]:
-    return tuple(part.strip() for part in value.split("|"))
-
+from operations.sample.packs.builders import _words
 
 # Real uses of the marker words in program work (plan rule 10). "Pre-assessment" and
 # "post-assessment" hold no marker word, so they need no allowance.

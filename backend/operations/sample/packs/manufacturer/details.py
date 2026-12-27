@@ -236,5 +236,3 @@ def _floor_detail(
     from operations.sample.packs.manufacturer.floor import floor_value
 
     return floor_value(module, field, index, anchor, counts, status)
-
-

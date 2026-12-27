@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.fmcg_distributor import ledger, lines, links, links_finance
 from operations.sample.packs.fmcg_distributor.links import (
     DISCREPANCY_RECEIPT,
-    PINNED,
     _key,
     pick,
     principal_status,

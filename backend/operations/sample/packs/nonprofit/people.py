@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from functools import partial
+
+from operations.sample.packs import builders
+from operations.sample.packs.builders import _guest, _rows
 from operations.sample.packs.types import PersonSpec
 
 INTERNAL_DOMAIN = "fairhaven.example"
@@ -88,12 +92,6 @@ TEAM_KEYS = {
 }
 
 
-def _rows(
-    department: str, modules: tuple[str, ...], level: str
-) -> tuple[tuple[str, str | None, str], ...]:
-    return tuple((department, module, level) for module in modules)
-
-
 # Each team writes its own department and reads only the records its work names in another
 # department (plan rule 11). Safeguarding cases stay in the Executive Office (rule 8), and
 # Resource Mobilization reads no beneficiary record.
@@ -160,25 +158,7 @@ PENDING_KEY = "internal_pending_01"
 DISABLED_KEY = "internal_disabled_01"
 
 
-def _email(name: str, domain: str) -> tuple[str, str]:
-    first, last = name.lower().split()
-    return f"{first}.{last}@{domain}", f"{first}_{last}"
-
-
-def _member(
-    key: str,
-    name: str,
-    title: str,
-    groups: tuple[str, ...],
-    *,
-    status: str = "active",
-    actor: str | None = None,
-) -> PersonSpec:
-    email, username = _email(name, INTERNAL_DOMAIN)
-    return PersonSpec(
-        key=key, email=email, username=username, name=name, title=title, role="member",
-        status=status, groups=groups, actor=actor,
-    )  # fmt: skip
+_member = partial(builders._member, INTERNAL_DOMAIN)
 
 
 def _active_people() -> tuple[PersonSpec, ...]:
@@ -194,15 +174,6 @@ def _active_people() -> tuple[PersonSpec, ...]:
                 _member(key, name, title, tuple(groups), actor=department if index == 0 else None)
             )
     return tuple(people)
-
-
-def _guest(key: str, name: str, title: str, domain: str, group: str, sponsor: str
-           ) -> PersonSpec:  # fmt: skip
-    email, username = _email(name, domain)
-    return PersonSpec(
-        key=key, email=email, username=username, name=name, title=title, role="guest",
-        status="active", groups=(group,), sponsor=sponsor,
-    )  # fmt: skip
 
 
 PEOPLE = (

@@ -10,16 +10,13 @@ from collections.abc import Mapping
 from datetime import date, timedelta
 from functools import lru_cache
 
+from operations.sample.packs.builders import _frozen
 from operations.sample.packs.local_government import dates, links, states
 from operations.sample.packs.local_government import links_finance as finance
 from operations.sample.packs.local_government.dates import SPAN, after, ahead, pick
 
 Counts = tuple[tuple[str, int], ...]
 _OPEN_REQUESTS = frozenset({"New", "Acknowledged", "Investigating", "Reopened"})
-
-
-def _frozen(counts: Mapping[str, int]) -> Counts:
-    return tuple(sorted(counts.items()))
 
 
 def day(module_key: str, index: int, seed: int, anchor: date, counts: Mapping[str, int]) -> date:

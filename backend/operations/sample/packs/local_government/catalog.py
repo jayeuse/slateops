@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
+from operations.sample.packs.builders import _link, _names
 from operations.sample.packs.local_government.catalog_finance import BUDGET, TREASURY
 from operations.sample.packs.local_government.catalog_permits import BUILDING, BUSINESS
 from operations.sample.packs.local_government.catalog_procurement import PROCUREMENT
 from operations.sample.packs.local_government.catalog_services import CLERK, PUBLIC_WORKS
-from operations.sample.packs.types import RelationshipSpec, SampleProfile
-
-Cardinality = Literal["one-to-one", "one-to-many", "many-to-many"]
+from operations.sample.packs.types import SampleProfile
 
 _DEPARTMENTS = (
     ("bplo", "Business Permits and Licensing"),
@@ -23,20 +20,6 @@ _DEPARTMENTS = (
 )
 
 _MODULES = (*BUSINESS, *BUILDING, *PUBLIC_WORKS, *TREASURY, *BUDGET, *PROCUREMENT, *CLERK)
-
-
-def _link(
-    key: str, name: str, source: str, target: str, cardinality: Cardinality = "one-to-many"
-) -> RelationshipSpec:
-    """A link inside one department: the later (target) record links to its parent."""
-    return RelationshipSpec(key, name, source, target, cardinality)
-
-
-def _names(
-    key: str, name: str, source: str, target: str, cardinality: Cardinality
-) -> RelationshipSpec:
-    """The record that names another one links itself once both exist (plan rule 11)."""
-    return RelationshipSpec(key, name, source, target, cardinality, child="source")
 
 
 _RELATIONSHIPS = (

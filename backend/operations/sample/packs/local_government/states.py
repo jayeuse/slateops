@@ -9,9 +9,10 @@ import random
 from collections.abc import Callable, Mapping
 from functools import lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.local_government import links
 from operations.sample.packs.local_government import links_finance as finance
-from operations.sample.packs.local_government.links import ASSESSED_APPLICATION, PINNED
+from operations.sample.packs.local_government.links import ASSESSED_APPLICATION
 from operations.sample.packs.local_government.realism import (
     APPLICATION_DONE,
     REQUEST_UNASSIGNED,

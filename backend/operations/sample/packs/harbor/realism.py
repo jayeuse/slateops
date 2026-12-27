@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
-from functools import lru_cache
+from datetime import date
+from functools import lru_cache, partial
 
+from operations.sample.packs import builders
+from operations.sample.packs.builders import philippine_holidays
 from operations.sample.realism import (
     AmountShape,
-    DateCluster,
-    DateShape,
-    easter_sunday,
-    nth_weekday,
 )
 
 # R1. Most records sit in the module's normal end state; the rest form a long tail.
@@ -80,34 +78,14 @@ STRUCTURAL_LINKS = frozenset({"purchase_order_lines", "purchase_order_receipts",
                               "product_movements"})  # fmt: skip
 
 
-def philippine_holidays(year: int) -> set[date]:
-    easter = easter_sunday(year)
-    fixed = ((1, 1), (4, 9), (5, 1), (6, 12), (8, 21), (11, 1), (11, 30), (12, 8), (12, 25),
-             (12, 30), (12, 31))  # fmt: skip
-    return {
-        *(date(year, month, day) for month, day in fixed),
-        easter - timedelta(days=3),  # Maundy Thursday
-        easter - timedelta(days=2),  # Good Friday
-        nth_weekday(year, 8, 0, -1),  # National Heroes Day
-    }
-
-
 @lru_cache(maxsize=8)
 def holidays(anchor: date) -> frozenset[date]:
     return frozenset().union(*(philippine_holidays(anchor.year + offset) for offset in (-1, 0, 1)))
 
 
-@lru_cache(maxsize=256)
-def date_cluster(module_key: str, anchor: date, earliest: int, latest: int) -> DateCluster:
-    return DateCluster(
-        DateShape(
-            start=anchor + timedelta(days=earliest),
-            end=anchor + timedelta(days=latest),
-            holidays=holidays(anchor),
-            seasons=SEASONS.get(module_key, {}),
-            go_live_share=GO_LIVE_SHARE,
-        )
-    )
+date_cluster = lru_cache(maxsize=256)(
+    partial(builders.date_cluster, holidays, SEASONS, GO_LIVE_SHARE)
+)
 
 
 # R9. Every department board has a Kanban whose stages fit the department's work.

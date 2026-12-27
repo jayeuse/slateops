@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 
+from operations.sample.packs.builders import dashboard_name
 from operations.sample.packs.content_types import (
     BoardFileSpec,
     BoardLinkSpec,
@@ -165,7 +166,7 @@ def content_spec() -> ContentSpec:
         revised_post=text.revised_post,
         project_board=text.project_board,
         view_name=text.view_name,
-        dashboard_name=text.dashboard_name,
+        dashboard_name=dashboard_name,
         report_names=text.report_names,
         kanban=_KANBAN,
     )

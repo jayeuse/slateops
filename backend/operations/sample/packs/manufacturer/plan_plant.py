@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from functools import cache, lru_cache
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.manufacturer import plan_sales as sales
 from operations.sample.packs.manufacturer.catalog_fields import REASON_LOSS
 from operations.sample.packs.manufacturer.plan_base import (
-    PINNED,
     Counts,
     Frozen,
     between,

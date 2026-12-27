@@ -6,6 +6,15 @@ Best-by dates lie past the Sandbox date window, so they are printed text.
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _flag,
+    _module,
+    _money,
+    _optional_choice,
+)
 from operations.sample.packs.manufacturer.catalog_fields import (
     CHECK_TYPES,
     DEFECT_TYPES,
@@ -18,14 +27,7 @@ from operations.sample.packs.manufacturer.catalog_fields import (
     SEVERITIES,
     SHIFTS,
     WORK_CENTER_TYPES,
-    _check,
-    _choice,
     _count,
-    _field,
-    _flag,
-    _module,
-    _money,
-    _optional_choice,
 )
 
 WAREHOUSE = (

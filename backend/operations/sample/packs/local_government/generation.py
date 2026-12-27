@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from collections.abc import Mapping
 from datetime import date
+from functools import partial
 
 from operations.sample.actors import assignee_key
 from operations.sample.blueprint import (
@@ -14,14 +15,14 @@ from operations.sample.blueprint import (
     NamedScenario,
     _option_id,
 )
+from operations.sample.packs import builders
+from operations.sample.packs.builders import PINNED, _user
 from operations.sample.packs.interface import OrganizationPack
 from operations.sample.packs.local_government import fields, money, states, text, titles
-from operations.sample.packs.local_government.links import PINNED
 from operations.sample.packs.local_government.people import TEAM_KEYS
 from operations.sample.packs.local_government.relations import reference_parents
 from operations.sample.packs.local_government.values import choice_label
 from operations.sample.packs.types import OMIT, FieldSpec, JsonValue, ModuleSpec
-from operations.sample.realism import DIRT, dirty_text, dirty_value
 
 NAMED_SCENARIOS = (
     NamedScenario(
@@ -76,10 +77,6 @@ _USERS: dict[tuple[str, str], tuple[str, ...]] = {
 }
 # End-user offices raise purchase requests; the engineers write them, GSO encodes the rest.
 _ENGINEERING = frozenset({"City Engineering Office", "City Disaster Risk Reduction Office"})
-
-
-def _user(key: str) -> str:
-    return f"@user:{key}"
 
 
 def _pick(pool: tuple[str, ...], seed: int, module: str, index: int, field: str) -> str:
@@ -186,46 +183,12 @@ def _clean_field_value(
     return fields.detail_value(module, field, index, seed, anchor, counts, status)
 
 
-def _field_value(
-    organization: OrganizationPack,
-    module: ModuleSpec,
-    field: FieldSpec,
-    index: int,
-    seed: int,
-    anchor: date,
-    counts: Mapping[str, int],
-) -> JsonValue | object:
-    """The value as people type it (spec R6, R7); pinned records stay exact."""
-    value = _clean_field_value(organization, module, field, index, seed, anchor, counts)
-    if index < PINNED or value is OMIT or field.value_kind not in _DIRTY_KINDS:
-        return value
-    kind = field.value_kind
-    previous = index - 1 >= PINNED
-    if kind == "title" and module.key in _NEAR_DUPLICATE_MODULES and index >= 2 * PINNED:
-        rng = random.Random(f"{seed}:{module.key}:{index}:near-duplicate")
-        if rng.random() < 0.03:
-            other = _clean_field_value(organization, module, field, index - 7, seed, anchor, counts)
-            if isinstance(other, str):
-                return dirty_text(rng, other)
-    note = (_clean_field_value(organization, module, field, index - 1, seed, anchor, counts)
-            if kind == "notes" and previous else None)  # fmt: skip
-    return dirty_value(
-        random.Random(f"{seed}:{module.key}:{index}:{field.key}:dirt"),
-        kind,
-        value,
-        required=field.required,
-        country_code="63",
-        quick_entry=random.Random(f"{seed}:{module.key}:{index}:quick").random() < DIRT.quick_entry,
-        previous_note=note if isinstance(note, str) else None,
-    )
-
-
 _REQUEST_NOTES = {
     "Duplicate": "Duplicate of {earlier}.",
     "Not responsible": "Not LGU jurisdiction, referred to the water district.",
     "Internal referral": "Referred to the office in charge.",
     "Reopened": "Caller says the problem is back.",
 }
-_DIRTY_KINDS = frozenset({"title", "notes", "phone", "email", "url"})
 # Named things where a second, slightly different entry for the same party appears.
 _NEAR_DUPLICATE_MODULES = frozenset({"suppliers", "business_establishments"})
+_field_value = partial(builders._field_value, _clean_field_value, _NEAR_DUPLICATE_MODULES, "63")

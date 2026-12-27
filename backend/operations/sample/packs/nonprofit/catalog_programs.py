@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _flag,
+    _module,
+)
 from operations.sample.packs.nonprofit.catalog_fields import (
     ACTIVITY_TYPES,
     ASSISTANCE_TYPES,
@@ -13,11 +20,6 @@ from operations.sample.packs.nonprofit.catalog_fields import (
     SENSITIVITIES,
     SITE_TYPES,
     VULNERABILITIES,
-    _check,
-    _choice,
-    _field,
-    _flag,
-    _module,
 )
 
 PROGRAMS = (

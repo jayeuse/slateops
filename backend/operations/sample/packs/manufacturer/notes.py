@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from collections.abc import Mapping
 
+from operations.sample.packs.builders import PINNED
 from operations.sample.packs.manufacturer import plan_base as base
 from operations.sample.packs.manufacturer import plan_plant as plant
 from operations.sample.packs.manufacturer import plan_supply as supply
@@ -37,7 +38,7 @@ _DEVIATIONS = {
 
 def note(module: str, index: int, seed: int, counts: Counts, status: str) -> str:
     stream = random.Random(f"{seed}:{module}:{index}:notes")
-    if index >= base.PINNED and stream.random() < 0.18:
+    if index >= PINNED and stream.random() < 0.18:
         return ""
     if module == "downtime_events":
         return _DOWNTIME.get(plant.downtime_reason(index), "Cleared by the line lead.")

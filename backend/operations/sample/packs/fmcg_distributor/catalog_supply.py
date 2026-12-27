@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _choice,
+    _field,
+    _flag,
+    _module,
+    _money,
+    _optional_choice,
+)
 from operations.sample.packs.fmcg_distributor.catalog_fields import (
     ADJUSTMENT_REASONS,
     BO_REASONS,
@@ -10,12 +18,6 @@ from operations.sample.packs.fmcg_distributor.catalog_fields import (
     EXPIRY_BANDS,
     PRINCIPAL_CATEGORIES,
     VEHICLE_TYPES,
-    _choice,
-    _field,
-    _flag,
-    _module,
-    _optional_choice,
-    _peso,
 )
 
 PURCHASING = (
@@ -54,7 +56,7 @@ PURCHASING = (
             _field("gtin_case", "GTIN (case)", "Text", "gtin_case"),
             _field("pieces_per_case", "Pieces per case", "Integer", "pieces_per_case",
                    required=True, minimum=1),  # fmt: skip
-            _peso("list_price", "List price per case ₱", "list_price", required=True),
+            _money("list_price", "List price per case ₱", "list_price", required=True),
             _field("shelf_life_days", "Shelf life (days)", "Integer", "shelf_life",
                    required=True, minimum=1),  # fmt: skip
             _choice("abc_class", "ABC class", ("A", "B", "C"), value_kind="abc_class"),
@@ -73,7 +75,7 @@ PURCHASING = (
             _field("po_no", "PO number", "Text", "reference", required=True),
             _field("po_date", "PO date", "Date", "po_date", required=True),
             _field("expected_delivery", "Expected delivery", "Date", "expected_delivery"),
-            _peso("po_total", "PO total ₱", "po_total", required=True),
+            _money("po_total", "PO total ₱", "po_total", required=True),
             _field("raised_by", "Raised by", "User", "raised_by", required=True),
             _field("approved_by", "Approved by", "User", "approver"),
             _flag("approval_required", "Approval needed"),
@@ -91,8 +93,8 @@ PURCHASING = (
             _field("cases_ordered", "Cases ordered", "Integer", "cases_ordered", required=True,
                    minimum=1),  # fmt: skip
             _field("cases_received", "Cases received", "Integer", "cases_received", minimum=0),
-            _peso("unit_cost", "Unit cost per case ₱", "unit_cost", required=True),
-            _peso("line_total", "Line total ₱", "po_line_total", required=True),
+            _money("unit_cost", "Unit cost per case ₱", "unit_cost", required=True),
+            _money("line_total", "Line total ₱", "po_line_total", required=True),
         ),
     ),
 )
@@ -191,7 +193,7 @@ WAREHOUSE = (
             _field("reported_on", "Reported on", "Date", "reported_on", required=True),
             _field("reported_by", "Reported by", "User", "reported_by", required=True),
             _field("pickup_date", "Pickup date", "Date", "pickup_date"),
-            _peso("return_value", "Return value ₱", "return_value"),
+            _money("return_value", "Return value ₱", "return_value"),
             _choice("reason", "Reason", BO_REASONS, required=True, value_kind="bo_reason"),
             _optional_choice("disposition", "Disposition", DISPOSITIONS, "disposition"),
         ),

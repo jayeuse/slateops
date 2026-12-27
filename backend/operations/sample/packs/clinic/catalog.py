@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
+from operations.sample.packs.builders import _link, _names
 from operations.sample.packs.clinic.catalog_access import MODULES as _ACCESS
 from operations.sample.packs.clinic.catalog_clinical import CLINICAL, LABORATORY
 from operations.sample.packs.clinic.catalog_supply import OPERATIONS, PHARMACY, QUALITY, REVENUE
-from operations.sample.packs.types import RelationshipSpec, SampleProfile
-
-Cardinality = Literal["one-to-one", "one-to-many", "many-to-many"]
+from operations.sample.packs.types import SampleProfile
 
 _DEPARTMENTS = (
     ("patient_access", "Patient Access"),
@@ -22,20 +19,6 @@ _DEPARTMENTS = (
 )
 
 _MODULES = (*_ACCESS, *CLINICAL, *LABORATORY, *PHARMACY, *REVENUE, *OPERATIONS, *QUALITY)
-
-
-def _link(
-    key: str, name: str, source: str, target: str, cardinality: Cardinality = "one-to-many"
-) -> RelationshipSpec:
-    """A link inside one department: the later (target) record links to its parent."""
-    return RelationshipSpec(key, name, source, target, cardinality)
-
-
-def _names(
-    key: str, name: str, source: str, target: str, cardinality: Cardinality
-) -> RelationshipSpec:
-    """A record that names a record kept in another department links itself (rule 11)."""
-    return RelationshipSpec(key, name, source, target, cardinality, child="source")
 
 
 _RELATIONSHIPS = (

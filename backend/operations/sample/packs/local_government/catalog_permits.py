@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+from operations.sample.packs.builders import (
+    _check,
+    _choice,
+    _field,
+    _flag,
+    _module,
+    _money,
+)
 from operations.sample.packs.local_government.catalog_fields import (
     APPLICATION_TYPES,
     BARANGAYS,
@@ -14,12 +22,6 @@ from operations.sample.packs.local_government.catalog_fields import (
     SCOPES,
     SLA_FLAGS,
     VIOLATIONS,
-    _check,
-    _choice,
-    _field,
-    _flag,
-    _module,
-    _peso,
 )
 
 BUSINESS = (
@@ -207,7 +209,7 @@ BUILDING = (
             _choice(
                 "complexity", "Complexity", COMPLEXITY, required=True, value_kind="complexity"
             ),  # fmt: skip
-            _peso("estimated_cost", "Estimated cost ₱", "estimated_cost", required=True),
+            _money("estimated_cost", "Estimated cost ₱", "estimated_cost", required=True),
             _choice("barangay", "Barangay", BARANGAYS, required=True, value_kind="barangay"),
             _field(
                 "days_pending", "Days pending", "Integer", "days_pending", minimum=0, maximum=90

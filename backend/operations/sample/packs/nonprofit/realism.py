@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from functools import lru_cache
+from functools import lru_cache, partial
 
+from operations.sample.packs import builders
+from operations.sample.packs.builders import philippine_holidays
 from operations.sample.realism import (
     AmountShape,
-    DateCluster,
-    DateShape,
     easter_sunday,
-    nth_weekday,
 )
 
 # R1. Most records sit in the module's normal end state (research §8). Pledges, donors and
@@ -121,23 +120,15 @@ NOT_AMOUNTS: frozenset[str] = frozenset()
 STRUCTURAL_LINKS: frozenset[str] = frozenset()
 
 
-def philippine_holidays(year: int) -> set[date]:
-    """Regular holidays and the common special non-working days (Proclamation lists)."""
-    easter = easter_sunday(year)
-    fixed = ((1, 1), (4, 9), (5, 1), (6, 12), (8, 21), (11, 1), (11, 2), (11, 30), (12, 8),
-             (12, 24), (12, 25), (12, 30), (12, 31))  # fmt: skip
-    return {
-        *(date(year, month, day) for month, day in fixed),
-        easter - timedelta(days=3),  # Maundy Thursday
-        easter - timedelta(days=2),  # Good Friday
-        easter - timedelta(days=1),  # Black Saturday
-        nth_weekday(year, 8, 0, -1),  # National Heroes Day
-    }
+def closed_days(year: int) -> set[date]:
+    """The shared list, plus the common special non-working days (Proclamation lists)."""
+    black_saturday = easter_sunday(year) - timedelta(days=1)
+    return philippine_holidays(year) | {date(year, 11, 2), date(year, 12, 24), black_saturday}
 
 
 @lru_cache(maxsize=8)
 def holidays(anchor: date) -> frozenset[date]:
-    return frozenset().union(*(philippine_holidays(anchor.year + offset) for offset in (-1, 0, 1)))
+    return frozenset().union(*(closed_days(anchor.year + offset) for offset in (-1, 0, 1)))
 
 
 # R3. Typhoons peak from July to October (research §12) and lift registrations,
@@ -155,17 +146,9 @@ SEASONS: dict[str, dict[int, float]] = {
 GO_LIVE_SHARE = 0.04
 
 
-@lru_cache(maxsize=512)
-def date_cluster(module_key: str, anchor: date, earliest: int, latest: int) -> DateCluster:
-    return DateCluster(
-        DateShape(
-            start=anchor + timedelta(days=earliest),
-            end=anchor + timedelta(days=latest),
-            holidays=holidays(anchor),
-            seasons=SEASONS.get(module_key, {}),
-            go_live_share=GO_LIVE_SHARE,
-        )
-    )
+date_cluster = lru_cache(maxsize=512)(
+    partial(builders.date_cluster, holidays, SEASONS, GO_LIVE_SHARE)
+)
 
 
 # R9. Every department board has a Kanban whose stages fit the department's work.
