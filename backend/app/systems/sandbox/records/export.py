@@ -22,7 +22,7 @@ from uuid6 import uuid7
 
 from app.common.spreadsheet_text import safe_text
 from app.core.base_model import utc_now
-from app.core.database.organization_scope import apply_connection_scope
+from app.core.database.organization_scope import snapshot_session
 from app.systems.access.policy.checks import module_hidden
 from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.membership import bound_organization
@@ -294,59 +294,56 @@ def export_context(
 def export_snapshot(
     engine: Engine, payload: ExportRequest, *, reader_id: UUID, org_id: UUID | None
 ) -> tuple[bytes, int, str]:
-    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as connection:
-        if org_id is not None:
-            apply_connection_scope(connection, org_id)
-        with Session(bind=connection) as snapshot:
-            reader = snapshot.get(User, reader_id)
-            if reader is None:
-                raise module_hidden()
-            fields = validate_definition(
-                snapshot, payload.module_id, payload.definition, reader=reader
+    with snapshot_session(engine, org_id) as snapshot:
+        reader = snapshot.get(User, reader_id)
+        if reader is None:
+            raise module_hidden()
+        fields = validate_definition(
+            snapshot, payload.module_id, payload.definition, reader=reader
+        )
+        profile = snapshot.scalars(
+            select(WorkspaceProfile).join(Module, Module.org_id == WorkspaceProfile.id)
+            .where(Module.id == payload.module_id)
+        ).one_or_none()
+        if profile is None:
+            raise HTTPException(503, detail="Workspace configuration is unavailable")
+        if not payload.definition.columns and not payload.include_record_id:
+            raise HTTPException(
+                422,
+                detail={
+                    "code": "export_no_columns",
+                    "message": "Choose at least one export column",
+                },
             )
-            profile = snapshot.scalars(
-                select(WorkspaceProfile).join(Module, Module.org_id == WorkspaceProfile.id)
-                .where(Module.id == payload.module_id)
-            ).one_or_none()
-            if profile is None:
-                raise HTTPException(503, detail="Workspace configuration is unavailable")
-            if not payload.definition.columns and not payload.include_record_id:
-                raise HTTPException(
-                    422,
-                    detail={
-                        "code": "export_no_columns",
-                        "message": "Choose at least one export column",
-                    },
-                )
-            context = export_context(snapshot, payload, reader, profile, fields)
-            statement = projected_record_query(
-                compile_query(
-                    payload.module_id, payload.definition, fields, db=snapshot, reader=reader
-                ),
-                payload.definition,
-            ).limit(
-                MAX_ROWS + 1,
-            )
-            rows = (
-                projected_record(row)
-                for row in snapshot.execute(statement.execution_options(yield_per=100))
-            )
-            selected_fields = [fields[ref.field_id] for ref in payload.definition.columns]
-            resolver = FieldDisplayResolver(snapshot, payload.module_id, selected_fields)
-            if payload.format == "xlsx":
-                from app.systems.sandbox.records.export_xlsx import encode_xlsx
+        context = export_context(snapshot, payload, reader, profile, fields)
+        statement = projected_record_query(
+            compile_query(
+                payload.module_id, payload.definition, fields, db=snapshot, reader=reader
+            ),
+            payload.definition,
+        ).limit(
+            MAX_ROWS + 1,
+        )
+        rows = (
+            projected_record(row)
+            for row in snapshot.execute(statement.execution_options(yield_per=100))
+        )
+        selected_fields = [fields[ref.field_id] for ref in payload.definition.columns]
+        resolver = FieldDisplayResolver(snapshot, payload.module_id, selected_fields)
+        if payload.format == "xlsx":
+            from app.systems.sandbox.records.export_xlsx import encode_xlsx
 
-                content, count = encode_xlsx(rows, selected_fields, payload, context, resolver)
-            else:
-                content, count = encode_csv(
-                    rows,
-                    selected_fields,
-                    profile.timezone,
-                    profile.locale,
-                    resolver,
-                    include_record_id=payload.include_record_id,
-                )
-            return content, count, export_filename(context, payload.format)
+            content, count = encode_xlsx(rows, selected_fields, payload, context, resolver)
+        else:
+            content, count = encode_csv(
+                rows,
+                selected_fields,
+                profile.timezone,
+                profile.locale,
+                resolver,
+                include_record_id=payload.include_record_id,
+            )
+        return content, count, export_filename(context, payload.format)
 
 
 def commit_export_event(db: Session, actor_id: UUID, payload: ExportRequest, rows: int) -> None:

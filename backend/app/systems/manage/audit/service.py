@@ -18,6 +18,7 @@ from app.common.listing import (
     build_standard_list_statements,
     execute_standard_list,
 )
+from app.common.listing.query import escape_like
 from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.users.display_names import user_display_name
@@ -282,8 +283,7 @@ def list_audit_log_options(
         audit_log_statement(columns=(AuditLog.entity_type,), department_id=department_id)
     )
     if search:
-        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        pattern = f"%{escaped}%"
+        pattern = f"%{escape_like(search)}%"
         entity_statement = entity_statement.where(AuditLog.entity_type.ilike(pattern, escape="\\"))
 
     entity_types = list(

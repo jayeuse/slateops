@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator, model_validator
 
 from app.common.listing import StandardListRequest, StandardListResponse
+from app.common.normalization import trim_text
 
 _MAX_GUARD_ERRORS = 20
 
@@ -79,10 +80,6 @@ def guard_refused_http_error(error: GuardRefused) -> HTTPException:
     return HTTPException(status_code=409, detail=error.to_detail())
 
 
-def _trim_text(value: Any) -> Any:
-    return value.strip() if isinstance(value, str) else value
-
-
 GuardKind = Literal["condition", "required_when", "status_path"]
 GuardSeverity = Literal["refuse", "warn"]
 GuardMatch = Literal["all", "any"]
@@ -121,7 +118,7 @@ class GuardConditionInput(BaseModel):
     @field_validator("left", mode="before")
     @classmethod
     def trim_left(cls, value: Any) -> Any:
-        return _trim_text(value)
+        return trim_text(value)
 
 
 class GuardConditionOutput(BaseModel):
@@ -147,7 +144,7 @@ class GuardCreateRequest(BaseModel):
     @field_validator("name", "message", mode="before")
     @classmethod
     def trim_strings(cls, value: Any) -> Any:
-        return _trim_text(value)
+        return trim_text(value)
 
     @model_validator(mode="after")
     def validate_kind_fields(self) -> "GuardCreateRequest":
@@ -185,7 +182,7 @@ class GuardUpdateRequest(BaseModel):
     @field_validator("name", "message", mode="before")
     @classmethod
     def trim_strings(cls, value: Any) -> Any:
-        return _trim_text(value)
+        return trim_text(value)
 
     @model_validator(mode="after")
     def require_one_change(self) -> "GuardUpdateRequest":

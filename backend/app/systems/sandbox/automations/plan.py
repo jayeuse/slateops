@@ -31,6 +31,7 @@ from app.systems.sandbox.automations.plan_types import (
     PlannedPost,
     PlannedRecordCreate,
     PlanRefusal,
+    http_error_message,
 )
 from app.systems.sandbox.automations.plan_values import (
     coerce_numeric_for_target,
@@ -337,12 +338,7 @@ def _plan_create_record(
     try:
         require_records(db, target_module_id)
     except HTTPException as error:
-        msg = (
-            str(error.detail["message"])
-            if isinstance(error.detail, Mapping) and "message" in error.detail
-            else str(error.detail)
-        )
-        raise _PlanError(msg) from error
+        raise _PlanError(http_error_message(error)) from error
 
     try:
         normalized_data = prepare_record_creation(db, target_module_id, raw_data, target_fields)

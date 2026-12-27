@@ -20,7 +20,7 @@ from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.policy.models import Group
 from app.systems.access.policy.staging import stage_group
 from app.systems.access.users.models import User
-from app.systems.comms.conversations.models import CommsCategory, CommsConversation
+from app.systems.comms.conversations.models import CommsCategory
 from app.systems.comms.conversations.mutations import stage_category, stage_department_channel
 from app.systems.comms.realtime.events import organization_event
 from app.systems.manage.audit.context import get_audit_context
@@ -40,17 +40,9 @@ from app.systems.sandbox.derived.actions import (
     role_kind,
 )
 from app.systems.sandbox.derived.models import DERIVED_ROLES, SandboxDerivedObject
-from app.systems.sandbox.derived.sync import department_links, linked_item
+from app.systems.sandbox.derived.sync import DERIVED_TARGETS, Target, department_links, linked_item
 from app.systems.sandbox.publications.schemas import PublicationBlocker, PublicationChange
 from app.systems.sandbox.publications.structure_mutations import department_outcomes
-
-DerivedRow = Group | Dashboard | CommsCategory | CommsConversation
-_TARGETS: tuple[tuple[str, type[DerivedRow]], ...] = (
-    ("group_id", Group),
-    ("dashboard_id", Dashboard),
-    ("category_id", CommsCategory),
-    ("conversation_id", CommsConversation),
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,7 +195,7 @@ def followed_digest_rows(db: Session, department_ids: list[UUID]) -> list[list[o
             _iso(link.close_archived_at),
             _iso(link.updated_at),
         ]
-        for column, model in _TARGETS:
+        for column, model in DERIVED_TARGETS:
             identity = getattr(link, column)
             target = db.get(model, identity) if identity is not None else None
             row.append(None if target is None else _target_state(target))
@@ -260,7 +252,7 @@ def create_derived_items(
             row = _stage(db, role, department, actor, category)
             if isinstance(row, CommsCategory):
                 category = row
-            column = next(name for name, model in _TARGETS if isinstance(row, model))
+            column = next(name for name, model in DERIVED_TARGETS if isinstance(row, model))
             db.add(
                 SandboxDerivedObject(
                     org_id=department.org_id,
@@ -280,7 +272,7 @@ def create_derived_items(
     return made
 
 
-def made_change(key: str, role: str, row: DerivedRow) -> PublicationChange:
+def made_change(key: str, role: str, row: Target) -> PublicationChange:
     """The change a created row is, named from the row itself (SD25 comparison)."""
 
     kind = (
@@ -300,7 +292,7 @@ def made_change(key: str, role: str, row: DerivedRow) -> PublicationChange:
 
 def _stage(
     db: Session, role: str, department: Department, actor: User, category: CommsCategory | None
-) -> DerivedRow:
+) -> Target:
     name = derived_name(role, department.department_name)
     kind = role_kind(role)
     if kind == "group":

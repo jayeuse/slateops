@@ -8,7 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from app.common.listing import SortOrder, StandardListRequest, StandardListResponse
-from app.systems.boards.content_links import ContentLink
+from app.systems.boards.content_links import MAX_CONTENT_LINKS, ContentLink
 
 
 class PostContent(BaseModel):
@@ -16,7 +16,7 @@ class PostContent(BaseModel):
 
     title: str = Field(min_length=1, max_length=100)
     body: str = Field(min_length=1, max_length=2000)
-    links: list[ContentLink] = Field(default_factory=list, max_length=20)
+    links: list[ContentLink] = Field(default_factory=list, max_length=MAX_CONTENT_LINKS)
     expires_at: datetime | None = None
     pinned: StrictBool = False
     important: StrictBool = False
@@ -43,7 +43,7 @@ class PostPatch(BaseModel):
     post_revision: int = Field(ge=1)
     title: str | None = Field(default=None, min_length=1, max_length=100)
     body: str | None = Field(default=None, min_length=1, max_length=2000)
-    links: list[ContentLink] | None = Field(default=None, max_length=20)
+    links: list[ContentLink] | None = Field(default=None, max_length=MAX_CONTENT_LINKS)
     expires_at: datetime | None = None
     pinned: StrictBool | None = None
     important: StrictBool | None = None

@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.common.wall_time import wall_instant
 from app.systems.boards.event_models import BoardEvent
 
 MAX_OCCURRENCE_WINDOW_DAYS = 366
@@ -158,8 +159,7 @@ def _compatible_local_instant(day: date, local_time: time, zone: ZoneInfo) -> da
     """Use Temporal-compatible disambiguation: earlier fold, forward through gaps."""
 
     try:
-        wall = datetime.combine(day, local_time).replace(tzinfo=zone, fold=0)
-        return wall.astimezone(UTC)
+        return wall_instant(day, local_time, zone)
     except (OverflowError, OSError, TypeError, ValueError):
         return None
 

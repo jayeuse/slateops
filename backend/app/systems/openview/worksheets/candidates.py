@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlalchemy import func, literal, or_, select, tuple_
 from sqlalchemy.orm import Session
 
+from app.common.listing.query import escape_like
 from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.policy.models import Group, GroupMember
 from app.systems.access.policy.readers import active_account_clause
@@ -32,8 +33,7 @@ _PAGE = 200
 
 
 def like(text: str) -> str:
-    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
+    return f"%{escape_like(text)}%"
 
 
 def visible_people(db: Session, actor: User, pattern: str, *,

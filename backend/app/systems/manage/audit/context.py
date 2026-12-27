@@ -3,6 +3,9 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+# The length of ``audit_logs.actor_label``.
+ACTOR_LABEL_LENGTH = 100
+
 AUDIT_CONTEXT_KEY = "audit_context"
 
 

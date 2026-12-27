@@ -22,6 +22,7 @@ from app.common.dependencies import (
     require_fresh_exact_admin,
     require_platform_operator,
 )
+from app.common.dependencies.headers import IdempotencyKey
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
 from app.core.base_model import utc_now
 from app.core.database import get_db
@@ -180,13 +181,7 @@ def queue_backup(
     db: Database,
     response: Response,
     idempotency_key: Annotated[
-        str,
-        Header(
-            min_length=1,
-            max_length=128,
-            pattern=r"^[A-Za-z0-9._:-]+$",
-            description="Required durable request identity",
-        ),
+        IdempotencyKey, Header(description="Required durable request identity")
     ],
 ) -> BackupRunResponse:
     require_fresh_exact_admin(db, actor.id)
@@ -269,9 +264,7 @@ def queue_backup_export(
     actor: Actor,
     db: Database,
     response: Response,
-    idempotency_key: Annotated[
-        str, Header(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
-    ],
+    idempotency_key: Annotated[IdempotencyKey, Header()],
 ) -> BackupExportResponse:
     require_fresh_exact_admin(db, actor.id)
     require_platform_operator(db, actor.id)

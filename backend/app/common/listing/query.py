@@ -65,7 +65,9 @@ def _unsupported_parameter(parameter: str, message: str) -> HTTPException:
     )
 
 
-def _escape_like(value: str) -> str:
+def escape_like(value: str) -> str:
+    r"""The text for a LIKE pattern with ``escape="\\"``, so ``%`` and ``_`` find themselves."""
+
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
@@ -100,7 +102,7 @@ def _search_condition[SortFieldT: StrEnum](
             "This endpoint does not support search",
         )
 
-    pattern = f"%{_escape_like(request.search)}%"
+    pattern = f"%{escape_like(request.search)}%"
     return or_(*(field.ilike(pattern, escape="\\") for field in spec.search_fields))
 
 

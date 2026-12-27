@@ -24,7 +24,11 @@ from uuid6 import uuid7
 from app.common.dependencies import get_current_user
 from app.common.dependencies.headers import private_no_store
 from app.core.database import get_db
-from app.core.database.organization_scope import bound_organization_column, session_organization
+from app.core.database.organization_scope import (
+    bound_organization_column,
+    lock_transaction,
+    session_organization,
+)
 from app.systems.access.policy.checks import module_filter, module_level
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
@@ -229,8 +233,7 @@ def _my_owner(actor: User) -> ColumnElement[bool]:
 
 
 def _lock_person(db: Session, actor: User) -> None:
-    key = f"board_calendar_sources:{session_organization(db)}:{actor.id}"
-    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
+    lock_transaction(db, f"board_calendar_sources:{session_organization(db)}:{actor.id}")
 
 
 @router.get("/me/calendar-sources", response_model=CalendarSourceList)

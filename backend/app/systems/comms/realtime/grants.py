@@ -3,10 +3,10 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.database.organization_scope import bound_organization_column
+from app.core.database.organization_scope import bound_organization_column, lock_transaction
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
 from app.systems.comms.access import fresh_membership, readable_conversation_ids
@@ -23,10 +23,7 @@ def lock_projection(db: Session) -> None:
     The transaction lock is released by SQL commit, before any provider I/O.
     """
     org = bound_organization(db)
-    db.connection().execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": f"comms:realtime-grants:{org}"},
-    )
+    lock_transaction(db, f"comms:realtime-grants:{org}")
 
 
 def live_readable_ids(db: Session, actor: User) -> set[UUID]:

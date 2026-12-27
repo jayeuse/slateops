@@ -10,7 +10,7 @@ from sqlalchemy import Date, Engine, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.core.database.organization_scope import apply_connection_scope
+from app.core.database.organization_scope import snapshot_session
 from app.systems.access.policy.checks import module_hidden
 from app.systems.access.users.models import User
 from app.systems.sandbox.fields.effective import effective_type
@@ -332,40 +332,34 @@ def aggregate_snapshot(
 
     The reader's module level is checked inside the same snapshot.
     """
-    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as connection:
-        if org_id is not None:
-            apply_connection_scope(connection, org_id)
-        with Session(bind=connection) as snapshot:
-            reader = snapshot.get(User, reader_id)
-            if reader is None:
-                raise module_hidden()
-            result = aggregate_snapshot_records(snapshot, payload, reader=reader)
-            content = result.model_dump_json().encode("utf-8")
-            if len(content) > MAX_AGGREGATE_SNAPSHOT_BYTES:
-                raise _snapshot_limit_exceeded()
-            return content, len(result.items)
+    with snapshot_session(engine, org_id) as snapshot:
+        reader = snapshot.get(User, reader_id)
+        if reader is None:
+            raise module_hidden()
+        result = aggregate_snapshot_records(snapshot, payload, reader=reader)
+        content = result.model_dump_json().encode("utf-8")
+        if len(content) > MAX_AGGREGATE_SNAPSHOT_BYTES:
+            raise _snapshot_limit_exceeded()
+        return content, len(result.items)
 
 
 def aggregate_snapshots(
     engine: Engine, payload: AggregateSnapshotsRequest, *, reader_id: UUID, org_id: UUID | None
 ) -> tuple[bytes, int]:
     """Materialize the ordered batch in one read snapshot with combined limits."""
-    with engine.connect().execution_options(isolation_level="REPEATABLE READ") as connection:
-        if org_id is not None:
-            apply_connection_scope(connection, org_id)
-        with Session(bind=connection) as snapshot:
-            reader = snapshot.get(User, reader_id)
-            if reader is None:
-                raise module_hidden()
-            items = []
-            bucket_count = 0
-            for query in payload.queries:
-                result = aggregate_snapshot_records(snapshot, query, reader=reader)
-                bucket_count += len(result.items)
-                if bucket_count > MAX_AGGREGATE_SNAPSHOT_BUCKETS:
-                    raise _snapshot_limit_exceeded()
-                items.append(result)
-            content = AggregateSnapshotsResponse(items=items).model_dump_json().encode("utf-8")
-            if len(content) > MAX_AGGREGATE_SNAPSHOT_BYTES:
+    with snapshot_session(engine, org_id) as snapshot:
+        reader = snapshot.get(User, reader_id)
+        if reader is None:
+            raise module_hidden()
+        items = []
+        bucket_count = 0
+        for query in payload.queries:
+            result = aggregate_snapshot_records(snapshot, query, reader=reader)
+            bucket_count += len(result.items)
+            if bucket_count > MAX_AGGREGATE_SNAPSHOT_BUCKETS:
                 raise _snapshot_limit_exceeded()
-            return content, bucket_count
+            items.append(result)
+        content = AggregateSnapshotsResponse(items=items).model_dump_json().encode("utf-8")
+        if len(content) > MAX_AGGREGATE_SNAPSHOT_BYTES:
+            raise _snapshot_limit_exceeded()
+        return content, bucket_count

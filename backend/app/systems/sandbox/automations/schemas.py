@@ -17,6 +17,7 @@ from pydantic import (
 
 from app.common.listing import StandardListRequest, StandardListResponse
 from app.common.listing.schemas import SortOrder
+from app.common.normalization import trim_text
 
 AUTOMATION_LIMIT = 50
 MAX_CONDITIONS = 10
@@ -26,10 +27,6 @@ NOTIFY_MESSAGE_MAX_LENGTH = 300
 POST_MESSAGE_MAX_LENGTH = 1_000
 CARD_TITLE_MAX_LENGTH = 200
 CARD_DESCRIPTION_MAX_LENGTH = 5_000
-
-
-def _trim_text(value: Any) -> Any:
-    return value.strip() if isinstance(value, str) else value
 
 
 WhenKind = Literal[
@@ -64,7 +61,7 @@ class AutomationFieldConditionInput(BaseModel):
     @field_validator("left", mode="before")
     @classmethod
     def trim_left(cls, value: Any) -> Any:
-        return _trim_text(value)
+        return trim_text(value)
 
 
 class WhoGroupConditionInput(BaseModel):
@@ -106,7 +103,7 @@ class ExpressionValueSpec(BaseModel):
     @field_validator("expression", mode="before")
     @classmethod
     def trim_expr(cls, value: Any) -> Any:
-        return _trim_text(value)
+        return trim_text(value)
 
 
 ActionValueSpec = LiteralValueSpec | CopyValueSpec | ExpressionValueSpec
@@ -159,7 +156,7 @@ class NotifyActionInput(BaseModel):
     @field_validator("message", mode="before")
     @classmethod
     def trim_message(cls, value: Any) -> Any:
-        return _trim_text(value)
+        return trim_text(value)
 
     @model_validator(mode="after")
     def require_recipient_source(self) -> "NotifyActionInput":
@@ -178,7 +175,7 @@ class PostActionInput(BaseModel):
     @field_validator("message", mode="before")
     @classmethod
     def trim_message(cls, value: Any) -> Any:
-        return _trim_text(value)
+        return trim_text(value)
 
 
 class BoardCardActionInput(BaseModel):
@@ -192,7 +189,7 @@ class BoardCardActionInput(BaseModel):
     @field_validator("title", "description", mode="before")
     @classmethod
     def trim_fields(cls, value: Any) -> Any:
-        return _trim_text(value)
+        return trim_text(value)
 
 
 AutomationActionInput = Annotated[
@@ -223,7 +220,7 @@ class AutomationCreateRequest(BaseModel):
     @field_validator("name", mode="before")
     @classmethod
     def trim_name(cls, value: Any) -> Any:
-        return _trim_text(value)
+        return trim_text(value)
 
 
 class AutomationUpdateRequest(BaseModel):
@@ -248,7 +245,7 @@ class AutomationUpdateRequest(BaseModel):
     @field_validator("name", mode="before")
     @classmethod
     def trim_name(cls, value: Any) -> Any:
-        return _trim_text(value)
+        return trim_text(value)
 
     @model_validator(mode="after")
     def require_one_change(self) -> "AutomationUpdateRequest":

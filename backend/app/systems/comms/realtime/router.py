@@ -5,10 +5,11 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
-from sqlalchemy import select, text
+from sqlalchemy import select
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
 from app.core import base_model
+from app.core.database.organization_scope import lock_transaction
 from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
@@ -62,10 +63,7 @@ def post_presence(
 def post_typing(conversation_id: UUID, db: DB, actor: Actor, response: Response) -> None:
     with transaction(db):
         org = bound_organization(db)
-        db.connection().execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-            {"key": f"comms:typing:{org}:{actor.id}:{conversation_id}"},
-        )
+        lock_transaction(db, f"comms:typing:{org}:{actor.id}:{conversation_id}")
         require_conversation_access(db, actor, conversation_id, "post")
         posting_context(db, actor, conversation_id)
         row = db.scalar(

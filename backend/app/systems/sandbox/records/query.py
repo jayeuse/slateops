@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.common.listing.query import escape_like
 from app.common.listing.schemas import PaginationMetadata, StandardListResponse
 from app.core.base_model import utc_now
 from app.systems.access.policy.checks import module_hidden, module_level
@@ -225,10 +226,6 @@ def field_expression(field: Field) -> ColumnElement[Any]:
     return type_cast(ColumnElement[Any], value)
 
 
-def literal_pattern(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
 def compile_query(
     module_id: UUID,
     definition: QueryDefinition,
@@ -242,7 +239,7 @@ def compile_query(
     if definition.deleted != "include":
         statement = statement.where(Record.is_deleted.is_(definition.deleted == "only"))
     if definition.search:
-        pattern = f"%{literal_pattern(definition.search)}%"
+        pattern = f"%{escape_like(definition.search)}%"
         search_conditions = [cast(Record.id, String).ilike(pattern, escape="\\")]
         for reference in definition.search_fields:
             field = fields[reference.field_id]

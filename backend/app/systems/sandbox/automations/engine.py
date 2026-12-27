@@ -9,7 +9,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.manage.audit.context import ACTOR_LABEL_LENGTH, AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import has_feature
 from app.systems.sandbox.automations.apply import (
@@ -40,7 +40,6 @@ from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.mutation_validation import RecordValidationError
 from app.systems.sandbox.relationships.errors import RelationshipConflict, RelationshipInvalid
 
-ACTOR_LABEL_LENGTH = 100
 MAX_AUTOMATION_DEPTH = 10
 
 

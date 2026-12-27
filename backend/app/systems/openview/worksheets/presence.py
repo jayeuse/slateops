@@ -18,7 +18,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user
@@ -26,7 +26,7 @@ from app.common.dependencies.headers import no_store
 from app.core import base_model
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.database.organization_scope import bound_organization_column
+from app.core.database.organization_scope import bound_organization_column, lock_transaction
 from app.systems.access.identity.models import IdentityRateLimitBucket
 from app.systems.access.identity.rate_limits import lock_bucket, rate_limit_fingerprint
 from app.systems.access.policy.transaction_access import forget_access
@@ -86,10 +86,7 @@ def _charge(db: Session, org_id: UUID, user_id: UUID, now: datetime) -> None:
 
 
 def _lock_grant(db: Session, org_id: UUID, user_id: UUID, worksheet_id: UUID) -> None:
-    db.connection().execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": f"worksheets:presence-grant:{org_id}:{user_id}:{worksheet_id}"},
-    )
+    lock_transaction(db, f"worksheets:presence-grant:{org_id}:{user_id}:{worksheet_id}")
 
 
 def _grant(db: Session, org_id: UUID, user_id: UUID, worksheet_id: UUID) -> (

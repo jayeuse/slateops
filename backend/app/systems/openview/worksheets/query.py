@@ -14,6 +14,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import Select, false, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.common.listing.query import escape_like
 from app.systems.access.users.models import User
 from app.systems.openview.worksheets.models import Worksheet, WorksheetRow
 from app.systems.openview.worksheets.projection import (
@@ -42,11 +43,6 @@ from app.systems.openview.worksheets.structure import WorksheetStructure
 
 def row_etag(row_id: UUID, revision: int) -> str:
     return f'"{row_id}:{revision}"'
-
-
-def _like(text: str) -> str:
-    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
 
 
 def projected_rows(projection: RowProjection, sheet: Worksheet) -> Select[Any]:
@@ -145,7 +141,7 @@ def query_rows(db: Session, user: User, sheet: Worksheet, request: SheetRowsQuer
     projection = project_rows(db, user, structure)
     statement = projected_rows(projection, sheet)
     if request.search is not None:
-        pattern = _like(request.search)
+        pattern = f"%{escape_like(request.search)}%"
         texts = [column.text.ilike(pattern, escape="\\") for column in projection.columns]
         statement = statement.where(or_(*texts)) if texts else statement.where(false())
     # Without a search, every live row counts: no column's LATERAL runs for the count.

@@ -27,6 +27,8 @@ from app.core.config.disposable_instance import (
 from app.core.config.environment import ConfigurationError, environment_inputs
 from app.core.config.settings import DOTENV_PATH, get_instance_settings
 
+# The form of an installation ID, also in the constraints of the backup tables.
+INSTALLATION_ID_PATTERN = r"^[a-z0-9][a-z0-9_-]{1,62}$"
 _IDENTITY = re.compile(r"[a-z][a-z0-9-]{2,62}\Z")
 _DOCKER_ID = re.compile(r"[a-f0-9]{12,64}\Z")
 _MIGRATION_LOCK_NAME = "slateops:alembic"

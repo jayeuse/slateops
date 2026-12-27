@@ -1,11 +1,9 @@
 """Bounded CSV conversion and creation through the ordinary record pipeline."""
 
-import json
 import re
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from decimal import Decimal
-from hashlib import sha256
 from math import isfinite
 from types import SimpleNamespace
 from typing import Any
@@ -14,6 +12,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.common.digests import canonical_json_sha256
 from app.systems.access.policy import service as policy_service
 from app.systems.manage.audit.context import get_audit_context
 from app.systems.manage.licensing.editions import Feature
@@ -63,7 +62,7 @@ def creation_schema_digest(fields: list[Field]) -> str:
         for field in sorted(fields, key=lambda item: (item.position, str(item.id)))
         if not field.is_deleted and FieldType(field.type) is not FieldType.RELATIONSHIP
     ]
-    return sha256(json.dumps(schema, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return canonical_json_sha256(schema)
 
 
 def selected_import_fields(

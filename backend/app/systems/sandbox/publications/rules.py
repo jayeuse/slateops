@@ -1,6 +1,5 @@
 """Designer-to-publication conversion rules."""
 
-import json
 from hashlib import sha256
 
 from app.systems.sandbox.designs.schemas import DesignField, RelationshipDocument
@@ -72,7 +71,3 @@ def operational_config(field: DesignField) -> dict[str, object]:
         converted = {}
     present = {key: value for key, value in converted.items() if value is not None}
     return field_config(FieldType(_field_type(field)), present)
-
-
-def _digest(value: object) -> str:
-    return sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

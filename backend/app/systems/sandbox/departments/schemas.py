@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.common.normalization import trim_text
+
 
 class DepartmentResponse(BaseModel):
     id: UUID
@@ -19,4 +21,4 @@ class DepartmentResponse(BaseModel):
     @field_validator("department_name", mode="before")
     @classmethod
     def trim_name(cls, value: Any) -> Any:
-        return value.strip() if isinstance(value, str) else value
+        return trim_text(value)

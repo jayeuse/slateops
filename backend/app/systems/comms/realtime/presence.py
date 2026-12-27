@@ -3,11 +3,11 @@
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import and_, case, exists, func, literal, or_, select, text
+from sqlalchemy import and_, case, exists, func, literal, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import base_model
-from app.core.database.organization_scope import bound_organization_column
+from app.core.database.organization_scope import bound_organization_column, lock_transaction
 from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.users.membership import bound_membership_join, bound_organization
 from app.systems.access.users.models import Membership, User
@@ -46,10 +46,7 @@ def presence_event(db: Session, user_id: UUID, state: str) -> None:
 
 def heartbeat(db: Session, actor: User, state: str) -> None:
     org = bound_organization(db)
-    db.connection().execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": f"comms:presence:{org}:{actor.id}"},
-    )
+    lock_transaction(db, f"comms:presence:{org}:{actor.id}")
     row = db.scalar(
         select(CommsPresence)
         .where(CommsPresence.org_id == org, CommsPresence.user_id == actor.id)

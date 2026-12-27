@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
+from app.common.listing.query import escape_like
 from app.core.database.session import get_db
 from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.users.display_names import user_display_name_sql
@@ -67,7 +68,7 @@ def list_candidates(
         if membership is None or membership.role == "guest":
             raise error("comms_post_denied", "Conversation access denied", 403)
         name = user_display_name_sql()
-        pattern = "%" + query.q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        pattern = f"%{escape_like(query.q)}%"
         candidates = db.execute(
             select(
                 User.id,

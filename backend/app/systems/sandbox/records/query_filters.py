@@ -12,6 +12,7 @@ from sqlalchemy import Date, and_, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.common.listing.query import escape_like
 from app.systems.access.users.models import User
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.sandbox.fields.effective import effective_type
@@ -65,7 +66,7 @@ def text_match_predicate(
             if selected_label.casefold() in option["label"].casefold()
         ]
         return expression.in_(matching_ids)
-    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    escaped = escape_like(value)
     pattern = (
         f"%{escaped}%"
         if operator == "contains"

@@ -1,12 +1,24 @@
-"""Read-only action plan dataclasses shared by planners, applier, and Try."""
+"""Read-only action plan dataclasses and error text shared by planners, applier, and Try."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
+from fastapi import HTTPException
+
 from app.systems.sandbox.fields.models import Field
+
+
+def http_error_message(error: HTTPException) -> str:
+    """The sentence of a refusal, for the outcome of a plan or a run."""
+
+    detail: object = error.detail
+    if isinstance(detail, Mapping) and "message" in detail:
+        return str(detail["message"])
+    return str(detail)
 
 
 @dataclass(frozen=True, slots=True)

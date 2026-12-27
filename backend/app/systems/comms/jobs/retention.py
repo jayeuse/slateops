@@ -7,13 +7,13 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Response
-from sqlalchemy import false, func, or_, select, text, true
+from sqlalchemy import false, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_account_user, get_current_membership
 from app.common.dependencies.headers import private_no_store
 from app.core.base_model import utc_now
-from app.core.database.organization_scope import bound_organization_column
+from app.core.database.organization_scope import bound_organization_column, lock_transaction
 from app.core.database.session import AuditSession, get_db
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
@@ -54,10 +54,7 @@ router = APIRouter(
 
 
 def lock_policy(db: Session) -> None:
-    db.connection().execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": f"comms:retention:{bound_organization(db)}"},
-    )
+    lock_transaction(db, f"comms:retention:{bound_organization(db)}")
 
 
 def scope_id(scope: WorkspaceScope | ChannelScope) -> UUID | None:

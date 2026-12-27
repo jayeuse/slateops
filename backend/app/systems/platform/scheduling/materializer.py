@@ -1,6 +1,6 @@
 """Report schedule occurrences and the next occurrence of each event reminder."""
 
-from datetime import UTC, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -8,6 +8,7 @@ from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.common.wall_time import wall_instant
 from app.core.base_model import utc_now
 from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.models import Board, BoardStatus
@@ -58,10 +59,7 @@ def next_due_after(
             continue
         if cadence == "monthly" and day.day != month_day:
             continue
-        wall = datetime.combine(day, local_time).replace(tzinfo=zone, fold=0)
-        # fold=0 chooses the earlier offset when the wall time repeats. During
-        # a gap, the UTC round-trip shifts the imaginary time forward by it.
-        instant = wall.astimezone(UTC)
+        instant = wall_instant(day, local_time, zone)
         if instant > after:
             return instant
     raise ValueError("Schedule has no occurrence in the next year")
