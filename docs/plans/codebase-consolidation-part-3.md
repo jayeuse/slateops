@@ -51,7 +51,7 @@ One card is one PR. Report to the owner after each group, then continue. The ris
 | | R21 One notification row | S | | PR open: #293 |
 | 3. Boards formats and unused code | R17b One link rule | S | | PR open: #294 |
 | | R22a Remove unused code | M | D6 | PR open: #295 |
-| 4. Boards calendars | R22b Shared calendar reads | S | D17, D18 | Not started |
+| 4. Boards calendars | R22b Shared calendar reads | S | D17, D18 | PR open: #296 |
 
 ## Decisions
 
