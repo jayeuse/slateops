@@ -22,6 +22,7 @@ from app.systems.access.policy.readers import (
     active_account_clause,
     departments_without_manager_statement,
 )
+from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.access.users.schemas import (
@@ -73,7 +74,7 @@ class UserListRequest(StandardListRequest[UserSortField]):
     inactive_days: InactiveDays = 30
 
 
-_NAME = func.lower(func.coalesce(func.nullif(func.trim(User.display_name), ""), User.username))
+_NAME = func.lower(user_display_name_sql())
 _STATUS = case((User.status != "active", User.status), else_=Membership.status)
 _DELETED = or_(User.is_deleted, Membership.is_deleted)
 _SORT_FIELDS = {

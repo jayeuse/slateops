@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.systems.access.policy.models import Group, GroupMember
 from app.systems.access.policy.scope import module_reader_ids
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.models import User
 from app.systems.boards.kanban_models import BoardStage
 from app.systems.boards.models import Board, BoardScope, BoardStatus
@@ -78,7 +79,7 @@ def _user_display_names(db: Session, user_ids: Sequence[UUID]) -> dict[UUID, str
     if not user_ids:
         return {}
     return {
-        uid: display_name or username
+        uid: user_display_name(display_name, username)
         for uid, display_name, username in db.execute(
             select(User.id, User.display_name, User.username).where(
                 User.id.in_(sorted(set(user_ids)))

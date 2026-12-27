@@ -24,6 +24,7 @@ from app.common.spreadsheet_text import safe_text
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import apply_connection_scope
 from app.systems.access.policy.checks import module_hidden
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
 from app.systems.manage.audit.models import SecurityEventOutcome
@@ -282,7 +283,7 @@ def export_context(
     return ExportContext(
         module.module_name,
         view_name,
-        reader.display_name or reader.username,
+        user_display_name(reader.display_name, reader.username),
         utc_now(),
         profile.timezone,
         profile.theme,

@@ -27,6 +27,7 @@ from app.systems.access.users.coordination import (
     refuse_account_details,
     shares_another_organization,
 )
+from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_organization, is_platform_operator
 from app.systems.access.users.models import Membership, User
 from app.systems.access.users.sessions_schemas import (
@@ -62,10 +63,7 @@ SESSION_LIST_SPEC = ListQuerySpec(
     tie_breaker=cast(ColumnElement[Any], IdentitySession.id),
 )
 
-PERSON_NAME = cast(
-    ColumnElement[str],
-    func.coalesce(func.nullif(func.trim(User.display_name), ""), User.username),
-)
+PERSON_NAME = user_display_name_sql()
 USER_AGENT = func.lower(func.coalesce(IdentitySession.user_agent, ""))
 DEVICE = cast(
     ColumnElement[str],

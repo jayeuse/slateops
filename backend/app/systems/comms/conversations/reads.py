@@ -20,6 +20,7 @@ from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.policy.scope import department_level_reader_statement
+from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_membership_join
 from app.systems.access.users.models import Membership, User
 from app.systems.comms.access import (
@@ -145,7 +146,7 @@ def conversation_page(
     policy = _conversation_access_statement(select(c.id), [user.id]).subquery()
     member = aliased(CommsMember)
     peer_name = (
-        select(func.string_agg(User.display_name, " "))
+        select(func.string_agg(user_display_name_sql(), " "))
         .join(
             member,
             member.user_id == User.id,
@@ -290,7 +291,7 @@ def member_page(
     if conversation.kind == "channel":
         return _reader_page(db, viewer, conversation, query)
     m = CommsMember
-    name = func.coalesce(func.nullif(User.display_name, ""), User.username)
+    name = user_display_name_sql()
     result = execute_standard_list(
         db,
         select(m)
@@ -322,7 +323,7 @@ def _reader_page(
     db: Session, viewer: User, conversation: CommsConversation, query: MemberQuery
 ) -> StandardListResponse[MemberResponse]:
     """D44: a channel lists its readers; a member row only adds a role and its join time."""
-    name = func.coalesce(func.nullif(User.display_name, ""), User.username)
+    name = user_display_name_sql()
     readers = conversation_reader_statement(
         select(CommsConversation.id).where(CommsConversation.id == conversation.id),
         organization_member_ids(db),
@@ -364,7 +365,7 @@ def _entries(
         for person, name, created, role, joined_at in db.execute(
             select(
                 Membership.user_id,
-                func.coalesce(func.nullif(User.display_name, ""), User.username),
+                user_display_name_sql(),
                 Membership.created_at,
                 CommsMember.role,
                 CommsMember.joined_at,

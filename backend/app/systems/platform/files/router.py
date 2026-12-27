@@ -18,6 +18,7 @@ from app.common.dependencies.auth import (
 from app.common.listing import ListQuerySpec, execute_standard_list
 from app.core.database import get_db
 from app.systems.access.policy.readers import active_account_clause
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.membership import bound_membership_join
 from app.systems.access.users.models import Membership, User
 from app.systems.platform.files import service
@@ -134,7 +135,7 @@ def list_files(
         creator_ids = {file.creator_id for file in result.items}
         labels = (
             {
-                creator_id: display_name or username
+                creator_id: user_display_name(display_name, username)
                 for creator_id, display_name, username in (
                     db.execute(
                         select(User.id, User.display_name, User.username)

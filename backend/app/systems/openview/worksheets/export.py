@@ -23,6 +23,7 @@ from uuid6 import uuid7
 
 from app.core.database.organization_scope import apply_connection_scope
 from app.systems.access.policy.checks import module_level
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
 from app.systems.access.users.person_visibility import visible_person_ids
@@ -153,7 +154,7 @@ def _data_file(db: Session, reader: User, sheet: SheetModel, format: ExportForma
         people=_people(db, reader, columns, rows),
     )
     if format == "xlsx":
-        author = reader.display_name or reader.username
+        author = user_display_name(reader.display_name, reader.username)
         content, count = encode_xlsx(columns, rows, rules, author)
     else:
         content, count = encode_csv(columns, rows, rules)

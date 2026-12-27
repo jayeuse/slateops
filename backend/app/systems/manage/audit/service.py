@@ -20,6 +20,7 @@ from app.common.listing import (
 )
 from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.policy.readers import active_account_clause
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.membership import (
     bound_membership_join,
     require_current_membership,
@@ -262,7 +263,10 @@ def active_actor_names(db: Session, performed_by_ids: Iterable[UUID | None]) -> 
             User.id.in_(actor_ids), active_account_clause(),
         )
     ).all()
-    return {actor_id: display_name or username for actor_id, display_name, username in actors}
+    return {
+        actor_id: user_display_name(display_name, username)
+        for actor_id, display_name, username in actors
+    }
 
 
 def list_audit_log_options(

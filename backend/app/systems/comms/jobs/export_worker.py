@@ -12,6 +12,7 @@ from app.core.base_model import utc_now
 from app.core.database.organization_scope import bound_organization_column
 from app.core.database.session import AuditSession, worker_audit_session
 from app.core.observability import failure_cause, log_event
+from app.systems.access.users.display_names import user_display_name
 from app.systems.access.users.models import User
 from app.systems.comms.jobs import export_service as service
 from app.systems.comms.jobs.encoding import MIME, ExportTooLarge, encode
@@ -139,7 +140,7 @@ def _message_rows(db: AuditSession, job: CommsExport, actor: User) -> Iterator[d
                 "message_id": str(row.id),
                 "sequence": str(row.seq),
                 "author_id": str(row.author_id),
-                "author": row.display_name or row.username,
+                "author": user_display_name(row.display_name, row.username),
                 "created_at": row.created_at.isoformat(),
                 "parent_id": str(row.parent_id) if row.parent_id else "",
                 "body": row.body,

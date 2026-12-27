@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import event, select
 
 from app.core.database.session import AuditSession
+from app.systems.access.users.models import User
 from app.systems.comms.conversations.models import CommsConversation, CommsDirectBlock, CommsMember
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY
 from tests.comms.conftest import NOW
@@ -224,3 +225,21 @@ def test_direct_collision_rechecks_current_policy_after_full_rollback(structure_
         release.set()
         event.remove(AuditSession, "before_commit", hold_first)
         event.remove(case.world.runtime, "before_cursor_execute", observe_second)
+
+
+@pytest.mark.parametrize("display_name", [None, "", "   "], ids=["none", "empty", "spaces"])
+def test_a_search_finds_a_direct_with_a_person_who_has_no_display_name(
+    structure_routes, display_name
+):
+    case, org = structure_routes, structure_routes.world.first
+    author = case.client(org.author, org.id)
+    direct = _ok(author.post(f"{ROOT}/directs", json={"recipient_id": str(org.peer)}), 201)
+    with case.world.session(org) as db:
+        peer = db.get(User, org.peer)
+        peer.display_name = display_name
+        username = peer.username
+        db.commit()
+
+    found = _ok(author.get(f"{ROOT}/conversations", params={"search": username}))
+
+    assert [row["id"] for row in found["items"]] == [direct["id"]]
