@@ -146,6 +146,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Removed
 
+- Internal: two unused parts of Boards are gone, and the live screens have their tests. (#295)
 - The Triplicate look is gone; organizations that used it now have the Slate look. (#216)
 - The old record trigger feature is gone: every record rule is now a workflow, and the Sandbox keeps Build and History only. (#157)
 
