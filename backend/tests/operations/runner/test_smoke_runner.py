@@ -102,6 +102,7 @@ def smoke_boundary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(runner, "FRONTEND", tmp_path / "frontend")
     monkeypatch.setattr(runner, "SUMMARY", tmp_path / "summary.json")
     monkeypatch.setattr(runner, "stop_on_signals", lambda: None)
+    monkeypatch.setattr(runner, "docker_endpoint", dict)
     monkeypatch.setattr(runner.socket, "socket", lambda: MagicMock())
     monkeypatch.setattr(runner.tempfile, "mkdtemp", lambda **_: str(private))
     # Do not replace time.monotonic globally: thread/process-stop watchdogs stay real.

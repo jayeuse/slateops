@@ -36,7 +36,12 @@ from operations.sample.packs.registry import pack_keys
 
 if __package__:
     from .caddy_runtime import GATEWAY_PORT, DisposableCaddy
-    from .fullstack_environment import RUNNER_API_PORT, RUNNER_CONCURRENCY_LIMIT, api_environment
+    from .fullstack_environment import (
+        RUNNER_API_PORT,
+        RUNNER_CONCURRENCY_LIMIT,
+        api_environment,
+        docker_endpoint,
+    )
     from .fullstack_runner import API, BACKEND, FRONTEND, WEB, seed, wait_for
     from .postgres_runtime import DisposablePostgres
     from .runner_console import (
@@ -48,7 +53,12 @@ if __package__:
     )
 else:
     from caddy_runtime import GATEWAY_PORT, DisposableCaddy
-    from fullstack_environment import RUNNER_API_PORT, RUNNER_CONCURRENCY_LIMIT, api_environment
+    from fullstack_environment import (
+        RUNNER_API_PORT,
+        RUNNER_CONCURRENCY_LIMIT,
+        api_environment,
+        docker_endpoint,
+    )
     from fullstack_runner import API, BACKEND, FRONTEND, WEB, seed, wait_for
     from postgres_runtime import DisposablePostgres
     from runner_console import (
@@ -262,7 +272,9 @@ def main(argv: Sequence[str] = ()) -> int:
                 return 1
     run_id = uuid4().hex
     private = Path(tempfile.mkdtemp(prefix="slateops-smoke-"))
-    base_env = {"PATH": os.environ["PATH"], "SLATEOPS_ENV_SOURCE": "process"}
+    base_env = {
+        "PATH": os.environ["PATH"], "SLATEOPS_ENV_SOURCE": "process", **docker_endpoint()
+    }
     browser_cache = Path.home() / ("Library/Caches" if sys.platform == "darwin" else ".cache")
     if sys.platform == "linux":
         browser_cache = Path(os.environ.get("XDG_CACHE_HOME", browser_cache))

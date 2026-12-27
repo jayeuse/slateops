@@ -1,10 +1,30 @@
-"""The FastAPI environment that full-stack runs give their disposable API process."""
+"""The environments that full-stack runs give Docker and their disposable API process."""
 
+import os
 import secrets
+import subprocess
 from pathlib import Path
 
 RUNNER_API_PORT = "8008"
 RUNNER_CONCURRENCY_LIMIT = 64
+
+
+def docker_endpoint() -> dict[str, str]:
+    """Name the local Docker address, which a private HOME hides from the Docker CLI.
+
+    Docker Desktop does not always create ``/var/run/docker.sock``; its CLI context then
+    holds the only address. A remote context is ignored, so test stacks stay local.
+    """
+
+    host = os.environ.get("DOCKER_HOST", "")
+    if not host:
+        shown = subprocess.run(
+            ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+            capture_output=True, text=True, check=False,
+        )
+        found = shown.stdout.strip() if shown.returncode == 0 else ""
+        host = found if found.startswith(("unix://", "npipe://")) else ""
+    return {"DOCKER_HOST": host} if host else {}
 
 
 def runtime_database_environment(database_env: dict[str, str]) -> dict[str, str]:
