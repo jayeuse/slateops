@@ -8,7 +8,6 @@ import io
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import threading
@@ -17,6 +16,8 @@ from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
+
+from tests.tooling.git_support import git
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "scripts/notebook-sync/sync_notebook.py"
@@ -153,24 +154,6 @@ class WorkflowTests(unittest.TestCase):
         run = self.source.split("        run: |\n", 1)[1]
 
         self.assertNotIn("${{", run)
-
-
-def git(root: Path, *arguments: str) -> str:
-    environment = {
-        **os.environ,
-        "GIT_AUTHOR_NAME": "Test",
-        "GIT_AUTHOR_EMAIL": "test@example.invalid",
-        "GIT_COMMITTER_NAME": "Test",
-        "GIT_COMMITTER_EMAIL": "test@example.invalid",
-    }
-    return subprocess.run(
-        ["git", *arguments],
-        cwd=root,
-        env=environment,
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
 
 
 class SelectionTests(unittest.TestCase):
