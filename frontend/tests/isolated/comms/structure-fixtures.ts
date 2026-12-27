@@ -1,4 +1,5 @@
 import * as api from "../../../src/components/systems/comms/adapters/structure-api";
+import { pageOf } from "../../helpers/pagination";
 
 export const org = "00000000-0000-4000-8000-000000000001";
 export const user = "00000000-0000-4000-8000-000000000002";
@@ -78,17 +79,7 @@ export const member = {
 export const block = { blocked_user_id: peer, created_at: timestamp };
 export const conversationPath = `/api/comms/conversations/${conversationId}`;
 export const categoryPath = `/api/comms/categories/${categoryId}`;
-export const page = (items: unknown[]) => ({
-  items,
-  pagination: {
-    limit: 25,
-    offset: 0,
-    count: items.length,
-    total: items.length,
-    has_more: false,
-    total_is_capped: false,
-  },
-});
+export const page = (items: unknown[]) => pageOf(items, { limit: 25 });
 
 type Call = {
   name: string;

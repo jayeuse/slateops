@@ -16,7 +16,7 @@ import {
 } from "./helpers/manage-backups";
 import { mockManageSecurity } from "./helpers/manage-security";
 import { cutTexts, smallTargets } from "./helpers/layout";
-import { keysetStart, testCursor } from "../helpers/pagination";
+import { keysetStart, keysetPageOf, pageOf } from "../helpers/pagination";
 
 // Who sees which Manage section, the section header, and the still page from
 // 1280px. The navigation rule itself is owned by the isolated
@@ -81,23 +81,13 @@ async function mockAudit(page: Page, count = 24) {
       });
     const limit = Number(url.searchParams.get("limit") ?? "10");
     const { offset, cursorPage } = keysetStart(url.searchParams);
-    const page = items.slice(offset, offset + limit);
     return route.fulfill({
-      json: {
-        items: page,
-        pagination: {
-          limit,
-          offset: cursorPage ? 0 : offset,
-          count: page.length,
-          total: items.length,
-          has_more: offset + limit < items.length,
-          total_is_capped: false,
-          next_cursor:
-            offset + limit < items.length
-              ? testCursor(offset + page.length)
-              : null,
-        },
-      },
+      json: keysetPageOf(items.slice(offset, offset + limit), {
+        limit,
+        offset,
+        total: items.length,
+        cursorPage,
+      }),
     });
   });
 }
@@ -131,19 +121,12 @@ async function mockJobs(page: Page, rows: readonly JobRow[] = reportRows) {
     const url = new URL(route.request().url());
     const limit = Number(url.searchParams.get("limit") ?? "10");
     const offset = Number(url.searchParams.get("offset") ?? "0");
-    const page = items.slice(offset, offset + limit);
     return route.fulfill({
-      json: {
-        items: page,
-        pagination: {
-          limit,
-          offset,
-          count: page.length,
-          total: items.length,
-          has_more: offset + limit < items.length,
-          total_is_capped: false,
-        },
-      },
+      json: pageOf(items.slice(offset, offset + limit), {
+        limit,
+        offset,
+        total: items.length,
+      }),
     });
   });
 }

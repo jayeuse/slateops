@@ -5,6 +5,7 @@ import {
   sendOpenViewEvent,
 } from "./helpers/openview-event-source";
 import { openedPanel } from "./helpers/settled";
+import { pageOf } from "../helpers/pagination";
 
 // docs/specs/openview-department-pages.md, DA1–DA9: the Departments section of
 // the sidebar. Module pages themselves are covered in openview-views-api.
@@ -21,17 +22,9 @@ const ids = {
 const timestamp = "2026-10-01T00:00:00Z";
 
 function page<T>(items: T[], url: URL) {
-  return {
-    items,
-    pagination: {
-      limit: Number(url.searchParams.get("limit") ?? 100),
-      offset: 0,
-      count: items.length,
-      total: items.length,
-      has_more: false,
-      total_is_capped: false,
-    },
-  };
+  return pageOf(items, {
+    limit: Number(url.searchParams.get("limit") ?? 100),
+  });
 }
 
 function department(id: string, name: string) {

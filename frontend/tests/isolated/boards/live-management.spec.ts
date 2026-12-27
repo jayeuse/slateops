@@ -2,10 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ApiError } from "../../../src/lib/api";
-import type {
-  BoardManagementBoard,
-  BoardPurgePreview,
-} from "../../../src/components/systems/boards/adapters/board-management-api";
+import type { BoardManagementBoard } from "../../../src/components/systems/boards/adapters/board-management-api";
 import { ServerBoardManagementDisplay } from "../../../src/components/systems/boards/components/board-settings-details";
 import {
   boardCreateForDraft,
@@ -16,9 +13,9 @@ import {
   type BoardManagementView,
 } from "../../../src/components/systems/boards/domain/board-details";
 import { boardLifecycleConfirmation } from "../../../src/components/systems/boards/domain/board-settings";
+import { purgePreview } from "../../helpers/board-replies";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
-const actorId = "00000000-0000-4000-8000-000000000002";
 const departmentId = "00000000-0000-4000-8000-000000000003";
 const board: BoardManagementBoard = {
   id: boardId,
@@ -58,25 +55,6 @@ function markup(view: BoardManagementView): string {
     createElement(ServerBoardManagementDisplay, { view }),
   );
 }
-
-const purgePreview: BoardPurgePreview = {
-  impact: {
-    target_type: "board",
-    target_id: boardId,
-    operation: "purge",
-    actor_id: actorId,
-    rows: [],
-    external_impacts: [],
-    key_strips: [],
-    derived_changes: [],
-    blockers: [],
-    impact_digest: "a".repeat(64),
-  },
-  token: "server-issued-challenge",
-  expires_at: "2026-09-25T00:00:00Z",
-  confirmation_name: board.name,
-  last_successful_backup_at: "2026-09-23T18:30:00Z",
-};
 
 test("a new Board is a project Board with only a name and description", () => {
   expect(boardCreateForDraft(draft)).toEqual({

@@ -1,3 +1,5 @@
+import { pageOf } from "../../helpers/pagination";
+
 export const org = "00000000-0000-4000-8000-000000000001";
 export const user = "00000000-0000-4000-8000-000000000002";
 export const conversationId = "00000000-0000-4000-8000-000000000003";
@@ -78,17 +80,7 @@ export const history = {
     has_newer: true,
   },
 };
-export const page = (items: unknown[]) => ({
-  items,
-  pagination: {
-    limit: 25,
-    offset: 0,
-    count: items.length,
-    total: items.length,
-    has_more: false,
-    total_is_capped: false,
-  },
-});
+export const page = (items: unknown[]) => pageOf(items, { limit: 25 });
 export const reservation = { filename: "résumé.pdf", expected_size: 5 };
 export const file = {
   id: fileId,

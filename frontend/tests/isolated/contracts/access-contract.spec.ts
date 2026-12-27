@@ -71,11 +71,11 @@ import {
   ids,
   memberCandidate,
   accessModule,
-  pageOf,
   session,
   user,
   workspace,
 } from "../access/fixtures";
+import { pageOf } from "../../helpers/pagination";
 import { describeContracts } from "./openapi-contract";
 
 const userId = "00000000-0000-4000-8000-000000000001";
@@ -386,7 +386,9 @@ test("responses shaped like the current backend models parse", () => {
   expect(sessionSchema.parse(session)).toEqual(session);
   expect(departmentSchema.parse(department)).toEqual(department);
   expect(moduleSchema.parse(accessModule)).toEqual(accessModule);
-  expect(pageSchema(groupSchema).parse(pageOf([group])).items).toHaveLength(1);
+  expect(
+    pageSchema(groupSchema).parse(pageOf([group], { limit: 25 })).items,
+  ).toHaveLength(1);
 });
 
 // The generated cases above only prove that the adapters accept what the

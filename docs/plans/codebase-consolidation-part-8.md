@@ -28,7 +28,7 @@ One card is one PR.
 | 1 | K1 Tests that can hide a lost job or a closed socket | S | | done, #313 |
 | 2 | K2 License and password fakes | S-M | | done, #314 |
 | 3 | K4 Small screen-test helpers | S | | done, #315 |
-| 4 | K3 List replies | S | | not started |
+| 4 | K3 List replies | S | | done, #316 |
 | 5 | K5 Small server-test helpers | S | | not started |
 | 6 | K6 Lighter app for route tests | S | | not started |
 

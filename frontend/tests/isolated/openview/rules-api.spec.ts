@@ -15,6 +15,7 @@ import {
   updateModuleAutomation,
 } from "../../../src/components/systems/openview/adapters/rules-api";
 import { installSyncFetch as installFetch } from "../helpers/fake-fetch";
+import { wirePagination } from "../../helpers/pagination";
 
 const moduleId = "00000000-0000-4000-8000-000000000a01";
 const deptId = "00000000-0000-4000-8000-000000000d01";
@@ -67,17 +68,6 @@ function wireAutomation(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function wirePagination(total = 1) {
-  return {
-    limit: 25,
-    offset: 0,
-    count: total,
-    total,
-    has_more: false,
-    total_is_capped: false,
-  };
-}
-
 test("list, get, create, update (If-Match), and delete module automations map OpenAPI wire contracts", async () => {
   const requests: Array<{
     url: string;
@@ -99,7 +89,7 @@ test("list, get, create, update (If-Match), and delete module automations map Op
     if (step === 1) {
       return Response.json({
         items: [wireAutomation()],
-        pagination: wirePagination(1),
+        pagination: wirePagination({ limit: 25, count: 1, total: 1 }),
       });
     }
     if (step === 2) {
@@ -210,13 +200,13 @@ test("lists automation runs, department automations, and module targets", async 
             posts: [{ state: "failed", failure: "poster_cannot_post" }],
           },
         ],
-        pagination: wirePagination(1),
+        pagination: wirePagination({ limit: 25, count: 1, total: 1 }),
       });
     }
     if (step === 2) {
       return Response.json({
         items: [wireAutomation()],
-        pagination: wirePagination(1),
+        pagination: wirePagination({ limit: 25, count: 1, total: 1 }),
       });
     }
     return Response.json({
@@ -718,7 +708,7 @@ test("maps date-reached and schedule rules, nullable run record_id, targets time
             posts: [],
           },
         ],
-        pagination: wirePagination(1),
+        pagination: wirePagination({ limit: 25, count: 1, total: 1 }),
       });
     }
     if (step === 4) {

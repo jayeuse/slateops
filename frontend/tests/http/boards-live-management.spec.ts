@@ -25,6 +25,7 @@ import {
 import { pageOf } from "../helpers/pagination";
 import { wireBoard, wireWorkspace } from "../helpers/wire";
 import { openedSheet } from "./helpers/settled";
+import { purgePreview } from "../helpers/board-replies";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const actorId = "00000000-0000-4000-8000-000000000002";
@@ -40,25 +41,6 @@ const board: BoardManagementBoard = {
   level: "manage",
   createdAt: "2026-09-23T00:00:00Z",
   updatedAt: "2026-09-23T00:00:00Z",
-};
-
-const purgePreview: BoardPurgePreview = {
-  impact: {
-    target_type: "board",
-    target_id: boardId,
-    operation: "purge",
-    actor_id: actorId,
-    rows: [],
-    external_impacts: [],
-    key_strips: [],
-    derived_changes: [],
-    blockers: [],
-    impact_digest: "a".repeat(64),
-  },
-  token: "server-issued-challenge",
-  expires_at: "2026-09-25T00:00:00Z",
-  confirmation_name: board.name,
-  last_successful_backup_at: "2026-09-23T18:30:00Z",
 };
 
 /** Board settings, found by its tabs, since its title follows the board's name. */

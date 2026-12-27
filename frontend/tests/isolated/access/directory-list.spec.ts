@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 
 import { ApiContractError } from "../../../src/lib/api";
 import { listAccessUsers } from "../../../src/components/systems/access/state/api";
-import { directoryUser, installFetch, pageOf, timestamp } from "./fixtures";
+import { directoryUser, installFetch, timestamp } from "./fixtures";
+import { pageOf } from "../../helpers/pagination";
 
 // A People directory row carries monitoring (session count, two-step status)
 // and sign-in history. A page with one unsupported fact is refused whole, so
@@ -69,7 +70,9 @@ const refused: { name: string; fields: Record<string, unknown> }[] = [
 for (const row of accepted)
   test(`directory list accepts ${row.name}`, async () => {
     const item = { ...directoryUser, ...row.fields };
-    const mock = installFetch(() => Response.json(pageOf([item])));
+    const mock = installFetch(() =>
+      Response.json(pageOf([item], { limit: 25 })),
+    );
     try {
       const page = await listAccessUsers();
       expect(page.items).toEqual([item]);
@@ -83,7 +86,9 @@ for (const row of refused)
     const item: Record<string, unknown> = { ...directoryUser, ...row.fields };
     for (const [key, value] of Object.entries(item))
       if (value === undefined) delete item[key];
-    const mock = installFetch(() => Response.json(pageOf([item])));
+    const mock = installFetch(() =>
+      Response.json(pageOf([item], { limit: 25 })),
+    );
     try {
       await expect(listAccessUsers()).rejects.toBeInstanceOf(ApiContractError);
       expect(mock.requests).toHaveLength(1);
