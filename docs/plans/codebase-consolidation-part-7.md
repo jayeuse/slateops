@@ -1,6 +1,6 @@
 # Codebase consolidation, Part 7: small helpers
 
-> **Status: approved (2026-12-27). No card has started.** The defaults of all decisions apply.
+> **Status: in progress (approved 2026-12-27).** The defaults of all decisions apply.
 
 This plan replaces the Part 7 cards of [codebase-consolidation](codebase-consolidation.md). The common contract, criteria C-1 to C-8 and the rules for work without the owner are in [that plan](codebase-consolidation.md#parts-4-5-7-and-8-common-contract). Card text before this check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 
@@ -24,7 +24,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 
 | Order | Card | Size | After | State |
 |---|---|---|---|---|
-| 1 | F3 and F10 Unused code | S | D21 | not started |
+| 1 | F3 and F10 Unused code | S | D21 | done, #319 |
 | 2 | F1 and F2 OpenView words and type sets | S | | not started |
 | 3 | F8 Small screen helpers | S | | not started |
 | 4 | F6 Sandbox error state | S | | not started |
@@ -64,7 +64,7 @@ D10 is accepted. D8 has the default "Yes" in the main plan. The owner can revers
 | M11 | Shared schemas for mute, scope and lock | The bodies differ. Only the date check is equal |
 | M14 | One digest helper | Four places have the same bytes. The others use other separators or defaults, and a stored digest must never change. They stay |
 | F2 | One core for the two expression readers | The two readers share only two small functions. A shared core would need a mode. Reduced to those two |
-| F3 | One timing part for two hooks | One of the two hooks has no user since a records widget loads as a person scrolls. Delete it. Then no copy is left |
+| F3 | One timing part for two hooks | One of the two hooks has no user since a records widget loads as a person scrolls. Delete it. Then no copy is left. The test proved the `\|` fault: the page of the dashboard failed |
 | F5 | 51 places | Most of them read an address. 6 build a request by hand |
 | F6 | 22 places in 16 files | Most get a ready message, and stay. The Sandbox has the same small wrapper nine times |
 | F8 | Counts of 1,000 or more get a comma | Not needed. Only copies with the same result join, so nothing changes on screen |

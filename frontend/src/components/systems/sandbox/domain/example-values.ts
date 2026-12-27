@@ -241,25 +241,6 @@ function localHour(now: Date): string {
   return `${localDate(now)}T${pad(now.getHours())}:00`;
 }
 
-const DAY = 24 * 60 * 60 * 1000;
-const HOUR = 60 * 60 * 1000;
-
-/** A date or date-and-time moved by `count` days (or hours). */
-function shiftDate(
-  kind: "date" | "datetime",
-  value: string,
-  count: number,
-): string | null {
-  if (kind === "date") {
-    const time = Date.parse(`${value}T00:00:00Z`);
-    if (Number.isNaN(time)) return null;
-    return new Date(time + count * DAY).toISOString().slice(0, 10);
-  }
-  const instant = dateTimeInstant(value);
-  if (instant === undefined) return null;
-  return `${new Date(instant + count * HOUR).toISOString().slice(0, 16)}Z`;
-}
-
 function earlier(
   kind: "date" | "datetime",
   left: string,
@@ -458,77 +439,4 @@ export function exampleValues(
     } else values[field.id] = value;
   }
   return { values, unfillable };
-}
-
-/** The evaluator's `compare`: equality for any value, order for numbers,
- *  text, and date-and-time instants; nothing compares with no value. */
-export function compareTestValues(
-  left: SandboxFieldValue | undefined,
-  operator: SandboxComparisonOperator,
-  right: SandboxFieldValue | undefined,
-  kind?: SandboxDocumentField["config"]["kind"],
-): boolean {
-  if (left === undefined || right === undefined) return false;
-  let a: SandboxFieldValue = left;
-  let b: SandboxFieldValue = right;
-  if (kind === "datetime") {
-    if (typeof a !== "string" || typeof b !== "string") return false;
-    const instantA = dateTimeInstant(a);
-    const instantB = dateTimeInstant(b);
-    if (instantA === undefined || instantB === undefined) return false;
-    a = instantA;
-    b = instantB;
-  }
-  if (operator === "=") return a === b;
-  if (operator === "!=") return a !== b;
-  if (
-    typeof a === "boolean" ||
-    typeof b === "boolean" ||
-    a === null ||
-    b === null
-  )
-    return false;
-  if (typeof a !== typeof b) return false;
-  switch (operator) {
-    case ">":
-      return a > b;
-    case ">=":
-      return a >= b;
-    case "<":
-      return a < b;
-    case "<=":
-      return a <= b;
-  }
-}
-
-/** A value that differs from `value`: the next choice, step, or day. */
-export function differentValue(
-  field: SandboxDocumentField,
-  value: SandboxFieldValue,
-): SandboxFieldValue {
-  const config = field.config;
-  switch (config.kind) {
-    case "select": {
-      const index = config.options.findIndex((option) => option.id === value);
-      const next = config.options[(index + 1) % config.options.length];
-      return next && next.id !== value ? next.id : null;
-    }
-    case "checkbox":
-      return value !== true;
-    case "number":
-    case "integer":
-      return typeof value === "number"
-        ? stepFrom(value, config.step ?? 1, 1)
-        : (config.min ?? 0);
-    case "date":
-    case "datetime":
-      return typeof value === "string"
-        ? shiftDate(config.kind, value, config.kind === "date" ? 1 : 24)
-        : null;
-    case "text":
-    case "long-text":
-      return `Example ${field.name.toLocaleLowerCase()} (before)`;
-    default:
-      return value === null ? "" : null;
-  }
 }

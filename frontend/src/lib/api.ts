@@ -13,7 +13,6 @@ export type Pagination = {
   /** `total` is a lower bound: the server counted more than 10,000 rows. */
   total_is_capped: boolean;
 };
-export type ListResponse<T> = { items: T[]; pagination: Pagination };
 export type BaseEntity = {
   id: string;
   created_at: string;
@@ -53,16 +52,7 @@ export type Field = BaseEntity & {
   relationship_multiple_targets: boolean | null;
   relationship_multiple_sources: boolean | null;
 };
-export type RecordEntity = BaseEntity & {
-  module_id: string;
-  data: Record<string, unknown>;
-  /** Values of the module's calculated fields, by field id (D6). */
-  calculated?: Record<string, unknown>;
-  /** Guard warnings for this record; empty until guards ship. */
-  guard_warnings?: unknown[];
-};
 export type RelationshipVisibility = "available" | "hidden";
-export type RelationshipAvailability = "available" | "hidden" | "all";
 export type RelationshipHiddenReason =
   | "field_archived"
   | "source_record_archived"
@@ -208,23 +198,7 @@ export type LifecycleMutationResponse = {
   impact: LifecycleImpact;
   operation_id: string | null;
 };
-export type LifecycleReopenRequest = { confirmed: true };
 export type AuditAction = "create" | "update" | "delete";
-export type AuditLog = {
-  id: string;
-  created_at: string;
-  performed_by: string | null;
-  action: AuditAction;
-  entity_type: string;
-  entity_id: string | null;
-  before: Record<string, unknown> | null;
-  after: Record<string, unknown> | null;
-  request_id: string | null;
-  request_method: string | null;
-  request_path: string | null;
-  actor_label: string | null;
-  note: string | null;
-};
 export type SecurityEventOutcome =
   "attempt" | "success" | "denied" | "failure" | "partial";
 export type SecurityEvent = {
