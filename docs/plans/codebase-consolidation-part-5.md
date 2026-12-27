@@ -1,6 +1,6 @@
 # Codebase consolidation, Part 5: rules that many screens and routes repeat
 
-> **Status: proposed (2026-12-27). Not approved. No card has started.**
+> **Status: in progress (approved 2026-12-27).** The defaults of all decisions apply.
 
 This plan replaces the Part 5 cards of [codebase-consolidation](codebase-consolidation.md). The common contract, criteria C-1 to C-8 and the rules for work without the owner are in [that plan](codebase-consolidation.md#parts-4-5-7-and-8-common-contract). Card text before this check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 
@@ -27,7 +27,7 @@ One card is one PR. The bug fixes are first.
 
 | Order | Card | Size | After | State |
 |---|---|---|---|---|
-| 1 | R27 Dates and numbers in the workspace format | S-M | | not started |
+| 1 | R27 Dates and numbers in the workspace format | S-M | | done, #302 |
 | 2 | R30b One safe copy helper | S | | not started |
 | 3 | R30a Pinned filters | M | | not started |
 | 4 | R26 One screen-size hook | S-M | | not started |

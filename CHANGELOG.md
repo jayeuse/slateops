@@ -158,6 +158,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- The Comms admin tools and the Sandbox history show times in your workspace time zone, and number widgets use your workspace number format. (#302)
 - A person whose display name is only spaces now shows with the username. (#288)
 - The name and password fields look the same in every "Delete forever" form. (#279)
 - The Sandbox question "Discard draft changes?" looks and works like every other confirmation, and screen readers announce it as one. (#275)
