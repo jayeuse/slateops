@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: views, dashboards, charts, reports and boards now answer a save from an old copy in one shared way. (#283)
 - Internal: OpenComms now builds its version tags and refuses old copies in one shared way. (#282)
 - Internal: sheets and sheet rows now share one check for a change based on an old copy. (#281)
 - Internal: records, calculated fields, checks and rules now share one check for a save based on an old copy. (#280)
