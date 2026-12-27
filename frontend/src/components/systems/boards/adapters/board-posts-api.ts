@@ -11,9 +11,8 @@ import {
   type BoardError,
 } from "./board-errors";
 
+import { revision, uuid } from "./board-common-schemas";
 import {
-  uuid,
-  revision,
   view,
   postWire,
   deleteWire,
