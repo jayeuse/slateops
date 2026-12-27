@@ -36,6 +36,7 @@ from app.systems.sandbox.guards.schemas import (
     GuardUpdateRequest,
     StatusMove,
 )
+from app.systems.sandbox.positions import close_and_compact
 from app.systems.sandbox.relationships.locking import (
     lock_row,
 )
@@ -331,6 +332,6 @@ def close_module_guard(
         _lock_department_module(db, module, actor)
         guard = _locked_guard(db, guard_id)
         guards = service.active_guards(db, module.id)
-        service.close_and_compact_guard(db, guard, guards)
+        close_and_compact(db, guard, guards)
         db.commit()
         return Response(status_code=204, headers=service.CACHE)

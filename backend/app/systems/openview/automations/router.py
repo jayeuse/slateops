@@ -30,6 +30,7 @@ from app.systems.sandbox.calculated import settle
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.schemas import FieldResponse
 from app.systems.sandbox.guards.service import guard_dependents
+from app.systems.sandbox.positions import close_and_compact
 from app.systems.sandbox.relationships.locking import (
     lock_row,
 )
@@ -266,6 +267,6 @@ def close_calculated_field(
                 f"{field.name} is used by other calculated fields or guards",
                 dependents=used,
             )
-        service.close_and_compact(db, field, fields)
+        close_and_compact(db, field, fields)
         db.commit()
         return Response(status_code=204, headers=service.CACHE)

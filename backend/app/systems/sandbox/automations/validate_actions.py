@@ -19,10 +19,8 @@ from app.common.expressions.grammar import (
     stored_text,
 )
 from app.systems.access.policy.checks import can_read_module
-from app.systems.access.policy.models import Group
 from app.systems.access.policy.scope import (
-    effective_levels,
-    manageable_group_clause,
+    manageable_group_ids,
     module_reader_ids,
 )
 from app.systems.access.users.models import User
@@ -219,23 +217,6 @@ def _validate_template_text(
         raise automation_invalid(error.message, path=path, reason="template_invalid") from None
 
 
-def _manageable_group_ids_default(
-    db: Session, org_id: UUID, actor: User, group_ids: Sequence[UUID]
-) -> list[UUID]:
-    if not group_ids:
-        return []
-    return list(
-        db.scalars(
-            select(Group.id).where(
-                Group.org_id == org_id,
-                Group.is_deleted.is_(False),
-                Group.id.in_(sorted(set(group_ids))),
-                manageable_group_clause(effective_levels(db, actor)),
-            )
-        ).all()
-    )
-
-
 def _active_department_board_default(
     db: Session, org_id: UUID, department_id: UUID
 ) -> Board | None:
@@ -268,7 +249,7 @@ def validate_action(
     reader_ids_fn: Callable[[Session, UUID], frozenset[UUID]] = module_reader_ids,
     manageable_groups_fn: Callable[
         [Session, UUID, User, Sequence[UUID]], list[UUID]
-    ] = _manageable_group_ids_default,
+    ] = manageable_group_ids,
     active_board_fn: Callable[
         [Session, UUID, UUID], Board | None
     ] = _active_department_board_default,

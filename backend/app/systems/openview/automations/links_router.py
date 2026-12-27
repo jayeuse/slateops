@@ -28,6 +28,7 @@ from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.fields.schemas import FieldResponse
 from app.systems.sandbox.modules.models import Module
+from app.systems.sandbox.positions import close_and_compact
 from app.systems.sandbox.relationships.locking import (
     lock_modules,
     lock_row,
@@ -161,6 +162,6 @@ def close_module_link(
                 dependents=used,
             )
         fields = service.active_fields(db, module.id)
-        service.close_and_compact(db, field, fields)
+        close_and_compact(db, field, fields)
         db.commit()
         return Response(status_code=204, headers=service.CACHE)

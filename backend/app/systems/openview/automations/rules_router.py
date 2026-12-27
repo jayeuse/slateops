@@ -49,6 +49,7 @@ from app.systems.sandbox.automations.trial_schemas import (
 )
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.modules.models import Module
+from app.systems.sandbox.positions import close_and_compact
 from app.systems.sandbox.relationships.locking import (
     lock_row,
 )
@@ -296,7 +297,7 @@ def close_automation(
         _lock_department_module(db, module, actor)
         rule = _locked_automation(db, automation_id)
         rules = service.active_automations(db, module.id)
-        service.close_and_compact_automation(db, rule, rules)
+        close_and_compact(db, rule, rules)
         approvals.delete_approvals(db, rule.id)
         db.commit()
         return Response(status_code=204, headers=service.CACHE)

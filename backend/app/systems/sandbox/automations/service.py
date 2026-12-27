@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.common.preconditions import require_updated_at_match
-from app.core.base_model import utc_now
 from app.systems.access.policy.checks import can_read_module
 from app.systems.access.users.models import User
 from app.systems.comms.messages.admission import authorize_send as authorize_send
@@ -41,7 +40,6 @@ from app.systems.sandbox.records.display import record_title
 from app.systems.sandbox.records.models import Record
 
 CACHE = calc_service.CACHE
-POSITION_STAGE = 10_000_000
 
 
 def active_automations(db: Session, module_id: UUID) -> list[Automation]:
@@ -58,21 +56,6 @@ def automation_name_in_use(
     automations: Sequence[Automation], name: str, *, excluding: UUID | None = None
 ) -> bool:
     return any(item.name == name and item.id != excluding for item in automations)
-
-
-def close_and_compact_automation(
-    db: Session, target: Automation, automations: Sequence[Automation]
-) -> None:
-    target.is_deleted = True
-    target.deleted_at = utc_now()
-    later = [
-        item for item in automations if item.id != target.id and item.position > target.position
-    ]
-    for item in later:
-        item.position += POSITION_STAGE
-    db.flush()
-    for item in later:
-        item.position -= POSITION_STAGE + 1
 
 
 def require_current_automation_revision(automation: Automation, if_match: str | None) -> None:

@@ -17,7 +17,7 @@ Every read path takes its filter from :func:`allowed_module_ids` or
 :func:`level_for`, so one rule decides who sees which records.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from types import MappingProxyType
@@ -432,4 +432,23 @@ def manageable_group_clause(access: EffectiveAccess) -> ColumnElement[bool]:
         ~exists(
             select(GroupAccess.id).where(live, GroupAccess.department_id.not_in(sorted(managed)))
         ),
+    )
+
+
+def manageable_group_ids(
+    db: Session, org_id: UUID, actor: User, group_ids: Sequence[UUID]
+) -> list[UUID]:
+    """Of these groups, the live ones of the organization that the person may manage."""
+
+    if not group_ids:
+        return []
+    return list(
+        db.scalars(
+            select(Group.id).where(
+                Group.org_id == org_id,
+                Group.is_deleted.is_(False),
+                Group.id.in_(sorted(set(group_ids))),
+                manageable_group_clause(effective_levels(db, actor)),
+            )
+        ).all()
     )

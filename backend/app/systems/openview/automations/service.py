@@ -23,7 +23,6 @@ from app.common.expressions.grammar import (
     stored_text,
 )
 from app.common.preconditions import require_updated_at_match
-from app.core.base_model import utc_now
 from app.systems.manage.licensing.editions import Feature
 from app.systems.openview.automations import operand_types
 from app.systems.openview.automations.calculated_ops import (
@@ -44,7 +43,6 @@ from app.systems.sandbox.modules.models import Module
 CACHE = {"Cache-Control": "private, no-store"}
 # O4: one module holds at most 50 live calculated fields (spec 3.2 ``limit_reached``).
 CALCULATED_FIELD_LIMIT = 50
-POSITION_STAGE = 10_000_000
 _require_numeric_operands = operand_types.require_numeric_operands
 _LOOKUP_RESULT_MAP: dict[FieldType, str] = {
     FieldType.TEXT: "text",
@@ -433,19 +431,6 @@ def calculated_config(
     if source_field_id is not None:
         config["source_field_id"] = source_field_id
     return config
-
-
-def close_and_compact(db: Session, target: Field, fields: list[Field]) -> None:
-    """Soft-close and keep the module's active positions dense from 0."""
-
-    target.is_deleted = True
-    target.deleted_at = utc_now()
-    later = [item for item in fields if item.id != target.id and item.position > target.position]
-    for item in later:
-        item.position += POSITION_STAGE
-    db.flush()
-    for item in later:
-        item.position -= POSITION_STAGE + 1
 
 
 def require_current_revision(field: Field, if_match: str | None) -> None:

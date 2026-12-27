@@ -61,7 +61,9 @@ def _aggregate_expression(
     return func.coalesce(function, 0)
 
 
-def _key(value: Any) -> str | None:
+def group_key(value: Any) -> str | None:
+    """The text that names one group of values in a reply."""
+
     if value is None:
         return None
     if isinstance(value, (date, datetime)):
@@ -109,7 +111,7 @@ def _grouped_aggregate(
     resolver = FieldDisplayResolver(db, payload.module_id, (dimension,))
     items = [
         AggregateDatum(
-            key=_key(row.dimension),
+            key=group_key(row.dimension),
             label=(
                 "Unspecified" if row.dimension is None else resolver.label(dimension, row.dimension)
             ),
@@ -264,7 +266,7 @@ def _grouped_aggregate_snapshot(
     resolver = FieldDisplayResolver(db, payload.module_id, (dimension,))
     items = [
         AggregateDatum(
-            key=_key(row.dimension),
+            key=group_key(row.dimension),
             label=(
                 "Unspecified" if row.dimension is None else resolver.label(dimension, row.dimension)
             ),
