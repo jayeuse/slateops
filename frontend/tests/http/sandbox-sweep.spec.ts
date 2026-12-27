@@ -96,7 +96,10 @@ test("every Sandbox dialog fits a 390 px screen", async ({ page }) => {
   ] as const) {
     await menu.click();
     await page.getByRole("menuitem", { name: item, exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: title });
+    const dialog = page.getByRole(
+      title === "Discard draft changes?" ? "alertdialog" : "dialog",
+      { name: title },
+    );
     await expect(dialog).toBeVisible();
     await expectFits(page);
     await page.keyboard.press("Escape");
@@ -167,13 +170,16 @@ test("every Sandbox dialog pins its header and footer and closes by name", async
     [
       "Discard draft changes",
       "Discard draft changes?",
-      "Close without discarding",
+      "Close dialog",
       "Discard draft",
     ],
   ] as const) {
     await menu.click();
     await page.getByRole("menuitem", { name: item, exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: title });
+    const dialog = page.getByRole(
+      title === "Discard draft changes?" ? "alertdialog" : "dialog",
+      { name: title },
+    );
     await expectPinnedDialog(
       dialog,
       close,

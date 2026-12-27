@@ -2397,7 +2397,7 @@ test("controls that wait for the save queue say to wait for the save", async ({
   await page.getByRole("menuitem", { name: "Discard draft changes" }).click();
   await expect(
     page
-      .getByRole("dialog", { name: "Discard draft changes?" })
+      .getByRole("alertdialog", { name: "Discard draft changes?" })
       .getByRole("button", { name: "Discard draft" }),
   ).toHaveAccessibleDescription("Wait for the save to finish.");
   await page.keyboard.press("Escape");
@@ -3339,7 +3339,9 @@ test("discard refresh failure leaves the dialog open and allows a retry", async 
 
   await page.getByRole("button", { name: "More Sandbox actions" }).click();
   await page.getByRole("menuitem", { name: "Discard draft changes" }).click();
-  const dialog = page.getByRole("dialog", { name: "Discard draft changes?" });
+  const dialog = page.getByRole("alertdialog", {
+    name: "Discard draft changes?",
+  });
   const discard = dialog.getByRole("button", { name: "Discard draft" });
   await discard.click();
   await expect(dialog.getByRole("alert")).toContainText(
@@ -3392,7 +3394,7 @@ test("discard keeps browser exits guarded throughout its composite request", asy
   await page.getByRole("button", { name: "More Sandbox actions" }).click();
   await page.getByRole("menuitem", { name: "Discard draft changes" }).click();
   await page
-    .getByRole("dialog", { name: "Discard draft changes?" })
+    .getByRole("alertdialog", { name: "Discard draft changes?" })
     .getByRole("button", { name: "Discard draft" })
     .click();
   await expect.poll(sandbox.documentReads).toBe(3);
@@ -3406,7 +3408,7 @@ test("discard keeps browser exits guarded throughout its composite request", asy
     releaseRefresh();
   }
   await expect(
-    page.getByRole("dialog", { name: "Discard draft changes?" }),
+    page.getByRole("alertdialog", { name: "Discard draft changes?" }),
   ).toBeHidden();
 });
 
