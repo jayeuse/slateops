@@ -1,12 +1,5 @@
 import { z } from "zod";
-import {
-  ApiError,
-  apiRequest,
-  keepRequestId,
-  apiContractError,
-} from "@/lib/api";
-import { isAdmissionRefusalCode } from "@/lib/api-errors";
-import { requestSessionRecheck } from "@/lib/auth-api";
+import { fetchVerifiedExport } from "@/lib/export-download";
 import { trackOpenViewRead } from "./openview-access";
 import type { OpenViewQueryDefinition } from "./views-api";
 import { serializeOpenViewQueryDefinition } from "./views-serialization";
@@ -30,10 +23,6 @@ export type RecordsExportOptions = ExportSource &
       }
   );
 
-const errorCodeSchema = z.object({
-  detail: z.union([z.string(), z.object({ code: z.string() })]),
-});
-
 /** Private, complete query output. The whole binary read owns a refusal outcome. */
 export function exportOpenViewRecords(
   options: RecordsExportOptions,
@@ -56,62 +45,6 @@ export function exportOpenViewRecords(
           }
         : {}),
     };
-    const response = await apiRequest("/records/export", {
-      method: "POST",
-      signal,
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) {
-      const parsed = errorCodeSchema.safeParse(
-        await response.json().catch(() => null),
-      );
-      const code =
-        parsed.success && typeof parsed.data.detail !== "string"
-          ? parsed.data.detail.code
-          : undefined;
-      if (isAdmissionRefusalCode(code))
-        queueMicrotask(() => {
-          if (!signal.aborted) requestSessionRecheck();
-        });
-      throw keepRequestId(
-        new ApiError(
-          response.status,
-          "Export could not be downloaded.",
-          undefined,
-          code,
-        ),
-        response,
-      );
-    }
-    const type = response.headers.get("Content-Type")?.trim().toLowerCase();
-    const expectedType =
-      options.format === "csv"
-        ? /^text\/csv(?:;\s*charset=utf-8)?$/
-        : /^application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet$/;
-    const attachment = response.headers
-      .get("Content-Disposition")
-      ?.match(/^attachment; filename="([A-Za-z0-9][A-Za-z0-9_.-]{0,179})"$/);
-    const filename = attachment?.[1];
-    if (
-      response.status !== 200 ||
-      !type ||
-      !expectedType.test(type) ||
-      !filename ||
-      filename.includes("..") ||
-      !filename.endsWith(`.${options.format}`) ||
-      !response.headers
-        .get("Cache-Control")
-        ?.toLowerCase()
-        .split(",")
-        .some((part) => part.trim() === "no-store") ||
-      response.headers.get("X-Content-Type-Options")?.trim().toLowerCase() !==
-        "nosniff"
-    )
-      throw apiContractError(response);
-    const blob = await response.blob();
-    if (blob.size > 8 * 1024 * 1024) throw apiContractError(response);
-    return { blob, filename };
+    return fetchVerifiedExport("/records/export", body, options.format, signal);
   });
 }
