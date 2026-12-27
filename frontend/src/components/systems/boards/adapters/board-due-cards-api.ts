@@ -6,6 +6,7 @@ import {
   keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import { collectAllPages } from "@/lib/list-pagination";
 import { occurrenceBoardWire } from "./board-events-schemas";
 import { listBoardCards, listKanbanStages } from "./board-kanban-api";
 import {
@@ -148,6 +149,39 @@ const myCardPageWire = cardPageWire(
     .transform(({ board, ...card }) => ({ ...toCard(card), board })),
 );
 
+/** Every page of one merged card list over the boards the person reads. */
+function readMyCards(
+  list: "calendar" | "due",
+  filter: Record<string, string>,
+): Promise<MyCalendarCard[]> {
+  return collectAllPages(
+    async (offset) => {
+      const query = new URLSearchParams({
+        ...filter,
+        limit: String(PAGE),
+        offset: String(offset),
+      });
+      let result: z.output<typeof myCardPageWire>;
+      try {
+        result = await apiFetch(
+          `/boards/cards/${list}?${query.toString()}`,
+          myCardPageWire,
+          { cache: "no-store" },
+        );
+      } catch (error) {
+        throw safe(error);
+      }
+      if (
+        result.pagination.offset !== offset ||
+        result.items.some((card) => card.boardId !== card.board.id)
+      )
+        throw apiContractError(result);
+      return result;
+    },
+    { maxPages: MAX_PAGES, onOverflow: () => new ApiContractError() },
+  );
+}
+
 /**
  * Synced Calendar cards overlapping the window on every board the person reads,
  * read page by page to the end.
@@ -160,34 +194,7 @@ export async function listMyCalendarCards(window: {
   const from = date.parse(window.from);
   const to = date.parse(window.to);
   const search = window.search?.trim() || "";
-  const cards: MyCalendarCard[] = [];
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const query = new URLSearchParams({
-      from,
-      to,
-      ...(search ? { search } : {}),
-      limit: String(PAGE),
-      offset: String(cards.length),
-    });
-    let result: z.output<typeof myCardPageWire>;
-    try {
-      result = await apiFetch(
-        `/boards/cards/calendar?${query.toString()}`,
-        myCardPageWire,
-        { cache: "no-store" },
-      );
-    } catch (error) {
-      throw safe(error);
-    }
-    if (result.pagination.offset !== cards.length)
-      throw apiContractError(result);
-    for (const card of result.items) {
-      if (card.boardId !== card.board.id) throw apiContractError(result);
-      cards.push(card);
-    }
-    if (!result.pagination.has_more) return cards;
-  }
-  throw new ApiContractError();
+  return readMyCards("calendar", { from, to, ...(search ? { search } : {}) });
 }
 
 /**
@@ -200,31 +207,6 @@ export async function listMyDueCards(window: {
 }): Promise<MyDueCard[]> {
   const from = date.parse(window.from);
   const to = date.parse(window.to);
-  const cards: MyDueCard[] = [];
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const query = new URLSearchParams({
-      from,
-      to,
-      limit: String(PAGE),
-      offset: String(cards.length),
-    });
-    let result: z.output<typeof myCardPageWire>;
-    try {
-      result = await apiFetch(
-        `/boards/cards/due?${query.toString()}`,
-        myCardPageWire,
-        { cache: "no-store" },
-      );
-    } catch (error) {
-      throw safe(error);
-    }
-    if (result.pagination.offset !== cards.length)
-      throw apiContractError(result);
-    for (const card of result.items) {
-      if (card.boardId !== card.board.id) throw apiContractError(result);
-      cards.push({ ...dueCard(card), board: card.board });
-    }
-    if (!result.pagination.has_more) return cards;
-  }
-  throw new ApiContractError();
+  const cards = await readMyCards("due", { from, to });
+  return cards.map((card) => ({ ...dueCard(card), board: card.board }));
 }

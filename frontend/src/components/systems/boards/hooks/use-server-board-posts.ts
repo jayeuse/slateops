@@ -7,6 +7,7 @@ import {
   isApiAccessLoss,
   isTransientApiError,
 } from "@/lib/api-errors";
+import { collectAllPages } from "@/lib/list-pagination";
 import { useVerifiedWorkspaceUserId } from "@/components/systems/shared/runtime/workspace-identity";
 import { listBoardPosts } from "../adapters/board-posts-api";
 import type {
@@ -304,24 +305,27 @@ export async function loadDraftCollection(
   > = defaultPostFeedQuery,
   signal?: AbortSignal,
 ): Promise<{ items: BoardPost[]; boardRevision: number }> {
-  const items: BoardPost[] = [];
   let boardRevision = 0;
-  for (let offset = 0; offset < DRAFT_COLLECTION_LIMIT;) {
-    const page = await listBoardPosts(boardId, {
-      view: "draft",
-      limit: DRAFT_COLLECTION_PAGE,
-      offset,
-      sortBy: options.sortBy,
-      sortOrder: options.sortOrder,
-      search: normalizePublishedPostSearch(appliedSearch) || undefined,
-      authorId: authorId ?? undefined,
-      signal,
-    });
-    items.push(...page.items);
-    boardRevision = page.boardRevision;
-    if (!page.pagination.hasMore || page.pagination.count === 0) break;
-    offset += page.pagination.count;
-  }
+  const items = await collectAllPages(
+    async (offset) => {
+      const page = await listBoardPosts(boardId, {
+        view: "draft",
+        limit: DRAFT_COLLECTION_PAGE,
+        offset,
+        sortBy: options.sortBy,
+        sortOrder: options.sortOrder,
+        search: normalizePublishedPostSearch(appliedSearch) || undefined,
+        authorId: authorId ?? undefined,
+        signal,
+      });
+      boardRevision = page.boardRevision;
+      return page;
+    },
+    {
+      maxPages: DRAFT_COLLECTION_LIMIT / DRAFT_COLLECTION_PAGE,
+      onOverflow: "stop",
+    },
+  );
   return { items, boardRevision };
 }
 

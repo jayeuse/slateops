@@ -6,6 +6,7 @@ import {
   keepRequestId,
   apiContractError,
 } from "@/lib/api";
+import { collectAllPages } from "@/lib/list-pagination";
 import { uuid } from "./board-common-schemas";
 import {
   crossBoardOccurrenceWire,
@@ -86,34 +87,34 @@ export async function listCrossBoardOccurrences(raw: {
     windowEnd: raw.windowEnd,
     ...(raw.search?.trim() ? { search: raw.search } : {}),
   });
-  const items: CrossBoardOccurrence[] = [];
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const query = new URLSearchParams({
-      window_start: options.windowStart,
-      window_end: options.windowEnd,
-      limit: String(PAGE),
-      offset: String(items.length),
-    });
-    if (options.search !== undefined) query.set("search", options.search);
-    let result: z.output<typeof pageWire>;
-    try {
-      result = await apiFetch(
-        `/boards/occurrences?${query.toString()}`,
-        pageWire,
-        { cache: "no-store" },
-      );
-    } catch (error) {
-      throw safe(error);
-    }
-    if (result.pagination.offset !== items.length)
-      throw apiContractError(result);
-    items.push(...result.items);
-    if (!result.pagination.hasMore) {
-      const covered = new Set(result.boards.map((state) => state.boardId));
-      if (items.some((item) => !covered.has(item.board.id)))
-        throw apiContractError(result);
-      return { items, boards: result.boards };
-    }
-  }
-  throw new ApiContractError();
+  let last!: z.output<typeof pageWire>;
+  const items = await collectAllPages(
+    async (offset) => {
+      const query = new URLSearchParams({
+        window_start: options.windowStart,
+        window_end: options.windowEnd,
+        limit: String(PAGE),
+        offset: String(offset),
+      });
+      if (options.search !== undefined) query.set("search", options.search);
+      let result: z.output<typeof pageWire>;
+      try {
+        result = await apiFetch(
+          `/boards/occurrences?${query.toString()}`,
+          pageWire,
+          { cache: "no-store" },
+        );
+      } catch (error) {
+        throw safe(error);
+      }
+      if (result.pagination.offset !== offset) throw apiContractError(result);
+      last = result;
+      return result;
+    },
+    { maxPages: MAX_PAGES, onOverflow: () => new ApiContractError() },
+  );
+  const covered = new Set(last.boards.map((state) => state.boardId));
+  if (items.some((item) => !covered.has(item.board.id)))
+    throw apiContractError(last);
+  return { items, boards: last.boards };
 }

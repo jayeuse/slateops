@@ -9,6 +9,7 @@ import type {
   AccessVersioned,
 } from "../state/api-contracts";
 import { ApiError } from "@/lib/api";
+import { collectAllPages } from "@/lib/list-pagination";
 
 import {
   accessSummary,
@@ -223,13 +224,10 @@ export function planGroupName(plan: AddAccessPlan): string {
 export async function readEveryGroup(
   readPage: (offset: number) => Promise<AccessPage<AccessGroup>>,
 ): Promise<AccessGroup[]> {
-  const groups: AccessGroup[] = [];
-  for (let offset = 0; ;) {
-    const page = await readPage(offset);
-    groups.push(...page.items);
-    if (!page.pagination.has_more || page.pagination.count === 0) return groups;
-    offset += page.pagination.count;
-  }
+  return collectAllPages(readPage, {
+    maxPages: Number.POSITIVE_INFINITY,
+    onOverflow: "stop",
+  });
 }
 
 export type AddAccessCalls = {

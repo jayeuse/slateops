@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { apiErrorReference } from "@/lib/api-errors";
+import { collectAllPages } from "@/lib/list-pagination";
 import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import {
   dataSourceOptions,
@@ -110,33 +111,34 @@ const sourceRecordsOptions = (source: CalendarSource, window: DateWindow) =>
       const columns: OpenViewQueryFieldReference[] = [dateField];
       if (titleField)
         columns.push({ fieldId: titleField.id, expectedType: titleField.type });
-      const records: SourceRecord[] = [];
       let timezone: string | null = null;
-      for (let page = 0; page < RECORD_PAGES; page += 1) {
-        const result = await queryOpenViewWindowRecords({
-          moduleId: source.moduleId,
-          mode: "calendar",
-          scope: "window",
-          dateField,
-          fromDate: window.start,
-          toDate: window.end,
-          limit: RECORD_PAGE,
-          offset: records.length,
-          definition: {
-            version: 1,
-            logic: "and",
-            columns,
-            filters: [],
-            sort: [],
-            deleted: "exclude",
-            search: null,
-            searchFields: [],
-          },
-        });
-        timezone = result.timezone;
-        records.push(...result.items);
-        if (!result.pagination.hasMore) break;
-      }
+      const records: SourceRecord[] = await collectAllPages(
+        async (offset) => {
+          const result = await queryOpenViewWindowRecords({
+            moduleId: source.moduleId,
+            mode: "calendar",
+            scope: "window",
+            dateField,
+            fromDate: window.start,
+            toDate: window.end,
+            limit: RECORD_PAGE,
+            offset,
+            definition: {
+              version: 1,
+              logic: "and",
+              columns,
+              filters: [],
+              sort: [],
+              deleted: "exclude",
+              search: null,
+              searchFields: [],
+            },
+          });
+          timezone = result.timezone;
+          return result;
+        },
+        { maxPages: RECORD_PAGES, onOverflow: "stop" },
+      );
       return { records, timezone, titleFieldId: moduleInfo.titleFieldId };
     },
   });

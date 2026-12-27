@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  collectAllPages,
   hasMoreAgreesWithTotal,
   listCountText,
   listTotalText,
@@ -145,4 +146,133 @@ test("a counted noun stays singular only for an exact 1", () => {
     "6,638 notifications",
     "10,000+ notifications",
   ]);
+});
+
+// Every place that reads a whole list goes through one loop. A read that
+// loses its limit loops for ever on a wrong server; one that stops in silence
+// where it must fail shows a short list as if it were complete.
+test.describe("collectAllPages", () => {
+  /** Answers each offset from `pages`, and records the offsets it was asked. */
+  function server(pages: { items: number[]; more: boolean }[]) {
+    const offsets: number[] = [];
+    return {
+      offsets,
+      read: async (offset: number) => {
+        const page = pages[Math.min(offsets.length, pages.length - 1)];
+        offsets.push(offset);
+        return { items: page.items, pagination: { hasMore: page.more } };
+      },
+    };
+  }
+  const tooMany = () => new Error("too many pages");
+  const reads: {
+    name: string;
+    pages: { items: number[]; more: boolean }[];
+    pageSize?: number;
+    offsets: number[];
+    items: number[];
+    overflows?: boolean;
+  }[] = [
+    {
+      name: "one page",
+      pages: [{ items: [1, 2], more: false }],
+      offsets: [0],
+      items: [1, 2],
+    },
+    {
+      name: "no rows",
+      pages: [{ items: [], more: false }],
+      offsets: [0],
+      items: [],
+    },
+    {
+      name: "many pages, by the rows read",
+      pages: [
+        { items: [1, 2], more: true },
+        { items: [3], more: true },
+        { items: [4], more: false },
+      ],
+      offsets: [0, 2, 3],
+      items: [1, 2, 3, 4],
+    },
+    {
+      name: "many pages, by whole pages",
+      pages: [
+        { items: [1, 2], more: true },
+        { items: [3], more: true },
+        { items: [4], more: false },
+      ],
+      pageSize: 2,
+      offsets: [0, 2, 4],
+      items: [1, 2, 3, 4],
+    },
+    {
+      name: "an empty page that promises more",
+      pages: [
+        { items: [1], more: true },
+        { items: [], more: true },
+      ],
+      offsets: [0, 1],
+      items: [1],
+      overflows: true,
+    },
+    {
+      name: "more pages than the limit",
+      pages: [{ items: [7], more: true }],
+      offsets: [0, 1, 2],
+      items: [7, 7, 7],
+      overflows: true,
+    },
+  ];
+  for (const { name, pages, pageSize, offsets, items, overflows } of reads)
+    test(name, async () => {
+      const silent = server(pages);
+      expect(
+        await collectAllPages(silent.read, {
+          maxPages: 3,
+          onOverflow: "stop",
+          pageSize,
+        }),
+      ).toEqual(items);
+      expect(silent.offsets).toEqual(offsets);
+
+      const strict = server(pages);
+      const read = collectAllPages(strict.read, {
+        maxPages: 3,
+        onOverflow: tooMany,
+        pageSize,
+      });
+      if (overflows) await expect(read).rejects.toThrow("too many pages");
+      else expect(await read).toEqual(items);
+      expect(strict.offsets).toEqual(offsets);
+    });
+
+  test("reads the server's own field name", async () => {
+    const offsets: number[] = [];
+    const items = await collectAllPages(
+      async (offset) => {
+        offsets.push(offset);
+        return { items: [offset], pagination: { has_more: offset < 1 } };
+      },
+      { maxPages: 3, onOverflow: tooMany },
+    );
+    expect(items).toEqual([0, 1]);
+    expect(offsets).toEqual([0, 1]);
+  });
+
+  test("a cancelled read ends the loop", async () => {
+    const controller = new AbortController();
+    const offsets: number[] = [];
+    const read = collectAllPages(
+      async (offset) => {
+        offsets.push(offset);
+        controller.signal.throwIfAborted();
+        controller.abort(new Error("cancelled"));
+        return { items: [1], pagination: { hasMore: true } };
+      },
+      { maxPages: 3, onOverflow: "stop" },
+    );
+    await expect(read).rejects.toThrow("cancelled");
+    expect(offsets).toEqual([0, 1]);
+  });
 });
