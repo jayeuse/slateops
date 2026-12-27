@@ -47,7 +47,7 @@ from app.systems.sandbox.calculated.settle_effects import stored_decimal as _sto
 from app.systems.sandbox.calculated.settle_effects import write_raw_value as _write_raw_value
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
-from app.systems.sandbox.record_events.models import RecordEvent
+from app.systems.sandbox.record_events.models import EVENT_ACTION_BUDGET, RecordEvent
 from app.systems.sandbox.records.models import Record
 
 
@@ -82,7 +82,7 @@ class Settled:
 def record_cause() -> SettleCause:
     """The cause of a record's own write: depth 0, budget 100 (spec 4.4, Q3)."""
 
-    return SettleCause(root_id=None, depth=0, budget=100)
+    return SettleCause(root_id=None, depth=0, budget=EVENT_ACTION_BUDGET)
 
 
 def _time_context(

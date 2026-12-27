@@ -7,9 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from uuid6 import uuid7
 
-from app.systems.manage.audit.context import ACTOR_LABEL_LENGTH, AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import has_feature
 from app.systems.sandbox.automations.apply import (
@@ -18,9 +16,11 @@ from app.systems.sandbox.automations.apply import (
     apply_plan,
 )
 from app.systems.sandbox.automations.engine import (
-    MAX_AUTOMATION_DEPTH,
     lock_event_modules,
+    lock_module_fields,
+    record_outer_run,
     run_one_rule,
+    set_automation_audit_context,
 )
 from app.systems.sandbox.automations.models import Automation, AutomationRun
 from app.systems.sandbox.automations.time_check import run_daily_check
@@ -32,33 +32,16 @@ from app.systems.sandbox.fields.condition_types import DATE_TYPES
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.evaluate import GuardRefused, guard_refusal_message
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_events.execution import ClaimedRecordEvent, locked_claim
-from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
+from app.systems.sandbox.record_events.execution import (
+    ClaimedRecordEvent,
+    finish_event,
+    locked_claim,
+)
+from app.systems.sandbox.record_events.models import MAX_AUTOMATION_DEPTH, RecordEvent
 from app.systems.sandbox.record_events.outbox import enqueue_child_created_event
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.mutation_validation import RecordValidationError
 from app.systems.sandbox.relationships.errors import RelationshipConflict, RelationshipInvalid
-
-
-def _finish_time_event(db: Session, event: RecordEvent) -> None:
-    event.state = RecordEventState.SUCCEEDED
-    event.lease_token = None
-    event.lease_expires_at = None
-    event.values = {}
-    event.previous_values = {}
-    db.flush()
-
-
-def _lock_module_fields(db: Session, module_id: UUID) -> dict[UUID, Field]:
-    return {
-        field.id: field
-        for field in db.scalars(
-            select(Field)
-            .where(Field.module_id == module_id)
-            .order_by(Field.id)
-            .with_for_update(read=True)
-        ).all()
-    }
 
 
 def _parse_event_target(event: RecordEvent) -> date | None:
@@ -69,39 +52,6 @@ def _parse_event_target(event: RecordEvent) -> date | None:
         return date.fromisoformat(raw)
     except ValueError:
         return None
-
-
-def _set_audit_context(db: Session, rule: Automation) -> None:
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-        performed_by=None,
-        actor_label=f"Automation: {rule.name}"[:ACTOR_LABEL_LENGTH],
-        request_id=uuid7(),
-        request_method="AUTOMATION",
-        request_path=f"/internal/automations/{rule.id}",
-    )
-
-
-def _record_outer_run(
-    db: Session,
-    *,
-    event: RecordEvent,
-    rule: Automation,
-    record_id: UUID | None,
-    state: str,
-    message: str | None,
-) -> None:
-    db.add(
-        AutomationRun(
-            org_id=event.org_id,
-            event_id=event.id,
-            automation_id=rule.id,
-            record_id=record_id,
-            state=state,
-            message=message[:500] if message is not None else None,
-            summary=[],
-        )
-    )
-    db.flush()
 
 
 def _load_active_rule(
@@ -142,7 +92,7 @@ def run_date_reached(db: Session, event: RecordEvent, root: RecordEvent) -> None
     """Execute one queued date-reached event under module, field, and record locks (spec 5.3)."""
 
     lock_event_modules(db, event)
-    fields_by_id = _lock_module_fields(db, event.module_id)
+    fields_by_id = lock_module_fields(db, event.module_id)
     record = (
         db.scalar(select(Record).where(Record.id == event.record_id).with_for_update())
         if event.record_id is not None
@@ -156,7 +106,7 @@ def run_date_reached(db: Session, event: RecordEvent, root: RecordEvent) -> None
         or record is None
         or record.is_deleted
     ):
-        _finish_time_event(db, event)
+        finish_event(db, event)
         return
 
     when_field = fields_by_id.get(rule.when_field_id)
@@ -182,7 +132,7 @@ def run_date_reached(db: Session, event: RecordEvent, root: RecordEvent) -> None
         or current_target != event_target
         or current_target > today
     ):
-        _record_outer_run(
+        record_outer_run(
             db,
             event=event,
             rule=rule,
@@ -190,12 +140,12 @@ def run_date_reached(db: Session, event: RecordEvent, root: RecordEvent) -> None
             state="skipped",
             message="The date changed before the rule ran",
         )
-        _finish_time_event(db, event)
+        finish_event(db, event)
         return
 
     source_module = db.get(Module, event.module_id)
     if source_module is None or source_module.is_deleted:
-        _finish_time_event(db, event)
+        finish_event(db, event)
         return
     own_calc_ids = [
         f.id
@@ -214,7 +164,7 @@ def run_date_reached(db: Session, event: RecordEvent, root: RecordEvent) -> None
         fields_by_id=fields_by_id,
         own_calc_ids=own_calc_ids,
     )
-    _finish_time_event(db, event)
+    finish_event(db, event)
 
 
 def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> None:
@@ -223,11 +173,11 @@ def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> No
     lock_event_modules(db, event)
     rule = _load_active_rule(db, event, expected_kind="schedule")
     if rule is None:
-        _finish_time_event(db, event)
+        finish_event(db, event)
         return
     source_module = db.get(Module, event.module_id)
     if source_module is None or source_module.is_deleted:
-        _finish_time_event(db, event)
+        finish_event(db, event)
         return
 
     budget_before = root.action_budget
@@ -244,20 +194,20 @@ def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> No
         )
         db.add(run)
         db.flush()
-        _set_audit_context(db, rule)
+        set_automation_audit_context(db, rule)
 
         action_count = len(rule.actions or ())
         if event.depth >= MAX_AUTOMATION_DEPTH:
             run.state = "stopped_loop"
             run.message = "Stopped: loop (10 steps)"
             nested.commit()
-            _finish_time_event(db, event)
+            finish_event(db, event)
             return
         if root.action_budget < action_count:
             run.state = "stopped_loop"
             run.message = "Stopped: loop (action limit)"
             nested.commit()
-            _finish_time_event(db, event)
+            finish_event(db, event)
             return
 
         plan = plan_scheduled_actions(
@@ -268,7 +218,7 @@ def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> No
         if plan.refusal is not None:
             nested.rollback()
             root.action_budget = budget_before
-            _record_outer_run(
+            record_outer_run(
                 db,
                 event=event,
                 rule=rule,
@@ -276,12 +226,12 @@ def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> No
                 state="refused",
                 message=plan.refusal.message,
             )
-            _finish_time_event(db, event)
+            finish_event(db, event)
             return
         if plan.failure is not None:
             nested.rollback()
             root.action_budget = budget_before
-            _record_outer_run(
+            record_outer_run(
                 db,
                 event=event,
                 rule=rule,
@@ -289,7 +239,7 @@ def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> No
                 state="failed",
                 message=plan.failure.message,
             )
-            _finish_time_event(db, event)
+            finish_event(db, event)
             return
 
         applied = apply_plan(
@@ -334,7 +284,7 @@ def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> No
     except GuardRefused as error:
         nested.rollback()
         root.action_budget = budget_before
-        _record_outer_run(
+        record_outer_run(
             db,
             event=event,
             rule=rule,
@@ -346,13 +296,13 @@ def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> No
         nested.rollback()
         root.action_budget = budget_before
         msg = "; ".join(issue.message for issue in error.issues) or str(error)
-        _record_outer_run(
+        record_outer_run(
             db, event=event, rule=rule, record_id=None, state="failed", message=msg
         )
     except (RelationshipConflict, RelationshipInvalid) as error:
         nested.rollback()
         root.action_budget = budget_before
-        _record_outer_run(
+        record_outer_run(
             db,
             event=event,
             rule=rule,
@@ -363,7 +313,7 @@ def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> No
     except AutomationActionRefused as error:
         nested.rollback()
         root.action_budget = budget_before
-        _record_outer_run(
+        record_outer_run(
             db,
             event=event,
             rule=rule,
@@ -374,7 +324,7 @@ def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> No
     except AutomationActionFailed as error:
         nested.rollback()
         root.action_budget = budget_before
-        _record_outer_run(
+        record_outer_run(
             db,
             event=event,
             rule=rule,
@@ -387,7 +337,7 @@ def run_scheduled_rule(db: Session, event: RecordEvent, root: RecordEvent) -> No
         root.action_budget = budget_before
         raise
 
-    _finish_time_event(db, event)
+    finish_event(db, event)
 
 
 def execute_time_claim(db: Session, claim: ClaimedRecordEvent) -> bool:
@@ -397,7 +347,7 @@ def execute_time_claim(db: Session, claim: ClaimedRecordEvent) -> bool:
     if event is None:
         return False
     if not has_feature(db, Feature.AUTOMATIONS):
-        _finish_time_event(db, event)
+        finish_event(db, event)
         return True
     if event.event_kind == "daily-check":
         run_daily_check(db, event, event)
@@ -441,7 +391,7 @@ def terminalize_time_event(db: Session, event: RecordEvent) -> None:
         or rule.when_kind != expected_kind
     ):
         return
-    _record_outer_run(
+    record_outer_run(
         db,
         event=event,
         rule=rule,

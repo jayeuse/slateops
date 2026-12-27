@@ -30,7 +30,11 @@ from app.systems.sandbox.calculated.settle import RecordChange, SettleCause, set
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.guards.evaluate import GuardRefused, guard_refusal_message
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_events.models import TIME_EVENT_KINDS, RecordEvent
+from app.systems.sandbox.record_events.models import (
+    MAX_AUTOMATION_DEPTH,
+    TIME_EVENT_KINDS,
+    RecordEvent,
+)
 from app.systems.sandbox.record_events.outbox import (
     enqueue_child_created_event,
     enqueue_child_field_event,
@@ -39,8 +43,6 @@ from app.systems.sandbox.records.assignment_notifications import notify_record_a
 from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.records.mutation_validation import RecordValidationError
 from app.systems.sandbox.relationships.errors import RelationshipConflict, RelationshipInvalid
-
-MAX_AUTOMATION_DEPTH = 10
 
 
 def _enabled_action_target_module_ids(db: Session, org_id: UUID, module_id: UUID) -> set[UUID]:
@@ -119,6 +121,20 @@ def _existing_run_rule_ids(db: Session, event_id: UUID) -> set[UUID]:
     )
 
 
+def lock_module_fields(db: Session, module_id: UUID) -> dict[UUID, Field]:
+    """The fields of a module, locked against a change until the run ends."""
+
+    return {
+        field.id: field
+        for field in db.scalars(
+            select(Field)
+            .where(Field.module_id == module_id)
+            .order_by(Field.id)
+            .with_for_update(read=True)
+        ).all()
+    }
+
+
 def _load_module_fields_map(db: Session, module_id: UUID) -> dict[UUID, Field]:
     return {
         field.id: field
@@ -126,7 +142,7 @@ def _load_module_fields_map(db: Session, module_id: UUID) -> dict[UUID, Field]:
     }
 
 
-def _set_automation_audit_context(db: Session, rule: Automation) -> None:
+def set_automation_audit_context(db: Session, rule: Automation) -> None:
     db.info[AUDIT_CONTEXT_KEY] = AuditContext(
         performed_by=None,
         actor_label=f"Automation: {rule.name}"[:ACTOR_LABEL_LENGTH],
@@ -136,7 +152,7 @@ def _set_automation_audit_context(db: Session, rule: Automation) -> None:
     )
 
 
-def _record_outer_run(
+def record_outer_run(
     db: Session,
     *,
     event: RecordEvent,
@@ -184,7 +200,7 @@ def run_one_rule(
         )
         db.add(run)
         db.flush()
-        _set_automation_audit_context(db, rule)
+        set_automation_audit_context(db, rule)
 
         own_calculated = (
             settle_effects.calculated_values(db, record.org_id, [record.id], own_calc_ids).get(
@@ -254,7 +270,7 @@ def run_one_rule(
         if plan.refusal is not None:
             nested.rollback()
             root.action_budget = budget_before
-            _record_outer_run(
+            record_outer_run(
                 db,
                 event=event,
                 rule=rule,
@@ -266,7 +282,7 @@ def run_one_rule(
         if plan.failure is not None:
             nested.rollback()
             root.action_budget = budget_before
-            _record_outer_run(
+            record_outer_run(
                 db,
                 event=event,
                 rule=rule,
@@ -347,7 +363,7 @@ def run_one_rule(
         nested.rollback()
         root.action_budget = budget_before
         db.expire(record)
-        _record_outer_run(
+        record_outer_run(
             db,
             event=event,
             rule=rule,
@@ -360,14 +376,14 @@ def run_one_rule(
         root.action_budget = budget_before
         db.expire(record)
         msg = "; ".join(issue.message for issue in error.issues) or str(error)
-        _record_outer_run(
+        record_outer_run(
             db, event=event, rule=rule, record_id=record.id, state="failed", message=msg
         )
     except (RelationshipConflict, RelationshipInvalid) as error:
         nested.rollback()
         root.action_budget = budget_before
         db.expire(record)
-        _record_outer_run(
+        record_outer_run(
             db,
             event=event,
             rule=rule,
@@ -379,7 +395,7 @@ def run_one_rule(
         nested.rollback()
         root.action_budget = budget_before
         db.expire(record)
-        _record_outer_run(
+        record_outer_run(
             db,
             event=event,
             rule=rule,
@@ -391,7 +407,7 @@ def run_one_rule(
         nested.rollback()
         root.action_budget = budget_before
         db.expire(record)
-        _record_outer_run(
+        record_outer_run(
             db,
             event=event,
             rule=rule,
@@ -488,7 +504,7 @@ def terminalize_automations(db: Session, event: RecordEvent) -> None:
             continue
         if not when_matches(event, rule, fields_by_id):
             continue
-        _record_outer_run(
+        record_outer_run(
             db,
             event=event,
             rule=rule,

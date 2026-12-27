@@ -21,7 +21,11 @@ from app.systems.sandbox.calculated import clock
 from app.systems.sandbox.calculated.formulas import time_based_ids
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.modules.models import Module
-from app.systems.sandbox.record_events.models import RecordEvent, RecordEventState
+from app.systems.sandbox.record_events.models import (
+    EVENT_ACTION_BUDGET,
+    RecordEvent,
+    RecordEventState,
+)
 from app.systems.sandbox.records.models import Record
 
 
@@ -123,7 +127,7 @@ def _enqueue_daily_checks(
             previous_values={},
             performed_by=None,
             depth=0,
-            action_budget=100,
+            action_budget=EVENT_ACTION_BUDGET,
             schedule_upper_record_id=upper_record_id,
             schedule_key=key,
             state=RecordEventState.PENDING,
@@ -180,7 +184,7 @@ def _enqueue_scheduled_rules(
             previous_values={},
             performed_by=None,
             depth=0,
-            action_budget=100,
+            action_budget=EVENT_ACTION_BUDGET,
             schedule_upper_record_id=None,
             schedule_key=key,
             state=RecordEventState.PENDING,

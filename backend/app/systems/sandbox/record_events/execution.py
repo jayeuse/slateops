@@ -158,3 +158,17 @@ def _terminalize(db: Session, event: RecordEvent) -> None:
     event.state = RecordEventState.FAILED
     event.lease_token = None
     event.lease_expires_at = None
+
+
+def finish_event(db: Session, event: RecordEvent) -> None:
+    """End a claimed event as succeeded.
+
+    Only this run reads the copies. A failed attempt rolls back and keeps them for its retry.
+    """
+
+    event.state = RecordEventState.SUCCEEDED
+    event.lease_token = None
+    event.lease_expires_at = None
+    event.values = {}
+    event.previous_values = {}
+    db.flush()

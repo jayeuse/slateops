@@ -36,6 +36,11 @@ class RecordEventState(StrEnum):
 TIME_EVENT_KINDS = ("daily-check", "date-reached", "rule-schedule")
 
 
+# A rule that starts a rule goes this deep, and one first event pays for this many actions.
+MAX_AUTOMATION_DEPTH = 10
+EVENT_ACTION_BUDGET = 100
+
+
 class RecordEvent(BaseModel):
     __tablename__ = "record_events"
     __table_args__ = (
@@ -54,9 +59,11 @@ class RecordEvent(BaseModel):
             name="fk_record_events_root_event_id_record_events",
             ondelete="RESTRICT", use_alter=True,
         ),
-        CheckConstraint("depth >= 0 AND depth <= 10", name="ck_record_events_depth"),
         CheckConstraint(
-            "action_budget >= 0 AND action_budget <= 100",
+            f"depth >= 0 AND depth <= {MAX_AUTOMATION_DEPTH}", name="ck_record_events_depth"
+        ),
+        CheckConstraint(
+            f"action_budget >= 0 AND action_budget <= {EVENT_ACTION_BUDGET}",
             name="ck_record_events_budget",
         ),
         CheckConstraint(
@@ -120,7 +127,7 @@ class RecordEvent(BaseModel):
     )
     root_event_id: Mapped[UUID | None] = mapped_column(index=True)
     depth: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    action_budget: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    action_budget: Mapped[int] = mapped_column(Integer, nullable=False, default=EVENT_ACTION_BUDGET)
     schedule_upper_record_id: Mapped[UUID | None] = mapped_column(PostgreSQLUUID(as_uuid=True))
     schedule_cursor_record_id: Mapped[UUID | None] = mapped_column(PostgreSQLUUID(as_uuid=True))
     schedule_matched_count: Mapped[int] = mapped_column(

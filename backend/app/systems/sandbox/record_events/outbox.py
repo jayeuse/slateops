@@ -9,6 +9,8 @@ from app.systems.manage.audit.context import get_audit_context
 from app.systems.manage.licensing.editions import Feature
 from app.systems.manage.licensing.limits import has_feature
 from app.systems.sandbox.record_events.models import (
+    EVENT_ACTION_BUDGET,
+    MAX_AUTOMATION_DEPTH,
     RecordEvent,
     RecordEventState,
 )
@@ -50,7 +52,7 @@ def enqueue_record_event(
         previous_values=before,
         performed_by=actor_id,
         depth=0,
-        action_budget=100,
+        action_budget=EVENT_ACTION_BUDGET,
         state=RecordEventState.PENDING,
         next_attempt_at=utc_now(),
     )
@@ -72,7 +74,7 @@ def enqueue_child_field_event(
     changed = sorted(
         key for key in set(previous) | set(current) if previous.get(key) != current.get(key)
     )
-    if not changed or parent.depth >= 10 or action_budget <= 0:
+    if not changed or parent.depth >= MAX_AUTOMATION_DEPTH or action_budget <= 0:
         return None
     child = RecordEvent(
         org_id=record.org_id,
@@ -102,7 +104,7 @@ def enqueue_child_created_event(
 ) -> RecordEvent | None:
     """Queue one next-depth creation event when an automation creates a record."""
 
-    if parent.depth >= 10 or action_budget <= 0:
+    if parent.depth >= MAX_AUTOMATION_DEPTH or action_budget <= 0:
         return None
     current = dict(record.data)
     child = RecordEvent(
