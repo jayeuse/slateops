@@ -2,9 +2,9 @@ import { z } from "zod";
 import { ApiError, apiContractError, apiFetch } from "@/lib/api";
 import { openViewReadFetch } from "./openview-access";
 import {
+  fieldTypeSchema,
   uuidSchema,
   type OpenViewDataSourceField,
-  type OpenViewQueryFieldType,
 } from "./views-schemas";
 
 // Manager-added calculated fields (docs/specs/automations-calculated-fields.md
@@ -17,22 +17,6 @@ const numericDecimalSchema = z.union([
   z.number().finite(),
   z.string().regex(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/),
 ]);
-const resultTypeSchema: z.ZodType<OpenViewQueryFieldType> = z.enum([
-  "text",
-  "long_text",
-  "email",
-  "url",
-  "number",
-  "decimal",
-  "int",
-  "boolean",
-  "date",
-  "datetime",
-  "select",
-  "user",
-  "calculated",
-]);
-
 const checkPreviewSchema = z
   .object({
     record_id: uuidSchema,
@@ -61,7 +45,7 @@ const calculatedFieldCheckSchema = z
   .object({
     expression: z.string().min(1),
     kind: z.string().min(1),
-    result_type: resultTypeSchema,
+    result_type: fieldTypeSchema,
     preview: checkPreviewSchema.nullable().default(null),
     warnings: z.array(checkWarningSchema).default([]),
   })

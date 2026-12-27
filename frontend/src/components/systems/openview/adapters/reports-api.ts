@@ -27,11 +27,15 @@ import {
 import type { OpenViewPage } from "./views-api";
 import {
   parseStaleRevisionConflict,
+  queryFieldReferenceSchema,
+  queryFilterSchema,
+  querySortSchema,
+  wireQueryFieldReferenceSchema,
+  wireQueryFilterSchema,
+  wireQuerySortSchema,
   type OpenViewConflict,
 } from "./views-schemas";
 import {
-  filterOperatorSchema,
-  filterValueSchema,
   serializeOpenViewQueryDefinition,
   type OpenViewQueryDefinition,
   type OpenViewQueryFieldReference,
@@ -39,83 +43,16 @@ import {
 
 const uuidSchema = z.string().uuid();
 const timestampSchema = z.iso.datetime({ offset: true });
-const fieldTypeSchema = z.enum([
-  "text",
-  "long_text",
-  "email",
-  "url",
-  "number",
-  "decimal",
-  "int",
-  "boolean",
-  "date",
-  "datetime",
-  "select",
-  "user",
-  "calculated",
-]);
-
-const fieldReferenceSchema = z
-  .object({
-    fieldId: uuidSchema,
-    expectedType: fieldTypeSchema,
-  })
-  .strict();
-const wireFieldReferenceSchema = z
-  .object({
-    field_id: uuidSchema,
-    expected_type: fieldTypeSchema,
-  })
-  .strict()
-  .transform(({ field_id, expected_type }) => ({
-    fieldId: field_id,
-    expectedType: expected_type,
-  }));
-
-const filterSchema = z
-  .object({
-    ...fieldReferenceSchema.shape,
-    operator: filterOperatorSchema,
-    value: filterValueSchema,
-  })
-  .strict();
-const wireFilterSchema = z
-  .object({
-    field_id: uuidSchema,
-    expected_type: fieldTypeSchema,
-    operator: filterOperatorSchema,
-    value: filterValueSchema,
-  })
-  .strict()
-  .transform(({ field_id, expected_type, ...filter }) => ({
-    fieldId: field_id,
-    expectedType: expected_type,
-    ...filter,
-  }));
-const sortSchema = fieldReferenceSchema.extend({
-  direction: z.enum(["asc", "desc"]),
-});
-const wireSortSchema = z
-  .object({
-    field_id: uuidSchema,
-    expected_type: fieldTypeSchema,
-    direction: z.enum(["asc", "desc"]),
-  })
-  .strict()
-  .transform(({ field_id, expected_type, direction }) => ({
-    fieldId: field_id,
-    expectedType: expected_type,
-    direction,
-  }));
-
 const recipeInputSchema = z
   .object({
     version: z.literal(1).default(1),
-    fields: z.array(fieldReferenceSchema).min(1).max(100),
-    filters: z.array(filterSchema).max(10).default([]),
+    fields: z.array(queryFieldReferenceSchema).min(1).max(100),
+    filters: z.array(queryFilterSchema).max(10).default([]),
     logic: z.enum(["and", "or"]).default("and"),
-    sorts: z.array(sortSchema).max(3).default([]),
-    groupBy: fieldReferenceSchema.nullish().transform((value) => value ?? null),
+    sorts: z.array(querySortSchema).max(3).default([]),
+    groupBy: queryFieldReferenceSchema
+      .nullish()
+      .transform((value) => value ?? null),
     includeRowCount: z.boolean().default(false),
   })
   .strict()
@@ -157,11 +94,11 @@ const recipeInputSchema = z
 const wireRecipeSchema = z
   .object({
     version: z.literal(1),
-    fields: z.array(wireFieldReferenceSchema).min(1).max(100),
-    filters: z.array(wireFilterSchema).max(10),
+    fields: z.array(wireQueryFieldReferenceSchema).min(1).max(100),
+    filters: z.array(wireQueryFilterSchema).max(10),
     logic: z.enum(["and", "or"]),
-    sorts: z.array(wireSortSchema).max(3),
-    group_by: wireFieldReferenceSchema.nullable(),
+    sorts: z.array(wireQuerySortSchema).max(3),
+    group_by: wireQueryFieldReferenceSchema.nullable(),
     include_row_count: z.boolean(),
   })
   .strict()

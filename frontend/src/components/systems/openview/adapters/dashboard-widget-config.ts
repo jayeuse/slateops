@@ -7,6 +7,7 @@
 import { z } from "zod";
 import {
   aggregateBucketSchema,
+  inclusiveDays,
   validAggregateBucketWindow,
 } from "../domain/aggregate-buckets";
 import type { Aggregation } from "../domain/chart-query";
@@ -16,123 +17,20 @@ import type {
   OpenViewQueryFieldReference,
   OpenViewQueryFieldType,
 } from "./views-api";
+import { serializeOpenViewQueryDefinition } from "./views-api";
 import {
-  filterOperatorSchema,
-  filterValueSchema,
-  serializeOpenViewQueryDefinition,
-} from "./views-api";
+  queryFieldReferenceSchema,
+  wireQueryDefinitionSchema,
+  wireQueryFieldReferenceSchema,
+} from "./views-schemas";
 
 export const uuidSchema = z.string().uuid();
 export const timestampSchema = z.iso.datetime({ offset: true });
-const queryFieldTypeSchema = z.enum([
-  "text",
-  "long_text",
-  "email",
-  "url",
-  "number",
-  "decimal",
-  "int",
-  "boolean",
-  "date",
-  "datetime",
-  "select",
-  "user",
-  "calculated",
-]);
 const numericFieldTypes = new Set<OpenViewQueryFieldType>([
   "number",
   "decimal",
   "int",
 ]);
-
-const queryFieldReferenceSchema = z
-  .object({
-    fieldId: uuidSchema,
-    expectedType: queryFieldTypeSchema,
-  })
-  .strict();
-const wireQueryFieldReferenceSchema = z
-  .object({
-    field_id: uuidSchema,
-    expected_type: queryFieldTypeSchema,
-  })
-  .strict()
-  .transform(({ field_id, expected_type }) => ({
-    fieldId: field_id,
-    expectedType: expected_type,
-  }));
-
-const wireQueryFilterSchema = z
-  .object({
-    field_id: uuidSchema,
-    expected_type: queryFieldTypeSchema,
-    operator: filterOperatorSchema,
-    value: filterValueSchema,
-  })
-  .strict()
-  .transform(({ field_id, expected_type, ...filter }) => ({
-    fieldId: field_id,
-    expectedType: expected_type,
-    ...filter,
-  }));
-const wireQuerySortSchema = z
-  .object({
-    field_id: uuidSchema,
-    expected_type: queryFieldTypeSchema,
-    direction: z.enum(["asc", "desc"]),
-  })
-  .strict()
-  .transform(({ field_id, expected_type, direction }) => ({
-    fieldId: field_id,
-    expectedType: expected_type,
-    direction,
-  }));
-const wireQueryDefinitionSchema = z
-  .object({
-    version: z.literal(1),
-    logic: z.enum(["and", "or"]),
-    columns: z.array(wireQueryFieldReferenceSchema).max(100),
-    filters: z.array(wireQueryFilterSchema).max(10),
-    sort: z.array(wireQuerySortSchema).max(3),
-    deleted: z.enum(["exclude", "include", "only"]),
-    search: z.string().max(240).nullable(),
-    search_fields: z.array(wireQueryFieldReferenceSchema).max(100),
-  })
-  .strict()
-  .superRefine((wire, context) => {
-    const definition = mapWireDefinition(wire);
-    try {
-      serializeOpenViewQueryDefinition(definition);
-    } catch {
-      context.addIssue({
-        code: "custom",
-        message: "Dashboard chart query is invalid",
-      });
-    }
-  })
-  .transform(mapWireDefinition);
-
-function mapWireDefinition(wire: {
-  version: 1;
-  logic: "and" | "or";
-  columns: Array<z.output<typeof wireQueryFieldReferenceSchema>>;
-  filters: Array<z.output<typeof wireQueryFilterSchema>>;
-  sort: Array<z.output<typeof wireQuerySortSchema>>;
-  deleted: "exclude" | "include" | "only";
-  search: string | null;
-  search_fields: Array<z.output<typeof wireQueryFieldReferenceSchema>>;
-}): OpenViewQueryDefinition {
-  return {
-    version: wire.version,
-    logic: wire.logic,
-    columns: wire.columns,
-    filters: wire.filters,
-    sort: wire.sort,
-    deleted: wire.deleted,
-    search: wire.search,
-    searchFields: wire.search_fields,
-  };
-}
 
 const wireDateSeriesQuerySchema = z
   .object({
@@ -444,15 +342,6 @@ export type OpenViewDashboardWidgetConfig =
   | OpenViewDashboardChartConfig
   | OpenViewDashboardAggregateConfig
   | OpenViewDashboardRecordsConfig;
-
-export function inclusiveDays(fromDate: string, toDate: string): number {
-  return (
-    (Date.parse(`${toDate}T00:00:00.000Z`) -
-      Date.parse(`${fromDate}T00:00:00.000Z`)) /
-      (24 * 60 * 60 * 1000) +
-    1
-  );
-}
 
 export function validateMeasure(
   aggregation: Aggregation,

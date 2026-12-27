@@ -45,7 +45,6 @@ export type {
   OpenViewRecord,
   OpenViewSavedView,
 } from "./views-schemas";
-export { filterOperatorSchema, filterValueSchema } from "./views-schemas";
 export { serializeOpenViewQueryDefinition };
 
 const assignableUserSchema = z

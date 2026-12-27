@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { wirePaginationSchema as paginationSchema } from "@/lib/list-pagination-schema";
-import { recordGuardWarningWireSchema } from "./guards-api";
+import { inclusiveDays } from "../domain/aggregate-buckets";
 import { openViewReadFetch } from "./openview-access";
 import type {
   OpenViewQueryDefinition,
   OpenViewQueryFieldReference,
 } from "./views-api";
 import { serializeOpenViewQueryDefinition } from "./views-api";
+import { recordSchema } from "./views-schemas";
 
 const uuidSchema = z.string().uuid();
 const dateFieldReferenceSchema = z
@@ -29,13 +30,9 @@ const dateWindowShape = {
 
 function dateWindowError(fromDate: string, toDate: string): string | null {
   if (toDate < fromDate) return "Window end must be on or after its start";
-  const millisecondsPerDay = 24 * 60 * 60 * 1000;
-  const days =
-    (Date.parse(`${toDate}T00:00:00.000Z`) -
-      Date.parse(`${fromDate}T00:00:00.000Z`)) /
-      millisecondsPerDay +
-    1;
-  return days > 366 ? "Windows may contain at most 366 days" : null;
+  return inclusiveDays(fromDate, toDate) > 366
+    ? "Windows may contain at most 366 days"
+    : null;
 }
 
 const calendarWindowRequestSchema = z
@@ -93,45 +90,6 @@ const windowQueryRequestSchema = z.union([
   timelineUnscheduledRequestSchema,
 ]);
 
-const recordSchema = z
-  .object({
-    id: uuidSchema,
-    module_id: uuidSchema,
-    data: z.record(uuidSchema, z.unknown()),
-    // Values of the module's calculated fields, by field id (D6).
-    calculated: z.record(uuidSchema, z.unknown()).optional(),
-    display_values: z.record(uuidSchema, z.string()),
-    guard_warnings: z.array(recordGuardWarningWireSchema).optional(),
-    created_at: z.iso.datetime({ offset: true }),
-    updated_at: z.iso.datetime({ offset: true }),
-    deleted_at: z.iso.datetime({ offset: true }).nullable(),
-    is_deleted: z.boolean(),
-    performed_by: uuidSchema.nullable(),
-  })
-  .strict()
-  .transform(
-    ({
-      module_id,
-      guard_warnings,
-      display_values,
-      created_at,
-      updated_at,
-      deleted_at,
-      is_deleted,
-      performed_by,
-      ...record
-    }) => ({
-      ...record,
-      moduleId: module_id,
-      displayValues: display_values,
-      guardWarnings: guard_warnings,
-      createdAt: created_at,
-      updatedAt: updated_at,
-      deletedAt: deleted_at,
-      isDeleted: is_deleted,
-      performedBy: performed_by,
-    }),
-  );
 const windowResponseSchema = z
   .object({
     items: z.array(recordSchema),

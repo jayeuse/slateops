@@ -111,6 +111,15 @@ function bucketStart(
   }
 }
 
+/** The days from one ISO date to another, both included; 0 or less when `to` comes first. */
+export function inclusiveDays(from: string, to: string): number {
+  return (
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+      86_400_000 +
+    1
+  );
+}
+
 /** Exact bounded ISO calendar keys, including the partial first/last buckets. */
 export function aggregateBucketKeys(
   from: string,
