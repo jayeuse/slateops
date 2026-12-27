@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { wirePaginationShape } from "@/lib/list-pagination-schema";
+import { wirePaginationSchema } from "@/lib/list-pagination-schema";
 export const uuidSchema = z.string().uuid();
 const timestampSchema = z.iso.datetime({ offset: true });
 const named = (limit: number) =>
@@ -40,15 +40,9 @@ export const boardSchema = z
     createdAt: board.created_at,
     updatedAt: board.updated_at,
   }));
-const paginationSchema = z
-  .object(wirePaginationShape)
-  .strict()
-  .refine(({ count, limit }) => count <= limit)
-  .transform(({ has_more, total_is_capped, ...page }) => ({
-    ...page,
-    hasMore: has_more,
-    totalIsCapped: total_is_capped,
-  }));
+const paginationSchema = wirePaginationSchema.refine(
+  ({ count, limit }) => count <= limit,
+);
 export const boardListSchema = z
   .object({ items: z.array(boardSchema), pagination: paginationSchema })
   .strict()

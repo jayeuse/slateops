@@ -1,11 +1,7 @@
 import { z } from "zod";
 import { ApiError, apiFetch, keepRequestId, apiContractError } from "@/lib/api";
-import {
-  hasMoreAgreesWithTotal,
-  pageEndsWithinTotal,
-  wirePageCounts,
-} from "@/lib/list-pagination";
-import { wirePaginationShape } from "@/lib/list-pagination-schema";
+import { pageAnswers } from "@/lib/list-pagination";
+import { checkedPaginationSchema as pagination } from "@/lib/list-pagination-schema";
 
 const uuid = z.string().uuid();
 const authorSchema = z
@@ -22,34 +18,20 @@ const pageRequestSchema = z
 const choicesSchema = z
   .object({
     items: z.array(authorSchema).max(100),
-    pagination: z.object(wirePaginationShape).strict(),
+    pagination,
   })
   .strict()
   .superRefine(({ items, pagination }, context) => {
     if (
       pagination.count !== items.length ||
-      pagination.count > pagination.limit ||
-      (pagination.count > 0 &&
-        !pageEndsWithinTotal(wirePageCounts(pagination))) ||
-      !hasMoreAgreesWithTotal(wirePageCounts(pagination)) ||
-      (pagination.has_more && items.length === 0) ||
+      (pagination.hasMore && items.length === 0) ||
       new Set(items.map((choice) => choice.id)).size !== items.length
     )
       context.addIssue({
         code: "custom",
         message: "Author page is inconsistent",
       });
-  })
-  .transform(
-    ({ items, pagination: { has_more, total_is_capped, ...pagination } }) => ({
-      items,
-      pagination: {
-        ...pagination,
-        hasMore: has_more,
-        totalIsCapped: total_is_capped,
-      },
-    }),
-  );
+  });
 export type BoardPostAuthorChoice = z.infer<typeof authorSchema>;
 export type BoardPostAuthorPage = z.output<typeof choicesSchema>;
 export type BoardPostAuthorListOptions = {
@@ -92,8 +74,7 @@ export async function listBoardPostAuthors(
     throw error;
   }
   if (
-    choices.pagination.limit !== page.limit ||
-    choices.pagination.offset !== page.offset ||
+    !pageAnswers(choices.pagination, page) ||
     (page.ids !== undefined &&
       (choices.items.some((choice) => !page.ids?.includes(choice.id)) ||
         choices.pagination.total > new Set(page.ids).size))

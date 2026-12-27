@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { apiContractError, apiFetch } from "@/lib/api";
+import { pageAnswers } from "@/lib/list-pagination";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 import { PANEL_PAGE_SIZE } from "@/lib/infinite-list-state";
@@ -61,8 +62,7 @@ export async function listSystemHealthPeriods(
   );
   const p = result.pagination;
   if (
-    p.limit !== page.limit ||
-    p.offset !== page.offset ||
+    !pageAnswers(p, page) ||
     p.count !== result.items.length ||
     // The contract's identity of a period (`healthPeriodKey`).
     new Set(

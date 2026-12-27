@@ -5,6 +5,7 @@ import {
   apiRequest,
   apiContractError,
 } from "@/lib/api";
+import { pageAnswers } from "@/lib/list-pagination";
 import {
   assertLifecyclePurgePreviewFor,
   lifecyclePurgeInputSchema,
@@ -20,12 +21,7 @@ import {
   throwFileRequestError,
   uploadFileContent,
 } from "../../shared/adapters/files-api";
-import {
-  hasMoreAgreesWithTotal,
-  pageEndsWithinTotal,
-  wirePageCounts,
-} from "@/lib/list-pagination";
-import { wirePaginationShape } from "@/lib/list-pagination-schema";
+import { checkedPaginationSchema as pagination } from "@/lib/list-pagination-schema";
 
 export const MAX_BOARD_ATTACHMENT_BYTES = MAX_FILE_BYTES;
 
@@ -272,26 +268,10 @@ const unlinkedFileWire = fileWireSchema
 const unlinkedPageWire = z
   .object({
     items: z.array(unlinkedFileWire),
-    pagination: z.object(wirePaginationShape).strict(),
+    pagination,
   })
   .strict()
-  .refine(
-    ({ items, pagination: p }) =>
-      items.length === p.count &&
-      p.count <= p.limit &&
-      (p.count === 0 || pageEndsWithinTotal(wirePageCounts(p))) &&
-      hasMoreAgreesWithTotal(wirePageCounts(p)),
-  )
-  .transform(
-    ({ items, pagination: { has_more, total_is_capped, ...page } }) => ({
-      items,
-      pagination: {
-        ...page,
-        hasMore: has_more,
-        totalIsCapped: total_is_capped,
-      },
-    }),
-  );
+  .refine(({ items, pagination }) => items.length === pagination.count);
 export type BoardUnlinkedFile = z.output<typeof unlinkedFileWire>;
 export type BoardUnlinkedFilePage = z.output<typeof unlinkedPageWire>;
 
@@ -319,8 +299,7 @@ export async function listUnlinkedBoardFiles(
     { cache: "no-store", signal },
   );
   if (
-    page.pagination.offset !== params.offset ||
-    page.pagination.limit !== params.limit ||
+    !pageAnswers(page.pagination, params) ||
     page.items.some(
       (file) =>
         file.boardId !== boardId ||

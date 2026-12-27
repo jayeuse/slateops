@@ -15,7 +15,11 @@ import {
   uploadFileContent,
 } from "../../shared/adapters/files-api";
 import { getWorkspaceBrand } from "./workspace-api";
-import { hasMoreAgreesWithTotal, wirePageCounts } from "@/lib/list-pagination";
+import {
+  hasMoreAgreesWithTotal,
+  pageAnswers,
+  wirePageCounts,
+} from "@/lib/list-pagination";
 import { wirePaginationShape } from "@/lib/list-pagination-schema";
 
 export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
@@ -185,8 +189,7 @@ export function listWorkspaceLogoFiles(
     .superRefine((page, context) => {
       const meta = page.pagination;
       if (
-        meta.limit !== input.limit ||
-        meta.offset !== input.offset ||
+        !pageAnswers(meta, input) ||
         meta.count !== page.items.length ||
         meta.total < meta.count ||
         !hasMoreAgreesWithTotal(wirePageCounts(meta)) ||

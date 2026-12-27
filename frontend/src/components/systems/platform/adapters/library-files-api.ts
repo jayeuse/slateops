@@ -15,7 +15,8 @@ import {
 } from "../../shared/adapters/files-api";
 import {
   hasMoreAgreesWithTotal,
-  pageEndsWithinTotal,
+  pageAnswers,
+  pageHoldsRows,
 } from "@/lib/list-pagination";
 import { wirePaginationSchema as pagination } from "@/lib/list-pagination-schema";
 
@@ -125,11 +126,8 @@ export async function listLibraryFiles(
               ? !file.isDeleted
               : false,
         ) ||
-        metadata.limit !== input.limit ||
-        metadata.offset !== input.offset ||
-        metadata.count !== page.items.length ||
-        metadata.count > metadata.limit ||
-        (metadata.count > 0 && !pageEndsWithinTotal(metadata)) ||
+        !pageAnswers(metadata, input) ||
+        !pageHoldsRows(metadata, page.items.length) ||
         !hasMoreAgreesWithTotal(metadata) ||
         (metadata.hasMore && metadata.count === 0) ||
         Object.keys(page.creator_labels).some((id) => !creatorIds.has(id))

@@ -1,18 +1,12 @@
 import { z } from "zod";
 import { ApiError, apiFetch, keepRequestId } from "@/lib/api";
-import { wirePaginationShape } from "@/lib/list-pagination-schema";
+import { wirePaginationSchema } from "@/lib/list-pagination-schema";
 import { queryString } from "@/lib/query-string";
 
 const uuidSchema = z.string().uuid();
-const paginationSchema = z
-  .object(wirePaginationShape)
-  .strict()
-  .refine(({ count, limit }) => count <= limit)
-  .transform(({ has_more, total_is_capped, ...page }) => ({
-    ...page,
-    hasMore: has_more,
-    totalIsCapped: total_is_capped,
-  }));
+const paginationSchema = wirePaginationSchema.refine(
+  ({ count, limit }) => count <= limit,
+);
 
 const levelRank = { read: 1, write: 2, manage: 3 } as const;
 /**

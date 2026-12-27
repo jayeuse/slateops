@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiFetch } from "@/lib/api";
+import { pageAnswers } from "@/lib/list-pagination";
 import { getWorkspaceCalendarSettings } from "../../manage/adapters/workspace-api";
 import { openViewReadFetch, trackOpenViewRead } from "./openview-access";
 import {
@@ -433,8 +434,7 @@ function aggregateResponseSchema(
       }
       if (request.mode === "groups") {
         if (
-          pagination.limit !== request.limit ||
-          pagination.offset !== request.offset ||
+          !pageAnswers(pagination, request) ||
           pagination.offset + pagination.count > pagination.total ||
           pagination.has_more !==
             pagination.offset + pagination.count < pagination.total

@@ -33,7 +33,7 @@ One card is one PR. The bug fixes are first.
 | 5 | R24 End-of-list block takes the list | M | | done, #306 |
 | 6 | R29 One search for the scrolling parent | S | R24 | done, #307 |
 | 7 | R25a One loop that reads all pages | S-M | | done, #308 |
-| 8 | R25b One check for a list page | M | R25a | not started |
+| 8 | R25b One check for a list page | M | R25a | done, #309 |
 | 9 | R30c Shared table shell | M | | not started |
 | 10 | R31 One "do not store" helper | S | | not started |
 | 11 | R28 One sign-out helper | S | | not started |
@@ -113,7 +113,7 @@ Run each count command in `frontend/`, and the ones of R28 and R31 in `backend/`
 - **Do:** The adapters that write the check by hand use the checks of `lib/list-pagination.ts`. The four Boards page formats become one.
 - **Keep:** `board-files-api.ts` and `board-record-links-api.ts` have no total on purpose. An adapter with a stricter check keeps the extra line.
 - **Done when:** R25b-1: a table test sends a wrong count, a wrong offset, a page over the total and a false "has more" to each changed adapter, on the old and the new code. If the results differ, park that adapter.
-- **Count:** `git grep -nP '\.count [!=]==? ?\S*items\.length' -- src`: 20 before. After: the shared check, plus the adapters that the PR names as stricter.
+- **Count:** `git grep -nP '\.count [!=]==? ?\S*items\.length' -- src`: 20 before, 14 after. The lists left either check less than the shared rule (charts, dashboards, logos, system health), check more (jobs), give each problem its own message (record window, aggregates), or also refuse a repeated person. Joining them would change what they refuse.
 
 ### R30c. Shared table shell
 
