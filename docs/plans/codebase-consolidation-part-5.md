@@ -28,7 +28,7 @@ One card is one PR. The bug fixes are first.
 | Order | Card | Size | After | State |
 |---|---|---|---|---|
 | 1 | R27 Dates and numbers in the workspace format | S-M | | done, #302 |
-| 2 | R30b One safe copy helper | S | | not started |
+| 2 | R30b One safe copy helper | S | | done, #303 |
 | 3 | R30a Pinned filters | M | | not started |
 | 4 | R26 One screen-size hook | S-M | | not started |
 | 5 | R24 End-of-list block takes the list | M | | not started |
@@ -67,7 +67,7 @@ Run each count command in `frontend/`, and the ones of R28 and R31 in `backend/`
 
 ### R30b. One safe copy helper
 
-- **Do:** Move `useCopyText` to `lib/use-copy-text.ts`. Add `copyTextWithFeedback` in `lib/feedback.ts` for the 9 unguarded calls.
+- **Do:** `copyText` and `useCopyText` live in `lib/copy-text.ts`. `copyTextWithFeedback` in `lib/feedback.ts` copies and shows the notice. The 9 unguarded calls use them.
 - **Keep:** The success words of each place. `live-usage.tsx` tracks which row was copied. OpenView shows its notice inside the page.
 - **Done when:** R30b-1: with no `navigator.clipboard`, "Copy link" on a Boards card, the Comms list and a backup shows an error message, and the page has no error. The test fails first.
 - **Count:** `git grep -nP '^\s+(void )?navigator\.clipboard\s*$|void navigator\.clipboard\.writeText' -- src`: 9 before, 0 after.

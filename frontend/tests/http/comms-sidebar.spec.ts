@@ -401,6 +401,27 @@ for (const surface of ["direct", "search"] as const) {
   });
 }
 
+// An insecure address (http on the office network) has no clipboard at all.
+test("Copy link on a channel says when this browser has no clipboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    }),
+  );
+  await seedSidebar(page);
+  await page.goto("/comms");
+  await rowAction(page, "operations", "Copy channel link");
+  await expect(
+    page
+      .getByRole("region", { name: "Status messages" })
+      .getByText("The browser could not copy the link.", { exact: true }),
+  ).toBeVisible();
+});
+
 test("S06 correction Threads destination opens the selected thread", async ({
   page,
 }) => {

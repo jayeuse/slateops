@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/context-menu";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { shouldUseNativeContextMenu } from "@/lib/context-menu-guard";
-import { reportDone, reportError } from "@/lib/feedback";
+import { copyTextWithFeedback } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
 import { boardPeopleOptions } from "../adapters/board-kanban-queries";
 import type {
@@ -505,20 +505,15 @@ export function KanbanBoard(props: KanbanBoardProps) {
     onCopyLink: () => {
       if (!menuCard) return;
       const card = menuCard;
-      void navigator.clipboard
-        .writeText(
-          cardLink(
-            window.location.origin,
-            props.boardId,
-            card.id,
-            card.inKanban,
-            card.inGantt,
-          ),
-        )
-        .then(
-          () => reportDone("Link copied"),
-          () => reportError("Could not copy the link"),
-        );
+      void copyTextWithFeedback(
+        cardLink(
+          window.location.origin,
+          props.boardId,
+          card.id,
+          card.inKanban,
+          card.inGantt,
+        ),
+      );
     },
     onArchive: () => {
       if (!menuCard) return;

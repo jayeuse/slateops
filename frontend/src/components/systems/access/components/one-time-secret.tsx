@@ -1,37 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { Check, Copy } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-// How long "Copied" stays on the button.
-const COPIED_MILLISECONDS = 4000;
-
-type CopyState = "idle" | "copied" | "failed";
-
-/**
- * One copy button's state: "copied" for a few seconds after a copy, or
- * "failed" when the browser refused it.
- */
-export function useCopyText(): [CopyState, (text: string) => void] {
-  const [copy, setCopy] = useState<CopyState>("idle");
-  useEffect(() => {
-    if (copy !== "copied") return;
-    const timer = window.setTimeout(() => setCopy("idle"), COPIED_MILLISECONDS);
-    return () => window.clearTimeout(timer);
-  }, [copy]);
-  function copyText(text: string) {
-    const copied = navigator.clipboard?.writeText(text);
-    if (!copied) {
-      setCopy("failed");
-      return;
-    }
-    copied.then(() => setCopy("copied")).catch(() => setCopy("failed"));
-  }
-  return [copy, copyText];
-}
+import { useCopyText } from "@/lib/copy-text";
 
 /**
  * A value the server shows once (DEC-0042): an invitation link or a

@@ -158,6 +158,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- When your browser does not allow copying, "Copy link" on boards and in Comms, and the snapshot ID of a backup, now say so instead of doing nothing. (#303)
 - The Comms admin tools and the Sandbox history show times in your workspace time zone, and number widgets use your workspace number format. (#302)
 - A search that you cleared no longer appears in the next saved view when the default view changes at the same moment. (#302)
 - A person whose display name is only spaces now shows with the username. (#288)

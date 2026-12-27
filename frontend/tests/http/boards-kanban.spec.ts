@@ -1707,6 +1707,32 @@ test("Copy link copies the card's own address and says when it works or fails", 
   ).toBeVisible();
 });
 
+// An insecure address (http on the office network) has no clipboard at all.
+test("Copy link says when this browser has no clipboard", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    }),
+  );
+  const card = wireCard("Copy card", stageIds.todo, 1024, { in_gantt: false });
+  await installKanbanApi(page, { level: "write", cards: [card] });
+  await page.goto(kanbanHref());
+  await page
+    .getByRole("button", { name: "Card actions for Copy card" })
+    .click();
+  await page.getByRole("menuitem", { name: "Copy link", exact: true }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Status messages" })
+      .getByText("Could not copy the link", { exact: true }),
+  ).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
 test("a live move keeps the card menu on the same card and returns focus to its new place", async ({
   page,
 }) => {

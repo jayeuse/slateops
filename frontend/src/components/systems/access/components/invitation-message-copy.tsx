@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAdmittedWorkspaceScope } from "@/components/systems/shared/runtime/workspace-identity";
 
 import { authMeOptions } from "../adapters/access-queries";
-import { useCopyText } from "./one-time-secret";
+import { useCopyText } from "@/lib/copy-text";
 
 /**
  * The inviting organization's name from the shell's identity read, or null

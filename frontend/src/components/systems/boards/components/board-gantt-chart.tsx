@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FileText, MoreHorizontal } from "lucide-react";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { shouldUseNativeContextMenu } from "@/lib/context-menu-guard";
-import { reportDone, reportError } from "@/lib/feedback";
+import { copyTextWithFeedback } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -555,20 +555,15 @@ export function GanttChart({
     onCopyLink: () => {
       if (!menuCard) return;
       const card = menuCard;
-      void navigator.clipboard
-        .writeText(
-          cardLink(
-            globalThis.window.location.origin,
-            boardId,
-            card.id,
-            card.inKanban,
-            card.inGantt,
-          ),
-        )
-        .then(
-          () => reportDone("Link copied"),
-          () => reportError("Could not copy the link"),
-        );
+      void copyTextWithFeedback(
+        cardLink(
+          globalThis.window.location.origin,
+          boardId,
+          card.id,
+          card.inKanban,
+          card.inGantt,
+        ),
+      );
     },
     onArchive: () => {
       if (!menuCard) return;
