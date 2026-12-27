@@ -77,6 +77,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1029,12 +1030,11 @@ export function RecordDetailsControls({
                     >
                       Type the record name
                     </label>
-                    <input
+                    <Input
                       id={`${id}-purge-confirmation`}
                       value={purgeConfirmationName}
                       autoComplete="off"
                       disabled={busy}
-                      className="border-input bg-card text-foreground focus-visible:outline-ring min-h-11 w-full rounded-lg border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                       onChange={(event) =>
                         setPurgeConfirmationName(event.target.value)
                       }
@@ -1047,13 +1047,12 @@ export function RecordDetailsControls({
                     >
                       Administrator password
                     </label>
-                    <input
+                    <Input
                       id={`${id}-purge-password`}
                       type="password"
                       value={purgePassword}
                       autoComplete="current-password"
                       disabled={busy}
-                      className="border-input bg-card text-foreground focus-visible:outline-ring min-h-11 w-full rounded-lg border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                       onChange={(event) => setPurgePassword(event.target.value)}
                     />
                   </div>
