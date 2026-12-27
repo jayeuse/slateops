@@ -48,9 +48,9 @@ One card is one PR. Report to the owner after each group, then continue. The ris
 
 | Group | Card | Size | After | State |
 |---|---|---|---|---|
-| 1. OpenView | R15a One saved-filter format | M | | PR open: #290 |
+| 1. OpenView | R15a One saved-filter format | M | | Merged: #290 |
 | | R15b One check for export files | S | D18 | PR open: #291 |
-| 2. Account and notifications | R16 One my-account format | S | | Not started |
+| 2. Account and notifications | R16 One my-account format | S | | PR open: #292 |
 | | R21 One notification row | S | | Not started |
 | 3. Boards formats and unused code | R17b One link rule | S | | Not started |
 | | R22a Remove unused code | M | D6 | Not started |
@@ -122,7 +122,7 @@ Records and sheets check a downloaded file in the same way: status, type, name, 
 Sign-in and Profile read the same reply, `/auth/me`, and each one describes it.
 
 - **Do:** Export the role, access level, access entry and membership formats from `lib/auth-api.ts`. Build `profileSchema` from them.
-- **Keep:** Profile refuses an unknown field, also inside a membership or an access entry. Sign-in ignores it. Sign-in keeps its default values for `owner`, `operator` and `password_change_required`; Profile needs them in the reply. Profile checks that `expires_at` is a date; sign-in takes any text. Fields that only Profile reads stay in `profile-api.ts`.
+- **Keep:** Profile refuses an unknown field, also inside a membership or an access entry. Sign-in ignores it. Sign-in keeps its default values for `owner`, `operator` and `password_change_required`; Profile needs them in the reply. Profile checks that `expires_at` is a date; sign-in takes any text. Fields that only Profile reads stay in `profile-api.ts`. Sign-in refuses an organization with an empty name, and Profile now does too. No person can see this: sign-in reads the reply first.
 - **Done when:** R16-1: a test sends one unknown field at each level. Profile refuses each reply and sign-in accepts it. R16-2: a reply with no `owner` passes sign-in and is refused by Profile.
 - **Count:** `git grep -nF 'z.enum(["admin", "member", "guest"])' -- src/lib/auth-api.ts src/components/profile`: 4 before, 1 after.
 - **Tests:** `tests/isolated/shell/profile-api.spec.ts`, `profile`, `account-settings` and `access-memberships` in `tests/http/`.
