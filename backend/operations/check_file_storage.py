@@ -33,10 +33,9 @@ from app.core.config.provider_instance import assert_provider_instance
 from app.core.config.settings import DOTENV_PATH
 from app.core.database.session import get_engine
 from app.core.observability import configure_observability_logging, log_event
-from app.systems.platform.files.supabase_storage import bucket_for
+from app.systems.platform.files.supabase_storage import BUCKETS, bucket_for
 from operations.storage.listing import list_bucket
 
-BUCKETS = ("slateops-ready", "slateops-avatars")
 # Their objects may or may not exist yet; file reconciliation owns them, not this check.
 _IN_PROGRESS = frozenset({"uploading", "deleting"})
 _REPORTED = 100

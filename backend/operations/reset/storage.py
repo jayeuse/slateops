@@ -12,11 +12,14 @@ from typing import Any
 
 import httpx
 
+from app.systems.platform.files.supabase_storage import BUCKETS
 from operations.reset.models import ResetError
-
-_BUCKETS = ("slateops-avatars", "slateops-ready")
-_PAGE_SIZE = 100
-_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+from operations.storage.listing import (
+    MAX_RESPONSE_BYTES,
+    PAGE_SIZE,
+    StorageListingError,
+    list_folder,
+)
 
 
 def require_api_stopped(backend_host: str, backend_port: str) -> None:
@@ -107,7 +110,7 @@ class ResetStorage:
                     content = bytearray()
                     for chunk in response.iter_bytes():
                         content.extend(chunk)
-                        if len(content) > _MAX_RESPONSE_BYTES:
+                        if len(content) > MAX_RESPONSE_BYTES:
                             raise ResetError("The provider Storage response is too large")
                     return response.status_code, bytes(content)
         except httpx.RequestError:
@@ -133,70 +136,19 @@ class ResetStorage:
         ):
             raise ResetError("A required Storage bucket is not private")
 
-    def _list_folder(
-        self,
-        bucket: str,
-        folder: str,
-        seen_folders: set[str],
-        objects: set[str],
-    ) -> None:
-        if folder in seen_folders:
-            raise ResetError("The private Storage inventory is ambiguous")
-        seen_folders.add(folder)
-        offset = 0
-        children: list[str] = []
-        seen_names: set[str] = set()
-        while True:
-            status, body = self._request(
-                "POST",
-                f"object/list/{bucket}",
-                payload={
-                    "prefix": folder,
-                    "limit": _PAGE_SIZE,
-                    "offset": offset,
-                    "sortBy": {"column": "name", "order": "asc"},
-                },
+    def _list_folder(self, bucket: str, folder: str = "") -> dict[str, int | None]:
+        try:
+            return list_folder(
+                lambda path, body: self._request("POST", path, payload=body), bucket, folder
             )
-            if status != 200:
-                raise ResetError("The private Storage inventory is unavailable")
-            entries = self._json(body)
-            if not isinstance(entries, list) or len(entries) > _PAGE_SIZE:
-                raise ResetError("The private Storage inventory is invalid")
-            for entry in entries:
-                if not isinstance(entry, dict):
-                    raise ResetError("The private Storage inventory is invalid")
-                name = entry.get("name")
-                if (
-                    not isinstance(name, str)
-                    or not name
-                    or "/" in name
-                    or name in {".", ".."}
-                    or name in seen_names
-                ):
-                    raise ResetError("The private Storage inventory is ambiguous")
-                seen_names.add(name)
-                key = f"{folder}/{name}" if folder else name
-                if entry.get("id") is None:
-                    children.append(key)
-                elif isinstance(entry.get("id"), str) and entry["id"]:
-                    if key in objects:
-                        raise ResetError("The private Storage inventory is ambiguous")
-                    objects.add(key)
-                else:
-                    raise ResetError("The private Storage inventory is invalid")
-            if len(entries) < _PAGE_SIZE:
-                break
-            offset += len(entries)
-        for child in children:
-            self._list_folder(bucket, child, seen_folders, objects)
+        except StorageListingError as error:
+            raise ResetError(str(error)) from None
 
     def list_object_keys(self) -> tuple[str, ...]:
         all_keys: list[str] = []
-        for bucket in _BUCKETS:
+        for bucket in BUCKETS:
             self._require_private_bucket(bucket)
-            objects: set[str] = set()
-            self._list_folder(bucket, "", set(), objects)
-            all_keys.extend(f"{bucket}/{key}" for key in objects)
+            all_keys.extend(f"{bucket}/{key}" for key in self._list_folder(bucket))
         return tuple(sorted(all_keys))
 
     def delete_and_verify_empty(self, object_keys: Sequence[str]) -> None:
@@ -210,14 +162,14 @@ class ResetStorage:
             raise ResetError("Private Storage cleanup is incomplete")
 
     def _delete_keys(self, expected: Sequence[str]) -> None:
-        for bucket in _BUCKETS:
+        for bucket in BUCKETS:
             prefix = f"{bucket}/"
             keys = [full_key[len(prefix) :] for full_key in expected if full_key.startswith(prefix)]
-            for offset in range(0, len(keys), _PAGE_SIZE):
+            for offset in range(0, len(keys), PAGE_SIZE):
                 status, _ = self._request(
                     "DELETE",
                     f"object/{bucket}",
-                    payload={"prefixes": keys[offset : offset + _PAGE_SIZE]},
+                    payload={"prefixes": keys[offset : offset + PAGE_SIZE]},
                 )
                 if status != 200:
                     raise ResetError("Private Storage cleanup is incomplete")
@@ -229,14 +181,12 @@ class ResetStorage:
         checked: set[str] = set()
         for prefix in prefixes:
             bucket, _, folder = prefix.partition("/")
-            if bucket not in _BUCKETS or not folder or "" in folder.split("/"):
+            if bucket not in BUCKETS or not folder or "" in folder.split("/"):
                 raise ResetError("The private Storage prefix is invalid")
             if bucket not in checked:
                 self._require_private_bucket(bucket)
                 checked.add(bucket)
-            objects: set[str] = set()
-            self._list_folder(bucket, folder, set(), objects)
-            keys.extend(f"{bucket}/{key}" for key in objects)
+            keys.extend(f"{bucket}/{key}" for key in self._list_folder(bucket, folder))
         return tuple(sorted(keys))
 
     def delete_prefixed_and_verify_empty(

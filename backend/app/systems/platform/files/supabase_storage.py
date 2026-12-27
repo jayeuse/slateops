@@ -12,12 +12,13 @@ from app.systems.platform.files.validation import MAX_BYTES
 # Organization files live under their organization; avatars are account files (D17).
 _UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 _KEY = re.compile(rf"(org|user)/{_UUID}/[0-9a-f]{{32}}\Z")
-_READY = "slateops-ready"
-_AVATARS = "slateops-avatars"
+READY_BUCKET = "slateops-ready"
+AVATARS_BUCKET = "slateops-avatars"
+BUCKETS = (READY_BUCKET, AVATARS_BUCKET)
 
 
 def bucket_for(key: str) -> str:
-    return _AVATARS if key.startswith("user/") else _READY
+    return AVATARS_BUCKET if key.startswith("user/") else READY_BUCKET
 
 
 _ERROR_LIMIT = 4096

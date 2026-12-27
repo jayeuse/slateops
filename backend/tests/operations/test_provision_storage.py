@@ -33,6 +33,7 @@ def test_storage_initialization_creates_private_buckets_and_repeats_without_over
         operation.provision_storage(VALUES, transport=httpx.MockTransport(handler))
     assert created == ["slateops-ready", "slateops-avatars"]
     assert buckets["slateops-ready"]["file_size_limit"] == 10 * 1024 * 1024
+    assert buckets["slateops-avatars"]["file_size_limit"] == 2 * 1024 * 1024
     assert buckets["slateops-avatars"]["allowed_mime_types"] == ["image/png", "image/jpeg"]
 
 
