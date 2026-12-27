@@ -220,7 +220,6 @@ export function NotificationBell({ accountId }: { accountId: string | null }) {
           {visiblePage && (
             <NotificationItems
               items={visiblePage.items}
-              compact
               commands={commands}
               onNavigate={() => setOpen(false)}
             />

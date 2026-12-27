@@ -1193,6 +1193,8 @@ for (const count of [0, 8, 125]) {
       popup.getByText("Operations review", { exact: true }),
     ).toHaveCount(10);
     await expect(popup).not.toContainText(reportId);
+    // Only the inbox shows the scheduled time.
+    await expect(popup.getByText(/· Scheduled/)).toHaveCount(0);
     expect(state.listReads).toContainEqual({
       limit: 10,
       offset: 0,
@@ -1203,6 +1205,7 @@ for (const count of [0, 8, 125]) {
     await expect(
       inbox.getByText("Operations review", { exact: true }),
     ).toHaveCount(50);
+    await expect(inbox.getByText(/· Scheduled/)).toHaveCount(50);
     await expect(
       inbox.getByText(`${Math.max(70, count)} notifications`, { exact: true }),
     ).toBeVisible();
