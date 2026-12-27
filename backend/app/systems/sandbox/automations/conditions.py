@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common.expressions.grammar import ExpressionError, PathRef, parse_stored
+from app.common.normalization import parse_uuid
 from app.systems.access.policy import service as policy_service
 from app.systems.access.policy.models import Group
 from app.systems.sandbox.automations.models import Automation
@@ -99,17 +100,6 @@ class WhoFacts:
     people: Mapping[str, Any]
 
 
-def _parse_uuid(raw: Any) -> UUID | None:
-    if isinstance(raw, UUID):
-        return raw
-    if not isinstance(raw, str):
-        return None
-    try:
-        return UUID(raw)
-    except ValueError:
-        return None
-
-
 def _live_group_ids_in_org(
     db: Session, org_id: UUID, group_ids: Iterable[UUID]
 ) -> set[UUID]:
@@ -140,7 +130,7 @@ def _evaluate_who_condition(
     if person is None:
         return False, "no_person"
     if who_op in {"in_group", "not_in_group"}:
-        gid = _parse_uuid(cond.get("group_id"))
+        gid = parse_uuid(cond.get("group_id"))
         if gid is None:
             return False, None
         if who_op == "in_group":
@@ -149,7 +139,7 @@ def _evaluate_who_condition(
             gid in (live_groups or set()) and gid not in (person_group_ids or set())
         ), None
     if who_op in {"is_field", "is_not_field"}:
-        fid = _parse_uuid(cond.get("field_id"))
+        fid = parse_uuid(cond.get("field_id"))
         if fid is None:
             return False, None
         field = fields_by_id.get(fid)
@@ -214,13 +204,13 @@ def evaluate_conditions_with_details(
         gid
         for cond in conditions
         if cond.get("who") in {"in_group", "not_in_group"}
-        and (gid := _parse_uuid(cond.get("group_id"))) is not None
+        and (gid := parse_uuid(cond.get("group_id"))) is not None
     ]
     not_in_group_ids = [
         gid
         for cond in conditions
         if cond.get("who") == "not_in_group"
-        and (gid := _parse_uuid(cond.get("group_id"))) is not None
+        and (gid := parse_uuid(cond.get("group_id"))) is not None
     ]
     person_group_ids: set[UUID] | None = None
     live_groups: set[UUID] | None = None

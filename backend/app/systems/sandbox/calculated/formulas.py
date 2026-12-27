@@ -31,29 +31,17 @@ from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
 
 
-def uses_today(node: Node) -> bool:
-    """True when ``node`` calls ``TODAY()`` anywhere in its tree."""
+def uses_function(node: Node, function: str) -> bool:
+    """True when ``node`` calls ``function`` anywhere in its tree."""
 
     if isinstance(node, Call):
-        if node.function == "TODAY":
-            return True
-        return any(uses_today(argument) for argument in node.arguments)
+        return node.function == function or any(
+            uses_function(argument, function) for argument in node.arguments
+        )
     if isinstance(node, Negate):
-        return uses_today(node.operand)
+        return uses_function(node.operand, function)
     if isinstance(node, Binary):
-        return uses_today(node.left) or uses_today(node.right)
-    return False
-
-
-def _uses_days(node: Node) -> bool:
-    if isinstance(node, Call):
-        if node.function == "DAYS":
-            return True
-        return any(_uses_days(argument) for argument in node.arguments)
-    if isinstance(node, Negate):
-        return _uses_days(node.operand)
-    if isinstance(node, Binary):
-        return _uses_days(node.left) or _uses_days(node.right)
+        return uses_function(node.left, function) or uses_function(node.right, function)
     return False
 
 
@@ -78,14 +66,14 @@ def _parsed_formulas(fields: Sequence[Field]) -> dict[str, Node]:
 def has_days_call(fields: Sequence[Field]) -> bool:
     """True when any live unrepaired formula in ``fields`` calls ``DAYS()``."""
 
-    return any(_uses_days(node) for node in _parsed_formulas(fields).values())
+    return any(uses_function(node, "DAYS") for node in _parsed_formulas(fields).values())
 
 
 def time_based_ids(fields: Sequence[Field]) -> set[str]:
     """Ids of live unrepaired formulas that call ``TODAY()`` or read one that does."""
 
     parsed = _parsed_formulas(fields)
-    time_based = {fid for fid, node in parsed.items() if uses_today(node)}
+    time_based = {fid for fid, node in parsed.items() if uses_function(node, "TODAY")}
     if not time_based:
         return set()
     refs_by_id = {

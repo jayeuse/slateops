@@ -11,15 +11,12 @@ from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
 from app.common.expressions.grammar import (
-    Binary,
-    Call,
     ExpressionError,
-    Negate,
-    Node,
-    PathRef,
     parse_stored,
+    path_refs,
     references,
 )
+from app.common.normalization import parse_uuid
 from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.automations.templates import template_referenced_ids
 from app.systems.sandbox.modules.models import Module
@@ -48,34 +45,8 @@ class AutomationImpact:
     field_id: UUID
 
 
-def _parse_uuid(raw: Any) -> UUID | None:
-    if isinstance(raw, UUID):
-        return raw
-    if not isinstance(raw, str):
-        return None
-    try:
-        return UUID(raw)
-    except ValueError:
-        return None
-
-
 def _dedupe(items: Iterable[UUID]) -> tuple[UUID, ...]:
     return tuple(dict.fromkeys(items))
-
-
-def _path_refs(node: Node) -> list[PathRef]:
-    found: list[PathRef] = []
-    if isinstance(node, PathRef):
-        found.append(node)
-    elif isinstance(node, Negate):
-        found.extend(_path_refs(node.operand))
-    elif isinstance(node, Binary):
-        found.extend(_path_refs(node.left))
-        found.extend(_path_refs(node.right))
-    elif isinstance(node, Call):
-        for argument in node.arguments:
-            found.extend(_path_refs(argument))
-    return found
 
 
 def _extract_expr_field_ids(raw: Any, out: list[UUID]) -> None:
@@ -88,12 +59,12 @@ def _extract_expr_field_ids(raw: Any, out: list[UUID]) -> None:
     for key in references(node):
         if not key.startswith("f:"):
             continue
-        parsed = _parse_uuid(key[2:])
+        parsed = parse_uuid(key[2:])
         if parsed is not None:
             out.append(parsed)
-    for path in _path_refs(node):
+    for path in path_refs(node):
         for part in (path.link, path.field):
-            parsed = _parse_uuid(part)
+            parsed = parse_uuid(part)
             if parsed is not None:
                 out.append(parsed)
 
@@ -101,7 +72,7 @@ def _extract_expr_field_ids(raw: Any, out: list[UUID]) -> None:
 def _extract_value_spec(spec: Any, out: list[UUID]) -> None:
     if not isinstance(spec, dict):
         return
-    copy_id = _parse_uuid(spec.get("copy"))
+    copy_id = parse_uuid(spec.get("copy"))
     if copy_id is not None:
         out.append(copy_id)
     _extract_expr_field_ids(spec.get("expression"), out)
@@ -120,11 +91,11 @@ def _extract_condition_ids(
 ) -> None:
     if not isinstance(cond, dict):
         return
-    field_id = _parse_uuid(cond.get("field_id"))
+    field_id = parse_uuid(cond.get("field_id"))
     if field_id is not None:
         out_fields.append(field_id)
     if out_groups is not None:
-        group_id = _parse_uuid(cond.get("group_id"))
+        group_id = parse_uuid(cond.get("group_id"))
         if group_id is not None:
             out_groups.append(group_id)
     _extract_expr_field_ids(cond.get("left"), out_fields)
@@ -152,41 +123,41 @@ def extract_rule_dependencies(rule: Automation) -> RuleDependencies:
             continue
         kind = action.get("kind")
         if kind == "set_field":
-            target_id = _parse_uuid(action.get("field_id"))
+            target_id = parse_uuid(action.get("field_id"))
             if target_id is not None:
                 field_ids.append(target_id)
             _extract_value_spec(action.get("value"), field_ids)
         elif kind == "create_record":
-            target_mod = _parse_uuid(action.get("module_id"))
+            target_mod = parse_uuid(action.get("module_id"))
             if target_mod is not None:
                 module_ids.append(target_mod)
-            link_id = _parse_uuid(action.get("link_field_id"))
+            link_id = parse_uuid(action.get("link_field_id"))
             if link_id is not None:
                 field_ids.append(link_id)
             for entry in action.get("values") or ():
                 if not isinstance(entry, dict):
                     continue
-                val_field_id = _parse_uuid(entry.get("field_id"))
+                val_field_id = parse_uuid(entry.get("field_id"))
                 if val_field_id is not None:
                     field_ids.append(val_field_id)
                 _extract_value_spec(entry.get("value"), field_ids)
         elif kind == "notify":
             for raw_group in action.get("group_ids") or ():
-                gid = _parse_uuid(raw_group)
+                gid = parse_uuid(raw_group)
                 if gid is not None:
                     group_ids.append(gid)
             for raw_uf in action.get("user_field_ids") or ():
-                uf_id = _parse_uuid(raw_uf)
+                uf_id = parse_uuid(raw_uf)
                 if uf_id is not None:
                     field_ids.append(uf_id)
             _extract_template_ids(action.get("message"), field_ids)
         elif kind == "post":
-            conv_id = _parse_uuid(action.get("conversation_id"))
+            conv_id = parse_uuid(action.get("conversation_id"))
             if conv_id is not None:
                 conversation_ids.append(conv_id)
             _extract_template_ids(action.get("message"), field_ids)
         elif kind == "board_card":
-            stage_id = _parse_uuid(action.get("stage_id"))
+            stage_id = parse_uuid(action.get("stage_id"))
             if stage_id is not None:
                 stage_ids.append(stage_id)
             _extract_template_ids(action.get("title"), field_ids)
@@ -205,8 +176,8 @@ def _create_record_link_id(rule: Automation, target_module_id: UUID) -> UUID | N
     for action in rule.actions or ():
         if not isinstance(action, dict) or action.get("kind") != "create_record":
             continue
-        if _parse_uuid(action.get("module_id")) == target_module_id:
-            link_id = _parse_uuid(action.get("link_field_id"))
+        if parse_uuid(action.get("module_id")) == target_module_id:
+            link_id = parse_uuid(action.get("link_field_id"))
             if link_id is not None:
                 return link_id
     return None

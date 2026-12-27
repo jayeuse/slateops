@@ -1,5 +1,6 @@
 from typing import Any
 from unicodedata import category
+from uuid import UUID
 
 
 def trim_text(value: Any) -> Any:
@@ -27,3 +28,16 @@ def normalize_email(value: Any) -> Any:
 
 def normalize_username(value: Any) -> Any:
     return value.strip().lower() if isinstance(value, str) else value
+
+
+def parse_uuid(raw: Any) -> UUID | None:
+    """The UUID of a stored value, or nothing for a value that is not one."""
+
+    if isinstance(raw, UUID):
+        return raw
+    if not isinstance(raw, str):
+        return None
+    try:
+        return UUID(raw)
+    except ValueError:
+        return None

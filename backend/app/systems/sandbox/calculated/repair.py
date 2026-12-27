@@ -20,13 +20,9 @@ from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
 from app.common.expressions.grammar import (
-    Binary,
-    Call,
     ExpressionError,
-    Negate,
-    Node,
-    PathRef,
     parse_stored,
+    path_refs,
     references,
 )
 from app.core.database.organization_scope import (
@@ -381,21 +377,6 @@ def apply_publication_repairs(
     apply_repairs(db, repair_impacts(db, closing_fields, set(), closing_modules), actor_id)
 
 
-def _path_refs(node: Node) -> list[PathRef]:
-    found: list[PathRef] = []
-    if isinstance(node, PathRef):
-        found.append(node)
-    elif isinstance(node, Negate):
-        found.extend(_path_refs(node.operand))
-    elif isinstance(node, Binary):
-        found.extend(_path_refs(node.left))
-        found.extend(_path_refs(node.right))
-    elif isinstance(node, Call):
-        for argument in node.arguments:
-            found.extend(_path_refs(argument))
-    return found
-
-
 def _referenced_ids(field: Field) -> list[UUID]:
     """Every field and link id a stored expression reads (spec section 2 and 6)."""
 
@@ -415,7 +396,7 @@ def _referenced_ids(field: Field) -> list[UUID]:
             result.append(UUID(key[2:]))
         except ValueError:
             continue
-    for path in _path_refs(node):
+    for path in path_refs(node):
         for raw in (path.link, path.field):
             if raw is None:
                 continue

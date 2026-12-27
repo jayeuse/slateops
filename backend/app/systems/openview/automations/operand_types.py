@@ -14,7 +14,7 @@ from app.common.expressions.grammar import (
     Ref,
     references,
 )
-from app.systems.sandbox.calculated.formulas import time_based_ids, uses_today
+from app.systems.sandbox.calculated.formulas import time_based_ids, uses_function
 from app.systems.sandbox.fields.condition_types import DATE_TYPES, NUMERIC_TYPES
 from app.systems.sandbox.fields.effective import effective_type
 from app.systems.sandbox.fields.models import Field, FieldType
@@ -78,7 +78,7 @@ def validate_time_rules(
     """Enforce Desk ``office_only`` and rollup/lookup ``time_based_source`` rules (spec 3.3)."""
 
     all_time_based = time_based_ids(list(all_fields_by_id.values()))
-    node_uses_today = uses_today(node)
+    node_uses_today = uses_function(node, "TODAY")
     own_time_ref = next(
         (
             all_fields_by_id[ref[2:]]
