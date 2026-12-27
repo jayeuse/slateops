@@ -15,10 +15,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import type { LifecyclePurgePreview } from "@/lib/lifecycle";
+import { LifecycleConfirmFields } from "@/components/systems/shared/lifecycle-confirm-fields";
 import { LifecyclePurgeReview } from "../../shared/lifecycle-purge-review";
 import type { BoardEventLifecycleAction } from "./server-backed-board-event-lifecycle";
 
@@ -179,25 +179,14 @@ export function BoardEventPurgeDialog({
                 <p className="text-sm break-words">
                   Event name: <code>{preview.confirmation_name}</code>
                 </p>
-                <label className="block space-y-2 text-sm">
-                  Type the event name
-                  <Input
-                    autoComplete="off"
-                    value={name}
-                    disabled={pending}
-                    onChange={(event) => onName(event.target.value)}
-                  />
-                </label>
-                <label className="block space-y-2 text-sm">
-                  Administrator password
-                  <Input
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    disabled={pending}
-                    onChange={(event) => onPassword(event.target.value)}
-                  />
-                </label>
+                <LifecycleConfirmFields
+                  kind="event"
+                  name={name}
+                  password={password}
+                  disabled={pending}
+                  onName={onName}
+                  onPassword={onPassword}
+                />
               </form>
             ) : null}
           </div>
