@@ -1,6 +1,6 @@
 # Codebase consolidation, Part 4: operations, installer and sample data
 
-> **Status: in progress (approved 2026-12-27).** The defaults of all decisions apply.
+> **Status: done (2026-12-27).** All 8 rows are merged, with the defaults of all decisions. O4 is dropped (D7).
 
 This plan replaces the Part 4 cards of [codebase-consolidation](codebase-consolidation.md). The common contract, criteria C-1 to C-8 and the rules for work without the owner are in [that plan](codebase-consolidation.md#parts-4-5-7-and-8-common-contract). Card text before this check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 
@@ -35,7 +35,7 @@ One row is one PR, except where the table says two commits. The Windows card is 
 | 5 | R23 Storage names, limits and listing | M | R20 | done, #337 |
 | 6 | R32a Sample packs share their builders | M | D14 | done, #338 |
 | 7 | R32b Sample controls share their helpers | S-M | R32a | done, #339 |
-| 8 | O1 Windows data-folder rules | S | | not started |
+| 8 | O1 Windows data-folder rules | S | | done, #340 |
 | | O4 CI steps as composite actions | | D7 | dropped if D7 is "No" |
 
 ## Decisions
@@ -134,6 +134,7 @@ Seven sample packs each hold their own copy of the same small builders.
 - **Do:** `Initialize-DataFolder` calls `Test-DataFolderChoice` first. The save-report step checks the state folder once, not twice (bug V3B8).
 - **Keep:** Each result code, each log line, the label check, and the free-space check. `Mdns.ps1` and `Checks.ps1` differ on purpose.
 - **Done when:** O1-1: the Windows jobs in CI are green with no changed assertion. O1-2: the save-report step calls `Test-StateFolder` once.
+- **Changed at the work:** both functions call one new function, `Get-DataFolderFact`, because each one writes other log lines. The label check now comes after the folder checks. So a wrong label and a bad folder together give the code of the folder.
 - **Stop:** after one red CI run, one fix is allowed. After a second red run, park the card.
 
 ## Main risk

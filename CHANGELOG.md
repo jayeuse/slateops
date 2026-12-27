@@ -40,6 +40,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 - Most check boxes and choices in Boards have the same look and focus ring as the rest of the app. (#325)
 - A file in a message shows its size in the same words as everywhere else, such as 42 bytes or 1 KB. (#324)
+- Internal: Windows setup checks the data folder with one set of rules in both places, and saving a report checks the setup folder once. (#340)
 - Internal: the sample data checks share one way to send a request and one strict and one loose ID check. (#339)
 - Internal: the seven sample organizations share one set of building blocks. The sample data did not change. (#338)
 - Internal: the local reset and the storage check read the file storage with one shared listing, and the bucket names and upload limits are written once. (#337)
