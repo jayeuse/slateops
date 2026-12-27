@@ -1,19 +1,14 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  type FormEvent,
-} from "react";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiErrorMessage, apiErrorReference } from "@/lib/api-errors";
 import { ReadError } from "@/components/ui/read-error";
 import {
   InfiniteListEnd,
   InfiniteListUpdates,
+  useScrollParent,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { Alert } from "@/components/ui/alert";
@@ -229,13 +224,7 @@ export function ReportRecipeEditor({
   const accessDenied = useOpenViewAccessDenied();
   const identityId = useVerifiedWorkspaceUserId();
   const [formNode, setFormNode] = useState<HTMLFormElement | null>(null);
-  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    let node: HTMLElement | null = formNode?.parentElement ?? null;
-    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
-      node = node.parentElement;
-    setScrollElement(node);
-  }, [formNode]);
+  const scrollElement = useScrollParent(formNode);
   const [baselineReport, setBaselineReport] = useState<OpenViewReport | null>(
     target.kind === "edit" ? target.report : null,
   );

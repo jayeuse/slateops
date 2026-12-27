@@ -19,6 +19,21 @@ import type {
   useInfiniteList,
 } from "@/components/ui/use-infinite-list";
 
+/** The nearest ancestor of `element` that scrolls, or null for the page. */
+export function findScrollParent(element: HTMLElement | null) {
+  let node = element?.parentElement ?? null;
+  while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
+    node = node.parentElement;
+  return node;
+}
+
+/** The scroll container of a list inside a panel or a dialog. */
+export function useScrollParent(element: HTMLElement | null) {
+  const [scrollParent, setScrollParent] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setScrollParent(findScrollParent(element)), [element]);
+  return scrollParent;
+}
+
 /** Live-update notice shown above a frozen list until the user clicks Refresh. */
 export function InfiniteListUpdates({
   onRefresh,
@@ -274,14 +289,8 @@ export function InfiniteListFooter({
   useLayoutEffect(() => {
     const el = footerRef.current;
     if (!el) return;
-    let scroller: HTMLElement | null = el.parentElement;
-    while (scroller) {
-      const style = window.getComputedStyle(scroller);
-      if (/(auto|scroll)/.test(style.overflowY)) break;
-      scroller = scroller.parentElement;
-    }
-    if (!scroller) return;
-    const container = scroller;
+    const container = findScrollParent(el);
+    if (!container) return;
     const measure = () => {
       const pad = Math.round(
         Number.parseFloat(window.getComputedStyle(container).paddingBottom) ||

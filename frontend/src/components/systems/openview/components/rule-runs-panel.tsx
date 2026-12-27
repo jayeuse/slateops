@@ -3,7 +3,6 @@
 import {
   useCallback,
   useId,
-  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -16,7 +15,10 @@ import { RefreshCw } from "lucide-react";
 import { ReadError } from "@/components/ui/read-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { InfiniteListEnd } from "@/components/ui/infinite-list";
+import {
+  InfiniteListEnd,
+  useScrollParent,
+} from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import {
@@ -317,13 +319,7 @@ export function RuleRunsPanel({
   const { open, closing, requestClose, onOpenChangeComplete } =
     useAutomationSheetPresence(onClose);
   const [rootRef, setRootRef] = useState<HTMLDivElement | null>(null);
-  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    let node: HTMLElement | null = rootRef?.parentElement ?? null;
-    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
-      node = node.parentElement;
-    setScrollElement(node);
-  }, [rootRef]);
+  const scrollElement = useScrollParent(rootRef);
   const [stateFilter, setStateFilter] = useState<AutomationRunState | "">("");
   const resetKey = useMemo(
     () =>

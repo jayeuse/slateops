@@ -18,6 +18,7 @@ import {
   InfiniteListEnd,
   InfiniteListFooter,
   InfiniteListUpdates,
+  findScrollParent,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { toast } from "@/components/ui/toast";
@@ -201,13 +202,7 @@ function ScopedServerBackedBoardPosts({
   const [historyPost, setHistoryPost] = useState<BoardPost | null>(null);
 
   useLayoutEffect(() => {
-    let scroller = rootRef.current?.parentElement ?? null;
-    while (scroller) {
-      if (/(auto|scroll)/.test(window.getComputedStyle(scroller).overflowY))
-        break;
-      scroller = scroller.parentElement;
-    }
-    setDesktopScroller(scroller);
+    setDesktopScroller(findScrollParent(rootRef.current));
   }, []);
   const scrollElement = desktop ? desktopScroller : null;
 

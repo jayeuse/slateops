@@ -31,7 +31,7 @@ One card is one PR. The bug fixes are first.
 | 3 | R30a Pinned filters | M | | done, #304 |
 | 4 | R26 One screen-size hook | S-M | | done, #305 |
 | 5 | R24 End-of-list block takes the list | M | | done, #306 |
-| 6 | R29 One search for the scrolling parent | S | R24 | not started |
+| 6 | R29 One search for the scrolling parent | S | R24 | done, #307 |
 | 7 | R25a One loop that reads all pages | S-M | | not started |
 | 8 | R25b One check for a list page | M | R25a | not started |
 | 9 | R30c Shared table shell | M | | not started |
