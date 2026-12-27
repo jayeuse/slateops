@@ -31,7 +31,7 @@ One row is one PR, except where the table says two commits. The Windows card is 
 | 1 | R19a and R19b Installer parity tests (two commits) | S | | done, #333 |
 | 2 | O3 Small packaging helpers | S | | done, #334 |
 | 3 | O2 Reset lists its tables once | S | | done, #335 |
-| 4 | R20 One reader for sign-in accounts | S | | not started |
+| 4 | R20 One reader for sign-in accounts | S | | done, #336 |
 | 5 | R23 Storage names, limits and listing | M | R20 | not started |
 | 6 | R32a Sample packs share their builders | M | D14 | not started |
 | 7 | R32b Sample controls share their helpers | S-M | R32a | not started |
@@ -100,7 +100,7 @@ PowerShell and Python each hold the rule for an installation name, a host name, 
 - **Do:** Add `ResetAuth.iter_accounts()` in `operations/reset/auth.py`. The reset, `sample/organization.py` and `sample/removal.py` use it.
 - **Keep:** It stops on a repeated ID, an empty email, a page of the wrong size and a total that does not match. The three error texts stay.
 - **Done when:** R20-1: one table test sends each bad page through the shared reader, and each one stops the work. R20-2: the reset and sample tests pass with no change.
-- **Count:** `git grep -nF 'provider Auth inventory' -- backend/operations`: 12 before, 6 after.
+- **Count:** `git grep -nF 'provider Auth inventory' -- backend/operations`: 12 before, 7 after. The removal keeps one line, because only it reads the application ID of an account.
 - **Security review.**
 
 ### R23. Storage names, limits and listing
