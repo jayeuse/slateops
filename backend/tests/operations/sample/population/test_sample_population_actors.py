@@ -17,6 +17,7 @@ from operations.sample.population.people import (
     SamplePerson,
 )
 from operations.sample.population.run import SamplePopulationError
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.sample_datasets import sample_dataset
 
 MANAGER = "internal_finance_lead"
@@ -88,14 +89,7 @@ def _isolated_workflow(tmp_path, monkeypatch, missing=None, *, complete=False):
                 email = json.loads(request.content)["email"]
                 authenticated["email"] = email
                 state["logins"].append(email)
-                return httpx.Response(
-                    200,
-                    json={"authenticated": True},
-                    headers=[
-                        ("set-cookie", "slateops_access=opaque; Path=/"),
-                        ("set-cookie", "slateops_csrf=csrf; Path=/"),
-                    ],
-                )
+                return login_reply()
             if request.url.path == "/api/auth/me":
                 email = authenticated["email"]
                 return httpx.Response(

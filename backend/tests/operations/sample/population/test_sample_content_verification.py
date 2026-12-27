@@ -11,6 +11,7 @@ import pytest
 from operations.sample.client import SampleClient
 from operations.sample.population.boards import verify_boards
 from operations.sample.population.content import verify_content
+from tests.operations.sample.client_support import login_reply
 
 BOARD_ID = "00000000-0000-7000-8000-000000000101"
 OPERATIONS_GROUP = "00000000-0000-7000-8000-000000000102"
@@ -143,11 +144,7 @@ def test_project_board_grants_require_exact_intended_groups_and_levels(
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/auth/login":
-            return httpx.Response(
-                200,
-                json={"authenticated": True, "setup_required": False},
-                headers=[("set-cookie", "slateops_csrf=sample-csrf; Path=/")],
-            )
+            return login_reply()
         if request.url.path == "/api/boards":
             return httpx.Response(200, json=_page([{"id": BOARD_ID, "scope": "project"}]))
         if request.url.path == f"/api/boards/{BOARD_ID}/groups":

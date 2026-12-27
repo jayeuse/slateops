@@ -2,18 +2,18 @@
 
 import importlib
 import json
-import os
 from collections.abc import Iterator
-from dataclasses import dataclass
 
 import pytest
-from sqlalchemy import Engine, text
-from sqlalchemy.pool import NullPool
+from sqlalchemy import text
 from uuid6 import uuid7
 
-from tests.conftest import alembic_heads, guarded_create_engine
-from tests.database_pool import dispose_process_engines
-from tests.operations.migration_support import guarded_migration_environment, run_alembic
+from tests.conftest import alembic_heads
+from tests.operations.migration_support import (
+    MigratedDatabase,
+    migrated_database,
+    run_alembic,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -24,25 +24,11 @@ REVISION = importlib.import_module(
 )
 
 
-@dataclass(frozen=True)
-class _Migration:
-    environment: dict[str, str]
-    engine: Engine
-
-
 @pytest.fixture
-def migration() -> Iterator[_Migration]:
+def migration() -> Iterator[MigratedDatabase]:
     """The test starts at the head and hands the database back at the head."""
-
-    environment = guarded_migration_environment()
-    [head] = alembic_heads()
-    dispose_process_engines()
-    engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
-    try:
-        yield _Migration(environment, engine)
-    finally:
-        run_alembic(environment, "upgrade", head)
-        engine.dispose()
+    with migrated_database() as database:
+        yield database
 
 
 _V4_DOCUMENT = {
@@ -158,7 +144,7 @@ def _read(connection, document_id, version_id) -> tuple[dict, int, dict]:
 
 
 def test_upgrade_strips_only_triggers_and_scenarios_and_stamps_version_5(
-    migration: _Migration,
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration.environment, migration.engine
     [head] = alembic_heads()

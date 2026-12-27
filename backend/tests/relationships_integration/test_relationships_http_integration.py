@@ -16,6 +16,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import ORMExecuteState, Session
 
 from app.core.database import get_db
+from tests.relationships_integration.relationship_http_support import edge_payload
 from tests.route_app_support import route_app
 
 pytestmark = [
@@ -26,14 +27,6 @@ pytestmark = [
     ),
 ]
 pytest_plugins = ("tests.relationships_integration.relationship_http_support",)
-
-
-def _payload(field_id: object, source_id: object, target_id: object) -> dict[str, str]:
-    return {
-        "field_id": str(field_id),
-        "source_record_id": str(source_id),
-        "target_record_id": str(target_id),
-    }
 
 
 @pytest.mark.parametrize("postcommit_read_fault", [False, True], ids=["normal", "postcommit-fault"])
@@ -73,7 +66,7 @@ def test_create_route_persists_and_rejects_duplicate_edge(
     with relationship_http_fixture.client() as client:
         created = client.post(
             "/api/relationships",
-            json=_payload(graph.field_id, graph.source_id, graph.target_id),
+            json=edge_payload(graph.field_id, graph.source_id, graph.target_id),
         )
         with relationship_http_fixture.owner_engine.connect() as connection:
             persisted = connection.execute(
@@ -105,7 +98,7 @@ def test_create_route_persists_and_rejects_duplicate_edge(
 
         duplicate = client.post(
             "/api/relationships",
-            json=_payload(graph.field_id, graph.source_id, graph.target_id),
+            json=edge_payload(graph.field_id, graph.source_id, graph.target_id),
         )
 
     assert duplicate.status_code == 409
@@ -120,7 +113,7 @@ def test_assign_route_replaces_and_clears_using_fresh_request_sessions(
     with relationship_http_fixture.client() as client:
         created = client.post(
             "/api/relationships",
-            json=_payload(graph.field_id, graph.source_id, graph.target_id),
+            json=edge_payload(graph.field_id, graph.source_id, graph.target_id),
         )
         assert created.status_code == 201
         original_id = created.json()["id"]
@@ -149,7 +142,7 @@ def test_delete_route_unlinks_edge_without_deleting_domain_rows(relationship_htt
     with relationship_http_fixture.client() as client:
         created = client.post(
             "/api/relationships",
-            json=_payload(graph.field_id, graph.source_id, graph.target_id),
+            json=edge_payload(graph.field_id, graph.source_id, graph.target_id),
         )
         assert created.status_code == 201
         edge_id = created.json()["id"]
@@ -179,7 +172,7 @@ def test_relationship_validation_returns_contract_statuses_without_mutation(
     with relationship_http_fixture.client() as client:
         inactive = client.post(
             "/api/relationships",
-            json=_payload(graph.field_id, graph.source_id, graph.target_id),
+            json=edge_payload(graph.field_id, graph.source_id, graph.target_id),
         )
         assert inactive.status_code == 409
         assert "not active" in inactive.json()["detail"]
@@ -187,7 +180,7 @@ def test_relationship_validation_returns_contract_statuses_without_mutation(
         relationship_http_fixture.restore_target()
         self_link = client.post(
             "/api/relationships",
-            json=_payload(graph.self_field_id, graph.source_id, graph.source_id),
+            json=edge_payload(graph.self_field_id, graph.source_id, graph.source_id),
         )
         assert self_link.status_code == 422
         assert "differ" in self_link.json()["detail"]
@@ -203,7 +196,7 @@ def test_visibility_projection_hides_archived_target_from_available_list(
     with relationship_http_fixture.client() as client:
         created = client.post(
             "/api/relationships",
-            json=_payload(graph.field_id, graph.source_id, graph.target_id),
+            json=edge_payload(graph.field_id, graph.source_id, graph.target_id),
         )
         assert created.status_code == 201
         edge_id = created.json()["id"]
@@ -229,7 +222,7 @@ def test_member_without_a_group_for_the_department_sees_and_changes_no_relations
     member = relationship_http_fixture.member
     assert member is not None
     with relationship_http_fixture.client(relationship_http_fixture.actor) as client:
-        payload = _payload(graph.field_id, graph.source_id, graph.target_id)
+        payload = edge_payload(graph.field_id, graph.source_id, graph.target_id)
         created = client.post("/api/relationships", json=payload)
         assert created.status_code == 201
     edge_id = created.json()["id"]
@@ -257,7 +250,7 @@ def test_guest_reads_relationships_but_cannot_change_them(relationship_http_fixt
     guest = relationship_http_fixture.guest
     assert guest is not None
     with relationship_http_fixture.client(relationship_http_fixture.actor) as client:
-        payload = _payload(graph.field_id, graph.source_id, graph.target_id)
+        payload = edge_payload(graph.field_id, graph.source_id, graph.target_id)
         created = client.post("/api/relationships", json=payload)
         assert created.status_code == 201
     edge_id = created.json()["id"]
@@ -266,7 +259,7 @@ def test_guest_reads_relationships_but_cannot_change_them(relationship_http_fixt
         assert listed.status_code == 200
         assert [item["id"] for item in listed.json()["items"]] == [edge_id]
         assert client.get(f"/api/relationships/{edge_id}").status_code == 200
-        replacement = _payload(graph.field_id, graph.source_id, graph.replacement_id)
+        replacement = edge_payload(graph.field_id, graph.source_id, graph.replacement_id)
         assert client.post("/api/relationships", json=replacement).status_code == 403
         assert (
             client.put(

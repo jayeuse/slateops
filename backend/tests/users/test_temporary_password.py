@@ -14,7 +14,6 @@ from app.core.integrations.supabase_admin_accounts import set_password_by_admini
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
     ProviderUserNotFound,
-    SupabaseAuthClient,
     SupabaseAuthUnavailable,
 )
 from app.systems.access.users.temporary_password import (
@@ -23,7 +22,7 @@ from app.systems.access.users.temporary_password import (
 )
 from app.systems.manage.workspace.models import PlatformSettings
 from app.systems.manage.workspace.security_policy import PasswordPolicyViolation
-from tests.auth.provider_jwt_support import provider_settings
+from tests.users.user_support import answering_provider
 
 LOOK_ALIKE = set("0O1lI")
 
@@ -78,19 +77,11 @@ def test_ac_t1_a_password_of_exactly_72_bytes_is_accepted() -> None:
 PROVIDER_ID = UUID("0192f0c1-0000-7000-8000-000000000001")
 
 
-def _provider(status: int, body: object, seen: list[httpx.Request]) -> SupabaseAuthClient:
-    def respond(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return httpx.Response(status, json=body)
-
-    return SupabaseAuthClient(provider_settings(), transport=httpx.MockTransport(respond))
-
-
 def test_ac_t1_the_provider_gets_the_password_by_the_admin_update_and_no_email() -> None:
     seen: list[httpx.Request] = []
 
     user = set_password_by_administrator(
-        _provider(200, {"id": str(PROVIDER_ID)}, seen), PROVIDER_ID, "Temporary-Pass-1"
+        answering_provider(200, {"id": str(PROVIDER_ID)}, seen), PROVIDER_ID, "Temporary-Pass-1"
     )
 
     assert user.id == PROVIDER_ID
@@ -116,4 +107,4 @@ def test_ac_t1_a_refused_or_unexpected_password_update_fails_closed(
     status: int, body: object, error: type[Exception]
 ) -> None:
     with pytest.raises(error):
-        set_password_by_administrator(_provider(status, body, []), PROVIDER_ID, "x" * 16)
+        set_password_by_administrator(answering_provider(status, body, []), PROVIDER_ID, "x" * 16)

@@ -5,19 +5,15 @@ new tab shape, downgrade restores the old constraints; once a card or event
 holds N1 tab state, downgrade stops instead of deleting customer data.
 """
 
-import os
 import subprocess
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
 from sqlalchemy import Engine, text
-from sqlalchemy.pool import NullPool
 from uuid6 import uuid7
 
-from tests.conftest import alembic_heads, guarded_create_engine
-from tests.database_pool import dispose_process_engines
-from tests.operations.migration_support import guarded_migration_environment, run_alembic
+from tests.operations.migration_support import MigratedDatabase, migrated_database, run_alembic
 
 pytestmark = pytest.mark.integration
 
@@ -48,19 +44,10 @@ INDEXES = text(
 
 
 @pytest.fixture
-def migration() -> Iterator[tuple[dict[str, str], Engine]]:
+def migration() -> Iterator[MigratedDatabase]:
     """The test starts at the previous revision and hands the database back at the head."""
-    environment = guarded_migration_environment()
-    [head] = alembic_heads()
-    dispose_process_engines()
-    engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
-    run_alembic(environment, "downgrade", PREVIOUS)
-    try:
-        yield environment, engine
-    finally:
-        run_alembic(environment, "upgrade", head)
-        run_alembic(environment, "check")
-        engine.dispose()
+    with migrated_database(PREVIOUS) as database:
+        yield database
 
 
 def _seed(engine: Engine) -> dict[str, Any]:
@@ -140,7 +127,7 @@ def _columns(engine: Engine, table: str) -> dict[str, tuple[str, str | None]]:
 
 
 def test_upgrade_backfills_old_cards_and_downgrade_restores_the_old_shape(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration
     ids = _seed(engine)
@@ -266,7 +253,7 @@ def test_upgrade_backfills_old_cards_and_downgrade_restores_the_old_shape(
     ],
 )
 def test_downgrade_refuses_any_n1_tab_data(
-    migration: tuple[dict[str, str], Engine], case: str
+    migration: MigratedDatabase, case: str
 ) -> None:
     environment, engine = migration
     ids = _seed(engine)

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import json
-import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -13,24 +12,24 @@ from unittest.mock import patch
 
 from scripts import ci_scope
 
+from tests.tooling.git_support import git
+
 
 class CiScopeTests(unittest.TestCase):
     def test_changed_paths_include_committed_staged_unstaged_and_untracked(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            self._git(root, "init", "-q")
-            self._git(root, "config", "user.email", "ci@example.invalid")
-            self._git(root, "config", "user.name", "CI Test")
+            git(root, "init", "-q")
             self._write(root, "backend/base.py")
-            self._git(root, "add", ".")
-            self._git(root, "commit", "-qm", "base")
-            base = self._git(root, "rev-parse", "HEAD").stdout.strip()
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "base")
+            base = git(root, "rev-parse", "HEAD")
 
             self._write(root, "frontend/committed.ts")
-            self._git(root, "add", ".")
-            self._git(root, "commit", "-qm", "committed")
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "committed")
             self._write(root, "backend/staged.py")
-            self._git(root, "add", "backend/staged.py")
+            git(root, "add", "backend/staged.py")
             self._write(root, "frontend/unstaged.ts")
             self._write(root, "frontend/untracked.ts")
 
@@ -196,16 +195,6 @@ class CiScopeTests(unittest.TestCase):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("# test\n")
-
-    @staticmethod
-    def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            ["git", *arguments],
-            cwd=root,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
 
 
 if __name__ == "__main__":

@@ -21,7 +21,6 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -41,6 +40,8 @@ from tests.sandbox_publications.support import (
     bound_department,
     bound_field,
     bound_module,
+    next_position,
+    number_field,
     publish_saved,
     publish_structure,
     publishable_document,
@@ -57,28 +58,6 @@ USES_LINK_ID = "sample-uses"
 
 def _stored(value: Decimal) -> str:
     return _canonical_decimal(str(value), "value")
-
-
-def _number(field_id: str, name: str) -> dict[str, object]:
-    return {
-        "id": field_id,
-        "name": name,
-        "type": "Number",
-        "required": False,
-        "closed": False,
-        "config": {"kind": "number", "defaultValue": None},
-    }
-
-
-def _next_position(db: Session, module_id: UUID) -> int:
-    return int(
-        db.scalar(
-            select(func.count())
-            .select_from(Field)
-            .where(Field.module_id == module_id, Field.is_deleted.is_(False))
-        )
-        or 0
-    )
 
 
 def _publish(db: Session, publisher_id: UUID, saved: Any, review: PublicationPlan) -> None:
@@ -103,8 +82,8 @@ def test_ac20_publish_review_and_apply_repair_formula_rollup_guard_and_rule(
     paylist_design = next(m for m in document.design.modules if m.id == PAYLIST)
     paylist_design.fields.extend(
         [
-            DesignField.model_validate(_number(SALARY_ID, "Salary")),
-            DesignField.model_validate(_number(TAX_ID, "Tax")),
+            DesignField.model_validate(number_field(SALARY_ID, "Salary")),
+            DesignField.model_validate(number_field(TAX_ID, "Tax")),
         ]
     )
     publisher, _ = publish_structure(db, document)
@@ -122,7 +101,7 @@ def test_ac20_publish_review_and_apply_repair_formula_rollup_guard_and_rule(
         name="Double salary",
         type=FieldType.CALCULATED,
         required=False,
-        position=_next_position(db, paylist.id),
+        position=next_position(db, paylist.id),
         added_by_department_id=department.id,
         config={
             "expression": f"{{f:{salary.id}}} * 2",
@@ -137,7 +116,7 @@ def test_ac20_publish_review_and_apply_repair_formula_rollup_guard_and_rule(
         name="Total salary",
         type=FieldType.CALCULATED,
         required=False,
-        position=_next_position(db, equipment.id),
+        position=next_position(db, equipment.id),
         added_by_department_id=department.id,
         config={
             "expression": f"SUM({{l:{uses_link.id}:in:{salary.id}}})",
@@ -267,7 +246,7 @@ def test_publish_closing_target_module_repairs_create_record_rule_with_module_cl
         name="Paylist",
         type=FieldType.RELATIONSHIP,
         required=False,
-        position=_next_position(db, equipment.id),
+        position=next_position(db, equipment.id),
         added_by_department_id=department.id,
         config={},
         relationship_target_module_id=paylist.id,

@@ -7,6 +7,7 @@ from uuid import UUID
 
 from uuid6 import uuid7
 
+from tests.comms.routes.structure_support import _ok
 from tests.repository import REPOSITORY_ROOT
 
 IDENTITY_KEYS = {
@@ -114,11 +115,6 @@ def _edit(body="Edited route message"):
     }
 
 
-def _ok(response, status=200):
-    assert response.status_code == status, response.text
-    return response.json()
-
-
 def _error(response, status, code):
     assert response.status_code == status, response.text
     body = response.json()
@@ -131,12 +127,6 @@ def _error(response, status, code):
 
 def _timestamp(value):
     assert datetime.fromisoformat(value).utcoffset() is not None
-
-
-def _etag(response):
-    value = response.headers["etag"]
-    assert value.startswith('"') and value.endswith('"') and len(value) > 2
-    return value
 
 
 def _live(item, org, conversation, author, payload):

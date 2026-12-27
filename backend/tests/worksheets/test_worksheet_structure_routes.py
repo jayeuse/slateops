@@ -1,6 +1,5 @@
 """Route 6: saving a sheet's columns (K1, K2, F4; SH-20)."""
 
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -16,24 +15,9 @@ from tests.worksheets.support import (
     Students,
     add_students,
     editable_structure,
-    sheet_world,
 )
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
-
-
-@pytest.fixture
-def world(integration_db: Session) -> SheetWorld:
-    return sheet_world(integration_db)
 
 
 @pytest.fixture

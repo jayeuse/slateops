@@ -1,12 +1,13 @@
 """Coverage gates must fail closed without hiding untested or changed source."""
 
 import json
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 from scripts.check_coverage import evaluate
+
+from tests.tooling.git_support import git
 
 
 class CoverageGateTests(unittest.TestCase):
@@ -17,22 +18,11 @@ class CoverageGateTests(unittest.TestCase):
         self.source = self.root / "backend/app/example.py"
         self.source.parent.mkdir(parents=True)
         self.source.write_text("\n".join(f"value_{n} = {n}" for n in range(1, 11)) + "\n")
-        self.git("init", "-q")
-        self.git("add", ".")
-        self.git(
-            "-c",
-            "user.name=Coverage Test",
-            "-c",
-            "user.email=test@example.invalid",
-            "commit",
-            "-qm",
-            "baseline",
-        )
-        self.base = self.git("rev-parse", "HEAD").strip()
+        git(self.root, "init", "-q")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-qm", "baseline")
+        self.base = git(self.root, "rev-parse", "HEAD")
         self.report = self.root / "report.json"
-
-    def git(self, *arguments):
-        return subprocess.check_output(["git", *arguments], cwd=self.root, text=True)
 
     def backend_report(self, covered=range(1, 10), missing=(10,), extra=None):
         files = {

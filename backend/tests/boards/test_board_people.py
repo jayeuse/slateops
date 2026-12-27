@@ -1,12 +1,10 @@
 """The people who can read a Board, for the card assignee picker of its writers."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event, text
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -20,6 +18,7 @@ from tests.boards.kanban_support import add_stage
 from tests.boards.support import client, department_board, grant, project_board
 from tests.conftest import membership_of
 from tests.rbac.support import add_department, add_module, add_user, make_group_access
+from tests.statement_support import recorded_statements
 
 pytestmark = pytest.mark.integration
 
@@ -189,23 +188,6 @@ def test_search_matches_the_name_or_email_and_pages_follow_the_name_order(
     assert last["pagination"]["has_more"] is False
 
 
-@contextmanager
-def _statements(db: Session) -> Iterator[list[str]]:
-    executed: list[str] = []
-    connection = db.connection()
-
-    def record(_connection: object, _cursor: object, statement: str, *_args: object) -> None:
-        # Binding the transaction to its organization is infrastructure, not route work.
-        if "set_config('slateops.org_id'" not in statement:
-            executed.append(" ".join(statement.split())[:160])
-
-    event.listen(connection, "before_cursor_execute", record)
-    try:
-        yield executed
-    finally:
-        event.remove(connection, "before_cursor_execute", record)
-
-
 def test_the_read_costs_the_same_statements_for_two_or_twenty_five_readers(
     integration_owner_db: Session,
 ) -> None:
@@ -222,8 +204,8 @@ def test_the_read_costs_the_same_statements_for_two_or_twenty_five_readers(
     _people(api, small)
     # Load the expired Boards here, so the windows below hold the route's statements only.
     db.refresh(large)
-    with _statements(db) as few:
+    with recorded_statements(db.connection()) as few:
         assert _people(api, small, limit=100)["pagination"]["total"] == 2
-    with _statements(db) as many:
+    with recorded_statements(db.connection()) as many:
         assert _people(api, large, limit=100)["pagination"]["total"] == 25
     assert len(few) == len(many), (few, many)

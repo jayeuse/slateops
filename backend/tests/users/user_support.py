@@ -2,10 +2,13 @@
 
 from datetime import UTC, datetime, timedelta
 
+import httpx
 from uuid6 import uuid7
 
+from app.core.integrations.supabase_auth import SupabaseAuthClient
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.manage.workspace.models import WorkspaceProfile
+from tests.auth.provider_jwt_support import provider_settings
 from tests.conftest import create_member
 
 
@@ -32,3 +35,11 @@ def local_user(
     )
     membership.is_deleted = False
     return user, membership
+
+
+def answering_provider(status: int, body: object, seen: list[httpx.Request]) -> SupabaseAuthClient:
+    def respond(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(status, json=body)
+
+    return SupabaseAuthClient(provider_settings(), transport=httpx.MockTransport(respond))

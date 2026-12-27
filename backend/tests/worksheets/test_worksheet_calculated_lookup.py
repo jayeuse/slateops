@@ -5,7 +5,6 @@ The value rows are written by hand, as in ``record_queries/test_calculated_query
 
 import csv
 import io
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -25,15 +24,6 @@ pytestmark = pytest.mark.integration
 
 PAID = "0190f3a0-0000-7000-8000-000000000001"
 EXPRESSION = "{f:00000000-0000-7000-8000-000000000000} * 1"
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 class World:

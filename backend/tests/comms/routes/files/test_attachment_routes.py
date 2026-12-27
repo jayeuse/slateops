@@ -6,6 +6,8 @@ from uuid import UUID
 import pytest
 from uuid6 import uuid7
 
+from tests.comms.routes.message_support import _ok, _root
+
 pytestmark = pytest.mark.integration
 FILE_KEYS = {
     "id",
@@ -23,15 +25,6 @@ FILE_KEYS = {
     "created_at",
     "updated_at",
 }
-
-
-def _root(conversation):
-    return f"/api/comms/conversations/{conversation}"
-
-
-def _ok(response, status=200):
-    assert response.status_code == status, response.text
-    return response.json()
 
 
 def _hidden(response, content):

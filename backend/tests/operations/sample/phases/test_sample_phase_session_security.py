@@ -14,6 +14,7 @@ from operations.sample.client import SampleClient
 from operations.sample.phases.actions import PhaseExecutionContext, execute_phase_action
 from operations.sample.phases.plan import phase_action_to_manifest, plan_phases
 from operations.sample.phases.verification import verify_phases
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.phases.sample_phase_verification_helpers import (
     _list_payload,
     _server_revocation_event,
@@ -71,9 +72,7 @@ def test_real_session_revocation_security_evidence_is_required_and_bound(
         path = request.url.path
         requests.append((request.method, path))
         if path == "/api/auth/login":
-            return httpx.Response(
-                200, headers={"Set-Cookie": "slateops_csrf=fixture; Path=/"}, json={"ok": True}
-            )
+            return login_reply()
         if not verifying and request.method == "GET" and path == "/api/auth/sessions":
             return httpx.Response(
                 200,

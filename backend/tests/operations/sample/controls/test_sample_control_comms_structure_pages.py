@@ -11,6 +11,7 @@ from operations.sample.controls.comms_structure_common import StructureRun
 from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_reply
 
 ORG = "0190a000-0000-7000-8000-00000000000a"
 
@@ -33,7 +34,7 @@ def test_member_readback_reads_every_page(tmp_path) -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/auth/login":
-            return httpx.Response(200, headers={"Set-Cookie": "slateops_csrf=fixture; Path=/"})
+            return login_reply()
         limit = int(request.url.params.get("limit", "25"))
         offset = int(request.url.params.get("offset", "0"))
         items = members[offset : offset + limit]

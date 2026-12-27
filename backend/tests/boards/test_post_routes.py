@@ -18,7 +18,7 @@ from app.systems.boards.post_pin_router import router as pin_router
 from app.systems.boards.post_router import router
 from app.systems.boards.post_schemas import PostCreate, PostSchedule
 from app.systems.manage.audit.models import AuditAction, AuditLog
-from tests.boards.support import client, grant, member, project_board
+from tests.boards.support import client, grant, member, post_payload, project_board
 
 _LEVELS = {"view": AccessLevel.READ, "edit": AccessLevel.WRITE, "manage": AccessLevel.MANAGE}
 
@@ -43,17 +43,8 @@ def _grant(db: Session, board: Board, actor: User, permission: str) -> None:
     grant(db, board, [actor], _LEVELS.get(permission, permission))
 
 
-def _create_payload(board_revision: int, **changes: object) -> dict[str, object]:
-    return {
-        "board_revision": board_revision,
-        "title": "Opening notice",
-        "body": "The office is open.",
-        **changes,
-    }
-
-
 def test_post_input_rejects_audiences_unknown_fields_and_non_utc_timing() -> None:
-    valid = _create_payload(1)
+    valid = post_payload(1)
     assert PostCreate.model_validate(valid).title == "Opening notice"
     for candidate in (
         {**valid, "audience": {"kind": "everyone"}},
@@ -100,7 +91,7 @@ def test_views_show_readers_the_published_version_and_writers_their_own_drafts(
     db.commit()
     root = f"/api/boards/{board.id}/posts"
     author_client = _client(db, author)
-    created = author_client.post(root, json=_create_payload(1))
+    created = author_client.post(root, json=post_payload(1))
     item_id = created.json()["id"]
     author_client.post(
         f"{root}/{item_id}/publish",
@@ -110,7 +101,7 @@ def test_views_show_readers_the_published_version_and_writers_their_own_drafts(
         f"{root}/{item_id}",
         json={"board_revision": 3, "post_revision": 2, "title": "Unpublished edit"},
     )
-    draft = author_client.post(root, json=_create_payload(4, title="Only a draft"))
+    draft = author_client.post(root, json=post_payload(4, title="Only a draft"))
     assert draft.status_code == 201
 
     shown = _client(db, reader).get(f"{root}?view=published").json()
@@ -139,7 +130,7 @@ def test_post_publication_retry_archive_restore_and_delete(integration_owner_db:
     root = f"/api/boards/{board.id}/posts"
     owner_client, manager_client = _client(db, owner), _client(db, manager)
 
-    created = owner_client.post(root, json=_create_payload(1))
+    created = owner_client.post(root, json=post_payload(1))
     assert created.status_code == 201
     post_id = created.json()["id"]
     assert created.json() == {"id": post_id, "post_revision": 1, "board_revision": 2}
@@ -206,7 +197,7 @@ def test_post_rejects_stale_and_unmanaged_writes_without_partial_changes(
     db.commit()
     root = f"/api/boards/{board.id}/posts"
     api = _client(db, editor)
-    created = api.post(root, json=_create_payload(1))
+    created = api.post(root, json=post_payload(1))
     assert created.status_code == 201
     item_id = created.json()["id"]
 
@@ -489,7 +480,7 @@ def test_post_pin_keeps_wall_status_version_and_draft_and_audits(
     root = f"/api/boards/{board.id}/posts"
     author_api, manager_api = _client(db, author), _client(db, manager)
 
-    created = author_api.post(root, json=_create_payload(1, title="Target post", body="Wall v1"))
+    created = author_api.post(root, json=post_payload(1, title="Target post", body="Wall v1"))
     assert created.status_code == 201
     target_id = created.json()["id"]
     published = author_api.post(
@@ -510,7 +501,7 @@ def test_post_pin_keeps_wall_status_version_and_draft_and_audits(
         )
         assert patched.status_code == 200
         board_rev, post_rev = patched.json()["board_revision"], patched.json()["post_revision"]
-    newer = author_api.post(root, json=_create_payload(board_rev, title="Newer post"))
+    newer = author_api.post(root, json=post_payload(board_rev, title="Newer post"))
     assert newer.status_code == 201
     newer_id = newer.json()["id"]
     newer_pub = author_api.post(

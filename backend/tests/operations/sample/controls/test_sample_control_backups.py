@@ -15,6 +15,7 @@ from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import SamplePhaseActionError
 from operations.sample.phases.plan import phase_action_to_manifest
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_response
 from tests.operations.sample.controls.test_sample_control_host_delivery import (
     host_dataset as host_dataset,
 )
@@ -24,7 +25,7 @@ from tests.operations.sample.controls.test_sample_control_host_delivery import (
 from tests.operations.sample.controls.test_sample_control_host_delivery import (
     topology_runtime as topology_runtime,
 )
-from tests.operations.sample.controls.test_sample_control_sandbox import _context, _login_response
+from tests.operations.sample.controls.test_sample_control_sandbox import _context
 
 OPERATOR_ID = "0b6f1f5e-2c39-4f4e-9d0a-0c2bb1f6a1d4"
 
@@ -132,7 +133,7 @@ class BackupWire:
         }
 
     def handle(self, request):
-        if response := _login_response(request):
+        if response := login_response(request):
             return response
         self.requests.append(request)
         method, path = request.method, request.url.path

@@ -1,6 +1,5 @@
 """Routes 16 to 19: sharing a sheet (V2, V5, V6, V9, L7, D14 R1; SH-8 to SH-11)."""
 
-from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 
@@ -17,25 +16,11 @@ from app.systems.access.policy.models import AccessLevel, Group, GroupMember
 from app.systems.access.users.models import User, UserRole
 from tests.conftest import create_member, create_organization, membership_of
 from tests.rbac.support import _client, add_user, make_group_access
-from tests.worksheets.support import SheetWorld, sheet_world
+from tests.worksheets.support import SheetWorld
 
 pytestmark = pytest.mark.integration
 TARGET_NOT_FOUND = {"detail": {"code": "share_target_not_found",
                                "message": "Person or group not found"}}
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
-
-
-@pytest.fixture
-def world(integration_db: Session) -> SheetWorld:
-    return sheet_world(integration_db)
 
 
 def _as(application: FastAPI, db: Session, person: User) -> TestClient:

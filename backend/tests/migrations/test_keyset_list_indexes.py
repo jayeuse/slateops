@@ -6,21 +6,22 @@ sees the index names; these tests own what it cannot: the concurrent form, the o
 build and drop, the downgrade, and that record and link writes commit while a build waits.
 """
 
-import os
 import re
 from collections.abc import Iterator
-from contextlib import contextmanager
 
 import pytest
-from sqlalchemy import Engine, event, text
+from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import NullPool
 
 from app.systems.sandbox.fields.models import Field, FieldType
 from app.systems.sandbox.records.models import Record
-from tests.conftest import alembic_heads, guarded_create_engine
-from tests.database_pool import dispose_process_engines
-from tests.operations.migration_support import guarded_migration_environment, run_alembic
+from tests.conftest import alembic_heads
+from tests.operations.migration_support import (
+    MigratedDatabase,
+    migrated_database,
+    migration_statements,
+    run_alembic,
+)
 from tests.race_support import join, start, wait_until_blocked_by
 from tests.rbac.support import add_department, add_module
 
@@ -35,18 +36,10 @@ TABLES = ("relationship_edges",)
 
 
 @pytest.fixture
-def migration() -> Iterator[tuple[dict[str, str], Engine]]:
+def migration() -> Iterator[MigratedDatabase]:
     """The test starts at the head and hands the database back at the head."""
-
-    environment = guarded_migration_environment()
-    [head] = alembic_heads()
-    dispose_process_engines()
-    engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
-    try:
-        yield environment, engine
-    finally:
-        run_alembic(environment, "upgrade", head)
-        engine.dispose()
+    with migrated_database() as database:
+        yield database
 
 
 def _indexes(engine: Engine) -> dict[str, tuple[str, bool]]:
@@ -82,22 +75,8 @@ def _security(engine: Engine) -> list[tuple[object, ...]]:
     return [*map(tuple, policies), *map(tuple, security)]
 
 
-@contextmanager
-def _statements() -> Iterator[list[str]]:
-    seen: list[str] = []
-
-    def record(_conn, _cursor, statement, _parameters, _context, _executemany) -> None:
-        seen.append(statement.strip())
-
-    event.listen(Engine, "before_cursor_execute", record)
-    try:
-        yield seen
-    finally:
-        event.remove(Engine, "before_cursor_execute", record)
-
-
 def test_the_revision_only_builds_and_drops_indexes_concurrently(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration
     upgraded, security = _indexes(engine), _security(engine)
@@ -109,11 +88,11 @@ def test_the_revision_only_builds_and_drops_indexes_concurrently(
 
     # Record only this revision's statements; later revisions change other tables.
     run_alembic(environment, "downgrade", REVISION)
-    with _statements() as down:
+    with migration_statements() as down:
         run_alembic(environment, "downgrade", PREVIOUS)
     restored = _indexes(engine)
     assert not set(NEW) & set(restored)
-    with _statements() as up:
+    with migration_statements() as up:
         # This revision's own statements; later revisions change other indexes.
         run_alembic(environment, "upgrade", REVISION)
 
@@ -144,7 +123,7 @@ def test_the_revision_only_builds_and_drops_indexes_concurrently(
 
 
 def test_record_and_link_writes_commit_while_a_build_waits_dbi_9(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration
     [head] = alembic_heads()

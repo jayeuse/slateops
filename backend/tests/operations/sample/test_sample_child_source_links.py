@@ -13,6 +13,7 @@ from operations.sample.episodes import plan_sessions, record_parents
 from operations.sample.packs.types import RelationshipSpec
 from operations.sample.population.activity import run_activity
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.test_sample_actor_access import _restricted_pack
 
 ANCHOR = date(2026, 9, 30)
@@ -121,14 +122,7 @@ def test_activity_links_a_source_child_after_both_records_exist(tmp_path):
     def handler(actor: str):
         def request(request: httpx.Request) -> httpx.Response:
             if request.url.path == "/api/auth/login":
-                return httpx.Response(
-                    200,
-                    json={"authenticated": True},
-                    headers=[
-                        ("set-cookie", "slateops_access=opaque; Path=/"),
-                        ("set-cookie", "slateops_csrf=csrf; Path=/"),
-                    ],
-                )
+                return login_reply()
             body = json.loads(request.content)
             if request.url.path == "/api/records":
                 record = queues[body["module_id"]].pop(0)

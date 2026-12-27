@@ -9,7 +9,6 @@ from datetime import date, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -37,7 +36,6 @@ from app.systems.openview.worksheets import router as worksheets
 from app.systems.openview.worksheets.models import Worksheet
 from app.systems.platform.files.providers import transfer_admission
 from app.systems.sandbox.fields.models import Field
-from operations.sample.client import SampleClient
 from operations.sample.controls.actions import plan_controls
 from operations.sample.controls.worksheets import (
     SHEET_ROUTES,
@@ -49,6 +47,7 @@ from operations.sample.phases.actions import PhaseExecutionContext
 from operations.sample.scenario import build_dataset
 from operations.sample.verification.route_coverage import SEEDER_ROUTES, read_route_evidence
 from tests.conftest import guarded_create_engine
+from tests.operations.sample.client_support import app_client
 from tests.organization_scope_support import scoped_override
 from tests.worksheets.committed_support import CommittedSheet
 from tests.worksheets.committed_support import committed_sheet as committed_sheet
@@ -84,26 +83,6 @@ def _api(runtime: Engine, actor: User, session_id: UUID) -> TestClient:
         return response
 
     return TestClient(app)
-
-
-def _client(api: TestClient, journal: Path) -> SampleClient:
-    def forward(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/api/auth/login":
-            return httpx.Response(200, json={"ok": True}, headers=[
-                ("Set-Cookie", "slateops_csrf=fixture; Path=/"),
-                ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly"),
-            ])  # fmt: skip
-        headers = {key: value for key, value in request.headers.items() if key != "host"}
-        response = api.request(request.method, str(request.url), content=request.content,
-                               headers=headers)  # fmt: skip
-        return httpx.Response(
-            response.status_code, headers=response.headers, content=response.content
-        )
-
-    client = SampleClient("http://testserver", "http://localhost:3000", journal,
-                          transport=httpx.MockTransport(forward))  # fmt: skip
-    assert client.login("fixture@example.test", "fixture-only").status_code == 200
-    return client
 
 
 def test_the_control_owns_every_sheet_route_of_the_coverage_list() -> None:
@@ -145,7 +124,7 @@ def test_the_sheet_control_calls_each_sheet_route_and_leaves_no_live_sheet(
     journal = tmp_path / "admin.jsonl"
     try:
         context = PhaseExecutionContext(
-            clients={"admin": _client(_api(runtime, admin, session.id), journal)},
+            clients={"admin": app_client(_api(runtime, admin, session.id), journal)},
             user_ids={"admin": str(admin.id), str(values["member_key"]): str(world.editor_id)},
             group_ids={}, department_ids={}, module_ids={}, field_ids={},
             mappings={

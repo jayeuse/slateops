@@ -21,6 +21,7 @@ from app.systems.platform.events.router import (
     get_event_principal,
     router,
 )
+from tests.events.support import never_disconnected, sequence_authorizer
 
 READABLE_MODULE = uuid7()
 ORGANIZATION = uuid7()
@@ -29,14 +30,14 @@ ORGANIZATION = uuid7()
 def test_event_stream_starts_with_resync_then_uses_comment_heartbeats() -> None:
     async def exercise() -> None:
         hub = EventHub()
-        request = SimpleNamespace(is_disconnected=_not_disconnected)
+        request = SimpleNamespace(is_disconnected=never_disconnected)
         user = EventViewer(user_id=uuid7(), role="member", module_ids=frozenset())
         stream = event_stream(
             request,
             hub,
             EventPrincipal("token"),
             heartbeat_seconds=0,
-            reauthorize=_sequence_authorizer(user, user),
+            reauthorize=sequence_authorizer(user, user),
         )
 
         assert await anext(stream) == b"event: resync\ndata: {}\n\n"
@@ -49,7 +50,7 @@ def test_event_stream_starts_with_resync_then_uses_comment_heartbeats() -> None:
 def test_event_stream_serializes_only_opaque_invalidation_metadata() -> None:
     async def exercise() -> None:
         hub = EventHub()
-        request = SimpleNamespace(is_disconnected=_not_disconnected)
+        request = SimpleNamespace(is_disconnected=never_disconnected)
         user = EventViewer(
             user_id=uuid7(), role="member", module_ids=frozenset({READABLE_MODULE}),
             org_id=ORGANIZATION,
@@ -59,7 +60,7 @@ def test_event_stream_serializes_only_opaque_invalidation_metadata() -> None:
             hub,
             EventPrincipal("token"),
             heartbeat_seconds=1,
-            reauthorize=_sequence_authorizer(user, user),
+            reauthorize=sequence_authorizer(user, user),
         )
 
         assert await anext(stream) == b"event: resync\ndata: {}\n\n"
@@ -84,14 +85,14 @@ def test_event_stream_emits_private_notification_without_a_recipient_identifier(
 
         hub = EventHub()
         recipient_id = uuid7()
-        request = SimpleNamespace(is_disconnected=_not_disconnected)
+        request = SimpleNamespace(is_disconnected=never_disconnected)
         user = EventViewer(user_id=recipient_id, role="member", module_ids=frozenset())
         stream = event_stream(
             request,
             hub,
             EventPrincipal("token"),
             heartbeat_seconds=1,
-            reauthorize=_sequence_authorizer(user, user),
+            reauthorize=sequence_authorizer(user, user),
         )
 
         assert await anext(stream) == b"event: resync\ndata: {}\n\n"
@@ -109,14 +110,14 @@ def test_event_stream_emits_private_notification_without_a_recipient_identifier(
 def test_event_stream_terminates_when_periodic_identity_check_is_revoked() -> None:
     async def exercise() -> None:
         hub = EventHub()
-        request = SimpleNamespace(is_disconnected=_not_disconnected)
+        request = SimpleNamespace(is_disconnected=never_disconnected)
         user = EventViewer(user_id=uuid7(), role="member", module_ids=frozenset())
         stream = event_stream(
             request,
             hub,
             EventPrincipal("token"),
             heartbeat_seconds=0,
-            reauthorize=_sequence_authorizer(user, None),
+            reauthorize=sequence_authorizer(user, None),
         )
 
         assert await anext(stream) == b"event: resync\ndata: {}\n\n"
@@ -130,7 +131,7 @@ def test_event_stream_terminates_when_periodic_identity_check_is_revoked() -> No
 def test_event_stream_rechecks_changed_permissions_before_delivery() -> None:
     async def exercise() -> None:
         hub = EventHub()
-        request = SimpleNamespace(is_disconnected=_not_disconnected)
+        request = SimpleNamespace(is_disconnected=never_disconnected)
         allowed = EventViewer(
             user_id=uuid7(), role="member", module_ids=frozenset({READABLE_MODULE}),
             org_id=ORGANIZATION,
@@ -143,7 +144,7 @@ def test_event_stream_rechecks_changed_permissions_before_delivery() -> None:
             hub,
             EventPrincipal("token"),
             heartbeat_seconds=1,
-            reauthorize=_sequence_authorizer(allowed, denied),
+            reauthorize=sequence_authorizer(allowed, denied),
         )
 
         assert await anext(stream) == b"event: resync\ndata: {}\n\n"
@@ -159,7 +160,7 @@ def test_event_stream_rechecks_changed_permissions_before_delivery() -> None:
 def test_board_access_revoke_and_grant_resync_before_delivering_queued_events() -> None:
     async def exercise() -> None:
         hub = EventHub()
-        request = SimpleNamespace(is_disconnected=_not_disconnected)
+        request = SimpleNamespace(is_disconnected=never_disconnected)
         board_id, user_id = uuid7(), uuid7()
         allowed = EventViewer(
             user_id, "member", frozenset(), board_ids=frozenset({board_id}), org_id=ORGANIZATION,
@@ -172,7 +173,7 @@ def test_board_access_revoke_and_grant_resync_before_delivering_queued_events() 
             hub,
             EventPrincipal("token"),
             heartbeat_seconds=0.1,
-            reauthorize=_sequence_authorizer(allowed, denied, denied, allowed, allowed),
+            reauthorize=sequence_authorizer(allowed, denied, denied, allowed, allowed),
         )
         event = InvalidationEvent("board_posts", board_id=board_id, org_id=ORGANIZATION)
 
@@ -326,10 +327,6 @@ def test_stalled_asgi_send_cancels_the_stream_and_releases_admission_slot() -> N
     asyncio.run(exercise())
 
 
-async def _not_disconnected() -> bool:
-    return False
-
-
 def _install_provider_auth(monkeypatch: pytest.MonkeyPatch, expected_token: str) -> None:
     class ProviderAuth:
         def verify_access_token(self, token: str) -> object:
@@ -339,10 +336,3 @@ def _install_provider_auth(monkeypatch: pytest.MonkeyPatch, expected_token: str)
     monkeypatch.setattr(events_router, "get_supabase_auth_client", ProviderAuth)
 
 
-def _sequence_authorizer(*users: object | None):
-    results = iter(users)
-
-    async def reauthorize(_principal: EventPrincipal) -> object | None:
-        return next(results)
-
-    return reauthorize

@@ -1,10 +1,8 @@
 """The revision that partitions `audit_logs` keeps every row, in both directions (D4)."""
 
 import importlib
-import os
 import subprocess
 from collections.abc import Iterator
-from dataclasses import dataclass
 from uuid import UUID
 
 import pytest
@@ -12,13 +10,15 @@ from alembic import op
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import Connection, Engine, text
-from sqlalchemy.pool import NullPool
 from uuid6 import uuid7
 
-from tests.conftest import alembic_heads, guarded_create_engine
-from tests.database_pool import dispose_process_engines
+from tests.conftest import alembic_heads
 from tests.migrations.audit_partition_support import partition_name
-from tests.operations.migration_support import guarded_migration_environment, run_alembic
+from tests.operations.migration_support import (
+    MigratedDatabase,
+    migrated_database,
+    run_alembic,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -53,25 +53,11 @@ _CATALOG = (
 )
 
 
-@dataclass(frozen=True)
-class _Migration:
-    environment: dict[str, str]
-    engine: Engine
-
-
 @pytest.fixture
-def migration() -> Iterator[_Migration]:
+def migration() -> Iterator[MigratedDatabase]:
     """The test starts at the head and hands the database back at the head."""
-
-    environment = guarded_migration_environment()
-    [head] = alembic_heads()
-    dispose_process_engines()
-    engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
-    try:
-        yield _Migration(environment, engine)
-    finally:
-        run_alembic(environment, "upgrade", head)
-        engine.dispose()
+    with migrated_database() as database:
+        yield database
 
 
 def _plain_catalog(engine: Engine) -> list[list[tuple[str, str]]]:
@@ -107,7 +93,7 @@ def _seed(connection: Connection) -> list[UUID]:
 
 
 def test_both_directions_keep_each_row_and_the_downgrade_rebuilds_the_plain_table(
-    migration: _Migration,
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration.environment, migration.engine
     [head] = alembic_heads()
@@ -162,7 +148,7 @@ def test_both_directions_keep_each_row_and_the_downgrade_rebuilds_the_plain_tabl
 
 
 def test_an_open_transaction_on_the_table_stops_the_upgrade_with_nothing_changed(
-    migration: _Migration,
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration.environment, migration.engine
     [head] = alembic_heads()
@@ -184,7 +170,7 @@ def test_an_open_transaction_on_the_table_stops_the_upgrade_with_nothing_changed
     "keeps_the_count", [False, True], ids=["every row lost", "one row changed"]
 )
 def test_a_copy_that_differs_from_its_source_stops_the_move_with_nothing_changed(
-    migration: _Migration, monkeypatch: pytest.MonkeyPatch, keeps_the_count: bool
+    migration: MigratedDatabase, monkeypatch: pytest.MonkeyPatch, keeps_the_count: bool
 ) -> None:
     environment, engine = migration.environment, migration.engine
     run_alembic(environment, "downgrade", PREVIOUS)

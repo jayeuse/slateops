@@ -12,6 +12,7 @@ from operations.sample.client import SampleClient, SampleWriteOutcomeUnknown
 from operations.sample.population import activity as sample_activity
 from operations.sample.population.activity import _link, _RuleWaits
 from operations.sample.population.run import SamplePopulationError
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.sample_datasets import sample_dataset
 
 ORIGIN = "https://workspace.example.test"
@@ -31,14 +32,7 @@ def _client(tmp_path: Path, handler: object) -> SampleClient:
 
 
 def _login() -> httpx.Response:
-    return httpx.Response(
-        200,
-        json={"authenticated": True},
-        headers=[
-            ("set-cookie", "slateops_access=opaque; Path=/"),
-            ("set-cookie", "slateops_csrf=csrf; Path=/"),
-        ],
-    )
+    return login_reply()
 
 
 def _handler(

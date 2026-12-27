@@ -19,6 +19,7 @@ from operations.sample.phases.actions import (
 from operations.sample.phases.plan import phase_action_to_manifest
 from operations.sample.scenario import build_dataset
 from operations.sample.verification.route_coverage import SEEDER_ROUTES, read_route_evidence
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.controls.comms_support import (
     ADMIN,
     AT,
@@ -129,14 +130,7 @@ def test_message_executor_covers_message_routes_and_checks_observed_state_withou
         nonlocal edits, deleted, read_seq, reads_before_edit, reads_after_edit
         assert request.headers["x-org"] == PRIMARY
         if request.url.path == "/api/auth/login":
-            return httpx.Response(
-                200,
-                json={"authenticated": True},
-                headers=[
-                    ("Set-Cookie", "slateops_csrf=fixture; Path=/"),
-                    ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly"),
-                ],
-            )
+            return login_reply()
         seen.append(request)
         method, path = request.method, request.url.path
         assert "if-match" not in request.headers

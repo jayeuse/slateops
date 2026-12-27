@@ -25,6 +25,7 @@ from operations.sample.packs.registry import get_pack, pack_keys
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.scenario import build_dataset
 from operations.sample.verification.route_coverage import SEEDER_ROUTES, read_route_evidence
+from tests.operations.sample.client_support import login_reply
 
 ANCHOR = datetime(2026, 9, 30, tzinfo=UTC).date()
 
@@ -116,14 +117,7 @@ def test_calculated_link_control_calls_three_routes_in_order_and_deletes_link(
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/auth/login":
-            return httpx.Response(
-                200,
-                json={"ok": True},
-                headers=[
-                    ("Set-Cookie", "slateops_csrf=fixture; Path=/"),
-                    ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly"),
-                ],
-            )
+            return login_reply()
         headers = {"X-Request-ID": _uuid(f"req:{len(calls)}")}
         path, method = request.url.path, request.method
         calls.append((method, path))
@@ -242,14 +236,7 @@ def test_calculated_link_control_refuses_mismatched_response_and_unplanned_actio
 
     def handler(_request: httpx.Request) -> httpx.Response:
         if _request.url.path == "/api/auth/login":
-            return httpx.Response(
-                200,
-                json={"ok": True},
-                headers=[
-                    ("Set-Cookie", "slateops_csrf=fixture; Path=/"),
-                    ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly"),
-                ],
-            )
+            return login_reply()
         return httpx.Response(
             201,
             headers={"X-Request-ID": _uuid("req")},

@@ -7,7 +7,6 @@ import httpx
 import pytest
 
 from operations.sample.blueprint import SampleDataset
-from operations.sample.client import SampleClient
 from operations.sample.controls.sandbox import (
     plan_sandbox_controls,
     verify_sandbox_controls,
@@ -15,6 +14,7 @@ from operations.sample.controls.sandbox import (
 from operations.sample.packs import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_response, signed_in_client
 
 ADMIN_ID = "6e6a48f9-77c2-44cc-8c4d-2f87a73d47e8"
 TEMP_VERSION_ID = "fc550514-f60a-4e3b-b483-880eed498014"
@@ -27,33 +27,9 @@ def _dataset(pack_key: str = "harbor") -> SampleDataset:
     )
 
 
-def _login_response(request: httpx.Request) -> httpx.Response | None:
-    if request.url.path != "/api/auth/login":
-        return None
-    return httpx.Response(
-        200,
-        headers=[
-            ("Set-Cookie", "slateops_csrf=fixture-csrf; Path=/; SameSite=Lax"),
-            ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly; SameSite=Lax"),
-        ],
-        json={"authenticated": True},
-    )
-
-
-def _client(tmp_path: Path, handler) -> SampleClient:
-    client = SampleClient(
-        "http://sample.test",
-        "http://localhost",
-        tmp_path / "requests.jsonl",
-        transport=httpx.MockTransport(handler),
-    )
-    assert client.login("sample@example.test", "fixture-only").status_code == 200
-    return client
-
-
 def _context(tmp_path: Path, handler) -> PhaseExecutionContext:
     return PhaseExecutionContext(
-        clients={"admin": _client(tmp_path, handler)},
+        clients={"admin": signed_in_client(tmp_path, handler)},
         user_ids={"admin": ADMIN_ID},
         group_ids={},
         department_ids={},
@@ -113,13 +89,13 @@ def test_sandbox_verifier_reports_malformed_recorded_plan(tmp_path: Path) -> Non
     dataset = _dataset()
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         pytest.fail(f"Unexpected request while rejecting malformed plan: {request.url.path}")
 
     counts, issues = verify_sandbox_controls(
-        _client(tmp_path, handler),
+        signed_in_client(tmp_path, handler),
         dataset,
         {"control_plan": [{}], "control_results": []},
         admin_id=ADMIN_ID,
@@ -137,7 +113,7 @@ def test_sandbox_page_readers_refuse_incomplete_serialized_pages(
     from operations.sample.controls.sandbox_verification import _read_final_page
 
     def handler(request: httpx.Request) -> httpx.Response:
-        login = _login_response(request)
+        login = login_response(request)
         if login is not None:
             return login
         assert request.method == "GET"

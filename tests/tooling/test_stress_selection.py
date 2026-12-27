@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import subprocess
 import tempfile
 import unittest
 from datetime import date
@@ -13,6 +12,8 @@ from pathlib import Path
 from unittest import mock
 
 from scripts import stress_selection
+
+from tests.tooling.git_support import git
 
 SUNDAY = date(2026, 11, 8)
 SATURDAY = date(2026, 11, 7)
@@ -99,25 +100,20 @@ class StressSelectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
 
-            def git(*arguments: str) -> None:
-                subprocess.run(["git", *arguments], cwd=root, check=True, capture_output=True)
-
-            git("init", "-q")
-            git("config", "user.email", "ci@example.invalid")
-            git("config", "user.name", "CI Test")
+            git(root, "init", "-q")
             http = root / "frontend/tests/http"
             http.mkdir(parents=True)
             for name in ("old", "new", "gone", "comms-timeline-performance"):
                 (http / f"{name}.spec.ts").write_text("// first\n")
                 (http / "helper.ts").write_text(name)
-                git("add", ".")
-                git("commit", "-qm", name)
+                git(root, "add", ".")
+                git(root, "commit", "-qm", name)
             (http / "gone.spec.ts").unlink()
-            git("add", ".")
-            git("commit", "-qm", "remove gone")
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "remove gone")
             (http / "old.spec.ts").write_text("// second\n")
-            git("add", ".")
-            git("commit", "-qm", "touch old")
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "touch old")
 
             self.assertEqual(
                 stress_selection.changed_specs(7, root),

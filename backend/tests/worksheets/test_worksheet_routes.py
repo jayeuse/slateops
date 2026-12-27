@@ -3,7 +3,6 @@
 SH-1, SH-2, SH-3, SH-4, SH-6, SH-7, SH-18, SH-41, SH-67.
 """
 
-from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 
@@ -24,15 +23,6 @@ from tests.worksheets.support import STRUCTURE, SheetWorld, add_sheet, sheet_wor
 
 pytestmark = pytest.mark.integration
 NOT_FOUND = {"detail": {"code": "worksheet_not_found", "message": "Sheet not found"}}
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 def _body(response: Any) -> Any:

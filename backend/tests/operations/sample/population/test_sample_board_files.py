@@ -10,7 +10,6 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from operations.sample.client import SampleClient
 from operations.sample.dummy_files import MEDIA_TYPES, dummy_file, extension_of
 from operations.sample.packs.registry import get_pack, pack_keys
 from operations.sample.population.board_files import (
@@ -20,6 +19,7 @@ from operations.sample.population.board_files import (
 )
 from operations.sample.population.board_steps import BoardMeta, plan_board_steps
 from operations.sample.population.boards import project_board_logical_id
+from tests.operations.sample.client_support import login_reply, signed_in_client
 
 BOARD_ID = "a36755cf-e6ed-4da7-bdee-d9154423b3fb"
 POST_ID = "271570e8-4c3c-4a0b-8879-ab374a1fc9c3"
@@ -78,25 +78,7 @@ def test_seeded_files_attach_before_the_post_life_cycle_and_avoid_the_anchor(
 
 
 def _login() -> httpx.Response:
-    return httpx.Response(
-        200,
-        headers=[
-            ("Set-Cookie", "slateops_csrf=fixture; Path=/"),
-            ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly"),
-        ],
-        json={"ok": True},
-    )
-
-
-def _client(tmp_path: Path, handler) -> SampleClient:
-    client = SampleClient(
-        "http://sample.test",
-        "http://localhost",
-        tmp_path / "requests.jsonl",
-        transport=httpx.MockTransport(handler),
-    )
-    assert client.login("sample@example.test", "fixture-only").status_code == 200
-    return client
+    return login_reply()
 
 
 def test_seeded_file_reserves_uploads_raw_bytes_then_attaches_to_the_draft(
@@ -123,7 +105,7 @@ def test_seeded_file_reserves_uploads_raw_bytes_then_attaches_to_the_draft(
             return httpx.Response(200, json={"id": POST_ID, "post_revision": 4})
         return httpx.Response(200, json={**file, "state": "ready"})
 
-    with _client(tmp_path, handler) as client:
+    with signed_in_client(tmp_path, handler) as client:
         assert attach_seeded_file(client, BOARD_ID, "post", POST_ID, name) == FILE_ID
 
     reserve, upload, *_, attach = seen
@@ -188,7 +170,7 @@ def test_readback_downloads_one_file_per_type_and_checks_headers_and_bytes(
             content += b" "
         return httpx.Response(200, content=content, headers=headers)
 
-    with _client(tmp_path, handler) as client:
+    with signed_in_client(tmp_path, handler) as client:
         checked, issues = verify_seeded_attachments(client, mappings=mappings, organization=pack)
 
     assert len(chosen) == len({extension_of(i.filename) for i in chosen})

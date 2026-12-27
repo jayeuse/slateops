@@ -1,6 +1,5 @@
 """A change past a sheet limit is refused with 422 `worksheet_limit` (F6, D8; SH-44)."""
 
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -17,15 +16,6 @@ TEXTS = {
     "columns": [{"key": f"c{index}", "name": f"Text {index}", "type": "text"}
                 for index in range(1, 10)],
 }
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 @pytest.fixture

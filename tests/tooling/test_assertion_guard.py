@@ -10,6 +10,8 @@ from pathlib import Path
 
 from scripts import assertion_guard as guard
 
+from tests.tooling.git_support import git
+
 
 def change(path: str, removed: list[str] = (), added: list[str] = (), status: str = "M"):
     return guard.FileChange(path=path, status=status, removed=list(removed), added=list(added))
@@ -592,27 +594,20 @@ class GitCollectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
 
-            def git(*args):
-                return subprocess.run(
-                    ["git", *args], cwd=root, check=True, capture_output=True, text=True
-                )
-
-            git("init", "-q")
-            git("config", "user.email", "ci@example.invalid")
-            git("config", "user.name", "CI Test")
+            git(root, "init", "-q")
             file = root / path
             file.parent.mkdir(parents=True)
             comment = "//" if path.endswith(".ts") else "#"
             # Stable context also lets Git recognize formatting plus a rename.
             context = "".join(f"{comment} unchanged context {n}\n" for n in range(30))
             file.write_text(context + before)
-            git("add", ".")
-            git("commit", "-qm", "base")
-            base = git("rev-parse", "HEAD").stdout.strip()
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "base")
+            base = git(root, "rev-parse", "HEAD")
             if renamed_path:
                 renamed = root / renamed_path
                 renamed.parent.mkdir(parents=True, exist_ok=True)
-                git("mv", str(file), str(renamed))
+                git(root, "mv", str(file), str(renamed))
                 file = renamed
             file.write_text(context + after)
             changes = guard.collect_changes(root, base)
@@ -732,20 +727,15 @@ class GitCollectionTests(unittest.TestCase):
     def test_collects_committed_unstaged_untracked_and_deleted_test_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            git = lambda *args: subprocess.run(  # noqa: E731
-                ["git", *args], cwd=root, check=True, capture_output=True, text=True
-            )
-            git("init", "-q")
-            git("config", "user.email", "ci@example.invalid")
-            git("config", "user.name", "CI Test")
+            git(root, "init", "-q")
             kept = root / "backend/tests/test_kept.py"
             gone = root / "backend/tests/test_gone.py"
             kept.parent.mkdir(parents=True)
             kept.write_text("def test_a():\n    assert 1 == 1\n    assert 2 == 2\n")
             gone.write_text("def test_b():\n    assert 3 == 3\n")
-            git("add", ".")
-            git("commit", "-qm", "base")
-            base = git("rev-parse", "HEAD").stdout.strip()
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "base")
+            base = git(root, "rev-parse", "HEAD")
 
             kept.write_text("def test_a():\n    assert 1 == 1\n")
             gone.unlink()
@@ -762,25 +752,20 @@ class GitCollectionTests(unittest.TestCase):
     def test_a_committed_rename_keeps_its_old_path(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            git = lambda *args: subprocess.run(  # noqa: E731
-                ["git", *args], cwd=root, check=True, capture_output=True, text=True
-            )
-            git("init", "-q")
-            git("config", "user.email", "ci@example.invalid")
-            git("config", "user.name", "CI Test")
+            git(root, "init", "-q")
             old = root / "frontend/tests/http/a.spec.ts"
             old.parent.mkdir(parents=True)
             body = "".join(f"test('t{n}', () => {{ expect({n}).toBe({n}); }});\n" for n in range(9))
             old.write_text(body)
-            git("add", ".")
-            git("commit", "-qm", "base")
-            base = git("rev-parse", "HEAD").stdout.strip()
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "base")
+            base = git(root, "rev-parse", "HEAD")
 
             new = root / "frontend/tests/isolated/a.spec.ts"
             new.parent.mkdir(parents=True)
-            git("mv", str(old), str(new))
+            git(root, "mv", str(old), str(new))
             new.write_text(body.replace("test('t8', () => { expect(8).toBe(8); });\n", ""))
-            git("commit", "-qam", "move")
+            git(root, "commit", "-qam", "move")
 
             changes = {item.path: item for item in guard.collect_changes(root, base)}
             moved = changes["frontend/tests/isolated/a.spec.ts"]

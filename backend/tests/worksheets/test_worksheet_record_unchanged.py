@@ -26,15 +26,6 @@ from tests.worksheets.support import Students, add_students, editable_structure,
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture(scope="module")
-def application() -> Any:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
-
-
 def _record_facts(db: Session, application: FastAPI, person: Any, record: Record) -> Any:
     db.refresh(record)
     columns = {column.key: getattr(record, column.key) for column in Record.__table__.columns}

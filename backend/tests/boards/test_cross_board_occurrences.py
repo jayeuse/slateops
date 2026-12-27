@@ -1,14 +1,11 @@
 """My calendar's one read of event occurrences across every readable active Board."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import date
 from typing import Any
 from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event as sqlalchemy_event
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -33,6 +30,7 @@ from tests.boards.support import (
 )
 from tests.organization_scope_support import scoped_override
 from tests.route_app_support import route_app
+from tests.statement_support import recorded_statements
 
 ROOT = "/api/boards/occurrences"
 NOVEMBER = {"window_start": "2026-11-01", "window_end": "2026-11-30"}
@@ -252,27 +250,10 @@ def test_the_cross_board_path_is_not_captured_by_board_id_routes(
     assert [item["event"]["title"] for item in response.json()["items"]] == ["Routed"]
 
 
-@contextmanager
-def _statements(db: Session) -> Iterator[list[str]]:
-    executed: list[str] = []
-    engine = db.get_bind().engine
-
-    def record(_connection: object, _cursor: object, statement: str, *_args: object) -> None:
-        # Binding the transaction to its organization is infrastructure, not route work.
-        if "set_config('slateops.org_id'" not in statement:
-            executed.append(" ".join(statement.split())[:160])
-
-    sqlalchemy_event.listen(engine, "before_cursor_execute", record)
-    try:
-        yield executed
-    finally:
-        sqlalchemy_event.remove(engine, "before_cursor_execute", record)
-
-
 def _count(db: Session, actor: User, board_ids: list[UUID]) -> int:
     reader = client(db, actor, router)
     params = {**NOVEMBER, "board_id": [str(board_id) for board_id in board_ids]}
-    with _statements(db) as executed:
+    with recorded_statements(db.get_bind().engine) as executed:
         response = reader.get(ROOT, params=params)
     assert response.status_code == 200, response.text
     assert len(response.json()["boards"]) == len(board_ids)

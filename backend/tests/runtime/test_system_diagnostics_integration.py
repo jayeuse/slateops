@@ -7,16 +7,14 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, text
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.common.dependencies.auth import get_current_user
-from app.core.database.organization_scope import scope_session
 from app.core.database.session import get_db
 from app.main import create_app
 from app.systems.access.users.models import Membership, User
-from app.systems.manage.audit.models import AuditLog, SecurityEvent
 from app.systems.manage.health import history, service
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.platform.files.models import File
@@ -27,6 +25,7 @@ from tests.runtime.health_support import (
     add_server_error,
     clear_samples,
     committed_organization,
+    organization_written_counts,
     owner_engine,
     remove_organizations,
     remove_server_errors,
@@ -135,14 +134,6 @@ def _client(db: Session, actor: User | None) -> TestClient:
     return TestClient(application)
 
 
-def _written(db: Session, org_id: UUID) -> tuple[int, int]:
-    scope_session(db, org_id)
-    return (
-        db.scalar(select(func.count()).select_from(AuditLog)) or 0,
-        db.scalar(select(func.count()).select_from(SecurityEvent)) or 0,
-    )
-
-
 def _attachment(response, kind: str) -> None:
     assert response.headers["Cache-Control"] == "no-store"
     assert re.fullmatch(
@@ -154,7 +145,7 @@ def _attachment(response, kind: str) -> None:
 def test_s6_c2_i17_the_installation_owner_downloads_the_whole_installation(world):
     db, facts = world
     errors = facts["errors"]
-    before = _written(db, facts["first"])
+    before = organization_written_counts(db, facts["first"])
 
     response = _client(db, facts["people"]["owner"]).get(INSTALLATION)
 
@@ -191,13 +182,13 @@ def test_s6_c2_i17_the_installation_owner_downloads_the_whole_installation(world
     }
     assert body["server_errors"]["total_30d"] >= 4
     # No audit row or security event for the download (J2 A).
-    assert _written(db, facts["first"]) == before
+    assert organization_written_counts(db, facts["first"]) == before
 
 
 def test_s6_c3_i18_an_admin_downloads_only_their_organization(world):
     db, facts = world
     errors = facts["errors"]
-    before = _written(db, facts["first"])
+    before = organization_written_counts(db, facts["first"])
 
     response = _client(db, facts["people"]["admin"]).get(ORGANIZATION)
 
@@ -217,7 +208,7 @@ def test_s6_c3_i18_an_admin_downloads_only_their_organization(world):
                for item in items)
     for installation_only in (str(facts["second"]), "database", "workers", "samples", "4096"):
         assert installation_only not in response.text
-    assert _written(db, facts["first"]) == before
+    assert organization_written_counts(db, facts["first"]) == before
 
 
 def test_s6_c4_i19_members_guests_and_plain_admins_cannot_download(world):

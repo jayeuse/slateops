@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections import Counter, defaultdict
 from datetime import date
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -28,11 +27,11 @@ from operations.sample.history import plan_history
 from operations.sample.packs.registry import get_pack, pack_keys
 from operations.sample.scenario import build_dataset
 from operations.seed_sample_data import build_plan_summary
+from tests.operations.sample.packs.pack_support import marked
 from tests.operations.sample.packs.test_school_access import _LEVEL_RANK, _module_level
 from tests.operations.sample.packs.test_school_consistency import pupil_codes
 from tests.operations.sample.packs.test_school_content import _content_text
 from tests.operations.sample.sample_datasets import sample_dataset
-from tests.operations.sample.test_sample_text import MARKERS, RESERVED_DOMAIN
 
 ANCHOR = date(2026, 9, 30)
 
@@ -215,13 +214,7 @@ def test_all_school_generated_text_passes_the_marker_rule():
         )
     ]
     SandboxDocument.model_validate(dataset.document)
-    offenders = []
-    for value in values:
-        cleaned = RESERVED_DOMAIN.sub(" ", value)
-        for phrase in pack.text.trade_phrases:
-            cleaned = re.sub(re.escape(phrase), " ", cleaned, flags=re.IGNORECASE)
-        if MARKERS.search(cleaned):
-            offenders.append(value)
+    offenders = [value for value in values if marked(pack, value)]
     assert offenders == []
 
 

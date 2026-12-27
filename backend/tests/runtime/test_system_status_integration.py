@@ -10,17 +10,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_current_user
-from app.core.database.organization_scope import scope_session
 from app.core.database.session import get_db
 from app.main import create_app
 from app.systems.access.policy.models import AccessLevel, Group, GroupAccess, GroupMember
 from app.systems.access.users.models import User
-from app.systems.manage.audit.models import AuditLog, SecurityEvent
 from app.systems.manage.backups.models import BackupPolicy
 from app.systems.manage.health import history, service
 from app.systems.sandbox.departments.models import Department
 from tests.conftest import create_member, create_organization
 from tests.organization_scope_support import scoped_override
+from tests.runtime.health_support import organization_written_counts
 
 pytestmark = pytest.mark.integration
 
@@ -76,18 +75,9 @@ def _get_status(db: Session, actor: User):
     return TestClient(application).get("/api/system/status")
 
 
-def _written(db: Session, org_id: UUID) -> tuple[int, int]:
-    # Count under one fixed organization binding; each request rebinds the shared session.
-    scope_session(db, org_id)
-    return (
-        db.scalar(select(func.count()).select_from(AuditLog)) or 0,
-        db.scalar(select(func.count()).select_from(SecurityEvent)) or 0,
-    )
-
-
 def test_s2_c1_c10_every_role_reads_the_status_and_no_audit_or_security_row_is_written(people):
     db, org_id, actors = people
-    before = _written(db, org_id)
+    before = organization_written_counts(db, org_id)
 
     answers = {
         role: _get_status(db, actors[role])
@@ -112,7 +102,7 @@ def test_s2_c1_c10_every_role_reads_the_status_and_no_audit_or_security_row_is_w
         },
         "request_id": refused.headers["X-Request-ID"],
     }
-    assert _written(db, org_id) == before
+    assert organization_written_counts(db, org_id) == before
 
 
 def _backup_facts(db: Session) -> tuple[int, object]:
@@ -123,7 +113,7 @@ def _backup_facts(db: Session) -> tuple[int, object]:
 
 def test_s3_c1_c6_only_an_admin_gets_the_organization_part_and_it_writes_nothing(people):
     db, org_id, actors = people
-    before = (_written(db, org_id), _backup_facts(db))
+    before = (organization_written_counts(db, org_id), _backup_facts(db))
 
     answers = {
         role: _get_status(db, actors[role])
@@ -143,4 +133,4 @@ def test_s3_c1_c6_only_an_admin_gets_the_organization_part_and_it_writes_nothing
     assert organization["failed_sign_ins"] == 0
     assert organization["lockouts"] == 0
     assert organization["since"].endswith("Z")
-    assert (_written(db, org_id), _backup_facts(db)) == before
+    assert (organization_written_counts(db, org_id), _backup_facts(db)) == before

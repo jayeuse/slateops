@@ -10,7 +10,6 @@ browser leaves it out, so it stays blank (X12).
 import csv
 import io
 import re
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -86,15 +85,6 @@ def test_formula_like_text_is_exactly_what_the_record_export_escapes() -> None:
             if text.startswith("'"):
                 continue
             assert (NEEDS_MARK.match(text) is not None) == (safe_text(text) != text), text
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 @pytest.mark.integration

@@ -12,6 +12,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
+from tests.tooling.git_support import git
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -60,15 +62,8 @@ class CiWorkflowContractTests(unittest.TestCase):
 
     @staticmethod
     def diverged_backend_checkout(root: Path) -> tuple[str, str]:
-        def git(*arguments: str) -> str:
-            return subprocess.run(
-                ["git", *arguments], cwd=root, check=True, capture_output=True, text=True
-            ).stdout.strip()
-
         root.mkdir()
-        git("init", "-q")
-        git("config", "user.email", "ci@example.invalid")
-        git("config", "user.name", "CI Test")
+        git(root, "init", "-q")
         (root / "scripts").mkdir()
         for script in ("ci_scope.py", "assertion_guard.py"):
             shutil.copyfile(ROOT / "scripts" / script, root / "scripts" / script)
@@ -76,19 +71,19 @@ class CiWorkflowContractTests(unittest.TestCase):
         test.parent.mkdir(parents=True)
         original = "def test_original():\n    assert value == 1\n"
         test.write_text(original)
-        git("add", ".")
-        git("commit", "-qm", "P: common ancestor")
-        fork = git("rev-parse", "HEAD")
+        git(root, "add", ".")
+        git(root, "commit", "-qm", "P: common ancestor")
+        fork = git(root, "rev-parse", "HEAD")
         test.write_text(original + "\ndef test_target_only():\n    assert target_value == 2\n")
-        git("add", ".")
-        git("commit", "-qm", "B: target-only assertion")
-        target = git("rev-parse", "HEAD")
-        git("checkout", "-q", "--detach", fork)
+        git(root, "add", ".")
+        git(root, "commit", "-qm", "B: target-only assertion")
+        target = git(root, "rev-parse", "HEAD")
+        git(root, "checkout", "-q", "--detach", fork)
         product = root / "backend/app/head.py"
         product.parent.mkdir()
         product.write_text("HEAD_VALUE = 3\n")
-        git("add", ".")
-        git("commit", "-qm", "H: head-only backend change")
+        git(root, "add", ".")
+        git(root, "commit", "-qm", "H: head-only backend change")
         return fork, target
 
     def test_backend_pr_comparisons_use_the_fork_point_of_a_diverged_target(self):
@@ -346,8 +341,7 @@ class CiWorkflowContractTests(unittest.TestCase):
             (
                 http,
                 11,
-                "- name: Run browser tests against the static export\n"
-                "        timeout-minutes: 9\n",
+                "- name: Run browser tests against the static export\n        timeout-minutes: 9\n",
             ),
             (
                 measure,

@@ -12,7 +12,6 @@ from __future__ import annotations
 import hashlib
 import http.server
 import json
-import subprocess
 import tarfile
 import tempfile
 import textwrap
@@ -26,6 +25,8 @@ from unittest import mock
 from scripts import release_sources
 from scripts.release_artifacts import AlpinePackage
 from scripts.release_sources import SourceError
+
+from tests.tooling.git_support import git
 
 ORIG = b"upstream source"
 DEBIAN_TAR = b"debian folder"
@@ -102,17 +103,6 @@ def busybox_apkbuild() -> bytes:
     ).encode()
 
 
-def git(*arguments: str, cwd: Path) -> str:
-    result = subprocess.run(
-        ["git", "-c", "user.name=test", "-c", "user.email=test@example.org", *arguments],
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return result.stdout.strip()
-
-
 def aports_mirror(root: Path, folders: dict[str, dict[str, bytes]]) -> tuple[str, str]:
     """A local git repository in place of Alpine's aports mirror; return its URL and commit.
 
@@ -120,18 +110,18 @@ def aports_mirror(root: Path, folders: dict[str, dict[str, bytes]]) -> tuple[str
     """
     repository = root / "aports"
     repository.mkdir()
-    git("init", "--quiet", cwd=repository)
+    git(repository, "init", "--quiet")
     for folder, files in folders.items():
         for name, content in files.items():
             path = repository / folder / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
     (repository / "README").write_text("aports\n")
-    git("add", "--all", cwd=repository)
-    git("commit", "--quiet", "--message", "release", cwd=repository)
-    git("config", "uploadpack.allowFilter", "true", cwd=repository)
-    git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=repository)
-    return repository.as_uri(), git("rev-parse", "HEAD", cwd=repository)
+    git(repository, "add", "--all")
+    git(repository, "commit", "--quiet", "--message", "release")
+    git(repository, "config", "uploadpack.allowFilter", "true")
+    git(repository, "config", "uploadpack.allowAnySHA1InWant", "true")
+    return repository.as_uri(), git(repository, "rev-parse", "HEAD")
 
 
 def busybox_mirror(root: Path, repository: str = "main") -> tuple[str, str]:

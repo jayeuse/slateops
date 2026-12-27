@@ -4,7 +4,7 @@ from hashlib import sha256
 from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.systems.access.users.models import User, UserStatus
@@ -174,3 +174,25 @@ def bound_field(db: Session, kind: str, sandbox_id: str) -> Field:
     value = db.get(Field, binding(db, kind, sandbox_id).field_id)
     assert value is not None
     return value
+
+
+def number_field(field_id: str, name: str) -> dict[str, object]:
+    return {
+        "id": field_id,
+        "name": name,
+        "type": "Number",
+        "required": False,
+        "closed": False,
+        "config": {"kind": "number", "defaultValue": None},
+    }
+
+
+def next_position(db: Session, module_id: UUID) -> int:
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(Field)
+            .where(Field.module_id == module_id, Field.is_deleted.is_(False))
+        )
+        or 0
+    )

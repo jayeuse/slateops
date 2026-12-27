@@ -19,6 +19,8 @@ from unittest import mock
 from scripts import release_artifacts
 from scripts.release_artifacts import ReleaseError
 
+from tests.tooling.git_support import git
+
 ROOT = Path(__file__).resolve().parents[2]
 DIGEST_A = "sha256:" + "a" * 64
 DIGEST_B = "sha256:" + "b" * 64
@@ -189,28 +191,21 @@ def git_history(root: Path) -> dict[str, str]:
     """A repository like the workflow's checkout: origin/main, a pushed branch after it,
     and a commit that no remote branch contains."""
 
-    def git(*arguments: str) -> str:
-        return subprocess.run(
-            ["git", *arguments], cwd=root, check=True, capture_output=True, text=True
-        ).stdout.strip()
-
     def commit(message: str) -> str:
-        git("-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", message)
-        return git("rev-parse", "HEAD")
+        git(root, "commit", "-q", "--allow-empty", "-m", message)
+        return git(root, "rev-parse", "HEAD")
 
     (root / "backend").mkdir(parents=True)
     (root / "frontend").mkdir()
     (root / "backend/pyproject.toml").write_text('[project]\nname = "x"\nversion = "0.2.0"\n')
     (root / "frontend/package.json").write_text('{"name": "x", "version": "0.2.0"}\n')
-    git("init", "-q", "-b", "main")
-    git("config", "user.email", "ci@example.invalid")
-    git("config", "user.name", "CI Test")
-    git("add", ".")
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", ".")
     commits = {"main": commit("on main")}
-    git("update-ref", "refs/remotes/origin/main", commits["main"])
-    git("switch", "-q", "-c", "feat/windows-installer")
+    git(root, "update-ref", "refs/remotes/origin/main", commits["main"])
+    git(root, "switch", "-q", "-c", "feat/windows-installer")
     commits["branch"] = commit("on the branch")
-    git("update-ref", "refs/remotes/origin/feat/windows-installer", commits["branch"])
+    git(root, "update-ref", "refs/remotes/origin/feat/windows-installer", commits["branch"])
     commits["unpushed"] = commit("not pushed")
     return commits
 

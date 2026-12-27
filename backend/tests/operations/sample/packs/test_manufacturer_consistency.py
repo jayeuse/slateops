@@ -13,6 +13,7 @@ from operations.sample.blueprint import SampleDataset, SampleRecord
 from operations.sample.history import status_label
 from operations.sample.packs.manufacturer import PACK
 from operations.sample.population.board_entries import validate_board_scenarios
+from tests.operations.sample.packs.pack_support import edges, field_number, field_value
 from tests.operations.sample.sample_datasets import sample_dataset
 
 ANCHOR = date(2026, 9, 30)
@@ -27,24 +28,8 @@ def _records(dataset: SampleDataset) -> dict[str, SampleRecord]:
     return {record.logical_id: record for record in dataset.records}
 
 
-def _value(dataset: SampleDataset, record: SampleRecord, field: str) -> object:
-    return record.data.get(dataset.field_ids[record.module_key][field])
-
-
-def _number(dataset: SampleDataset, record: SampleRecord, field: str) -> float:
-    value = _value(dataset, record, field)
-    assert isinstance(value, int | float), (record.logical_id, field)
-    return float(value)
-
-
 def _label(dataset: SampleDataset, record: SampleRecord) -> str:
     return status_label(dataset, record.module_key, record.data)
-
-
-def _edges(dataset: SampleDataset, key: str) -> list[tuple[str, str]]:
-    relationship = dataset.relationship_ids[key]
-    return [(e.source_record_id, e.target_record_id) for e in dataset.edges
-            if e.relationship_id == relationship]  # fmt: skip
 
 
 @pytest.mark.parametrize("profile", ["small", "standard", "large"])
@@ -52,15 +37,15 @@ def test_invoice_balances_are_the_amount_less_the_payments_applied_to_it(profile
     dataset = _dataset(profile)
     records = _records(dataset)
     paid: defaultdict[str, float] = defaultdict(float)
-    for invoice, payment in _edges(dataset, "invoice_payments"):
-        paid[invoice] += _number(dataset, records[payment], "amount")
+    for invoice, payment in edges(dataset, "invoice_payments"):
+        paid[invoice] += field_number(dataset, records[payment], "amount")
     failures = []
     for record in dataset.records:
         if record.module_key != "customer_invoices":
             continue
         label = _label(dataset, record)
-        amount = _number(dataset, record, "amount")
-        balance = _number(dataset, record, "balance")
+        amount = field_number(dataset, record, "amount")
+        balance = field_number(dataset, record, "balance")
         expected = 0.0 if label == "Credited" else amount - paid.get(record.logical_id, 0.0)
         if abs(balance - expected) > 0.011:
             failures.append((record.logical_id, "balance"))
@@ -70,8 +55,8 @@ def test_invoice_balances_are_the_amount_less_the_payments_applied_to_it(profile
             failures.append((record.logical_id, "paid with a balance"))
     assert failures == []
     invoice, payment = records["customer_invoices:000001"], records["customer_payments:000001"]
-    assert [_value(dataset, invoice, key) for key in ("amount", "balance")] == [12_480, 3_120]
-    assert _value(dataset, payment, "amount") == 9_360
+    assert [field_value(dataset, invoice, key) for key in ("amount", "balance")] == [12_480, 3_120]
+    assert field_value(dataset, payment, "amount") == 9_360
 
 
 def test_named_part_payment_records_pass_the_board_amount_check() -> None:
@@ -99,15 +84,15 @@ def test_order_values_are_the_sum_of_their_open_and_shipped_lines() -> None:
     dataset = _dataset()
     records = _records(dataset)
     totals: defaultdict[str, float] = defaultdict(float)
-    for order, line in _edges(dataset, "order_lines"):
+    for order, line in edges(dataset, "order_lines"):
         if _label(dataset, records[line]) != "Cancelled":
-            totals[order] += _number(dataset, records[line], "qty_cases") * _number(
+            totals[order] += field_number(dataset, records[line], "qty_cases") * field_number(
                 dataset, records[line], "unit_price"
             )
     failures = [
         record.logical_id for record in dataset.records
         if record.module_key == "sales_orders"
-        and abs(_number(dataset, record, "order_value") - totals[record.logical_id]) > 0.011
+        and abs(field_number(dataset, record, "order_value") - totals[record.logical_id]) > 0.011
     ]  # fmt: skip
     assert failures == []
 
@@ -120,21 +105,21 @@ def test_statuses_follow_the_records_linked_to_them() -> None:
     for record in dataset.records:
         if record.module_key != "batch_records":
             continue
-        ph = _number(dataset, record, "equilibrium_ph")
+        ph = field_number(dataset, record, "equilibrium_ph")
         if ph < 5 and (ph > 4.4) != (_label(dataset, record) in _HELD_BATCHES):
             failures.append(record.logical_id)
     # A shipped load carries lots that QA released and shipped out (positive release).
-    for shipment, lot in _edges(dataset, "shipment_finished_lots"):
+    for shipment, lot in edges(dataset, "shipment_finished_lots"):
         if _label(dataset, records[shipment]) in {"Delivered", "Shipped", "Refused"}:
             if _label(dataset, records[lot]) != "Shipped out":
                 failures.append((shipment, lot))
     # A refused load is credited, never paid.
-    for invoice, shipment in _edges(dataset, "invoice_shipment"):
+    for invoice, shipment in edges(dataset, "invoice_shipment"):
         refused = _label(dataset, records[shipment]) == "Refused"
         if refused != (_label(dataset, records[invoice]) == "Credited"):
             failures.append((invoice, shipment))
     # A shipment goes out only for an order that is being shipped.
-    for shipment, order in _edges(dataset, "shipment_sales_order"):
+    for shipment, order in edges(dataset, "shipment_sales_order"):
         if _label(dataset, records[order]) not in {
             "Allocated", "Partially shipped", "Shipped", "Invoiced", "Closed"}:  # fmt: skip
             failures.append((shipment, order))
@@ -144,6 +129,6 @@ def test_statuses_follow_the_records_linked_to_them() -> None:
 def test_batches_use_ingredient_lots_that_were_released_for_use() -> None:
     dataset = _dataset()
     records = _records(dataset)
-    used = {lot for _batch, lot in _edges(dataset, "batch_material_lots")}
+    used = {lot for _batch, lot in edges(dataset, "batch_material_lots")}
     assert used
     assert {_label(dataset, records[lot]) for lot in used} <= {"Consumed", "Released"}

@@ -14,10 +14,11 @@ from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.records.import_router import RecordImportRequest
 from app.systems.sandbox.records.importing import creation_schema_digest
 from app.systems.sandbox.records.query_schemas import RecordQuery
+from tests.operations.sample.client_support import login_response
 from tests.operations.sample.controls.sample_lifecycle_wire import _LifecycleWire
 from tests.operations.sample.controls.sample_platform_export import export_response
 from tests.operations.sample.controls.sample_record_batch import batch_response
-from tests.operations.sample.controls.test_sample_control_sandbox import ADMIN_ID, _login_response
+from tests.operations.sample.controls.test_sample_control_sandbox import ADMIN_ID
 
 
 class PlatformWire:
@@ -92,7 +93,7 @@ class PlatformWire:
 
     def handle(self, request):
         self.requests.append(request)
-        response = _login_response(request) or self.request(request)
+        response = login_response(request) or self.request(request)
         if response is None:
             raise AssertionError("Unexpected synthetic route")
         response.headers.setdefault("X-Request-ID", str(uuid4()))

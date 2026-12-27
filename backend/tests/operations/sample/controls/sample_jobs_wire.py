@@ -9,8 +9,9 @@ from uuid import uuid4
 
 import httpx
 
+from tests.operations.sample.client_support import login_response
 from tests.operations.sample.controls.sample_lifecycle_wire import _LifecycleWire
-from tests.operations.sample.controls.test_sample_control_sandbox import ADMIN_ID, _login_response
+from tests.operations.sample.controls.test_sample_control_sandbox import ADMIN_ID
 
 
 class Clock:
@@ -71,7 +72,7 @@ class JobsWire:
 
     def handle(self, request):
         self.requests.append(request)
-        response = _login_response(request) or self.request(request)
+        response = login_response(request) or self.request(request)
         if response is None:
             response = self.lifecycle.handle(request)
         if response is None:

@@ -5,18 +5,14 @@ without touching other looks, then replaces ``ck_workspace_profiles_theme``.
 Downgrade restores the old check constraint only; it does not restore the old choice.
 """
 
-import os
 from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.pool import NullPool
 from uuid6 import uuid7
 
-from tests.conftest import alembic_heads, guarded_create_engine
-from tests.database_pool import dispose_process_engines
-from tests.operations.migration_support import guarded_migration_environment, run_alembic
+from tests.operations.migration_support import MigratedDatabase, migrated_database, run_alembic
 
 pytestmark = pytest.mark.integration
 
@@ -34,19 +30,10 @@ CONSTRAINT = text(
 
 
 @pytest.fixture
-def migration() -> Iterator[tuple[dict[str, str], Engine]]:
+def migration() -> Iterator[MigratedDatabase]:
     """Start at the previous revision and hand the database back at head."""
-    environment = guarded_migration_environment()
-    [head] = alembic_heads()
-    dispose_process_engines()
-    engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
-    run_alembic(environment, "downgrade", PREVIOUS)
-    try:
-        yield environment, engine
-    finally:
-        run_alembic(environment, "upgrade", head)
-        run_alembic(environment, "check")
-        engine.dispose()
+    with migrated_database(PREVIOUS) as database:
+        yield database
 
 
 def _seed_org(engine: Engine, theme: str) -> object:
@@ -69,7 +56,7 @@ def _seed_org(engine: Engine, theme: str) -> object:
 
 
 def test_upgrade_moves_triplicate_to_slate_and_keeps_stockroom(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration
     triplicate_org = _seed_org(engine, "triplicate")

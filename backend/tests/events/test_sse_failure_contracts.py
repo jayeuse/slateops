@@ -22,6 +22,7 @@ from app.systems.platform.events.router import (
     event_stream,
     get_event_principal,
 )
+from tests.events.support import never_disconnected, request_with_hub, sequence_authorizer
 
 READABLE_MODULE = uuid7()
 ORGANIZATION = uuid7()
@@ -84,7 +85,7 @@ def test_events_endpoint_fails_closed_for_missing_hub_revocation_and_capacity(
         with pytest.raises(RuntimeError, match="event hub is not configured"):
             await events_router.events(missing_hub, principal)
 
-        hub_request = _request_with_hub(EventHub())
+        hub_request = request_with_hub(EventHub())
 
         async def revoked(_principal: EventPrincipal) -> None:
             return None
@@ -95,7 +96,7 @@ def test_events_endpoint_fails_closed_for_missing_hub_revocation_and_capacity(
         assert revoked_error.value.status_code == 401
 
         full_hub = EventHub(max_subscribers=0)
-        full_request = _request_with_hub(full_hub)
+        full_request = request_with_hub(full_hub)
 
         async def admitted(_principal: EventPrincipal) -> object:
             return _user()
@@ -107,7 +108,7 @@ def test_events_endpoint_fails_closed_for_missing_hub_revocation_and_capacity(
         assert capacity_error.value.detail == "Too many event streams"
 
         normal_hub = EventHub()
-        normal_request = _request_with_hub(normal_hub)
+        normal_request = request_with_hub(normal_hub)
         response = await events_router.events(normal_request, principal)
         assert response.media_type == "text/event-stream"
         assert response.headers["cache-control"] == "no-cache, no-transform"
@@ -151,7 +152,7 @@ def test_stream_releases_capacity_when_reauthorization_or_admission_fails() -> N
             return None
 
         unauthenticated = event_stream(
-            SimpleNamespace(is_disconnected=_never_disconnected),
+            SimpleNamespace(is_disconnected=never_disconnected),
             hub,
             EventPrincipal("token"),
             reauthorize=revoked,
@@ -162,7 +163,7 @@ def test_stream_releases_capacity_when_reauthorization_or_admission_fails() -> N
 
         denied_hub = EventHub(max_subscribers=0)
         denied_stream = event_stream(
-            SimpleNamespace(is_disconnected=_never_disconnected),
+            SimpleNamespace(is_disconnected=never_disconnected),
             denied_hub,
             EventPrincipal("token"),
             initial_user=_user(),
@@ -178,11 +179,11 @@ def test_stream_stops_before_queued_event_when_session_is_revoked() -> None:
     async def exercise() -> None:
         hub = EventHub()
         stream = event_stream(
-            SimpleNamespace(is_disconnected=_never_disconnected),
+            SimpleNamespace(is_disconnected=never_disconnected),
             hub,
             EventPrincipal("token"),
             initial_user=_user(reads=True),
-            reauthorize=_sequence(None),
+            reauthorize=sequence_authorizer(None),
         )
 
         assert await anext(stream) == b"event: resync\ndata: {}\n\n"
@@ -201,11 +202,11 @@ def test_stream_emits_resync_when_permission_snapshot_changes() -> None:
         hub = EventHub()
         initial = _user(reads=True)
         stream = event_stream(
-            SimpleNamespace(is_disconnected=_never_disconnected),
+            SimpleNamespace(is_disconnected=never_disconnected),
             hub,
             EventPrincipal("token"),
             initial_user=initial,
-            reauthorize=_sequence(_user(), _user()),
+            reauthorize=sequence_authorizer(_user(), _user()),
         )
 
         assert await anext(stream) == b"event: resync\ndata: {}\n\n"
@@ -359,12 +360,12 @@ def test_listener_uses_settings_defaults_and_stops_without_a_started_thread(
 def test_stream_timeout_resyncs_when_authorization_changes() -> None:
     async def exercise() -> None:
         stream = event_stream(
-            SimpleNamespace(is_disconnected=_never_disconnected),
+            SimpleNamespace(is_disconnected=never_disconnected),
             EventHub(),
             EventPrincipal("token"),
             heartbeat_seconds=0,
             initial_user=_user(reads=True),
-            reauthorize=_sequence(_user()),
+            reauthorize=sequence_authorizer(_user()),
         )
 
         assert await anext(stream) == b"event: resync\ndata: {}\n\n"
@@ -378,11 +379,11 @@ def test_stream_resync_terminates_when_the_session_is_revoked() -> None:
     async def exercise() -> None:
         hub = EventHub()
         stream = event_stream(
-            SimpleNamespace(is_disconnected=_never_disconnected),
+            SimpleNamespace(is_disconnected=never_disconnected),
             hub,
             EventPrincipal("token"),
             initial_user=_user(),
-            reauthorize=_sequence(None),
+            reauthorize=sequence_authorizer(None),
         )
 
         assert await anext(stream) == b"event: resync\ndata: {}\n\n"
@@ -398,7 +399,7 @@ def test_stream_closes_a_subscription_marked_slow_before_sending_data() -> None:
     async def exercise() -> None:
         hub = EventHub(subscriber_queue_size=1)
         stream = event_stream(
-            SimpleNamespace(is_disconnected=_never_disconnected),
+            SimpleNamespace(is_disconnected=never_disconnected),
             hub,
             EventPrincipal("token"),
             initial_user=_user(reads=True),
@@ -426,23 +427,6 @@ def _user(*, reads: bool = False) -> EventViewer:
         module_ids=frozenset({READABLE_MODULE}) if reads else frozenset(),
         org_id=ORGANIZATION,
     )
-
-
-def _request_with_hub(hub: EventHub) -> object:
-    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(events_hub=hub)))
-
-
-async def _never_disconnected() -> bool:
-    return False
-
-
-def _sequence(*users: object | None):
-    results = iter(users)
-
-    async def reauthorize(_principal: EventPrincipal) -> object | None:
-        return next(results)
-
-    return reauthorize
 
 
 def test_a_failed_publish_logs_its_cause_and_uses_the_committing_database(

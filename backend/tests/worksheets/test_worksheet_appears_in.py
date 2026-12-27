@@ -1,7 +1,6 @@
 """Route 23, Appears in: the rows that link to a record, in sheets the viewer can see (N5, V7;
 SH-28, SH-6, SH-41). Cells are masked for the viewer, with one read budget per request."""
 
-from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 
@@ -17,15 +16,6 @@ from tests.rbac.support import _client, add_module
 from tests.worksheets.support import SheetWorld, Students, add_sheet, add_students, sheet_world
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 class World:

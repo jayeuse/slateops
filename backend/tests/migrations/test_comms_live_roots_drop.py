@@ -9,7 +9,6 @@ plans before and after, and that message writes commit while the drop waits (DBI
 
 import re
 from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -35,6 +34,7 @@ from tests.operations.migration_support import (
     add_later_user_column,
     drop_later_user_column,
     guarded_migration_environment,
+    migration_statements,
     run_alembic,
 )
 from tests.race_support import join, start, wait_until_blocked_by
@@ -142,20 +142,6 @@ def _indexes(engine: Engine) -> dict[str, tuple[str, bool]]:
         return {name: (definition, valid) for name, definition, valid in rows}
 
 
-@contextmanager
-def _statements() -> Iterator[list[str]]:
-    seen: list[str] = []
-
-    def record(_conn, _cursor, statement, _parameters, _context, _executemany) -> None:
-        seen.append(statement.strip())
-
-    event.listen(Engine, "before_cursor_execute", record)
-    try:
-        yield seen
-    finally:
-        event.remove(Engine, "before_cursor_execute", record)
-
-
 def _vacuum(engine: Engine) -> None:
     # Plan rule (lesson b): the plan read sees no dead index entries that other tests left.
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
@@ -215,10 +201,10 @@ def test_the_head_has_no_live_roots_index_and_the_downgrade_restores_d13_a42a(
 
     # Record only this revision's statements; later revisions change other tables.
     run_alembic(environment, "downgrade", REVISION)
-    with _statements() as down:
+    with migration_statements() as down:
         run_alembic(environment, "downgrade", PREVIOUS)
     assert _indexes(engine)[DROPPED] == (D13_DEFINITION, True)
-    with _statements() as up:
+    with migration_statements() as up:
         run_alembic(environment, "upgrade", REVISION)
     run_alembic(environment, "upgrade", head)
 

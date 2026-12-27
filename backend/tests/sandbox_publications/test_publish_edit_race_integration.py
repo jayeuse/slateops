@@ -37,6 +37,7 @@ from tests.postgres_runtime import assert_runner_database_url
 from tests.race_support import WAIT, StatementPause, wait_until_blocked_by
 from tests.record_versions import record_version
 from tests.sandbox_designs.fixtures import sample_option_id
+from tests.sandbox_publications.derived_support import review_draft
 from tests.sandbox_publications.support import (
     bound_department,
     bound_field,
@@ -211,14 +212,6 @@ def test_a_publish_behind_a_record_edit_refuses_its_stale_review_and_writes_noth
         engine.dispose()
 
 
-def _review_draft(db, publisher, document: SandboxDocument):
-    current = read_document(db)
-    saved = replace_document(
-        db, actor_id=publisher.id, expected_revision=current.revision, document=document
-    )
-    return saved, publication_plan(db, saved.document)
-
-
 def _with_sales(document: SandboxDocument) -> SandboxDocument:
     changed = document.model_copy(deep=True)
     changed.design.departments.append(DepartmentDocument(id="dep-sales", name="Sales"))
@@ -233,7 +226,7 @@ def test_sd_c7_a_group_created_after_the_review_refuses_the_publish_with_its_blo
 ) -> None:
     db = integration_owner_db
     publisher, document = publish_structure(db)
-    saved, review = _review_draft(db, publisher, _with_sales(document))
+    saved, review = review_draft(db, publisher, _with_sales(document))
     assert not review.blockers
     org_id = bound_department(db, "sample-operations").org_id
     # Another administrator's group route commits under the projection guard first.
@@ -285,7 +278,7 @@ def test_sd_c25_a_link_or_target_change_after_review_refuses_only_a_followed_dep
         changed.design.departments[-1].name = "Revenue"
     else:
         changed.design.modules[0].name = "Requests renamed"
-    saved, review = _review_draft(db, publisher, changed)
+    saved, review = review_draft(db, publisher, changed)
     assert not review.blockers
     link = db.scalar(
         select(SandboxDerivedObject).where(

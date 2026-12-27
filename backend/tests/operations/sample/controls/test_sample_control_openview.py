@@ -26,6 +26,7 @@ from operations.sample.client import SampleClient
 from operations.sample.packs.registry import get_pack, pack_keys
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.controls.sample_openview_snapshots import snapshot_response
 from tests.operations.sample.controls.sample_purge_wire import SamplePurgeWire, report_fixture
 from tests.operations.sample.controls.test_sample_control_openview_plan import (
@@ -199,14 +200,7 @@ def test_openview_executor_sends_every_declared_route_with_server_request_shapes
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal delete_attempts
         if request.url.path == "/api/auth/login":
-            return httpx.Response(
-                200,
-                headers=[
-                    ("Set-Cookie", "slateops_csrf=fixture; Path=/"),
-                    ("Set-Cookie", "slateops_access=fixture; Path=/; HttpOnly"),
-                ],
-                json={"ok": True},
-            )
+            return login_reply()
         seen.append((request.method, request.url.path))
         path, method = request.url.path, request.method
         if path.endswith(("/aggregate-snapshot", "/aggregate-snapshots")):

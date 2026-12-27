@@ -4,7 +4,6 @@ Owner and Edit recipients list active members of the organization whom they can 
 themselves included; a read-only person gets 403 and a person who cannot see the sheet 404.
 """
 
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -16,15 +15,6 @@ from tests.rbac.support import _client
 from tests.worksheets.support import SheetWorld, sheet_world
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture(scope="module")
-def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
-    yield built
-    built.dependency_overrides.clear()
 
 
 def _people(application: FastAPI, db: Session, world: SheetWorld, person: User,

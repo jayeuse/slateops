@@ -8,6 +8,7 @@ import httpx
 
 from operations.sample.client import SampleClient
 from operations.sample.population.openview import _source_plans, populate_openview
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.packs.test_sample_packs import _TINY_PACK
 from tests.operations.sample.test_sample_actor_access import _restricted_pack
 
@@ -66,9 +67,7 @@ def test_reports_use_module_managers_and_dashboards_use_department_leads(tmp_pat
         def handler(request):
             body = json.loads(request.content) if request.content else {}
             if request.url.path == "/api/auth/login":
-                return httpx.Response(
-                    200, json={}, headers={"set-cookie": "slateops_csrf=c; Path=/"}
-                )
+                return login_reply()
             if request.method in {"POST", "PATCH"}:
                 writes.append((person, request.url.path, body.get("module_id")))
             if request.method == "GET" and request.url.path == "/api/dashboards":

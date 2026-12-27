@@ -137,3 +137,12 @@ def writable_board(db: Session, *writers: User, level: str = AccessLevel.WRITE) 
     if writers:
         grant(db, board, writers, level)
     return board
+
+
+def post_payload(board_revision: int, **changes: object) -> dict[str, object]:
+    return {
+        "board_revision": board_revision,
+        "title": "Opening notice",
+        "body": "The office is open.",
+        **changes,
+    }

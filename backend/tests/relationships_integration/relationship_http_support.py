@@ -440,3 +440,11 @@ def relationship_http_fixture() -> Generator[RelationshipHTTPFixture, None, None
         yield fixture
     finally:
         fixture.cleanup()
+
+
+def edge_payload(field_id: object, source_id: object, target_id: object) -> dict[str, str]:
+    return {
+        "field_id": str(field_id),
+        "source_record_id": str(source_id),
+        "target_record_id": str(target_id),
+    }

@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import date
-
-from operations.sample.blueprint import SampleDataset, SampleRecord
-from operations.sample.packs.types import JsonValue
+from operations.sample.blueprint import SampleDataset
+from tests.operations.sample.packs.pack_support import field_day
 
 # Relationship, parent date field, child date field, and whether the dates are equal.
 # The parent is the relationship end created first.
@@ -54,11 +52,6 @@ _SAME_RECORD = (
 )
 
 
-def _day(dataset: SampleDataset, record: SampleRecord, field_key: str) -> date | None:
-    value: JsonValue = record.data.get(dataset.field_ids[record.module_key][field_key])
-    return date.fromisoformat(value[:10]) if isinstance(value, str) else None
-
-
 def validate_dates(dataset: SampleDataset) -> None:
     records = {record.logical_id: record for record in dataset.records}
     relationships = {spec.key: spec for spec in dataset.organization.catalog.relationships}
@@ -71,7 +64,8 @@ def validate_dates(dataset: SampleDataset) -> None:
         for edge in edges:
             source, target = records[edge.source_record_id], records[edge.target_record_id]
             parent, child = (target, source) if spec.child == "source" else (source, target)
-            earlier, later = _day(dataset, parent, parent_field), _day(dataset, child, child_field)
+            earlier = field_day(dataset, parent, parent_field)
+            later = field_day(dataset, child, child_field)
             assert earlier is not None and later is not None, (key, child.logical_id)
             assert (earlier == later) if same_day else (earlier <= later), (
                 key,
@@ -81,15 +75,16 @@ def validate_dates(dataset: SampleDataset) -> None:
     for module_key, field_key in _PAST:
         for record in dataset.records:
             if record.module_key == module_key:
-                day = _day(dataset, record, field_key)
+                day = field_day(dataset, record, field_key)
                 assert day is None or day <= dataset.anchor_date, (record.logical_id, field_key)
     for module_key, first, second in _SAME_RECORD:
         for record in dataset.records:
             if record.module_key == module_key:
-                earlier, later = _day(dataset, record, first), _day(dataset, record, second)
+                earlier = field_day(dataset, record, first)
+                later = field_day(dataset, record, second)
                 if earlier is not None and later is not None:
                     assert earlier <= later, (record.logical_id, first, second)
     # The named follow-ups come after the records whose flag they answer.
-    flagged = _day(dataset, records["goods_receipts:000005"], "received_on")
-    claim = _day(dataset, records["principal_claims:000001"], "filed_on")
+    flagged = field_day(dataset, records["goods_receipts:000005"], "received_on")
+    claim = field_day(dataset, records["principal_claims:000001"], "filed_on")
     assert flagged is not None and claim is not None and flagged <= claim

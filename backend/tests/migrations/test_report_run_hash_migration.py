@@ -1,16 +1,12 @@
 """The `csv_sha256` revision hashes every stored run, and its downgrade removes the column."""
 
-import os
 from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import Connection, Engine, text
-from sqlalchemy.pool import NullPool
+from sqlalchemy import Connection, text
 from uuid6 import uuid7
 
-from tests.conftest import alembic_heads, guarded_create_engine
-from tests.database_pool import dispose_process_engines
-from tests.operations.migration_support import guarded_migration_environment, run_alembic
+from tests.operations.migration_support import MigratedDatabase, migrated_database, run_alembic
 
 pytestmark = pytest.mark.integration
 
@@ -22,18 +18,10 @@ CSV_SHA256 = "a19ca5dd8310ebad59c9245ea23a5d81dc6ea5dc9800a5983bbf5d4c262a6c33"
 
 
 @pytest.fixture
-def migration() -> Iterator[tuple[dict[str, str], Engine]]:
+def migration() -> Iterator[MigratedDatabase]:
     """The test starts at the previous revision and hands the database back at the head."""
-    environment = guarded_migration_environment()
-    [head] = alembic_heads()
-    dispose_process_engines()
-    engine = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
-    run_alembic(environment, "downgrade", PREVIOUS)
-    try:
-        yield environment, engine
-    finally:
-        run_alembic(environment, "upgrade", head)
-        engine.dispose()
+    with migrated_database(PREVIOUS) as database:
+        yield database
 
 
 def _column(connection: Connection) -> str | None:
@@ -47,7 +35,7 @@ def _column(connection: Connection) -> str | None:
 
 
 def test_upgrade_hashes_stored_runs_and_downgrade_keeps_them_without_the_column(
-    migration: tuple[dict[str, str], Engine],
+    migration: MigratedDatabase,
 ) -> None:
     environment, engine = migration
     ids = {name: uuid7() for name in ("department", "module", "report", "run", "empty")}

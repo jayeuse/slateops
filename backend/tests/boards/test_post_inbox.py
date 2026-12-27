@@ -21,7 +21,8 @@ from app.systems.platform.scheduling.post_execution import (
     finalize_post_claim,
 )
 from app.systems.platform.scheduling.service import list_current_user_notifications
-from tests.boards.test_post_routes import _actor, _board, _client, _create_payload, _grant
+from tests.boards.support import post_payload
+from tests.boards.test_post_routes import _actor, _board, _client, _grant
 from tests.boards.test_post_schedule_work import _create, _schedule, _subject
 from tests.conftest import membership_of
 
@@ -37,7 +38,7 @@ def test_manual_publish_route_commits_revision_and_inbox_before_reply(
     db.commit()
     client = _client(db, owner)
     root = f"/api/boards/{board.id}/posts"
-    created = client.post(root, json=_create_payload(1))
+    created = client.post(root, json=post_payload(1))
     assert created.status_code == 201, created.text
     post_id = created.json()["id"]
     published = client.post(
@@ -210,7 +211,7 @@ def test_post_pin_adds_no_notifications_or_work(
     db.commit()
     root = f"/api/boards/{board.id}/posts"
     owner_api, manager_api = _client(db, owner), _client(db, manager)
-    created = owner_api.post(root, json=_create_payload(1))
+    created = owner_api.post(root, json=post_payload(1))
     assert created.status_code == 201
     post_id = created.json()["id"]
     published = owner_api.post(

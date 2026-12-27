@@ -9,6 +9,7 @@ from operations.sample.client import SampleClient
 from operations.sample.packs.types import RejectionCase
 from operations.sample.scenario import build_dataset
 from operations.sample.verification.rejections import RejectionContext, run_rejection
+from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.packs.test_sample_packs import _TINY_PACK
 
 
@@ -85,7 +86,7 @@ def test_refused_record_edit_still_sends_the_frontend_revision_header(tmp_path):
 
     def handler(request):
         if request.url.path == "/api/auth/login":
-            return httpx.Response(200, headers={"Set-Cookie": "slateops_csrf=c; Path=/"})
+            return login_reply()
         if request.method == "GET":
             return httpx.Response(200, json={"data": {}, "updated_at": revision})
         assert request.headers.get("If-Match") == f'"{revision}"'
