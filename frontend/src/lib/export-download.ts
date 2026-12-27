@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  ApiError,
-  apiContractError,
-  apiRequest,
-  keepRequestId,
-} from "@/lib/api";
+import { ApiError, apiContractError, keepRequestId } from "@/lib/api";
 import { isAdmissionRefusalCode } from "@/lib/api-errors";
 import { requestSessionRecheck } from "@/lib/auth-api";
 
@@ -24,25 +19,17 @@ const refusalSchema = z.object({
 });
 
 /**
- * Asks for a private export and returns it only as a safe attachment: the
+ * Reads the reply to a private export, only as a safe attachment: the
  * asked type, a plain filename with its ending, not cacheable, not sniffable,
  * and within the size cap. A refusal keeps its status, code and reference,
  * never the server's words; one that asks for a second step or another
  * network checks the session again.
  */
-export async function fetchVerifiedExport(
-  path: string,
-  body: unknown,
+export async function readVerifiedExport(
+  response: Response,
   format: ExportFormat,
   signal?: AbortSignal,
 ): Promise<{ blob: Blob; filename: string }> {
-  const response = await apiRequest(path, {
-    method: "POST",
-    signal,
-    cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
   if (!response.ok) {
     const parsed = refusalSchema.safeParse(
       await response.json().catch(() => null),

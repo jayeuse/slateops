@@ -108,7 +108,7 @@ The list of 13 field types is written five times. The format of a saved filter, 
 
 Records and sheets check a downloaded file in the same way: status, type, name, no-store, nosniff and 8 MB.
 
-- **Do:** Add `fetchVerifiedExport(path, body, format, signal)` in `lib/export-download.ts`. The format (`csv`, `xlsx` or `json`) sets the type and the file ending. `exportOpenViewRecords` and `exportWorksheet` call it.
+- **Do:** Add `readVerifiedExport(response, format, signal)` in `lib/export-download.ts`. The format (`csv`, `xlsx` or `json`) sets the type and the file ending. `exportOpenViewRecords` and `exportWorksheet` send their own request, so that the route list test still finds it, and give the reply to the shared part.
 - **Keep:** The record export stays inside `trackOpenViewRead`. The sheet template stays a `.json` file. A refusal keeps its status, code and reference, never the words of the server. A refusal that asks for a second sign-in step checks the session again, but not after a cancel.
 - **Done when:** R15b-1: a table test of the shared part refuses a wrong status, type, name, ending, a name with `..`, a missing no-store, a missing nosniff, and a file of more than 8 MB. R15b-2: a CSV, an Excel file and a sheet template download in a browser with the right name.
 - **Count:** `git grep -nF 'A-Za-z0-9_.-]{0,179}' -- src`: 2 before, 1 after.
