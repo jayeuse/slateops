@@ -9,11 +9,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user, require_admin
+from app.common.preconditions import stale_revision
 from app.core.database import get_db
 from app.systems.access.policy.models import AccessLevel, Group
 from app.systems.access.users.models import User
 from app.systems.boards.models import Board, BoardGroup, BoardScope
-from app.systems.boards.router import _board_with_access, _conflict, _stale_revision
+from app.systems.boards.router import _board_with_access, _conflict
 from app.systems.boards.schemas import (
     BoardGroupResponse,
     BoardGroupsReplace,
@@ -87,7 +88,7 @@ def replace_board_groups(
     board = _board_with_access(db, actor, board_id, AccessLevel.MANAGE, lock=True)
     _project(board)
     if board.revision != payload.revision:
-        raise _stale_revision(board.revision)
+        raise stale_revision("Board", board.revision)
     wanted = {entry.group_id: entry.level for entry in payload.groups}
     if wanted:
         live = set(
