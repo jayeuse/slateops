@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.responses import StreamingResponse
 from starlette.types import Send
 
+from app.common.dependencies.auth import mfa_required_error
 from app.core.config import get_settings
 from app.core.config.development import browser_origin_is_permitted
 from app.core.database.organization_scope import scope_session
@@ -302,13 +303,7 @@ def _reauthorize_in_database(principal: EventPrincipal) -> EventViewer | None:
                 worksheet_ids=visible_worksheet_ids(db, user, org_id),
             )
     except MFARequired as error:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "mfa_required",
-                "message": "Complete multi-factor authentication to continue",
-            },
-        ) from error
+        raise mfa_required_error() from error
     except (SupabaseAuthUnavailable, SQLAlchemyError) as error:
         raise HTTPException(status_code=503, detail="Event authorization unavailable") from error
 

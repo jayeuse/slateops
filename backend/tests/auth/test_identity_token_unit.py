@@ -106,7 +106,7 @@ def _require_mfa_for_everyone(
     payload = WorkspaceSecurityUpdate(
         revision=1, mfa_require_admin=True, mfa_require_member=True, mfa_require_guest=True
     )
-    security_router._factor_evidence(Mock(), identity.user, payload, request)
+    security_router._factor_evidence(Mock(), identity.user, identity, payload, request)
 
 
 ROUTES = [

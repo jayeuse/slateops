@@ -94,6 +94,16 @@ class AccountOrganization:
     default_organization_blocked: DefaultOrganizationBlocked | None = None
 
 
+def mfa_required_error() -> HTTPException:
+    return HTTPException(
+        status_code=403,
+        detail={
+            "code": "mfa_required",
+            "message": "Complete multi-factor authentication to continue",
+        },
+    )
+
+
 def _unauthorized() -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -185,13 +195,7 @@ def _resolve_identity(
             db, claims, client, allow_aal1=allow_aal1, policy=load_platform_policy(db)
         )
     except MFARequired as error:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "mfa_required",
-                "message": "Complete multi-factor authentication to continue",
-            },
-        ) from error
+        raise mfa_required_error() from error
     except InvalidProviderToken as error:
         raise _unauthorized() from error
     except (SupabaseAuthUnavailable, SQLAlchemyError) as error:
@@ -307,13 +311,7 @@ def resolve_membership(
         identity.assurance_level != "aal2"
         or not has_verified_totp(provider_user)
     ):
-        raise HTTPException(
-            403,
-            detail={
-                "code": "mfa_required",
-                "message": "Complete multi-factor authentication to continue",
-            },
-        )
+        raise mfa_required_error()
     require_allowed_source(request, db, org, person_id=identity.user.id)
     scope_session(db, org_id)
     refuse_read_only_write(request, db, membership)  # license ended (spec editions.md ED-9)

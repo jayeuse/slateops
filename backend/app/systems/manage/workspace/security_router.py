@@ -26,6 +26,7 @@ from app.core.integrations.supabase_auth import (
     has_verified_totp,
 )
 from app.core.observability import failure_cause, log_event
+from app.systems.access.auth.request_security import identity_access_token
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
@@ -104,6 +105,7 @@ def get_workspace_security(
 def _factor_evidence(
     db: Session,
     actor: User,
+    identity: CurrentIdentity,
     payload: WorkspaceSecurityUpdate,
     request: Request,
 ) -> ProviderAccessIdentity | None:
@@ -118,10 +120,7 @@ def _factor_evidence(
     provider_id, email = actor.supabase_user_id, actor.email
     db.rollback()
     client = get_supabase_auth_client()
-    token = (
-        request.cookies.get("slateops_access")
-        or request.headers.get("Authorization", "").partition(" ")[2]
-    )
+    token = identity_access_token(request, identity) or ""
     claims = client.verify_access_token(token)
     if provider_id is None or claims.user_id != provider_id:
         raise HTTPException(401, detail="Invalid authentication credentials")
@@ -160,7 +159,7 @@ def update_workspace_security(
         if changed & _PLATFORM_FIELDS:
             # Installation-wide fields reach every organization: the installation owner sets them.
             require_platform_operator(db, actor_id)
-        claims = _factor_evidence(db, actor, payload, request)
+        claims = _factor_evidence(db, actor, identity, payload, request)
         actor = require_fresh_exact_admin(db, actor_id)
         # Match retention and bootstrap: installation policy before organization policy.
         platform = db.scalar(select(PlatformSettings).where(

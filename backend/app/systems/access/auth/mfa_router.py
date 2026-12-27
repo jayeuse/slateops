@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.common.dependencies.auth import CurrentIdentity, get_mfa_identity
+from app.common.dependencies.auth import CurrentIdentity, get_mfa_identity, mfa_required_error
 from app.core.database import get_db
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
@@ -18,7 +18,7 @@ from app.core.integrations.supabase_auth import (
     get_supabase_auth_client,
 )
 from app.systems.access.auth.cookies import clear_browser_session, set_browser_access
-from app.systems.access.auth.request_security import bearer_credentials, source
+from app.systems.access.auth.request_security import identity_access_token, source
 from app.systems.access.identity import mfa
 from app.systems.access.identity.contracts import IdentityRateLimited, InvalidCredentials
 
@@ -87,13 +87,7 @@ def _error(error: Exception, *, verification: bool = False) -> HTTPException:
             headers={"Retry-After": str(error.retry_after)},
         )
     if isinstance(error, mfa.MFARequired):
-        return HTTPException(
-            status_code=403,
-            detail={
-                "code": "mfa_required",
-                "message": "Complete multi-factor authentication to continue",
-            },
-        )
+        return mfa_required_error()
     if isinstance(error, mfa.MFAFactorUnavailable):
         return HTTPException(status_code=404, detail="MFA factor is unavailable")
     if isinstance(error, (InvalidCredentials, InvalidProviderToken)):
@@ -112,14 +106,7 @@ def _error(error: Exception, *, verification: bool = False) -> HTTPException:
 
 
 def _access(request: Request, identity: CurrentIdentity) -> str:
-    bearer = bearer_credentials(request)
-    token = (
-        request.cookies.get("slateops_access")
-        if identity.cookie_authenticated
-        else bearer.credentials
-        if bearer
-        else None
-    )
+    token = identity_access_token(request, identity)
     if token is None:
         raise InvalidCredentials("Invalid credentials")
     return token

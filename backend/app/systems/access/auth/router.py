@@ -38,6 +38,7 @@ from app.systems.access.auth.profile_router import router as profile_router
 from app.systems.access.auth.request_security import (
     bearer_credentials as _bearer_credentials,
 )
+from app.systems.access.auth.request_security import identity_access_token
 from app.systems.access.auth.request_security import (
     reject_mixed_credentials as _reject_mixed_credentials,
 )
@@ -327,14 +328,7 @@ def change_password(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, bool]:
     identity = _require_completed_identity(identity)
-    bearer = _bearer_credentials(request)
-    access_token = (
-        request.cookies.get("slateops_access")
-        if identity.cookie_authenticated
-        else bearer.credentials
-        if bearer is not None
-        else None
-    )
+    access_token = identity_access_token(request, identity)
     if access_token is None:
         raise HTTPException(status_code=401, detail="Invalid authentication credentials")
     try:
