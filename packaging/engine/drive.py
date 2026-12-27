@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.context import Context
-from engine.core import Paths, failed, private_dir, refused, write_private
+from engine.core import Paths, failed, private_dir, refused, unescape, write_private
 
 OPTIONS = "uid=0,gid=0,umask=077,nosuid,nodev,noexec"
 MOUNT = "/usr/bin/mount"
@@ -88,11 +88,6 @@ def store_target(paths: Paths, target: str) -> None:
     write_private(_target_file(paths), (json.dumps({"target": target}) + "\n").encode())
 
 
-def _unescape(field: str) -> str:
-    """``mountinfo`` writes a space, tab, newline and backslash as octal escapes."""
-    return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), field)
-
-
 def mounted(paths: Paths) -> bool:
     """A mount at the fixed path in ``/proc/self/mountinfo`` (no drive access)."""
     try:
@@ -101,7 +96,7 @@ def mounted(paths: Paths) -> bool:
         return False
     wanted = str(mount_point(paths))
     return any(
-        len(fields) > 4 and _unescape(fields[4]) == wanted
+        len(fields) > 4 and unescape(fields[4]) == wanted
         for fields in (line.split(" ") for line in lines)
     )
 

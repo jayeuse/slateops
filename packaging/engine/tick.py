@@ -42,6 +42,7 @@ from engine.core import (
     engine_version,
     failed,
     is_run_id,
+    json_tail,
     lock_state,
     refused,
     write_private,
@@ -75,14 +76,6 @@ def marker(paths: Paths) -> Path:
 
 def _safe(value: Any) -> str:
     return value if isinstance(value, str) and set(value) <= _SAFE and value else "unknown"
-
-
-def _json_tail(text: str) -> dict[str, Any]:
-    try:
-        found = json.loads(text.strip().splitlines()[-1])
-    except (IndexError, ValueError):
-        return {}
-    return found if isinstance(found, dict) else {}
 
 
 # The pair check and the runner ---------------------------------------------------------------
@@ -148,7 +141,7 @@ def run_runner(ctx: Context, step: str, image: str, action: list[str]) -> dict[s
         result = ctx.runner.run(step, argv, timeout=backups.RUNNER_SECONDS)
     finally:
         backups.remove_container(ctx, step)
-    output = _json_tail(result.text())
+    output = json_tail(result.text())
     runner = _safe(output.get("state") or output.get("code"))
     if result.returncode in (None, 3) or runner == "admission_failed":
         drive.unmount(ctx, step)

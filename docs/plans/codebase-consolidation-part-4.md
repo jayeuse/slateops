@@ -29,7 +29,7 @@ One row is one PR, except where the table says two commits. The Windows card is 
 | Order | Card | Size | After | State |
 |---|---|---|---|---|
 | 1 | R19a and R19b Installer parity tests (two commits) | S | | done, #333 |
-| 2 | O3 Small packaging helpers | S | | not started |
+| 2 | O3 Small packaging helpers | S | | done, #334 |
 | 3 | O2 Reset lists its tables once | S | | not started |
 | 4 | R20 One reader for sign-in accounts | S | | not started |
 | 5 | R23 Storage names, limits and listing | M | R20 | not started |
@@ -63,7 +63,7 @@ The old card texts name more items than the search for equal code found. This ta
 | Card | Item | Result |
 |---|---|---|
 | O1 | Move the patterns to `Common.ps1` | Stays. Each pattern is written once in PowerShell. R19a compares it with Python |
-| O3 | Tests for constants that must stay copied | R19a does this for the patterns and the container flags. Others: not checked |
+| O3 | Tests for constants that must stay copied | R19a and R19b do this for the patterns, the job lists and the container flags. No other test was added |
 | R32a | `_peso`, `_guest` | Stay, or join only the packs with an equal body |
 | R32b | `SIMPLE_FIELD_KINDS` | Not checked |
 
