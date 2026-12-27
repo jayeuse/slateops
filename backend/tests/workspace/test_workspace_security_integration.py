@@ -11,7 +11,6 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.config import get_settings
-from app.main import create_app
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.users.models import User
 from app.systems.manage.audit.models import AuditLog
@@ -19,6 +18,7 @@ from app.systems.manage.audit.snapshots import REDACTED
 from app.systems.manage.workspace.models import PlatformSettings, WorkspaceProfile
 from tests.conftest import membership_of, workspace_of
 from tests.race_support import join, start, wait_until_blocked_by
+from tests.route_app_support import route_app
 
 pytest_plugins = ("tests.fake_provider_support",)
 pytestmark = pytest.mark.integration
@@ -75,7 +75,7 @@ def security_workspace(fake_provider_account):
         profile.ip_allow_list = []
         db.commit()
     settings = get_settings()
-    app = create_app()
+    app = route_app()
     client = TestClient(app, base_url=settings.public_origin, client=("127.0.0.1", 50000))
     client.headers["Origin"] = settings.public_origin
     try:

@@ -4,7 +4,6 @@ import os
 from hashlib import sha256
 from io import BytesIO
 from threading import Event, Thread
-from types import SimpleNamespace
 from typing import Annotated
 from uuid import uuid4
 
@@ -18,7 +17,6 @@ from app.common.dependencies import get_current_user
 from app.core.database import get_db
 from app.core.database.organization_scope import scope_session
 from app.core.database.session import AuditSession
-from app.main import create_app
 from app.systems.access.users.models import Membership, User
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.workspace.models import WorkspaceProfile
@@ -29,6 +27,7 @@ from app.systems.platform.files.models import File
 from app.systems.platform.files.storage import get_storage
 from tests.conftest import create_member, create_organization, guarded_create_engine, workspace_of
 from tests.organization_scope_support import scoped_override
+from tests.route_app_support import route_app
 
 pytestmark = pytest.mark.integration
 
@@ -121,9 +120,7 @@ def committed_logo(guarded_db):
 
 
 def client_for(engine, actor_id, storage):
-    app = create_app()
-    # Only the readers and mutation callback participate in this concurrency fixture.
-    app.state.provider_signout_worker = SimpleNamespace(start=lambda: None, stop=lambda: True)
+    app = route_app()
 
     def database(request: Request):
         with AuditSession(engine) as db:

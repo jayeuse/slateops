@@ -1,6 +1,6 @@
 # Codebase consolidation, Part 8: test helpers
 
-> **Status: approved (2026-12-27). No card has started.** The defaults of all decisions apply.
+> **Status: done (2026-12-27).** All six cards are merged, with the defaults of all decisions.
 
 This plan replaces the Part 8 cards of [codebase-consolidation](codebase-consolidation.md). The common contract, criteria C-1 to C-8 and the rules for work without the owner are in [that plan](codebase-consolidation.md#parts-4-5-7-and-8-common-contract). Card text before this check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 
@@ -30,7 +30,7 @@ One card is one PR.
 | 3 | K4 Small screen-test helpers | S | | done, #315 |
 | 4 | K3 List replies | S | | done, #316 |
 | 5 | K5 Small server-test helpers | S | | done, #317 |
-| 6 | K6 Lighter app for route tests | S | | not started |
+| 6 | K6 Lighter app for route tests | S | | done, #318 |
 
 ## Decisions
 
@@ -60,6 +60,8 @@ The old card texts name more items than the search for equal code found. This ta
 | K5 | Sample sign-in | 42 fake sign-in replies and five signed-in clients were equal or almost equal. They are one now, in `client_support.py` |
 | K5 | Migration tests | Ten tests open and restore the database with one helper. It always runs `alembic check` at the end, as the strictest copies did |
 | K5 | What stays | Equal helpers of one or two lines, and builders of rows that use the IDs of their own file |
+| K6 | `rbac/support.py` | Stays. Its tests never open the client with `with`, so the start-up does not run and there is nothing to gain. The same is true for most files that call `create_app()` |
+| K6 | Files that change | 13 files, which 279 database tests use. The batch took 100.5 s before and 61.6 s after, with one run each |
 
 ## Cards
 

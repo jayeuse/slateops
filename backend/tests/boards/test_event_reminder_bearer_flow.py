@@ -13,7 +13,6 @@ from uuid6 import uuid7
 
 from app.core.database.organization_scope import worker_organization
 from app.core.database.session import AuditSession
-from app.main import create_app
 from app.systems.access.policy.models import Group, GroupMember
 from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.models import Board, BoardGroup
@@ -32,6 +31,7 @@ from app.systems.platform.scheduling.reminder_execution import (
     finalize_reminder_claim,
 )
 from app.systems.sandbox.modules.models import Module
+from tests.route_app_support import route_app
 
 pytest_plugins = ("tests.reports.test_report_run_routes",)
 pytestmark = pytest.mark.integration
@@ -74,7 +74,7 @@ def test_main_app_bearer_reminder_reaches_readers_and_inbox_rechecks_the_board(
             "reminders": ["1d"],
         }
         outsider = {"Authorization": f"Bearer {subject.outsider_token}"}
-        with TestClient(create_app()) as client:
+        with TestClient(route_app()) as client:
             assert client.post(path, json=payload).status_code == 401
             assert client.post(path, headers=outsider, json=payload).status_code == 403
             created = client.post(path, headers=subject.headers(), json=payload)

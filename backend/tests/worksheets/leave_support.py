@@ -14,12 +14,12 @@ import app.systems.access.users.account_operations as account_operations
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity, get_current_user
 from app.core.database import get_db
 from app.core.database.organization_scope import scope_session
-from app.main import create_app
 from app.systems.access.users.models import User
 from app.systems.manage.audit.context import set_audit_actor
 from app.systems.openview.worksheets.models import Worksheet
 from tests.conftest import create_member, create_organization
 from tests.organization_scope_support import scoped_override
+from tests.route_app_support import route_app
 from tests.worksheets.support import SheetWorld, add_sheet, sheet_world
 
 
@@ -70,7 +70,7 @@ def leave_world(
 
     monkeypatch.setattr(account_operations, "_record_outcome", capture)
     db.commit()  # release the setup savepoint; a refused request rolls back its own work
-    app = create_app()
+    app = route_app()
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[get_current_user] = scoped_override(lambda: world.actor[0])
     app.dependency_overrides[get_current_identity] = scoped_override(

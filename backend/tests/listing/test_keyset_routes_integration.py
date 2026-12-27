@@ -14,7 +14,6 @@ from uuid6 import uuid7
 
 from app.common.dependencies import get_current_user
 from app.core.database.session import get_db
-from app.main import create_app
 from app.systems.access.users.models import UserRole
 from app.systems.manage.audit.models import AuditAction, AuditLog
 from app.systems.sandbox.fields.models import Field, FieldType
@@ -22,6 +21,7 @@ from app.systems.sandbox.records.models import Record
 from app.systems.sandbox.relationships.models import RelationshipEdge
 from tests.organization_scope_support import scoped_override
 from tests.rbac.support import add_department, add_module, add_user
+from tests.route_app_support import route_app
 
 pytestmark = pytest.mark.integration
 
@@ -82,7 +82,7 @@ def world(integration_db: Session) -> Iterator[_World]:
     record = Record(org_id=module.org_id, module_id=module.id, data={})
     db.add_all([field, record])
     db.flush()
-    application = create_app()
+    application = route_app()
     application.dependency_overrides[get_db] = lambda: db
     application.dependency_overrides[get_current_user] = scoped_override(lambda: admin)
     with TestClient(application) as client:

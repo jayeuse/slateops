@@ -57,6 +57,7 @@ from tests.record_queries.export_http_support import (
     fake_provider_account as fake_provider_account,
 )
 from tests.record_queries.support import READER, route_actor, route_client
+from tests.route_app_support import route_app
 from tests.worksheets.support import STRUCTURE, sheet_world
 
 pytestmark = pytest.mark.integration
@@ -200,9 +201,7 @@ def payable(query_db: Session) -> Payable:
 
 @pytest.fixture(scope="module")
 def application() -> Iterator[FastAPI]:
-    from app.main import create_app
-
-    built = create_app()
+    built = route_app()
     yield built
     built.dependency_overrides.clear()
 

@@ -15,7 +15,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database.session import AuditSession, get_engine
-from app.main import create_app
 from app.systems.access.users.models import User
 from app.systems.manage.audit.models import SecurityEvent
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
@@ -25,6 +24,7 @@ from tests.auth.session_policy_support import DEFAULTS, POLICY_FIELDS
 from tests.conftest import membership_of
 from tests.fake_provider_support import fake_provider as fake_provider
 from tests.fake_provider_support import fake_provider_account as fake_provider_account
+from tests.route_app_support import route_app
 
 
 @dataclass
@@ -92,7 +92,7 @@ def event_world(fake_provider_account):
                     name, value)
         db.commit()
     client = TestClient(
-        create_app(),
+        route_app(),
         base_url=get_settings().public_origin,
         client=("127.0.0.1", 50000),
         raise_server_exceptions=False,

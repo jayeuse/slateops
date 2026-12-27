@@ -1,6 +1,6 @@
 # Codebase consolidation, Part 5: rules that many screens and routes repeat
 
-> **Status: in progress (approved 2026-12-27).** The defaults of all decisions apply.
+> **Status: done (2026-12-27).** All eleven cards are merged, with the defaults of all decisions.
 
 This plan replaces the Part 5 cards of [codebase-consolidation](codebase-consolidation.md). The common contract, criteria C-1 to C-8 and the rules for work without the owner are in [that plan](codebase-consolidation.md#parts-4-5-7-and-8-common-contract). Card text before this check: `git show 3d016fd4c:docs/plans/codebase-consolidation.md`.
 
