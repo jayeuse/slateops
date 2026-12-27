@@ -224,6 +224,18 @@ def test_create_link_refuses_cross_department_self_link_and_other_org(
         assert self_link.status_code == 422
         assert self_link.json()["detail"]["code"] == "self_link"
 
+        same_name = client.post(
+            f"/api/modules/{link_world.paylist.id}/links",
+            json={
+                "name": "Salary",
+                "target_module_id": str(link_world.receivable.id),
+                "multiple_targets": False,
+                "multiple_sources": True,
+            },
+        )
+        assert same_name.status_code == 409
+        assert same_name.json()["detail"]["code"] == "field_name_conflict"
+
         other_org = create_organization(link_world.db)
         other_dept = Department(org_id=other_org.id, department_name=f"Ext {uuid7().hex[-6:]}")
         link_world.db.add(other_dept)

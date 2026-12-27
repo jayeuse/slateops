@@ -55,6 +55,9 @@ def test_department_manager_creates_reads_pages_edits_archives_and_restores(char
         )
         saved = client.get(f"/api/charts/{identifier}").json()
         assert saved["is_deleted"] is True and saved["revision"] == 3
+        archived_again = client.delete(f"/api/charts/{identifier}", params={"revision": 3})
+        assert archived_again.status_code == 409
+        assert archived_again.json()["detail"]["code"] == "chart_archived"
         assert (
             client.patch(
                 f"/api/charts/{identifier}", json={"revision": 3, "name": "Archived edit"}
