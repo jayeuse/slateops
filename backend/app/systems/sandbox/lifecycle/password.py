@@ -16,6 +16,7 @@ from app.core.integrations.supabase_auth import (
 )
 from app.core.observability import failure_cause, log_event
 from app.systems.access.identity import rate_limits
+from app.systems.access.identity.provider_signout import best_effort_sign_out
 from app.systems.access.users.eligibility import is_active_account
 from app.systems.access.users.models import User, UserStatus
 from app.systems.manage.workspace.security_policy import load_platform_policy
@@ -117,10 +118,7 @@ class ProviderPasswordGrantClient:
             _log_unavailable(error)
             raise LifecyclePasswordServiceUnavailable("Password service unavailable") from error
         finally:
-            try:
-                self._client.sign_out(tokens.access_token, scope="local")
-            except (InvalidProviderCredentials, SupabaseAuthUnavailable):
-                pass
+            best_effort_sign_out(self._client, tokens.access_token, scope="local")
 
 
 def _log_unavailable(error: Exception) -> None:

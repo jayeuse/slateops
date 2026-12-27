@@ -30,6 +30,7 @@ from app.systems.access.identity.mfa_observations import (
     record_provider_observation,
 )
 from app.systems.access.identity.models import IdentitySession
+from app.systems.access.identity.provider_signout import best_effort_sign_out
 from app.systems.access.identity.provider_user_cache import forget_provider_user
 from app.systems.access.identity.session_revocation import (
     reconcile_session_cap,
@@ -300,10 +301,7 @@ def unenroll_factor(
                 db.commit()
             except SQLAlchemyError:
                 db.rollback()
-            try:
-                client.sign_out(current_access, scope="global")
-            except (InvalidProviderCredentials, SupabaseAuthUnavailable):
-                pass
+            best_effort_sign_out(client, current_access, scope="global")
         raise SupabaseAuthUnavailable("Unable to persist MFA removal") from error
     commit_bound_observation(db, user_id, provider_id, None, started_at)
     return verified
@@ -410,7 +408,4 @@ def _invalidate_after_rotation(
     except SQLAlchemyError:
         db.rollback()
     # Provider invalidation is independent if the local database remains unavailable.
-    try:
-        client.sign_out(access)
-    except (InvalidProviderCredentials, SupabaseAuthUnavailable):
-        pass
+    best_effort_sign_out(client, access, scope="local")

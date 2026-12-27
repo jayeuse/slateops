@@ -36,7 +36,7 @@ One card is one PR. The bug fixes are first.
 | 8 | R25b One check for a list page | M | R25a | done, #309 |
 | 9 | R30c Shared table shell | M | | done, #310 |
 | 10 | R31 One "do not store" helper | S | | done, #311 |
-| 11 | R28 One sign-out helper | S | | not started |
+| 11 | R28 One sign-out helper | S | | done, #312 |
 
 ## Decisions
 
@@ -133,7 +133,7 @@ Run each count command in `frontend/`, and the ones of R28 and R31 in `backend/`
 
 After some steps, the server closes the session at the sign-in provider and ignores a failure. Eight places write this by hand.
 
-- **Do:** Add `best_effort_sign_out(client, access_token, *, scope)` in `provider_sessions.py`. The scope has no default, so each caller must name it.
+- **Do:** Add `best_effort_sign_out(client, access_token, *, scope)` in `provider_signout.py` (`provider_sessions.py` imports `mfa.py`, which needs the helper). The scope has no default, so each caller must name it.
 - **Keep:** The scope of each caller: `local` or `global`, as today. The order of the steps, each database commit, and `mfa.py` line 163, which is another rule.
 - **Done when:** R28-1: a table test shows the two ignored errors, and shows that any other error still passes through. R28-2: the PR lists the scope of the 8 callers before and after.
 - **Count:** `git grep -nP -A1 'except \(InvalidProviderCredentials, SupabaseAuthUnavailable\):' -- app | grep -cE 'pass$'`: 9 before, 2 after.

@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Literal
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -168,3 +169,24 @@ def test_signout_completes_only_when_auth_can_issue_no_token_a46e(
             now, 1
         )
     db.commit.assert_called_once()
+
+
+@pytest.mark.parametrize("scope", ["local", "global"])
+def test_a_best_effort_sign_out_ignores_only_provider_refusals_and_outages(
+    scope: Literal["local", "global"],
+) -> None:
+    """A swallowed defect would leave a session open with no trace of it."""
+    from app.core.integrations.supabase_auth import (
+        InvalidProviderCredentials,
+        SupabaseAuthUnavailable,
+    )
+    from app.systems.access.identity.provider_signout import best_effort_sign_out
+
+    client = Mock()
+    for ignored in (None, InvalidProviderCredentials("no"), SupabaseAuthUnavailable("down")):
+        client.sign_out.side_effect = ignored
+        best_effort_sign_out(client, "access", scope=scope)
+        client.sign_out.assert_called_with("access", scope=scope)
+    client.sign_out.side_effect = RuntimeError("defect")
+    with pytest.raises(RuntimeError, match="defect"):
+        best_effort_sign_out(client, "access", scope=scope)

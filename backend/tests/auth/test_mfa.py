@@ -346,7 +346,7 @@ def test_mfa_rotated_pair_commit_failure_revokes_and_signs_out(mfa_context):
             c.db, c.user.id, c.session.id, c.factor_id, "123456", "old-access", c.auth
         )
     assert c.session.revoked_at is not None
-    c.auth.sign_out.assert_called_once_with("new-access")
+    c.auth.sign_out.assert_called_once_with("new-access", scope="local")
 
 
 @pytest.mark.parametrize("state", ["expired", "revoked"])

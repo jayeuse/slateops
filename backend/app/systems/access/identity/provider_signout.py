@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -22,6 +23,21 @@ from app.systems.access.identity.session_credentials import _provider_session_ex
 
 MAX_SIGNOUT_ATTEMPTS = 5
 SIGNOUT_BATCH_SIZE = 10
+
+
+def best_effort_sign_out(
+    client: SupabaseAuthClient, access_token: str, *, scope: Literal["local", "global"]
+) -> None:
+    """Close a provider session where a failure must not change the caller's own result.
+
+    `local` closes this session, `global` closes every session of the person. Only a refused
+    credential and an unavailable provider are ignored; any other error is a defect.
+    """
+
+    try:
+        client.sign_out(access_token, scope=scope)
+    except (InvalidProviderCredentials, SupabaseAuthUnavailable):
+        pass
 
 
 def attempt_provider_signout(
