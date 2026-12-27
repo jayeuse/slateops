@@ -253,12 +253,15 @@ export function useDashboardAggregateSnapshots(
         nextRefresh(candidate, automatic, interval),
     })),
   });
-  const keys = cohorts.map((cohort) =>
-    JSON.stringify(
-      dashboardAggregateSnapshotOptions(dashboard?.id ?? "", cohort).queryKey,
-    ),
-  );
-  const keyList = keys.join("|");
+  const keyList = cohorts.length
+    ? JSON.stringify(
+        cohorts.map(
+          (cohort) =>
+            dashboardAggregateSnapshotOptions(dashboard?.id ?? "", cohort)
+              .queryKey,
+        ),
+      )
+    : "";
   const eligibleKey = automatic ? keyList : "";
   const previousEligibleKey = useRef("");
   useEffect(() => {
@@ -267,8 +270,7 @@ export function useDashboardAggregateSnapshots(
     previousEligibleKey.current = eligibleKey;
     if (!returning) return;
     // A cohort overdue while hidden or edited reads once on return (D23).
-    for (const key of eligibleKey.split("|").filter(Boolean)) {
-      const queryKey = JSON.parse(key) as QueryKey;
+    for (const queryKey of JSON.parse(eligibleKey) as QueryKey[]) {
       if (overdue(client.getQueryState(queryKey), interval))
         void client.refetchQueries({ queryKey, exact: true });
     }
@@ -277,9 +279,9 @@ export function useDashboardAggregateSnapshots(
     () => () => {
       // The shared refusal latch cancels its own failing read. Do not let that
       // reverted last-good cache reappear when an unrelated read recovers.
-      if (isOpenViewAccessDenied())
-        for (const key of keyList.split("|").filter(Boolean))
-          client.removeQueries({ queryKey: JSON.parse(key), exact: true });
+      if (keyList && isOpenViewAccessDenied())
+        for (const queryKey of JSON.parse(keyList) as QueryKey[])
+          client.removeQueries({ queryKey, exact: true });
     },
     [client, keyList],
   );

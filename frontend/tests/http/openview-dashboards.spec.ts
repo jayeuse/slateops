@@ -737,6 +737,44 @@ test("the cadence reads again on time and waits while the layout is being edited
   expect(api.batches).toHaveLength(2);
 });
 
+test("a dashboard on a cadence reads a widget whose filter text holds a |", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const api = await installDashboardApi(page, {
+    identity: manager,
+    dashboards: [
+      dashboardWire({
+        refresh_cadence: "one-minute",
+        widgets: [
+          widget("summary", at(0, 0, 1, 1), {
+            version: 1,
+            query: {
+              ...groupQuery(ids.equipment, ids.category),
+              definition: {
+                ...definition,
+                filters: [
+                  {
+                    field_id: ids.category,
+                    expected_type: "text",
+                    operator: "contains",
+                    value: "Pump | Valve",
+                  },
+                ],
+              },
+            },
+          }),
+        ],
+      }),
+    ],
+  });
+  await page.goto(homeUrl);
+  await expect(card(page, "Equipment")).toContainText("12");
+  await page.clock.runFor(60_000);
+  await expect.poll(() => api.batches.length).toBe(2);
+  await expect(card(page, "Equipment")).toContainText("12");
+});
+
 test("after archiving the only dashboard a manager restores it from the setup state, and readers see no restore", async ({
   page,
 }) => {
