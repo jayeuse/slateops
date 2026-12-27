@@ -1,4 +1,4 @@
-import type { Locator, Page } from "./test";
+import { expect, type Locator, type Page } from "./test";
 
 // Layout probes for the phone and tablet journeys (Manage relayout MD19):
 // targets under the 44px floor, text an ellipsis cuts, and toolbar controls
@@ -87,4 +87,31 @@ export async function tableCardGaps(pager: Locator) {
       pager: Math.round(box.bottom - footer.getBoundingClientRect().bottom),
     };
   });
+}
+
+/** Whether the page itself scrolls down or across. */
+export function documentScrolls(page: Page) {
+  return page.evaluate(() => ({
+    down: document.documentElement.scrollHeight > window.innerHeight + 1,
+    across: document.documentElement.scrollWidth > window.innerWidth + 1,
+  }));
+}
+
+/** Scrolls `scroller` to its last row; with no scroller, the page itself. */
+export async function scrollToEnd(page: Page, scroller: Locator | null) {
+  if (scroller)
+    await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+  else
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+}
+
+/** Closes an open submenu and then its menu. */
+export async function closeSubmenu(page: Page) {
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 }

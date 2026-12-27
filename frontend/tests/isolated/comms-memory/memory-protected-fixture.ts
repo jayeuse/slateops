@@ -18,9 +18,9 @@ import {
   createProtectedToolResources,
 } from "../../support/comms-memory/memory/protected-tools";
 import { seedFixture, owner, workspace } from "./memory-family-fixture";
-import { png, deferred } from "./memory-message-fixture";
+import { png } from "./memory-message-fixture";
 
-export { expect, workspace, png, deferred };
+export { expect, workspace, png };
 export const marker = "CONFIRM LOCAL SAMPLE"; // Nonsecret ID19 example confirmation.
 export const start = Date.parse("2026-10-19T08:00:00Z");
 export const id = (n: number) =>

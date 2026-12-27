@@ -14,6 +14,7 @@ import {
 import { installOpenViewEventSource } from "./helpers/openview-event-source";
 import { fixtureId as id } from "./helpers/access-api";
 import { pageOf } from "../helpers/pagination";
+import { scrollToEnd } from "./helpers/layout";
 
 const ADMIN = "00000000-0000-4000-8000-000000000101";
 const OTHER = "00000000-0000-4000-8000-000000000102";
@@ -505,16 +506,6 @@ for (const viewport of [
     const scroller = desktop
       ? page.locator(".manage-scroll").filter({ visible: true })
       : null;
-    const scrollToEnd = async () => {
-      if (scroller)
-        await scroller.evaluate((el) => {
-          el.scrollTop = el.scrollHeight;
-        });
-      else
-        await page.evaluate(() =>
-          window.scrollTo(0, document.documentElement.scrollHeight),
-        );
-    };
     const scrollTop = async () =>
       scroller
         ? scroller.evaluate((el) => el.scrollTop)
@@ -523,7 +514,7 @@ for (const viewport of [
     await expect(page.getByText("150 jobs", { exact: true })).toBeVisible();
 
     // Page 2 reaches 95 rows with overlap 5: still plain DOM.
-    await scrollToEnd();
+    await scrollToEnd(page, scroller);
     await expect
       .poll(() => api.gets.at(-1)?.searchParams.get("offset"))
       .toBe("45");
@@ -566,7 +557,7 @@ for (const viewport of [
 
     await expect
       .poll(async () => {
-        if (scroller) await scrollToEnd();
+        if (scroller) await scrollToEnd(page, scroller);
         else await page.mouse.wheel(0, 2400);
         return page.getByText("End of list", { exact: true }).isVisible();
       })

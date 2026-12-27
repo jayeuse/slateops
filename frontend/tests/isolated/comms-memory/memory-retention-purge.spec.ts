@@ -11,10 +11,10 @@ import {
   failure,
   upload,
   send,
-  deferred,
   changeAuthority,
   noPrivateMaterial,
 } from "./memory-protected-fixture";
+import { deferred } from "../../helpers/deferred";
 
 test("retention preview is nonmutating and null inheritance stays distinct from forever", async ({
   make,

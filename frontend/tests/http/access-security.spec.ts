@@ -15,9 +15,9 @@ import {
   mfaUserA,
   mfaUserB,
 } from "./helpers/mfa";
-import type { Locator, Page } from "./helpers/test";
+import type { Page } from "./helpers/test";
 import { accessDraftStorageKey } from "../../src/components/systems/access/state/draft-journal-storage";
-import { openedPanel } from "./helpers/settled";
+import { openedPanel, openAdvanced } from "./helpers/settled";
 import { rowContentOverHeads } from "./helpers/table-heads";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -33,15 +33,6 @@ function ownTwoStep(page: Page) {
   return page
     .getByRole("region", { name: "Security workspace", exact: true })
     .getByRole("button", { name: /^(Set up|Manage) two-step verification$/ });
-}
-
-/** Opens the policy's Advanced block unless this browser left it open. */
-async function openAdvanced(policy: Locator) {
-  const toggle = policy.getByRole("button", {
-    name: /^Advanced( · \d+ set)?$/,
-  });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true")
-    await toggle.click();
 }
 
 async function openLiveMfa(page: Page) {

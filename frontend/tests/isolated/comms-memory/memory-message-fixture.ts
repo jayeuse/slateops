@@ -305,13 +305,6 @@ export async function changeAuthority(
     },
   });
 }
-export function deferred<T>() {
-  let resolve!: (value: T | PromiseLike<T>) => void;
-  const promise = new Promise<T>((yes) => {
-    resolve = yes;
-  });
-  return { promise, resolve };
-}
 
 /** Real local PNG bytes; these tests make no parser/antivirus guarantee. */
 export function png() {

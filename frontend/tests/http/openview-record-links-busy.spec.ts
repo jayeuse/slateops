@@ -20,6 +20,7 @@ import { keysetPageOf, keysetStart, pageOf } from "../helpers/pagination";
 import { emptyWireQuery } from "../helpers/query-definitions";
 import { wireField, wireRecord, wireView } from "../helpers/wire";
 import { openedSheet } from "./helpers/settled";
+import { deferred } from "../helpers/deferred";
 
 const userId = "00000000-0000-4000-8000-000000000001";
 const departmentId = "00000000-0000-4000-8000-000000000011";
@@ -144,14 +145,6 @@ function relationship(): Relationship {
     created_at: "2026-09-30T08:05:00Z",
     visibility: "available",
   };
-}
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
 }
 
 async function captureReviewState(page: Page, state: string, anchor: Locator) {

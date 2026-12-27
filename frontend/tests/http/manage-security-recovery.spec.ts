@@ -2,6 +2,7 @@ import { expect, exitGuarded, heldResponse, test } from "./helpers/test";
 import { mockManageSecurity } from "./helpers/manage-security";
 import { backupRun, mockManageBackups } from "./helpers/manage-backups";
 import { sendOpenViewEvent } from "./helpers/openview-event-source";
+import { scrollToEnd } from "./helpers/layout";
 
 test("Back up now queues real history and cancels without writes", async ({
   page,
@@ -372,16 +373,6 @@ for (const viewport of [
     });
     const rows = list.locator("li[data-backup-id]");
     const scroller = desktop ? page.locator("[data-history-scroll]") : null;
-    const scrollToEnd = async () => {
-      if (scroller)
-        await scroller.evaluate((el) => {
-          el.scrollTop = el.scrollHeight;
-        });
-      else
-        await page.evaluate(() =>
-          window.scrollTo(0, document.documentElement.scrollHeight),
-        );
-    };
     const scrollTop = async () =>
       scroller
         ? scroller.evaluate((el) => el.scrollTop)
@@ -390,7 +381,7 @@ for (const viewport of [
     await expect(page.getByText("150 backups", { exact: true })).toBeVisible();
 
     // Page 2 reaches 100 rows: still plain DOM.
-    await scrollToEnd();
+    await scrollToEnd(page, scroller);
     await expect
       .poll(() => backup.historyReads.at(-1)?.get("offset"))
       .toBe("50");
@@ -432,7 +423,7 @@ for (const viewport of [
 
     await expect
       .poll(async () => {
-        if (scroller) await scrollToEnd();
+        if (scroller) await scrollToEnd(page, scroller);
         else await page.mouse.wheel(0, 2400);
         return page.getByText("End of list", { exact: true }).isVisible();
       })

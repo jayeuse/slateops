@@ -20,7 +20,7 @@ import {
   ids,
   listPage,
   mockAccessApi,
-  openAdvanced,
+  openSheetAdvanced,
   person,
   type AccessEntry,
 } from "./helpers/access-api";
@@ -367,7 +367,7 @@ test("a group with members cannot be deleted; an empty one can", async ({
   let sheet = await openedSheet(panel(page, "Inventory clerks"));
   // Delete waits in Advanced and says why it cannot act; the way to empty
   // the group sits beside it.
-  await openAdvanced(sheet);
+  await openSheetAdvanced(sheet);
   const blocked = sheet.getByRole("button", { name: "Delete group" });
   await expect(blocked).toHaveAttribute("aria-disabled", "true");
   // The reason is visible beside the button, and is its description.
@@ -424,7 +424,7 @@ for (const viewport of [
     api.groups.set(empty, group(empty, "New hires", [], []));
     await page.goto(`/access?view=groups&group=${empty}`);
     const sheet = await openedSheet(panel(page, "New hires"));
-    await openAdvanced(sheet);
+    await openSheetAdvanced(sheet);
     await sheet.getByRole("button", { name: "Delete group" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Delete group?" });
     await expect(confirm).toContainText(

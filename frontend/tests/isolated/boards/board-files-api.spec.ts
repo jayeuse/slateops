@@ -9,6 +9,7 @@ import {
   uploadBoardFile,
   type BoardAttachmentTarget,
 } from "../../../src/components/systems/boards/adapters/board-files-api";
+import { installFetch, type RecordedRequest } from "../helpers/fake-fetch";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const eventId = "00000000-0000-4000-8000-000000000002";
@@ -35,29 +36,11 @@ const readyFile = {
   updated_at: timestamp,
 };
 
-type CapturedRequest = { input: RequestInfo | URL; init?: RequestInit };
-
-function installFetch(responder: (request: CapturedRequest) => Response) {
-  const original = globalThis.fetch;
-  const requests: CapturedRequest[] = [];
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    const request = { input, init };
-    requests.push(request);
-    return Promise.resolve(responder(request));
-  }) as typeof fetch;
-  return {
-    requests,
-    restore: () => {
-      globalThis.fetch = original;
-    },
-  };
-}
-
-function path(request: CapturedRequest): string {
+function path(request: RecordedRequest): string {
   return String(request.input);
 }
 
-function init(request: CapturedRequest): RequestInit {
+function init(request: RecordedRequest): RequestInit {
   return request.init ?? {};
 }
 
@@ -71,9 +54,9 @@ function fileList(items: unknown[]) {
 }
 
 test("Board attachment upload stays on authenticated Board-scoped binary routes", async () => {
-  const mock = installFetch((request) =>
+  const mock = installFetch((input) =>
     Response.json(
-      path(request).endsWith("/content")
+      String(input).endsWith("/content")
         ? readyFile
         : { ...readyFile, state: "awaiting_upload", actual_size: null },
     ),
@@ -140,8 +123,8 @@ test("attachment listing and content download retain Event and Post scope", asyn
       view: "draft",
     },
   ];
-  const mock = installFetch((request) => {
-    if (path(request).includes("/content"))
+  const mock = installFetch((input) => {
+    if (String(input).includes("/content"))
       return new Response("hello", {
         headers: {
           "Content-Type": "application/pdf",
@@ -186,8 +169,8 @@ test("attachment mutations send the current dual revisions and preserve 409 conf
     boardId,
     contentId: eventId,
   };
-  const mock = installFetch((request) =>
-    init(request).method === "DELETE"
+  const mock = installFetch((input, init) =>
+    init?.method === "DELETE"
       ? Response.json(
           { detail: "Board content changed; reload before attaching" },
           { status: 409 },

@@ -20,7 +20,7 @@ import {
   ids,
   listPage,
   mockAccessApi,
-  openAdvanced,
+  openSheetAdvanced,
   person,
 } from "./helpers/access-api";
 import {
@@ -495,7 +495,7 @@ test("disabling sends the status and a refusal shows the server's reason", async
   });
   await page.goto(`/access?view=people&user=${ids.ben}`);
   const sheet = await openedSheet(panel(page, "Ben Cruz"));
-  await openAdvanced(sheet);
+  await openSheetAdvanced(sheet);
   await sheet.getByRole("button", { name: "Disable" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Disable account?" });
   await confirm.getByRole("button", { name: "Disable account" }).click();
@@ -537,7 +537,7 @@ test("the disable and delete confirmations count the private sheets that will op
   });
   await page.goto(`/access?view=people&user=${ids.ben}`);
   const sheet = await openedSheet(panel(page, "Ben Cruz"));
-  await openAdvanced(sheet);
+  await openSheetAdvanced(sheet);
 
   await sheet.getByRole("button", { name: "Disable" }).click();
   const disable = page.getByRole("alertdialog", { name: "Disable account?" });
@@ -630,7 +630,7 @@ test("a deleted person shows no access and offers a restore", async ({
   await page.goto(`/access?view=people&user=${ids.eli}`);
   const sheet = await openedSheet(panel(page, "Eli Tan"));
   await expect(sheet.getByText("Deleted", { exact: true })).toBeVisible();
-  await openAdvanced(sheet);
+  await openSheetAdvanced(sheet);
   await expect(sheet.getByRole("button", { name: "Restore" })).toBeVisible();
   await sheet.getByRole("tab", { name: "Access" }).click();
   await expect(sheet).toContainText("Deleted people have no access.");
@@ -1177,7 +1177,7 @@ for (const order of ["before", "after"] as const) {
 
     // 3. Opening Security tab and resetting two-step keeps pages 2-3 loaded.
     await sheet.getByRole("tab", { name: "Security", exact: true }).click();
-    await openAdvanced(sheet);
+    await openSheetAdvanced(sheet);
     await expect(
       sheet.getByRole("button", {
         name: "Reset two-step verification",
@@ -1209,7 +1209,7 @@ for (const order of ["before", "after"] as const) {
     // 4. Disable on page 3.
     await targetButton.click();
     await openedSheet(sheetDialog);
-    await openAdvanced(sheet);
+    await openSheetAdvanced(sheet);
     await sheet.getByRole("button", { name: "Disable", exact: true }).click();
     await page
       .getByRole("alertdialog", { name: "Disable account?" })
@@ -1225,7 +1225,7 @@ for (const order of ["before", "after"] as const) {
     // 5. Delete on page 3 removes the row and moves focus to the next row.
     await targetButton.click();
     await openedSheet(sheetDialog);
-    await openAdvanced(sheet);
+    await openSheetAdvanced(sheet);
     await sheet.getByRole("button", { name: "Delete", exact: true }).click();
     await page
       .getByRole("alertdialog", { name: "Delete account?" })
@@ -2524,7 +2524,7 @@ test("offpage deleted deep link survives bounded ID loading and Restore", async 
       ),
     )
     .toBe(true);
-  await openAdvanced(sheet);
+  await openSheetAdvanced(sheet);
   await sheet.getByRole("button", { name: "Restore", exact: true }).click();
   const confirmation = page.getByRole("alertdialog", {
     name: "Restore account?",
@@ -2848,7 +2848,7 @@ for (const failure of [0, 503]) {
       await expect(
         sheet.getByRole("button", { name: "Resend invitation", exact: true }),
       ).toBeVisible();
-      await openAdvanced(sheet);
+      await openSheetAdvanced(sheet);
       await expect(
         sheet.getByRole("button", { name: "Revoke invitation", exact: true }),
       ).toBeVisible();
@@ -2891,7 +2891,7 @@ test("reconcile is offered only for nondeleted pending unsent people", async ({
     );
     await expect(sheet).toBeVisible();
     // Disable and Restore wait in Advanced; Resend stays in view.
-    await openAdvanced(sheet);
+    await openSheetAdvanced(sheet);
     await expect(
       sheet.getByRole("button", {
         name:

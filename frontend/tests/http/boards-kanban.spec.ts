@@ -16,67 +16,17 @@ import {
   stageIds,
   wireCard,
   wireStage,
+  holdWrites,
+  holdWritesStarted,
 } from "./helpers/board-kanban-api";
+import { documentScrolls, closeSubmenu } from "./helpers/layout";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
-
-function documentScrolls(page: Page) {
-  return page.evaluate(() => ({
-    down: document.documentElement.scrollHeight > window.innerHeight + 1,
-    across: document.documentElement.scrollWidth > window.innerWidth + 1,
-  }));
-}
 
 const board = (page: Page) =>
   page.getByRole("region", { name: "Kanban board" });
 const stage = (page: Page, name: string) =>
   board(page).getByRole("region", { name, exact: true });
-
-/**
- * Holds matching writes until released, as a real server takes time: a
- * field locked while it saves is then blurred by the browser (the focus
- * fixup runs on a later frame: `settleReact`), as it is in the app.
- */
-async function holdWrites(page: Page, method: string, path: RegExp) {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/api/boards/**", async (route) => {
-    const request = route.request();
-    if (
-      request.method() === method &&
-      path.test(new URL(request.url()).pathname)
-    )
-      await held;
-    await route.fallback();
-  });
-  return release;
-}
-
-/** The same hold, and resolves `began` once the held request arrives. */
-async function holdWritesStarted(page: Page, method: string, path: RegExp) {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let began = () => {};
-  const started = new Promise<void>((resolve) => {
-    began = resolve;
-  });
-  await page.route("**/api/boards/**", async (route) => {
-    const request = route.request();
-    if (
-      request.method() === method &&
-      path.test(new URL(request.url()).pathname)
-    ) {
-      began();
-      await held;
-    }
-    await route.fallback();
-  });
-  return { release, started };
-}
 
 /** A pointer drag that dnd-kit sees: down, past its 5px start, then up. */
 async function drag(
@@ -2103,11 +2053,6 @@ test("the Assign to list shows loading and error rows, retries on reopen, and Mo
       .getByRole("menuitem", { name: "Assign to", exact: true })
       .click();
   };
-  const closeMenu = async () => {
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).toHaveCount(0);
-  };
   await openAssign();
   await firstStarted;
   await expect(
@@ -2117,7 +2062,7 @@ test("the Assign to list shows loading and error rows, retries on reopen, and Mo
   await expect(
     page.getByText("People could not be loaded.", { exact: true }),
   ).toBeVisible();
-  await closeMenu();
+  await closeSubmenu(page);
   await openAssign();
   await expect(
     page.getByRole("menuitem", { name: "Person 1", exact: true }),

@@ -6,7 +6,7 @@ import {
   isSidebarDepartmentRead,
   isSystemStatusRead,
 } from "./test";
-import { openedSheet } from "./settled";
+import { openedSheet, openAdvanced } from "./settled";
 import { pageOf } from "../../helpers/pagination";
 import type { AccessSecurityEvent } from "../../../src/components/systems/access/adapters/security-events-api";
 import type { AccessAdminSession } from "../../../src/components/systems/access/adapters/security-api";
@@ -1066,11 +1066,7 @@ export function expectNoWrites(api: Api): void {
  * Opens a person or group sheet's Advanced block, where lifecycle actions
  * wait. It stays open for this viewer, so a later sheet may already show it.
  */
-export async function openAdvanced(sheet: Locator): Promise<void> {
+export async function openSheetAdvanced(sheet: Locator): Promise<void> {
   await openedSheet(sheet);
-  const opener = sheet.getByRole("button", { name: /^Advanced/ });
-  await expect(opener).toBeVisible();
-  if ((await opener.getAttribute("aria-expanded")) !== "true")
-    await opener.click();
-  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  await openAdvanced(sheet);
 }

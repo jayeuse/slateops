@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { ApiContractError, ApiError } from "../../../src/lib/api";
 import { listBoardPostAuthors } from "../../../src/components/systems/boards/adapters/board-post-author-api";
 import { cappedWirePagination, pageOf } from "../../helpers/pagination";
+import { installFetch } from "../helpers/fake-fetch";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const firstId = "00000000-0000-4000-8000-000000000002";
@@ -14,24 +15,6 @@ function authorPage(
   limit = 25,
 ) {
   return pageOf(items, { limit, offset, total });
-}
-
-function installFetch(responder: () => Response) {
-  const original = globalThis.fetch;
-  const paths: string[] = [];
-  const initValues: (RequestInit | undefined)[] = [];
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
-    paths.push(String(input));
-    initValues.push(init);
-    return Promise.resolve(responder());
-  }) as typeof fetch;
-  return {
-    paths,
-    initValues,
-    restore: () => {
-      globalThis.fetch = original;
-    },
-  };
 }
 
 test("author search accepts a capped total whose rows reach row 10,000", async () => {
@@ -97,7 +80,7 @@ test("author search reads only the requested Board page and preserves server lab
     expect(mock.paths).toEqual([
       `/api/boards/${boardId}/post-authors?limit=25&offset=25&search=Avery`,
     ]);
-    expect(mock.initValues[0]?.cache).toBe("no-store");
+    expect(mock.requests[0]?.init?.cache).toBe("no-store");
   } finally {
     mock.restore();
   }
@@ -255,7 +238,7 @@ test("known author IDs use one bounded Board read independent of picker search",
     expect(url.searchParams.get("offset")).toBe("0");
     expect(url.searchParams.has("search")).toBe(false);
     expect(mock.paths).toHaveLength(1);
-    expect(mock.initValues[0]?.signal).toBe(controller.signal);
+    expect(mock.requests[0]?.init?.signal).toBe(controller.signal);
   } finally {
     mock.restore();
   }

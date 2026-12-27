@@ -211,71 +211,90 @@ async function applyLook(page: Page, look: Look, mode: Mode) {
   );
 }
 
+type Rgba = [number, number, number, number];
+
+/** Runs in the page: puts the color helpers of both measures on `window`. */
+function installColorMath() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  const cache = new Map<string, Rgba>();
+  const toRgba = (raw: string): Rgba => {
+    const known = cache.get(raw);
+    if (known) return known;
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = "rgba(0, 0, 0, 0)";
+    ctx.fillStyle = raw;
+    ctx.fillRect(0, 0, 1, 1);
+    const data = ctx.getImageData(0, 0, 1, 1).data;
+    const rgba: Rgba = [data[0]!, data[1]!, data[2]!, data[3]! / 255];
+    cache.set(raw, rgba);
+    return rgba;
+  };
+  const over = (fg: Rgba, bg: Rgba): Rgba => {
+    const a = fg[3] + bg[3] * (1 - fg[3]);
+    if (a === 0) return [0, 0, 0, 0];
+    return [
+      (fg[0] * fg[3] + bg[0] * bg[3] * (1 - fg[3])) / a,
+      (fg[1] * fg[3] + bg[1] * bg[3] * (1 - fg[3])) / a,
+      (fg[2] * fg[3] + bg[2] * bg[3] * (1 - fg[3])) / a,
+      a,
+    ];
+  };
+  const luminance = (c: Rgba) => {
+    const ch = [c[0], c[1], c[2]].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * ch[0]! + 0.7152 * ch[1]! + 0.0722 * ch[2]!;
+  };
+  const contrast = (a: Rgba, b: Rgba) => {
+    const la = luminance(a);
+    const lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  const effectiveBg = (el: Element | null): Rgba => {
+    const layers: Rgba[] = [];
+    let cur = el;
+    while (cur) {
+      const bg = toRgba(getComputedStyle(cur).backgroundColor);
+      if (bg[3] > 0) {
+        layers.push(bg);
+        if (bg[3] >= 0.999) break;
+      }
+      cur = cur.parentElement;
+    }
+    const fallback: Rgba = document.documentElement.classList.contains("dark")
+      ? [0, 0, 0, 1]
+      : [255, 255, 255, 1];
+    let out = fallback;
+    for (let i = layers.length - 1; i >= 0; i -= 1) {
+      out = over(layers[i]!, out);
+    }
+    return out;
+  };
+  window.colorMath = { toRgba, over, contrast, effectiveBg };
+}
+
+declare global {
+  interface Window {
+    colorMath?: {
+      toRgba: (raw: string) => Rgba;
+      over: (fg: Rgba, bg: Rgba) => Rgba;
+      contrast: (a: Rgba, b: Rgba) => number;
+      effectiveBg: (element: Element | null) => Rgba;
+    };
+  }
+}
+
 async function measureParts(
   page: Page,
   scopeSelector?: string,
 ): Promise<Measurement[]> {
+  await page.evaluate(installColorMath);
   return page.evaluate((selector) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1;
-    canvas.height = 1;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-    type Rgba = [number, number, number, number];
-    const cache = new Map<string, Rgba>();
-    const toRgba = (raw: string): Rgba => {
-      const known = cache.get(raw);
-      if (known) return known;
-      ctx.clearRect(0, 0, 1, 1);
-      ctx.fillStyle = "rgba(0, 0, 0, 0)";
-      ctx.fillStyle = raw;
-      ctx.fillRect(0, 0, 1, 1);
-      const data = ctx.getImageData(0, 0, 1, 1).data;
-      const rgba: Rgba = [data[0]!, data[1]!, data[2]!, data[3]! / 255];
-      cache.set(raw, rgba);
-      return rgba;
-    };
-    const over = (fg: Rgba, bg: Rgba): Rgba => {
-      const a = fg[3] + bg[3] * (1 - fg[3]);
-      if (a === 0) return [0, 0, 0, 0];
-      return [
-        (fg[0] * fg[3] + bg[0] * bg[3] * (1 - fg[3])) / a,
-        (fg[1] * fg[3] + bg[1] * bg[3] * (1 - fg[3])) / a,
-        (fg[2] * fg[3] + bg[2] * bg[3] * (1 - fg[3])) / a,
-        a,
-      ];
-    };
-    const luminance = (c: Rgba) => {
-      const ch = [c[0], c[1], c[2]].map((v) => {
-        const s = v / 255;
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * ch[0]! + 0.7152 * ch[1]! + 0.0722 * ch[2]!;
-    };
-    const contrast = (a: Rgba, b: Rgba) => {
-      const la = luminance(a);
-      const lb = luminance(b);
-      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-    };
-    const effectiveBg = (el: Element | null): Rgba => {
-      const layers: Rgba[] = [];
-      let cur = el;
-      while (cur) {
-        const bg = toRgba(getComputedStyle(cur).backgroundColor);
-        if (bg[3] > 0) {
-          layers.push(bg);
-          if (bg[3] >= 0.999) break;
-        }
-        cur = cur.parentElement;
-      }
-      const fallback: Rgba = document.documentElement.classList.contains("dark")
-        ? [0, 0, 0, 1]
-        : [255, 255, 255, 1];
-      let out = fallback;
-      for (let i = layers.length - 1; i >= 0; i -= 1) {
-        out = over(layers[i]!, out);
-      }
-      return out;
-    };
+    const { toRgba, over, contrast, effectiveBg } = window.colorMath!;
     const splitShadows = (raw: string) => {
       if (!raw || raw === "none") return [];
       const parts: string[] = [];
@@ -737,62 +756,9 @@ async function measureCanvas(
   page: Page,
   moduleDepartment: Record<string, string>,
 ): Promise<CanvasMeasure> {
+  await page.evaluate(installColorMath);
   return page.evaluate((modDept) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1;
-    canvas.height = 1;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-    type Rgba = [number, number, number, number];
-    const toRgba = (raw: string): Rgba => {
-      ctx.clearRect(0, 0, 1, 1);
-      ctx.fillStyle = "rgba(0, 0, 0, 0)";
-      ctx.fillStyle = raw;
-      ctx.fillRect(0, 0, 1, 1);
-      const data = ctx.getImageData(0, 0, 1, 1).data;
-      return [data[0]!, data[1]!, data[2]!, data[3]! / 255];
-    };
-    const over = (fg: Rgba, bg: Rgba): Rgba => {
-      const a = fg[3] + bg[3] * (1 - fg[3]);
-      if (a === 0) return [0, 0, 0, 0];
-      return [
-        (fg[0] * fg[3] + bg[0] * bg[3] * (1 - fg[3])) / a,
-        (fg[1] * fg[3] + bg[1] * bg[3] * (1 - fg[3])) / a,
-        (fg[2] * fg[3] + bg[2] * bg[3] * (1 - fg[3])) / a,
-        a,
-      ];
-    };
-    const luminance = (c: Rgba) => {
-      const ch = [c[0], c[1], c[2]].map((v) => {
-        const s = v / 255;
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * ch[0]! + 0.7152 * ch[1]! + 0.0722 * ch[2]!;
-    };
-    const contrast = (a: Rgba, b: Rgba) => {
-      const la = luminance(a);
-      const lb = luminance(b);
-      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-    };
-    const effectiveBg = (el: Element | null): Rgba => {
-      const layers: Rgba[] = [];
-      let cur = el;
-      while (cur) {
-        const bg = toRgba(getComputedStyle(cur).backgroundColor);
-        if (bg[3] > 0) {
-          layers.push(bg);
-          if (bg[3] >= 0.999) break;
-        }
-        cur = cur.parentElement;
-      }
-      const fallback: Rgba = document.documentElement.classList.contains("dark")
-        ? [0, 0, 0, 1]
-        : [255, 255, 255, 1];
-      let out = fallback;
-      for (let i = layers.length - 1; i >= 0; i -= 1) {
-        out = over(layers[i]!, out);
-      }
-      return out;
-    };
+    const { toRgba, over, contrast, effectiveBg } = window.colorMath!;
     const round = (v: number) => Math.round(v * 100) / 100;
 
     const frame = document.querySelector('[data-skin="canvas-frame"]');

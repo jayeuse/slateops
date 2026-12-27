@@ -8,6 +8,7 @@ import {
   managerAccess,
   readerAccess,
 } from "./boards-api";
+import { gate } from "./gate";
 
 // The board Kanban's API (BE7) for HTTP specs: stateful stages, cards and
 // labels that the journeys change, with the server's move rule (a place
@@ -1109,4 +1110,34 @@ export async function installRecordSheetApi(page: Page) {
       },
     }),
   );
+}
+
+/**
+ * Holds matching writes until released, as a real server takes time: a
+ * field locked while it saves is then blurred by the browser (the focus
+ * fixup runs on a later frame: `settleReact`), as it is in the app.
+ */
+export async function holdWrites(page: Page, method: string, path: RegExp) {
+  return (await holdWritesStarted(page, method, path)).release;
+}
+
+/** The same hold, and resolves `started` once the held request arrives. */
+export async function holdWritesStarted(
+  page: Page,
+  method: string,
+  path: RegExp,
+) {
+  const held = gate();
+  await page.route("**/api/boards/**", async (route) => {
+    const request = route.request();
+    if (
+      request.method() === method &&
+      path.test(new URL(request.url()).pathname)
+    ) {
+      held.signalStarted();
+      await held.wait;
+    }
+    await route.fallback();
+  });
+  return { release: held.release, started: held.started };
 }

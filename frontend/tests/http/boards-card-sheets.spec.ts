@@ -25,6 +25,7 @@ import {
 import { boardId } from "./helpers/boards-api";
 import { dummyFile } from "../helpers/dummy-files";
 import { openedSheet } from "./helpers/settled";
+import { documentScrolls } from "./helpers/layout";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -38,12 +39,6 @@ const cardPatches = (api: Awaited<ReturnType<typeof installKanbanApi>>) =>
       (write) => write.method === "PATCH" && /^\/cards\//.test(write.path),
     )
     .map((write) => write.body);
-
-function documentScrollsAcross(page: Page) {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth > window.innerWidth + 1,
-  );
-}
 
 test("a writer edits an objective's assignee, due date, labels and description, each with its revision", async ({
   page,
@@ -828,7 +823,7 @@ test("on a phone the card sheet fills the screen, with Move to stage and 44px ta
     page.getByRole("option", { name: "Carla Diaz", exact: true }),
   ).toBeInViewport();
   await page.keyboard.press("Escape");
-  expect(await documentScrollsAcross(page)).toBe(false);
+  expect((await documentScrolls(page)).across).toBe(false);
 });
 
 test("a writer's card title reads as the sheet title, with a field only on hover and focus", async ({

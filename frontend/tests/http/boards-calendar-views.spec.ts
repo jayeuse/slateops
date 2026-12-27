@@ -36,6 +36,7 @@ import {
   viewerId as myViewerId,
 } from "./helpers/my-calendar-api";
 import { wireWorkspace } from "../helpers/wire";
+import { documentScrolls } from "./helpers/layout";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
@@ -48,13 +49,6 @@ function wholeTitle(chip: Locator) {
         span.scrollHeight <= span.clientHeight + 1,
     ),
   );
-}
-
-function documentScrolls(page: Page) {
-  return page.evaluate(() => ({
-    down: document.documentElement.scrollHeight > window.innerHeight + 1,
-    across: document.documentElement.scrollWidth > window.innerWidth + 1,
-  }));
 }
 
 test("Month draws bars, ruled chips named with their calendar, week numbers, and stays still at 1280×720 and 1440×900", async ({

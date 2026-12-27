@@ -18,6 +18,7 @@ import { mockMfa } from "./helpers/mfa";
 import { profilePreferences, profileSelf } from "./helpers/profile-api";
 import { keysetPageOf, keysetStart, pageOf } from "../helpers/pagination";
 import { wireWorkspace } from "../helpers/wire";
+import { scrollToEnd } from "./helpers/layout";
 
 const ACTOR_ID = "00000000-0000-4000-8000-000000000201";
 const NULL_LABEL_ACTOR_ID = "00000000-0000-4000-8000-000000000202";
@@ -656,16 +657,6 @@ for (const viewport of [
     const scroller = desktop
       ? page.locator(".manage-scroll").filter({ visible: true })
       : null;
-    const scrollToEnd = async () => {
-      if (scroller)
-        await scroller.evaluate((el) => {
-          el.scrollTop = el.scrollHeight;
-        });
-      else
-        await page.evaluate(() =>
-          window.scrollTo(0, document.documentElement.scrollHeight),
-        );
-    };
     const scrollTop = async () =>
       scroller
         ? scroller.evaluate((el) => el.scrollTop)
@@ -674,7 +665,7 @@ for (const viewport of [
     await expect(page.getByText("150 entries", { exact: true })).toBeVisible();
 
     // Page 2 reaches 100 rows: still plain DOM, so row 90 is attached.
-    await scrollToEnd();
+    await scrollToEnd(page, scroller);
     await expect
       .poll(() => api.requests.at(-1)?.searchParams.get("cursor"))
       .toBe("after-50");
@@ -715,7 +706,7 @@ for (const viewport of [
 
     await expect
       .poll(async () => {
-        if (scroller) await scrollToEnd();
+        if (scroller) await scrollToEnd(page, scroller);
         else await page.mouse.wheel(0, 2400);
         return page.getByText("End of list", { exact: true }).isVisible();
       })
@@ -1019,14 +1010,10 @@ test("Audit's virtual list keeps the folded system row and expands it across 150
   });
   const rows = table.locator("tbody tr[data-audit-id]");
   const scroller = page.locator(".manage-scroll").filter({ visible: true });
-  const scrollToEnd = async () =>
-    scroller.evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
   await expect(rows).toHaveCount(40);
   await expect
     .poll(async () => {
-      await scrollToEnd();
+      await scrollToEnd(page, scroller);
       return page.getByText("End of list", { exact: true }).isVisible();
     })
     .toBe(true);
@@ -1046,7 +1033,7 @@ test("Audit's virtual list keeps the folded system row and expands it across 150
   expect(await rows.count()).toBeLessThan(60);
   await expect
     .poll(async () => {
-      await scrollToEnd();
+      await scrollToEnd(page, scroller);
       return rows.filter({ hasText: "Audit row 150" }).isVisible();
     })
     .toBe(true);

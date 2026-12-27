@@ -14,6 +14,7 @@ import {
 } from "../../../src/components/systems/boards/hooks/use-server-board-posts";
 import { wireBoard } from "../../helpers/wire";
 import { wirePagination } from "../../helpers/pagination";
+import { installFetch } from "../helpers/fake-fetch";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const otherBoardId = "00000000-0000-4000-8000-000000000002";
@@ -89,22 +90,6 @@ function wirePage(items: unknown[]) {
       total: items.length,
     }),
     board_revision: 4,
-  };
-}
-
-function installFetch(responder: (path: string) => Response) {
-  const original = globalThis.fetch;
-  const paths: string[] = [];
-  globalThis.fetch = ((input: RequestInfo | URL) => {
-    const path = String(input);
-    paths.push(path);
-    return Promise.resolve(responder(path));
-  }) as typeof fetch;
-  return {
-    paths,
-    restore: () => {
-      globalThis.fetch = original;
-    },
   };
 }
 
@@ -336,7 +321,8 @@ test("scheduled and draft lists split one complete draft read before paging", as
   const all = Array.from({ length: 130 }, (_, index) =>
     working(index, index % 3 === 0 ? "scheduled" : "draft"),
   );
-  const mock = installFetch((path) => {
+  const mock = installFetch((input) => {
+    const path = String(input);
     const query = new URL(path, "https://example.test").searchParams;
     const offset = Number(query.get("offset"));
     const limit = Number(query.get("limit"));

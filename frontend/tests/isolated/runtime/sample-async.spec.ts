@@ -3,16 +3,7 @@ import {
   createSampleCommands,
   createSampleResource,
 } from "../../../src/components/systems/shared/runtime/sample-async-state";
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-  return { promise, resolve, reject };
-}
+import { deferred } from "../../helpers/deferred";
 
 test("commands guard duplicate submission immediately and release pending on rejection", async () => {
   const commands = createSampleCommands();

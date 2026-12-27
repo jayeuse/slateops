@@ -6,7 +6,7 @@ import {
   test,
   type Page,
 } from "./helpers/test";
-import { ids, mockAccessApi, openAdvanced } from "./helpers/access-api";
+import { ids, mockAccessApi, openSheetAdvanced } from "./helpers/access-api";
 import { deferredMfaResponse } from "./helpers/mfa";
 import { openedSheet } from "./helpers/settled";
 
@@ -87,7 +87,7 @@ async function open(page: Page, userId = ids.ben, name = "Ben Cruz") {
 async function confirmRecovery(page: Page, revoke = false) {
   // Recovery with a sign-out waits in the tab's Advanced block.
   if (revoke)
-    await openAdvanced(
+    await openSheetAdvanced(
       page.getByRole("tabpanel", { name: "Security", exact: true }),
     );
   await page
@@ -271,7 +271,7 @@ for (const refusal of ["smtp", "ineligible", "aal1", "foreign"]) {
         sheet.getByRole("button", { name: "Send recovery email", exact: true }),
       ).toHaveCount(0);
     } else {
-      await openAdvanced(sheet);
+      await openSheetAdvanced(sheet);
       const gated = sheet.getByRole("button", {
         name:
           refusal === "aal1"
@@ -305,7 +305,7 @@ test("reset uses its own confirmation and strict empty command", async ({
 }) => {
   const api = await setup(page);
   const sheet = await open(page);
-  await openAdvanced(sheet);
+  await openSheetAdvanced(sheet);
   // The consequence is said once, in the confirmation, not beside the button.
   await expect(sheet).not.toContainText("This removes their authenticator app");
   await sheet
@@ -345,7 +345,7 @@ test("Reset two-step shows only while two-step is on, and its result stays after
     route.fulfill({ json: { ...status(), verified_factor_count: factors } }),
   );
   const sheet = await open(page);
-  await openAdvanced(sheet);
+  await openSheetAdvanced(sheet);
   const reset = sheet.getByRole("button", {
     name: "Reset two-step verification",
     exact: true,
@@ -763,7 +763,7 @@ test("large-text phone panel keeps security actions and confirmation reachable",
   });
   await setup(page);
   const sheet = await open(page);
-  await openAdvanced(sheet);
+  await openSheetAdvanced(sheet);
   const reset = sheet.getByRole("button", {
     name: "Reset two-step verification",
     exact: true,

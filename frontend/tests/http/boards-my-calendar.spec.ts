@@ -30,6 +30,7 @@ import {
   viewerId,
   wireEvent,
 } from "./helpers/my-calendar-api";
+import { documentScrolls } from "./helpers/layout";
 
 // docs/specs/boards-relayout.md P3b: My calendar across every board the
 // person reads (BR22, BR35, BR52, BR53, BR57, BR58).
@@ -40,13 +41,6 @@ const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Main navigation" });
 const crumbs = (page: Page) =>
   page.getByRole("navigation", { name: "breadcrumb" });
-
-function documentScrolls(page: Page) {
-  return page.evaluate(() => ({
-    down: document.documentElement.scrollHeight > window.innerHeight + 1,
-    across: document.documentElement.scrollWidth > window.innerWidth + 1,
-  }));
-}
 
 test("My calendar opens first in the Boards group and shows every board's events in one read", async ({
   page,

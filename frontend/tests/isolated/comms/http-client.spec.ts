@@ -16,14 +16,7 @@ import {
   proof,
   conditional,
 } from "./jobs-fixtures";
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
+import { deferred } from "../../helpers/deferred";
 
 test("bound HTTP client fences a late accepted reply after its admission lifetime ends", async () => {
   const lifetime = new AbortController();

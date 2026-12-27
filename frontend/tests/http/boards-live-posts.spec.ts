@@ -21,6 +21,7 @@ import {
 import { applyAppearancePreferences } from "../../src/lib/appearance-preferences";
 import { pageOf } from "../helpers/pagination";
 import { wireBoard, wireWorkspace } from "../helpers/wire";
+import { openAdvanced } from "./helpers/settled";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const otherBoardId = "00000000-0000-4000-8000-000000000002";
@@ -1800,13 +1801,6 @@ async function editDraft(page: Page, title: string) {
     .click();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   return page.getByRole("dialog", { name: "Edit post", exact: true });
-}
-
-/** Opens the editor's Advanced block (Pin to top, Expires on) if closed. */
-async function openAdvanced(editor: Locator) {
-  const opener = editor.getByRole("button", { name: /^Advanced/ });
-  if ((await opener.getAttribute("aria-expanded")) !== "true")
-    await opener.click();
 }
 
 const s05Draft = {
