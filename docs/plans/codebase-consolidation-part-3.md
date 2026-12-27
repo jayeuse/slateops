@@ -92,7 +92,7 @@ The list of 13 field types is written five times. The format of a saved filter, 
 - **Do:** Export the field type list, the field reference, the filter and the sort formats from `openview/adapters/views-schemas.ts`. Use them in `analytics-api.ts`, `reports-api.ts`, `dashboard-widget-config.ts` and `calculated-fields-api.ts`. Use one `validateMeasure` and one `inclusiveDays` in place of three copies each. `window-api.ts` takes the shared record format and `inclusiveDays`.
 - **Keep:**
   - `dashboard-widget-config.ts` imports nothing new that is heavy. It already loads `views-schemas.ts`.
-  - The widget format keeps its own message for a bad query. Reports keep their own limits (1 to 100 fields).
+  - Reports keep their own limits (1 to 100 fields) and their own refusal of "me". The widget format had its own text for a bad query. No screen shows it and no test reads it, so it goes.
   - The three texts for a date window that is too long stay.
   - The type lists in `domain/` are other rules (text types, order types). They stay.
   - `listReadableRelationshipFields` reads one page on purpose.
@@ -100,7 +100,7 @@ The list of 13 field types is written five times. The format of a saved filter, 
   - R15a-1: a table test sends each of the 13 types and one unknown type through a view, a report, a chart and an aggregate. The 13 pass and the unknown one is refused.
   - R15a-2: "count" with a measure is refused, "sum" of a text field is refused, and "distinct" of a text field passes, for a widget and for an aggregate.
   - R15a-3: a window of 366 days passes and a window of 367 days is refused, for a widget, an aggregate and a calendar window.
-- **Count:** `git grep -nE '^  "long_text",$' -- src/components/systems/openview/adapters`: 5 before, 1 after. `git grep -nF 'Count does not accept a measure field' -- src`: 3 before, 1 after. `git grep -nF 'display_values: z.record' -- src/components/systems/openview/adapters`: 3 before, 2 after at most.
+- **Count:** `git grep -nE '^  "long_text",$' -- src/components/systems/openview/adapters`: 5 before, 1 after. `git grep -nF 'Count does not accept a measure field' -- src`: 3 before, 1 after. `git grep -nF 'display_values: z.record' -- src/components/systems/openview/adapters`: 3 before, 1 after.
 - **Tests:** `tests/isolated/openview/` (`analytics-api`, `aggregate-calendar-api`, `reports-api`, `calculated-field-wire`, `guards-record-mapping`), `tests/isolated/contracts/`, `openview-dashboards` and `openview-reports` in `tests/http/`.
 - **Evidence:** V1#6, V1#34
 
