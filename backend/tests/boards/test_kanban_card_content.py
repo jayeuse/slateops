@@ -97,7 +97,7 @@ def test_objective_files_writers_attach_and_detach_readers_list_and_download(
     file = _file(db, board, writer, store)
     db.commit()
     monkeypatch.setattr(
-        "app.systems.boards.attachment_router.append_committed_security_event",
+        "app.systems.platform.files.delivery.append_committed_security_event",
         lambda *_args, **_kwargs: None,
     )
     root = f"/api/boards/{board.id}/cards/{card.id}/attachments"
@@ -141,7 +141,7 @@ def test_event_card_files_and_links_bind_to_the_event_for_author_or_manager(
     source = record_source(db, author, reader)
     db.commit()
     monkeypatch.setattr(
-        "app.systems.boards.attachment_router.append_committed_security_event",
+        "app.systems.platform.files.delivery.append_committed_security_event",
         lambda *_args, **_kwargs: None,
     )
     versions = {"board_revision": board.revision, "content_revision": event.revision}
@@ -247,7 +247,7 @@ def test_a_record_card_refuses_files_and_links_and_an_archived_card_keeps_its_fi
     file, other = _file(db, board, writer, store), _file(db, board, writer, store)
     db.commit()
     monkeypatch.setattr(
-        "app.systems.boards.attachment_router.append_committed_security_event",
+        "app.systems.platform.files.delivery.append_committed_security_event",
         lambda *_args, **_kwargs: None,
     )
     base = f"/api/boards/{board.id}/cards"

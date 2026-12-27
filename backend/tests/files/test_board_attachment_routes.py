@@ -86,7 +86,7 @@ def test_event_file_context_hides_bare_id_other_board_and_outsiders(
     store.objects[file.object_key] = content
     events = []
     monkeypatch.setattr(
-        "app.systems.boards.attachment_router.append_committed_security_event",
+        "app.systems.platform.files.delivery.append_committed_security_event",
         lambda event, **_kwargs: events.append(event)
     )
     with _client(db, actor, store) as client:
@@ -183,7 +183,7 @@ def test_published_post_file_uses_the_published_snapshot_for_readers(
     store.objects[file.object_key] = content
     logged = []
     monkeypatch.setattr(
-        "app.systems.boards.attachment_router.append_committed_security_event",
+        "app.systems.platform.files.delivery.append_committed_security_event",
         lambda event, **_kwargs: logged.append(event)
     )
     path = f"/api/boards/{board.id}/posts/{notice.id}/attachments"
@@ -252,7 +252,7 @@ def test_viewer_can_read_linked_event_attachment_after_board_archive_but_cannot_
     store = Store(db)
     store.objects[file.object_key] = content
     monkeypatch.setattr(
-        "app.systems.boards.attachment_router.append_committed_security_event",
+        "app.systems.platform.files.delivery.append_committed_security_event",
         lambda _event, **_kwargs: None,
     )
 
@@ -317,7 +317,7 @@ def test_a_download_that_changes_while_the_file_loads_gives_nothing(
     db.commit()
     events = []
     monkeypatch.setattr(
-        "app.systems.boards.attachment_router.append_committed_security_event",
+        "app.systems.platform.files.delivery.append_committed_security_event",
         lambda event, **_kwargs: events.append(event),
     )
 
@@ -402,7 +402,7 @@ def test_archived_board_attachment_stays_hidden_from_outsiders(
     store = Store(db)
     store.objects[file.object_key] = b"own"
     monkeypatch.setattr(
-        "app.systems.boards.attachment_router.append_committed_security_event",
+        "app.systems.platform.files.delivery.append_committed_security_event",
         lambda _event, **_kwargs: None,
     )
 

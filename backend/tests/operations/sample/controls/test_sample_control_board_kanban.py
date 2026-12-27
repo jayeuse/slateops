@@ -92,7 +92,7 @@ def test_kanban_controls_cover_every_board_kanban_route_and_leave_no_card_conten
     monkeypatch.setattr(board_files, "get_settings",
                         lambda: SimpleNamespace(lifecycle_purge_enabled=True))  # fmt: skip
     downloads: list[object] = []
-    monkeypatch.setattr("app.systems.boards.attachment_router.append_committed_security_event",
+    monkeypatch.setattr("app.systems.platform.files.delivery.append_committed_security_event",
                         lambda event, **_kwargs: downloads.append(event))  # fmt: skip
     dataset = build_dataset("small", 42, date(2026, 10, 1), organization=get_pack("harbor"))
     kanban = [action for action in plan_board_controls(dataset)
