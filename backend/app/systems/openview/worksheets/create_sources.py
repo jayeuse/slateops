@@ -28,7 +28,6 @@ from app.systems.openview.worksheets.expression import (
     ExpressionError,
     check_expressions,
     parse_stored,
-    references,
     renamed,
     stored_text,
 )
@@ -40,6 +39,7 @@ from app.systems.openview.worksheets.models import (
 )
 from app.systems.openview.worksheets.row_writes import GAP, error
 from app.systems.openview.worksheets.schemas import SheetTemplateSource, WorksheetCreate
+from app.systems.openview.worksheets.sheet_lookup_cost import columns_read
 from app.systems.openview.worksheets.sheet_lookup_save import check_sheet_graph, holds_numbers
 from app.systems.openview.worksheets.structure import (
     Column,
@@ -115,19 +115,6 @@ def _text(column: Column) -> SheetPlainColumn:
     return SheetPlainColumn(key=column.key, name=column.name, type="text")
 
 
-def _reads(column: Column) -> list[str]:
-    if isinstance(column, SheetLookupColumn):
-        return [column.lookup.linkKey]
-    if isinstance(column, SheetFromSheetColumn):
-        return [column.sheet_lookup.linkKey]
-    if isinstance(column, SheetComputedColumn):
-        try:
-            return references(parse_stored(column.computed.expression).node)
-        except ExpressionError:
-            return []  # refused by `finish`
-    return []
-
-
 def _cascade(draft: Draft) -> None:
     """Every column that reads a column turned into text turns into text too."""
 
@@ -135,7 +122,7 @@ def _cascade(draft: Draft) -> None:
     while changed:
         changed = False
         for column in draft.columns:
-            if column.key not in draft.text and set(_reads(column)) & draft.text:
+            if column.key not in draft.text and set(columns_read(column)) & draft.text:
                 draft.text.add(column.key)
                 changed = True
 

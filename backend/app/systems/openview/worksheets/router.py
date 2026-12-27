@@ -48,7 +48,7 @@ from app.systems.openview.worksheets.create_sources import (
 from app.systems.openview.worksheets.locking import (
     lock_anchor,
     lock_owner,
-    lock_source,
+    lock_sheet_for_read,
     lock_worksheet,
 )
 from app.systems.openview.worksheets.models import Worksheet
@@ -288,7 +288,7 @@ def create_worksheet(
     lock_owner(db, user.id)
     lock_anchor(db, record_id=payload.record_id, module_id=payload.module_id)
     if isinstance(payload.source, SheetCopySource) and original is not None:
-        lock_source(db, original.id)
+        lock_sheet_for_read(db, original.id)
     forget_access(db, user.id)
     original = _source_checks(db, user, payload)  # again under the locks
     org_id = _creation_anchor(db, user, payload)
