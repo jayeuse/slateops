@@ -247,6 +247,21 @@ test("existing Board management requires server-confirmed manage access", () => 
   }
 });
 
+test("a failed Board settings read is one error block that holds its retry and code", () => {
+  const html = markup({
+    ...baseView,
+    access: "error",
+    accessReference: "00000000-0000-4000-8000-000000000009",
+  });
+  expect(html).toMatch(
+    /<section aria-label="Board details"[^>]*><div role="alert" data-slot="alert" data-variant="destructive"/,
+  );
+  // The retry sits inside the block, after the message and its code.
+  expect(html).toMatch(
+    /data-slot="error-reference".*Try again<\/button><\/div><\/section>$/,
+  );
+});
+
 test("revision conflict retains the draft and blocks unreviewed overwrite", () => {
   const html = markup({ ...baseView, conflict: true });
   expect(html).toContain("Keep my draft");

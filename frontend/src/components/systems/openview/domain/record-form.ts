@@ -1,3 +1,4 @@
+import { isHttpUrl } from "@/lib/http-url";
 import type { OpenViewDataSourceField } from "../adapters/views-api";
 
 // Converts record values between their stored JSON form and the strings a
@@ -10,7 +11,6 @@ export type RecordFormValues = Record<string, RecordFormValue>;
 export type RecordFormErrors = Record<string, string>;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const URL_PATTERN = /^https?:\/\/[^\s/$.?#][^\s]*$/;
 const DECIMAL = /^-?\d+(\.\d+)?$/;
 
 function pad(value: number): string {
@@ -113,7 +113,7 @@ export function encodeFormValue(
         ? { value: trimmed }
         : { error: "Enter an email address." };
     case "url":
-      return URL_PATTERN.test(trimmed)
+      return isHttpUrl(trimmed)
         ? { value: trimmed }
         : {
             error: "Enter a web address that starts with http:// or https://.",

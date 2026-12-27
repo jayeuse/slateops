@@ -1,22 +1,11 @@
+import { isHttpUrl } from "@/lib/http-url";
 import { normalizeField, type Field } from "./model";
-import { dateValueInRange } from "./date-values";
+import { dateValueInRange, validDate, validDateTime } from "./date-values";
 import {
   issue,
   SANDBOX_LIMITS,
   type SandboxValidationIssue,
 } from "./validation-types";
-
-function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.valueOf()) && parsed.toISOString().startsWith(value)
-  );
-}
-
-function validDateTime(value: string): boolean {
-  return value.includes("T") && !Number.isNaN(Date.parse(value));
-}
 
 export function validateFieldValue(
   field: Field,
@@ -41,15 +30,9 @@ export function validateFieldValue(
     return `${field.name} exceeds its maximum length`;
   if (config.kind === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
     return `${field.name} must be a valid email address`;
-  if (config.kind === "url") {
-    try {
-      const url = new URL(value);
-      if (url.protocol !== "http:" && url.protocol !== "https:")
-        throw new Error();
-    } catch {
-      return `${field.name} must be a valid HTTP or HTTPS URL`;
-    }
-  }
+  // The document parser stays wider, so a saved design always opens.
+  if (config.kind === "url" && !isHttpUrl(value))
+    return `${field.name} must be a valid HTTP or HTTPS URL`;
   if (config.kind === "number" || config.kind === "integer") {
     const number = Number(value);
     if (!Number.isFinite(number)) return `${field.name} must be a number`;
@@ -132,13 +115,10 @@ export function fieldDefaultMatches(field: Field): boolean {
         /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized.config.defaultValue)
       );
     case "url":
-      if (normalized.config.defaultValue === "") return true;
-      try {
-        const url = new URL(normalized.config.defaultValue);
-        return url.protocol === "http:" || url.protocol === "https:";
-      } catch {
-        return false;
-      }
+      return (
+        normalized.config.defaultValue === "" ||
+        isHttpUrl(normalized.config.defaultValue)
+      );
     default:
       return true;
   }

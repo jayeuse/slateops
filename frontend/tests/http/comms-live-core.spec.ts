@@ -1,4 +1,6 @@
 import {
+  answeredCode,
+  answeredHeaders,
   expect,
   test,
   defaultOrganization,
@@ -48,6 +50,46 @@ test("Comms waits for the bound server bootstrap rather than opening an example 
   expect(
     await page.evaluate(() => sessionStorage.getItem("slateops-organization")),
   ).toBe(defaultOrganization.org_id);
+});
+
+test("a failed first load of Comms is one error block with its code and Try again", async ({
+  page,
+}) => {
+  const server = await installCommsLiveApi(page);
+  let failing = true;
+  let failedReads = 0;
+  await page.route("**/api/comms/bootstrap", async (route) => {
+    if (!failing) return route.fallback();
+    await route.fulfill({
+      status: 500,
+      headers: answeredHeaders,
+      json: { detail: "Unavailable" },
+    });
+    failedReads += 1;
+  });
+  // A read that succeeds before the click clears the block. The live connection
+  // reads again when it starts, so refuse it. Opening Comms reads twice, so the
+  // server recovers only after both reads failed.
+  await page.route("**/api/realtime/token", (route) =>
+    route.fulfill({ status: 403, json: { detail: "Not allowed" } }),
+  );
+  try {
+    await page.goto("/comms");
+    const failure = page
+      .getByRole("region", { name: "OpenComms", exact: true })
+      .locator('[data-slot="alert"]');
+    await expect.poll(() => failedReads).toBe(2);
+    await expect(answeredCode(failure)).toBeVisible();
+    failing = false;
+    await failure
+      .getByRole("button", { name: "Try again", exact: true })
+      .click();
+    await expect(
+      page.getByText("Live message 59", { exact: true }),
+    ).toBeVisible();
+  } finally {
+    server.close();
+  }
 });
 
 test("Comms repairs a live sequence gap and retries an unacknowledged send with its original key", async ({

@@ -21,7 +21,7 @@ import {
   type SidebarActions,
   type SidebarRow,
 } from "../state/use-comms-sidebar";
-import type { Thread } from "../domain/view-model";
+import { threadTitle, type Thread } from "../domain/view-model";
 
 export function ConversationCounts({ row }: { row: SidebarRow }) {
   if (row.mention_count)
@@ -217,11 +217,7 @@ export function ConversationRow({
           {branches
             .filter((thread) => branchMode !== "followed" || thread.subscribed)
             .map((thread) => {
-              const title =
-                thread.name ||
-                messages.find((message) => message.id === thread.messageId)
-                  ?.text ||
-                "Discussion";
+              const title = threadTitle(thread, messages);
               return (
                 <Tooltip key={thread.id}>
                   <TooltipTrigger

@@ -1,6 +1,6 @@
 # Codebase consolidation
 
-> **Status: in progress (2026-12-26). Part 1 is done. Part 6 and card R17a are approved.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
+> **Status: in progress (2026-12-26). Part 1, card R17a and Part 6 are done, except X8 and the Sandbox dialog of X14, which wait for the owner.** The other parts record every other finding, so that none is lost. Do not start them without a new go-ahead from the owner.
 
 ## Problem
 
@@ -47,16 +47,16 @@ States: not started, in progress, PR open, merged, dropped. Add the PR number.
 | 17 | X4 Pending people in a group | Merged: #262 |
 | 18 | X5 Report links after a server error | Merged: #263 |
 | 19 | X6 Select boxes | Merged: #264 |
-| 20 | X7 Password length | PR open: #265 |
-| 21 | X8 Invitation errors | Not started |
-| 22 | X9 Quiet hours | Not started |
-| 23 | X10 Sandbox and live field checks | Not started |
-| 24 | X11 Notifications of expired posts | Not started |
-| 25 | X12 Comms thread title | Not started |
-| 26 | R17a Boards error texts (X13 needs it) | Not started |
-| 27 | X13 Failed reads | Not started |
-| 28 | X14 Dialogs | Not started |
-| 29 | X15 Sandbox dates and limits | Not started |
+| 20 | X7 Password length | Merged: #265 |
+| 21 | X8 Invitation errors | Waits for the owner: a test in `test_mfa_observations_integration.py` expects the old 409 |
+| 22 | X9 Quiet hours | Dropped: a test shows that a restore already refuses a half-set quiet period (422) and that history shows it as it was; `minuteIn` cannot return `NaN` in a browser |
+| 23 | X10 Sandbox and live field checks | Merged: #266 |
+| 24 | X11 Notifications of expired posts | Merged: #267 |
+| 25 | X12 Comms thread title | Merged: #268 |
+| 26 | R17a Boards error texts (X13 needs it) | Merged: #269 |
+| 27 | X13 Failed reads | Merged: #270 |
+| 28 | X14 Dialogs | Merged: #271. The Sandbox discard dialog waits for the owner: tests in `sandbox-sweep.spec.ts` and `sandbox-relationship-mappings.spec.ts` expect the old dialog |
+| 29 | X15 Sandbox dates and limits | Merged: #272 |
 | | **Stop.** The owner checks the result and decides on the other parts | |
 
 ## Rules
@@ -446,7 +446,7 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 #### X10. Sandbox and live fields use the same checks
 
-- **Do:** Export `valid_url` from `sandbox/fields/validation.py` and use it in designs.
+- **Do:** The field settings and the design check use the live link rule (`lib/http-url.ts`). The document parsers stay wider: they also read saved designs, so a narrower rule there would lock a design that holds such a link.
 - **Keep:** Needs D3 for text of only spaces.
 - **Users see:** The Sandbox refuses bad links before publish.
 - **Size:** S-M, about 35 lines. **After:** D3. **Evidence:** V2#10, bug V2B5, bug V2B6
@@ -467,15 +467,15 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 #### X13. Failed reads use the shared error block
 
-- **Do:** ReadError at 6 sites; Alert with reference in 4 more places and `board-event-lifecycle-dialogs.tsx:161-168`.
+- **Do:** ReadError at 6 sites: Kanban card, Board settings, the Comms first load (2), access grants, the Threads and Pinned messages popovers. Alert with reference in `board-event-lifecycle-dialogs.tsx:161-168` and 3 more places: file review, record source dialog, link search. The audit's list of sites was not at hand, so the rule in Leave as is chose them.
 - **Keep:** 5 sites are exempt by the Leave as is table.
 - **Users see:** A bordered error block with a reference at these places.
 - **Size:** S, about 60 lines. **After:** R17a. **Evidence:** V6#1, V3#28, bug V6B1
 
 #### X14. Dialogs: discard question and close button
 
-- **Do:** The Sandbox discard dialog uses ConfirmDialog; share the two copies in `server-backed-boards.tsx`; extend `useDiscardGuard` for 5 overlays; DialogCloseButton at 7 sites.
-- **Keep:** Two OpenView navigation dialogs and the in-row close buttons stay. Needs D9 and D10 for words and look.
+- **Do:** The Sandbox discard dialog uses ConfirmDialog; share the two copies in `server-backed-boards.tsx`; use `useDiscardGuard` in 5 overlays (new board, post, event, report, automation editors); DialogCloseButton at 7 sites.
+- **Keep:** Two OpenView navigation dialogs and the in-row close buttons stay. Board settings keeps its own discard: it also resets the draft. Needs D9 and D10 for words and look.
 - **Users see:** Button words in Boards; look of 7 close buttons.
 - **Size:** M, about 135 lines. **After:** D9, D10. **Evidence:** V1#22, V6#5, V3#29, bug V1B6
 

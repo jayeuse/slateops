@@ -238,7 +238,7 @@ def reopen_blockers(
                 try:
                     from app.systems.sandbox.fields.validation import validate_record_data
 
-                    validate_record_data(record.data, fields)
+                    validate_record_data(record.data, fields, stored=True)
                 except ValueError as error:
                     blockers.append(
                         LifecycleBlocker(

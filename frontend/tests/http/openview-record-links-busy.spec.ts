@@ -1,6 +1,8 @@
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
+  answeredCode,
+  answeredHeaders,
   authMeBody,
   defaultOrganization,
   expect,
@@ -1247,6 +1249,28 @@ test("a single-source picker checks current candidates without crawling field li
     }),
   ).toHaveLength(0);
   expect(api.state.createCount).toBe(0);
+});
+
+test("a failed link target search shows an error block with its code", async ({
+  page,
+}) => {
+  await installLinksApi(page, { targetCount: 1 });
+  await openLinksPanel(page);
+  await page.route("**/api/records/query", (route) =>
+    route.fulfill({
+      status: 500,
+      headers: answeredHeaders,
+      json: { detail: "Unavailable" },
+    }),
+  );
+  const followUp = linkField(page, "Follow-up visit");
+  await followUp.getByRole("button", { name: "Add link" }).click();
+  await followUp
+    .getByRole("button", { name: "Search records", exact: true })
+    .click();
+  const failure = followUp.locator('[data-slot="alert"]');
+  await expect(failure).toHaveAttribute("data-variant", "destructive");
+  await expect(answeredCode(failure)).toBeVisible();
 });
 
 test("link target search exposes an explicit continuation", async ({

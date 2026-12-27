@@ -1,6 +1,7 @@
 export type SandboxDateKind = "date" | "datetime";
 
-function validDate(value: string): boolean {
+/** A day that exists, as `YYYY-MM-DD`. */
+export function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00Z`);
   return (
@@ -20,6 +21,11 @@ export function dateTimeInstant(value: string): number | undefined {
   const normalized = /(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : `${value}Z`;
   const parsed = Date.parse(normalized);
   return Number.isNaN(parsed) ? undefined : parsed;
+}
+
+/** A time on a day that exists; the zone is optional. */
+export function validDateTime(value: string): boolean {
+  return dateTimeInstant(value) !== undefined;
 }
 
 function comparable(

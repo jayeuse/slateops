@@ -17,7 +17,7 @@ import { complete } from "../state/workspace-view";
 import { useCommsWorkspaceView } from "../state/use-comms-workspace";
 import { useCommsSidebar, rowLabel } from "../state/use-comms-sidebar";
 import type { NavigationState } from "../state/use-comms-navigation";
-import type { Channel, Thread } from "../domain/view-model";
+import { threadTitle, type Channel, type Thread } from "../domain/view-model";
 import { ConversationCounts } from "./conversation-row";
 import { ScopeLabel } from "./channel-scope";
 import { CommsThreadList } from "./thread-list";
@@ -265,11 +265,7 @@ export function CommsDestinations({
           <CommsThreadList
             items={threads.map((thread) => ({
               id: thread.id,
-              title:
-                thread.name ||
-                messages.find((message) => message.id === thread.messageId)
-                  ?.text ||
-                "Discussion",
+              title: threadTitle(thread, messages),
               inactive: thread.resolved,
               metadata: rows.find(
                 (row) => row.conversation.id === thread.conversation,

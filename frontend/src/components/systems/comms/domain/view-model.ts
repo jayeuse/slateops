@@ -75,6 +75,11 @@ export function messageSummary(message: Message) {
     (message.recordId ? "Linked record" : "")
   );
 }
+/** A thread's title in every list: its name, else its first message. */
+export function threadTitle(thread: Thread, messages: readonly Message[]) {
+  const root = messages.find((message) => message.id === thread.messageId);
+  return thread.name || (root && messageSummary(root)) || "Discussion";
+}
 export function messageAuthorId(message: Message) {
   return message.authorId;
 }

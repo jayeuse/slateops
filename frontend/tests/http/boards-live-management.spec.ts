@@ -9,6 +9,8 @@ import type {
 
 import { group as accessGroupFixture } from "../isolated/access/fixtures";
 import {
+  answeredCode,
+  answeredHeaders,
   authMeBody,
   defaultOrganization,
   expect,
@@ -1099,6 +1101,42 @@ for (const changed of [false, true]) {
     }
   });
 }
+
+test("a file review that cannot load shows an error block with its code", async ({
+  page,
+}) => {
+  await installFileManagement(page);
+  await page.route(
+    `**/api/boards/${boardId}/files/${controlFileId}/purge/preview`,
+    (route) =>
+      route.fulfill({
+        status: 500,
+        headers: answeredHeaders,
+        json: { detail: "Unavailable" },
+      }),
+  );
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  const manage = await openBoardSettings(page);
+  await openAdvanced(manage);
+  await manage
+    .getByRole("button", {
+      name: `Archive ${controlFile.filename}`,
+      exact: true,
+    })
+    .click();
+  await manage.getByLabel("File status").selectOption("only");
+  await manage
+    .getByRole("button", {
+      name: `Delete ${controlFile.filename} forever`,
+      exact: true,
+    })
+    .click();
+  const failure = page
+    .getByRole("dialog", { name: "Delete file forever?" })
+    .locator('[data-slot="alert"]');
+  await expect(failure).toHaveAttribute("data-variant", "destructive");
+  await expect(answeredCode(failure)).toBeVisible();
+});
 
 for (const startArchived of [false, true]) {
   test(`owned unattached file can be archived and purged before its ${startArchived ? "restored" : "active"} Board`, async ({

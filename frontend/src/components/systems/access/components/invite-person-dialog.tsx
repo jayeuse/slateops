@@ -10,7 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2, Send, X } from "lucide-react";
+import { Link2, Send } from "lucide-react";
 
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
@@ -24,6 +24,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogCloseButton,
 } from "@/components/ui/dialog";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -409,17 +410,7 @@ export function InvitePersonDialog({
         onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}
       >
         <DialogContent className="access-ui slim-ui max-w-2xl">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="absolute top-3 right-3 z-10"
-            aria-label="Close invitation"
-            disabled={pending}
-            onClick={requestClose}
-          >
-            <X aria-hidden="true" />
-          </Button>
+          <DialogCloseButton label="Close invitation" disabled={pending} />
           <DialogHeader className="pr-12">
             <DialogTitle>
               {created ? "Send this invitation link" : "Invite a person"}

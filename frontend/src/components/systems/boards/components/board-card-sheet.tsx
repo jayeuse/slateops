@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -68,6 +69,7 @@ import { chartVar, type KanbanPerson } from "./board-kanban-card";
 import { RecordCardSheetBody } from "./board-record-card-sheet";
 import { ServerBoardAttachments } from "./server-backed-board-attachments";
 import { ServerBoardRecordLinks } from "./server-backed-board-record-links";
+import { CARD_SYNC_NO_STAGES_REASON } from "../domain/card-menu";
 
 const tab = "shrink-0";
 
@@ -160,21 +162,23 @@ export function KanbanCardSheet(props: KanbanCardSheetProps) {
                       ? "This card could not be loaded."
                       : "Opening card"}
                 </SheetTitle>
-                <SheetDescription className="text-muted-foreground mt-1 text-sm">
-                  {state.kind === "unavailable"
-                    ? "It may have been removed, or you may not have access."
-                    : state.kind === "error"
-                      ? "Check your connection, then try again."
+                {state.kind === "error" ? null : (
+                  <SheetDescription className="text-muted-foreground mt-1 text-sm">
+                    {state.kind === "unavailable"
+                      ? "It may have been removed, or you may not have access."
                       : "Loading the card."}
-                </SheetDescription>
+                  </SheetDescription>
+                )}
               </div>
               <CloseCard onClose={onClose} />
             </header>
             {state.kind === "error" ? (
               <div className="p-5">
-                <Button type="button" variant="outline" onClick={state.retry}>
-                  Try again
-                </Button>
+                <ReadError
+                  message="Check your connection, then try again."
+                  reference={state.reference}
+                  onRetry={state.retry}
+                />
               </div>
             ) : state.kind === "loading" ? (
               <CardSheetSkeleton
@@ -652,7 +656,7 @@ function CardSyncGroup({
       </div>
       {missing.includes("kanban") && stages.length === 0 ? (
         <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <p>No stages on Kanban yet. Add a stage on Kanban first.</p>
+          <p>{CARD_SYNC_NO_STAGES_REASON}</p>
           <GuardedWorkspaceLink
             href={kanbanHref}
             className="text-action-text focus-visible:outline-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 xl:min-h-8"

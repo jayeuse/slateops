@@ -425,6 +425,16 @@ test("S06 correction Threads destination opens the selected thread", async ({
         exact: true,
       }),
   ).toBeVisible();
+  // The header list gives the thread the same title (bug V6B5).
+  await page
+    .getByRole("region", { name: "Conversation", exact: true })
+    .getByRole("button", { name: "Threads", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Threads", exact: true })
+      .getByRole("button", { name: /^Morning handover/ }),
+  ).toBeVisible();
 });
 
 test("Comms sidebar remains usable on desktop and phone in light and dark", async ({

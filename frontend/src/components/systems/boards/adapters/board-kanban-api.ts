@@ -24,6 +24,12 @@ import {
   type KanbanLabel,
   type KanbanStage,
 } from "./board-kanban-schemas";
+import {
+  EVENT_CARD_ERRORS,
+  RECURRING_EVENT_CODE,
+  recurringEventRefusal,
+} from "./board-errors";
+import { EVENT_RECURRING_SYNC_REFUSAL } from "../domain/event-menu";
 import { recordSchema } from "../../openview/adapters/views-schemas";
 import type { CardDatesResult } from "../domain/gantt";
 
@@ -39,16 +45,16 @@ const MAX_PAGES = 50;
 
 /** Plain sentences for the refusals the Kanban can meet (the Few Words Rule). */
 const MESSAGES: Record<string, string> = {
+  ...Object.fromEntries(
+    EVENT_CARD_ERRORS.map(([code, , message]) => [code, message]),
+  ),
+  [RECURRING_EVENT_CODE]: EVENT_RECURRING_SYNC_REFUSAL,
   stale_card_revision: "Someone changed this card first.",
   stale_stage_revision: "Someone changed this stage first.",
   stale_label_revision: "Someone changed this label first.",
   card_conflict: "The board changed. Reload it and try again.",
-  stage_unavailable: "That stage was archived. Reload the board.",
-  no_active_stage: "No stages on Kanban yet. Add a stage on Kanban first.",
-  last_tab: "This item stays in at least one tab. Archive it instead.",
   card_not_in_kanban: "This item is not on Kanban.",
   calendar_date_required: "Add a start or due date before syncing to Calendar.",
-  stage_without_kanban: "Only a card in Kanban takes a stage.",
   record_card_exists: "This record already has a card on this board.",
   record_locked: "You can only move or archive this card.",
   card_archived: "This card is archived.",
@@ -66,20 +72,10 @@ const MESSAGES: Record<string, string> = {
   checklist_limit: "A card has at most 50 checklist items.",
   checklist_objectives_only: "Only objectives have a checklist.",
   card_objectives_only: "Only objectives have files and linked records.",
-  event_edit_forbidden:
-    "Only the event author or a board manager can edit event details and dates.",
-  event_unavailable: "This event is no longer available.",
-  card_not_synced: "This event is not in Kanban or Gantt.",
-  recurring_event_sync_unsupported:
-    "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
 };
 
 const CALENDAR_CLEAR_REFUSAL =
   "Remove this item from Calendar before clearing its dates.";
-const RECURRING_EVENT_REFUSALS = new Set([
-  "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
-  "Remove this event from Kanban and Gantt before making it repeat.",
-]);
 
 /** What a failed Kanban request tells the person; never the server's words. */
 export function kanbanErrorMessage(error: unknown): string {
@@ -94,12 +90,8 @@ export function kanbanErrorMessage(error: unknown): string {
       parsed?.message === CALENDAR_CLEAR_REFUSAL
     )
       return CALENDAR_CLEAR_REFUSAL;
-    if (
-      code === "recurring_event_sync_unsupported" &&
-      parsed?.message !== undefined &&
-      RECURRING_EVENT_REFUSALS.has(parsed.message)
-    )
-      return parsed.message;
+    const recurring = recurringEventRefusal(error.details);
+    if (code === RECURRING_EVENT_CODE && recurring) return recurring;
     if (code && Object.hasOwn(MESSAGES, code)) return MESSAGES[code];
     if (error.status === 403 || error.status === 404)
       return "You no longer have access to change this board.";

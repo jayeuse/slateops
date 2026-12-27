@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Alert } from "@/components/ui/alert";
+import { ReadError } from "@/components/ui/read-error";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Input } from "@/components/ui/input";
@@ -130,27 +131,16 @@ export function ServerBoardManagementDisplay({
       <section aria-label="Board details" className="flex flex-col gap-3">
         {loading ? (
           <SettingsDetailsSkeleton />
+        ) : failed ? (
+          <ReadError
+            message="Board settings could not be loaded. Try again."
+            reference={view.accessReference}
+            onRetry={onRetryAccess}
+          />
         ) : (
           // Only a failed read is an error; a manager check is a fact.
-          <Alert
-            variant={failed ? "destructive" : "default"}
-            reference={failed ? view.accessReference : undefined}
-          >
-            {failed
-              ? "Board settings could not be loaded. Try again."
-              : "You cannot manage this board."}
-          </Alert>
+          <Alert>You cannot manage this board.</Alert>
         )}
-        {failed ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="self-start"
-            onClick={onRetryAccess}
-          >
-            Try again
-          </Button>
-        ) : null}
       </section>
     );
   }

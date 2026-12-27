@@ -16,10 +16,11 @@ from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.scope import module_reader_ids
 from app.systems.access.users.eligibility import is_active_account
 from app.systems.access.users.models import User, UserStatus
-from app.systems.boards.access import visible_board_clause
+from app.systems.boards.access import managed_board_clause, visible_board_clause
 from app.systems.boards.event_models import BoardEvent
 from app.systems.boards.models import Board, BoardStatus
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
+from app.systems.boards.post_service import published_expiry
 from app.systems.boards.reminder_models import BoardEventReminder
 from app.systems.manage.audit.context import get_audit_context
 from app.systems.openview.reports.models import Report, ReportRun, ReportRunEligibleUser
@@ -420,10 +421,8 @@ def current_user_notification_query(
             Board.deleted_at.is_(None),
             Board.status == BoardStatus.ACTIVE,
             visible_board_clause(db, user),
-            or_(
-                BoardPostRevision.expires_at.is_(None),
-                BoardPostRevision.expires_at > utc_now(),
-            ),
+            # An expired post stays open to its author and the Board's managers.
+            or_(published_expiry(user, False, utc_now()), managed_board_clause(db, user)),
         )
     )
 

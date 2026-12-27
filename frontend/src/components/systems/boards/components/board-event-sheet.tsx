@@ -28,12 +28,17 @@ import type { BoardEvent } from "../adapters/board-events-api";
 import { kanbanErrorMessage } from "../adapters/board-kanban-api";
 import { CARD_TAB_NAMES, type CardTab } from "../domain/kanban";
 import { EVENT_EDIT_REFUSAL } from "../domain/card-sheet";
-import { eventLink, eventMenu } from "../domain/event-menu";
+import {
+  EVENT_RECURRING_SYNC_REFUSAL,
+  eventLink,
+  eventMenu,
+} from "../domain/event-menu";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { HydratedBoardAttachments } from "./server-backed-board-attachments";
 import { HydratedBoardRecordLinks } from "./hydrated-board-record-links";
 import { CalendarSwatch, REPEAT_WORDS } from "./board-calendar-chips";
 import { REMINDER_TIMINGS } from "./server-backed-board-event-editor";
+import { CARD_SYNC_NO_STAGES_REASON } from "../domain/card-menu";
 
 /** The facts of one event, in reading order (BR20). Plain text only. */
 export function BoardEventSheetBody({
@@ -218,9 +223,7 @@ export function BoardEventSheet({
       ] as CardTab[])
     : [];
   const syncRefusal =
-    event?.recurrence !== "none"
-      ? "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt."
-      : null;
+    event?.recurrence !== "none" ? EVENT_RECURRING_SYNC_REFUSAL : null;
   const calendarBlocked = event !== null && !canEdit;
   const syncTo = async (target: CardTab) => {
     if (!event || syncing !== null || !onSync) return;
@@ -428,9 +431,7 @@ export function BoardEventSheet({
                   {missingSync.includes("kanban") &&
                   hasKanbanStages === false ? (
                     <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                      <p>
-                        No stages on Kanban yet. Add a stage on Kanban first.
-                      </p>
+                      <p>{CARD_SYNC_NO_STAGES_REASON}</p>
                       <GuardedWorkspaceLink
                         href={
                           kanbanHref ??

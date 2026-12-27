@@ -33,6 +33,7 @@ import {
 } from "../domain/model";
 import { dateValueInRange } from "../domain/date-values";
 import type { SandboxCommandResult } from "../state/commands";
+import { isHttpUrl } from "@/lib/http-url";
 import { cn } from "@/lib/utils";
 import { fieldAdvancedSummary } from "../domain/build-summary";
 import { PropertyRow } from "./designer-properties";
@@ -216,15 +217,8 @@ export function buildField(field: Field, draft: FieldDraft): Field | string {
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.defaultValue)
     )
       return "Enter a valid email address.";
-    if (type === "URL" && draft.defaultValue) {
-      try {
-        const url = new URL(draft.defaultValue);
-        if (url.protocol !== "http:" && url.protocol !== "https:")
-          return "Enter a valid HTTP or HTTPS URL.";
-      } catch {
-        return "Enter a valid HTTP or HTTPS URL.";
-      }
-    }
+    if (type === "URL" && draft.defaultValue && !isHttpUrl(draft.defaultValue))
+      return "Enter a valid HTTP or HTTPS URL.";
     config = { kind, defaultValue: draft.defaultValue, maxLength };
   } else if (type === "Number" || type === "Integer") {
     const kind = type === "Number" ? "number" : "integer";

@@ -458,6 +458,10 @@ test("on a phone Create group and Invite keep their buttons and a named close in
     await expect(
       create.getByRole("button", { name, exact: true }),
     ).toBeInViewport();
+  // Every dialog corner has the same quiet close button.
+  await expect(
+    create.getByRole("button", { name: "Close new group", exact: true }),
+  ).toHaveClass(/text-muted-foreground/);
   await create
     .getByRole("button", { name: "Close new group", exact: true })
     .click();
@@ -470,6 +474,10 @@ test("on a phone Create group and Invite keep their buttons and a named close in
     await expect(
       invite.getByRole("button", { name, exact: true }),
     ).toBeInViewport();
+  // Every dialog corner has the same quiet close button.
+  await expect(
+    invite.getByRole("button", { name: "Close invitation", exact: true }),
+  ).toHaveClass(/text-muted-foreground/);
   await invite
     .getByRole("button", { name: "Close invitation", exact: true })
     .click();

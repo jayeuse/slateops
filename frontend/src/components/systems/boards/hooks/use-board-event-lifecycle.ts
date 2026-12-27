@@ -32,6 +32,7 @@ import {
   type BoardEventLifecycleAction,
 } from "../components/server-backed-board-event-lifecycle";
 import { invalidateBoardEventReads } from "./use-my-calendar-data";
+import { CARD_SYNC_NO_STAGES_REASON } from "../domain/card-menu";
 
 const activeEventUndos = new Set<string>();
 
@@ -478,10 +479,7 @@ export function useBoardEventLifecycle({
           if (request !== lifecycleRequest.current) return;
           if (stages.length === 0) {
             setRestoreStageState(null);
-            setLifecycleError(
-              "No stages on Kanban yet. Add a stage on Kanban first.",
-              error,
-            );
+            setLifecycleError(CARD_SYNC_NO_STAGES_REASON, error);
           } else {
             const value =
               stages.find((stage) => stage.id === restoreStageId)?.id ??

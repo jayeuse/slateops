@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState, type RefObject } from "react";
-import { ArrowUpRight, X } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { PersonCardPopover } from "@/components/person-card";
-import { Button } from "@/components/ui/button";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
 import {
   Dialog,
@@ -13,6 +12,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogCloseButton,
 } from "@/components/ui/dialog";
 import {
   listBoardPostRevisions,
@@ -266,16 +266,7 @@ export function ServerBoardPostHistory({
             changed.
           </DialogDescription>
         </DialogHeader>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Close edit history"
-          className="absolute top-3 right-3"
-          onClick={onClose}
-        >
-          <X aria-hidden="true" />
-        </Button>
+        <DialogCloseButton label="Close edit history" />
         <PostHistoryContent
           region={region}
           boardId={boardId}

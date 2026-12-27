@@ -34,6 +34,11 @@ import type { BoardAttachmentVersions } from "../adapters/board-files-api";
 import { kanbanStagesOptions } from "../adapters/board-kanban-queries";
 import { ServerBoardAttachments } from "./server-backed-board-attachments";
 import { ServerBoardRecordLinks } from "./server-backed-board-record-links";
+import { CARD_SYNC_NO_STAGES_REASON } from "../domain/card-menu";
+import {
+  EVENT_RECURRING_SYNC_REFUSAL,
+  EVENT_SYNCED_REPEAT_REFUSAL,
+} from "../domain/event-menu";
 
 type Recurrence = BoardEvent["recurrence"];
 
@@ -412,8 +417,8 @@ export function boardEventInputFromDraft(
   if (draft.recurrence !== "none" && (draft.inKanban || draft.inGantt))
     throw new BoardEventDraftError(
       draft.eventId !== null && draft.originalRecurrence === "none"
-        ? "Remove this event from Kanban and Gantt before making it repeat."
-        : "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt.",
+        ? EVENT_SYNCED_REPEAT_REFUSAL
+        : EVENT_RECURRING_SYNC_REFUSAL,
     );
   const fields = {
     title,
@@ -525,8 +530,8 @@ export function ServerBoardEventEditorForm({
   const syncRefusal =
     draft.recurrence !== "none" && (draft.inKanban || draft.inGantt)
       ? draft.eventId !== null && draft.originalRecurrence === "none"
-        ? "Remove this event from Kanban and Gantt before making it repeat."
-        : "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt."
+        ? EVENT_SYNCED_REPEAT_REFUSAL
+        : EVENT_RECURRING_SYNC_REFUSAL
       : null;
   const zone = (
     <span className="text-muted-foreground shrink-0 text-xs">
@@ -708,14 +713,12 @@ export function ServerBoardEventEditorForm({
             </div>
             {syncRefusal ? (
               <p className="text-muted-foreground text-sm" role="note">
-                {draft.eventId !== null && draft.originalRecurrence === "none"
-                  ? "Remove this event from Kanban and Gantt before making it repeat."
-                  : "Repeating events stay in Calendar. Turn off Repeat to sync to Kanban or Gantt."}
+                {syncRefusal}
               </p>
             ) : null}
             {noStages ? (
               <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <p>No stages on Kanban yet. Add a stage on Kanban first.</p>
+                <p>{CARD_SYNC_NO_STAGES_REASON}</p>
                 <GuardedWorkspaceLink
                   href={
                     `/boards?board=${draft.boardId}&section=kanban` as Route

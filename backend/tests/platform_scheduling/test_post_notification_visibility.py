@@ -1,14 +1,16 @@
 """Published Post notices are paged only under current recipient policy."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.core.base_model import utc_now
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User
+from app.systems.boards.models import Board
 from app.systems.boards.post_models import BoardPost, BoardPostRevision
 from app.systems.platform.scheduling.models import (
     InAppNotification,
@@ -38,15 +40,11 @@ def _actor(db: Session, label: str) -> User:
     return actor
 
 
-def test_post_notice_list_and_read_hide_after_department_revocation_or_board_archive(
-    integration_owner_db: Session,
-) -> None:
-    db = integration_owner_db
-    owner = _actor(db, "owner")
-    viewer = _actor(db, "viewer")
-    department = add_department(db)
-    access = make_group_access(db, [viewer], department, level=AccessLevel.READ)
-    board = department_board(db, department)
+def _post_notice(
+    db: Session, board: Board, owner: User, viewer: User, *, expires_at: datetime | None = None
+) -> tuple[BoardPost, BoardPostRevision, InAppNotification]:
+    """A published post on *board* by *owner*, and its notice for *viewer*."""
+
     post = BoardPost(
         org_id=board.org_id,
         board_id=board.id,
@@ -68,6 +66,7 @@ def test_post_notice_list_and_read_hide_after_department_revocation_or_board_arc
         title=post.title,
         body=post.body,
         published_at=NOW,
+        expires_at=expires_at,
     )
     db.add(revision)
     db.flush()
@@ -94,6 +93,19 @@ def test_post_notice_list_and_read_hide_after_department_revocation_or_board_arc
     )
     db.add(notice)
     db.commit()
+    return post, revision, notice
+
+
+def test_post_notice_list_and_read_hide_after_department_revocation_or_board_archive(
+    integration_owner_db: Session,
+) -> None:
+    db = integration_owner_db
+    owner = _actor(db, "owner")
+    viewer = _actor(db, "viewer")
+    department = add_department(db)
+    access = make_group_access(db, [viewer], department, level=AccessLevel.READ)
+    board = department_board(db, department)
+    post, revision, notice = _post_notice(db, board, owner, viewer)
 
     observed_sql: list[str] = []
     connection = db.get_bind()
@@ -141,3 +153,29 @@ def test_post_notice_list_and_read_hide_after_department_revocation_or_board_arc
     db.expire_all()
     assert client.post(path).status_code == 200
     assert client.get("/api/notifications/unread-count").json() == {"unread_count": 0}
+
+
+@pytest.mark.parametrize(
+    ("viewer_is", "kept"), [("author", True), ("manager", True), ("reader", False)]
+)
+def test_the_notice_of_an_expired_post_stays_for_the_people_who_can_still_open_it(
+    integration_owner_db: Session, viewer_is: str, kept: bool
+) -> None:
+    db = integration_owner_db
+    viewer = _actor(db, "viewer")
+    author = viewer if viewer_is == "author" else _actor(db, "owner")
+    department = add_department(db)
+    level = AccessLevel.MANAGE if viewer_is == "manager" else AccessLevel.READ
+    make_group_access(db, [viewer], department, level=level)
+    post, _revision, notice = _post_notice(
+        db, department_board(db, department), author, viewer,
+        expires_at=utc_now() - timedelta(minutes=1),
+    )
+    client = notification_client(db, viewer)
+
+    if not kept:
+        assert_notice_hidden(client, notice.id)
+        return
+    assert client.get("/api/notifications/unread-count").json() == {"unread_count": 1}
+    items = client.get("/api/notifications").json()["items"]
+    assert [item["post_id"] for item in items] == [str(post.id)]
