@@ -30,7 +30,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 4 | F6 Sandbox error state | S | | done, #322 |
 | 5 | F5 Query strings | S | | done, #323 |
 | 6 | F4 File size and time zone | S | D12 | done, #324 |
-| 7 | F7 Boards check boxes | S-M | D10 | not started |
+| 7 | F7 Boards check boxes | S-M | D10 | done, #325 (two places wait) |
 | 8 | M1, M4, M13 and M14 Shared server helpers | S | | not started |
 | 9 | M3, M6 and M7 Automations and calculated fields | M | Part 8, K1 | not started |
 | 10 | M8 and M9 Exports and sheets | S | | not started |
@@ -157,6 +157,7 @@ Run each count command in `frontend/`.
 - **Keep:** The two color swatches and the loading skeleton. The names that a screen reader says, and the size of the touch area on a phone.
 - **Done when:** F7-1: keyboard and touch work in each changed place at 1440px and 390px. F7-2: the accessibility tests pass.
 - **Count:** `git grep -nP 'type="(checkbox|radio)"' -- src/components/systems/boards`: 13 before, 3 or fewer after.
+- **Result:** 5 after, in five files. The event editor and the label filter on a phone keep their own boxes. `boards-phone-targets.spec.ts` measures each check box itself, and the shared box is 16px inside a row of 44px. The owner must decide whether that test may measure the row.
 
 #### F12. Focus after Load more in tables
 
