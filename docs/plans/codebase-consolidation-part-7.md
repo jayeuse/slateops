@@ -31,7 +31,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 5 | F5 Query strings | S | | done, #323 |
 | 6 | F4 File size and time zone | S | D12 | done, #324 |
 | 7 | F7 Boards check boxes | S-M | D10 | done, #325 (two places wait) |
-| 8 | M1, M4, M13 and M14 Shared server helpers | S | | not started |
+| 8 | M1, M4, M13 and M14 Shared server helpers | S | | done, #326 |
 | 9 | M3, M6 and M7 Automations and calculated fields | M | Part 8, K1 | not started |
 | 10 | M8 and M9 Exports and sheets | S | | not started |
 | 11 | M10 and M11 Error replies | S | | not started |
@@ -77,7 +77,7 @@ The old card texts name more items than the search for equal code found. This ta
 
 | Card | Item | Result |
 |---|---|---|
-| M1 | `MAX_CONTENT_LINKS` | Not checked |
+| M1 | `MAX_CONTENT_LINKS` | Joined: four equal limits in the event and post formats |
 | M3 | `build_record_event` | Stays. Each kind of event fills other fields |
 | M3 | Depth and budget constants, `lock_module_fields` | Joined |
 | M6 | `uses_function` | Joined: two equal walks in `formulas.py` |
