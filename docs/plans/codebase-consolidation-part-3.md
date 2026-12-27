@@ -48,7 +48,7 @@ One card is one PR. Report to the owner after each group, then continue. The ris
 
 | Group | Card | Size | After | State |
 |---|---|---|---|---|
-| 1. OpenView | R15a One saved-filter format | M | | Not started |
+| 1. OpenView | R15a One saved-filter format | M | | PR open: #290 |
 | | R15b One check for export files | S | D18 | Not started |
 | 2. Account and notifications | R16 One my-account format | S | | Not started |
 | | R21 One notification row | S | | Not started |
