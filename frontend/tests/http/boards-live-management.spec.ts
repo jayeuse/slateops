@@ -15,6 +15,7 @@ import {
   defaultOrganization,
   expect,
   expectAnsweredReference,
+  heldResponse,
   isEventStream,
   settleReact,
   test,
@@ -1957,6 +1958,104 @@ test("Board settings Activity shows the reference of a failed read, and keeps it
   await (await refused).finished();
   await settleReact(page);
   await expect(activity.getByText("Actor 01")).toBeVisible();
+});
+
+test("Board settings Activity never shows another board's rows, or a late answer for that board", async ({
+  page,
+}) => {
+  await installFileManagement(page);
+  const otherId = "00000000-0000-4000-8000-000000000009";
+  const wire = (id: string, name: string) =>
+    wireBoard({
+      id,
+      name,
+      description: null,
+      status: "active",
+      revision: 1,
+      level: "manage",
+      created_at: board.createdAt,
+      updated_at: board.updatedAt,
+    });
+  const other = wire(otherId, "Second board");
+  await page.route(
+    (url) => url.pathname === "/api/boards",
+    (route) =>
+      route.fulfill({
+        json: pageOf([wire(boardId, board.name), other], { limit: 25 }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === `/api/boards/${otherId}`,
+    (route) => route.fulfill({ json: other }),
+  );
+  const activity = (id: string, actor: string) =>
+    pageOf(
+      [
+        {
+          id,
+          created_at: "2026-09-24T12:00:00Z",
+          kind: "board",
+          action: "update",
+          summary: "Board updated",
+          actor_label: actor,
+          group: null,
+        },
+      ],
+      { limit: 20, offset: 0, total: 1, hasMore: false },
+    );
+  let hold = false;
+  const late = heldResponse();
+  const settled = heldResponse();
+  await page.route(`**/api/boards/${boardId}/activity?*`, async (route) => {
+    const held = hold;
+    if (held) {
+      late.enter();
+      await late.released;
+    }
+    await route
+      .fulfill({
+        json: activity(
+          "00000000-0000-4000-8000-000000000701",
+          held ? "Late first actor" : "First actor",
+        ),
+      })
+      .catch(() => undefined);
+    if (held) settled.enter();
+  });
+  const second = heldResponse();
+  await page.route(`**/api/boards/${otherId}/activity?*`, async (route) => {
+    second.enter();
+    await second.released;
+    await route.fulfill({
+      json: activity("00000000-0000-4000-8000-000000000702", "Second actor"),
+    });
+  });
+  const address = (id: string) =>
+    `/boards?board=${id}&section=posts&settings=activity`;
+  await page.goto(address(boardId));
+  const sheet = settingsSheet(page);
+  await expect(sheet.getByText("First actor")).toBeVisible();
+  hold = true;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "boards",
+    board_id: boardId,
+  });
+  await late.entered;
+  await page.evaluate(
+    (url) => window.history.pushState(null, "", url),
+    address(otherId),
+  );
+  await second.entered;
+  await settleReact(page);
+  await expect(sheet).toBeVisible();
+  expect(await sheet.getByText("First actor").count()).toBe(0);
+  second.release();
+  await expect(sheet.getByText("Second actor")).toBeVisible();
+  late.release();
+  await settled.entered;
+  await settleReact(page);
+  await expect(sheet.getByText("Second actor")).toBeVisible();
+  await expect(sheet.getByText("Late first actor")).toHaveCount(0);
 });
 
 test("Board settings Activity shows its empty state when no entries exist", async ({
