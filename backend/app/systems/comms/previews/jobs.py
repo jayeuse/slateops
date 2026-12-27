@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.core.database.organization_scope import bound_organization_column, scope_session
-from app.core.database.session import AuditSession
+from app.core.database.organization_scope import bound_organization_column
+from app.core.database.session import AuditSession, worker_audit_session
 from app.systems.access.users.models import User
 from app.systems.comms.access import require_conversation_access
 from app.systems.comms.conversations import service as conversations
@@ -28,7 +28,7 @@ from app.systems.comms.realtime.grants import lock_projection
 from app.systems.comms.realtime.publication import request_events, take_committed_events
 from app.systems.comms.settings import service as settings
 from app.systems.comms.settings.resolution import Scope, resolve_settings
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
 from app.systems.platform.scheduling.service import LEASE_DURATION, MAX_ATTEMPTS, WorkClaim
@@ -133,12 +133,12 @@ def discard_preview_work(db: Session, identities: Collection[UUID] | Select[UUID
 
 
 def _session(engine: Engine, org: UUID) -> AuditSession:
-    db = AuditSession(engine)
-    scope_session(db, org)
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-        request_id=uuid7(), request_method="PREVIEW", request_path="/internal/comms/link-previews"
+    return worker_audit_session(
+        engine,
+        method="PREVIEW",
+        path="/internal/comms/link-previews",
+        org_id=org,
     )
-    return db
 
 
 def claim_preview(db: Session, identity: UUID, *, now: datetime) -> WorkClaim | None:

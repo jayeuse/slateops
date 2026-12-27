@@ -10,13 +10,12 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import Engine, select
-from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import current_worker_organization
-from app.core.database.session import AuditSession
+from app.core.database.session import AuditSession, worker_audit_session
 from app.core.observability import failure_cause, log_event
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext, get_audit_context
+from app.systems.manage.audit.context import get_audit_context
 from app.systems.openview.reports.eligibility import capture_run_eligible_users
 from app.systems.openview.reports.models import Report, ReportRun, ReportRunRow
 from app.systems.openview.reports.run_service import (
@@ -41,13 +40,7 @@ from app.systems.platform.scheduling.service import (
 
 
 def _session(engine: Engine) -> AuditSession:
-    db = AuditSession(engine)
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
-        request_id=uuid7(),
-        request_method="SCHEDULE",
-        request_path="/internal/reports/scheduler",
-    )
-    return db
+    return worker_audit_session(engine, method="SCHEDULE", path="/internal/reports/scheduler")
 
 
 def _current(now: datetime | None) -> datetime:

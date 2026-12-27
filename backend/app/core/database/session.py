@@ -1,11 +1,13 @@
 from collections.abc import Generator
 from functools import lru_cache
 from typing import Any
+from uuid import UUID
 
 from fastapi import Request
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from uuid6 import uuid7
 
 from app.core.config import get_settings
 from app.core.database import organization_scope
@@ -25,6 +27,33 @@ class AuditSession(Session):
 
 
 organization_scope.register(AuditSession)
+
+
+def worker_audit_session(
+    engine: Engine,
+    *,
+    method: str,
+    path: str,
+    org_id: UUID | None = None,
+    performed_by: UUID | None = None,
+    actor_label: str | None = None,
+) -> AuditSession:
+    """Open a background worker's session, named in the audit log like a request.
+
+    Without ``org_id`` the session keeps the organization of the worker's current pass.
+    """
+
+    session = AuditSession(engine)
+    if org_id is not None:
+        organization_scope.scope_session(session, org_id)
+    session.info[AUDIT_CONTEXT_KEY] = AuditContext(
+        performed_by=performed_by,
+        request_id=uuid7(),
+        request_method=method,
+        request_path=path,
+        actor_label=actor_label,
+    )
+    return session
 
 
 @lru_cache

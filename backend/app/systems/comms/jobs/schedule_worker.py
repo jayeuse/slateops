@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.core.database.organization_scope import bound_organization_column, scope_session
-from app.core.database.session import AuditSession
+from app.core.database.organization_scope import bound_organization_column
+from app.core.database.session import AuditSession, worker_audit_session
 from app.systems.access.users.models import User
 from app.systems.comms.jobs.models import CommsSchedule
 from app.systems.comms.jobs.schedules import send_request
@@ -29,7 +29,7 @@ from app.systems.comms.messages.service import (
 )
 from app.systems.comms.realtime.events import user_event
 from app.systems.comms.realtime.publication import request_events, take_committed_events
-from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
+from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY
 from app.systems.platform.scheduling.models import ScheduledWork, WorkKind, WorkState
 from app.systems.platform.scheduling.service import LEASE_DURATION, MAX_ATTEMPTS, WorkClaim
 
@@ -41,15 +41,13 @@ class StaleClaim(RuntimeError):
 
 
 def _session(engine: Engine, org: UUID, author: UUID | None = None) -> AuditSession:
-    db = AuditSession(engine)
-    scope_session(db, org)
-    db.info[AUDIT_CONTEXT_KEY] = AuditContext(
+    return worker_audit_session(
+        engine,
+        method="SCHEDULE",
+        path="/internal/comms/schedules",
+        org_id=org,
         performed_by=author,
-        request_id=uuid7(),
-        request_method="SCHEDULE",
-        request_path="/internal/comms/schedules",
     )
-    return db
 
 
 def claim_schedule(
