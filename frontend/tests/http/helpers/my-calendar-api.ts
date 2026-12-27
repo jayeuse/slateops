@@ -1,5 +1,10 @@
 import type { Page, Route } from "@playwright/test";
-import { isEventStream, isSystemStatusRead, signedInAs } from "./test";
+import {
+  answeredHeaders,
+  isEventStream,
+  isSystemStatusRead,
+  signedInAs,
+} from "./test";
 import { wireBoard, wireWorkspace } from "../../helpers/wire";
 import { wirePagination } from "../../helpers/pagination";
 import {
@@ -225,6 +230,10 @@ export type MyCalendarApiOptions = {
   >;
   /** Clears the statuses after this many occurrence reads (a Retry). */
   statusReads?: number;
+  /** The person's record sources; one Sales Orders source by default. */
+  sources?: (typeof ordersSourceWire)[];
+  /** Fails this many "Promised delivery" reads before succeeding (a Retry). */
+  sourceFailures?: number;
   /** Adds a due card in Gantt only, with no stage. */
   ganttOnlyDue?: boolean;
   /** Optional shared card list for multi-browser tests. */
@@ -274,11 +283,12 @@ export async function installMyCalendarApi(
     calendarCardReads: [] as string[],
     cardWrites: [] as { method: string; path: string; body: unknown }[],
     sourceReads: 0,
+    sourceFailures: options.sourceFailures ?? 0,
     recordReads: [] as Record<string, unknown>[],
     sourceDeletes: [] as string[],
     eventWrites: [] as { path: string; body: unknown }[],
     created: null as ReturnType<typeof wireEvent> | null,
-    sources: [ordersSourceWire],
+    sources: options.sources ?? [ordersSourceWire],
     stageReads: 0,
     cards: options.cards ?? defaultCards,
   };
@@ -323,6 +333,15 @@ export async function installMyCalendarApi(
   await page.route("**/api/records/window-query", (route: Route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     state.recordReads.push(body);
+    const dateField = body.date_field as { field_id?: string } | undefined;
+    if (state.sourceFailures > 0 && dateField?.field_id === promisedFieldId) {
+      state.sourceFailures -= 1;
+      return route.fulfill({
+        status: 503,
+        headers: answeredHeaders,
+        json: { detail: "Unavailable" },
+      });
+    }
     const records = [
       {
         id: "00000000-0000-4000-8000-000000000f10",
@@ -340,11 +359,12 @@ export async function installMyCalendarApi(
         is_deleted: false,
         performed_by: null,
       },
-    ].filter(
-      (record) =>
-        record.data[promisedFieldId] >= String(body.from_date) &&
-        record.data[promisedFieldId] <= String(body.to_date),
-    );
+    ].filter((record) => {
+      const date =
+        (record.data as Record<string, string>)[dateField?.field_id ?? ""] ??
+        "";
+      return date >= String(body.from_date) && date <= String(body.to_date);
+    });
     return route.fulfill({
       json: {
         items: records,

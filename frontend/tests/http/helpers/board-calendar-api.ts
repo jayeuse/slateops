@@ -1,5 +1,10 @@
 import type { Page, Route } from "@playwright/test";
-import { isEventStream, isSystemStatusRead, signedInAs } from "./test";
+import {
+  answeredHeaders,
+  isEventStream,
+  isSystemStatusRead,
+  signedInAs,
+} from "./test";
 import { wireBoard, wireWorkspace } from "../../helpers/wire";
 import { wirePagination } from "../../helpers/pagination";
 import {
@@ -289,7 +294,11 @@ export async function installCalendarApi(
     state.recordReads.push(body);
     if (state.sourceFailures > 0) {
       state.sourceFailures -= 1;
-      return route.fulfill({ status: 503, json: { detail: "Unavailable" } });
+      return route.fulfill({
+        status: 503,
+        headers: answeredHeaders,
+        json: { detail: "Unavailable" },
+      });
     }
     const from = String(body.from_date);
     const to = String(body.to_date);

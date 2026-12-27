@@ -2,6 +2,7 @@ import {
   answeredCode,
   answeredHeaders,
   expect,
+  expectAnsweredReference,
   heldResponse,
   test,
   type Page,
@@ -242,14 +243,19 @@ test("a failed source read shows in its row as not loaded, and Retry recovers it
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await installCalendarApi(page, { sourceFailures: 1 });
+  const api = await installCalendarApi(page, { sourceFailures: 1 });
   await page.goto(calendarHref());
   const rail = page.getByRole("complementary", { name: "Calendars" });
   await expect(rail.getByText("not loaded ·")).toBeVisible();
+  await expectAnsweredReference(
+    rail.getByRole("listitem").filter({ hasText: "Quotes · Valid until" }),
+  );
   // The board's own events still show.
   await expect(
     page.getByRole("button", { name: /^Customer account review,/ }).first(),
   ).toBeVisible();
+  expect(api.recordReads).toHaveLength(1);
+  const eventReads = api.windowReads.length;
   await rail
     .getByRole("button", { name: "Try again: Quotes · Valid until" })
     .click();
@@ -257,6 +263,10 @@ test("a failed source read shows in its row as not loaded, and Retry recovers it
     page.getByRole("button", { name: /^Q-24112 Pacific Rim, Quotes/ }),
   ).toBeVisible();
   await expect(rail.getByText("not loaded ·")).toHaveCount(0);
+  await expect(answeredCode(rail)).toHaveCount(0);
+  // Try again reads the source only, never the board's events.
+  expect(api.recordReads).toHaveLength(2);
+  expect(api.windowReads).toHaveLength(eventReads);
 });
 
 test("a source the viewer cannot read stays hidden, with no placeholder and no read", async ({
