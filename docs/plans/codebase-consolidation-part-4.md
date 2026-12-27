@@ -32,7 +32,7 @@ One row is one PR, except where the table says two commits. The Windows card is 
 | 2 | O3 Small packaging helpers | S | | done, #334 |
 | 3 | O2 Reset lists its tables once | S | | done, #335 |
 | 4 | R20 One reader for sign-in accounts | S | | done, #336 |
-| 5 | R23 Storage names, limits and listing | M | R20 | not started |
+| 5 | R23 Storage names, limits and listing | M | R20 | done, #337 |
 | 6 | R32a Sample packs share their builders | M | D14 | not started |
 | 7 | R32b Sample controls share their helpers | S-M | R32a | not started |
 | 8 | O1 Windows data-folder rules | S | | not started |
@@ -109,6 +109,7 @@ PowerShell and Python each hold the rule for an installation name, a host name, 
 - **Keep:** The product's own storage client stays separate from the reset client. At 10,000 objects in one folder the listing **stops with an error**. It never returns a part of the list. An unknown ID, a repeated name or a reply that is too large also stops it.
 - **Done when:** R23-1: a test with 10,001 objects gets an error, not 10,000 names. R23-2: a test with a repeated name, a bad ID and a folder in a folder gives the same result as the old reset listing. R23-3: provisioning sends the same limits as before (10,485,760 and 2,097,152 bytes).
 - **Count:** `git grep -nF '"slateops-avatars"' -- backend/operations backend/app`: 4 before, 1 after.
+- **Changed at the work:** the old listing stopped at 10,000 *folders*, not at 10,000 objects in one folder. That rule stays as it was: an object limit would break the storage check for a client with many files. So R23-1 tests the folder limit. The reset gets this limit too.
 - **Security review.**
 
 ### R32a. Sample packs share their builders
