@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from engine import compose, drive, journal, progress, release
-from engine.context import Context
+from engine.context import Context, make_folder
 from engine.core import (
     Paths,
     failed,
@@ -172,32 +172,24 @@ def runner_idle(ctx: Context, step: str, instance: str) -> Iterator[None]:
 # Install step 12 ---------------------------------------------------------------------------------
 
 
-def _folder(ctx: Context, path: Path, mode: int, owner: tuple[int, int] = (0, 0)) -> None:
-    if path.is_symlink():
-        raise failed("unsafe_path", part=path.name)
-    path.mkdir(mode=0o700, exist_ok=True)
-    os.chmod(path, mode)
-    ctx.deps.chown(path, *owner)
-
-
 def make_export_root(ctx: Context) -> Path:
     """Steps 2 and 5: the export root next to the repository, before the API starts (the
     runner requires ``restic_repository.parent/backup-exports``, TASK-0081 O-2)."""
     root = drive.backup_root(ctx.paths)
-    _folder(ctx, root, 0o700)
+    make_folder(ctx, root, 0o700)
     exports = root / "backup-exports"
-    _folder(ctx, exports, 0o750, (0, EXPORT_GID))
+    make_folder(ctx, exports, 0o750, (0, EXPORT_GID))
     return exports
 
 
 def _folders(ctx: Context) -> None:
     root = drive.backup_root(ctx.paths)
     if not drive.mounted(ctx.paths):  # never change the owner or mode of the drive itself
-        _folder(ctx, drive.mount_point(ctx.paths), 0o700)
+        make_folder(ctx, drive.mount_point(ctx.paths), 0o700)
     for name in ("staging", "markers"):
-        _folder(ctx, root / name, 0o700)
+        make_folder(ctx, root / name, 0o700)
     private_dir(runner_state(ctx.paths))
-    _folder(ctx, runner_state(ctx.paths), 0o700)
+    make_folder(ctx, runner_state(ctx.paths), 0o700)
 
 
 def write_config(ctx: Context, step: str, instance: str) -> None:

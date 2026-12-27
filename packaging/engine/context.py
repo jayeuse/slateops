@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import BinaryIO, TextIO
 
-from engine.core import Paths
+from engine.core import Paths, failed
 from engine.docker_api import DockerApi
 from engine.logs import RunLog, utc_now
 from engine.redaction import Redactor
@@ -107,3 +107,11 @@ class Context:
 
     def step(self, number: int, name: str) -> str:
         return f"{self.job}.{number:02d}.{name}"
+
+
+def make_folder(ctx: Context, path: Path, mode: int, owner: tuple[int, int] = (0, 0)) -> None:
+    if path.is_symlink():
+        raise failed("unsafe_path", part=path.name)
+    path.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(path, mode)
+    ctx.deps.chown(path, *owner)

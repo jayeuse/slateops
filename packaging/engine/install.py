@@ -58,13 +58,14 @@ from engine import (
     subnet,
     trust,
 )
-from engine.context import Context
+from engine.context import Context, make_folder
 from engine.core import (
     INSTANCE_ID,
     failed,
     held_lock,
     is_run_id,
     is_version,
+    json_tail,
     lock_is_held,
     private_dir,
     refused,
@@ -142,14 +143,6 @@ def _at(ctx: Context) -> str:
     return ctx.deps.clock().isoformat()
 
 
-def _json_tail(text: str) -> dict[str, Any]:
-    try:
-        found = json.loads(text.strip().splitlines()[-1])
-    except (IndexError, ValueError):
-        return {}
-    return found if isinstance(found, dict) else {}
-
-
 def literal_lines(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -191,14 +184,6 @@ def commit_new(
     finally:
         os.close(directory)
     return True
-
-
-def _folder(ctx: Context, path: Path, mode: int, owner: tuple[int, int] = (0, 0)) -> None:
-    if path.is_symlink():
-        raise failed("unsafe_path", part=path.name)
-    path.mkdir(mode=0o700, exist_ok=True)
-    os.chmod(path, mode)
-    ctx.deps.chown(path, *owner)
 
 
 def hold_new_values(ctx: Context) -> None:
@@ -245,13 +230,13 @@ def step_folders(
 ) -> None:
     paths = ctx.paths
     private_dir(paths.etc)
-    _folder(ctx, paths.etc, 0o700)
-    _folder(ctx, paths.new, 0o700)
-    _folder(ctx, paths.etc / "ca", 0o700)  # never mounted except into the CA job
-    _folder(ctx, paths.etc / "tls", 0o755)  # Caddy's only TLS mount (read only)
-    _folder(ctx, paths.trust, 0o755)  # the public trust files, Caddy's template root (R3)
+    make_folder(ctx, paths.etc, 0o700)
+    make_folder(ctx, paths.new, 0o700)
+    make_folder(ctx, paths.etc / "ca", 0o700)  # never mounted except into the CA job
+    make_folder(ctx, paths.etc / "tls", 0o755)  # Caddy's only TLS mount (read only)
+    make_folder(ctx, paths.trust, 0o755)  # the public trust files, Caddy's template root (R3)
     private_dir(paths.logs)
-    _folder(ctx, paths.logs / "app", 0o700, (API_UID, API_UID))  # SLATEOPS_LOG_ROOT
+    make_folder(ctx, paths.logs / "app", 0o700, (API_UID, API_UID))  # SLATEOPS_LOG_ROOT
     private_dir(paths.state)
     backups.make_export_root(ctx)  # README export root rule; 0750, group API_UID
     ctx.log.line(step, "INFO", "folders ready")
@@ -422,7 +407,7 @@ def run_ca(ctx: Context, step: str, server_image: str, command: str, host: str) 
     # stops only the docker client, and the container would keep running.
     name = f"slateops-ca-{command}-{ctx.run_id}-{secrets.token_hex(3)}"
     result = ctx.runner.run(step, ca_argv(ctx, server_image, command, host, name), timeout=120)
-    output = _json_tail(result.text())
+    output = json_tail(result.text())
     wanted = {
         "init": ("created", "exists"),
         "renew": ("renewed", "not_due"),
@@ -488,7 +473,7 @@ def step_provision(
     ]  # fmt: skip
     # The job's stderr is its log (W5a C-2); the runner redacts it again before writing.
     result = ctx.runner.run(step, argv, timeout=PROVISION_SECONDS)
-    output = _json_tail(result.text())
+    output = json_tail(result.text())
     if result.ok and output.get("result") == "provisioned":
         ctx.log.line(step, "INFO", "provisioned")
         return

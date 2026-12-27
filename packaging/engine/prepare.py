@@ -33,7 +33,7 @@ from typing import Any
 
 from engine import facts, progress, release, report
 from engine.context import Context
-from engine.core import failed, is_run_id, is_version
+from engine.core import failed, is_run_id, is_version, unescape
 
 KEYS = {"run_id": is_run_id, "version": is_version}
 REQUIRED = frozenset(KEYS)
@@ -45,7 +45,6 @@ LOCAL_REFERENCE_IDS = frozenset({"7F7F0101", "00000000"})
 _DRIVE_SOURCE = re.compile(r"[A-Za-z]:(?:\\134|\\|/|\Z)")
 _DRIVE_TARGET = re.compile(r"/mnt/[A-Za-z](?:/|\Z)")
 _PATH_OPTION = re.compile(r"(?:^|[,;])path=[A-Za-z]:")
-_OCTAL = re.compile(r"\\([0-7]{3})")
 DETAIL_LIMIT = 1000
 _DETAILS = "prepare_detail"  # the failed checks' texts, in ``ctx.outputs`` for this run only
 
@@ -322,10 +321,6 @@ def check_interop(ctx: Context, step: str, manifest: dict[str, Any], version: st
     return None
 
 
-def _unescape(text: str) -> str:
-    return _OCTAL.sub(lambda match: chr(int(match.group(1), 8)), text)
-
-
 def check_mounts(ctx: Context, step: str, manifest: dict[str, Any], version: str) -> str | None:
     try:
         lines = (ctx.paths.proc / "self/mountinfo").read_text().splitlines()
@@ -337,11 +332,11 @@ def check_mounts(ctx: Context, step: str, manifest: dict[str, Any], version: str
         fields, tail = left.split(), right.split()
         if not separator or len(fields) < 5 or len(tail) < 2:
             continue
-        target, kind, source = _unescape(fields[4]), tail[0], tail[1]
+        target, kind, source = unescape(fields[4]), tail[0], tail[1]
         options = tail[2] if len(tail) > 2 else ""
         if kind not in ("9p", "drvfs"):
             continue
-        ctx.log.line(step, "INFO", f"mount {target} type {kind} source {_unescape(source)}")
+        ctx.log.line(step, "INFO", f"mount {target} type {kind} source {unescape(source)}")
         if (
             kind == "drvfs"
             or "aname=drvfs" in options
@@ -356,7 +351,7 @@ def check_mounts(ctx: Context, step: str, manifest: dict[str, Any], version: str
         fields, tail = left.split(), right.split()
         if len(fields) < 6:
             continue
-        target = _unescape(fields[4])
+        target = unescape(fields[4])
         options = ",".join([fields[5], *tail[2:3]])
         if (_DRIVE_TARGET.match(target) or _PATH_OPTION.search(options)) and target not in drives:
             ctx.log.line(step, "INFO", f"mount {target} type {tail[0] if tail else '?'}")

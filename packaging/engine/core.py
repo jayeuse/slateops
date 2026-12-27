@@ -244,3 +244,17 @@ def lock_state(path: Path, proc: Path) -> bool | None:
 
 def lock_is_held(path: Path, proc: Path) -> bool:
     return lock_state(path, proc) is True
+
+
+def json_tail(text: str) -> dict[str, Any]:
+    """The JSON object on the last line of a command's output, or nothing."""
+    try:
+        found = json.loads(text.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def unescape(field: str) -> str:
+    """``mountinfo`` writes a space, tab, newline and backslash as octal escapes."""
+    return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), field)
