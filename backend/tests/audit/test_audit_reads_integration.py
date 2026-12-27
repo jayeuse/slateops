@@ -20,7 +20,6 @@ from uuid6 import uuid7
 from app.common.dependencies import get_current_user
 from app.core.database.organization_scope import scope_session
 from app.core.database.session import get_db
-from app.main import create_app
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import User, UserRole
 from app.systems.manage.audit.models import AuditAction, AuditLog
@@ -34,6 +33,7 @@ from tests.rbac.support import (
     make_group_access,
     organization,
 )
+from tests.route_app_support import route_app
 
 pytestmark = pytest.mark.integration
 
@@ -125,7 +125,7 @@ def reads(integration_db: Session) -> Iterator[_Reads]:
     organization_id = home.id
     db.commit()
     current: list[User] = [admin]
-    application = create_app()
+    application = route_app()
     application.dependency_overrides[get_db] = lambda: db
     application.dependency_overrides[get_current_user] = scoped_override(
         lambda: current[0], org_id=organization_id

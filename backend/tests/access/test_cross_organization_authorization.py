@@ -16,7 +16,6 @@ from uuid6 import uuid7
 from app.common.dependencies import get_current_user
 from app.common.dependencies.auth import require_admin
 from app.core.database.session import get_db
-from app.main import create_app
 from app.systems.access.users.models import User
 from app.systems.manage.audit.models import AuditAction, AuditLog, SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
@@ -24,6 +23,7 @@ from app.systems.manage.audit.security_events import append_security_event
 from app.systems.manage.workspace.models import WorkspaceProfile
 from tests.conftest import create_member, create_organization
 from tests.organization_scope_support import scoped_override
+from tests.route_app_support import route_app
 
 pytestmark = pytest.mark.integration
 
@@ -73,7 +73,7 @@ def two_organizations(
 
 
 def _client(db: Session, actor: User, organization: WorkspaceProfile) -> TestClient:
-    application = create_app()
+    application = route_app()
     application.dependency_overrides[get_db] = lambda: db
     application.dependency_overrides[get_current_user] = scoped_override(
         lambda: actor, org_id=organization.id
@@ -85,7 +85,7 @@ def test_every_administrator_route_refuses_an_administrator_of_another_organizat
     two_organizations: tuple[Session, User, WorkspaceProfile, WorkspaceProfile],
 ) -> None:
     db, actor, _home, visited = two_organizations
-    routes = _administrator_routes(create_app())
+    routes = _administrator_routes(route_app())
     assert len(routes) > 20, routes
     with _client(db, actor, visited) as client:
         answered = {(method, path): client.request(method, path).status_code

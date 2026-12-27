@@ -1,6 +1,6 @@
 # Codebase consolidation
 
-> **Status: in progress (2026-12-27). Part 1, Part 2, Part 3 and Part 6 are done.** The owner approved Parts 5, 8, 7 and 4 on 2026-12-27, in that order.
+> **Status: in progress (2026-12-27). Parts 1, 2, 3, 5, 6 and 8 are done.** The owner approved Parts 5, 8, 7 and 4 on 2026-12-27, in that order.
 
 ## Problem
 
@@ -102,8 +102,6 @@ Two results differ from the plan. V6B7 was dropped, because Help already sent on
 
 ## Parts 2 to 8
 
-**Only Part 2, Part 3, Part 6 and card R17a are approved. Do not start the others.**
-
 ### Part 2: server, high risk (done)
 
 [codebase-consolidation-part-2](codebase-consolidation-part-2.md) holds cards R8a, R8b, R9a, R9b, R10a to R10d, R11, R12, R13a, R13b, R14 and R18, with their criteria, order and state.
@@ -118,8 +116,8 @@ Each part has its own plan. The owner approved all four parts on 2026-12-27, wit
 
 | Part | Plan | Pull requests | State |
 |---|---|---|---|
-| 5 | [Rules that many screens and routes repeat](codebase-consolidation-part-5.md) | 11 | in progress |
-| 8 | [Test helpers](codebase-consolidation-part-8.md) | 6 | approved |
+| 5 | [Rules that many screens and routes repeat](codebase-consolidation-part-5.md) | 11 | done |
+| 8 | [Test helpers](codebase-consolidation-part-8.md) | 6 | done |
 | 7 | [Small helpers](codebase-consolidation-part-7.md) | 14 | approved |
 | 4 | [Operations, installer and sample data](codebase-consolidation-part-4.md) | 8 | approved |
 

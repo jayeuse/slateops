@@ -19,7 +19,6 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.main import create_app
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.users.models import Membership, PlatformOperator, User
 from app.systems.manage.audit.models import SecurityEvent
@@ -27,6 +26,7 @@ from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.platform.events.router import EventPrincipal, _reauthorize_in_database
 from tests.conftest import create_member, create_organization, membership_of
 from tests.fake_provider_support import FakeProvider, owned_account
+from tests.route_app_support import route_app
 
 pytest_plugins = ("tests.fake_provider_support",)
 pytestmark = pytest.mark.integration
@@ -48,7 +48,7 @@ class World:
     person: TestClient
 
     def sign_in(self, password: str) -> TestClient:
-        client = TestClient(create_app(), base_url=get_settings().public_origin)
+        client = TestClient(route_app(), base_url=get_settings().public_origin)
         client.headers["Origin"] = get_settings().public_origin
         signed = client.post(
             "/api/auth/login", json={"email": self.target_email, "password": password}
@@ -58,7 +58,7 @@ class World:
         return client
 
     def sign_in_status(self, password: str) -> int:
-        with TestClient(create_app(), base_url=get_settings().public_origin) as client:
+        with TestClient(route_app(), base_url=get_settings().public_origin) as client:
             client.headers["Origin"] = get_settings().public_origin
             return client.post(
                 "/api/auth/login", json={"email": self.target_email, "password": password}
@@ -116,7 +116,7 @@ def world(fake_provider: FakeProvider) -> Iterator[World]:
             db.commit()
         fake_provider.hook = _admin_password_update(fake_provider)
         settings = get_settings()
-        admin = TestClient(create_app(), base_url=settings.public_origin)
+        admin = TestClient(route_app(), base_url=settings.public_origin)
         clients.append(admin)
         admin.headers["Origin"] = settings.public_origin
         assert admin.post(

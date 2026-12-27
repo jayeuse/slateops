@@ -24,6 +24,7 @@ from app.systems.sandbox.publications.models import SandboxBinding
 from app.systems.sandbox.publications.planner import publication_plan
 from app.systems.sandbox.records.models import Record
 from tests.rbac.support import _client
+from tests.route_app_support import route_app
 from tests.sandbox_publications.support import (
     bound_department,
     bound_field,
@@ -438,13 +439,11 @@ def test_bound_purge_late_failure_rolls_back_document_bindings_and_live_data(
 def test_record_restore_clears_old_cascade_before_ordinary_delete_and_next_close(
     integration_owner_db: Session,
 ) -> None:
-    from app.main import create_app
-
     db = integration_owner_db
     publisher, _ = publish_structure(db)
     module = bound_module(db, "sample-customers")
     required = bound_field(db, "field", "sample-customers:sample-field-customers-customer-id")
-    with _client(create_app(), publisher, db) as client:
+    with _client(route_app(), publisher, db) as client:
         created = client.post(
             "/api/records",
             json={"module_id": str(module.id), "data": {str(required.id): "D-record-provenance"}},

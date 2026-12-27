@@ -16,13 +16,13 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.integrations.supabase_auth import get_supabase_auth_client
-from app.main import create_app
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.users.models import Membership, User
 from app.systems.manage.audit.models import SecurityEvent
 from app.systems.manage.workspace.models import WorkspaceProfile
 from tests.auth.provider_jwt_support import signed_access
 from tests.conftest import create_member, membership_of
+from tests.route_app_support import route_app
 
 
 @dataclass
@@ -105,7 +105,7 @@ def open_security_world(fake_provider_account, monkeypatch):
         db.commit()
     # The real login route admits a real auth.sessions row through the fake provider.
     # No get_current_identity/user override or fabricated auth.sessions admission.
-    client = TestClient(create_app(), base_url=settings.public_origin)
+    client = TestClient(route_app(), base_url=settings.public_origin)
     client.headers["Origin"] = settings.public_origin
     try:
         login = client.post("/api/auth/login", json={"email": email, "password": password})

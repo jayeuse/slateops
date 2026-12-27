@@ -16,12 +16,12 @@ from app.common.listing import (
 )
 from app.core.base_model import utc_now
 from app.core.database.session import get_db
-from app.main import create_app
 from app.systems.access.users.models import UserRole
 from app.systems.sandbox.departments.models import Department
 from tests.conftest import create_organization
 from tests.organization_scope_support import scoped_override
 from tests.rbac.support import add_department, add_module, add_user
+from tests.route_app_support import route_app
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 pytestmark = [
@@ -144,7 +144,7 @@ def test_the_record_list_keeps_its_exact_total_above_the_cap(integration_db: Ses
         ),
         {"org": module.org_id, "module": module.id},
     )
-    application = create_app()
+    application = route_app()
     application.dependency_overrides[get_db] = lambda: db
     application.dependency_overrides[get_current_user] = scoped_override(lambda: admin)
 

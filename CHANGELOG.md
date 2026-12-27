@@ -25,6 +25,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - The Linked records tab shows records in a table, and you can pick several records and link them at once. (#146)
 - A workflow can create a record in another department once that department's manager approves it, and organization templates add starter workflows, switched off. (#155)
 - Internal: the server tests keep each small helper in one place. (#317)
+- Internal: server tests that do not need the start-up of the app skip it, so they run faster. (#318)
 - Internal: the screen tests build their list replies in one place. (#316)
 - Internal: the screen tests share their small helpers. (#315)
 - Internal: the tests set up their license in one place. (#314)
