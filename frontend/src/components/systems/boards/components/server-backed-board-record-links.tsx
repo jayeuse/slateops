@@ -25,6 +25,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import {
   InfiniteListEnd,
   InfiniteListUpdates,
+  useScrollParent,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { useInfiniteListLiveUpdates } from "@/components/systems/shared/adapters/use-infinite-list-live-updates";
@@ -197,7 +198,7 @@ export function ServerBoardRecordLinks(props: Props) {
   // State, not a ref: a read-only pane mounts only after page 1 loads.
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const topRef = useRef<HTMLSpanElement | null>(null);
-  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  const scrollElement = useScrollParent(root);
   const [linksDenied, setLinksDenied] = useState<ApiError | null>(null);
   const [sourcesDenied, setSourcesDenied] = useState<ApiError | null>(null);
   const [recordsDenied, setRecordsDenied] = useState<ApiError | null>(null);
@@ -224,16 +225,6 @@ export function ServerBoardRecordLinks(props: Props) {
   const boardRevision = editable?.versions.boardRevision ?? null;
   const contentRevision = editable?.versions.contentRevision ?? null;
   const itemsRef = useRef<BoardRecordLink[] | null>(null);
-
-  useLayoutEffect(() => {
-    let scroller = root?.parentElement ?? null;
-    while (scroller) {
-      if (/(auto|scroll)/.test(window.getComputedStyle(scroller).overflowY))
-        break;
-      scroller = scroller.parentElement;
-    }
-    setScrollElement(scroller);
-  }, [root]);
 
   useEffect(() => {
     const trimmed = search.trim();

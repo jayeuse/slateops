@@ -62,6 +62,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   InfiniteListEnd,
   InfiniteListUpdates,
+  useScrollParent,
 } from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
@@ -1433,13 +1434,7 @@ export function RecordLinksPanel({
   const client = useQueryClient();
   const suspended = useWorkspaceInteractionSuspended();
   const [rootNode, setRootNode] = useState<HTMLDivElement | null>(null);
-  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    let node: HTMLElement | null = rootNode?.parentElement ?? null;
-    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
-      node = node.parentElement;
-    setScrollElement(node);
-  }, [rootNode]);
+  const scrollElement = useScrollParent(rootNode);
   const fields = useQuery({
     queryKey: linkKeys.fields(record.moduleId),
     queryFn: ({ signal }) =>

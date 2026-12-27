@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 
@@ -28,6 +22,7 @@ import { ReadError } from "@/components/ui/read-error";
 import {
   InfiniteListEnd,
   InfiniteListUpdates,
+  useScrollParent,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import { apiErrorReference } from "@/lib/api-errors";
@@ -87,13 +82,7 @@ export function RecordHistoryPanel({
   const client = useQueryClient();
   const suspended = useWorkspaceInteractionSuspended();
   const [rootNode, setRootNode] = useState<HTMLDivElement | null>(null);
-  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    let node: HTMLElement | null = rootNode?.parentElement ?? null;
-    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
-      node = node.parentElement;
-    setScrollElement(node);
-  }, [rootNode]);
+  const scrollElement = useScrollParent(rootNode);
   // With only the first page of fields, read every page for the names; until
   // then, or if that read fails, an unnamed field reads "a field".
   const allFields = useQuery({

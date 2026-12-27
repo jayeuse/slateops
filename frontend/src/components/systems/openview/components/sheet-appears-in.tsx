@@ -28,6 +28,7 @@ import { ErrorReference } from "@/components/ui/error-reference";
 import {
   InfiniteListEnd,
   InfiniteListUpdates,
+  useScrollParent,
 } from "@/components/ui/infinite-list";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
@@ -325,7 +326,7 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
   const suspended = useWorkspaceInteractionSuspended();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [rootNode, setRootNode] = useState<HTMLElement | null>(null);
-  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  const scrollElement = useScrollParent(rootNode);
   const denied = useOpenViewAccessDenied();
   const region = useWorkspaceDisplayRegion();
   const format = useMemo<GridFormat>(
@@ -341,12 +342,6 @@ export default function RecordAppearsIn({ recordId }: { recordId: string }) {
     ...recordAppearancesOptions(recordId),
     enabled: !suspended,
   });
-  useLayoutEffect(() => {
-    let node: HTMLElement | null = rootNode?.parentElement ?? null;
-    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
-      node = node.parentElement;
-    setScrollElement(node);
-  }, [rootNode]);
   const firstPage = useMemo<InfinitePage<SheetAppearance> | null>(() => {
     if (!first.data) return null;
     return {

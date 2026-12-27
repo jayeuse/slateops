@@ -1,13 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, Download, Maximize2, Printer } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   apiErrorMessage,
@@ -22,6 +16,7 @@ import { DialogFrameHeader } from "@/components/ui/dialog-frame";
 import {
   InfiniteListEnd,
   InfiniteListUpdates,
+  useScrollParent,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import {
@@ -291,18 +286,7 @@ export function ReportCopyPanel({
   const suspended = useWorkspaceInteractionSuspended();
   const [olderOpen, setOlderOpen] = useState(false);
   const [menuList, setMenuList] = useState<HTMLDivElement | null>(null);
-  const [menuScrollElement, setMenuScrollElement] =
-    useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    if (!olderOpen || !menuList) {
-      setMenuScrollElement(null);
-      return;
-    }
-    let node: HTMLElement | null = menuList.parentElement;
-    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
-      node = node.parentElement;
-    setMenuScrollElement(node);
-  }, [menuList, olderOpen]);
+  const menuScrollElement = useScrollParent(olderOpen ? menuList : null);
   // Keep initial focus on a copy, not on Load more, so scrolling the menu
   // starts the next page instead of holding it for a button press.
   useEffect(() => {

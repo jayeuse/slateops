@@ -4,7 +4,6 @@ import {
   createElement,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -18,6 +17,7 @@ import { FilePickerButton } from "@/components/ui/file-picker-button";
 import {
   InfiniteListEnd,
   InfiniteListUpdates,
+  useScrollParent,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import {
@@ -169,7 +169,7 @@ export function ServerBoardAttachments(props: Props) {
   // State, not a ref: a read-only pane mounts only after page 1 loads.
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const topRef = useRef<HTMLSpanElement | null>(null);
-  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
+  const scrollElement = useScrollParent(root);
   const [operation, setOperation] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<PendingFile | null>(null);
   const [errorFailure, setError] = useErrorText();
@@ -200,16 +200,6 @@ export function ServerBoardAttachments(props: Props) {
   const busyCallbackRef = useRef(busyCallback);
   const boardRevision = editable?.versions.boardRevision ?? null;
   const contentRevision = editable?.versions.contentRevision ?? null;
-
-  useLayoutEffect(() => {
-    let scroller = root?.parentElement ?? null;
-    while (scroller) {
-      if (/(auto|scroll)/.test(window.getComputedStyle(scroller).overflowY))
-        break;
-      scroller = scroller.parentElement;
-    }
-    setScrollElement(scroller);
-  }, [root]);
 
   useEffect(() => {
     busyCallbackRef.current = busyCallback;

@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { DialogCloseButton } from "@/components/ui/dialog";
@@ -14,6 +8,7 @@ import { ReadError } from "@/components/ui/read-error";
 import {
   InfiniteListEnd,
   InfiniteListUpdates,
+  useScrollParent,
 } from "@/components/ui/infinite-list";
 import { useInfiniteList } from "@/components/ui/use-infinite-list";
 import {
@@ -186,13 +181,7 @@ export default function SheetHistoryPanel({
   );
   const columns = useMemo(() => gridColumns(sheet.structure), [sheet]);
   const [rootNode, setRootNode] = useState<HTMLDivElement | null>(null);
-  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    let node: HTMLElement | null = rootNode?.parentElement ?? null;
-    while (node && !/(auto|scroll)/.test(getComputedStyle(node).overflowY))
-      node = node.parentElement;
-    setScrollElement(node);
-  }, [rootNode]);
+  const scrollElement = useScrollParent(rootNode);
   const queryKey = useMemo(
     () =>
       ["openview", "worksheets", "history", sheet.id, PANEL_PAGE_SIZE] as const,
