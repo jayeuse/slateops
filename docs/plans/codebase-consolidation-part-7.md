@@ -32,7 +32,7 @@ One row is one PR. A row with several cards has one commit for each card (D8).
 | 6 | F4 File size and time zone | S | D12 | done, #324 |
 | 7 | F7 Boards check boxes | S-M | D10 | done, #325 (two places wait) |
 | 8 | M1, M4, M13 and M14 Shared server helpers | S | | done, #326 |
-| 9 | M3, M6 and M7 Automations and calculated fields | M | Part 8, K1 | not started |
+| 9 | M3, M6 and M7 Automations and calculated fields | M | Part 8, K1 | done, #327 |
 | 10 | M8 and M9 Exports and sheets | S | | not started |
 | 11 | M10 and M11 Error replies | S | | not started |
 | 12 | M5 Board downloads | S | | not started |
@@ -82,9 +82,10 @@ The old card texts name more items than the search for equal code found. This ta
 | M3 | Depth and budget constants, `lock_module_fields` | Joined |
 | M6 | `uses_function` | Joined: two equal walks in `formulas.py` |
 | M6 | Decimal helper | Stays. One takes any value, the other takes only text and numbers |
-| M6 | Cached loader, formula loop | Not checked |
+| M6 | Cached loader | Joined: calculated fields and checks use one `TransactionCache` |
+| M6 | Formula loop | Stays. The two loops handle a missing value and an error in other ways |
 | M7 | `close_and_compact` | Joined: three equal copies |
-| M7 | `after_record_write`, `parse_range_bound`, `select_option_label` | Not checked |
+| M7 | `after_record_write`, `parse_range_bound`, `select_option_label` | Stay. No equal copy exists |
 | M8 | `slug_component` | Joined: two equal copies |
 | M9 | `require_owner` | Done already. One is left |
 | M10 | `apply_event_definition_update`, `require_any_tab` | Stay. The steps and the error parts differ between a card and an event |
