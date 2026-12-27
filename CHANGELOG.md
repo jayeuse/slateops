@@ -39,6 +39,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: checks and automations now use one list of the field types that they can compare. (#285)
 - Internal: the four sets of department manager rules now share one access check, one lock and one reply to database errors. (#284)
 - Internal: views, dashboards, charts, reports and boards now answer a save from an old copy in one shared way. (#283)
 - Internal: OpenComms now builds its version tags and refuses old copies in one shared way. (#282)
