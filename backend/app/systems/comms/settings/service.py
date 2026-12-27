@@ -1,7 +1,6 @@
 """Resource-locked ordinary configuration writes composed with the existing S16 policy."""
 
 import json
-from hashlib import sha256
 from typing import Any, Literal
 
 from fastapi import Response
@@ -39,6 +38,7 @@ from app.systems.comms.settings.schemas import (
     SettingsResponse,
     WorkspaceSettingsResponse,
 )
+from app.systems.comms.versions import quoted_digest, require_if_match
 from app.systems.manage.workspace.models import WorkspaceProfile
 
 
@@ -121,14 +121,11 @@ def version(db: Session, scope: Scope) -> str:
             .order_by(CommsSettingLock.id)
         ).mappings()
     ]
-    return '"' + sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest() + '"'
+    return quoted_digest(json.dumps(payload, sort_keys=True, default=str).encode())
 
 
 def match(db: Session, scope: Scope, value: str | None) -> None:
-    if value is None:
-        raise error("comms_precondition_required", "If-Match is required", 428)
-    if value != version(db, scope):
-        raise error("comms_precondition_failed", "Configuration changed", 412)
+    require_if_match(value, version(db, scope), changed="Configuration changed")
 
 
 def headers(db: Session, scope: Scope, response: Response) -> None:

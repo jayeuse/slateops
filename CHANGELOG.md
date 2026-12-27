@@ -39,6 +39,8 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: OpenComms now builds its version tags and refuses old copies in one shared way. (#282)
+- Internal: sheets and sheet rows now share one check for a change based on an old copy. (#281)
 - Internal: records, calculated fields, checks and rules now share one check for a save based on an old copy. (#280)
 - Internal: every permanent delete now checks the on/off switch and reports a refusal in one shared way. (#278)
 - Internal: scheduled reports, posts, reminders and Comms jobs now share one set of retry rules. (#277)

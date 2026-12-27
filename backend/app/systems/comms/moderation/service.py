@@ -1,6 +1,5 @@
 """Report-scoped authority never changes ordinary conversation readability."""
 
-import hashlib
 import json
 from uuid import UUID
 
@@ -32,6 +31,7 @@ from app.systems.comms.messages.reads import get_message
 from app.systems.comms.moderation.models import CommsReport
 from app.systems.comms.moderation.schemas import CommsReportResponse
 from app.systems.comms.realtime.events import message_event, user_event
+from app.systems.comms.versions import quoted_digest, require_if_match
 
 
 def exact_admin(db: Session, actor: User) -> bool:
@@ -115,15 +115,11 @@ def report_version(report: CommsReport, message: CommsMessage) -> str:
                "report": CommsReportResponse.model_validate(report).model_dump(mode="json"),
                "generation": message.mutation_generation, "deleted": message.is_deleted,
                "deleted_at": message.deleted_at}
-    digest = hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
-    return f'"{digest}"'
+    return quoted_digest(json.dumps(payload, sort_keys=True, default=str).encode())
 
 
 def match(value: str | None, expected: str) -> None:
-    if value is None:
-        raise error("comms_precondition_required", "If-Match is required", 428)
-    if value != expected:
-        raise error("comms_precondition_failed", "Resource changed", 412)
+    require_if_match(value, expected, changed="Resource changed")
 
 
 def tombstone(db: Session, message: CommsMessage, actor: User, *, restore: bool) -> None:

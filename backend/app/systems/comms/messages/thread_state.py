@@ -1,7 +1,6 @@
 """One-level thread identities and page-bounded projections shared with message reads."""
 
 from collections.abc import Collection
-from hashlib import sha256
 from uuid import UUID
 
 from fastapi import Response
@@ -22,6 +21,7 @@ from app.systems.comms.messages.interaction_models import CommsThread, CommsThre
 from app.systems.comms.messages.interaction_schemas import ThreadList, TimeSort
 from app.systems.comms.messages.models import CommsConversationCounter, CommsMessage
 from app.systems.comms.messages.schemas import ThreadResponse
+from app.systems.comms.versions import quoted_digest
 
 
 def root(
@@ -151,7 +151,7 @@ def version(row: CommsThread, message: CommsMessage) -> str:
         message.reply_count,
         message.last_reply_at,
     )
-    return '"' + sha256(str(data).encode()).hexdigest() + '"'
+    return quoted_digest(str(data).encode())
 
 
 def response(db: Session, user: User, message: CommsMessage, output: Response) -> ThreadResponse:

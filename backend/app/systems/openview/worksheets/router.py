@@ -53,7 +53,7 @@ from app.systems.openview.worksheets.locking import (
 from app.systems.openview.worksheets.models import Worksheet
 from app.systems.openview.worksheets.presence import revoke_stale_grants
 from app.systems.openview.worksheets.query import query_rows, read_row
-from app.systems.openview.worksheets.row_writes import authorize_edit
+from app.systems.openview.worksheets.row_writes import authorize_edit, require_if_match
 from app.systems.openview.worksheets.schemas import (
     SheetBlankSource,
     SheetCopySource,
@@ -141,15 +141,6 @@ def _require_owner(db: Session, user: User, sheet: Worksheet) -> None:
         )
 
 
-def _require_if_match(value: str | None) -> str:
-    if value is None:
-        raise _error(
-            status.HTTP_428_PRECONDITION_REQUIRED, "precondition_required",
-            "If-Match is required",
-        )
-    return value
-
-
 def _owned_under_lock(
     db: Session, user: User, worksheet_id: UUID, if_match: str | None
 ) -> Worksheet:
@@ -157,7 +148,7 @@ def _owned_under_lock(
 
     sheet = _visible(db, user, worksheet_id)
     _require_owner(db, user, sheet)
-    expected = _require_if_match(if_match)
+    expected = require_if_match(if_match)
     sheet = lock_worksheet(db, sheet)
     forget_access(db, user.id)  # the checks below read the person's authority again
     sheet = _visible(db, user, worksheet_id)

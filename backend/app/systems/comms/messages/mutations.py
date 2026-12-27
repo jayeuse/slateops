@@ -1,6 +1,5 @@
 """Shared message serialization lock and durable source version; no commit ownership."""
 
-from hashlib import sha256
 from uuid import UUID
 
 from sqlalchemy import select
@@ -10,6 +9,7 @@ from app.core.database.organization_scope import bound_organization_column
 from app.systems.comms.access import error
 from app.systems.comms.messages.models import CommsConversationCounter, CommsMessage
 from app.systems.comms.messages.schemas import LiveMessage, Tombstone
+from app.systems.comms.versions import quoted_digest
 
 
 def message_capacity_error(body: object, attachment_count: int, record_count: int) -> str | None:
@@ -35,7 +35,7 @@ def lock_counter(db: Session, conversation_id: UUID) -> CommsConversationCounter
 
 
 def message_version(message: LiveMessage | Tombstone) -> str:
-    return '"' + sha256(message.model_dump_json().encode()).hexdigest() + '"'
+    return quoted_digest(message.model_dump_json().encode())
 
 
 def advance_generation(message: CommsMessage) -> None:

@@ -239,6 +239,10 @@ def test_a_row_delete_needs_its_etag_and_updates_the_counters(
     path = f"{rows.base}/{row_id}"
     assert client.delete(path).status_code == 428
     assert client.delete(path, headers={"If-Match": f'"{row_id}:9"'}).status_code == 412
+    assert _code(client.delete(path)) == (428, "precondition_required")
+    old = client.delete(path, headers={"If-Match": f'"{row_id}:9"'})
+    assert _code(old) == (412, "row_changed")
+    assert rows.read(world.owner, row_id).json()["etag"] == f'"{row_id}:1"'
     assert client.delete(path, headers={"If-Match": f'"{row_id}:1"'}).status_code == 204
     assert _code(rows.read(world.owner, row_id)) == (404, "worksheet_row_not_found")
     sheet = integration_db.get(Worksheet, world.sheet.id)

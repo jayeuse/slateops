@@ -1,6 +1,5 @@
 """Exact-admin template CRUD; raw bytes are bounded before JSON admission."""
 
-import hashlib
 import json
 from typing import Annotated, Any
 from uuid import UUID
@@ -40,6 +39,7 @@ from app.systems.comms.templates.schemas import (
     TemplateImport,
     TemplateResponse,
 )
+from app.systems.comms.versions import quoted_digest
 
 DB = Annotated[AuditSession, Depends(get_db)]
 Actor = Annotated[User, Depends(get_account_user)]
@@ -123,7 +123,7 @@ def version(row: CommsTemplate) -> str:
         "revision": row.revision,
         "document": row.document,
     }
-    return '"' + hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest() + '"'
+    return quoted_digest(json.dumps(value, sort_keys=True).encode())
 
 
 @router.get(

@@ -55,8 +55,8 @@ One card is one PR. Report to the owner after each group, then continue.
 | 2. Permanent delete | R9a One switch check and error reply | S | | PR open: #278 |
 | | R9b One set of confirm fields | M | D16 | PR open: #279 |
 | 3. Edit conflicts | R10a Match by time | S | | PR open: #280 |
-| | R10b Match of sheets and rows | S | | not started |
-| | R10c Match in Comms | S | | not started |
+| | R10b Match of sheets and rows | S | | PR open: #281 |
+| | R10c Match in Comms | S | | PR open: #282 |
 | | R10d "Someone changed this first" reply | S | | not started |
 | 4. Automations | R11 Shared locks and database errors | M | | not started |
 | | R12 Shared condition types | S | R11 | not started |

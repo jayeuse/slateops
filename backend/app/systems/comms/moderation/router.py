@@ -37,13 +37,14 @@ from app.systems.comms.realtime.events import organization_event
 from app.systems.comms.settings import service as settings
 from app.systems.comms.settings.resolution import Scope
 from app.systems.comms.settings.schemas import SettingsResponse
+from app.systems.comms.versions import VERSIONED
 
 DB = Annotated[AuditSession, Depends(get_db)]
 Actor = Annotated[User, Depends(get_account_user)]
 Match = Annotated[str | None, Header(alias="If-Match")]
 router = APIRouter(prefix="/comms", tags=["comms"], dependencies=[Depends(get_current_membership)])
-VERSIONED: dict[int | str, dict[str, Any]] = {
-    200: {"headers": {"ETag": {"schema": {"type": "string"}}}},
+CONDITIONAL: dict[int | str, dict[str, Any]] = {
+    **VERSIONED,
     428: {"description": "If-Match is required"},
     412: {"description": "Resource changed"},
 }
@@ -97,13 +98,13 @@ def list_reports(db: DB, actor: Actor, response: Response,
     )
 
 
-@router.get("/reports/{report_id}", response_model=CommsReportResponse, responses=VERSIONED)
+@router.get("/reports/{report_id}", response_model=CommsReportResponse, responses=CONDITIONAL)
 def get_report(report_id: UUID, db: DB, actor: Actor, response: Response) -> CommsReportResponse:
     return _report_response(response, *service.load_report(db, actor, report_id))
 
 
 @router.post("/reports/{report_id}/resolution", response_model=CommsReportResponse,
-             responses=VERSIONED)
+             responses=CONDITIONAL)
 def resolve_report(report_id: UUID, db: DB, actor: Actor, response: Response,
                    if_match: Match = None) -> CommsReportResponse:
     with transaction(db):
@@ -131,14 +132,14 @@ def _report_action(report_id: UUID, db: AuditSession, actor: User, response: Res
 
 
 @router.post("/reports/{report_id}/message-removal", response_model=CommsReportResponse,
-             responses=VERSIONED, dependencies=[Depends(no_body)])
+             responses=CONDITIONAL, dependencies=[Depends(no_body)])
 def remove_reported_message(report_id: UUID, db: DB, actor: Actor, response: Response,
                             if_match: Match = None) -> CommsReportResponse:
     return _report_action(report_id, db, actor, response, if_match, restore=False)
 
 
 @router.post("/reports/{report_id}/message-restoration", response_model=CommsReportResponse,
-             responses=VERSIONED, dependencies=[Depends(no_body)])
+             responses=CONDITIONAL, dependencies=[Depends(no_body)])
 def restore_reported_message(report_id: UUID, db: DB, actor: Actor, response: Response,
                              if_match: Match = None) -> CommsReportResponse:
     return _report_action(report_id, db, actor, response, if_match, restore=True)
@@ -166,7 +167,7 @@ def _message_action(db: AuditSession, actor: User, conversation_id: UUID, messag
 
 
 @router.post("/conversations/{conversation_id}/messages/{message_id}/removal",
-             response_model=Tombstone, responses=VERSIONED, dependencies=[Depends(no_body)])
+             response_model=Tombstone, responses=CONDITIONAL, dependencies=[Depends(no_body)])
 def remove_message(conversation_id: UUID, message_id: UUID, db: DB, actor: Actor,
                    response: Response, if_match: Match = None) -> Any:
     return _message_action(
@@ -175,7 +176,7 @@ def remove_message(conversation_id: UUID, message_id: UUID, db: DB, actor: Actor
 
 
 @router.post("/conversations/{conversation_id}/messages/{message_id}/restoration",
-             response_model=LiveMessage, responses=VERSIONED, dependencies=[Depends(no_body)])
+             response_model=LiveMessage, responses=CONDITIONAL, dependencies=[Depends(no_body)])
 def restore_message(conversation_id: UUID, message_id: UUID, db: DB, actor: Actor,
                     response: Response, if_match: Match = None) -> Any:
     return _message_action(db, actor, conversation_id, message_id, if_match, response, restore=True)
@@ -228,7 +229,7 @@ def revisions(conversation_id: UUID, message_id: UUID, db: DB, actor: Actor, res
 
 
 @router.put("/conversations/{conversation_id}/restrictions", response_model=SettingsResponse,
-            responses=VERSIONED)
+            responses=CONDITIONAL)
 def restrictions(conversation_id: UUID, payload: RestrictionRequest, db: DB, actor: Actor,
                  response: Response, if_match: Match = None) -> Any:
     scope: Scope = {"kind": "channel", "id": conversation_id}
