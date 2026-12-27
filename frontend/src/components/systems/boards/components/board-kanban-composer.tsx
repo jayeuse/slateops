@@ -3,7 +3,7 @@
 import { FieldErrorText } from "@/components/ui/field";
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, FileText, Plus, Search, X } from "lucide-react";
+import { FileText, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { WorkspaceRegion } from "@/lib/date-time";
-import { cn } from "@/lib/utils";
 import { fieldsFirstPageOptions } from "../../openview/adapters/openview-queries";
 import {
   platformSearchOptions,
@@ -31,6 +30,7 @@ import {
 } from "../domain/kanban";
 import { useErrorText } from "@/lib/use-error-text";
 import { ErrorReference } from "@/components/ui/error-reference";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /** "Sync to other": the current tab's new item joins the checked tabs too. */
 export function SyncToOther({
@@ -58,24 +58,7 @@ export function SyncToOther({
       htmlFor={inputId}
       className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm xl:min-h-8"
     >
-      <input
-        id={inputId}
-        type="checkbox"
-        className="peer sr-only"
-        checked={checked}
-        onChange={(event) => onChange(event.currentTarget.checked)}
-      />
-      <span
-        aria-hidden="true"
-        className={cn(
-          "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
-          checked
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-input",
-        )}
-      >
-        <Check className={cn("size-3.5", !checked && "invisible")} />
-      </span>
+      <Checkbox id={inputId} checked={checked} onCheckedChange={onChange} />
       {label}
     </label>
   );

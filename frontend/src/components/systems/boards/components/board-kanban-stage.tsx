@@ -44,6 +44,7 @@ import { STARTER_STAGES, stageCount } from "../domain/kanban";
 import { chartVar } from "./board-kanban-card";
 import { useErrorText } from "@/lib/use-error-text";
 import { ErrorReference } from "@/components/ui/error-reference";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 /** The chart series by name: the name always stands beside the color (BR69). */
 export const COLOR_NAMES: Record<ChartColor, string> = {
@@ -422,7 +423,6 @@ export function ArchiveStageDialog({
     target: string | null,
   ) => Promise<void>;
 }) {
-  const id = useId();
   const [choice, setChoice] = useState<"move" | "archive">("move");
   const [target, setTarget] = useState<string>("");
   const [pending, setPending] = useState(false);
@@ -456,15 +456,14 @@ export function ArchiveStageDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         {count > 0 && canMove ? (
-          <fieldset className="mt-3 flex flex-col gap-2 text-sm">
-            <legend className="sr-only">Its cards</legend>
+          <RadioGroup
+            aria-label="Its cards"
+            value={mode}
+            onValueChange={(next) => setChoice(next as typeof choice)}
+            className="mt-3 flex flex-col gap-2 text-sm"
+          >
             <label className="flex min-h-11 items-center gap-2 xl:min-h-8">
-              <input
-                type="radio"
-                name={`${id}-cards`}
-                checked={mode === "move"}
-                onChange={() => setChoice("move")}
-              />
+              <RadioGroupItem value="move" />
               Move them to
               <NativeSelect
                 aria-label="Stage for its cards"
@@ -481,15 +480,10 @@ export function ArchiveStageDialog({
               </NativeSelect>
             </label>
             <label className="flex min-h-11 items-center gap-2 xl:min-h-8">
-              <input
-                type="radio"
-                name={`${id}-cards`}
-                checked={mode === "archive"}
-                onChange={() => setChoice("archive")}
-              />
+              <RadioGroupItem value="archive" />
               Archive them too
             </label>
-          </fieldset>
+          </RadioGroup>
         ) : null}
         {alsoInOtherTabs ? (
           <p className="text-muted-foreground mt-2 text-sm">

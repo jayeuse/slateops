@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import type { Route } from "next";
-import { Check, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +15,7 @@ import { DisabledReason } from "@/components/ui/disabled-reason";
 import { ErrorReference } from "@/components/ui/error-reference";
 import { FieldErrorText } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { WorkspaceRegion } from "@/lib/date-time";
 import { useErrorText } from "@/lib/use-error-text";
 import { cn } from "@/lib/utils";
@@ -118,55 +119,26 @@ export function BoardGanttCreateDialog({
             kanbanBlocked ? "cursor-not-allowed opacity-50" : "cursor-pointer",
           )}
         >
-          <input
+          <Checkbox
             id={`${id}-kanban`}
-            type="checkbox"
-            className="peer sr-only"
             checked={syncKanban && !kanbanBlocked}
             disabled={kanbanBlocked || pending}
-            onChange={(event) => setSyncKanban(event.currentTarget.checked)}
+            className="data-disabled:opacity-100"
+            onCheckedChange={setSyncKanban}
           />
-          <span
-            aria-hidden="true"
-            className={cn(
-              "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
-              syncKanban && !kanbanBlocked
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-input",
-            )}
-          >
-            <Check
-              className={cn(
-                "size-3.5",
-                (!syncKanban || kanbanBlocked) && "invisible",
-              )}
-            />
-          </span>
           Kanban
         </label>
         <label
           htmlFor={`${id}-calendar`}
           className="flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm xl:min-h-8"
         >
-          <input
+          <Checkbox
             id={`${id}-calendar`}
-            type="checkbox"
-            className="peer sr-only"
             checked={syncCalendar}
             disabled={pending}
-            onChange={(event) => setSyncCalendar(event.currentTarget.checked)}
+            className="data-disabled:opacity-100"
+            onCheckedChange={setSyncCalendar}
           />
-          <span
-            aria-hidden="true"
-            className={cn(
-              "peer-focus-visible:outline-ring grid size-4 shrink-0 place-items-center rounded-sm border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
-              syncCalendar
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-input",
-            )}
-          >
-            <Check className={cn("size-3.5", !syncCalendar && "invisible")} />
-          </span>
           Calendar
         </label>
       </div>
