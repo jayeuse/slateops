@@ -6,12 +6,11 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import InvalidToken
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
-from app.core.config import get_settings
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
     InvalidProviderToken,
@@ -19,7 +18,7 @@ from app.core.integrations.supabase_auth import (
     SupabaseAuthUnavailable,
 )
 from app.systems.access.identity.models import IdentitySession
-from app.systems.access.identity.session_credentials import _provider_session_exists
+from app.systems.access.identity.session_credentials import _provider_session_exists, session_cipher
 
 MAX_SIGNOUT_ATTEMPTS = 5
 SIGNOUT_BATCH_SIZE = 10
@@ -74,7 +73,7 @@ def attempt_provider_signout(
         encrypted_refresh = session.provider_refresh_token_encrypted
         if encrypted_refresh is None:
             raise InvalidToken
-        cipher = Fernet(get_settings().supabase_session_encryption_key.get_secret_value())
+        cipher = session_cipher()
         refresh_token = cipher.decrypt(encrypted_refresh.encode()).decode()
         try:
             tokens = client.refresh(refresh_token)

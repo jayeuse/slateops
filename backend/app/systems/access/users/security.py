@@ -14,7 +14,6 @@ from app.common.dependencies.auth import (
     require_fresh_exact_admin,
 )
 from app.core.base_model import utc_now
-from app.core.config import get_settings
 from app.core.database.organization_scope import session_organization
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
@@ -35,6 +34,7 @@ from app.systems.access.identity.mfa_observations import (
 )
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.identity.session_revocation import revoke_user_sessions
+from app.systems.access.users import email_setup
 from app.systems.access.users.coordination import (
     advance_token_cutoff,
     shares_another_organization,
@@ -219,11 +219,6 @@ def provider_user(client: SupabaseAuthClient, binding: Binding) -> ProviderUser:
     return user
 
 
-def smtp_configured() -> bool:
-    settings = get_settings()
-    return bool(settings.smtp_host and settings.smtp_port and settings.smtp_admin_email)
-
-
 def read_security(
     db: Session, identity: CurrentIdentity, request: Request, target_id: UUID
 ) -> UserSecurityResponse:
@@ -250,7 +245,7 @@ def read_security(
         user_id=target_id,
         verified_factor_count=sum(factor.status == "verified" for factor in observed.factors),
         target_eligible=eligible and observed.is_eligible(),
-        smtp_configured=smtp_configured(),
+        smtp_configured=email_setup.email_configured(),
     )
 
 
@@ -322,7 +317,7 @@ def admit_operation(
             "security_aal2_required",
             "Verify your own multi-factor sign-in before resetting MFA.",
         )
-    if kind == "recovery" and not smtp_configured():
+    if kind == "recovery" and not email_setup.email_configured():
         raise refusal(
             503,
             "security_smtp_unconfigured",

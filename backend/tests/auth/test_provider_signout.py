@@ -24,7 +24,7 @@ def test_provider_outage_persists_bounded_signout_retry(
     now = datetime.now(UTC)
     key = Fernet.generate_key().decode("ascii")
     monkeypatch.setattr(
-        "app.systems.access.identity.provider_signout.get_settings",
+        "app.systems.access.identity.session_credentials.get_settings",
         lambda: SimpleNamespace(supabase_session_encryption_key=SecretStr(key)),
     )
     session = IdentitySession(
@@ -119,7 +119,7 @@ def test_signout_completes_only_when_auth_can_issue_no_token_a46e(
     now = datetime.now(UTC)
     key = Fernet.generate_key().decode("ascii")
     monkeypatch.setattr(
-        "app.systems.access.identity.provider_signout.get_settings",
+        "app.systems.access.identity.session_credentials.get_settings",
         lambda: SimpleNamespace(supabase_session_encryption_key=SecretStr(key)),
     )
     provider_user, provider_session = uuid4(), uuid4()

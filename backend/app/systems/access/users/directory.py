@@ -22,7 +22,7 @@ from app.systems.access.policy.readers import (
     active_account_clause,
     departments_without_manager_statement,
 )
-from app.systems.access.users.display_names import user_display_name_sql
+from app.systems.access.users.display_names import avatar_url, user_display_name_sql
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.access.users.schemas import (
@@ -273,9 +273,7 @@ def directory_list(
                     "mfa_observed_at": metadata[item.id]["mfa_observed_at"],
                     "last_sign_in_at": metadata[item.id]["last_sign_in_at"],
                     "last_active_at": metadata[item.id]["last_active_at"],
-                    "avatar_url": (
-                        f"/api/users/{item.id}/avatar" if item.avatar_file_id else None
-                    ),
+                    "avatar_url": avatar_url(item.id, item.avatar_file_id),
                 }
             )
             for item in result.items

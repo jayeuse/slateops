@@ -424,12 +424,12 @@ def test_reset_rejects_client_selected_effects(world, body):
 
 
 def test_reset_requires_presented_aal2_even_if_local_session_is_newer(world):
-    from app.systems.access.identity.mfa import _cipher
+    from app.systems.access.identity.session_credentials import session_cipher
 
     with Session(world.owner) as db:
         session = db.get(IdentitySession, world.session_id)
         access = world.headers("aal2")["Authorization"].partition(" ")[2]
-        session.provider_access_token_encrypted = _cipher().encrypt(access.encode()).decode()
+        session.provider_access_token_encrypted = session_cipher().encrypt(access.encode()).decode()
         db.commit()
     response = world.client.post(
         f"/api/users/{world.target_id}/mfa/reset",
