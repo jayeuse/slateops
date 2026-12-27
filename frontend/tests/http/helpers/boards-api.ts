@@ -1,6 +1,6 @@
 import type { Locator, Page } from "./test";
 import { isEventStream, isSystemStatusRead, signedInAs } from "./test";
-import { wirePagination } from "../../helpers/pagination";
+import { wirePagination, pageOf } from "../../helpers/pagination";
 import { wireBoard, wireWorkspace } from "../../helpers/wire";
 
 // The Board shell's API, mocked for HTTP specs: an authorized administrator,
@@ -225,15 +225,8 @@ export async function installBoardDirectory(
     write: authorAccess,
     manage: managerAccess,
   }[level];
-  const listPage = (items: unknown[], limit: number, offset = 0) => ({
-    items,
-    pagination: wirePagination({
-      limit,
-      offset,
-      count: items.length,
-      total: items.length,
-    }),
-  });
+  const listPage = (items: unknown[], limit: number, offset = 0) =>
+    pageOf(items, { limit, offset });
   await page.route(
     (url) => url.pathname === "/api/departments",
     (route) =>

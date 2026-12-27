@@ -36,12 +36,12 @@ import {
   installFetch,
   memberCandidate,
   accessModule,
-  pageOf,
   session,
   user,
   directoryUser,
   workspace,
 } from "./fixtures";
+import { pageOf } from "../../helpers/pagination";
 
 function sent(
   requests: { input: RequestInfo | URL; init?: RequestInit }[],
@@ -53,13 +53,17 @@ test("list reads send only the backend's query fields and forward the abort sign
   const controller = new AbortController();
   const mock = installFetch((input) => {
     const path = new URL(String(input), "http://access.invalid").pathname;
-    if (path === "/api/users") return Response.json(pageOf([directoryUser]));
-    if (path === "/api/access/groups") return Response.json(pageOf([group]));
+    if (path === "/api/users")
+      return Response.json(pageOf([directoryUser], { limit: 25 }));
+    if (path === "/api/access/groups")
+      return Response.json(pageOf([group], { limit: 25 }));
     if (path === "/api/access/member-candidates")
-      return Response.json(pageOf([memberCandidate]));
-    if (path === "/api/departments") return Response.json(pageOf([department]));
-    if (path === "/api/modules") return Response.json(pageOf([accessModule]));
-    return Response.json(pageOf([session]));
+      return Response.json(pageOf([memberCandidate], { limit: 25 }));
+    if (path === "/api/departments")
+      return Response.json(pageOf([department], { limit: 25 }));
+    if (path === "/api/modules")
+      return Response.json(pageOf([accessModule], { limit: 25 }));
+    return Response.json(pageOf([session], { limit: 25 }));
   });
 
   try {
@@ -92,10 +96,10 @@ test("people lookups use repeated bounded IDs and groups send server gap filters
     const path = new URL(String(input), "http://access.invalid").pathname;
     return Response.json(
       path === "/api/users"
-        ? pageOf([directoryUser])
+        ? pageOf([directoryUser], { limit: 25 })
         : path === "/api/access/groups"
-          ? pageOf([group])
-          : pageOf([memberCandidate]),
+          ? pageOf([group], { limit: 25 })
+          : pageOf([memberCandidate], { limit: 25 }),
     );
   });
   try {

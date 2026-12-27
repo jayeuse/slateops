@@ -138,10 +138,6 @@ export const workspace = {
   today: "2026-09-28",
 };
 
-export function pageOf<Item>(items: Item[]) {
-  return { items, pagination: { ...pagination, count: items.length } };
-}
-
 /** Cookie-authenticated mutations read the CSRF token from document.cookie. */
 export function installCsrfCookie(token: string): () => void {
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");

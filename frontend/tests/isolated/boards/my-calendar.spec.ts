@@ -20,6 +20,7 @@ import {
   writeHiddenCalendars,
 } from "../../../src/components/systems/boards/domain/hidden-calendars";
 import { installFetch } from "../helpers/fake-fetch";
+import { pageOf } from "../../helpers/pagination";
 
 const companyId = "00000000-0000-4000-8000-000000000001";
 const salesId = "00000000-0000-4000-8000-000000000002";
@@ -96,18 +97,13 @@ test("My calendar reads the window across boards and pages to completion", async
     const offset = Number(
       new URL(String(input), "http://x").searchParams.get("offset"),
     );
-    const page = items.slice(offset, offset + 100);
     return Response.json({
-      items: page,
-      boards: states,
-      pagination: {
+      ...pageOf(items.slice(offset, offset + 100), {
         limit: 100,
         offset,
-        count: page.length,
         total: 101,
-        has_more: offset + page.length < 101,
-        total_is_capped: false,
-      },
+      }),
+      boards: states,
     });
   });
   try {
@@ -208,18 +204,13 @@ test("My cards · Due reads the person's cards in the window, page by page, with
     const offset = Number(
       new URL(String(input), "http://x").searchParams.get("offset"),
     );
-    const page = cards.slice(offset, offset + 100);
-    return Response.json({
-      items: page,
-      pagination: {
+    return Response.json(
+      pageOf(cards.slice(offset, offset + 100), {
         limit: 100,
         offset,
-        count: page.length,
         total: 101,
-        has_more: offset + page.length < 101,
-        total_is_capped: false,
-      },
-    });
+      }),
+    );
   });
   try {
     const result = await listMyDueCards({

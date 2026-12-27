@@ -6,6 +6,7 @@ import {
   installCalculatedFieldsApi,
   type CalculatedFieldsApiOptions,
 } from "./openview-calculated-fields-api";
+import { pageOf } from "../../helpers/pagination";
 
 export const guardIds = {
   ...calculatedFieldIds,
@@ -81,19 +82,7 @@ export type InstallGuardsApiOptions = CalculatedFieldsApiOptions & {
 const TIMESTAMP = "2026-04-01T12:00:00Z";
 const UPDATED_TIMESTAMP = "2026-04-01T12:05:00Z";
 
-function listPage<T>(items: readonly T[]) {
-  return {
-    items: [...items],
-    pagination: {
-      limit: 100,
-      offset: 0,
-      count: items.length,
-      total: items.length,
-      has_more: false,
-      total_is_capped: false,
-    },
-  };
-}
+const listPage = <T>(items: readonly T[]) => pageOf([...items], { limit: 100 });
 
 function fieldIdFromRef(ref: string): string | null {
   const match = /^\{f:([0-9a-f-]{36})\}$/i.exec(ref.trim());

@@ -5,6 +5,7 @@ import {
   installGuardsApi,
   type InstallGuardsApiOptions,
 } from "./openview-guards-api";
+import { pageOf } from "../../helpers/pagination";
 
 export const ruleIds = {
   ...guardIds,
@@ -126,18 +127,11 @@ const TIMESTAMP = "2026-12-06T09:00:00Z";
 const UPDATED_TIMESTAMP = "2026-12-06T09:05:00Z";
 
 function listPage<T>(items: readonly T[], limit = 100, offset = 0) {
-  const sliced = items.slice(offset, offset + limit);
-  return {
-    items: sliced,
-    pagination: {
-      limit,
-      offset,
-      count: sliced.length,
-      total: items.length,
-      has_more: offset + sliced.length < items.length,
-      total_is_capped: false,
-    },
-  };
+  return pageOf(items.slice(offset, offset + limit), {
+    limit,
+    offset,
+    total: items.length,
+  });
 }
 
 /** Seed a deterministic wire automation rule matching `automationResponseSchema`. */

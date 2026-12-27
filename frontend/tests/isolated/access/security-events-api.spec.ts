@@ -6,7 +6,8 @@ import {
   getAccessSecurityEvent,
   listAccessSecurityEvents,
 } from "../../../src/components/systems/access/adapters/security-events-api";
-import { installFetch, pageOf } from "./fixtures";
+import { installFetch } from "./fixtures";
+import { pageOf } from "../../helpers/pagination";
 
 // Security events are a privileged read: a page or a detail with one
 // unsupported fact is refused whole, so the feed shows "could not be loaded"
@@ -50,7 +51,7 @@ test("security events list sends the default request and accepts recorded and em
       metadata: {},
     }),
   ];
-  const mock = installFetch(() => Response.json(pageOf(items)));
+  const mock = installFetch(() => Response.json(pageOf(items, { limit: 25 })));
   try {
     const page = await listAccessSecurityEvents(defaultSecurityEventsRequest);
     expect(page.items).toEqual(items);
@@ -80,7 +81,9 @@ for (const row of [
   },
 ])
   test(`security events list refuses ${row.name}`, async () => {
-    const mock = installFetch(() => Response.json(pageOf([row.item])));
+    const mock = installFetch(() =>
+      Response.json(pageOf([row.item], { limit: 25 })),
+    );
     try {
       await expect(
         listAccessSecurityEvents(defaultSecurityEventsRequest),
@@ -92,7 +95,7 @@ for (const row of [
   });
 
 test("D7-C1: the security events list finds an event by its reference", async () => {
-  const mock = installFetch(() => Response.json(pageOf([])));
+  const mock = installFetch(() => Response.json(pageOf([], { limit: 25 })));
   try {
     await listAccessSecurityEvents({
       ...defaultSecurityEventsRequest,

@@ -15,6 +15,7 @@ import {
 import { wireBoard } from "../../helpers/wire";
 import { wirePagination } from "../../helpers/pagination";
 import { installFetch } from "../helpers/fake-fetch";
+import { wirePost, wirePostPage } from "../../helpers/board-replies";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const otherBoardId = "00000000-0000-4000-8000-000000000002";
@@ -58,43 +59,8 @@ const page: BoardPostPage = {
   boardRevision: 4,
 };
 
-const wirePost = {
-  id: postId,
-  board_id: boardId,
-  author_id: authorId,
-  title: "Published safety update",
-  body: "Use the new entrance.",
-  links: [],
-  status: "published",
-  publish_at: publishedAt,
-  expires_at: null,
-  pinned: true,
-  important: false,
-  has_file: false,
-  has_image: false,
-  post_revision: null,
-  board_revision: 4,
-  publication_number: 1,
-  published_at: publishedAt,
-  edited: false,
-  created_at: publishedAt,
-  updated_at: publishedAt,
-};
-
-function wirePage(items: unknown[]) {
-  return {
-    items,
-    pagination: wirePagination({
-      limit: 25,
-      count: items.length,
-      total: items.length,
-    }),
-    board_revision: 4,
-  };
-}
-
 test("the published page is one bounded request with no personal state", async () => {
-  const mock = installFetch(() => Response.json(wirePage([wirePost])));
+  const mock = installFetch(() => Response.json(wirePostPage([wirePost])));
   try {
     const loaded = await loadPublishedPostFeed(boardId, 0);
     expect(loaded.items).toHaveLength(1);
@@ -110,7 +76,7 @@ test("the published page is one bounded request with no personal state", async (
 test("published search sends one applied title/body query while preserving server totals", async () => {
   const mock = installFetch(() =>
     Response.json({
-      ...wirePage([wirePost]),
+      ...wirePostPage([wirePost]),
       pagination: wirePagination({
         limit: 25,
         count: 1,
@@ -136,7 +102,7 @@ test("published search sends one applied title/body query while preserving serve
 });
 
 test("selected visible author is sent as a server filter", async () => {
-  const mock = installFetch(() => Response.json(wirePage([wirePost])));
+  const mock = installFetch(() => Response.json(wirePostPage([wirePost])));
   try {
     const loaded = await loadPublishedPostFeed(boardId, 0, "safety", authorId);
     expect(loaded.items[0]?.authorId).toBe(authorId);
@@ -375,7 +341,7 @@ test("the archived list is one server page of the archive view", async () => {
     publication_number: null,
     published_at: null,
   };
-  const mock = installFetch(() => Response.json(wirePage([archived])));
+  const mock = installFetch(() => Response.json(wirePostPage([archived])));
   try {
     const loaded = await loadPostList(boardId, "archived", 0);
     expect(loaded.items[0]?.status).toBe("archived");

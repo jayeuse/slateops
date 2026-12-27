@@ -22,6 +22,7 @@ import { applyAppearancePreferences } from "../../src/lib/appearance-preferences
 import { pageOf } from "../helpers/pagination";
 import { wireBoard, wireWorkspace } from "../helpers/wire";
 import { openAdvanced } from "./helpers/settled";
+import { wirePost, wirePostPage } from "../helpers/board-replies";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
 const otherBoardId = "00000000-0000-4000-8000-000000000002";
@@ -30,29 +31,6 @@ const postId = "00000000-0000-4000-8000-000000000003";
 const authorId = "00000000-0000-4000-8000-000000000004";
 const viewerId = otherUserId;
 const publishedAt = "2026-09-23T00:00:00Z";
-
-const wirePost = {
-  id: postId,
-  board_id: boardId,
-  author_id: authorId,
-  title: "Published safety update",
-  body: "Use the new entrance.",
-  links: [],
-  status: "published",
-  publish_at: publishedAt,
-  expires_at: null,
-  pinned: true,
-  important: false,
-  has_file: false,
-  has_image: false,
-  post_revision: null,
-  board_revision: 4,
-  publication_number: 1,
-  published_at: publishedAt,
-  edited: false,
-  created_at: publishedAt,
-  updated_at: publishedAt,
-};
 
 const browserPost = {
   ...wirePost,
@@ -68,10 +46,6 @@ const browserBoard = wireBoard({
   created_at: publishedAt,
   updated_at: publishedAt,
 });
-
-function wirePage(items: unknown[]) {
-  return { ...pageOf(items, { limit: 25 }), board_revision: 4 };
-}
 
 /** The Posts list panel, a row's open button, and the reading pane. */
 function postList(page: Page) {
@@ -267,7 +241,7 @@ async function installPostBrowserApi(page: Page) {
     if (path === `${secondPrefix}/posts`)
       return reply(
         200,
-        wirePage([
+        wirePostPage([
           {
             ...browserPost,
             board_id: otherBoardId,
@@ -349,7 +323,7 @@ async function installPostBrowserApi(page: Page) {
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const visible = items.slice(offset, offset + limit);
       return reply(200, {
-        ...wirePage(visible),
+        ...wirePostPage(visible),
         pagination: {
           limit,
           offset,
@@ -920,7 +894,7 @@ test("a late answer for an earlier search never replaces the current results", a
     await route
       .fulfill({
         json: {
-          ...wirePage([{ ...browserPost, title: `Result for ${search}` }]),
+          ...wirePostPage([{ ...browserPost, title: `Result for ${search}` }]),
           board_revision: 4,
         },
       })
@@ -1562,7 +1536,7 @@ async function installS05PostApi(page: Page, manage = true, timezone = "UTC") {
                   : status === "draft" || status === "scheduled"))
             ? [working]
             : [];
-      return reply({ ...wirePage(items), board_revision: boardRevision });
+      return reply({ ...wirePostPage(items), board_revision: boardRevision });
     }
     if (path === `${prefix}/posts/${postId}/manage-state`)
       return reply({
@@ -2069,7 +2043,9 @@ for (const phase of ["timer", "read"] as const) {
         url.searchParams.get("view") === "published"
           ? [partnerPost]
           : [];
-      return route.fulfill({ json: { ...wirePage(items), board_revision: 4 } });
+      return route.fulfill({
+        json: { ...wirePostPage(items), board_revision: 4 },
+      });
     });
     let oldReads = 0;
     let partnerReads = 0;
@@ -3328,7 +3304,7 @@ test("pinning another post asks whether to replace or keep both and sends replac
       const items = [otherPinned, unpinnedTarget].slice(0, limit);
       return route.fulfill({
         json: {
-          ...wirePage(items),
+          ...wirePostPage(items),
           pagination: {
             limit,
             offset: 0,
