@@ -1982,6 +1982,8 @@ for (const status of [401, 403, 404])
     ).toBeEnabled();
     fixture.listStatus = status;
     fixture.readbackStatus = status;
+    // A sign-in page with a live session sends the person home.
+    fixture.session.signedIn = status !== 401;
     await sendOpenViewEvent(page, "invalidate", { entity: "files" });
     if (status === 401) await expect(page).toHaveURL(/\/login$/);
     else
@@ -2008,6 +2010,7 @@ for (const status of [401, 403, 404])
     if (status === 401) {
       fixture.listStatus = 200;
       fixture.readbackStatus = 200;
+      fixture.session.signedIn = true;
       await openLibrary(page);
       await expect(
         page.getByRole("button", {

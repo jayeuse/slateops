@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: the automated browser checks start sooner on each change. (#350)
 - Internal: three automatic server checks now look at the real answer, and one check that proved nothing is gone. (#348)
 - Internal: the last browser check that could fail by chance now waits for the notification list to open. (#347)
 - Internal: five automatic browser checks wait for the event itself, so they no longer fail by timing. (#346)

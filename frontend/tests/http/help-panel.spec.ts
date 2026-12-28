@@ -514,7 +514,10 @@ test("Help expired-session 401 keeps the global login handoff and removes privat
     await expect(page.locator("body")).not.toContainText(
       "Private failure canary",
     );
-    expect(api.writes).toEqual(["POST /api/auth/refresh"]);
+    // One for the refused read, then one from the sign-in page itself.
+    await expect
+      .poll(() => api.writes)
+      .toEqual(["POST /api/auth/refresh", "POST /api/auth/refresh"]);
   } finally {
     hold.release();
   }

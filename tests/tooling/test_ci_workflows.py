@@ -192,34 +192,179 @@ class CiWorkflowContractTests(unittest.TestCase):
         test = source.split("\n  test:\n", 1)[1].split("\n  verify:\n", 1)[0]
 
         self.assertIn("name: frontend-export", build)
-        self.assertIn("path: frontend/out/", build)
+        self.assertIn("            frontend/out/\n", build)
         self.assertIn("if-no-files-found: error", build)
-        self.assertIn("needs: [changes, build]", test)
         self.assertIn("uses: actions/download-artifact@", test)
-        self.assertIn("name: frontend-export", test)
-        # The asset budget test reads the client build manifests beside the export.
-        self.assertIn("name: frontend-build-manifests", build)
+        self.assertIn("pattern: frontend-export\n", test)
+        # The asset budget test reads the client build manifests beside the export. One
+        # artifact holds both, so they always come from the same build.
+        self.assertEqual(build.count("uses: actions/upload-artifact@"), 1)
         self.assertIn("frontend/.next/server/app/**/page_client-reference-manifest.js", build)
         self.assertIn("frontend/.next/BUILD_ID", build)
-        self.assertIn("name: frontend-build-manifests", test)
-        self.assertIn("path: frontend/.next/", test)
+        self.assertIn("path: frontend/\n", test)
         # The export server is the production StaticSite code from the backend.
         self.assertIn("run: uv sync --locked", test)
         self.assertIn('version: "0.12.x"', test)
+
+    def test_frontend_shards_prepare_during_the_build_and_then_wait_for_it(self):
+        source = self.source("frontend.yml")
+        build = source.split("\n  build:\n", 1)[1].split("\n  isolated:\n", 1)[0]
+        test = source.split("\n  test:\n", 1)[1].split("\n  verify:\n", 1)[0]
+
+        # The build starts at once and reads the scope itself.
+        self.assertNotIn("\n    needs:", build)
+        # Both scope steps must read the same event and the full history.
+        changes = source.split("\n  changes:\n", 1)[1].split("\n  check:\n", 1)[0]
+        for job in (changes, build):
+            self.assertIn("          fetch-depth: 0\n", job)
+            self.assertIn(
+                "BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}\n", job
+            )
+            self.assertIn(
+                'run: python3 scripts/ci_scope.py --base "$BASE_SHA" '
+                '--github-output "$GITHUB_OUTPUT"\n',
+                job,
+            )
+        for step in re.split(r"(?m)^      - ", build.split("id: scope", 1)[1])[1:]:
+            with self.subTest(step=step.split("\n", 1)[0]):
+                self.assertIn("if: steps.scope.outputs.run_frontend == 'true'\n", step)
+        self.assertIn("built: ${{ steps.export.outcome == 'success' }}", build)
+
+        # A shard does all its preparation before the wait, and the wait comes before the tests.
+        self.assertIn("\n    needs: changes\n", test)
+        order = [
+            test.index(marker)
+            for marker in (
+                "playwright install chromium",
+                "scripts/playwright_shards.py plan",
+                "- name: Start the wait for the build\n",
+                "- &look-for-the-build\n",
+                "- name: Stop when the build did not arrive\n",
+                "- name: Run browser tests against the static export\n",
+            )
+        ]
+        self.assertEqual(order, sorted(order))
+        # The list is made before the export exists; the tests still run on the export.
+        self.assertEqual(test.count("PLAYWRIGHT_HTTP_SERVER: dev"), 1)
+        self.assertLess(test.index("PLAYWRIGHT_HTTP_SERVER: dev"), order[1])
+
+        # The REST API limit is for the whole repository, so no shard asks it for the build.
+        for forbidden in ("gh api", "gh run", "api.github.com", "github-token"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, test)
+        # A build that never arrives ends the wait after 180 seconds, or after the last look.
+        self.assertIn('echo "BUILD_DEADLINE=$(( $(date +%s) + 180 ))"', test)
+        looks = test.count("*look-for-the-build\n")
+        self.assertEqual(looks, test.count("*check-for-the-build\n"))
+        self.assertGreaterEqual(looks, 80)
+        stop = test.split("- name: Stop when the build did not arrive\n", 1)[1]
+        self.assertRegex(
+            stop,
+            r"\A        if: env\.BUILD_READY != 'true'\n        run: \|\n.+\n          exit 1\n",
+        )
+
+    def test_frontend_shard_check_reports_the_build_waits_or_stops(self):
+        test = self.source("frontend.yml").split("\n  test:\n", 1)[1]
+        check = test.split("- &check-for-the-build\n", 1)[1].split("\n      - *", 1)[0]
+        self.assertIn("if: env.BUILD_READY != 'true'\n", check)
+        script = textwrap.dedent(check.split("        run: |\n", 1)[1])
+
+        for arrived, deadline, code, ready in (
+            (True, 0, 0, "BUILD_READY=true\n"),
+            (False, 9999999999, 0, ""),
+            (False, 0, 1, ""),
+        ):
+            with self.subTest(arrived=arrived, deadline=deadline):
+                with tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    (root / ".next").mkdir()
+                    if arrived:
+                        (root / ".next/BUILD_ID").write_text("id")
+                    # A stand-in for the pause records that the step waited.
+                    pause = 'sleep() { echo "$1" > paused; }\n'
+                    environment = root / "environment"
+                    environment.touch()
+                    run = subprocess.run(
+                        ["bash", "--noprofile", "--norc", "-e", "-c", pause + script],
+                        cwd=root,
+                        env={
+                            "PATH": os.environ["PATH"],
+                            "BUILD_DEADLINE": str(deadline),
+                            "GITHUB_ENV": str(environment),
+                        },
+                        check=False,
+                        capture_output=True,
+                    )
+                    self.assertEqual(run.returncode, code)
+                    self.assertEqual(environment.read_text(), ready)
+                    self.assertEqual((root / "paused").exists(), not arrived and code == 0)
 
     def test_frontend_verify_preserves_the_required_check(self):
         source = self.source("frontend.yml")
         verify = source.split("\n  verify:\n", 1)[1]
 
-        self.assertIn("needs: [changes, check, build, isolated, test]\n", verify)
-        self.assertIn("if: ${{ always() }}", verify)
+        # GitHub counts a skipped required check as passed, so this job must always run.
+        self.assertIn(
+            "    needs: [changes, check, build, isolated, test]\n    if: ${{ always() }}\n", verify
+        )
         self.assertIn('test "$CHANGES" = "success"', verify)
+        for binding in (
+            "CHANGES: ${{ needs.changes.result }}",
+            "RUN_FRONTEND: ${{ needs.changes.outputs.run_frontend }}",
+            "CHECK: ${{ needs.check.result }}",
+            "BUILD: ${{ needs.build.result }}",
+            "BUILT: ${{ needs.build.outputs.built }}",
+            "ISOLATED: ${{ needs.isolated.result }}",
+            "TEST: ${{ needs.test.result }}",
+        ):
+            with self.subTest(binding=binding):
+                self.assertIn(f"          {binding}\n", verify)
+        # A change without frontend work starts none of these jobs.
+        for job in ("check", "isolated", "test"):
+            with self.subTest(job=job):
+                head = source.split(f"\n  {job}:\n", 1)[1].split("\n    steps:\n", 1)[0]
+                self.assertIn("    if: needs.changes.outputs.run_frontend == 'true'\n", head)
         for result in ("CHECK", "BUILD", "ISOLATED", "TEST"):
             with self.subTest(result=result):
                 self.assertIn(f'test "${result}" = "success"', verify)
+        for result in ("CHECK", "ISOLATED", "TEST"):
+            with self.subTest(result=result):
                 self.assertIn(f'test "${result}" = "skipped"', verify)
         # The wall-clock measurement reports only (docs/plans/ci-stability.md D2).
         self.assertNotIn("MEASURE", verify.split("\n  measure:\n", 1)[0])
+
+    def test_frontend_verify_fails_for_each_job_that_did_not_do_its_work(self):
+        verify = self.source("frontend.yml").split("\n  verify:\n", 1)[1]
+        verify = verify.split("\n  measure:\n", 1)[0]
+        script = textwrap.dedent(verify.split("        run: |\n", 1)[1])
+        jobs = ("CHECK", "BUILD", "ISOLATED", "TEST")
+        full = {"CHANGES": "success", "RUN_FRONTEND": "true", "BUILT": "true", "REASON": "r"}
+        full |= dict.fromkeys(jobs, "success")
+        # The build job always runs; without a frontend change it builds nothing.
+        none = full | dict.fromkeys(jobs, "skipped")
+        none |= {"RUN_FRONTEND": "false", "BUILD": "success", "BUILT": "false"}
+
+        def passes(results: dict[str, str]) -> bool:
+            run = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script],
+                env={"PATH": os.environ["PATH"], **results},
+                check=False,
+                capture_output=True,
+            )
+            return run.returncode == 0
+
+        self.assertTrue(passes(full))
+        self.assertTrue(passes(none))
+        for case, results in (("full", full), ("none", none)):
+            for job in ("CHANGES", *jobs):
+                for result in {"success", "failure", "cancelled", "skipped"} - {results[job]}:
+                    with self.subTest(case=case, job=job, result=result):
+                        self.assertFalse(passes(results | {job: result}))
+            # A build that skipped itself, or built when the other jobs did not run.
+            other = "false" if results["BUILT"] == "true" else "true"
+            for built in (other, ""):
+                with self.subTest(case=case, built=built):
+                    self.assertFalse(passes(results | {"BUILT": built}))
 
     def test_frontend_checks_retried_tests_against_the_flaky_ledger(self):
         # docs/plans/ci-stability.md D1: CI allows one retry, and a test that passes
@@ -335,12 +480,13 @@ class CiWorkflowContractTests(unittest.TestCase):
 
         # docs/plans/ci-speed.md S4: a job limit is about twice the slowest measured job, on
         # the slow runner, with a floor of 5 minutes for setup on a cold cache. A step limit
-        # stays below its job limit, because a cancelled job skips the evidence uploads.
+        # stays below its job limit, because a cancelled job skips the evidence uploads. An
+        # HTTP shard also has 3 minutes for its wait for the build.
         for job, limit, step in (
             (isolated, 5, "- name: Run isolated frontend tests\n        timeout-minutes: 3\n"),
             (
                 http,
-                11,
+                16,
                 "- name: Run browser tests against the static export\n        timeout-minutes: 9\n",
             ),
             (
@@ -364,9 +510,9 @@ class CiWorkflowContractTests(unittest.TestCase):
         upload = test.split("uses: actions/upload-artifact@", 1)
         config = (ROOT / "frontend" / "playwright.config.ts").read_text(encoding="utf-8")
 
-        # The export, the client build manifests, two native reports and the
+        # The export with the client build manifests, two native reports and the
         # measurement failure context supplement the existing failure context.
-        self.assertEqual(source.count("upload-artifact"), 6)
+        self.assertEqual(source.count("upload-artifact"), 5)
         self.assertEqual(test.count("upload-artifact"), 2)
         # docs/plans/ci-speed.md F3: a failed job, or a test that passed only on its
         # retry, keeps its context: a trace under retain-on-failure, or an error

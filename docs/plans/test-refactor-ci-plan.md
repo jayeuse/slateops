@@ -286,6 +286,7 @@ Each card in this stage also changes `tests/tooling/test_ci_workflows.py`, the t
   - Scratch branch: the build fails, and `verify` is red.
   - Scratch branch: `build` skips itself although the frontend changed, and `verify` is red.
 - **Done when:** Over 5 runs, the browser tests start 8 s or less after the upload.
+- **Decided at the work:** Pilot H1 is accepted. The repeated downloads use 0 counted API requests, and the two test lists are equal. In 5 runs, 35 of 40 shards started 8 s or less after the upload. The other 5 were not ready when the build arrived; each shard starts 1 to 6 s after both are ready. The build now uploads one artifact, not two, so a new attempt of a run cannot mix two builds.
 - **Impact:** 65 s wait · about +40 s runner time per shard · 0 assertions.
 
 #### PR-09. 14 HTTP shards with 3 workers
@@ -791,8 +792,9 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-04 | Merged: #346. Also fixed a lost click on the record sheet tabs |
 | PR-05 | Merged: #347. Cause: the test clicked while the popover still opened. The link is correct |
 | PR-06 | Merged: #348 |
-| PR-07 | PR open: #349 |
-| PR-08 to PR-13 | Not started |
+| PR-07 | Merged: #349 |
+| PR-08 | PR open: #350 |
+| PR-09 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
