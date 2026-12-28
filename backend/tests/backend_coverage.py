@@ -189,8 +189,10 @@ def run_gate(backend, output):
 
 def run_backend_coverage(run, backend, private, environment, run_id, shard=None):
     if __package__:
+        from .integration_files import integration_files
         from .postgres_runtime import assert_runner_database_url
     else:
+        from integration_files import integration_files
         from postgres_runtime import assert_runner_database_url
 
     output = coverage_output(backend)
@@ -220,6 +222,12 @@ def run_backend_coverage(run, backend, private, environment, run_id, shard=None)
             shutil.copyfile(source, durations)
         # Tests that need no stack run in the unit lane (run_unit_lane).
         reports = [
+            *integration_files(backend),
+            # Without the configured options: their text report costs a shard about 7 s, and
+            # a second `--cov-report=` does not turn it off.
+            "-o",
+            "addopts=-p no:randomly",
+            "--cov-report=",
             "-p",
             "tests.backend_coverage",
             "-m",
