@@ -73,6 +73,7 @@ import {
 import {
   BOARD_SETTINGS_TABS,
   boardLifecycleConfirmation,
+  boardPurgeEnabled,
   boardSettingsMeta,
   type BoardSettingsTab,
 } from "../domain/board-settings";
@@ -123,7 +124,7 @@ function SettingsInstance(props: Props) {
     ...workspaceCalendarQueryOptions(),
     enabled: readPurgeSetting,
   });
-  const purgeEnabled = workspace.isSuccess && workspace.data.purge_enabled;
+  const purgeEnabled = boardPurgeEnabled(workspace);
   useEffect(() => {
     if (readPurgeSetting) return subscribeWorkspaceLifecycleSettings(client);
   }, [client, readPurgeSetting]);

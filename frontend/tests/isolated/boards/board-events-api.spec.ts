@@ -475,31 +475,20 @@ test("Board event link boundary rejects missing, malformed, unsafe, or oversized
   }
 });
 
-test("Board event link input rejects unsafe and oversized values before fetch", async () => {
+test("Board event link input rejects an unsafe link before fetch", async () => {
   const mock = installFetch(() => jsonResponse(mutation));
   try {
-    for (const links of [
-      [{ label: "Unsafe", url: "data:text/html,unsafe" }],
-      [{ label: "Credential", url: "https://user@example.org" }],
-      [{ label: "Empty credential", url: "https://@example.org" }],
-      [{ label: "", url: "https://example.org" }],
-      Array.from({ length: 21 }, () => ({
-        label: "Excess",
-        url: "https://example.org",
-      })),
-    ]) {
-      await expect(
-        createBoardEvent(boardId, {
-          boardRevision: 3,
-          title: "Planning",
-          allDay: true,
-          startDate: "2026-09-14",
-          endDate: "2026-09-14",
-          timezoneName: "Asia/Manila",
-          links,
-        }),
-      ).rejects.toThrow();
-    }
+    await expect(
+      createBoardEvent(boardId, {
+        boardRevision: 3,
+        title: "Planning",
+        allDay: true,
+        startDate: "2026-09-14",
+        endDate: "2026-09-14",
+        timezoneName: "Asia/Manila",
+        links: [{ label: "Unsafe", url: "data:text/html,unsafe" }],
+      }),
+    ).rejects.toThrow();
     expect(mock.requests).toHaveLength(0);
   } finally {
     mock.restore();

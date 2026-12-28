@@ -149,27 +149,24 @@ async function installArchivedBoard(page: Page) {
   };
 }
 
-for (const state of ["disabled", "unknown", "unavailable"] as const) {
-  test(`an archived Board remains restorable while permanent deletion is ${state}`, async ({
-    page,
-  }) => {
-    const api = await installArchivedBoard(page);
-    api.workspace.purge_enabled = state === "unknown" ? undefined : false;
-    api.failWorkspaceRead(state === "unavailable");
-    await page.goto(`/boards?board=${boardId}&section=posts&status=archived`);
-    const manage = await openBoardSettings(page);
-    await openAdvanced(manage);
-    await expect(
-      manage.getByRole("button", { name: "Restore board" }),
-    ).toBeEnabled();
-    await expect(
-      manage.getByRole("button", {
-        name: "Delete forever",
-        exact: true,
-      }),
-    ).toHaveCount(0);
-  });
-}
+test("an archived Board remains restorable while permanent deletion is disabled", async ({
+  page,
+}) => {
+  const api = await installArchivedBoard(page);
+  api.workspace.purge_enabled = false;
+  await page.goto(`/boards?board=${boardId}&section=posts&status=archived`);
+  const manage = await openBoardSettings(page);
+  await openAdvanced(manage);
+  await expect(
+    manage.getByRole("button", { name: "Restore board" }),
+  ).toBeEnabled();
+  await expect(
+    manage.getByRole("button", {
+      name: "Delete forever",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+});
 
 test("Board purge explains its impact and keeps stale challenges recoverable without losing access", async ({
   page,

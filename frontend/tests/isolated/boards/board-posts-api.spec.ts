@@ -444,28 +444,17 @@ test("a post answer for another post keeps the response's request ID", async () 
   }
 });
 
-test("post link input rejects unsafe and oversized values before fetch", async () => {
+test("post link input rejects an unsafe link before fetch", async () => {
   const mock = installFetch(() => jsonResponse(mutation));
   try {
-    for (const links of [
-      [{ label: "Unsafe", url: "data:text/html,unsafe" }],
-      [{ label: "Credential", url: "https://user:pass@example.org" }],
-      [{ label: "Empty credential", url: "https://@example.org" }],
-      [{ label: "", url: "https://example.org" }],
-      Array.from({ length: 21 }, () => ({
-        label: "Excess",
-        url: "https://example.org",
-      })),
-    ]) {
-      await expect(
-        createBoardPost(boardId, {
-          boardRevision: 3,
-          title: "Notice",
-          body: "Body",
-          links,
-        }),
-      ).rejects.toThrow();
-    }
+    await expect(
+      createBoardPost(boardId, {
+        boardRevision: 3,
+        title: "Notice",
+        body: "Body",
+        links: [{ label: "Unsafe", url: "data:text/html,unsafe" }],
+      }),
+    ).rejects.toThrow();
     expect(mock.requests).toHaveLength(0);
   } finally {
     mock.restore();

@@ -24,6 +24,18 @@ export function boardSettingsTab(search: string): BoardSettingsTab | null {
   return BOARD_SETTINGS_TABS.find((tab) => tab === values[0]) ?? null;
 }
 
+/**
+ * The archived Board's permanent-deletion control shows only when the
+ * workspace lifecycle read succeeded and enabled purge. A disabled, unknown,
+ * or failed read keeps it hidden.
+ */
+export function boardPurgeEnabled(workspace: {
+  isSuccess: boolean;
+  data?: { purge_enabled?: boolean } | null;
+}): boolean {
+  return workspace.isSuccess && workspace.data?.purge_enabled === true;
+}
+
 const SCOPE_WORD: Record<BoardManagementBoard["scope"], string> = {
   company: "Company board",
   department: "Department board",

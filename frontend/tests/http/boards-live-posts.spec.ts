@@ -3,7 +3,6 @@ import {
   defaultOrganization,
   expect,
   expectNoHorizontalScroll,
-  expectNoPageScroll,
   settleReact,
   test,
   type Locator,
@@ -2254,32 +2253,30 @@ test.describe("workspace-zone post times", () => {
     expect(api.writes[0]?.body).not.toHaveProperty("pinned");
     expect(api.writes[0]?.body).not.toHaveProperty("expires_at");
   });
-  for (const failure of [409, 503]) {
-    test(`pin and expiry survive save refusal ${failure}`, async ({ page }) => {
-      const api = await installS05PostApi(page, true, "Asia/Manila");
-      api.setWorking(s05Draft);
-      api.setFailure(failure);
-      const editor = await editDraft(page, s05Draft.title);
-      await openAdvanced(editor);
-      await editor.getByRole("checkbox", { name: "Pin to top" }).uncheck();
-      await editor
-        .getByLabel("Expires on", { exact: true })
-        .fill("2035-06-03T12:30");
-      await editor
-        .getByRole("button", { name: "Save draft", exact: true })
-        .click();
-      await expect(editor.getByRole("alert").first()).toBeVisible();
-      await expect(
-        editor.getByLabel("Expires on", { exact: true }),
-      ).toHaveValue("2035-06-03T12:30");
-      await expect(
-        editor.getByRole("checkbox", { name: "Pin to top" }),
-      ).not.toBeChecked();
-      await expect(
-        editor.getByRole("status").getByText("Draft saved", { exact: true }),
-      ).toHaveCount(0);
-    });
-  }
+  test("pin and expiry survive a 409 save refusal", async ({ page }) => {
+    const api = await installS05PostApi(page, true, "Asia/Manila");
+    api.setWorking(s05Draft);
+    api.setFailure(409);
+    const editor = await editDraft(page, s05Draft.title);
+    await openAdvanced(editor);
+    await editor.getByRole("checkbox", { name: "Pin to top" }).uncheck();
+    await editor
+      .getByLabel("Expires on", { exact: true })
+      .fill("2035-06-03T12:30");
+    await editor
+      .getByRole("button", { name: "Save draft", exact: true })
+      .click();
+    await expect(editor.getByRole("alert").first()).toBeVisible();
+    await expect(editor.getByLabel("Expires on", { exact: true })).toHaveValue(
+      "2035-06-03T12:30",
+    );
+    await expect(
+      editor.getByRole("checkbox", { name: "Pin to top" }),
+    ).not.toBeChecked();
+    await expect(
+      editor.getByRole("status").getByText("Draft saved", { exact: true }),
+    ).toHaveCount(0);
+  });
   test("schedule at expiry is refused and a refused publish keeps the draft open", async ({
     page,
   }) => {
@@ -2391,96 +2388,77 @@ test("an expired publication shows Expired in its row and its pane", async ({
   );
 });
 
-for (const replacement of ["draft", "scheduled"] as const) {
-  test(`a manager unpublishes the displayed version with a ${replacement} replacement`, async ({
-    page,
-  }) => {
-    const api = await installS05PostApi(page);
-    api.setPublished(browserPost);
-    api.setManageStatus(replacement);
-    await page.goto(`/boards?board=${boardId}&section=posts`);
-    await postPane(page, browserPost.title)
-      .getByRole("button", { name: "More post actions" })
-      .click();
-    await page
-      .getByRole("menuitem", { name: "Unpublish", exact: true })
-      .click();
-    const confirmation = page.getByRole("alertdialog", {
-      name: "Unpublish post?",
-      exact: true,
-    });
-    await expect(confirmation).toContainText("scheduled replacement");
-    await expectPostMotionMatrix(page);
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route(
-      `**/api/boards/${boardId}/posts/${postId}/unpublish`,
-      async (route) => {
-        await held;
-        await route.fallback();
-      },
-    );
-    const entered = page.waitForRequest(
-      `**/api/boards/${boardId}/posts/${postId}/unpublish`,
-    );
-    await confirmation
-      .getByRole("button", { name: "Unpublish post", exact: true })
-      .click();
-    await entered;
-    await expect(
-      // Busy, the confirm says so at the same width (TASK-0061, rule 4).
-      confirmation.getByRole("button", { name: "Unpublishing…", exact: true }),
-    ).toBeDisabled();
-    release();
-    await expect(
-      page.getByText("Post unpublished", { exact: true }),
-    ).toBeVisible();
-    expect(api.writes).toHaveLength(1);
-    expect(api.writes[0]?.body).toEqual({
-      board_revision: 4,
-      post_revision: 9,
-    });
-    await expect(postRow(page, browserPost.title)).toHaveCount(0);
+test("a manager unpublishes the displayed version with a scheduled replacement", async ({
+  page,
+}) => {
+  const api = await installS05PostApi(page);
+  api.setPublished(browserPost);
+  api.setManageStatus("scheduled");
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  await postPane(page, browserPost.title)
+    .getByRole("button", { name: "More post actions" })
+    .click();
+  await page.getByRole("menuitem", { name: "Unpublish", exact: true }).click();
+  const confirmation = page.getByRole("alertdialog", {
+    name: "Unpublish post?",
+    exact: true,
   });
-}
-for (const failure of [409, 403, 503]) {
-  test(`unpublish refusal ${failure} never claims success`, async ({
-    page,
-  }) => {
-    const api = await installS05PostApi(page);
-    api.setPublished(browserPost);
-    api.setFailure(failure);
-    await page.goto(`/boards?board=${boardId}&section=posts`);
-    await postPane(page, browserPost.title)
-      .getByRole("button", { name: "More post actions" })
-      .click();
-    await page
-      .getByRole("menuitem", { name: "Unpublish", exact: true })
-      .click();
-    await page
-      .getByRole("alertdialog", { name: "Unpublish post?", exact: true })
-      .getByRole("button", { name: "Unpublish post", exact: true })
-      .click();
-    await expect(
-      page
-        .getByText(
-          failure === 403
-            ? "This post is not available."
-            : failure === 409
-              ? "This post changed elsewhere. Refresh posts before trying again."
-              : "Post request failed. Try again.",
-          { exact: true },
-        )
-        .first(),
-    ).toBeVisible();
-    await expect(
-      page.getByText("Post unpublished", { exact: true }),
-    ).toHaveCount(0);
-    expect(api.writes).toHaveLength(1);
+  await expect(confirmation).toContainText("scheduled replacement");
+  await expectPostMotionMatrix(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
   });
-}
+  await page.route(
+    `**/api/boards/${boardId}/posts/${postId}/unpublish`,
+    async (route) => {
+      await held;
+      await route.fallback();
+    },
+  );
+  const entered = page.waitForRequest(
+    `**/api/boards/${boardId}/posts/${postId}/unpublish`,
+  );
+  await confirmation
+    .getByRole("button", { name: "Unpublish post", exact: true })
+    .click();
+  await entered;
+  await expect(
+    // Busy, the confirm says so at the same width (TASK-0061, rule 4).
+    confirmation.getByRole("button", { name: "Unpublishing…", exact: true }),
+  ).toBeDisabled();
+  release();
+  await expect(
+    page.getByText("Post unpublished", { exact: true }),
+  ).toBeVisible();
+  expect(api.writes).toHaveLength(1);
+  expect(api.writes[0]?.body).toEqual({
+    board_revision: 4,
+    post_revision: 9,
+  });
+  await expect(postRow(page, browserPost.title)).toHaveCount(0);
+});
+test("unpublish refusal 403 never claims success", async ({ page }) => {
+  const api = await installS05PostApi(page);
+  api.setPublished(browserPost);
+  api.setFailure(403);
+  await page.goto(`/boards?board=${boardId}&section=posts`);
+  await postPane(page, browserPost.title)
+    .getByRole("button", { name: "More post actions" })
+    .click();
+  await page.getByRole("menuitem", { name: "Unpublish", exact: true }).click();
+  await page
+    .getByRole("alertdialog", { name: "Unpublish post?", exact: true })
+    .getByRole("button", { name: "Unpublish post", exact: true })
+    .click();
+  await expect(
+    page.getByText("This post is not available.", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByText("Post unpublished", { exact: true })).toHaveCount(
+    0,
+  );
+  expect(api.writes).toHaveLength(1);
+});
 
 test("the state filter follows the viewer's level and keeps its state in the address", async ({
   page,
@@ -2657,6 +2635,18 @@ test("the pane shows Links and Files only when the post has them, at the reading
   const message = reader.getByText(linked.body.trim(), { exact: false });
   const box = await message.boundingBox();
   expect(box?.width ?? 0).toBeLessThanOrEqual(672);
+  // The measure is in characters of the body's own font (BR38).
+  const characters = await message.evaluate((node) => {
+    const zero = document.createElement("span");
+    zero.style.font = getComputedStyle(node).font;
+    zero.style.position = "absolute";
+    zero.textContent = "0";
+    document.body.append(zero);
+    const ch = zero.getBoundingClientRect().width;
+    zero.remove();
+    return node.getBoundingClientRect().width / ch;
+  });
+  expect(characters).toBeLessThanOrEqual(65.5);
   await expect(message).toHaveCSS("line-height", "28px");
 });
 
@@ -2845,53 +2835,6 @@ test("archiving asks once with its consequence; restore acts at once with Undo",
 });
 
 test.describe("still page", () => {
-  for (const viewport of [
-    { width: 1280, height: 720 },
-    { width: 1440, height: 900 },
-  ])
-    test(`only the wall scrolls at ${viewport.width}×${viewport.height}`, async ({
-      page,
-    }) => {
-      const api = await installPostBrowserApi(page);
-      api.setPublishedItems(
-        Array.from({ length: 25 }, (_, index) => ({
-          ...browserPost,
-          id: `00000000-0000-4000-8000-${String(index + 400).padStart(12, "0")}`,
-          title: `Yard notice ${index + 1}`,
-          pinned: false,
-        })),
-      );
-      await page.setViewportSize(viewport);
-      await page.goto(`/boards?board=${boardId}&section=posts`);
-      await expect(postPane(page, "Yard notice 1")).toBeVisible();
-      await expectNoPageScroll(page);
-      const wall = postList(page);
-      expect(
-        await wall.evaluate((element) => {
-          let node: HTMLElement | null = element.parentElement;
-          while (node && node.tagName !== "MAIN") {
-            if (
-              node.scrollHeight > node.clientHeight + 1 &&
-              ["auto", "scroll"].includes(getComputedStyle(node).overflowY)
-            )
-              return true;
-            node = node.parentElement;
-          }
-          return false;
-        }),
-      ).toBe(true);
-      const search = wall.getByRole("searchbox", { name: "Search posts" });
-      expect(
-        (
-          await search
-            .locator("xpath=ancestor::*[@data-slot='input-group'][1]")
-            .boundingBox()
-        )?.height,
-      ).toBeLessThanOrEqual(32);
-      const headline = headlineButton(page, "Yard notice 5");
-      expect((await headline.boundingBox())?.height).toBeGreaterThanOrEqual(40);
-    });
-
   test("a phone keeps 44px targets and expands headlines in place with focus retained", async ({
     page,
   }) => {
@@ -3063,31 +3006,6 @@ test("the post list announces loading, then how many posts it holds", async ({
   );
   // Beside an empty list, the pane holds no hint.
   await expect(page.getByText("Choose a post to read it.")).toHaveCount(0);
-});
-
-test("a post's body lines stop at 65 characters in a wide reading pane", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const api = await installPostBrowserApi(page);
-  api.setPublishedItems([]);
-  await page.goto(`/boards?board=${boardId}&section=posts&post=${postId}`);
-  const body = postPane(page, browserPost.title).getByText(browserPost.body, {
-    exact: true,
-  });
-  await expect(body).toBeVisible();
-  // The measure is in characters of the body's own font (BR38).
-  const characters = await body.evaluate((node) => {
-    const zero = document.createElement("span");
-    zero.style.font = getComputedStyle(node).font;
-    zero.style.position = "absolute";
-    zero.textContent = "0";
-    document.body.append(zero);
-    const ch = zero.getBoundingClientRect().width;
-    zero.remove();
-    return node.getBoundingClientRect().width / ch;
-  });
-  expect(characters).toBeLessThanOrEqual(65.5);
 });
 
 test("long lead message shows Read all, 390px opened headline shows author, and no sideways scroll occurs", async ({

@@ -18,6 +18,11 @@ test("a conflicting post action asks for a refresh instead of claiming success",
     denied: false,
     conflict: false,
   });
+  expect(postActionFailure(new ApiError(503, "unavailable"))).toEqual({
+    message: "Post request failed. Try again.",
+    denied: false,
+    conflict: false,
+  });
 });
 
 test("a content denial hides the post without assuming Board VIEW was lost", () => {
