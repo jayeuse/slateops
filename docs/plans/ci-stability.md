@@ -11,7 +11,7 @@ A CI run must fail only for a real defect, not for a random browser-test flake. 
 | ID | Decision |
 |---|---|
 | D1 | One retry in CI only: `retries: isCI ? 1 : 0`; local runs keep zero, and the guard accepts only that exact form. A test that passes only on its retry fails `frontend-verify` unless `frontend/tests/flaky.json` has a current entry with an owner and an expiry at most 14 days after it was added. The `measure` project keeps `retries: 0`. |
-| D2 | The Comms timeline measurement (300 ms) reports in the CI job summary, with the trend of the last 10 `main` runs, and does not block. A shared runner cannot hold the limit. |
+| D2 | The Comms timeline measurement (300 ms) reports in the CI job summary and does not block. A shared runner cannot hold the limit. |
 | D3 | `comms-js-budget` stays blocking because it is deterministic. It warns within 2,000 bytes of the target. A pull request that adds approved shell code records the new target in the same commit, with a test-ledger row that names the feature and the bytes. The CI number is the reference; a Homebrew Node build reads about 1,000 bytes lower (system zlib). |
 | S7 | Nightly stress job: recently changed HTTP specs, 20 repeats, 4 workers, zero retries, not required. A race shows here before it reaches a pull request. [ci-speed.md](ci-speed.md) F5 and R4 later set its limits and selection budget. |
 

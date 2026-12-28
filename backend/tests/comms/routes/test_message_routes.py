@@ -20,6 +20,7 @@ from app.systems.comms.settings.models import CommsSettingLock, CommsSettings
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY
 from tests.comms.conftest import NOW
 from tests.comms.routes.message_support import (
+    BENCHMARK,
     IDENTITY_KEYS,
     _bootstrap,
     _edit,
@@ -61,7 +62,8 @@ def test_bootstrap_is_complete_body_free_personal_and_flat_across_conversations(
             if size == 50:
                 expected.update(str(identity) for identity in case.seed_more_conversations(48))
             counts[size], samples[size] = [], []
-            for _ in range(30):
+            # The first request warms the caches; the later ones must cost the same.
+            for _ in range(30 if BENCHMARK else 2):
                 statements.clear()
                 started = perf_counter()
                 summaries = _bootstrap(peer, org.id, org.peer)
@@ -88,8 +90,9 @@ def test_bootstrap_is_complete_body_free_personal_and_flat_across_conversations(
     for size in (2, 50):
         record_property(f"bootstrap_{size}_select_counts", counts[size])
         record_property(f"bootstrap_{size}_request_ms", samples[size])
-        record_property(f"bootstrap_{size}_request_p95_ms", sorted(samples[size])[28])
-        _record_performance(f"bootstrap-{size}", samples[size], counts[size])
+        if BENCHMARK:
+            record_property(f"bootstrap_{size}_request_p95_ms", sorted(samples[size])[28])
+            _record_performance(f"bootstrap-{size}", samples[size], counts[size])
 
 
 def test_send_replays_the_current_edited_or_deleted_resource_without_message_preconditions(
@@ -273,7 +276,7 @@ def test_history_reads_a_bounded_page_from_one_hundred_thousand_messages(
             assert [row["id"] for row in page["items"]] == [
                 str(expected[seq]) for seq in range(100_001 - limit, 100_001)
             ]
-        for _ in range(30):
+        for _ in range(30 if BENCHMARK else 1):
             started = perf_counter()
             page = _ok(api.get(path, params={"limit": 50}))
             timings.append((perf_counter() - started) * 1000)
@@ -285,8 +288,9 @@ def test_history_reads_a_bounded_page_from_one_hundred_thousand_messages(
     assert body_rows and all(0 <= count <= 50 for count in body_rows)
     record_property("history_100000_select_counts", counts)
     record_property("history_100000_request_ms", timings)
-    record_property("history_100000_request_p95_ms", sorted(timings)[28])
-    _record_performance("history-100000", timings, counts)
+    if BENCHMARK:
+        record_property("history_100000_request_p95_ms", sorted(timings)[28])
+        _record_performance("history-100000", timings, counts)
 
 
 def test_routes_recheck_hidden_foreign_guest_and_current_membership_boundaries(message_routes):

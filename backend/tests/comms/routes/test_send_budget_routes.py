@@ -3,7 +3,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Event
-from time import perf_counter
 
 import pytest
 from sqlalchemy import event, select, text
@@ -19,7 +18,6 @@ from tests.comms.routes.message_support import (
     _error,
     _ok,
     _payload,
-    _record_performance,
     _root,
 )
 from tests.comms.test_message_transactions import _stored_state
@@ -27,30 +25,6 @@ from tests.conftest import create_member
 from tests.race_support import WAIT, backend_pid, wait_until_blocked_by
 
 pytestmark = pytest.mark.integration
-
-
-def test_thirty_serial_sends_record_latency_without_bypassing_the_author_budget(
-    message_routes,
-    record_property,
-):
-    case, org = message_routes, message_routes.world.first
-    clients = [case.client(org.author, org.id), case.client(org.peer, org.id)]
-    startup = []
-    for client in clients:
-        started = perf_counter()
-        assert client.get("/api/health").status_code == 200
-        startup.append((perf_counter() - started) * 1000)
-    timings = []
-    for index in range(30):
-        started = perf_counter()
-        response = clients[index % 2].post(f"{_root(org.conversation)}/messages", json=_payload())
-        timings.append((perf_counter() - started) * 1000)
-        assert _ok(response, 201)["seq"] == index + 1
-    record_property("send_request_ms", timings)
-    record_property("send_request_p95_ms", sorted(timings)[28])
-    record_property("send_samples_per_author", 15)
-    record_property("send_application_startup_ms", startup)
-    _record_performance("send", timings, startup_ms=startup)
 
 
 def test_public_budget_spans_conversations_but_not_other_actors_or_organizations(

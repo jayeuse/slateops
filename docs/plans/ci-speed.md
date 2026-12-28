@@ -17,7 +17,7 @@ The same unit tests took 1.36× longer on the slow GitHub runner (EPYC 7763) tha
 | F3 | CI uploads the trace folder when a test passes only on its retry, not only on failure. |
 | F4 | No `--with-deps` on any Chromium install, so CI never uses `apt-get`. |
 | F5 | The stress job's step limit is 110 minutes and its job limit 120 minutes, so a run finishes. |
-| B1 | The Comms search timing test reports its 300 ms number in CI and does not block, as ci-stability D2 does for the timeline. The SELECT-count and row-bound assertions block. |
+| B1 | The timing sweeps of the Comms route tests run only with `SLATEOPS_COMMS_BENCHMARK=1`, which CI does not set (test refactor PR-14). The statement-count, row-bound, plan, page-count and temp-block assertions block in every run. |
 | S1 | The unit lane runs as 4 pytest-split jobs (test refactor PR-11), `-n 4` each, with its own durations file. Each part has its own evidence, and `combine` needs all parts. |
 | S2 | 24 coverage shards on 12 runners, two stacks on each (test refactor PR-12), with committed integration durations. Each runner pulls its images while Python installs, reads only the files with integration tests, and prints no text report (test refactor PR-10); refresh by [ci-stability.md section 5](ci-stability.md#5-risks). |
 | S3 | 16 HTTP shards, 2 workers each. With 14 shards and 3 workers, 3 of 5 pilot runs had an unstable or failed test (test refactor PR-09). The shards prepare during the build, then repeat the artifact download until the build arrives (test refactor PR-08). They never ask the REST API: its limit is 1,000 requests an hour for the repository. |
