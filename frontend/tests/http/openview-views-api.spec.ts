@@ -5028,18 +5028,22 @@ test("a save that ends after Back to another module never adds its view to that 
     `/openview?section=views&module=${receivableModule}&view=${receivableView}`,
   );
   await expect(selectedView(page)).toHaveText(/^All receivables/);
+  const entries = await page.evaluate(() => window.history.length);
   await page.getByRole("link", { name: "Paylist", exact: true }).click();
   await expect(selectedView(page)).toHaveText(/^All paylists/);
   await page.getByRole("searchbox", { name: "Search Paylist" }).fill("late");
   await page.getByRole("button", { name: "Save view", exact: true }).click();
   await save.started;
-  // Back until the first module shows: the draft may hold its own entry.
-  await expect(async () => {
-    await page.goBack();
-    expect(new URL(page.url()).searchParams.get("module")).toBe(
-      receivableModule,
-    );
-  }).toPass();
+  // One jump back to the first module: the draft may hold its own entry. A loop
+  // of `goBack` can leave the app, because it ends at any address event, also at
+  // the page's own late one.
+  await page.evaluate(
+    (first) => window.history.go(first - window.history.length),
+    entries,
+  );
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("module"))
+    .toBe(receivableModule);
   await expect(selectedView(page)).toHaveText(/^All receivables/);
   const latest = page.waitForResponse(
     (response) =>
