@@ -82,35 +82,23 @@ def _event(db: Session, board: Board, author: User, title: str, **changes: objec
     return item
 
 
-def test_empty_search_is_an_empty_standard_page_without_database_queries() -> None:
-    database = Mock(spec=Session)
-    api = _client(database, make_user("search-admin")[0])
-    result = _search(api, "record", "   ", limit=10, offset=20)
-    assert result == {
-        "items": [],
-        "pagination": {
-            "limit": 10,
-            "offset": 20,
-            "count": 0,
-            "total": 0,
-            "total_is_capped": False,
-            "has_more": False,
-        },
-    }
-    database.execute.assert_not_called()
-    database.scalar.assert_not_called()
-
-
-def test_file_kind_empty_search_is_an_empty_page_without_database_queries() -> None:
+@pytest.mark.parametrize(
+    ("kind", "limit", "offset"),
+    [("record", 10, 20), ("file", 5, 0)],
+)
+def test_empty_search_kinds_are_empty_pages_without_database_queries(
+    kind: str, limit: int, offset: int
+) -> None:
     """BE-UF1-5: the file kind is a valid kind; an empty search reads nothing."""
 
     database = Mock(spec=Session)
-    api = _client(database, make_user("search-member")[0])
-    assert _search(api, "file", "   ", limit=5) == {
+    api = _client(database, make_user("search-admin")[0])
+    result = _search(api, kind, "   ", limit=limit, offset=offset)
+    assert result == {
         "items": [],
         "pagination": {
-            "limit": 5,
-            "offset": 0,
+            "limit": limit,
+            "offset": offset,
             "count": 0,
             "total": 0,
             "total_is_capped": False,
@@ -436,28 +424,30 @@ def test_relevance_precedes_uuid_and_ascending_reverses_rank(integration_owner_d
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize(
-    ("kind", "value", "display"),
-    [
+def test_supported_scalar_record_title_types_keep_displayed_text(
+    integration_owner_db: Session, subtests: pytest.Subtests
+) -> None:
+    db = integration_owner_db
+    actor = add_user(db, role=UserRole.ADMIN)
+    db.commit()
+    api = _client(db, actor)
+    for kind, value, display in [
         ("long_text", "Emerald description", "Emerald description"),
         ("email", "emerald@example.test", "emerald@example.test"),
         ("url", "https://emerald.example.test", "https://emerald.example.test"),
         ("int", 4317, "4317"),
         ("number", 4317.25, "4317.25"),
         ("decimal", "4317.2500", "4317.2500"),
-    ],
-)
-def test_supported_scalar_record_title_types_keep_displayed_text(
-    integration_owner_db: Session,
-    kind: str,
-    value: object,
-    display: str,
-) -> None:
-    db = integration_owner_db
-    actor = add_user(db, role=UserRole.ADMIN)
-    module, _, rows = _module(db, [value], kind=kind)
-    db.commit()
-    result = _search(_client(db, actor), "record", display)
-    assert _ids(result) == {str(rows[0].id)}
-    assert result["items"][0]["title"] == display
-    assert result["items"][0]["module_id"] == str(module.id)
+    ]:
+        with subtests.test(kind=kind, value=value, display=display):
+            module, _, rows = _module(db, [value], kind=kind)
+            db.commit()
+            try:
+                result = _search(api, "record", display)
+                assert _ids(result) == {str(rows[0].id)}
+                assert result["items"][0]["title"] == display
+                assert result["items"][0]["module_id"] == str(module.id)
+            finally:
+                rows[0].is_deleted = True
+                rows[0].deleted_at = utc_now()
+                db.commit()

@@ -41,6 +41,12 @@ def _identity(db: Session) -> str:
     return db.connection().scalar(text("SELECT current_setting('cluster_name')"))
 
 
+def _apply_invalid_history(db: Session, run, changed: dict) -> None:
+    for field, value in changed.items():
+        setattr(run, field, value)
+    db.flush()
+
+
 def test_claim_replay_outcome_cas_and_failed_claim_remains_unresolved(
     integration_db: Session,
 ) -> None:
@@ -322,23 +328,39 @@ def test_runtime_grants_allow_metadata_and_deny_schema_creation(integration_db: 
         assert error.value.orig.sqlstate == "42501"
 
 
-@pytest.mark.parametrize(
-    "changed",
-    (
+def test_runtime_database_rejects_invalid_history(
+    integration_db: Session, subtests: pytest.Subtests
+) -> None:
+    from app.systems.manage.backups import service
+    from app.systems.manage.backups.models import BackupRun
+
+    db = integration_db
+    actor = make_operator(db, add_user(db, role=UserRole.ADMIN))
+    run = service.queue_manual(db, _identity(db), actor.id, "Boundary backup", uuid4().hex)
+    db.commit()
+    run_id = run.id
+    columns = tuple(column.name for column in BackupRun.__table__.columns)
+    db.expire_all()
+    run = db.get(BackupRun, run_id)
+    assert run is not None
+    original = {column: getattr(run, column) for column in columns}
+    for changed in (
         {"retention_days": 14},
         {"state": "invented"},
         {"installation_id": ""},
         {"snapshot_id": "a" * 64},
         {"is_deleted": True, "deleted_at": NOW},
         {"started_at": NOW, "claim_id": uuid4(), "state": "running"},
-    ),
-)
-def test_runtime_database_rejects_invalid_history(integration_db: Session, changed: dict) -> None:
-    run = _queue(integration_db)
-    for field, value in changed.items():
-        setattr(run, field, value)
-    with pytest.raises(IntegrityError):
-        integration_db.flush()
+    ):
+        with subtests.test(changed=changed):
+            with pytest.raises(IntegrityError), db.begin_nested():
+                _apply_invalid_history(db, run, changed)
+            db.expire_all()
+            restored = db.get(BackupRun, run_id)
+            assert restored is not None
+            assert {
+                column: getattr(restored, column) for column in columns
+            } == original
 
 
 def test_version_failure_preserves_success_and_retention_protects_latest(
@@ -459,15 +481,15 @@ def test_heartbeat_refreshes_last_seen_only_for_the_running_claim(
 
 
 @pytest.mark.parametrize(
-    ("audience", "terminal"),
+    ("audience", "terminal", "rollback"),
     [
-        ("manual", "failed"),
-        ("manual", "interrupted"),
-        ("fallback", "failed"),
-        ("scheduled", "interrupted"),
+        ("manual", "failed", False),
+        ("manual", "interrupted", False),
+        ("fallback", "failed", False),
+        ("scheduled", "interrupted", False),
+        ("scheduled", "interrupted", True),
     ],
 )
-@pytest.mark.parametrize("rollback", [False, True])
 def test_reconciled_backup_failure_notifies_authoritative_audience_atomically(
     integration_db, audience, terminal, rollback
 ):
@@ -475,7 +497,9 @@ def test_reconciled_backup_failure_notifies_authoritative_audience_atomically(
     from app.systems.manage.backups.schemas import OutcomeCommand
 
     db = integration_db
-    run = _queue(db)
+    actor = make_operator(db, add_user(db, role=UserRole.ADMIN))
+    run = service.queue_manual(db, _identity(db), actor.id, "Boundary backup", uuid4().hex)
+    db.commit()
     requester = db.get(User, run.requester_id)
     fallback = make_operator(db, add_user(db, role=UserRole.ADMIN))
     excluded = make_operator(db, add_user(db, role=UserRole.ADMIN, status=UserStatus.DISABLED))

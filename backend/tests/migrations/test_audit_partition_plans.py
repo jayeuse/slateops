@@ -35,12 +35,10 @@ from tests.boards.support import project_board
 from tests.conftest import create_member
 from tests.migrations.audit_partition_support import (
     AuditEngines,
+    module_audit_engines,
     month_starts,
     partition_name,
     prepared_plan_pages,
-)
-from tests.migrations.audit_partition_support import (
-    audit_engines as audit_engines,
 )
 from tests.migrations.audit_partition_support import committed_history as _committed_history
 from tests.migrations.audit_partition_support import plan_nodes as _nodes
@@ -148,9 +146,17 @@ def _vacuum_audit_logs(owner: Engine) -> None:
         connection.execute(text("VACUUM (INDEX_CLEANUP ON) public.audit_logs"))
 
 
-@pytest.fixture
-def plans(audit_engines: AuditEngines) -> Iterator[_Plans]:
-    with AuditSession(bind=audit_engines.owner, expire_on_commit=False) as setup:
+@pytest.fixture(scope="module")
+def plans_engines() -> Iterator[AuditEngines]:
+    with module_audit_engines() as engines:
+        yield engines
+
+
+# One load serves every plan test, which only reads. Keep these tests above the tests that use
+# `committed_history`: its `downgrade base` removes the rows.
+@pytest.fixture(scope="module")
+def plans(plans_engines: AuditEngines) -> Iterator[_Plans]:
+    with AuditSession(bind=plans_engines.owner, expire_on_commit=False) as setup:
         connection = setup.connection()
         large, small = _add_organization(connection), _add_organization(connection)
         large_org, small_org = setup.get_one(WorkspaceProfile, large), setup.get_one(
@@ -179,22 +185,22 @@ def plans(audit_engines: AuditEngines) -> Iterator[_Plans]:
         "department": uuid7(),
         "request_id": uuid7(),
     }
-    with audit_engines.owner.begin() as connection:
+    with plans_engines.owner.begin() as connection:
         months = month_starts(connection)
         for first_day in months:
             _load_month(connection, world, first_day)
         connection.execute(text("ANALYZE public.audit_logs"))
-    _vacuum_audit_logs(audit_engines.owner)
+    _vacuum_audit_logs(plans_engines.owner)
     try:
         yield _Plans(
-            audit_engines, large, small, large_admin_id, small_admin_id, manager_id,
+            plans_engines, large, small, large_admin_id, small_admin_id, manager_id,
             world["actor"], world["department"], world["request_id"], months,
         )
     finally:
         ids = {
             "large": large, "small": small, "users": [large_admin_id, small_admin_id, manager_id],
         }
-        with audit_engines.owner.begin() as connection:
+        with plans_engines.owner.begin() as connection:
             connection.execute(
                 text("DELETE FROM public.audit_logs WHERE org_id IN (:large, :small)"), ids
             )

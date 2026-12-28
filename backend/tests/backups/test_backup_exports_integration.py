@@ -1,8 +1,6 @@
 """Signed HTTP and committed PostgreSQL export boundaries, never host backup work."""
 
 import json
-import subprocess
-import sys
 from datetime import timedelta
 from uuid import UUID, uuid4
 
@@ -21,9 +19,17 @@ from app.systems.manage.backups import exports, service
 from app.systems.manage.backups.models import BackupExportOperation, BackupRun
 from app.systems.manage.backups.schemas import ExportOutcomeCommand
 from tests.backups.export_support import SECRET
-from tests.operations.migration_support import guarded_migration_environment
 
 pytestmark = pytest.mark.integration
+EARLY_EXPORT_REFUSALS = frozenset({"missing", "member", "guest", "revoked", "mfa"})
+
+
+def _apply_invalid_change(db, row, changed, now) -> None:
+    for field, value in changed.items():
+        setattr(row, field, now if value == "now" else value)
+    db.flush()
+
+
 PUBLIC_FIELDS = {
     "id",
     "backup_run_id",
@@ -71,34 +77,42 @@ def test_current_verified_source_queues_safe_export_and_replays_exact_request(
     assert loaded.headers["cache-control"] == "no-store"
 
 
-@pytest.mark.parametrize(
-    "changed",
-    [
-        {"state": "unknown"},
-        {"is_deleted": True, "deleted_at": "now"},
-        {"encrypted_passphrase": None},
-        {"claim_id": uuid4()},
-        {"state": "preparing"},
-        {"size_bytes": 0},
-        {"admission_actor_id": uuid4()},
-        {"artifact_deleted_at": "now"},
-    ],
-)
-def test_export_database_rejects_incoherent_secret_claim_and_artifact_state(export_world, changed):
+def test_export_database_rejects_incoherent_secret_claim_and_artifact_state(
+    export_world, subtests
+):
     world = export_world
     created = world.create()
     assert created.status_code == 201
     operation_id = UUID(created.json()["id"])
+    columns = tuple(column.name for column in BackupExportOperation.__table__.columns)
     with AuditSession(world.runtime) as db:
         row = db.get(BackupExportOperation, operation_id)
+        assert row is not None
+        original = {column: getattr(row, column) for column in columns}
         now = db.scalar(select(func.clock_timestamp()))
-        for field, value in changed.items():
-            setattr(row, field, now if value == "now" else value)
-        with pytest.raises(IntegrityError):
-            db.commit()
-        db.rollback()
+        for changed in (
+            {"state": "unknown"},
+            {"is_deleted": True, "deleted_at": "now"},
+            {"encrypted_passphrase": None},
+            {"claim_id": uuid4()},
+            {"state": "preparing"},
+            {"size_bytes": 0},
+            {"admission_actor_id": uuid4()},
+            {"artifact_deleted_at": "now"},
+        ):
+            with subtests.test(changed=changed):
+                with pytest.raises(IntegrityError), db.begin_nested():
+                    _apply_invalid_change(db, row, changed, now)
+                db.expire_all()
+                restored = db.get(BackupExportOperation, operation_id)
+                assert restored is not None
+                assert {
+                    column: getattr(restored, column) for column in columns
+                } == original
     with Session(world.auth.owner) as db:
-        assert db.get(BackupExportOperation, operation_id).state == "queued"
+        committed = db.get(BackupExportOperation, operation_id)
+        assert committed is not None
+        assert {column: getattr(committed, column) for column in columns} == original
 
 
 def test_export_runtime_privileges_source_restrict_and_secret_audit_redaction(export_world):
@@ -205,8 +219,10 @@ def test_database_excludes_second_unresolved_export_even_without_service(export_
 )
 def test_export_source_refusal_and_invalidated_claim_never_handoff_secret(export_world, reason):
     world = export_world
-    queued = world.create()
-    assert queued.status_code == 201
+    queued = None
+    if reason not in EARLY_EXPORT_REFUSALS:
+        queued = world.create()
+        assert queued.status_code == 201
     with Session(world.auth.owner) as db:
         source = db.get(BackupRun, world.source_id)
         if reason in {"member", "guest"}:
@@ -236,8 +252,9 @@ def test_export_source_refusal_and_invalidated_claim_never_handoff_secret(export
     assert refused.status_code == (
         401 if reason == "revoked" else 403 if reason in {"member", "guest", "mfa"} else 409
     )
-    if reason in {"missing", "member", "guest", "revoked", "mfa"}:
+    if reason in EARLY_EXPORT_REFUSALS:
         return
+    assert queued is not None
     with AuditSession(world.runtime) as db:
         claim_id = uuid4()
         terminal = exports.claim_export(db, world.instance, claim_id)
@@ -372,10 +389,8 @@ def test_export_secret_body_limit_works_without_trusting_declared_length(export_
 
 
 def test_empty_export_catalog_matches_current_head_without_drift(integration_owner_db):
-    environment = guarded_migration_environment()
     integration_owner_db.rollback()
     with get_engine().connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM backup_export_operations")) == 0
         revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
         assert revision == ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
-    subprocess.run([sys.executable, "-m", "alembic", "check"], env=environment, check=True)

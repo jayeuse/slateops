@@ -248,38 +248,64 @@ def test_failed_commit_rolls_back_binding_claim_and_text_without_storage_effect(
     assert stored_file(world, old).state == "ready" and not world.storage.deleted
 
 
-@pytest.mark.parametrize(
-    "defect", ["foreign", "wrong_purpose", "awaiting", "archived", "operation"]
-)
-def test_profile_refuses_unbindable_avatar_without_mutating_old_binding(avatar_world, defect):
-    from uuid import uuid4
-
+def test_profile_refuses_unbindable_avatar_without_mutating_old_binding(
+    avatar_world, subtests
+):
     world = avatar_world
-    old, _ = native_avatar(world, bind=True)
-    if defect == "wrong_purpose":
-        from app.systems.access.users.models import Membership
+    old, old_key = native_avatar(world, bind=True)
+    old_content = world.storage.objects[old_key]
+    for defect in ["foreign", "wrong_purpose", "awaiting", "archived", "operation"]:
+        with subtests.test(defect=defect):
+            assert binding(world)[0] == old and not world.storage.deleted
+            assert set(world.storage.objects) == {old_key}
+            with Session(world.owner) as db:
+                files = list(
+                    db.scalars(
+                        select(File).where(
+                            File.creator_id.in_([world.actor_id, world.target_id])
+                        )
+                    )
+                )
+            assert [file.id for file in files] == [old]
+            new_key = None
+            try:
+                if defect == "wrong_purpose":
+                    from app.systems.access.users.models import Membership
 
-        with Session(world.owner) as db:
-            org_id = db.scalars(
-                select(Membership.org_id).where(Membership.user_id == world.actor_id)
-            ).one()
-        new, _ = native_avatar(world, purpose="workspace_logo", org_id=org_id)
-    else:
-        new, _ = native_avatar(world, owner_id=world.target_id if defect == "foreign" else None)
-    with Session(world.owner) as db:
-        file = db.get(File, new)
-        if defect == "awaiting":
-            file.state = "awaiting_upload"
-        elif defect == "archived":
-            file.is_deleted = True
-            file.deleted_at = utc_now()
-        elif defect == "operation":
-            file.operation_id = uuid4()
-            file.operation_expires_at = world.clock + timedelta(seconds=30)
-        db.commit()
-    refused = profile_patch(world, avatar_file_id=str(new), phone="Must not persist")
-    assert refused.status_code in (404, 409)
-    assert binding(world) == (old, None, None) and not world.storage.deleted
+                    with Session(world.owner) as db:
+                        org_id = db.scalars(
+                            select(Membership.org_id).where(
+                                Membership.user_id == world.actor_id
+                            )
+                        ).one()
+                    new, new_key = native_avatar(world, purpose="workspace_logo", org_id=org_id)
+                else:
+                    new, new_key = native_avatar(
+                        world, owner_id=world.target_id if defect == "foreign" else None
+                    )
+                with Session(world.owner) as db:
+                    file = db.get(File, new)
+                    if defect == "awaiting":
+                        file.state = "awaiting_upload"
+                    elif defect == "archived":
+                        file.is_deleted = True
+                        file.deleted_at = utc_now()
+                    elif defect == "operation":
+                        file.operation_id = uuid4()
+                        file.operation_expires_at = world.clock + timedelta(seconds=30)
+                    db.commit()
+                refused = profile_patch(world, avatar_file_id=str(new), phone="Must not persist")
+                assert refused.status_code in (404, 409)
+                assert binding(world) == (old, None, None) and not world.storage.deleted
+                assert world.storage.objects.get(old_key) == old_content
+            finally:
+                if new_key is not None:
+                    with Session(world.owner) as db:
+                        file = db.get(File, new)
+                        if file is not None:
+                            db.delete(file)
+                            db.commit()
+                    world.storage.objects.pop(new_key, None)
 
 
 def test_bound_avatar_cannot_be_archived_or_reconciled_but_null_removal_cleans_owned_bytes(
