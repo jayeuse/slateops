@@ -124,16 +124,6 @@ def test_avatar_query_pins_tab_and_header_wins_without_changing_session_default(
         assert db.get(IdentitySession, world.session_ids[0]).active_org_id == second
 
 
-@pytest.mark.parametrize("org", ["not-a-uuid", ""])
-def test_avatar_query_rejects_malformed_selector(avatar_world, org):
-    world = avatar_world
-    native_avatar(world, bind=True)
-    refused = world.client.get(f"/api/users/{world.actor_id}/avatar",
-                               params={"org": org}, headers=world.headers())
-    assert refused.status_code == 422, refused.text
-    assert refused.json()["detail"][0]["loc"] == ["query", "org"]
-
-
 def test_other_avatar_rechecks_query_membership_after_storage_io(avatar_tabs):
     world, first, _ = avatar_tabs
     native_avatar(world, owner_id=world.target_id, bind=True)

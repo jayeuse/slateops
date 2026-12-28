@@ -366,6 +366,51 @@ def test_registered_module_purge_succeeds_when_enabled(
         )
 
 
+def test_registered_purge_refuses_a_close_challenge_without_purging(
+    lifecycle_api_client: Callable[[], LifecycleApiClient],
+) -> None:
+    client = lifecycle_api_client()
+    module_id = client.create_module("API purge binding")
+    close_preview = client.request("POST", f"/api/modules/{module_id}/close/preview")
+    assert close_preview.status_code == 200
+    other_close_preview = client.request("POST", f"/api/modules/{module_id}/close/preview")
+    assert other_close_preview.status_code == 200
+
+    def verify() -> UUID:
+        return client.actor.id
+
+    with password_boundary(verify, purge_enabled=True):
+        closed = client.request(
+            "POST",
+            f"/api/modules/{module_id}/close",
+            {
+                "token": close_preview.json()["token"],
+                "confirmation_name": "Assets",
+                "password": CONFIRMATION_PASSWORD,
+            },
+        )
+        assert closed.status_code == 200, closed.text
+        refused = client.request(
+            "POST",
+            f"/api/modules/{module_id}/purge",
+            {
+                "token": other_close_preview.json()["token"],
+                "confirmation_name": "Assets",
+                "password": CONFIRMATION_PASSWORD,
+            },
+        )
+
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["detail"]["code"] == "challenge_binding_mismatch"
+    with client.engine.connect() as connection:
+        assert (
+            connection.scalar(
+                text("SELECT id FROM public.modules WHERE id = :id"), {"id": module_id}
+            )
+            is not None
+        )
+
+
 def test_registered_purge_refuses_when_disabled_before_provider(
     lifecycle_api_client: Callable[[], LifecycleApiClient],
 ) -> None:

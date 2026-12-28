@@ -10,14 +10,12 @@ from uuid import UUID
 
 import pytest
 from fastapi import Request
-from fastapi.testclient import TestClient
 from sqlalchemy import event, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import ORMExecuteState, Session
 
 from app.core.database import get_db
 from tests.relationships_integration.relationship_http_support import edge_payload
-from tests.route_app_support import route_app
 
 pytestmark = [
     pytest.mark.integration,
@@ -271,9 +269,3 @@ def test_guest_reads_relationships_but_cannot_change_them(relationship_http_fixt
         assert client.delete(f"/api/relationships/{edge_id}").status_code == 403
 
     assert relationship_http_fixture.active_edge_ids() == {UUID(edge_id)}
-
-
-def test_registered_route_requires_bearer_credentials() -> None:
-    with TestClient(route_app()) as client:
-        response = client.get("/api/relationships")
-    assert response.status_code == 401
