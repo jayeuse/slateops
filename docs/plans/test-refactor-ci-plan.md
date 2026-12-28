@@ -800,8 +800,9 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-08 | Merged: #350 |
 | PR-09 | Merged: #351. Pilot H2 missed its limit: 16 × 2 |
 | PR-10 | Merged: #352 |
-| PR-11 | PR open: #353 |
-| PR-12 to PR-13 | Not started |
+| PR-11 | Merged: #353 |
+| PR-12 | In progress |
+| PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
