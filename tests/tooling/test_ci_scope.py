@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import http.client
 import io
 import json
+import os
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+import urllib.error
+from contextlib import contextmanager, redirect_stdout
+from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
@@ -187,8 +191,189 @@ class CiScopeTests(unittest.TestCase):
                     "reason_server_image",
                     "run_docs",
                     "reason_docs",
+                    "heavy_frontend",
+                    "heavy_backend",
+                    "tested",
                 ],
             )
+
+    def test_a_merge_of_the_tree_that_a_green_pull_request_tested_skips_only_the_heavy_lanes(self):
+        with self._merge() as (root, head):
+            outputs, summary = self._outputs(root, self._api(head))
+
+        self.assertEqual((outputs["run_backend"], outputs["heavy_backend"]), ("true", "false"))
+        self.assertEqual((outputs["run_frontend"], outputs["heavy_frontend"]), ("true", "false"))
+        self.assertEqual(outputs["run_server_image"], "true")
+        for text in (outputs["tested"], summary):
+            self.assertIn("pull request #7", text)
+            self.assertIn("run 41", text)
+            self.assertRegex(text, r"tree [0-9a-f]{40}")
+
+    def test_every_doubt_about_the_tested_tree_runs_every_lane(self):
+        green = {"conclusion": "success"}
+        cases = {
+            "no run": {"runs": []},
+            "failed run": {"run": {"conclusion": "failure"}},
+            "cancelled run": {"run": {"conclusion": "cancelled"}},
+            "unfinished run": {"run": {"status": "in_progress", "conclusion": None}},
+            "run of another commit": {"run": {"head_sha": "0" * 40}},
+            "run of another event": {"run": {"event": "push"}},
+            "run of another workflow": {"run": {"path": ".github/workflows/other.yml"}},
+            "run of another repository": {"run": {"head_repository": {"full_name": "x/fork"}}},
+            "skipped lane": {"jobs": [green, {"conclusion": "skipped"}]},
+            "no jobs": {"jobs": []},
+            "more jobs than the answer holds": {"jobs": [green], "total": 101},
+            "API error": {"error": OSError("down")},
+            "answer that ends early": {"error": http.client.IncompleteRead(b"{")},
+            "Git error": {"error": ci_scope.ClassificationError("Git command failed")},
+            "answer that is not JSON": {"error": ValueError("not JSON")},
+            "answer without runs": {"answer": {}},
+            "answer of another shape": {"answer": []},
+        }
+        with self._merge() as (root, head):
+            for case, change in cases.items():
+                with self.subTest(case=case):
+                    outputs, summary = self._outputs(root, self._api(head, **change))
+                    self.assertEqual(outputs["heavy_backend"], "true")
+                    self.assertEqual(outputs["heavy_frontend"], "true")
+                    self.assertIn("Every lane runs", summary)
+            for case, change in {
+                "pull request": {"GITHUB_EVENT_NAME": "pull_request"},
+                "manual run": {"GITHUB_EVENT_NAME": "workflow_dispatch"},
+                "other branch": {"GITHUB_REF": "refs/heads/other"},
+                "no token": {"GH_TOKEN": ""},
+                "no repository": {"GITHUB_REPOSITORY": ""},
+            }.items():
+                with self.subTest(case=case):
+                    outputs, _ = self._outputs(root, self._api(head), **change)
+                    self.assertEqual(outputs["heavy_backend"], "true")
+
+    def test_the_newest_run_of_the_commit_decides(self):
+        with self._merge() as (root, head):
+            old = self._run(head) | {"id": 40, "run_number": 1}
+            new = self._run(head) | {"run_number": 2, "conclusion": "failure"}
+            for runs in ([old, new], [new, old]):
+                outputs, _ = self._outputs(root, self._api(head, runs=runs))
+                self.assertEqual(outputs["heavy_backend"], "true")
+
+    def test_a_direct_commit_and_a_merge_with_another_tree_run_every_lane(self):
+        with self._merge() as (root, head):
+            self._write(root, "backend/app/direct.py")
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "direct")
+            outputs, _ = self._outputs(root, self._api(head))
+            self.assertEqual(outputs["heavy_backend"], "true")
+        with self._merge(behind=True) as (root, head):
+            outputs, _ = self._outputs(root, self._api(head))
+            self.assertEqual(outputs["heavy_backend"], "true")
+
+    def test_a_change_outside_a_side_never_starts_its_heavy_lanes(self):
+        with self._merge(change="docs/note.md") as (root, head):
+            outputs, summary = self._outputs(root, self._api(head))
+        self.assertEqual((summary, outputs["tested"]), ("", ""))
+        self.assertEqual((outputs["run_backend"], outputs["heavy_backend"]), ("false", "false"))
+        self.assertEqual((outputs["run_frontend"], outputs["heavy_frontend"]), ("false", "false"))
+
+    def test_the_api_answer_is_read_again_only_when_another_try_can_help(self):
+        def refused(code: int) -> urllib.error.HTTPError:
+            return urllib.error.HTTPError("https://api.invalid/x", code, "no", Message(), None)
+
+        def read(*answers: object) -> tuple[object, int]:
+            with (
+                patch.object(ci_scope.urllib.request, "urlopen", side_effect=answers) as opened,
+                patch.object(ci_scope.time, "sleep"),
+            ):
+                try:
+                    return ci_scope.read_api("https://api.invalid/x", "secret"), opened.call_count
+                except (OSError, http.client.HTTPException) as error:
+                    return type(error), opened.call_count
+
+        for error in (OSError("down"), http.client.IncompleteRead(b"{"), refused(502)):
+            with self.subTest(error=error):
+                self.assertEqual(read(error, io.BytesIO(b'{"ok": 1}')), ({"ok": 1}, 2))
+                self.assertEqual(read(error, error, error), (type(error), 3))
+        self.assertEqual(read(refused(403)), (urllib.error.HTTPError, 1))
+
+    @contextmanager
+    def _merge(self, change: str = "scripts/tool.py", behind: bool = False):
+        """A repository whose HEAD merges one pull request; `behind` gives it another tree."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git(root, "init", "-qb", "main")
+            self._write(root, "README.md")
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "base")
+            git(root, "checkout", "-qb", "work")
+            self._write(root, change)
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "work")
+            head = git(root, "rev-parse", "HEAD")
+            git(root, "checkout", "-q", "main")
+            if behind:
+                self._write(root, "backend/app/other.py")
+                git(root, "add", ".")
+                git(root, "commit", "-qm", "other")
+            git(root, "merge", "-q", "--no-ff", "-m", "Merge pull request #7 from x/work", "work")
+            yield root, head
+
+    @staticmethod
+    def _run(head: str) -> dict[str, object]:
+        return {
+            "id": 41,
+            "run_number": 1,
+            "event": "pull_request",
+            "path": ".github/workflows/backend.yml",
+            "status": "completed",
+            "conclusion": "success",
+            "head_sha": head,
+            "head_repository": {"full_name": "owner/name"},
+        }
+
+    def _api(self, head: str, **change):
+        runs = change.get("runs", [self._run(head) | change.get("run", {})])
+        jobs = change.get("jobs", [{"conclusion": "success"}])
+
+        def answer(url: str, token: str) -> object:
+            self.assertEqual(token, "secret")
+            self.assertTrue(url.startswith("https://api.github.com/repos/owner/name/actions/"))
+            if "error" in change:
+                raise change["error"]
+            if "answer" in change:
+                return change["answer"]
+            if "/jobs?" in url:
+                return {"total_count": change.get("total", len(jobs)), "jobs": jobs}
+            self.assertIn(f"/workflows/backend.yml/runs?event=pull_request&head_sha={head}", url)
+            return {"workflow_runs": runs}
+
+        return answer
+
+    def _outputs(self, root: Path, api, **change: str) -> tuple[dict[str, str], str]:
+        """What the scope step of a push to `main` writes for the repository in `root`."""
+        output, summary = root.parent / f"{root.name}.out", root.parent / f"{root.name}.md"
+        environment = {
+            "GITHUB_EVENT_NAME": "push",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_REPOSITORY": "owner/name",
+            "GITHUB_STEP_SUMMARY": str(summary),
+            "GH_TOKEN": "secret",
+        }
+        try:
+            with (
+                patch.dict(os.environ, environment | change),
+                patch.object(ci_scope, "read_api", side_effect=api),
+                patch.object(ci_scope, "ROOT", root),
+                redirect_stdout(io.StringIO()),
+            ):
+                base = git(root, "rev-parse", "HEAD^1")
+                arguments = ["--base", base, "--workflow", "backend.yml"]
+                self.assertEqual(ci_scope.main([*arguments, "--github-output", str(output)]), 0)
+            lines = output.read_text().splitlines()
+            return dict(
+                line.split("=", 1) for line in lines
+            ), summary.read_text() if summary.exists() else ""
+        finally:
+            output.unlink(missing_ok=True)
+            summary.unlink(missing_ok=True)
 
     @staticmethod
     def _write(root: Path, relative: str) -> None:

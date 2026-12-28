@@ -8,19 +8,28 @@ branch delta, staged and unstaged edits, and non-ignored untracked files.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
+import os
+import re
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
+ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 GATE_NAMES: Final[tuple[str, ...]] = (
     "frontend",
     "backend",
     "server_image",
     "docs",
 )
+# The gates with lanes that a push to `main` skips when a pull request tested the same tree.
+HEAVY_GATE_NAMES: Final[tuple[str, ...]] = ("frontend", "backend")
 
 _FRONTEND_PREFIX = "frontend/"
 # Root files that only the frontend build reads (CI and the server image use the pin).
@@ -68,6 +77,10 @@ _KNOWN_ROOT_FILES: Final[frozenset[str]] = frozenset(
 
 class ClassificationError(RuntimeError):
     """Raised when Git cannot provide a trustworthy change set."""
+
+
+class UntestedTreeError(RuntimeError):
+    """Raised when no green pull request run is known to have tested this exact tree."""
 
 
 @dataclass(frozen=True)
@@ -351,13 +364,90 @@ def classify_changes(root: Path, base: str | None) -> ChangeScope:
         return _fail_closed((), resolved, str(error))
 
 
+def read_api(url: str, token: str) -> Any:
+    """Read one GitHub API answer; try again after a network or server error."""
+
+    request = urllib.request.Request(
+        url,
+        headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}"},
+    )
+    for pause in (2, 4, None):
+        try:
+            with urllib.request.urlopen(request, timeout=10) as answer:
+                return json.load(answer)
+        except (OSError, http.client.HTTPException) as error:
+            refused = isinstance(error, urllib.error.HTTPError) and error.code < 500
+            if refused or pause is None:
+                raise
+            time.sleep(pause)
+
+
+def tested_tree(root: Path, workflow: str) -> str:
+    """Name the green pull request run that tested the tree of this push to `main`, or raise.
+
+    The pull request workflows check out the head of the pull request, and a merge commit
+    keeps that head as its second parent. When both have the same tree, `main` has nothing
+    that the run did not test. Every lane of that run must have run: a green run can also
+    hold skipped jobs.
+    """
+
+    repository, token = os.getenv("GITHUB_REPOSITORY"), os.getenv("GH_TOKEN")
+    if (os.getenv("GITHUB_EVENT_NAME"), os.getenv("GITHUB_REF")) != ("push", "refs/heads/main"):
+        raise UntestedTreeError("this is not a push to main")
+    if not repository or not token:
+        raise UntestedTreeError("the repository or the token is missing")
+    try:
+        parents = _run_git(root, ["rev-parse", "HEAD^@"]).decode().split()
+        if len(parents) != 2:
+            raise UntestedTreeError("the pushed commit is not the merge of a pull request")
+        head = parents[1]
+        tree, head_tree = _run_git(
+            root, ["rev-parse", "HEAD^{tree}", f"{head}^{{tree}}"]
+        ).decode().split()  # fmt: skip
+        if tree != head_tree:
+            raise UntestedTreeError("the merge has another tree than its pull request")
+        actions = f"https://api.github.com/repos/{repository}/actions"
+        runs = [
+            run
+            for run in read_api(
+                f"{actions}/workflows/{workflow}/runs?event=pull_request&head_sha={head}", token
+            )["workflow_runs"]
+            if run["event"] == "pull_request"
+            and run["head_sha"] == head
+            and run["path"] == f".github/workflows/{workflow}"
+            and run["head_repository"]["full_name"] == repository
+        ]
+        if not runs:
+            raise UntestedTreeError(f"no pull request run tested {head}")
+        run = max(runs, key=lambda run: int(run["run_number"]))
+        if (run["status"], run["conclusion"]) != ("completed", "success"):
+            raise UntestedTreeError(f"run {int(run['id'])} of the pull request is not green")
+        jobs = read_api(f"{actions}/runs/{int(run['id'])}/jobs?per_page=100", token)
+        conclusions = [job["conclusion"] for job in jobs["jobs"]]
+        if len(conclusions) != jobs["total_count"] or set(conclusions) != {"success"}:
+            raise UntestedTreeError(f"run {int(run['id'])} did not run every lane")
+        subject = _run_git(root, ["log", "-1", "--format=%s"]).decode("utf-8", errors="replace")
+    except (
+        ClassificationError,
+        OSError,
+        http.client.HTTPException,
+        LookupError,
+        TypeError,
+        ValueError,
+    ) as error:
+        raise UntestedTreeError(f"the evidence cannot be read: {type(error).__name__}") from error
+    number = re.match(r"Merge pull request #(\d+) ", subject)
+    name = f"pull request #{number[1]}" if number else f"the pull request with head {head}"
+    return f"{name}, run {int(run['id'])}, tested the same tree {tree}"
+
+
 def _github_value(value: str) -> str:
     """Encode control characters for GitHub's environment-file format."""
 
     return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
-def write_github_output(scope: ChangeScope, destination: Path) -> None:
+def write_github_output(scope: ChangeScope, destination: Path, tested: str | None = None) -> None:
     """Append stable gate outputs for a GitHub Actions step."""
 
     lines = [f"base={_github_value(scope.base_ref or '')}"]
@@ -365,6 +455,10 @@ def write_github_output(scope: ChangeScope, destination: Path) -> None:
         decision = scope.decisions[name]
         lines.append(f"run_{name}={'true' if decision.run else 'false'}")
         lines.append(f"reason_{name}={_github_value(decision.reason)}")
+    for name in HEAVY_GATE_NAMES:
+        heavy = scope.decisions[name].run and tested is None
+        lines.append(f"heavy_{name}={'true' if heavy else 'false'}")
+    lines.append(f"tested={_github_value(tested or '')}")
     with destination.open("a", encoding="utf-8") as output:
         output.write("\n".join(lines) + "\n")
 
@@ -380,13 +474,28 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="Optional GitHub Actions environment-file path to receive gate outputs",
     )
+    parser.add_argument(
+        "--workflow",
+        help="Workflow file name: a push to main skips the heavy lanes of a tree that a green "
+        "pull request run of this workflow tested",
+    )
     args = parser.parse_args(argv)
-    root = Path(__file__).resolve().parents[1]
-    scope = classify_changes(root, args.base)
+    scope = classify_changes(ROOT, args.base)
     print(json.dumps(scope.as_dict(), indent=2, sort_keys=True))
+    tested = None
+    if args.workflow and any(scope.decisions[name].run for name in HEAVY_GATE_NAMES):
+        try:
+            tested = tested_tree(ROOT, args.workflow)
+            note = f"The heavy lanes do not run again: {tested}."
+        except UntestedTreeError as error:
+            note = f"Every lane runs that the change needs: {error}."
+        print(note, file=sys.stderr)
+        if os.getenv("GITHUB_STEP_SUMMARY"):
+            with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+                summary.write(note + "\n")
     if args.github_output is not None:
         try:
-            write_github_output(scope, args.github_output)
+            write_github_output(scope, args.github_output, tested)
         except OSError as error:
             print(f"Cannot write GitHub output: {error}", file=sys.stderr)
             return 2

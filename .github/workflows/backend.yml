@@ -11,6 +11,8 @@ concurrency:
 
 permissions:
   contents: read
+  # ci_scope.py reads the pull request run that tested a merged tree.
+  actions: read
 
 jobs:
   changes:
@@ -20,6 +22,8 @@ jobs:
       run_backend: ${{ steps.scope.outputs.run_backend }}
       run_server_image: ${{ steps.scope.outputs.run_server_image }}
       reason_backend: ${{ steps.scope.outputs.reason_backend }}
+      heavy_backend: ${{ steps.scope.outputs.heavy_backend }}
+      tested: ${{ steps.scope.outputs.tested }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,12 +38,16 @@ jobs:
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # Only a push may ask whether a pull request tested this tree. Code of a pull
+          # request never gets the token.
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             BASE_SHA="$(git merge-base "$BASE_SHA" HEAD)"
           fi
-          python3 scripts/ci_scope.py --base "$BASE_SHA" --github-output "$GITHUB_OUTPUT"
+          python3 scripts/ci_scope.py --base "$BASE_SHA" \
+            --workflow backend.yml --github-output "$GITHUB_OUTPUT"
       - name: Refuse weakened tests (plan item 14)
         env:
           BASE_SHA: ${{ steps.scope.outputs.base }}
@@ -114,30 +122,30 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - *classify-changes
-      - if: steps.scope.outputs.run_backend == 'true'
+      - if: steps.scope.outputs.heavy_backend == 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - if: steps.scope.outputs.run_backend == 'true'
+      - if: steps.scope.outputs.heavy_backend == 'true'
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           # Match the development machine (uv 0.12); bump both together.
           version: "0.12.x"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - if: steps.scope.outputs.run_backend == 'true'
+      - if: steps.scope.outputs.heavy_backend == 'true'
         run: uv sync --locked
       # Runners come in two speeds (docs/plans/ci-speed.md 1.1); this confirms the cause.
       - name: Report the runner CPU
-        if: steps.scope.outputs.run_backend == 'true'
+        if: steps.scope.outputs.heavy_backend == 'true'
         run: grep -m1 'model name' /proc/cpuinfo | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run the unit lane without a stack
-        if: steps.scope.outputs.run_backend == 'true'
+        if: steps.scope.outputs.heavy_backend == 'true'
         env:
           COVERAGE_BASE_REF: ${{ steps.scope.outputs.base }}
         run: uv run python tests/backend_coverage.py unit --workers 4 --part ${{ matrix.part }}/4
       - name: Upload unit lane coverage data
-        if: always() && steps.scope.outputs.run_backend == 'true'
+        if: always() && steps.scope.outputs.heavy_backend == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-coverage-unit-${{ matrix.part }}
@@ -169,7 +177,7 @@ jobs:
       # Python installs during these pulls. The Caddy step waits for their end. A pull that
       # fails or stalls ends here, and the runner pulls the missing image again.
       - name: Pull the test images in the background
-        if: steps.scope.outputs.run_backend == 'true'
+        if: steps.scope.outputs.heavy_backend == 'true'
         shell: bash
         run: |
           images="$(grep -ohE '[a-z0-9./_-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}' \
@@ -177,21 +185,21 @@ jobs:
           for image in $images; do
             nohup timeout 200 docker pull --quiet "$image" >/dev/null 2>&1 &
           done
-      - if: steps.scope.outputs.run_backend == 'true'
+      - if: steps.scope.outputs.heavy_backend == 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - if: steps.scope.outputs.run_backend == 'true'
+      - if: steps.scope.outputs.heavy_backend == 'true'
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           # Match the development machine (uv 0.12); bump both together.
           version: "0.12.x"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - if: steps.scope.outputs.run_backend == 'true'
+      - if: steps.scope.outputs.heavy_backend == 'true'
         run: uv sync --locked
       - name: Provision pinned native Caddy
-        if: steps.scope.outputs.run_backend == 'true'
+        if: steps.scope.outputs.heavy_backend == 'true'
         timeout-minutes: 8
         shell: bash
         run: |
@@ -217,12 +225,12 @@ jobs:
           timeout 10 "$caddy_dir/caddy" version
           printf '%s\n' "$caddy_dir" >> "${GITHUB_PATH:?}"
       - name: Record memory and disk use in the background
-        if: steps.scope.outputs.run_backend == 'true'
+        if: steps.scope.outputs.heavy_backend == 'true'
         run: |
           nohup sh -c 'while sleep 5; do free -m | awk "/^Mem:/ {print \$3}"; done' \
             > "$RUNNER_TEMP/memory-used-mb" 2>/dev/null &
       - name: Run two test shards, each on its own disposable Supabase stack
-        if: steps.scope.outputs.run_backend == 'true'
+        if: steps.scope.outputs.heavy_backend == 'true'
         env:
           COVERAGE_BASE_REF: ${{ steps.scope.outputs.base }}
           RUNNER: ${{ matrix.runner }}
@@ -230,13 +238,13 @@ jobs:
           uv run python -m tests.parallel_coverage --shards 24
           --groups "$((2 * RUNNER - 1))" "$((2 * RUNNER))"
       - name: Report the highest memory use and the free disk space
-        if: always() && steps.scope.outputs.run_backend == 'true'
+        if: always() && steps.scope.outputs.heavy_backend == 'true'
         run: |
           printf 'Highest memory use: %s MB of %s MB\n' \
             "$(sort -n "$RUNNER_TEMP/memory-used-mb" | tail -1)" "$(free -m | awk '/^Mem:/ {print $2}')"
           df -h --output=avail,target / | tail -1
       - name: Upload shard coverage data
-        if: always() && steps.scope.outputs.run_backend == 'true'
+        if: always() && steps.scope.outputs.heavy_backend == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-coverage-shards-${{ matrix.runner }}
@@ -253,7 +261,7 @@ jobs:
   reset-acceptance:
     # After `quality`, so that it frees a runner for the lanes that every change waits for.
     needs: [changes, quality]
-    if: needs.changes.outputs.run_backend == 'true'
+    if: needs.changes.outputs.heavy_backend == 'true'
     runs-on: ubuntu-latest
     # Stays above the 5-minute image pull budget of the test stack.
     timeout-minutes: 7
@@ -324,7 +332,7 @@ jobs:
       # The lanes read the scope themselves: one that skipped itself although the backend
       # changed succeeds without evidence, so the combine step fails.
       COMBINE: >-
-        ${{ needs.changes.outputs.run_backend == 'true'
+        ${{ needs.changes.outputs.heavy_backend == 'true'
         && needs.unit.result == 'success' && needs.coverage.result == 'success' }}
     steps:
       - if: env.COMBINE == 'true'
@@ -386,20 +394,28 @@ jobs:
           COVERAGE: ${{ needs.coverage.result }}
           RESET: ${{ needs.reset-acceptance.result }}
           CONTAINER: ${{ needs.container.result }}
+          HEAVY_BACKEND: ${{ needs.changes.outputs.heavy_backend }}
           REASON: ${{ needs.changes.outputs.reason_backend }}
+          TESTED: ${{ needs.changes.outputs.tested }}
         run: |
           test "$CHANGES" = "success"
-          if [ "$RUN_BACKEND" = "true" ]; then
-            test "$QUALITY" = "success"
-            test "$UNIT" = "success"
-            test "$COVERAGE" = "success"
+          # Without heavy work the unit and coverage jobs still start, read the scope and stop.
+          test "$UNIT" = "success"
+          test "$COVERAGE" = "success"
+          if [ "$HEAVY_BACKEND" = "true" ]; then
             test "$RESET" = "success"
           else
-            test "$RUN_BACKEND" = "false"
-            test "$QUALITY" = "skipped"
-            test "$UNIT" = "success"
-            test "$COVERAGE" = "success"
+            test "$HEAVY_BACKEND" = "false"
             test "$RESET" = "skipped"
+          fi
+          if [ "$RUN_BACKEND" = "true" ]; then
+            test "$QUALITY" = "success"
+            test "$HEAVY_BACKEND" = "true" || test -n "$TESTED"
+            printf 'Tested before this push: %s\n' "${TESTED:-no, so every lane ran}"
+          else
+            test "$RUN_BACKEND" = "false"
+            test "$HEAVY_BACKEND" = "false"
+            test "$QUALITY" = "skipped"
             printf 'Backend checks skipped: %s\n' "$REASON"
           fi
           if [ "$RUN_SERVER_IMAGE" = "true" ]; then

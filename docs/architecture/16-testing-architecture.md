@@ -46,14 +46,25 @@ fails when a file has an integration test and does not name the mark. It skips t
 with the line `pytestmark = pytest.mark.integration`, because they hold no unit test. A
 job starts to pull the images before Python installs. These jobs start at once: each
 reads the scope itself and stops when the backend did not change. A job that stops
-although the backend changed leaves no evidence, so the gate fails. The two Caddy proofs use fixed
+although the backend changed leaves no evidence, so the gate fails.
+
+A push to `main` does not run the heavy lanes again when a green pull request run of the
+same workflow tested the same tree: the unit and coverage jobs and `reset-acceptance`, and
+the frontend build, isolated, HTTP and `measure` jobs. [`ci_scope.py`](../../scripts/ci_scope.py)
+compares the merge commit with its second parent, the head that the pull request run checked
+out, and needs every job of that run to be green and none skipped. A direct commit, another
+tree, or evidence that it cannot read runs every lane. The light checks, the server image,
+and both `verify` jobs always run, and the job summary names the pull request, the run, and
+the tree. When one of these jobs could not read the evidence, use "Re-run all jobs".
+
+The two Caddy proofs use fixed
 ports, so `fixed_ports` in [`caddy_runtime.py`](../../backend/tests/caddy_runtime.py)
 lets one shard at a time own them. A local coverage run keeps the unit lane as one part.
 The commands and combine guards live in
 [`backend_coverage.py`](../../backend/tests/backend_coverage.py).
 `pytest-split` balances the integration shards with
 `backend/tests/.test_durations` and the unit parts with
-`backend/tests/.test_durations_unit`. Each CI run uploads fresh durations in the
+`backend/tests/.test_durations_unit`. Each CI run with these jobs uploads fresh durations in the
 `backend-coverage` artifact (`test-durations.json` and `unit-durations.json`); commit
 them again when the median test times of the shards or parts, over 3 full runs, spread more than 20%. Locally, a shard uses the last combined run's durations
 (`backend/test-results/coverage/test-durations.json`) when they are newer than the

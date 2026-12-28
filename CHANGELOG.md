@@ -40,6 +40,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 - Internal: the automated database checks run two at a time on each machine, so they finish sooner. (#354)
 - Internal: database checks start at once, and one final check reads all their results. (#355)
+- Internal: a merged change is not tested a second time when its pull request already tested the same files. (#358)
 - Internal: the automated server checks run in more parallel parts. (#353)
 - Internal: the automated database checks start sooner on each change. (#352)
 - Internal: the automated browser checks finish in about half the time. (#351)
