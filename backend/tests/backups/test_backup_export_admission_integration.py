@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.systems.access.identity.models import IdentityRateLimitBucket, IdentitySession
 from app.systems.access.identity.rate_limits import login_fingerprint
 from app.systems.access.users.models import Membership
+from app.systems.manage.backups.models import BackupExportOperation
 from tests.backups.export_support import stored_export
 
 pytestmark = pytest.mark.integration
@@ -186,9 +187,11 @@ def test_export_row_lock_wait_cannot_admit_a_now_expired_presented_credential(
     assert not events
 
 
-@pytest.mark.parametrize(
-    ("shape", "chunked"),
-    [
+def test_admission_route_family_bounds_secret_body_before_parsing_or_provider(
+    ready_export, subtests
+):
+    world = ready_export
+    for shape, chunked in [
         # The selector table in test_backup_export_contracts.py owns which paths get the
         # limit; the follow-up request depends on the path shape only, so the chunked
         # body is proved once, on the canonical path.
@@ -197,40 +200,59 @@ def test_export_row_lock_wait_cannot_admit_a_now_expired_presented_credential(
         ("compact", False),
         ("braced", False),
         ("invalid", False),
-    ],
-)
-def test_admission_route_family_bounds_secret_body_before_parsing_or_provider(
-    ready_export, shape, chunked
-):
-    world = ready_export
-    segment = {
-        "canonical": str(world.export_id),
-        "compact": world.export_id.hex,
-        "braced": "{" + str(world.export_id) + "}",
-        "invalid": "not-a-uuid",
-    }[shape]
-    path = f"/api/backups/exports/{segment}/download-admission"
-    body = b'{"password":"' + b"x" * 2000 + b'"}'
-    before = world.auth.calls.count(("POST", "/auth/v1/token"))
-    response = world.auth.client.post(
-        path,
-        headers={**world.csrf_headers, "Content-Type": "application/json"},
-        content=(part for part in (body[:900], body[900:])) if chunked else body,
-    )
-    assert response.status_code == 413 and response.headers["cache-control"] == "no-store"
-    assert "x" * 128 not in response.text
-    assert world.auth.calls.count(("POST", "/auth/v1/token")) == before
-    row, events = stored_export(world)
-    assert row.admission_digest is None and not events
-    bounded = world.auth.client.post(
-        path,
-        headers=world.csrf_headers,
-        json={"password": world.auth.password},
-    )
-    assert bounded.status_code == (422 if shape == "invalid" else 200)
-    assert world.auth.password not in bounded.text
-    if shape == "invalid":
-        assert world.auth.calls.count(("POST", "/auth/v1/token")) == before
-        assert stored_export(world)[0].admission_digest is None
-    else:
-        assert f"Path={world.path}/content" in bounded.headers["set-cookie"]
+    ]:
+        with subtests.test(shape=shape, chunked=chunked):
+            row, events = stored_export(world)
+            assert (
+                row.admission_digest,
+                row.admission_actor_id,
+                row.admission_session_id,
+                row.admission_expires_at,
+            ) == (None, None, None, None)
+            assert not events
+            assert world.auth.client.cookies.get("slateops_export_admission") is None
+            try:
+                segment = {
+                    "canonical": str(world.export_id),
+                    "compact": world.export_id.hex,
+                    "braced": "{" + str(world.export_id) + "}",
+                    "invalid": "not-a-uuid",
+                }[shape]
+                path = f"/api/backups/exports/{segment}/download-admission"
+                body = b'{"password":"' + b"x" * 2000 + b'"}'
+                before = world.auth.calls.count(("POST", "/auth/v1/token"))
+                response = world.auth.client.post(
+                    path,
+                    headers={**world.csrf_headers, "Content-Type": "application/json"},
+                    content=(part for part in (body[:900], body[900:]))
+                    if chunked
+                    else body,
+                )
+                assert (
+                    response.status_code == 413
+                    and response.headers["cache-control"] == "no-store"
+                )
+                assert "x" * 128 not in response.text
+                assert world.auth.calls.count(("POST", "/auth/v1/token")) == before
+                row, events = stored_export(world)
+                assert row.admission_digest is None and not events
+                bounded = world.auth.client.post(
+                    path,
+                    headers=world.csrf_headers,
+                    json={"password": world.auth.password},
+                )
+                assert bounded.status_code == (422 if shape == "invalid" else 200)
+                assert world.auth.password not in bounded.text
+                if shape == "invalid":
+                    assert world.auth.calls.count(("POST", "/auth/v1/token")) == before
+                    assert stored_export(world)[0].admission_digest is None
+                else:
+                    assert f"Path={world.path}/content" in bounded.headers["set-cookie"]
+            finally:
+                with Session(world.auth.owner) as db:
+                    row = db.get(BackupExportOperation, world.export_id)
+                    row.admission_digest = row.admission_actor_id = row.admission_session_id = (
+                        row.admission_expires_at
+                    ) = None
+                    db.commit()
+                world.auth.client.cookies.delete("slateops_export_admission")
