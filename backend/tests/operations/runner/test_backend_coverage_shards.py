@@ -377,6 +377,14 @@ def test_unit_lane_runs_its_part_and_records_it(
     commands: list[list[str]] = []
     backend = _backend(tmp_path)
     output = tmp_path / "out"
+    (backend / "tests").mkdir()
+    for name, text in (
+        ("rows", "import pytest\n\npytestmark = pytest.mark.integration\n"),
+        ("mixed", "@pytest.mark.integration\ndef test_rows(): ...\ndef test_plain(): ...\n"),
+        ("nested", "class TestRows:\n    pytestmark = pytest.mark.integration\n"),
+        ("rules", "def test_plain(): ...\n"),
+    ):
+        (backend / f"tests/test_{name}.py").write_text(text)
     monkeypatch.delenv("TEST_DATABASE_URL", raising=False)
     monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)
     monkeypatch.setattr(backend_coverage.subprocess, "check_output", lambda *_a, **_k: "head\n")
@@ -396,6 +404,13 @@ def test_unit_lane_runs_its_part_and_records_it(
         "4",
     ]
     assert command[command.index("--dist") + 1] == "worksteal"
+    # Only a file whose own line marks every test is left out.
+    assert [option for option in command if option.startswith("tests/")] == [
+        "tests/test_mixed.py",
+        "tests/test_nested.py",
+        "tests/test_rules.py",
+    ]
+    assert "addopts=-p no:randomly" in command
     assert [option for option in command if option.startswith(("--split", "--group", "--dur"))] == (
         split
     )

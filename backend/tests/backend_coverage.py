@@ -12,6 +12,11 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+if __package__:
+    from .integration_files import integration_files, unit_files
+else:
+    from integration_files import integration_files, unit_files
+
 COUNT_KEYS = ("tests", "failures", "errors", "skipped")
 # A local parallel run gives each shard its own folder; CI and single runs use the default.
 OUTPUT_OVERRIDE = "SLATEOPS_COVERAGE_OUTPUT"
@@ -189,10 +194,8 @@ def run_gate(backend, output):
 
 def run_backend_coverage(run, backend, private, environment, run_id, shard=None):
     if __package__:
-        from .integration_files import integration_files
         from .postgres_runtime import assert_runner_database_url
     else:
-        from integration_files import integration_files
         from postgres_runtime import assert_runner_database_url
 
     output = coverage_output(backend)
@@ -345,6 +348,10 @@ def run_unit_lane(backend, output, workers, part=(1, 1)):
             "-m",
             "pytest",
             "-q",
+            *unit_files(backend),
+            # No text report, as in a stack shard.
+            "-o",
+            "addopts=-p no:randomly",
             "-m",
             "not integration",
             "-n",

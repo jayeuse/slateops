@@ -33,17 +33,20 @@ are configured to extract the executable from the pinned test Caddy image and ad
 it to `PATH`; configuration does not establish hosted CI execution or native
 deployment acceptance.
 
-CI runs the stack-free tests (`not integration`) in three unit jobs, each with four
-workers and `--part N/3`. Ten integration-only jobs each run
-`--backend-coverage-shard N/10` on their own disposable stack. Neither a unit part
-nor an individual shard applies the coverage thresholds. The `coverage-gate` job
-combines the three unit parts and all ten shards, sums their test counts, and applies
-the 90% overall and changed-line gates to the complete report. A missing or duplicate
-unit part or shard, a skipped test, or evidence from a different source tree fails
-the gate. A shard reads only the test files that name `pytest.mark.integration`
-([`integration_files.py`](../../backend/tests/integration_files.py)). The unit
-lane fails when a file has an integration test and does not name the mark. A shard starts to pull its images before Python installs. A local coverage run keeps the unit lane as one part. The commands and combine
-guards live in [`backend_coverage.py`](../../backend/tests/backend_coverage.py).
+CI runs the stack-free tests (`not integration`) in four unit jobs, each with four
+workers and `--part N/4`. Ten integration-only jobs each run
+`--backend-coverage-shard N/10` on their own disposable stack. Neither a unit part nor an individual shard applies
+the coverage thresholds. The `coverage-gate` job combines the four unit parts and all
+ten shards, sums their test counts, and applies the 90% overall and changed-line gates
+to the complete report. A missing or duplicate unit part or shard, a skipped test, or
+evidence from a different source tree fails the gate. A shard reads only the test files
+that name `pytest.mark.integration`
+([`integration_files.py`](../../backend/tests/integration_files.py)). The unit lane
+fails when a file has an integration test and does not name the mark. It skips the files
+with the line `pytestmark = pytest.mark.integration`, because they hold no unit test. A
+shard starts to pull its images before Python installs. A local coverage run keeps the
+unit lane as one part. The commands and combine guards live in
+[`backend_coverage.py`](../../backend/tests/backend_coverage.py).
 `pytest-split` balances the integration shards with
 `backend/tests/.test_durations` and the unit parts with
 `backend/tests/.test_durations_unit`. Each CI run uploads fresh durations in the
