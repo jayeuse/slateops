@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: the automated server checks run in more parallel parts. (#353)
 - Internal: the automated database checks start sooner on each change. (#352)
 - Internal: the automated browser checks finish in about half the time. (#351)
 - Internal: the automated browser checks start sooner on each change. (#350)
