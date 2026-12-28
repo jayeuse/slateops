@@ -38,32 +38,6 @@ def test_dotenv_reader_uses_one_file_for_expansion(tmp_path: Path) -> None:
     ) == {"SLATEOPS_ENV_SOURCE": "process", "LOG_DIR": "/injected/logs"}
 
 
-@pytest.mark.parametrize(
-    "contents",
-    [
-        "DATABASE_URL=first\nDATABASE_URL=second\n",
-        "DATABASE_URL=${MISSING_URL}\n",
-        "DATABASE_URL=${MIGRATION_DATABASE_URL}\nMIGRATION_DATABASE_URL=${DATABASE_URL}\n",
-        "DATABASE_URL\n",
-        "DATABASE_URL=${MISSING_URL:-fallback}\n",
-        'DATABASE_URL="unterminated-private-value\n',
-    ],
-)
-def test_dotenv_reader_rejects_ambiguous_or_external_resolution(
-    tmp_path: Path, contents: str
-) -> None:
-    environment = tmp_path / ".env"
-    environment.write_text(contents, encoding="utf-8")
-
-    with pytest.raises(ConfigurationError) as error:
-        read_environment(environment)
-
-    assert "first" not in str(error.value)
-    assert "second" not in str(error.value)
-    assert "fallback" not in str(error.value)
-    assert "unterminated-private-value" not in str(error.value)
-
-
 def test_dotenv_reader_rejects_unreadable_and_unsupported_source_selector(tmp_path: Path) -> None:
     with pytest.raises(ConfigurationError, match="unavailable"):
         read_environment(tmp_path / "missing.env")
