@@ -42,25 +42,17 @@ def test_member_and_guest_upload_owned_normalized_avatar_without_shared_access(
     assert own.status_code == 200 and own.json()["creator_id"] == str(world.actor_id)
 
 
-@pytest.mark.parametrize(
-    "values",
-    [
-        {"expected_size": 2097153},
-        {"expected_size": 0},
-        {"record_id": "not-an-id"},
-        {"filename": "avatar.svg"},
-    ],
-)
-def test_avatar_reservation_refuses_invalid_bounds_parents_and_non_image_name(avatar_world, values):
+def test_avatar_reservation_refuses_invalid_bounds_parents_and_non_image_name(avatar_world):
+    """One HTTP case; test_boundaries.py owns all four avatar payloads."""
+
     world = avatar_world
     response = world.client.post(
         "/api/files",
         headers=world.headers(),
         json={
             "purpose": "user_avatar",
-            "filename": "avatar.png",
+            "filename": "avatar.svg",
             "expected_size": 10,
-            **values,
         },
     )
     assert response.status_code == 422, response.text

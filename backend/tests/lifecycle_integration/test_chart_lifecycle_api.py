@@ -20,43 +20,25 @@ def _reference(field):
 
 
 def _query(world, location):
-    query = world.grouped()
     if location == "dimension":
-        return "bar", query, world.label
-    query["dimension"] = _reference(world.person)
-    if location == "measure":
-        query.update(aggregation="sum", measure=_reference(world.amount))
-        return "bar", query, world.amount
-    if location in {"date_series", "grouped_date"}:
-        query.update(
-            date_field=_reference(world.date), from_date="2026-01-01", to_date="2026-01-31"
-        )
-        if location == "date_series":
-            query.pop("dimension")
-            query["mode"] = "date_series"
-        return "line" if location == "date_series" else "bar", query, world.date
-    definition = {"version": 1, location: [_reference(world.label)]}
-    if location == "filters":
-        definition[location][0].update(operator="eq", value="owned matching value")
-    return "records", {"module_id": str(world.module.id), "definition": definition}, world.label
+        return "bar", world.grouped(), world.label
+    return "records", {
+        "module_id": str(world.module.id),
+        "definition": {
+            "version": 1,
+            "filters": [
+                {**_reference(world.label), "operator": "eq", "value": "owned matching value"}
+            ],
+        },
+    }, world.label
 
 
-@pytest.mark.parametrize(
-    "location",
-    [
-        "dimension",
-        "measure",
-        "date_series",
-        "grouped_date",
-        "columns",
-        "filters",
-        "sort",
-        "search_fields",
-    ],
-)
+@pytest.mark.parametrize("location", ["dimension", "filters"])
 def test_retained_chart_query_blocks_every_typed_field_reference(
     chart_world, monkeypatch, location
 ):
+    """One grouped and one records case; test_chart_query_references.py owns all eight."""
+
     world = chart_world
     patch_password_boundary(monkeypatch, lambda: world.users["admin"].id, purge_enabled=True)
     kind, query, field = _query(world, location)

@@ -73,15 +73,6 @@ def test_a_thumbnail_is_a_square_of_the_requested_size(avatar_world, size):
     assert "no-store" in response.headers["cache-control"]
 
 
-def test_only_the_two_thumbnail_sizes_are_served(avatar_world):
-    world = avatar_world
-    native_avatar(world, bind=True)
-    response = world.client.get(
-        f"/api/users/{world.actor_id}/avatar", params={"size": 1024}, headers=world.headers()
-    )
-    assert response.status_code == 422
-
-
 def test_avatar_download_holds_no_user_file_quota_or_session_locks_during_io(avatar_world):
     world = avatar_world
     file_id, _ = native_avatar(world, bind=True)

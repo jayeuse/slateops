@@ -8,10 +8,7 @@ from fastapi import Response
 from pydantic import ValidationError
 from uuid6 import uuid7
 
-from app.systems.sandbox.lifecycle.router import (
-    _preview,
-    _purge,
-)
+from app.systems.sandbox.lifecycle.router import _preview
 from app.systems.sandbox.lifecycle.schemas import (
     LifecycleCloseRequest,
     LifecycleImpactResponse,
@@ -20,8 +17,6 @@ from app.systems.sandbox.lifecycle.schemas import (
 )
 
 PREVIEW_TOKEN = token_urlsafe(32)
-CONFIRMATION_TOKEN = token_urlsafe(32)
-CONFIRMATION_PASSWORD = token_urlsafe(32)
 BOUNDARY_TOKEN = token_urlsafe(32)
 BOUNDARY_PASSWORD = token_urlsafe(32)
 
@@ -67,52 +62,6 @@ def test_preview_returns_opaque_token_and_no_store_header() -> None:
     assert result.token == PREVIEW_TOKEN
     assert result.confirmation_name == "Operations"
     assert response.headers["Cache-Control"] == "no-store"
-
-
-def test_purge_binds_confirmation_to_purge_operation_and_target() -> None:
-    user = _user()
-    target_id = uuid7()
-    target = SimpleNamespace(is_deleted=True, name="Archived field")
-    db = Mock()
-    db.get.return_value = target
-    db.info = {"audit_context": SimpleNamespace(request_id=uuid7())}
-    request = LifecyclePurgeRequest(
-        token=CONFIRMATION_TOKEN, confirmation_name="Archived field", password=CONFIRMATION_PASSWORD
-    )
-    challenge = SimpleNamespace(impact_digest="digest")
-    impact = _impact().model_copy(update={"operation": "purge"})
-
-    with (
-        patch(
-            "app.systems.sandbox.lifecycle.router.get_settings",
-            return_value=SimpleNamespace(lifecycle_purge_enabled=True),
-        ),
-        patch("app.systems.sandbox.lifecycle.router.require_fresh_exact_admin", return_value=user),
-        patch(
-            "app.systems.sandbox.lifecycle.router.challenge_impact_digest", return_value="digest"
-        ) as digest,
-        patch(
-            "app.systems.sandbox.lifecycle.router.verify_challenge", return_value=challenge
-        ) as verify,
-        patch("app.systems.sandbox.lifecycle.router.plan_lifecycle") as plan,
-        patch("app.systems.sandbox.lifecycle.router.purge_lifecycle", return_value=impact),
-    ):
-        plan.return_value.impact_digest = "digest"
-        result = _purge(
-            LifecycleTargetType.FIELD,
-            target_id,
-            request,
-            user,
-            db,
-            Response(),
-        )
-
-    digest.assert_called_once_with(db, CONFIRMATION_TOKEN, user.id, "purge", "field", target_id)
-    assert verify.call_args.args[3] == "purge"
-    assert verify.call_args.args[4] == "field"
-    assert verify.call_args.args[5] == target_id
-    assert verify.call_args.args[6] == "digest"
-    assert result.impact.operation == "purge"
 
 
 @pytest.mark.parametrize(

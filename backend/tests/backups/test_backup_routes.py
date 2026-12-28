@@ -91,25 +91,17 @@ def test_non_admin_cannot_read_or_write_backup_authority(
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize(
-    "payload",
-    (
-        {"revision": 1},
-        {"revision": True, "schedule": "daily"},
-        {"revision": "1", "schedule": "daily"},
-        {"revision": 1, "schedule": "hourly"},
-        {"revision": 1, "retention_days": 14},
-        {"revision": 1, "retention_days": "7"},
-        {"revision": 1, "schedule": None},
-        {"revision": 1, "installation_id": "foreign"},
-    ),
-)
-def test_policy_invalid_inputs_make_no_partial_write(
-    integration_db: Session, payload: dict
-) -> None:
+def test_policy_invalid_inputs_make_no_partial_write(integration_db: Session) -> None:
+    """One HTTP case; test_backup_policy_contracts.py owns all eight policy bodies."""
+
     admin = make_operator(integration_db, add_user(integration_db, role=UserRole.ADMIN))
     with _client(route_app(), admin, integration_db) as client:
-        assert client.patch("/api/backups/status", json=payload).status_code == 422
+        assert (
+            client.patch(
+                "/api/backups/status", json={"revision": 1, "schedule": "hourly"}
+            ).status_code
+            == 422
+        )
     assert integration_db.connection().scalar(text("SELECT count(*) FROM backup_policies")) == 0
 
 
