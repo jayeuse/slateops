@@ -384,3 +384,11 @@ The stack-free run reaches this module only through `tests/lifecycle/test_lifecy
 
 - `forbidden`, `detail="Forbidden"` changed to `None` or dropped: 2 mutants — equivalent: `HTTPException` defaults a 403 detail to `"Forbidden"`, so the exception is identical.
 - The 194 stack-free no-test mutants in `require_live_session`, `_lock_authority` and `require_fresh_module_access` are stack-owned: the access integration suites own the database reads, locks and rollback; the pure helpers are killed by `tests/views/test_contracts.py`.
+
+## app/systems/comms/messages/schemas.py
+
+- `check_date_order`, the `ValueError` texts (`None`, `"XXafter must precede beforeXX"`, `"AFTER MUST PRECEDE BEFORE"`): 3 mutants — internal wording: Pydantic exposes the text as the 422 validation `msg`, but no screen shows it (`frontend/src/lib/api-errors.ts` uses authored copy), no client branches on it, and the contract tests assert the status, location and type. The 5 predicate mutants are killed by `tests/comms/test_search_request_validation.py::test_search_request_refuses_invalid_query`.
+
+## app/systems/comms/search.py
+
+- `_candidates` and `query_messages`, the query builders and database reads: 451 mutants — stack-owned (database lane): they need PostgreSQL and have no unit owner; no mock tests are added. `tests/comms/routes/search/test_search_boundaries.py`, `tests/comms/routes/search/test_comms_search_routes.py`, `tests/comms/routes/search/test_search_function.py` and `tests/comms/routes/search/test_search_performance.py` own those reads. The 6 `_midnight` mutants are killed by `tests/comms/test_search_request_validation.py::test_search_date_boundary_starts_at_utc_midnight`.
