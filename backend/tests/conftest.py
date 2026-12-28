@@ -26,6 +26,7 @@ from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.workspace.models import WorkspaceProfile
 from tests.config_support import settings_environment
 from tests.database_pool import pooled_engine
+from tests.integration_files import files_the_shards_miss, missed_files
 from tests.organization_scope_support import (
     UNIT_ORGANIZATION_ID,
     bind_test_organization,
@@ -312,6 +313,12 @@ def pytest_collection_modifyitems(session, config, items):
     keys = {id(item): _sample_dataset_key(item) for item in items}
     keyed = sorted((item for item in items if keys[id(item)]), key=lambda item: keys[id(item)])
     items[:] = keyed + [item for item in items if not keys[id(item)]]
+
+
+def pytest_deselected(items):
+    # A stack shard finds its files by a text search for the mark. The stack-free lane leaves
+    # the marked tests out, so it sees a missed file: test_every_integration_test_has_a_shard.
+    missed_files.update(files_the_shards_miss(items))
 
 
 def pytest_sessionfinish(session, exitstatus):

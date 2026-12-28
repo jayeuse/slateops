@@ -320,6 +320,8 @@ Each card in this stage also changes `tests/tooling/test_ci_workflows.py`, the t
   - The step times of 5 runs. The sum of the tests in all shards equals a full collection.
 - **Done when:** The fixed part of a shard is 110 s or less at p50, and no test is lost.
 - **Impact:** with PR-11: 41 s wait · about 340 s compute · 0 assertions.
+- **Decided at the work:** The list comes from a text search for `pytest.mark.integration`. Such a search can miss a file with an unusual mark, so a test in the unit lane fails when the lane leaves out an integration test from a file that does not name the mark. The collection now has 3,518 tests. The 3,516 above is an older count.
+- **Found at the work:** Docker creates no container while it unpacks other images. In the first version, 13 of 20 shards ran into the 30 s limit of `docker create`, so the Caddy step now waits for the end of the background pulls.
 
 #### PR-11. Unit lane in 4 parts
 
@@ -795,8 +797,9 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-06 | Merged: #348 |
 | PR-07 | Merged: #349 |
 | PR-08 | Merged: #350 |
-| PR-09 | PR open: #351. Pilot H2 missed its limit: 16 × 2 |
-| PR-10 to PR-13 | Not started |
+| PR-09 | Merged: #351. Pilot H2 missed its limit: 16 × 2 |
+| PR-10 | PR open: #352 |
+| PR-11 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |

@@ -40,7 +40,9 @@ nor an individual shard applies the coverage thresholds. The `coverage-gate` job
 combines the three unit parts and all ten shards, sums their test counts, and applies
 the 90% overall and changed-line gates to the complete report. A missing or duplicate
 unit part or shard, a skipped test, or evidence from a different source tree fails
-the gate. A local coverage run keeps the unit lane as one part. The commands and combine
+the gate. A shard reads only the test files that name `pytest.mark.integration`
+([`integration_files.py`](../../backend/tests/integration_files.py)). The unit
+lane fails when a file has an integration test and does not name the mark. A shard starts to pull its images before Python installs. A local coverage run keeps the unit lane as one part. The commands and combine
 guards live in [`backend_coverage.py`](../../backend/tests/backend_coverage.py).
 `pytest-split` balances the integration shards with
 `backend/tests/.test_durations` and the unit parts with

@@ -9,6 +9,12 @@ from coverage import CoverageData
 
 from tests import backend_coverage
 from tests import fullstack_runner as runner
+from tests.integration_files import (
+    BACKEND,
+    files_the_shards_miss,
+    integration_files,
+    missed_files,
+)
 from tests.operations.runner.test_fullstack_runner import _stub_fullstack_prerequisites
 
 JUNIT = (
@@ -276,6 +282,9 @@ def test_stack_shards_run_only_integration_tests(
 ) -> None:
     commands: list[list[str]] = []
     backend = _backend(tmp_path)
+    (backend / "tests/area").mkdir(parents=True)
+    (backend / "tests/area/test_rows.py").write_text("pytestmark = pytest.mark.integration\n")
+    (backend / "tests/area/test_rules.py").write_text("def test_plain(): ...\n")
     private = tmp_path / "private"
     private.mkdir()
     monkeypatch.setenv(backend_coverage.OUTPUT_OVERRIDE, str(tmp_path / "out"))
@@ -296,6 +305,54 @@ def test_stack_shards_run_only_integration_tests(
         pytest_command[index + 1] for index, part in enumerate(pytest_command) if part == "-m"
     ]
     assert options == ["pytest", "integration"]
+    assert [part for part in pytest_command if part.startswith("tests/")] == [
+        "tests/area/test_rows.py"
+    ]
+    # The text report of the configured options costs each shard about 7 s.
+    assert "addopts=-p no:randomly" in pytest_command
+    assert "--cov-report=" in pytest_command
+
+
+def test_the_shard_file_list_holds_every_file_with_a_measured_integration_test() -> None:
+    backend = Path(backend_coverage.__file__).parents[1]
+    measured = {
+        test.split("::")[0]
+        for test in json.loads((backend / backend_coverage.DURATIONS).read_text())
+    }
+    present = {name for name in measured if (backend / name).is_file()}
+
+    assert len(present) > 400
+    assert present <= set(integration_files(backend))
+
+
+def test_every_integration_test_has_a_shard() -> None:
+    # Name pytest.mark.integration in each file listed here, or no shard runs its tests.
+    assert missed_files == set()
+
+
+def test_the_collection_hook_records_a_file_that_the_text_search_misses(
+    tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    (tmp_path / "tests").mkdir()
+    named = tmp_path / "tests/test_named.py"
+    named.write_text("pytestmark = pytest.mark.integration\n")
+    hidden = tmp_path / "tests/test_hidden.py"
+    hidden.write_text("from area import integration\n\n@integration\ndef test_rows(): ...\n")
+
+    def item(path: Path, *marks: str) -> MagicMock:
+        return MagicMock(path=path, get_closest_marker=lambda name: name in marks)
+
+    items = [item(named, "integration"), item(hidden, "integration"), item(tmp_path, "slow")]
+    assert files_the_shards_miss(items, tmp_path) == [str(hidden)]
+
+    # The hook in tests/conftest.py is what fills the set for the test above.
+    conftest = request.config.pluginmanager.get_plugin(str(BACKEND / "tests/conftest.py"))
+    before = set(missed_files)
+    try:
+        conftest.pytest_deselected([item(hidden, "integration")])
+        assert missed_files - before == {str(hidden)}
+    finally:
+        missed_files.intersection_update(before)
 
 
 @pytest.mark.parametrize(
