@@ -158,6 +158,16 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Python installs during these pulls. The Caddy step waits for their end, and the
+      # runner pulls a missing image again, so a failure here costs only time.
+      - name: Pull the test images in the background
+        shell: bash
+        run: |
+          images="$(grep -ohE '[a-z0-9./_-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}' \
+            ../infra/supabase/compose.yaml tests/caddy_runtime.py | sort -u)"
+          for image in $images; do
+            nohup docker pull --quiet "$image" >/dev/null 2>&1 &
+          done
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
@@ -169,7 +179,7 @@ jobs:
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --locked
       - name: Provision pinned native Caddy
-        timeout-minutes: 4
+        timeout-minutes: 8
         shell: bash
         run: |
           set -euo pipefail
@@ -184,6 +194,9 @@ jobs:
             exit "$result"
           }
           trap cleanup EXIT
+          # Docker creates no container while it unpacks the background pulls. The limit is
+          # the runner's own pull budget (IMAGE_PULL_SECONDS).
+          timeout 300 bash -c 'while pgrep -x docker >/dev/null; do sleep 1; done'
           timeout 120 docker pull "$caddy_image"
           timeout 30 docker create --name "$caddy_container" "$caddy_image" >/dev/null
           timeout 30 docker cp "$caddy_container:/usr/bin/caddy" "$caddy_dir/caddy"
