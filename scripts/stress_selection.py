@@ -21,10 +21,10 @@ HTTP_PREFIX = "frontend/tests/http/"
 EXCLUDED = frozenset({"frontend/tests/http/comms-timeline-performance.spec.ts"})
 REPEATS = 20
 WORKERS = 4
-# Wall time over (weight x REPEATS / WORKERS), slowest of 8 measured nights, against the
-# current weights. Fast runners measured 1.5 to 1.8; sizing for those would time out on a
-# slow runner, 3 nights in 8. Derive it again whenever the weights are refreshed.
-WALL_MULTIPLIER = 2.9
+# Wall time over (weight x REPEATS / WORKERS), slowest of 8 measured nights (2.54), against
+# the current weights. Fast runners measured 1.5 to 1.9; sizing for those would time out on
+# a slow runner, 3 nights in 8. Derive it again whenever the weights are refreshed.
+WALL_MULTIPLIER = 2.6
 
 
 def changed_specs(since_days: int, root: Path = ROOT) -> list[str]:

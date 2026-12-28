@@ -20,7 +20,7 @@ A CI run must fail only for a real defect, not for a random browser-test flake. 
 | Risk | Rule |
 |---|---|
 | The retry hides a new race | S7 and the `flaky.json` expiry. |
-| The HTTP shard weights go stale | When the medians of each HTTP shard's test step time over 3 full runs spread more than 20%, refresh each file's weight with its median over those runs. |
+| The HTTP shard weights go stale | When the medians of each HTTP shard's test step time over 3 full runs spread more than 20%, refresh each file's weight with its median over those runs (`scripts/playwright_shards.py weights`, one folder for each run). |
 | The backend durations go stale | When the medians of each coverage shard's and unit part's test step time over 3 full runs spread more than 20%, commit each test's median time over those runs from the `backend-coverage` artifact: `test-durations.json` into `backend/tests/.test_durations`, `unit-durations.json` into `backend/tests/.test_durations_unit`. |
 
 ## Open items

@@ -84,6 +84,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [system-completion-tier-1](plans/system-completion-tier-1.md) | done | #32 |
 | [system-completion-tier-2](plans/system-completion-tier-2.md) | done | #34 |
 | [test-ledger](plans/test-ledger.md) | reference (data for `scripts/assertion_guard.py`; do not read) | — |
+| [test-refactor-ci-plan](plans/test-refactor-ci-plan.md) | in progress | #343 |
 | [test-suite-tier-2-5](plans/test-suite-tier-2-5.md) | in progress (items open) | #35 |
 | [ui-equivalent-sample-data-plan](plans/ui-equivalent-sample-data-plan.md) | done | #73 |
 | [windows-installer](plans/windows-installer.md) | in progress (in-app update open) | #115, #121, #123 |

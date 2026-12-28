@@ -1,8 +1,9 @@
 """Generate whole-file HTTP shards from trusted native collection and CI weights.
 
 Current collection owns membership; duration history supplies weights only.
-Refresh the seed with the `weights` command from the eight HTTP reports of one complete,
-green CI run (the `frontend-playwright-http-*` artifacts). Predicted weight balance is
+Refresh the seed with the `weights` command from the HTTP reports of complete, green CI
+runs (the `frontend-playwright-http-*` artifacts, one folder for each run). Several runs
+give each file its median, so one slow runner cannot skew a weight. Predicted weight balance is
 not measured wall time. Run each generated native --test-list without
 also passing --shard or positional file filters.
 """
@@ -16,21 +17,16 @@ from statistics import median
 from typing import Any
 
 
-def weights_from_reports(reports: Path, shards: int) -> dict[str, object]:
+def file_durations(run_id: str, metadata: list[Path], shards: int) -> dict[str, Any]:
     """Sum each file's test durations (every attempt) across one run's shard reports."""
 
-    metadata = sorted(reports.rglob("http-*.metadata.txt"))
     if len(metadata) != shards:
-        raise SystemExit(f"expected {shards} shard reports, found {len(metadata)}")
+        raise SystemExit(f"run {run_id}: expected {shards} shard reports, found {len(metadata)}")
     identities = set()
     files: dict[str, float] = {}
     for path in metadata:
-        fields = dict(
-            line.split("=", 1)
-            for line in path.read_text(encoding="utf-8").splitlines()
-            if "=" in line
-        )
-        identities.add((fields["run_id"], fields["revision"], fields["tree"]))
+        fields = metadata_fields(path)
+        identities.add((fields["revision"], fields["tree"]))
         report = json.loads(path.with_name(path.name.replace(".metadata.txt", ".json")).read_text())
         if report["stats"]["unexpected"]:
             raise SystemExit(f"{path.name}: the run has failed tests; use a green run")
@@ -47,11 +43,44 @@ def weights_from_reports(reports: Path, shards: int) -> dict[str, object]:
         for suite in report["suites"]:
             walk(suite)
     if len(identities) != 1:
-        raise SystemExit("shard reports come from different runs or revisions")
-    run_id, revision, tree = identities.pop()
+        raise SystemExit(f"run {run_id}: shard reports come from different revisions")
+    revision, tree = identities.pop()
+    return {"revision": revision, "tree": tree, "files": files}
+
+
+def metadata_fields(path: Path) -> dict[str, str]:
+    return dict(
+        line.split("=", 1) for line in path.read_text(encoding="utf-8").splitlines() if "=" in line
+    )
+
+
+def weights_from_reports(reports: Path, shards: int) -> dict[str, object]:
+    """Take each file's median over the runs in the folder; the newest run owns the file list."""
+
+    by_run: dict[str, list[Path]] = {}
+    for path in sorted(reports.rglob("http-*.metadata.txt")):
+        by_run.setdefault(metadata_fields(path)["run_id"], []).append(path)
+    if not by_run:
+        raise SystemExit("no shard reports found")
+    runs = {
+        run_id: file_durations(run_id, by_run[run_id], shards) for run_id in sorted(by_run, key=int)
+    }
+    newest_id, newest = list(runs.items())[-1]
+    provenance: dict[str, str] = {
+        "run_id": newest_id,
+        "revision": newest["revision"],
+        "tree": newest["tree"],
+        "units": "ms",
+    }
+    if len(runs) > 1:
+        # One string, so the written file already has the Prettier format.
+        provenance["median_of_runs"] = ", ".join(runs)
     return {
-        "provenance": {"run_id": run_id, "revision": revision, "tree": tree, "units": "ms"},
-        "files": {file: round(files[file]) for file in sorted(files)},
+        "provenance": provenance,
+        "files": {
+            file: round(median(run["files"][file] for run in runs.values() if file in run["files"]))
+            for file in sorted(newest["files"])
+        },
     }
 
 
