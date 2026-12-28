@@ -803,7 +803,7 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-09 | Merged: #351. Pilot H2 missed its limit: 16 × 2 |
 | PR-10 | Merged: #352 |
 | PR-11 | Merged: #353 |
-| PR-12 | In progress |
+| PR-12 | PR open: #354. Pilot H3 accepted: 12 × 2 |
 | PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
