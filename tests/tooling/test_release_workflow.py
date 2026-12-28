@@ -336,9 +336,15 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         backend = (ROOT / ".github/workflows/backend.yml").read_text()
         mypy = backend.split("      - name: Run mypy\n", 1)[1].split("\n      - ", 1)[0]
 
-        for script in ("../scripts/release_artifacts.py", "../scripts/check_release_version.py"):
+        for script in (
+            "check_release_version.py",
+            "release_artifacts.py",
+            "release_engine_bundle.py",
+            "release_linux_image.py",
+            "release_sources.py",
+        ):
             with self.subTest(script=script):
-                self.assertIn(script, mypy)
+                self.assertIn(f"../scripts/{script}", mypy)
 
     def test_linux_image_is_hashed_then_checked_then_booted_and_attached(self):
         # W4: the build needs only the tag check; the tarball's entry is written before
@@ -520,12 +526,6 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         order = [self.source.index(f"\n  {job}:\n") for job in jobs]
         self.assertEqual(order, sorted(order))
 
-    def test_backend_ci_type_checks_the_engine_bundle_script(self):
-        backend = (ROOT / ".github/workflows/backend.yml").read_text()
-        mypy = backend.split("      - name: Run mypy\n", 1)[1].split("\n      - ", 1)[0]
-
-        self.assertIn("../scripts/release_engine_bundle.py", mypy)
-
     def test_release_waits_for_every_asset_and_refuses_one_of_2_gib_or_more(self):
         release = self.jobs["release"]
         self.assertRegex(
@@ -551,14 +551,6 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
                 )
 
                 self.assertEqual(result.returncode, expected, result.stdout)
-
-    def test_backend_ci_type_checks_the_w4_scripts(self):
-        backend = (ROOT / ".github/workflows/backend.yml").read_text()
-        mypy = backend.split("      - name: Run mypy\n", 1)[1].split("\n      - ", 1)[0]
-
-        for script in ("../scripts/release_linux_image.py", "../scripts/release_sources.py"):
-            with self.subTest(script=script):
-                self.assertIn(script, mypy)
 
     def test_manifest_is_signed_and_the_release_is_a_draft_with_checksums(self):
         manifest = self.jobs["manifest"]

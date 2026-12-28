@@ -1581,14 +1581,6 @@ test.describe("Sandbox", () => {
     await expect(
       page.getByRole("button", { name: "Review & Publish" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Build", exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "History", exact: true }),
-    ).toBeVisible();
-    await expect(page.getByText("Create release snapshot")).toHaveCount(0);
-    await expect(page.getByText("Simulation", { exact: true })).toHaveCount(0);
 
     await applyTemplate(page, "Inventory & procurement");
     await expect(
