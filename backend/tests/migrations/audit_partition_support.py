@@ -23,6 +23,8 @@ from tests.operations.migration_support import guarded_migration_environment, ru
 DEFAULT_PARTITION = "audit_logs_default"
 INSUFFICIENT_PRIVILEGE = "42501"
 LOCK_NOT_AVAILABLE = "55P03"
+# `ATTACH PARTITION` locks the default partition and the two tables that the keys name.
+_LOCKED_BY_ATTACH = (DEFAULT_PARTITION, "organizations", "users")
 _LEAVES = text(
     "SELECT child.relname FROM pg_catalog.pg_inherits AS link "
     "JOIN pg_catalog.pg_class AS child ON child.oid = link.inhrelid "
@@ -50,6 +52,27 @@ def audit_engines() -> Iterator[AuditEngines]:
     finally:
         owner.dispose()
         runtime.dispose()
+
+
+@contextmanager
+def autovacuum_paused(owner: Engine) -> Iterator[None]:
+    """Keep autovacuum away from the tables that `ensure_audit_partitions()` locks.
+
+    A vacuum that shortens its table can hold it for seconds while the routine waits, and the
+    routine gives up after 500 ms. The worker then tries again later; a test that expects the
+    new month cannot. `ALTER TABLE` waits for a vacuum that already runs.
+    """
+
+    def alter(action: str) -> None:
+        for table in _LOCKED_BY_ATTACH:
+            with owner.begin() as connection:
+                connection.execute(text(f"ALTER TABLE public.{table} {action}"))
+
+    try:
+        alter("SET (autovacuum_enabled = false)")
+        yield
+    finally:
+        alter("RESET (autovacuum_enabled)")
 
 
 @contextmanager
