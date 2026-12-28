@@ -836,5 +836,6 @@ On 2026-12-29 the executor found that the audit did not name the restorations of
 | PR-31 | Merged: #385. `BE1-02` keeps two more rows, `thread-keyword` and `personal-follow-off`, because no unit test can prove them |
 | PR-32 | Merged: #386. The mutation tool finds nothing to change in `security_schemas.py` that a test can catch, so there is no score before or after |
 | PR-33 | Merged: #387 |
-| PR-34 to PR-38 | Not started |
+| PR-34 | Merged: #388. The mutation tool finds nothing to change in `backups/schemas.py`, so there is no score before or after |
+| PR-35 to PR-38 | Not started |
 
