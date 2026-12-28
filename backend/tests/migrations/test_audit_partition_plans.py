@@ -555,6 +555,11 @@ def link_history() -> Iterator[_LinkHistory]:
     with _committed_history() as engines, Session(
         bind=engines.owner, expire_on_commit=False
     ) as db:
+        # Autovacuum must not analyze the links during the test: with statistics the planner
+        # reads both small tables in one pass, far below the pages that the test needs to
+        # compare. The fixture's `downgrade base` drops the tables with this setting.
+        for table in sorted(LINK_TABLES):
+            db.execute(text(f"ALTER TABLE public.{table} SET (autovacuum_enabled = false)"))
         department = add_department(db)
         module = add_module(db, department)
         manager = add_user(db, role=UserRole.MEMBER)
