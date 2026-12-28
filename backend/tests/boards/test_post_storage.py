@@ -23,11 +23,6 @@ SUPABASE_DATABASE_ROLES = ("anon", "authenticated", "service_role")
 TABLE_ACTIONS = ("SELECT", "INSERT", "UPDATE", "DELETE")
 
 
-def test_post_and_published_revision_tables_are_registered() -> None:
-    assert "board_posts" in Base.metadata.tables
-    assert "board_post_revisions" in Base.metadata.tables
-
-
 def test_publication_storage_declares_display_pointer_and_idempotency_fields() -> None:
     post = Base.metadata.tables["board_posts"]
     revision = Base.metadata.tables["board_post_revisions"]

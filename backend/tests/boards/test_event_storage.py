@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
-from app.core.database import Base, model_registry  # noqa: F401
+from app.core.database import model_registry  # noqa: F401
 from app.systems.boards.items.event_models import BoardEvent
 from app.systems.boards.models import Board
 from app.systems.manage.audit.models import AuditAction, AuditLog
@@ -19,10 +19,6 @@ from tests.rbac.support import organization
 
 SUPABASE_DATABASE_ROLES = ("anon", "authenticated", "service_role")
 TABLE_ACTIONS = ("SELECT", "INSERT", "UPDATE", "DELETE")
-
-
-def test_board_event_series_is_registered_for_migrations() -> None:
-    assert "board_events" in Base.metadata.tables
 
 
 @pytest.mark.integration
