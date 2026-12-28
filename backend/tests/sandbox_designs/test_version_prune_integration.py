@@ -238,14 +238,14 @@ def test_prune_boundaries_and_stale_noop_do_not_create_extra_changes(prune_world
     assert _rows(prune_world) == (after_revision, after)
 
 
-@pytest.mark.parametrize(
-    "payload",
-    ({}, {"expectedRevision": 0}, {"expectedRevision": -1}, {"expectedRevision": 1, "retain": 1}),
-)
-def test_prune_request_validation_cannot_mutate_history(prune_world, payload):
+def test_prune_request_validation_cannot_mutate_history(prune_world):
+    """One HTTP case; test_validation_contracts.py owns every prune request rule."""
+
     _seed(prune_world, 41)
     before = _rows(prune_world)
-    response = prune_world["client"].post("/api/sandbox/versions/prune", json=payload)
+    response = prune_world["client"].post(
+        "/api/sandbox/versions/prune", json={"expectedRevision": 0}
+    )
     assert response.status_code == 422, response.text
     assert _rows(prune_world) == before
 

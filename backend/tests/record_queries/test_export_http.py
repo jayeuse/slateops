@@ -391,8 +391,10 @@ def test_export_view_metadata_is_scoped_and_current(export_world: ExportWorld, s
                 db.commit()
 
 
-@pytest.mark.parametrize("theme", ["slate", "whiteboard", "stockroom"])
+@pytest.mark.parametrize("theme", ["whiteboard"])
 def test_xlsx_theme_header_matches_the_light_css(export_world: ExportWorld, theme: str) -> None:
+    """One non-default HTTP theme; test_export_xlsx_unit.py owns all three CSS colors."""
+
     css_root = REPOSITORY_ROOT / "frontend/src/app"
     css = css_root / ("globals.css" if theme == "slate" else f"themes/{theme}.css")
     action = re.search(r"--action:\s*(#[a-fA-F0-9]{6})", css.read_text())

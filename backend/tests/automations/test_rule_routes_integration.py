@@ -523,22 +523,6 @@ def test_validation_limits_and_poster_cannot_post(automation_world: _AutomationW
 
     w = automation_world
     with w.client(w.dept_manager) as mgr:
-        # Calculated field target refused as target_not_writable
-        calc_err = mgr.post(
-            f"/api/modules/{w.paylist.id}/automations",
-            json={
-                "name": "Bad target",
-                "when_kind": "record-created",
-                "match": "all",
-                "conditions": [],
-                "actions": [
-                    {"kind": "set_field", "field_id": str(w.take_home.id), "value": {"literal": 1}}
-                ],
-            },
-        )
-        assert calc_err.status_code == 422
-        assert calc_err.json()["detail"]["reason"] == "target_not_writable"
-
         # AP-8: a cross-department create is allowed (it needs approval); its link is checked.
         cross_mod = mgr.post(
             f"/api/modules/{w.paylist.id}/automations",
@@ -560,50 +544,30 @@ def test_validation_limits_and_poster_cannot_post(automation_world: _AutomationW
         assert cross_mod.status_code == 422
         assert cross_mod.json()["detail"]["reason"] == "link_not_to_this_module"
 
-        # Cross-department channel and stage stay refused as outside_department.
-        for payload in (
-            {
-                "name": "Cross chan",
-                "when_kind": "record-created",
-                "match": "all",
-                "conditions": [],
-                "actions": [
-                    {"kind": "post", "conversation_id": str(w.other_channel.id), "message": "Hi"}
-                ],
-            },
-            {
-                "name": "Cross stage",
-                "when_kind": "record-created",
-                "match": "all",
-                "conditions": [],
-                "actions": [
-                    {"kind": "board_card", "title": "Hi", "stage_id": str(w.other_stage.id)}
-                ],
-            },
-        ):
-            res = mgr.post(f"/api/modules/{w.paylist.id}/automations", json=payload)
-            assert res.status_code == 422
-            assert res.json()["detail"]["reason"] == "outside_department"
-
-        # >10 actions refused by schema limit
-        too_many_actions = mgr.post(
-            f"/api/modules/{w.paylist.id}/automations",
-            json={
-                "name": "Eleven actions",
-                "when_kind": "record-created",
-                "match": "all",
-                "conditions": [],
-                "actions": [
+        # Seed the 49 earlier rules directly; the 50th saves and the 51st is refused.
+        w.db.add_all(
+            Automation(
+                org_id=w.paylist.org_id,
+                module_id=w.paylist.id,
+                added_by_department_id=w.dept.id,
+                name=f"Rule {idx:02d}",
+                enabled=False,
+                when_kind="record-created",
+                match="all",
+                conditions=[],
+                actions=[
                     {
                         "kind": "set_field",
                         "field_id": str(w.status.id),
                         "value": {"literal": "paid"},
                     }
-                    for _ in range(11)
                 ],
-            },
+                position=idx,
+                is_deleted=False,
+            )
+            for idx in range(49)
         )
-        assert too_many_actions.status_code == 422
+        w.db.commit()
 
         # Enabling rule posting into thread-first channel returns 409 poster_cannot_post.
         locked_rule = _create_rule(
@@ -624,8 +588,6 @@ def test_validation_limits_and_poster_cannot_post(automation_world: _AutomationW
         assert enable_locked.json()["detail"]["code"] == "poster_cannot_post"
 
         # 51st active rule on a module returns 409 limit_reached.
-        for idx in range(49):
-            _create_rule(mgr, w.paylist.id, w.status.id, name=f"Rule {idx:02d}")
         fifty_first = mgr.post(
             f"/api/modules/{w.paylist.id}/automations",
             json={

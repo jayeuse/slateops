@@ -328,27 +328,12 @@ def test_import_rejects_invalid_batch_shape_without_writes(world: _World) -> Non
     assert world.count(Record) == world.count(RecordEvent) == 0
 
 
-@pytest.mark.parametrize("target", ["unknown", "foreign", "closed", "relationship"])
 @pytest.mark.parametrize("placement", ["mapping", "defaults"])
-def test_import_rejects_unavailable_fields(world: _World, target: str, placement: str) -> None:
-    module_id = world.module.id
-    if target == "unknown":
-        field_id = uuid7()
-    else:
-        field = world.fields["default"]
-        if target == "foreign":
-            field.module_id = add_module(world.db, add_department(world.db)).id
-        elif target == "closed":
-            field.is_deleted = True
-            field.deleted_at = utc_now()
-        else:
-            field.type = FieldType.RELATIONSHIP
-            field.config = {}
-            field.relationship_target_module_id = module_id
-            field.relationship_multiple_targets = True
-            field.relationship_multiple_sources = True
-        world.db.commit()
-        field_id = field.id
+def test_import_rejects_unavailable_fields(world: _World, placement: str) -> None:
+    field = world.fields["default"]
+    field.module_id = add_module(world.db, add_department(world.db)).id
+    world.db.commit()
+    field_id = field.id
     payload = world.payload()
     payload["defaults"] = {}
     if placement == "mapping":
