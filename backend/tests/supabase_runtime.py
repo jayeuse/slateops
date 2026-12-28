@@ -432,10 +432,14 @@ class DisposablePostgres:
         pulled = perf_counter()
         # Each probe closes its socket, so the system can offer one port twice.
         ports: list[int] = []
-        while len(ports) < 4:
+        for _ in range(32):
             port = _available_port()
             if port not in ports:
                 ports.append(port)
+            if len(ports) == 4:
+                break
+        else:
+            raise RuntimeError("Disposable Supabase host ports collided")
         self.port, self.api_port, self.mail_port, self.publisher_port = ports
         with _network_allocation():
             # Hold the lock only until Compose has created this stack's networks.

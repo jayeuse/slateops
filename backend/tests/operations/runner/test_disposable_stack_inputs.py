@@ -87,6 +87,17 @@ def test_a_stack_takes_another_port_when_the_system_offers_one_twice(
     assert taken == (49152, 49153, 49154, 49155)
 
 
+def test_a_stack_stops_when_the_system_offers_too_few_ports(tmp_path: Path, monkeypatch) -> None:
+    log = (tmp_path / "process.log").open("w")
+    runtime = DisposablePostgres(tmp_path, "a" * 32, {"PATH": "test"}, log)
+    monkeypatch.setattr(runtime, "_pull_images", lambda: None)
+    monkeypatch.setattr(supabase_runtime, "_available_port", lambda: 49152)
+
+    with pytest.raises(RuntimeError, match="host ports collided"):
+        runtime.start()
+    log.close()
+
+
 def test_a_stack_beside_the_runner_api_keeps_its_template_port(
     tmp_path: Path, monkeypatch
 ) -> None:
