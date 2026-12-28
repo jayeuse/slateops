@@ -20,6 +20,7 @@ import {
 import { settled } from "./helpers/layout";
 import { pageOf } from "../helpers/pagination";
 import { wireWorkspace } from "../helpers/wire";
+import { chooseOrganization } from "./helpers/settled";
 
 const LIBRARY_USER = "00000000-0000-4000-8000-000000000001";
 const LIBRARY_OTHER_USER = "00000000-0000-4000-8000-000000000002";
@@ -2844,7 +2845,7 @@ test("FX-SR-8 after an organization change Files drops the previous organization
   const search = page.getByRole("searchbox", { name: "Search files by name" });
   await expect(search).toHaveValue("Safety guide.pdf");
   await page.getByRole("button", { name: /^Organization: / }).click();
-  await page.getByRole("menuitem", { name: /Other organization/ }).click();
+  await chooseOrganization(page, /Other organization/);
   await expect(page).toHaveURL(/\/openview/);
   const before = fixture.listReads.length;
   // Back brings the address with the first organization's words.
