@@ -37,48 +37,9 @@ from tests.operations.sample.controls.comms_support import (
     _planned,
     _resource,
 )
-
-C = "/api/comms/conversations/{conversation_id}"
-STRUCTURE_ROUTES = {
-    ("GET", "/api/comms/conversations"),
-    ("POST", "/api/comms/conversations"),
-    ("GET", C),
-    ("PATCH", C),
-    ("POST", C + "/archive"),
-    ("POST", C + "/restore"),
-    ("GET", "/api/comms/categories"),
-    ("POST", "/api/comms/categories"),
-    ("GET", "/api/comms/categories/{category_id}"),
-    ("PUT", "/api/comms/categories/{category_id}"),
-    ("POST", "/api/comms/directs"),
-    ("POST", "/api/comms/groups"),
-    ("GET", C + "/members"),
-    ("PUT", C + "/members/{user_id}"),
-    ("DELETE", C + "/members/{user_id}"),
-    ("POST", C + "/duplicates"),
-    ("GET", "/api/comms/direct-blocks"),
-    ("POST", "/api/comms/direct-blocks"),
-    ("DELETE", "/api/comms/direct-blocks/{user_id}"),
-}
-
-
-def test_structure_routes_have_coupled_api_sample_and_frontend_registration():
-    from app.main import create_app
-    from operations.sample.verification.route_coverage import SEEDER_ROUTES
-    from tests.operations.sample.verification.test_frontend_route_coverage import _shape
-    from tests.repository import REPOSITORY_ROOT
-
-    expected = {(method, _shape(path)) for method, path in STRUCTURE_ROUTES}
-    api = {
-        (method.upper(), _shape(path))
-        for path, methods in create_app().openapi()["paths"].items()
-        for method in methods
-        if method in {"get", "post", "put", "patch", "delete"}
-    }
-    manifest = json.loads((REPOSITORY_ROOT / "frontend/api-route-manifest.json").read_text())
-    assert expected <= api
-    assert expected <= {(method, _shape(path)) for method, path in SEEDER_ROUTES}
-    assert expected <= {(row["method"], _shape(row["path"])) for row in manifest}
+from tests.operations.sample.controls.comms_support import (
+    STRUCTURE_ROUTES as STRUCTURE_ROUTES,
+)
 
 
 @pytest.mark.parametrize(

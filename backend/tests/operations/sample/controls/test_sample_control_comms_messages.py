@@ -7,7 +7,6 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 import httpx
 import pytest
 
-from app.main import create_app
 from operations.sample.client import SampleClient
 from operations.sample.controls.verification import verify_controls
 from operations.sample.packs.registry import get_pack
@@ -18,7 +17,7 @@ from operations.sample.phases.actions import (
 )
 from operations.sample.phases.plan import phase_action_to_manifest
 from operations.sample.scenario import build_dataset
-from operations.sample.verification.route_coverage import SEEDER_ROUTES, read_route_evidence
+from operations.sample.verification.route_coverage import read_route_evidence
 from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.controls.comms_support import (
     ADMIN,
@@ -32,23 +31,12 @@ from tests.operations.sample.controls.comms_support import (
     _planned,
     _resource,
 )
+from tests.operations.sample.controls.comms_support import (
+    MESSAGE_ROUTES as MESSAGE_ROUTES,
+)
 from tests.operations.sample.controls.test_sample_control_verification import (
     _patch_plan_and_final_verifiers,
 )
-from tests.operations.sample.verification.test_frontend_route_coverage import _shape
-from tests.repository import REPOSITORY_ROOT
-
-ROOT = "/api/comms/conversations/{conversation_id}"
-MESSAGE_ROUTES = {
-    ("GET", "/api/comms/bootstrap"),
-    ("GET", f"{ROOT}/messages"),
-    ("POST", f"{ROOT}/messages"),
-    ("GET", f"{ROOT}/messages/{{message_id}}"),
-    ("GET", f"{ROOT}/messages/by-sequence/{{seq}}"),
-    ("PATCH", f"{ROOT}/messages/{{message_id}}"),
-    ("DELETE", f"{ROOT}/messages/{{message_id}}"),
-    ("PUT", f"{ROOT}/read"),
-}
 
 
 @pytest.mark.parametrize(
@@ -315,18 +303,3 @@ def test_message_executor_covers_message_routes_and_checks_observed_state_withou
         else:
             assert issues == []
             assert counts["control_requests_verified"] == 5
-
-
-def test_message_routes_have_coupled_api_sample_and_frontend_registration():
-    expected = {(method, _shape(path)) for method, path in MESSAGE_ROUTES}
-    registered = {
-        (method.upper(), _shape(path))
-        for path, methods in create_app().openapi()["paths"].items()
-        for method in methods
-        if method in {"get", "post", "put", "patch", "delete"}
-    }
-    manifest = json.loads((REPOSITORY_ROOT / "frontend/api-route-manifest.json").read_text())
-    frontend = {(row["method"], _shape(row["path"])) for row in manifest}
-    assert expected <= registered
-    assert expected <= {(method, _shape(path)) for method, path in SEEDER_ROUTES}
-    assert expected <= frontend
