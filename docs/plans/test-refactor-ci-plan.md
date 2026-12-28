@@ -302,6 +302,7 @@ Each card in this stage also changes `tests/tooling/test_ci_workflows.py`, the t
 - **Verify:**
   - 5 runs: record the slowest shard, the contention factor, and each new flaky test.
 - **Done when:** The Frontend workflow is at 350 s or less at p50, with no new flaky test in 10 runs. If not, use 16 × 2.
+- **Decided at the work:** Pilot H2 missed its limit, so the fallback of 16 × 2 is in use. With 14 × 3 the contention factor was 1.394 (limit 1.4), but 3 of 5 runs had an unstable or failed test. With 16 × 2 all 5 runs were clean, and the last job ended after 322 to 359 s. The first stress run on `main` after PR-07 failed once, in a test that could go back twice. That test is repaired here, and three stress runs of this branch replace the three runs on `main`.
 - **Impact:** 33 s wait for a full-stack PR, 223 s for a frontend-only PR · about 0 s compute · 0 assertions.
 
 #### PR-10. A shorter start for the database shards
@@ -793,8 +794,9 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-05 | Merged: #347. Cause: the test clicked while the popover still opened. The link is correct |
 | PR-06 | Merged: #348 |
 | PR-07 | Merged: #349 |
-| PR-08 | PR open: #350 |
-| PR-09 to PR-13 | Not started |
+| PR-08 | Merged: #350 |
+| PR-09 | In progress. Pilot H2 missed its limit: 16 × 2 |
+| PR-10 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
