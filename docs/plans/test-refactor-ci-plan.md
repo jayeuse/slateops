@@ -789,7 +789,7 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-03 | Merged: #345 |
 | PR-04 | Merged: #346. Also fixed a lost click on the record sheet tabs |
 | PR-05 | Merged: #347. Cause: the test clicked while the popover still opened. The link is correct |
-| PR-06 | In progress |
+| PR-06 | PR open: #348 |
 | PR-07 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
