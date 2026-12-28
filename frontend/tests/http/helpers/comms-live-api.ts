@@ -15,6 +15,7 @@ import {
   defaultOrganization,
   defaultSignedInIdentity,
   answeredHeaders,
+  heldResponse,
 } from "./test";
 import { installOpenViewEventSource } from "./openview-event-source";
 import { commsToolRoute } from "./comms-tool-routes";
@@ -1363,4 +1364,21 @@ export async function installCommsLiveApi(
     },
     close,
   };
+}
+
+/** Holds the next read mark. One that the page cancels never arrives. */
+export async function holdReadMark(page: Page) {
+  const mark = heldResponse();
+  await page.route(
+    "**/api/comms/conversations/*/read",
+    async (route) => {
+      mark.enter();
+      await mark.released;
+      if (route.request().failure())
+        return route.abort("aborted").catch(() => {});
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  return mark;
 }

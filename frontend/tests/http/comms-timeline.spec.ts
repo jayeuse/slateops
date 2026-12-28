@@ -1,6 +1,7 @@
 import {
   expect,
   heldResponse,
+  settleReact,
   test,
   expectNoHorizontalScroll,
 } from "./helpers/test";
@@ -11,6 +12,7 @@ import {
   seedTimeline,
   timelineId,
 } from "./helpers/comms-timeline-fixture";
+import { holdReadMark } from "./helpers/comms-live-api";
 
 test("Comms shows Sending until its real send receipt is released", async ({
   page,
@@ -40,7 +42,7 @@ test("Comms shows Sending until its real send receipt is released", async ({
   await expect(page.getByText("Sending…", { exact: true })).toHaveCount(0);
 });
 
-test("Comms Mark unread on fully read history survives refresh until new engagement", async ({
+test("Comms Mark unread on fully read history stays until new engagement", async ({
   page,
 }) => {
   await page.clock.install();
@@ -76,9 +78,55 @@ test("Comms Mark unread on fully read history survives refresh until new engagem
       .getByRole("complementary", { name: "Conversations", exact: true })
       .getByRole("button", { name: /^operations, marked unread/ }),
   ).toBeVisible();
+  // The closing menu returns focus; a key pressed before that never reaches
+  // the messages.
+  await expect(channelMenu).toBeFocused();
   await page.getByLabel("Messages", { exact: true }).press("PageUp");
   await page.clock.runFor(32);
   await expect.poll(reminder).toBe(false);
+});
+
+test("Comms saves a read mark that is still on its way when the channel changes", async ({
+  page,
+}) => {
+  const fixture = await seedTimeline(page, 80);
+  await page.goto("/comms");
+  await expect(page.locator(`[id="${timelineId(80)}"]`)).toBeInViewport();
+  const channelMenu = page.getByRole("button", {
+    name: "Channel actions: operations",
+    exact: true,
+  });
+  const choose = async (name: string) => {
+    await channelMenu.locator("xpath=..").hover();
+    await channelMenu.click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  const channels = page.getByRole("complementary", {
+    name: "Conversations",
+    exact: true,
+  });
+  await choose("Mark unread");
+  await expect(
+    channels.getByRole("button", { name: /^operations, marked unread/ }),
+  ).toBeVisible();
+  await expect(channelMenu).toBeFocused();
+  const mark = await holdReadMark(page);
+  await page.getByLabel("Messages", { exact: true }).press("PageUp");
+  await mark.entered;
+  await choose("Add to favorites");
+  await expect(
+    channels.getByRole("region", { name: "Starred", exact: true }),
+  ).toBeVisible();
+  await settleReact(page);
+  mark.release();
+  await expect(
+    channels.getByRole("button", { name: /^operations, marked unread/ }),
+  ).toHaveCount(0);
+  expect(
+    readTimelineSnapshot(page).state.users[fixture.owner.user_id].conversations[
+      fixture.conversationId
+    ].manual_unread,
+  ).toBe(false);
 });
 
 test("Comms sparse history puts the unread divider at the actual first unread sequence", async ({

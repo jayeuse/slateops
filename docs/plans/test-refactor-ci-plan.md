@@ -184,11 +184,11 @@ Two full-stack PRs at the same moment will queue. The limit in T1 is for one PR 
 
 - **Audit IDs:** `CO` 40–41
 - **Files:** `frontend/src/components/systems/comms/state/use-visible-comms-read.ts`, `frontend/tests/flaky.json`
-- **First:** A failing test that proves the cause: hold the `markRead` request, change the conversation summary, and expect a second request.
+- **First:** A failing test that proves the cause: hold the `markRead` request, change the conversation summary, and expect the mark to be saved.
 - **Do:**
   1. **Strong hypothesis.** The effect cleanup cancels a running `markRead`. The error handler clears `sent.current` only when the request was not cancelled. So the mark is never sent again.
-  2. If the test proves it, clear the sent marker on a cancel too.
-  3. `CO-41`: the title says "survives refresh", but the test never reloads. Add `page.reload()` and assert that the mark is still there.
+  2. The test proves it. Never cancel a mark that was sent. A resend cannot work after the person leaves the channel.
+  3. `CO-41`: the title said "survives refresh", but the test never reloads, and on `main` a reload clears the mark. Owner decision (2026-12-28): keep that behavior and correct the title.
   4. Remove both entries from `flaky.json`.
 - **Keep:** Both tests in full. Each one owns a row in `comms.md` (L74, L75).
 - **Verify:**
@@ -780,11 +780,14 @@ Stop the card, report, and wait for the owner when one of these is true:
 
 States: not started, in progress, PR open, merged, dropped.
 
+On 2026-12-28 the owner delegated every "stop and wait for the owner" of this plan, Gate G1 included. The stop still means: find the cause, decide, and record the decision here or in the PR. It never permits a weaker check.
+
 | Card | State |
 |---|---|
 | PR-01 | Merged: #343. Slowest http shard 1.21 times the mean |
-| PR-02 | PR open: #344 |
-| PR-03 to PR-13 | Not started |
+| PR-02 | Merged: #344 |
+| PR-03 | PR open: #345 |
+| PR-04 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
