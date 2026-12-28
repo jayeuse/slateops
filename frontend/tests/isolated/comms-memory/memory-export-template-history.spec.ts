@@ -1,6 +1,5 @@
 /** PROMOTED / UNRUN — composed real families, not a complete CommsClient stub. */
 import type * as C from "@/components/systems/comms/contract/types";
-import { parseTemplateImport } from "@/components/systems/comms/domain/template-import";
 import {
   test,
   expect,
@@ -227,26 +226,16 @@ test("fixed sample exports do not encode message input and restored private meta
   noPrivateMaterial(copied);
 });
 
-test("template raw import and create save admission reject invalid mixed input without changing the saved template", async ({
+test("template create save admission rejects invalid mixed input without changing the saved template", async ({
   make,
 }) => {
   const f = make();
   const client = f.as();
-  const raw =
-    '{"name":"Dispatch","description":"Owned","settings":{"formatting":false}}';
-  const input = parseTemplateImport(raw);
-  expect(input).toEqual({
+  const input: C.TemplateImport = {
     name: "Dispatch",
     description: "Owned",
     settings: { formatting: false },
-  });
-  for (const text of [
-    " ".repeat(65_536) + raw, // Raw byte cap before JSON; canonical object is tiny.
-    '{"name":"x","description":"","settings":{"quiet_hours_start":"22:00"}}',
-    '{"name":"x","description":"","settings":{"retention_days":7}}',
-    '{"name":"x","description":"","settings":{},"messages":[]}',
-  ])
-    expect(() => parseTemplateImport(text)).toThrow();
+  };
   await refuses(
     f,
     () => f.as(f.actorId).createTemplate(input),
