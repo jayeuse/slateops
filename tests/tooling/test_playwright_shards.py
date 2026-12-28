@@ -235,7 +235,7 @@ class PlaywrightShardTests(unittest.TestCase):
                 "revision": "r11",
                 "tree": "t1",
                 "units": "ms",
-                "median_of_runs": ["9", "10", "11"],
+                "median_of_runs": "9, 10, 11",
             },
         )
 

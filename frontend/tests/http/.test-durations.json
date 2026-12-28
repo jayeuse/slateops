@@ -4,11 +4,7 @@
     "revision": "7ffb151222b000a4cf4d6b0a7a18cd6a295d665b",
     "tree": "94e750b9e59ae01d35aa3837946ba76a94066ac4",
     "units": "ms",
-    "median_of_runs": [
-      "52141679055",
-      "52142131698",
-      "52143560930"
-    ]
+    "median_of_runs": "52141679055, 52142131698, 52143560930"
   },
   "files": {
     "http/access-account-boundary.spec.ts": 8732,

@@ -66,14 +66,15 @@ def weights_from_reports(reports: Path, shards: int) -> dict[str, object]:
         run_id: file_durations(run_id, by_run[run_id], shards) for run_id in sorted(by_run, key=int)
     }
     newest_id, newest = list(runs.items())[-1]
-    provenance: dict[str, object] = {
+    provenance: dict[str, str] = {
         "run_id": newest_id,
         "revision": newest["revision"],
         "tree": newest["tree"],
         "units": "ms",
     }
     if len(runs) > 1:
-        provenance["median_of_runs"] = list(runs)
+        # One string, so the written file already has the Prettier format.
+        provenance["median_of_runs"] = ", ".join(runs)
     return {
         "provenance": provenance,
         "files": {
