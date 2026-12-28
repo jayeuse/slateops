@@ -52,8 +52,6 @@ from tests.organization_scope_support import scoped_override
 from tests.worksheets.committed_support import CommittedSheet
 from tests.worksheets.committed_support import committed_sheet as committed_sheet
 
-pytestmark = pytest.mark.integration
-
 
 def _api(runtime: Engine, actor: User, session_id: UUID) -> TestClient:
     app = FastAPI()
@@ -95,6 +93,7 @@ def test_the_control_owns_every_sheet_route_of_the_coverage_list() -> None:
     assert action in plan_controls(dataset)
 
 
+@pytest.mark.integration
 def test_the_sheet_control_calls_each_sheet_route_and_leaves_no_live_sheet(
     committed_sheet: CommittedSheet, tmp_path: Path,
 ) -> None:

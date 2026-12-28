@@ -3,12 +3,12 @@
 import pytest
 
 from operations.sample.controls.manage import organization_settings
-from operations.sample.packs.registry import get_pack, pack_keys
-from operations.sample.scenario import build_dataset
+from operations.sample.packs.registry import pack_keys
+from tests.operations.sample.sample_datasets import sample_dataset
 
 
 @pytest.mark.parametrize("pack", pack_keys())
 def test_every_pack_has_an_iso_currency_for_its_workspace(pack: str) -> None:
-    settings = organization_settings(build_dataset("small", organization=get_pack(pack)))
+    settings = organization_settings(sample_dataset("small", pack=pack))
 
     assert len(settings["currency"]) == 3 and settings["currency"].isupper()

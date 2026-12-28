@@ -162,6 +162,7 @@ def _validate_school_dates(dataset: SampleDataset) -> None:
         if record.module_key == "fee_assessments"
         and status_label(dataset, record.module_key, record.data) == "Past due"
     ]
+    assert past_due
     for record in past_due:
         assert _day(_value(dataset, record, "next_due_date")) < dataset.anchor_date
     for record in dataset.records:

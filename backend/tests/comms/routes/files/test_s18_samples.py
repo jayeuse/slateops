@@ -13,8 +13,7 @@ from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, execute_phase_action
 from operations.sample.scenario import build_dataset
 from operations.sample.verification.route_coverage import read_route_evidence
-from tests.operations.sample.controls.comms_support import _planned
-from tests.operations.sample.controls.test_sample_control_comms_content import CONTENT_ROUTES
+from tests.operations.sample.controls.comms_support import CONTENT_ROUTES, _planned
 from tests.repository import REPOSITORY_ROOT
 
 pytestmark = pytest.mark.integration
