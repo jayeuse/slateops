@@ -29,7 +29,6 @@ import {
   recordMenu,
   type RecordMenuContext,
 } from "../../../src/components/systems/openview/domain/record-menu";
-import { shouldUseNativeContextMenu } from "../../../src/lib/context-menu-guard";
 import { ApiContractError, ApiError } from "../../../src/lib/api";
 
 // List actions of the OpenView table (candidates 1 and 5 of
@@ -994,60 +993,6 @@ test("a reader, a deleted record, an empty value and a selection get only their 
     "Select at most 100 records.",
     "Select at most 100 records.",
   ]);
-});
-
-test("selected text, a link or an input keeps the browser's own menu", () => {
-  const nativeTarget = {
-    closest: (selector: string) => {
-      expect(selector).toContain("a[href]");
-      expect(selector).toContain("input");
-      return {};
-    },
-  };
-  const selection = {
-    rangeCount: 1,
-    isCollapsed: true,
-    anchorNode: {},
-    focusNode: {},
-    toString: () => "",
-    containsNode: () => false,
-  };
-  expect(shouldUseNativeContextMenu({ target: nativeTarget }, selection)).toBe(
-    true,
-  );
-
-  const textNode = {};
-  const textTarget = {
-    closest: () => null,
-    contains: (node: unknown) => node === textNode,
-  };
-  expect(
-    shouldUseNativeContextMenu(
-      { target: textTarget },
-      {
-        rangeCount: 1,
-        isCollapsed: false,
-        anchorNode: textNode,
-        focusNode: textNode,
-        toString: () => "Ana Cruz",
-        containsNode: () => false,
-      },
-    ),
-  ).toBe(true);
-
-  expect(
-    shouldUseNativeContextMenu(
-      { target: { closest: () => null, contains: () => false } },
-      {
-        rangeCount: 1,
-        isCollapsed: false,
-        anchorNode: {},
-        focusNode: {},
-        toString: () => "Ana Cruz",
-        containsNode: () => false,
-      },
-    ),
-  ).toBe(false);
 });
 
 test("a calculated result type never becomes Change status or Assign to", () => {

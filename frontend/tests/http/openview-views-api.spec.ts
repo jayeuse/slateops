@@ -543,7 +543,7 @@ test("Record files: cached revisits and shared invalidations refresh file reads"
 });
 
 for (const broken of ["foreign", "department", "pagination"] as const) {
-  test(`Record files: ${broken} list responses fail safely and pagination retries complete the list`, async ({
+  test(`Record files: ${broken} list responses fail safely and Try again reads the list`, async ({
     page,
   }) => {
     const api = await installRecordFilesApi(page);
@@ -555,14 +555,6 @@ for (const broken of ["foreign", "department", "pagination"] as const) {
     );
     await expect(page.getByText("Foreign private file.pdf")).toHaveCount(0);
     api.breakList(null);
-    for (let index = 0; index < 26; index += 1)
-      api.files.push(
-        recordAttachment(
-          `00000000-0000-4000-8000-${String(index + 200).padStart(12, "0")}`,
-          recordOneId,
-          `Manual ${index + 1}.pdf`,
-        ),
-      );
     await files
       .getByRole("button", {
         name: "Try again",
@@ -570,49 +562,65 @@ for (const broken of ["foreign", "department", "pagination"] as const) {
       })
       .click();
     await expect(
-      files.getByRole("button", { name: "Download Manual 19.pdf" }),
-    ).toBeVisible();
-    api.setListStatus(503);
-    await files
-      .getByRole("button", { name: "Load more", exact: true })
-      .scrollIntoViewIfNeeded();
-    await expect(files.getByRole("alert")).toBeVisible();
-    await expect(
       files.getByRole("button", { name: "Download Equipment guide.pdf" }),
     ).toBeVisible();
-    api.setListStatus(200);
-    await files.getByRole("button", { name: "Try again" }).click();
-    await expect(
-      files.getByRole("button", { name: "Download Manual 26.pdf" }),
-    ).toBeVisible();
-    expect(api.listReads.filter((read) => read.offset === 15)).toHaveLength(2);
-    await expect(
-      files.getByRole("button", { name: "Load more", exact: true }),
-    ).toHaveCount(0);
-    await api.views.triggerInvalidation("files");
-    await expect(files.getByText("New updates available")).toBeVisible();
-    await expect(
-      files.getByRole("button", { name: "Download Manual 26.pdf" }),
-    ).toBeVisible();
-    await files.getByRole("button", { name: "Refresh", exact: true }).click();
-    await expect(
-      files.getByRole("button", { name: "Download Manual 26.pdf" }),
-    ).toHaveCount(0);
-    await expect(
-      files.getByRole("button", { name: "Load more", exact: true }),
-    ).toBeVisible();
-    // Another writer archived later rows after the first page was read.
-    // A terminal empty page beyond the new total is still a valid response.
-    api.files.splice(3);
-    await files
-      .getByRole("button", { name: "Load more", exact: true })
-      .scrollIntoViewIfNeeded();
-    await expect(
-      files.getByRole("button", { name: "Load more", exact: true }),
-    ).toHaveCount(0);
-    await expect(files.getByRole("alert")).toHaveCount(0);
   });
 }
+
+test("Record files: pagination retries complete the list", async ({ page }) => {
+  const api = await installRecordFilesApi(page);
+  for (let index = 0; index < 26; index += 1)
+    api.files.push(
+      recordAttachment(
+        `00000000-0000-4000-8000-${String(index + 200).padStart(12, "0")}`,
+        recordOneId,
+        `Manual ${index + 1}.pdf`,
+      ),
+    );
+  const files = await openRecordFiles(page);
+  await expect(
+    files.getByRole("button", { name: "Download Manual 19.pdf" }),
+  ).toBeVisible();
+  api.setListStatus(503);
+  await files
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(files.getByRole("alert")).toBeVisible();
+  await expect(
+    files.getByRole("button", { name: "Download Equipment guide.pdf" }),
+  ).toBeVisible();
+  api.setListStatus(200);
+  await files.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    files.getByRole("button", { name: "Download Manual 26.pdf" }),
+  ).toBeVisible();
+  expect(api.listReads.filter((read) => read.offset === 15)).toHaveLength(2);
+  await expect(
+    files.getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
+  await api.views.triggerInvalidation("files");
+  await expect(files.getByText("New updates available")).toBeVisible();
+  await expect(
+    files.getByRole("button", { name: "Download Manual 26.pdf" }),
+  ).toBeVisible();
+  await files.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(
+    files.getByRole("button", { name: "Download Manual 26.pdf" }),
+  ).toHaveCount(0);
+  await expect(
+    files.getByRole("button", { name: "Load more", exact: true }),
+  ).toBeVisible();
+  // Another writer archived later rows after the first page was read.
+  // A terminal empty page beyond the new total is still a valid response.
+  api.files.splice(3);
+  await files
+    .getByRole("button", { name: "Load more", exact: true })
+    .scrollIntoViewIfNeeded();
+  await expect(
+    files.getByRole("button", { name: "Load more", exact: true }),
+  ).toHaveCount(0);
+  await expect(files.getByRole("alert")).toHaveCount(0);
+});
 
 test("Record files: an uncertain committed upload is read back without reserving or sending it twice", async ({
   page,
@@ -2110,7 +2118,9 @@ test("unsafe integer View filters fail locally without sending a rounded value",
 }) => {
   const api = await installViewsApi(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
   const filtersRegion = await addFilterForField(page, integerFieldId);
+  const recordReadsBefore = api.recordQueryRequests.length;
 
   const valueInput = filtersRegion.getByLabel("At least");
   for (const value of ["9007199254740993", "1.0000000000000001"]) {
@@ -2123,7 +2133,7 @@ test("unsafe integer View filters fail locally without sending a rounded value",
       "openview-filter-value-error-0",
     );
     await expect(
-      page.getByText(
+      filtersRegion.getByText(
         "Enter a whole number from -9007199254740991 to 9007199254740991.",
         { exact: true },
       ),
@@ -2140,6 +2150,9 @@ test("unsafe integer View filters fail locally without sending a rounded value",
       ),
     ).toBe(false);
   }
+  // The list keeps its last result and reads nothing.
+  await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
+  expect(api.recordQueryRequests).toHaveLength(recordReadsBefore);
   await expect(
     page.getByRole("button", { name: "Save view", exact: true }),
   ).toBeDisabled();
@@ -2269,27 +2282,6 @@ for (const viewport of [
     ).toEqual([]);
   });
 }
-
-test("UF-C3.4: an unsafe number keeps its error under the field and the list keeps its last result", async ({
-  page,
-}) => {
-  const api = await installViewsApi(page);
-  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
-  const filtersRegion = await addFilterForField(page, integerFieldId);
-  const recordReadsBefore = api.recordQueryRequests.length;
-
-  await filtersRegion.getByLabel("At least").fill("9007199254740993");
-
-  await expect(
-    filtersRegion.getByText(
-      "Enter a whole number from -9007199254740991 to 9007199254740991.",
-      { exact: true },
-    ),
-  ).toBeVisible();
-  await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
-  expect(api.recordQueryRequests).toHaveLength(recordReadsBefore);
-});
 
 test("server-backed Views preserve edits through save, conflict, archive, restore, and module default changes", async ({
   page,
@@ -3184,6 +3176,11 @@ for (const layout of ["table", "grid"] as const) {
       page.getByRole("button", { name: "Go to next page" }),
     ).toHaveCount(0);
     if (layout === "table") {
+      const results = page.getByRole("region", { name: "Record results" });
+      await expect(results.getByLabel("Rows per page")).toHaveCount(0);
+      await expect(
+        results.getByRole("navigation", { name: "Record result pages" }),
+      ).toHaveCount(0);
       await expect(page.getByRole("table").getByRole("row")).toHaveCount(39);
     } else {
       await expect(
@@ -3197,6 +3194,7 @@ for (const layout of ["table", "grid"] as const) {
     expect(api.groupedQueryRequests.at(-1)).toMatchObject({
       limit: 50,
       offset: 0,
+      group_limit: 50,
       group_offset: 0,
       selected_group: { kind: "value", value: inServiceChoiceId },
     });
@@ -3992,38 +3990,6 @@ test("Views loads 50-row pages without page controls and inspector adjacency sta
   ).toContainText("30 records");
 });
 
-test("Views grouped members load 50 rows with no page controls", async ({
-  page,
-}) => {
-  const api = await installViewsApi(page, { disableInitialSearch: true });
-  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-
-  const settings = await openLayoutSettings(page);
-  await settings.getByLabel("Group records by").selectOption(statusFieldId);
-  await closeDialog(settings);
-  const group = page.getByRole("button", {
-    name: "In service, 38 records",
-  });
-  await expect(group).toBeVisible();
-  await expect(page.getByText("Groups 1–1 of 1").first()).toBeVisible();
-  await group.click();
-
-  const results = page.getByRole("region", { name: "Record results" });
-  await expect(results.getByLabel("Rows per page")).toHaveCount(0);
-  await expect(
-    results.getByRole("navigation", { name: "Record result pages" }),
-  ).toHaveCount(0);
-  expect(api.groupedQueryRequests.at(-1)).toMatchObject({
-    limit: 50,
-    offset: 0,
-    group_limit: 50,
-    group_offset: 0,
-    selected_group: { kind: "value", value: inServiceChoiceId },
-  });
-  await expect(page.getByRole("table").getByRole("row")).toHaveCount(39);
-  await expect(page.getByText("Groups 1–1 of 1").first()).toBeVisible();
-});
-
 test("Views inspector does not reveal a stale list row before record authorization finishes", async ({
   page,
 }) => {
@@ -4044,32 +4010,6 @@ test("Views inspector does not reveal a stale list row before record authorizati
   ).toHaveCount(0);
   lookup.release();
   await expect(inspector.getByText("This record is unavailable")).toBeVisible();
-});
-
-test("closing record details returns to the page reached through inspector navigation", async ({
-  page,
-}) => {
-  await installViewsApi(page, { disableInitialSearch: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  await expect(
-    page.locator('[data-slot="infinite-list-footer"]'),
-  ).toContainText("30 records");
-
-  await page.getByRole("button", { name: "Equipment 25", exact: true }).click();
-  const inspector = page.getByRole("dialog", { name: "Record details" });
-  await inspector.getByRole("button", { name: "Next record" }).click();
-  await expect(
-    inspector.getByRole("heading", { name: "Equipment 26" }),
-  ).toBeVisible();
-  await inspector.getByRole("button", { name: "Close" }).click();
-
-  await expect(
-    page.getByRole("button", { name: "Equipment 26", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.locator('[data-slot="infinite-list-footer"]'),
-  ).toContainText("30 records");
 });
 
 test("OpenView invalidations refresh Views while preserving dirty edits and clear denied records", async ({
@@ -7956,7 +7896,10 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     const fieldsGate = gate();
     const otherTabReads: string[] = [];
-    await installViewsApi(page, { disableInitialSearch: true });
+    await installViewsApi(page, {
+      disableInitialSearch: true,
+      recordTotal: 300,
+    });
     // Hold the module fields read once on load so the loading skeleton shows.
     let heldFieldsOnce = false;
     await page.route(
@@ -8045,7 +7988,7 @@ for (const viewport of [
       );
 
     await expect(nav.getByRole("link")).toHaveText(tabLabels);
-    await expect(metaLine(page)).toContainText("30 records");
+    await expect(metaLine(page)).toContainText("300 records");
     // Only the open tab (Records) reads its count on initial load.
     expect(otherTabReads).toEqual([]);
 
@@ -8086,43 +8029,6 @@ for (const viewport of [
     }
   });
 }
-
-test("a module with 300 records shows no count in the Records tab and reads only the open tab", async ({
-  page,
-}) => {
-  const otherTabReads: string[] = [];
-  await installViewsApi(page, {
-    disableInitialSearch: true,
-    recordTotal: 300,
-  });
-  await page.route(`**/api/reports*`, (route) => {
-    otherTabReads.push("reports");
-    return route.fulfill({ json: pageOf([], { limit: 25 }) });
-  });
-  await page.route(`**/api/modules/${moduleId}/worksheets*`, (route) => {
-    otherTabReads.push("worksheets");
-    return route.fulfill({ json: pageOf([], { limit: 50 }) });
-  });
-  await page.route(`**/api/modules/${moduleId}/guards*`, (route) => {
-    otherTabReads.push("guards");
-    return route.fulfill({ json: pageOf([], { limit: 100 }) });
-  });
-  await page.route(`**/api/modules/${moduleId}/automations*`, (route) => {
-    otherTabReads.push("automations");
-    return route.fulfill({ json: pageOf([], { limit: 100 }) });
-  });
-  await page.route("**/api/fields/relationships*", (route) => {
-    otherTabReads.push("relationships");
-    return route.fulfill({ json: pageOf([], { limit: 100 }) });
-  });
-  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  const nav = page.getByRole("navigation", { name: "Equipment page" });
-  await expect(
-    nav.getByRole("link", { name: "Records", exact: true }),
-  ).toHaveText("Records");
-  await expect(metaLine(page)).toContainText("300 records");
-  expect(otherTabReads).toEqual([]);
-});
 
 test("filter row keeps Status visible under or, switches Match inside More options, shows counts only under and, and drops empty new filters on close", async ({
   page,
@@ -8199,6 +8105,25 @@ test("filter row keeps Status visible under or, switches Match inside More optio
   await expect
     .poll(() => api.recordQueryRequests.at(-1)?.definition.logic)
     .toBe("or");
+
+  // Match goes back to "and" from any active filter, and from the joiner itself.
+  const match = statusDialog.getByRole("combobox", { name: "Match" });
+  await activeStatus.click();
+  await statusDialog.getByRole("button", { name: "More options" }).click();
+  await expect(
+    statusDialog.getByText("Applies to all filters in this list.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await match.selectOption("and");
+  await page.keyboard.press("Escape");
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(0);
+  await activeStatus.click();
+  await statusDialog.getByRole("button", { name: "More options" }).click();
+  await match.selectOption("or");
+  await page.keyboard.press("Escape");
   await joiner.click();
   await expect(
     bar.getByRole("button", { name: /^Filters are joined by/ }),
@@ -9394,59 +9319,6 @@ test("opens More options automatically for a saved is-not date filter with date 
   await expect(
     condition.getByRole("option", { name: "after", exact: true }),
   ).toHaveCount(1);
-});
-
-test("moves Match to More options, shows or between active chips, and hides and", async ({
-  page,
-}) => {
-  const api = await installViewsApi(page, { disableInitialSearch: true });
-  api.saved().definition.filters = [
-    {
-      field_id: statusFieldId,
-      expected_type: "select",
-      operator: "eq",
-      value: inServiceChoiceId,
-    },
-    {
-      field_id: nameFieldId,
-      expected_type: "text",
-      operator: "contains",
-      value: "pump",
-    },
-  ];
-  await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
-  const bar = filterBar(page);
-  await expect(
-    bar.getByRole("button", { name: /^Filters are joined by/ }),
-  ).toHaveCount(0);
-
-  const statusDialog = await openFilterChip(page, "Status");
-  await statusDialog.getByRole("button", { name: "More options" }).click();
-  await expect(
-    statusDialog.getByText("Applies to all filters in this list.", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await statusDialog
-    .getByRole("combobox", { name: "Match" })
-    .selectOption("or");
-  await page.keyboard.press("Escape");
-
-  const joiner = bar.getByRole("button", {
-    name: "Filters are joined by or. Change to and",
-  });
-  await expect(joiner).toHaveText("or");
-  await expect
-    .poll(() => api.recordQueryRequests.at(-1)?.definition.logic)
-    .toBe("or");
-
-  const reopened = await openFilterChip(page, "Status");
-  await reopened.getByRole("button", { name: "More options" }).click();
-  await reopened.getByRole("combobox", { name: "Match" }).selectOption("and");
-  await page.keyboard.press("Escape");
-  await expect(
-    bar.getByRole("button", { name: /^Filters are joined by/ }),
-  ).toHaveCount(0);
 });
 
 test("at 390px keeps only the first inactive pinned chip on the row and puts the rest in Filter", async ({

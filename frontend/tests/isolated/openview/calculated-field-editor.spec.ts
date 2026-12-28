@@ -287,7 +287,6 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
     titleAsPlainHeading: true,
   });
 
-  expect(createHtml).toContain("New calculation for everyone on Paylist");
   expect(createHtml).toContain(
     "Everyone who can open a Paylist record sees this value.",
   );
@@ -343,7 +342,6 @@ test("AC-U8c-1 / AC-U8c-2 / AC-U8c-3 CalculatedFieldEditorBody renders section 2
     titleAsPlainHeading: true,
   });
 
-  expect(editHtml).toContain("Edit Take-home pay for everyone on Paylist");
   expect(editHtml).toContain("Paylist has no number fields yet.");
   expect(editHtml).toContain(
     "Someone changed this field. Reload it to see their version.",

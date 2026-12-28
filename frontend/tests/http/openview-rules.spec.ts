@@ -803,39 +803,8 @@ test("412 on workflow save shows the stale notice and Reload workflow loads the 
   await expect(reloadedDialog.getByLabel("Name", { exact: true })).toHaveValue(
     "Server renamed workflow",
   );
-});
 
-test("closing a workflow right after Reload workflow without edits does not ask to discard", async ({
-  page,
-}) => {
-  const { ruleState } = await installRulesApi(page, {
-    edition: "office",
-    initialRules: [makeSeededRule()],
-  });
-  await installStaleRulePatchOnce(page, ruleState);
-
-  await page.goto(paylistAutomationsUrl);
-  await page.getByRole("button", { name: "Edit Flag high tax" }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "Edit Flag high tax for everyone on Paylist",
-  });
-  await expect(dialog).toBeVisible();
-
-  await nameWorkflow(dialog, "My unsaved workflow");
-  await dialog.getByRole("button", { name: "Save changes" }).click();
-
-  const staleAlert = dialog.getByRole("alert").filter({
-    hasText: "Someone changed this workflow. Reload it to see their version.",
-  });
-  await expect(staleAlert).toBeVisible();
-
-  await staleAlert.getByRole("button", { name: "Reload workflow" }).click();
-  const reloadedDialog = page.getByRole("dialog", {
-    name: "Edit Server renamed workflow for everyone on Paylist",
-  });
-  await expect(reloadedDialog).toBeVisible();
-  await expect(staleAlert).toBeHidden();
-
+  // The reloaded form has no edits, so it closes without a question.
   await page.keyboard.press("Escape");
   await expect(
     page.getByRole("alertdialog", { name: "Discard changes?" }),

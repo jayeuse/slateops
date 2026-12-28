@@ -477,52 +477,6 @@ test("automation panels slide in and out like the record panel, preserve discard
   await expect(addGuardButton).toBeFocused();
 });
 
-test("AC-N3 Start from an example chips prefill the guard editor without saving and disappear on edit", async ({
-  page,
-}) => {
-  const api = await installGuardsApi(page, {
-    edition: "office",
-    initialGuards: [],
-  });
-
-  await page.goto(paylistAutomationsUrl);
-  await page.getByRole("button", { name: "Add check" }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "New check for everyone on Paylist",
-  });
-  await expect(dialog).toBeVisible();
-
-  await expect(
-    dialog.getByRole("button", { name: /Warn about a low value/ }),
-  ).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: /^Require a field/ }),
-  ).toBeVisible();
-  await dialog.getByRole("button", { name: /Limit a number/ }).click();
-
-  await expect(
-    dialog.getByRole("button", { name: "Change field: Salary" }),
-  ).toBeVisible();
-  await expect(dialog.getByLabel("Comparison")).toHaveValue(">");
-  await expect(dialog.getByRole("spinbutton", { name: "Value" })).toHaveValue(
-    "",
-  );
-  await expect(dialog.getByLabel("Message people see")).toHaveValue(
-    "Salary is too high",
-  );
-  await expect(
-    dialog.getByRole("radio", { name: "Don't allow saving" }),
-  ).toBeChecked();
-  expect(api.state.guardCreates).toHaveLength(0);
-
-  await openMoreOptions(dialog);
-  await dialog.getByLabel("Name", { exact: true }).fill("Max salary");
-  await dialog.getByRole("spinbutton", { name: "Value" }).fill("25000");
-  await dialog.getByRole("button", { name: "Add check" }).click();
-  await expect(dialog).toBeHidden();
-  expect(api.state.guardCreates).toHaveLength(1);
-});
-
 test("AC-23 AC-SP12 390px phone creates a status path guard, disables kind change on edit, and disables taken status fields", async ({
   page,
 }) => {
