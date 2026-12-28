@@ -3,6 +3,8 @@
 import copy
 import json
 from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import httpx
 import pytest
@@ -16,9 +18,13 @@ from operations.sample.population.people import SampleActorCredential
 from tests.operations.sample.controls.sample_version_prune_wire import (
     ADMIN_ID,
     RUN_ID,
+    PruneSnapshot,
     VersionPruneWire,
+    copy_prune_snapshot,
+    restore_prune_snapshot,
 )
 from tests.operations.sample.controls.test_sample_control_sandbox import _dataset
+from tests.operations.sample.sample_datasets import mutation_aware_cache
 
 
 def _dataset_for(pack):
@@ -84,6 +90,27 @@ def _literal_setup(tmp_path, pack="harbor"):
     context.private_values["sandbox_prune_fixture"] = fixture
     context.runtime_mappings.update(workflow._journal_mappings(tmp_path / "requests.jsonl"))
     return dataset, wire, context, _action()
+
+
+@mutation_aware_cache
+def _prune_snapshot(pack: str = "harbor", completed: bool = False) -> PruneSnapshot:
+    dataset = _dataset_for(pack)
+    with TemporaryDirectory() as directory:
+        tmp_path = Path(directory)
+        wire, context = _context(tmp_path, dataset)
+        fixture = workflow._publish_sandbox(
+            context.clients["admin"], dataset, "fixture-only", RUN_ID, ADMIN_ID
+        )
+        assert fixture is not None
+        context.private_values["sandbox_prune_fixture"] = fixture
+        context.runtime_mappings.update(workflow._journal_mappings(tmp_path / "requests.jsonl"))
+        action = _action()
+        result = execute_sandbox_control(action, dataset, context) if completed else None
+        journal = (tmp_path / "requests.jsonl").read_bytes()
+        context.clients["admin"].close()
+        return PruneSnapshot(
+            dataset, wire, replace(context, clients={}), action, result, journal
+        )
 
 
 @pytest.mark.parametrize("pack", ("harbor", "school", "neutral"))
@@ -246,7 +273,8 @@ def test_prune_real_client_deletes_only_owned_oldest_and_preserves_authored_hist
     ),
 )
 def test_prune_refuses_unknown_history_or_conflicts_without_cleanup(tmp_path, fault, step):
-    dataset, wire, context, action = _literal_setup(tmp_path)
+    snapshot, context = restore_prune_snapshot(_prune_snapshot(), tmp_path)
+    dataset, wire, action = snapshot.dataset, snapshot.wire, snapshot.action
     wire.fault = fault
     try:
         with pytest.raises(SamplePhaseActionError) as caught:
@@ -262,7 +290,8 @@ def test_prune_refuses_unknown_history_or_conflicts_without_cleanup(tmp_path, fa
 
 @pytest.mark.parametrize("fault", ("missing_request_id", "cleanup_failure"))
 def test_unknown_write_or_cleanup_outcome_is_never_retried(tmp_path, fault):
-    dataset, wire, context, action = _literal_setup(tmp_path)
+    snapshot, context = restore_prune_snapshot(_prune_snapshot(), tmp_path)
+    dataset, wire, action = snapshot.dataset, snapshot.wire, snapshot.action
     wire.fault = fault
     try:
         with pytest.raises((SampleClientError, SamplePhaseActionError)):
@@ -317,7 +346,14 @@ def test_final_prune_proof_uses_receipts_and_api_end_state_without_audit_reads(t
     ),
 )
 def test_final_prune_proof_refuses_incomplete_api_end_state(tmp_path, fault):
-    dataset, wire, context, action, result = _completed(tmp_path)
+    snapshot, context = restore_prune_snapshot(_prune_snapshot(completed=True), tmp_path)
+    dataset, wire, action, result = (
+        snapshot.dataset,
+        snapshot.wire,
+        snapshot.action,
+        snapshot.result,
+    )
+    assert result is not None
     wire.fault = fault
     try:
         counts, issues = _verify(dataset, context, action, result)
@@ -340,7 +376,9 @@ def test_final_prune_proof_refuses_incomplete_api_end_state(tmp_path, fault):
     ),
 )
 def test_final_prune_proof_refuses_forged_or_incomplete_receipts(tmp_path, tamper):
-    dataset, _wire, context, action, result = _completed(tmp_path)
+    snapshot, context = restore_prune_snapshot(_prune_snapshot(completed=True), tmp_path)
+    dataset, action, result = snapshot.dataset, snapshot.action, snapshot.result
+    assert result is not None
     result = copy.deepcopy(result)
     if tamper == "missing_receipt":
         result["request_evidence"].pop()
@@ -359,3 +397,19 @@ def test_final_prune_proof_refuses_forged_or_incomplete_receipts(tmp_path, tampe
         assert issues and counts["sandbox_prune_verified"] == 0
     finally:
         context.clients["admin"].close()
+
+
+def test_prune_snapshot_copies_do_not_share_mutable_state() -> None:
+    original = _prune_snapshot(completed=True)
+    first = copy_prune_snapshot(original)
+    first.wire.document["design"]["departments"].clear()
+    first.wire.revision += 5
+    assert first.result is not None
+    first.result["outcome"] = "changed"
+    first.context.runtime_mappings["sandbox_versions"]["published"] = "changed"
+    second = copy_prune_snapshot(original)
+    assert second.wire is not original.wire
+    assert second.wire.document == original.wire.document
+    assert second.wire.revision == original.wire.revision
+    assert second.result == original.result
+    assert second.context.runtime_mappings == original.context.runtime_mappings
