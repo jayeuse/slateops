@@ -25,3 +25,4 @@ const twMerge = extendTailwindMerge<"control-height">({
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+// Timing run for gate G1.
