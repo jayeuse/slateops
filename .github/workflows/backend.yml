@@ -15,8 +15,9 @@ permissions:
   actions: read
 
 env:
-  # Git drops a transfer that is slower than 500 kB/s for 10 s; checkout then fetches again.
-  GIT_HTTP_LOW_SPEED_LIMIT: "500000"
+  # Git drops a stalled transfer (below 100 kB/s for 10 s); checkout then fetches again.
+  # Some machines download at about 270 kB/s: a higher limit fails all three tries there.
+  GIT_HTTP_LOW_SPEED_LIMIT: "100000"
   GIT_HTTP_LOW_SPEED_TIME: "10"
 
 jobs:
