@@ -12,6 +12,7 @@ import {
 } from "./helpers/test";
 import { installCommsSearchApi } from "./helpers/comms-search-api";
 import { installProfileApi } from "./helpers/profile-api";
+import { openedSheet } from "./helpers/settled";
 
 // The header search panel (docs/specs/ux-friction-pass.md item 4, DR-4.1 to
 // DR-4.9). The panel reads five Platform kinds from /api/search and messages
@@ -1221,6 +1222,9 @@ test("FX-SR-8 a saved Search list stays out of web storage and clears on sign-ou
   // Open the Account menu first, then fire a scroll right before Sign out so
   // any late animation frame races with clearing the in-memory map.
   await page.getByRole("button", { name: "Account", exact: true }).click();
+  // A menu that still opens is not stable. After three tries Playwright scrolls
+  // the page for the click, which moves the menu away from the pointer.
+  await openedSheet(page.getByRole("menu", { name: "Account" }));
   const signOut = page.getByRole("menuitem", { name: "Sign out", exact: true });
   await expect(signOut).toBeVisible();
   await scroller.evaluate((element) => {
