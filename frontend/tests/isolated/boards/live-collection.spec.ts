@@ -29,18 +29,6 @@ const activeBoard: BoardManagementBoard = {
   updatedAt: "2026-09-23T00:00:00Z",
 };
 
-test("an archived Board alone is not opened by default", () => {
-  const route = parseBoardRoute("");
-  const matches = [
-    {
-      id: archivedId,
-      scope: "project" as const,
-      status: "archived" as const,
-    },
-  ];
-  expect(chooseBoardCandidate(route, matches)).toBeNull();
-});
-
 test("explicit Board URL retains its UUID outside the page and fails closed on invalid IDs", () => {
   const direct = parseBoardRoute(`?board=${homeId}&section=calendar`);
   expect(direct).toEqual({

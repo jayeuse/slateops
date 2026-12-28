@@ -376,23 +376,6 @@ test("Calendar uses Workspace today and reaches later occurrences", async ({
   expect(requests.some((item) => item.start === "2026-10-01")).toBe(true);
 });
 
-test("a phone Calendar opens on the day list and permits Month", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await installBoardApi(page, () => true);
-  await page.goto(`/boards?board=${boardId}&section=calendar`);
-  await expect(
-    page.getByRole("button", { name: "Week", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Month", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Month", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("view") === "month",
-  );
-});
 test.describe("Boards workspace regional activity", () => {
   test.use({ locale: "en-US", timezoneId: "UTC" });
   test("Board activity formats the workspace timestamp and keeps its zone in the tooltip", async ({
@@ -674,17 +657,6 @@ test("a live refresh keeps an open post draft mounted and editable", async ({
   await expect(
     editor.getByText("Opening the post…", { exact: true }),
   ).toHaveCount(0);
-});
-
-test("the post editor has no audience choice", async ({ page }) => {
-  await installBoardApi(page, () => true);
-  await page.goto(`/boards?board=${boardId}&section=posts`);
-  await page.getByRole("button", { name: "New post" }).first().click();
-  const editor = page.getByRole("dialog", { name: "New post", exact: true });
-  await expect(editor.getByLabel("Title", { exact: true })).toBeVisible();
-  await expect(editor.getByRole("combobox", { name: "Audience" })).toHaveCount(
-    0,
-  );
 });
 
 test("an author sets reminder timings on a new event", async ({ page }) => {

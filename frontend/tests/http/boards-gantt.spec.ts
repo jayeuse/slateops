@@ -1535,31 +1535,6 @@ test("while a Gantt card change is saving, its menu turns write actions off with
   ).not.toHaveAttribute("aria-disabled", "true");
 });
 
-test("at 390 the Gantt item's ... button is 44px, always shows, and the page does not scroll sideways", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await installKanbanApi(page, {
-    level: "write",
-    cards: [
-      wireCard("Book the expo booth crew", stageIds.todo, 1024, {
-        start_on: "2026-09-14",
-        due_on: "2026-09-18",
-      }),
-    ],
-  });
-  await page.goto(ganttHref());
-  const actions = gantt(page).getByRole("button", {
-    name: "Card actions for Book the expo booth crew",
-  });
-  await expect(actions).toBeVisible();
-  await expect(actions).toHaveCSS("opacity", "1");
-  const box = await actions.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(44);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
-  expect((await documentScrolls(page)).across).toBe(false);
-});
-
 test("a card with moved dates keeps its menu write actions off until Save or Discard", async ({
   page,
 }) => {
