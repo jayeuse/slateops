@@ -8,6 +8,7 @@ branch delta, staged and unstaged edits, and non-ignored untracked files.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -364,7 +365,7 @@ def classify_changes(root: Path, base: str | None) -> ChangeScope:
 
 
 def read_api(url: str, token: str) -> Any:
-    """Read one GitHub API answer. Only a network error is worth another try."""
+    """Read one GitHub API answer; try again after a network or server error."""
 
     request = urllib.request.Request(
         url,
@@ -374,10 +375,9 @@ def read_api(url: str, token: str) -> Any:
         try:
             with urllib.request.urlopen(request, timeout=10) as answer:
                 return json.load(answer)
-        except urllib.error.HTTPError:
-            raise
-        except OSError:
-            if pause is None:
+        except (OSError, http.client.HTTPException) as error:
+            refused = isinstance(error, urllib.error.HTTPError) and error.code < 500
+            if refused or pause is None:
                 raise
             time.sleep(pause)
 
@@ -427,7 +427,14 @@ def tested_tree(root: Path, workflow: str) -> str:
         if len(conclusions) != jobs["total_count"] or set(conclusions) != {"success"}:
             raise UntestedTreeError(f"run {int(run['id'])} did not run every lane")
         subject = _run_git(root, ["log", "-1", "--format=%s"]).decode("utf-8", errors="replace")
-    except (ClassificationError, OSError, LookupError, TypeError, ValueError) as error:
+    except (
+        ClassificationError,
+        OSError,
+        http.client.HTTPException,
+        LookupError,
+        TypeError,
+        ValueError,
+    ) as error:
         raise UntestedTreeError(f"the evidence cannot be read: {type(error).__name__}") from error
     number = re.match(r"Merge pull request #(\d+) ", subject)
     name = f"pull request #{number[1]}" if number else f"the pull request with head {head}"

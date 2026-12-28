@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import io
 import json
 import os
@@ -223,6 +224,8 @@ class CiScopeTests(unittest.TestCase):
             "no jobs": {"jobs": []},
             "more jobs than the answer holds": {"jobs": [green], "total": 101},
             "API error": {"error": OSError("down")},
+            "answer that ends early": {"error": http.client.IncompleteRead(b"{")},
+            "Git error": {"error": ci_scope.ClassificationError("Git command failed")},
             "answer that is not JSON": {"error": ValueError("not JSON")},
             "answer without runs": {"answer": {}},
             "answer of another shape": {"answer": []},
@@ -271,22 +274,25 @@ class CiScopeTests(unittest.TestCase):
         self.assertEqual((outputs["run_backend"], outputs["heavy_backend"]), ("false", "false"))
         self.assertEqual((outputs["run_frontend"], outputs["heavy_frontend"]), ("false", "false"))
 
-    def test_the_api_answer_is_read_again_after_a_network_error_only(self):
-        answers = [OSError("down"), io.BytesIO(b'{"ok": 1}')]
-        with (
-            patch.object(ci_scope.urllib.request, "urlopen", side_effect=answers) as opened,
-            patch.object(ci_scope.time, "sleep"),
-        ):
-            self.assertEqual(ci_scope.read_api("https://api.invalid/x", "secret"), {"ok": 1})
-        self.assertEqual(opened.call_count, 2)
-        refused = urllib.error.HTTPError("https://api.invalid/x", 403, "no", Message(), None)
-        with (
-            patch.object(ci_scope.urllib.request, "urlopen", side_effect=refused) as opened,
-            patch.object(ci_scope.time, "sleep"),
-            self.assertRaises(OSError),
-        ):
-            ci_scope.read_api("https://api.invalid/x", "secret")
-        self.assertEqual(opened.call_count, 1)
+    def test_the_api_answer_is_read_again_only_when_another_try_can_help(self):
+        def refused(code: int) -> urllib.error.HTTPError:
+            return urllib.error.HTTPError("https://api.invalid/x", code, "no", Message(), None)
+
+        def read(*answers: object) -> tuple[object, int]:
+            with (
+                patch.object(ci_scope.urllib.request, "urlopen", side_effect=answers) as opened,
+                patch.object(ci_scope.time, "sleep"),
+            ):
+                try:
+                    return ci_scope.read_api("https://api.invalid/x", "secret"), opened.call_count
+                except (OSError, http.client.HTTPException) as error:
+                    return type(error), opened.call_count
+
+        for error in (OSError("down"), http.client.IncompleteRead(b"{"), refused(502)):
+            with self.subTest(error=error):
+                self.assertEqual(read(error, io.BytesIO(b'{"ok": 1}')), ({"ok": 1}, 2))
+                self.assertEqual(read(error, error, error), (type(error), 3))
+        self.assertEqual(read(refused(403)), (urllib.error.HTTPError, 1))
 
     @contextmanager
     def _merge(self, change: str = "scripts/tool.py", behind: bool = False):

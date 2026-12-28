@@ -771,8 +771,33 @@ class CiWorkflowContractTests(unittest.TestCase):
                     self.assertEqual(step["env"]["GH_TOKEN"], token)
                     self.assertIn(f"--workflow {name} ", step["run"])
                 self.assertNotIn("if", jobs["changes"])
+                # A crossed name would let one answer stand for another.
+                for output, value in jobs["changes"]["outputs"].items():
+                    self.assertEqual(value, f"${{{{ steps.scope.outputs.{output} }}}}")
+                side = name.removesuffix(".yml")
+                bindings = jobs["verify"]["steps"][-1]["env"]
+                for binding, output in {
+                    f"RUN_{side.upper()}": f"run_{side}",
+                    f"HEAVY_{side.upper()}": f"heavy_{side}",
+                    "TESTED": "tested",
+                }.items():
+                    self.assertIn(output, jobs["changes"]["outputs"])
+                    self.assertEqual(
+                        bindings[binding], f"${{{{ needs.changes.outputs.{output} }}}}"
+                    )
                 for job, scope in light.items():
                     self.assertEqual(jobs[job]["if"], f"needs.changes.outputs.{scope} == 'true'")
+        # A step that skips itself in a green job would count as tested.
+        backend = yaml.safe_load(self.source("backend.yml"))["jobs"]
+        for job in ("quality", "reset-acceptance", "container"):
+            for step in backend[job]["steps"]:
+                with self.subTest(job=job, step=step):
+                    evidence = "upload-artifact" in step.get("uses", "")
+                    self.assertEqual(step.get("if"), "always()" if evidence else None)
+        # Only the measurement, which no gate needs, may hide a failure.
+        frontend = self.source("frontend.yml")
+        self.assertEqual(frontend.count("continue-on-error"), 1)
+        self.assertIn("continue-on-error", frontend.split("\n  measure:\n", 1)[1])
         # Pull requests reuse the browser that `main` caches, and the lanes that fill that
         # cache do not run for a tested tree.
         check = jobs["check"]["steps"]
