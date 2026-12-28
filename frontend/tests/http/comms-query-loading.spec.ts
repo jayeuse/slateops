@@ -137,24 +137,6 @@ async function ready(page: Page, lastMessage = "Live message 59") {
   await settleReact(page);
 }
 
-test("a cold bootstrap observer always has a query function without console errors", async ({
-  page,
-}, testInfo) => {
-  const api = await prepare(page);
-  try {
-    await page.goto("/comms");
-    await ready(page);
-    expect(api.warnings).toEqual([]);
-  } finally {
-    await testInfo.attach("cold query evidence", {
-      body: JSON.stringify({ calls: api.calls, warnings: api.warnings }),
-      contentType: "application/json",
-    });
-    await page.close();
-    api.server.close();
-  }
-});
-
 test("cold Comms reads are deduplicated and configuration catalogs wait for intent", async ({
   page,
 }, testInfo) => {
@@ -347,6 +329,7 @@ test("cold Comms reads are deduplicated and configuration catalogs wait for inte
           !isSidebarDepartmentRead(new URL(call.path + call.query, "http://x")),
       ),
     ).toHaveLength(1);
+    expect(api.warnings).toEqual([]);
   } finally {
     token.release();
     heartbeat.release();

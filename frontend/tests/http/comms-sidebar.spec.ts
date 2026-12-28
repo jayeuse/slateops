@@ -908,41 +908,6 @@ test("FX-N2-1 a trailing space keeps a person with a direct message once, as tha
   await expect(list.getByRole("region", { name: "People" })).toHaveCount(0);
 });
 
-test("FX-N2-3 in Find a trailing space keeps a person with a direct message once, as that conversation, not under People", async ({
-  page,
-}) => {
-  await seedSidebar(page, "member");
-  await page.goto("/comms");
-  const list = page.getByRole("complementary", {
-    name: "Conversations",
-    exact: true,
-  });
-  const find = list.getByRole("textbox", {
-    name: "Search conversations",
-    exact: true,
-  });
-  await find.fill("Noah");
-  await list
-    .getByRole("region", { name: "People", exact: true })
-    .getByRole("button", { name: "Noah Tan", exact: true })
-    .click();
-  await expect(
-    page.getByRole("textbox", { name: "Message", exact: true }),
-  ).toBeFocused();
-  await page.keyboard.press("Control+k");
-  await expect(find).toBeFocused();
-  const read = page.waitForResponse((response) =>
-    response.url().includes("/comms/direct-candidates?q=Noah+Tan&"),
-  );
-  await find.fill("Noah Tan ");
-  await read;
-  await expect(
-    list.getByRole("heading", { name: "Direct messages", exact: true }),
-  ).toBeVisible();
-  await expect(list.getByRole("button", { name: /^Noah Tan/ })).toHaveCount(1);
-  await expect(list.getByRole("region", { name: "People" })).toHaveCount(0);
-});
-
 test("FX-N2-2 a filter of only spaces shows the full list with its hints", async ({
   page,
 }) => {

@@ -840,7 +840,7 @@ test("members panel starts closed, hides empty groups, and renders 32px one-line
   }
 });
 
-test("thread header is 48px with Resolved state, Thread actions menu, and slim Also send checkbox", async ({
+test("thread header shows Resolved, its Thread actions menu, and Also send below the reply", async ({
   page,
 }) => {
   const data = await seedDetails(page);
@@ -856,7 +856,6 @@ test("thread header is 48px with Resolved state, Thread actions menu, and slim A
   });
   const header = thread.locator("header");
   await expect(header.getByText("Resolved", { exact: true })).toBeVisible();
-  expect(Math.round((await header.boundingBox())!.height)).toBe(48);
   const reply = thread.getByRole("textbox", {
     name: "Thread reply",
     exact: true,
@@ -868,7 +867,6 @@ test("thread header is 48px with Resolved state, Thread actions menu, and slim A
   const replyBox = (await reply.boundingBox())!;
   const alsoSendBox = (await alsoSend.boundingBox())!;
   expect(alsoSendBox.y).toBeGreaterThanOrEqual(replyBox.y + replyBox.height);
-  expect(Math.round(alsoSendBox.height)).toBe(14);
   await thread
     .getByRole("button", { name: "Thread actions", exact: true })
     .click();

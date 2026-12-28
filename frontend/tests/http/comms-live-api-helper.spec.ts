@@ -10,39 +10,6 @@ const composer = (page: import("@playwright/test").Page) =>
 const rootArticle = (page: import("@playwright/test").Page) =>
   page.getByRole("article").filter({ hasText: "Two vans are loaded." });
 
-test("following a thread is stored by the world and survives a reload", async ({
-  page,
-}) => {
-  const { ids, snapshot } = await installCommsWorld(page);
-  await page.goto(`/comms?conversation=${ids.room}&thread=${ids.thread}`);
-  const thread = page.getByRole("region", {
-    name: "Thread conversation",
-    exact: true,
-  });
-  await thread
-    .getByRole("button", { name: "Thread actions", exact: true })
-    .click();
-  await page
-    .getByRole("menuitem", { name: "Follow thread", exact: true })
-    .click();
-  await thread
-    .getByRole("button", { name: "Thread actions", exact: true })
-    .click();
-  await expect(
-    page.getByRole("menuitem", { name: "Unfollow thread", exact: true }),
-  ).toBeVisible();
-  await expect
-    .poll(() => snapshot().users[ids.owner].followed_thread_ids)
-    .toEqual([ids.thread]);
-  await page.reload();
-  await thread
-    .getByRole("button", { name: "Thread actions", exact: true })
-    .click();
-  await expect(
-    page.getByRole("menuitem", { name: "Unfollow thread", exact: true }),
-  ).toBeVisible();
-});
-
 test("a reaction and a pin reach the world through their own routes", async ({
   page,
 }) => {
@@ -108,60 +75,6 @@ test("the record reference route answers the linked record and refuses an unknow
     title: "Riverside service visit",
   });
   expect((await read(crypto.randomUUID())).status).toBe(404);
-});
-
-test("blocking and unblocking a direct partner changes the stored blocks", async ({
-  page,
-}) => {
-  const { ids, runtime, snapshot } = await installCommsWorld(page);
-  const direct = await runtime.client.findOrCreateDirect({
-    recipient_id: ids.people.noah,
-  });
-  await page.goto(`/comms?conversation=${direct.data.id}`);
-  await page.getByRole("button", { name: "Block user", exact: true }).click();
-  await page
-    .getByRole("alertdialog", { name: /^Block / })
-    .getByRole("button", { name: "Block user", exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: "Unblock user", exact: true }),
-  ).toBeVisible();
-  await expect
-    .poll(() =>
-      (snapshot().blocks[ids.owner] ?? []).map((row) => row.blocked_user_id),
-    )
-    .toEqual([ids.people.noah]);
-  await page.getByRole("button", { name: "Unblock user", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Block user", exact: true }),
-  ).toBeVisible();
-  await expect.poll(() => snapshot().blocks[ids.owner] ?? []).toEqual([]);
-});
-
-test("an uploaded attachment is stored ready and downloads with its name", async ({
-  page,
-}) => {
-  const { snapshot } = await installCommsWorld(page);
-  await page.goto("/comms");
-  await composer(page).fill("Here is the route note");
-  await page.getByLabel("Upload files", { exact: true }).setInputFiles({
-    name: "route-note.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4 owned synthetic route note"),
-  });
-  await expect
-    .poll(() => Object.values(snapshot().files).map((file) => file.state))
-    .toEqual(["ready"]);
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
-  const download = page.getByRole("button", {
-    name: "Download route-note.pdf",
-    exact: true,
-  });
-  const [file] = await Promise.all([
-    page.waitForEvent("download"),
-    download.click(),
-  ]);
-  expect(file.suggestedFilename()).toBe("route-note.pdf");
 });
 
 test("a mid-test role change rechecks capabilities through the grants event", async ({

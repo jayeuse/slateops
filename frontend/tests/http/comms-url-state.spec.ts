@@ -98,6 +98,13 @@ test("Comms replaces panel toggles and restores thread and tool destinations fro
   await expect(page).toHaveURL(/panel=none/);
   await page.getByRole("button", { name: "Members", exact: true }).click();
   await expect(page).toHaveURL(/panel=members/);
+  const membersPanel = page.getByRole("region", {
+    name: "Members with access",
+    exact: true,
+  });
+  await expect(membersPanel).toBeVisible();
+  await page.reload();
+  await expect(membersPanel).toBeVisible();
   await page.goBack();
   await expect(
     page.getByRole("heading", { name: "operations", exact: true }),
