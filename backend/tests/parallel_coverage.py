@@ -1,6 +1,6 @@
 """Run the backend coverage gate on this machine: the unit lane, then parallel stack shards.
 
-A CI runner starts only its own shards with `--groups`, and the `coverage-gate` job combines
+A CI runner starts only its own shards with `--groups`, and the `backend-verify` job combines
 all of them. Locally, three disposable stacks fit beside the development stack (10 CPUs, 8
 GB for Docker); each test stack takes its own network block outside Docker's default address
 pools. Each shard writes to its own folder; the combine step applies the same 90% overall
