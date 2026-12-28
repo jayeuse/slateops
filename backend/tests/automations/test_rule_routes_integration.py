@@ -3,9 +3,8 @@
 Covers:
 - AC-12: Rules start disabled (`enabled=False`), reject `enabled` in create body, and record
   `enabled_by` + AuditLog on enable/disable.
-- AC-16, AC-E10: Save-time refusals for calculated field targets (`target_not_writable`),
-  cross-department modules/channels/boards (`outside_department`), 51st rule (`limit_reached`),
-  and >10 actions.
+- AC-16, AC-E10: Save-time refusals for a cross-department link and the 51st rule
+  (`limit_reached`). `test_rule_validate_unit.py` owns the other refusals.
 - AC-19: `409 poster_cannot_post` when enabling or keeping a post action without channel posting
   rights; `enabled_by` updates when another manager edits a post action.
 - AC-E8: Desk edition refuses automation routes with `403 edition_required`.

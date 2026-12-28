@@ -391,19 +391,17 @@ def test_export_view_metadata_is_scoped_and_current(export_world: ExportWorld, s
                 db.commit()
 
 
-@pytest.mark.parametrize("theme", ["whiteboard"])
-def test_xlsx_theme_header_matches_the_light_css(export_world: ExportWorld, theme: str) -> None:
-    """One non-default HTTP theme; test_export_xlsx_unit.py owns all three CSS colors."""
+def test_xlsx_header_uses_the_stored_organization_theme(export_world: ExportWorld) -> None:
+    """One theme that is not the default; test_export_xlsx_unit.py owns all three CSS colors."""
 
-    css_root = REPOSITORY_ROOT / "frontend/src/app"
-    css = css_root / ("globals.css" if theme == "slate" else f"themes/{theme}.css")
+    css = REPOSITORY_ROOT / "frontend/src/app/themes/whiteboard.css"
     action = re.search(r"--action:\s*(#[a-fA-F0-9]{6})", css.read_text())
     assert action is not None
     with Session(export_world.owner) as db:
         org_id = db.get(Module, export_world.module_id).org_id
         profile = db.get(WorkspaceProfile, org_id)
         original = profile.theme
-        profile.theme = theme
+        profile.theme = "whiteboard"
         db.commit()
     try:
         response = export_world.client.post(
