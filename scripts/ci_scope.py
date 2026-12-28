@@ -392,7 +392,7 @@ def tested_tree(root: Path, workflow: str) -> str:
     """
 
     repository, token = os.getenv("GITHUB_REPOSITORY"), os.getenv("GH_TOKEN")
-    if (os.getenv("GITHUB_EVENT_NAME"), os.getenv("GITHUB_REF")) != ("push", "refs/heads/main"):
+    if (os.getenv("GITHUB_EVENT_NAME"), os.getenv("GITHUB_REF")) != ("push", "refs/heads/scratch/main"):
         raise UntestedTreeError("this is not a push to main")
     if not repository or not token:
         raise UntestedTreeError("the repository or the token is missing")

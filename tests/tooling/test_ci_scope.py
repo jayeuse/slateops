@@ -346,7 +346,7 @@ class CiScopeTests(unittest.TestCase):
         output, summary = root.parent / f"{root.name}.out", root.parent / f"{root.name}.md"
         environment = {
             "GITHUB_EVENT_NAME": "push",
-            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_REF": "refs/heads/scratch/main",
             "GITHUB_REPOSITORY": "owner/name",
             "GITHUB_STEP_SUMMARY": str(summary),
             "GH_TOKEN": "secret",
