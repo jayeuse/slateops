@@ -62,6 +62,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: repeated Boards checks are gone, and each behavior keeps one clear check. (#378)
 - Internal: repeated Comms checks are gone, and each behavior keeps one clear check. (#379)
 - Internal: tests that checked only the stand-in for the Comms server are gone. (#380)
+- Internal: repeated checks of Manage and the looks are gone, and each behavior keeps one clear check. (#381)
 - Internal: the automated server checks run in more parallel parts. (#353)
 - Internal: the automated database checks start sooner on each change. (#352)
 - Internal: the automated browser checks finish in about half the time. (#351)
