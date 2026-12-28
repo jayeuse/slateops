@@ -617,6 +617,40 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("scope=slateops-server", source)
         self.assertIn("Build unified FastAPI server image", source)
 
+    def test_backend_verify_fails_for_each_job_that_did_not_succeed(self):
+        verify = self.source("backend.yml").split("\n  verify:\n", 1)[1]
+        script = textwrap.dedent(verify.split("        run: |\n", 1)[1])
+        heavy = {
+            "QUALITY": "quality",
+            "UNIT": "unit",
+            "COVERAGE": "coverage",
+            "COVERAGE_GATE": "coverage-gate",
+            "RESET": "reset-acceptance",
+        }
+        for name, job in ({"CHANGES": "changes", "CONTAINER": "container"} | heavy).items():
+            with self.subTest(binding=name):
+                self.assertIn(f"          {name}: ${{{{ needs.{job}.result }}}}\n", verify)
+        full = {"CHANGES": "success", "RUN_BACKEND": "true", "RUN_SERVER_IMAGE": "true"}
+        full |= {"REASON": "r", "CONTAINER": "success"} | dict.fromkeys(heavy, "success")
+        none = full | {"RUN_BACKEND": "false", "RUN_SERVER_IMAGE": "false"}
+        none |= {"CONTAINER": "skipped"} | dict.fromkeys(heavy, "skipped")
+
+        def passes(results: dict[str, str]) -> bool:
+            run = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", script],
+                env={"PATH": os.environ["PATH"], **results},
+                check=False,
+                capture_output=True,
+            )
+            return run.returncode == 0
+
+        for case, results in (("full", full), ("none", none)):
+            self.assertTrue(passes(results), case)
+            for job in ("CHANGES", "CONTAINER", *heavy):
+                for result in {"success", "failure", "cancelled", "skipped"} - {results[job]}:
+                    with self.subTest(case=case, job=job, result=result):
+                        self.assertFalse(passes(results | {job: result}))
+
     def test_backend_coverage_shards_combine_before_the_gate(self):
         source = self.source("backend.yml")
         coverage = source.split("\n  coverage:\n", 1)[1].split("\n  coverage-gate:\n", 1)[0]
