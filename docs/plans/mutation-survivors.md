@@ -401,3 +401,8 @@ The stack-free run reaches this module only through `tests/lifecycle/test_lifecy
 - `_field_rules`, `required=None` and dropped `required`: 2 mutants — equivalent: `required` is read only for a `None` value, which `convert_cell` already returned before `_field_rules`, and `None` is false like `False`.
 - `_field_rules`, `required=True`: 1 mutant — unreachable default: `_field_rules` is reached only with a non-`None` value.
 - `convert_cell`, the decimal `format` spec `"f"` changed to `"F"`: 1 mutant — equivalent: `Decimal.__format__` renders fixed-point digits identically for `"f"` and `"F"`.
+
+## app/systems/sandbox/automations/validate_time.py
+
+- `_validate_schedule_spec`, `len(days) > 31` changed to `>= 31` or `> 32`: 2 mutants — equivalent refusal: only 29 distinct values are valid (1 to 28 and `"last"`), so a list of 31 or 32 days is always refused; only the wording differs ("Month days must be distinct" or the range text).
+- `_validate_schedule_spec`, `isinstance(item, bool) or ...` changed to `and`: 1 mutant — unreachable: `ScheduleSpec.month_days` is `StrictInt | Literal["last"]`, so a boolean is refused before this check.

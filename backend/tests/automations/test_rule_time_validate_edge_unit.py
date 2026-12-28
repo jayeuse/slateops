@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fastapi import HTTPException
@@ -111,6 +112,7 @@ def test_schedule_spec_refuses_conflicting_cadence_parts() -> None:
         reason="schedule_invalid",
         message="Month days must be distinct",
     )
+    assert duplicates.detail["path"] == "schedule.month_days"
     assert duplicates.detail["message"] == "Month days must be distinct"
 
     out_of_range = _refusal(
@@ -159,6 +161,11 @@ def test_schedule_spec_refuses_conflicting_cadence_parts() -> None:
                 MONTH_DAYS_MESSAGE,
             )
             for day in (0, 29, 30, 31)
+        ),
+        (
+            {"cadence": "monthly", "time": "08:00", "month_days": ["last", 29]},
+            "schedule.month_days",
+            MONTH_DAYS_MESSAGE,
         ),
     ],
 )
@@ -299,6 +306,26 @@ def test_recordless_schedule_refuses_notify_and_board_tokens() -> None:
     assert board_refused.detail["path"] == "actions[0].description"
 
 
+def test_recordless_schedule_accepts_actions_without_a_record() -> None:
+    """Fixed text, fixed values, and a card without a description need no record."""
+
+    payload = _payload(
+        actions=[
+            _action(),
+            {"kind": "board_card", "title": "Release payroll"},
+            {"kind": "notify", "user_ids": [str(uuid7())], "message": "Check payroll"},
+            {
+                **CREATE_RECORD,
+                "values": [{"field_id": str(uuid7()), "value": {"literal": "Run payroll"}}],
+            },
+        ]
+    )
+
+    assert validate_time.validate_time_rule(
+        payload=payload, own_fields=[], own_fields_by_id={}
+    ) == (None, {"cadence": "daily", "time": "08:00"})
+
+
 def test_template_token_probe_treats_a_malformed_template_as_plain() -> None:
     """A malformed template is not a field token; the later template check owns it."""
 
@@ -417,3 +444,168 @@ def test_merge_when_update_honors_explicit_condition_and_schedule_fields() -> No
     schedule_update = AutomationUpdateRequest.model_validate({"schedule": schedule})
     schedule_merged = validate_time.merge_when_update(schedule_update, schedule_rule)
     assert schedule_merged["schedule"] == schedule_update.schedule
+
+
+OLD_FIELD = uuid7()
+NEW_FIELD = uuid7()
+OLD_CONDITION = {"left": "1", "operator": "=", "right": {"literal": 1}}
+OLD_SCHEDULE = {"cadence": "daily", "time": "08:00"}
+
+
+@pytest.mark.parametrize(
+    "update,kind,field_id,condition,offset,schedule",
+    [
+        # Nothing about When is sent: every stored part stays.
+        ({"name": "New"}, "date-reached", OLD_FIELD, OLD_CONDITION, 3, OLD_SCHEDULE),
+        # A new kind drops the parts of the other kinds.
+        ({"when_kind": "record-created"}, "record-created", None, None, None, None),
+        ({"when_kind": "schedule"}, "schedule", None, None, None, OLD_SCHEDULE),
+        ({"when_kind": "field-changed"}, "field-changed", OLD_FIELD, None, None, None),
+        (
+            {"when_kind": "threshold-crossed"},
+            "threshold-crossed",
+            OLD_FIELD,
+            OLD_CONDITION,
+            None,
+            None,
+        ),
+        ({"when_kind": "date-reached"}, "date-reached", OLD_FIELD, None, 3, None),
+        # A part that is sent wins over the stored part.
+        (
+            {"when_field_id": str(NEW_FIELD), "when_offset_days": 7},
+            "date-reached",
+            NEW_FIELD,
+            OLD_CONDITION,
+            7,
+            OLD_SCHEDULE,
+        ),
+    ],
+)
+def test_merge_when_update_keeps_only_the_parts_of_the_new_kind(
+    update: dict[str, Any],
+    kind: str,
+    field_id: UUID | None,
+    condition: dict[str, Any] | None,
+    offset: int | None,
+    schedule: dict[str, Any] | None,
+) -> None:
+    # No saved rule holds all parts at once; this one shows each part that stays or goes.
+    rule = Automation(
+        org_id=uuid7(),
+        module_id=uuid7(),
+        name="Rule",
+        when_kind="date-reached",
+        when_field_id=OLD_FIELD,
+        when_condition=OLD_CONDITION,
+        when_offset_days=3,
+        schedule=OLD_SCHEDULE,
+        match="all",
+        conditions=[],
+        actions=[],
+    )
+
+    merged = validate_time.merge_when_update(AutomationUpdateRequest.model_validate(update), rule)
+
+    assert merged == {
+        "when_kind": kind,
+        "when_field_id": field_id,
+        "when_condition": condition,
+        "when_offset_days": offset,
+        "schedule": schedule,
+    }
+
+
+def _field(name: str, kind: FieldType, config: dict[str, Any] | None = None) -> Field:
+    return Field(
+        id=uuid7(),
+        org_id=uuid7(),
+        module_id=uuid7(),
+        name=name,
+        type=kind,
+        required=False,
+        position=0,
+        config=config or {},
+    )
+
+
+EXPIRY = _field("Expiry", FieldType.DATE)
+STATUS = _field("Status", FieldType.TEXT)
+DAYS_PAST = _field(
+    "Days past",
+    FieldType.CALCULATED,
+    {
+        "kind": "formula",
+        "result_type": "decimal",
+        "expression": f"DAYS({{f:{EXPIRY.id}}}, TODAY())",
+        "repair": None,
+    },
+)
+FIELDS = [EXPIRY, STATUS, DAYS_PAST]
+
+
+@pytest.mark.parametrize("offset", [-365, 0, 365])
+def test_date_reached_accepts_an_offset_of_one_year_at_most(offset: int) -> None:
+    payload = _payload(
+        when_kind="date-reached",
+        schedule=None,
+        when_field_id=str(EXPIRY.id),
+        when_offset_days=offset,
+    )
+
+    assert validate_time.validate_time_rule(
+        payload=payload, own_fields=FIELDS, own_fields_by_id={str(EXPIRY.id): EXPIRY}
+    ) == (offset, None)
+
+
+@pytest.mark.parametrize(
+    "when,path,reason,message",
+    [
+        *(
+            (
+                {
+                    "when_kind": "date-reached",
+                    "when_field_id": str(EXPIRY.id),
+                    "when_offset_days": offset,
+                },
+                "when_offset_days",
+                "offset_out_of_range",
+                "when_offset_days must be between -365 and 365",
+            )
+            for offset in (None, -366, 366)
+        ),
+        (
+            {
+                "when_kind": "date-reached",
+                "when_field_id": str(STATUS.id),
+                "when_offset_days": 0,
+            },
+            "when_field_id",
+            "not_a_date",
+            "Status must be a stored date or datetime field",
+        ),
+        *(
+            (
+                {"when_kind": kind, "when_field_id": str(uuid7())},
+                "when_field_id",
+                "field_unavailable",
+                "Referenced field is unknown or closed",
+            )
+            for kind in ("date-reached", "field-changed")
+        ),
+        *(
+            (
+                {"when_kind": kind, "when_field_id": str(DAYS_PAST.id)},
+                "when_field_id",
+                "when_time_based",
+                '{Days past} changes every day. Use "A date is reached" instead.',
+            )
+            for kind in ("field-changed", "threshold-crossed")
+        ),
+    ],
+)
+def test_when_field_refuses_a_wrong_field_or_offset(
+    when: dict[str, Any], path: str, reason: str, message: str
+) -> None:
+    refused = _refusal(_payload(schedule=None, **when), FIELDS, reason=reason, message=message)
+
+    assert refused.detail["path"] == path
