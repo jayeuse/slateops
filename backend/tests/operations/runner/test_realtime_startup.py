@@ -16,7 +16,7 @@ def test_realtime_seed_transition_never_restarts_or_extends_the_startup_budget(
 ):
     clock, starts = [100.0], []
     ports = iter((49152, 49153, 49154, 49155))
-    monkeypatch.setattr(supabase_runtime, "_available_port", lambda: next(ports))
+    monkeypatch.setattr(supabase_runtime, "_available_port", lambda _block: next(ports))
     monkeypatch.setattr(supabase_runtime, "_network_allocation", nullcontext)
     monkeypatch.setattr(supabase_runtime, "monotonic", lambda: clock[0], raising=False)
     with (tmp_path / "private.log").open("w") as log:

@@ -563,7 +563,7 @@ def test_disposable_supabase_starts_pinned_compose_and_writes_private_manifest(
     with (tmp_path / "process.log").open("w") as log:
         runtime = DisposablePostgres(tmp_path, "a" * 32, {"PATH": "test"}, log)
         ports = iter((49152, 49153, 49154, 49155))
-        monkeypatch.setattr(supabase_runtime, "_available_port", lambda: next(ports))
+        monkeypatch.setattr(supabase_runtime, "_available_port", lambda _block: next(ports))
         commands: list[list[str]] = []
 
         def compose(arguments: list[str], **_: object) -> subprocess.CompletedProcess[str]:
@@ -646,7 +646,7 @@ def test_disposable_supabase_rejects_non_loopback_provider_mapping(
     with (tmp_path / "process.log").open("w") as log:
         runtime = DisposablePostgres(tmp_path, "a" * 32, {"PATH": "test"}, log)
         ports = iter((49152, 49153, 49154, 49155))
-        monkeypatch.setattr(supabase_runtime, "_available_port", lambda: next(ports))
+        monkeypatch.setattr(supabase_runtime, "_available_port", lambda _block: next(ports))
         monkeypatch.setattr(
             runtime,
             "_compose",
