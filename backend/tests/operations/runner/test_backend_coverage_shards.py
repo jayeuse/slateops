@@ -9,7 +9,12 @@ from coverage import CoverageData
 
 from tests import backend_coverage
 from tests import fullstack_runner as runner
-from tests.integration_files import files_the_shards_miss, integration_files, missed_files
+from tests.integration_files import (
+    BACKEND,
+    files_the_shards_miss,
+    integration_files,
+    missed_files,
+)
 from tests.operations.runner.test_fullstack_runner import _stub_fullstack_prerequisites
 
 JUNIT = (
@@ -325,17 +330,29 @@ def test_every_integration_test_has_a_shard() -> None:
     assert missed_files == set()
 
 
-def test_a_mark_from_another_module_is_a_missed_file(tmp_path: Path) -> None:
-    named = tmp_path / "test_named.py"
+def test_the_collection_hook_records_a_file_that_the_text_search_misses(
+    tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    (tmp_path / "tests").mkdir()
+    named = tmp_path / "tests/test_named.py"
     named.write_text("pytestmark = pytest.mark.integration\n")
-    hidden = tmp_path / "test_hidden.py"
+    hidden = tmp_path / "tests/test_hidden.py"
     hidden.write_text("from area import integration\n\n@integration\ndef test_rows(): ...\n")
 
-    def item(path: Path, marker: object) -> MagicMock:
-        return MagicMock(path=path, get_closest_marker=lambda _name: marker)
+    def item(path: Path, *marks: str) -> MagicMock:
+        return MagicMock(path=path, get_closest_marker=lambda name: name in marks)
 
-    assert files_the_shards_miss([item(named, "mark"), item(hidden, "mark")]) == ["test_hidden.py"]
-    assert files_the_shards_miss([item(hidden, None)]) == []
+    items = [item(named, "integration"), item(hidden, "integration"), item(tmp_path, "slow")]
+    assert files_the_shards_miss(items, tmp_path) == [str(hidden)]
+
+    # The hook in tests/conftest.py is what fills the set for the test above.
+    conftest = request.config.pluginmanager.get_plugin(str(BACKEND / "tests/conftest.py"))
+    before = set(missed_files)
+    try:
+        conftest.pytest_deselected([item(hidden, "integration")])
+        assert missed_files - before == {str(hidden)}
+    finally:
+        missed_files.intersection_update(before)
 
 
 @pytest.mark.parametrize(
