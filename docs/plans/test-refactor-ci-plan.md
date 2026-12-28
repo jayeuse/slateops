@@ -457,7 +457,7 @@ Run 10 full-stack PRs, first attempt, longest queue 45 s or less.
 | Backend `coverage` | 14 runners × 2 stacks. Then PR-30 and PR-31 early. Then the backend part of the Wave 2 audit |
 | Backend `unit` | PR-36 early (451 worker-s touched). Then the `OP1-03` and `OP1-04` part of PR-35 (390 worker-s) |
 
-**Decided on 2026-12-28 for Frontend `http`:** 20 shards × 2 workers, and `openview-views-api.spec.ts` divided by test in three parts. The first lever, 3 workers, was not used: it was unstable in PR-09 (3 of 5 runs passed), and it saves only about 7% of a shard. Six green runs show the cause: equal work takes up to 1.5 times longer on a slow machine, so each shard needs less work. A simulation with these runs gives ten runs in a row below 360 s a 96% to 99% chance. With 16 shards and new weights only, the chance is 3% to 20%. The model does not include a longer queue for the four extra jobs.
+**Decided on 2026-12-28 for Frontend `http`:** 18 shards × 2 workers, `openview-views-api.spec.ts` divided by test in three parts, and `isolated` after the build. The first lever, 3 workers, was not used: it was unstable in PR-09 (3 of 5 runs passed), and it saves only about 7% of a shard. Six green runs show the cause: equal work takes up to 1.5 times longer on a slow machine, so each shard needs less work. The first try used 20 shards (#367). A run then took 363 s, because the last shard waited 137 s for one of about 38 runners while the push run of `main` held 4. A model with this limit gives 18 shards a 99% chance for ten runs in a row, and 89% while another run holds 2 runners. For 20 shards the second number is 28%.
 
 **Wave 2 audit.** The first audit read 65% of the files in full, and only the titles of the rest. Title only: 70 of 123 Comms files, and 97 of 176 files of backend automations, worksheets, and records. No file of `packaging/*/tests` was read (0 of 23). Read them only for a lane that is still above 330 s after the levers above. `packaging` tests are not on the critical path.
 
@@ -815,7 +815,7 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-14 | Merged: #359 |
 | PR-15 | Merged: #360 |
 | PR-16 | Merged: #361. 70 tests became 14, with the same checks |
-| Gate G1 | First try stopped after 4 runs: 356, 358, 357 and 335 s, and run 3 failed because GitHub did not find the new build. Tuning: #362 (stalled checkouts), #364 (new build not found), #367 (20 browser shards; decision below the lever table). On 2026-12-28 the owner let the executor decide at this gate: report the 10 runs, then go on |
+| Gate G1 | First try stopped after 4 runs: 356, 358, 357 and 335 s, and run 3 failed because GitHub did not find the new build. Tuning: #362 (stalled checkouts), #364 (new build not found), #367 and #368 (18 browser shards; decision below the lever table). On 2026-12-28 the owner let the executor decide at this gate: report the 10 runs, then go on |
 | PR-17 | Merged: #365. Before the second try of gate G1, because the browser lane ends last |
 | PR-18 | Merged: #366. Also before the second try of gate G1. Its run took 369 s: a slow machine got a full browser shard |
 | PR-19 to PR-38 | Not started |

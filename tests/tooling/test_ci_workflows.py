@@ -183,6 +183,9 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("npm test -- --project=http --workers=2 --test-list=", source)
         isolated = source.split("\n  isolated:\n", 1)[1].split("\n  test:\n", 1)[0]
         self.assertIn("run: npm test -- --project=isolated", isolated)
+        # GitHub gives the account about 40 runners. This short job takes the runner of the
+        # build, so that no browser shard waits for one.
+        self.assertIn("\n    needs: [changes, build]\n", isolated)
         # One isolated test drives next dev in Chromium.
         self.assertIn("playwright install chromium", isolated)
         self.assertNotIn("download-artifact", isolated)
@@ -190,10 +193,10 @@ class CiWorkflowContractTests(unittest.TestCase):
         # missing shard would leave out its test files without a failure.
         self.assertEqual(
             re.findall(r"- suite: (http \d+/\d+)\n +duration-shard: (\d+)\n", source),
-            [(f"http {shard}/20", str(shard)) for shard in range(1, 21)],
+            [(f"http {shard}/18", str(shard)) for shard in range(1, 19)],
         )
         self.assertNotIn("--shard=", source)
-        self.assertIn("--shard ${{ matrix.duration-shard }} --shards 20 ", source)
+        self.assertIn("--shard ${{ matrix.duration-shard }} --shards 18 ", source)
         self.assertIn("--weights tests/http/.test-durations.json", source)
         self.assertIn("--project=http --list --reporter=json", source)
         self.assertIn("python3 ../scripts/playwright_shards.py plan", source)
@@ -589,7 +592,7 @@ class CiWorkflowContractTests(unittest.TestCase):
                 self.assertIn(f"frontend/{report}.metadata.txt", upload)
                 self.assertIn("retention-days: 14", upload)
                 self.assertIn("if-no-files-found: error", upload)
-        self.assertIn("duration-shard=%s/20", http)
+        self.assertIn("duration-shard=%s/18", http)
         self.assertIn("frontend/test-results/ci/assignment.json", http)
 
     def test_frontend_has_no_production_container_or_runtime_contract(self):
