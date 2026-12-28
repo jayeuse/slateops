@@ -819,6 +819,6 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-17 | Merged: #365. Before the second try of gate G1, because the browser lane ends last |
 | PR-18 | Merged: #366. Also before the second try of gate G1. Its run took 369 s: a slow machine got a full browser shard |
 | PR-19, views (`OV1`) | Merged: #372 |
-| PR-19, rules (`OV2`) | Not started |
+| PR-19, rules (`OV2`) | Merged: #373 |
 | PR-20 to PR-38 | Not started |
 
