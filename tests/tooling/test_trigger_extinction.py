@@ -70,8 +70,8 @@ LINE_EXCEPTIONS: tuple[tuple[str, str, str], ...] = (
     ("docs/architecture/04-backend-architecture.md", r"[`'\"]Trigger:", "old audit actor label"),
     # D-T10: legacy section aliases keep resolving to Build.
     (
-        "frontend/src/components/systems/sandbox/page.tsx",
-        r'trigger:\s*"Build"',
+        "frontend/src/components/systems/sandbox/domain/section.ts",
+        r'triggers?:\s*"Build"',
         "legacy ?section= alias",
     ),
     (
@@ -86,9 +86,9 @@ LINE_EXCEPTIONS: tuple[tuple[str, str, str], ...] = (
     ),
     ("frontend/tests/http/sandbox-access.spec.ts", r"section=triggers", "legacy alias probe"),
     (
-        "frontend/tests/http/sandbox-sections.spec.ts",
-        r"triggers|Trigger|trigger",
-        "legacy aliases and absence guards",
+        "frontend/tests/isolated/sandbox/section.spec.ts",
+        r'\["triggers?", "Build"\]',
+        "legacy ?section= alias",
     ),
     # TR-8: the dead probe proves the removed route is never called.
     (
