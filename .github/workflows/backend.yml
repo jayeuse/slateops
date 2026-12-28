@@ -395,6 +395,7 @@ jobs:
             test "$COVERAGE" = "success"
             test "$RESET" = "success"
           else
+            test "$RUN_BACKEND" = "false"
             test "$QUALITY" = "skipped"
             test "$UNIT" = "success"
             test "$COVERAGE" = "success"
@@ -404,5 +405,6 @@ jobs:
           if [ "$RUN_SERVER_IMAGE" = "true" ]; then
             test "$CONTAINER" = "success"
           else
+            test "$RUN_SERVER_IMAGE" = "false"
             test "$CONTAINER" = "skipped"
           fi

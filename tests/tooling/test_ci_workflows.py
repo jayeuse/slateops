@@ -649,6 +649,10 @@ class CiWorkflowContractTests(unittest.TestCase):
                 for result in {"success", "failure", "cancelled", "skipped"} - {results[job]}:
                     with self.subTest(case=case, job=job, result=result):
                         self.assertFalse(passes(results | {job: result}))
+        # A scope output that got lost is not "the backend did not change".
+        for output in ("RUN_BACKEND", "RUN_SERVER_IMAGE"):
+            with self.subTest(lost=output):
+                self.assertFalse(passes(none | {output: ""}))
 
     def test_backend_coverage_shards_combine_before_the_gate(self):
         source = self.source("backend.yml")
@@ -676,8 +680,16 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("base: ${{ steps.scope.outputs.base }}", changes)
         self.assertIn("fetch-depth: 0", gate)
         self.assertIn("pattern: backend-coverage-*", gate)
-        self.assertIn("tests/backend_coverage.py combine", gate)
-        self.assertIn("--shards 24 --unit-parts 4", gate)
+        combine = next(
+            step["run"]
+            for step in yaml.safe_load(source)["jobs"]["verify"]["steps"]
+            if step.get("name") == "Combine shards and apply the coverage gates"
+        )
+        self.assertEqual(
+            combine,
+            "uv run python tests/backend_coverage.py combine "
+            '"$RUNNER_TEMP/coverage-shards" --shards 24 --unit-parts 4',
+        )
         self.assertIn("backend/test-results/coverage/unit-durations.json", gate)
         self.assertIn("COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}", gate)
 
@@ -691,13 +703,11 @@ class CiWorkflowContractTests(unittest.TestCase):
                 job = jobs[name]
                 self.assertNotIn("needs", job)
                 self.assertNotIn("if", job)
-                self.assertNotIn("continue-on-error", job)
                 checkout, scope, *rest = job["steps"]
                 self.assertEqual(checkout["with"]["fetch-depth"], 0)
                 self.assertEqual(scope, classify)
                 for step in rest:
                     self.assertIn(step["if"], (changed, f"always() && {changed}"))
-                    self.assertNotIn("continue-on-error", step)
         self.assertEqual(jobs["reset-acceptance"]["needs"], ["changes", "quality"])
 
         # A lane that skipped itself although the backend changed succeeds without evidence.
@@ -715,8 +725,8 @@ class CiWorkflowContractTests(unittest.TestCase):
         for step in gate:
             self.assertIn(step["if"], (combine, f"always() && {combine}"))
         self.assertEqual(results["if"], "always()")
-        for step in (verify, *gate, results):
-            self.assertNotIn("continue-on-error", step)
+        # No job or step of this workflow may hide its failure.
+        self.assertNotIn("continue-on-error", self.source("backend.yml"))
         self.assertEqual(sum(" combine" in step.get("run", "") for step in gate), 1)
 
     def test_backend_runners_start_every_shard_that_the_gate_expects_once(self):
