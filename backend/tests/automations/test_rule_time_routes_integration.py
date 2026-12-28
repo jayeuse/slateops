@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -411,7 +412,7 @@ def test_time_based_when_field_refused_ac_t7(rule_time_world: _RuleTimeWorld) ->
 def test_schedule_save_validation_and_needs_record_ac_t9_ac_t11(
     rule_time_world: _RuleTimeWorld,
 ) -> None:
-    """AC-T9 (save part) & AC-T11 (save part): schedule cadence, month days, and needs_record."""
+    """AC-T9 & AC-T11 (save part): a valid schedule is saved, a refused one writes nothing."""
 
     w = rule_time_world
     with w.client(w.manager) as client:
@@ -463,159 +464,47 @@ def test_schedule_save_validation_and_needs_record_ac_t9_ac_t11(
             "month_days": [15, "last"],
         }
 
-        # Month days 29..31 refused with exact message
-        for bad_day in (29, 30, 31):
-            bad_month = client.post(
-                f"/api/modules/{w.products.id}/automations",
-                json={
-                    "name": f"Day {bad_day}",
-                    "when_kind": "schedule",
-                    "schedule": {"cadence": "monthly", "time": "08:00", "month_days": [bad_day]},
-                    "actions": [
-                        {
-                            "kind": "post",
-                            "conversation_id": str(w.channel.id),
-                            "message": "Hi",
-                        }
-                    ],
-                },
-            )
-            assert bad_month.status_code == 422, bad_month.text
-            detail = bad_month.json()["detail"]
-            assert detail["code"] == "automation_invalid"
-            assert detail["path"] == "schedule.month_days"
-            assert detail["message"] == "Choose 1 to 28, or Last day, so the rule runs every month"
-
-        # Invalid schedule time / weekday
-        for bad_sched, exp_path in [
-            ({"cadence": "daily", "time": "24:00"}, "schedule.time"),
-            ({"cadence": "weekly", "time": "08:00", "weekday": 8}, "schedule.weekday"),
-            ({"cadence": "daily", "time": "08:00", "weekday": 1}, "schedule.weekday"),
-        ]:
-            bad_s = client.post(
-                f"/api/modules/{w.products.id}/automations",
-                json={
-                    "name": f"Bad sched {exp_path}",
-                    "when_kind": "schedule",
-                    "schedule": bad_sched,
-                    "actions": [
-                        {"kind": "post", "conversation_id": str(w.channel.id), "message": "Hi"}
-                    ],
-                },
-            )
-            assert bad_s.status_code == 422, bad_s.text
-            assert bad_s.json()["detail"]["path"] == exp_path
-
-        # AC-T11 needs_record refusals with path of each part
+        # The unit tables in test_rule_time_validate_edge_unit.py own the other refusals.
         plain_post = {"kind": "post", "conversation_id": str(w.channel.id), "message": "Hi"}
-        needs_record_cases: list[tuple[dict[str, Any], str]] = [
+        for name, parts, detail in (
             (
+                "Day 29",
                 {
-                    "conditions": [
-                        {
-                            "left": f"{{f:{w.status.id}}}",
-                            "operator": "=",
-                            "right": {"literal": "active"},
-                        }
-                    ],
+                    "schedule": {"cadence": "monthly", "time": "08:00", "month_days": [29]},
                     "actions": [plain_post],
                 },
-                "conditions[0]",
-            ),
-            (
-                {"conditions": [], "actions": _set_status_action(w)},
-                "actions[0]",
-            ),
-            (
                 {
-                    "conditions": [],
-                    "actions": [
-                        {
-                            "kind": "create_record",
-                            "module_id": str(w.tasks.id),
-                            "link_field_id": str(w.link_to_products.id),
-                            "values": [],
-                        }
-                    ],
+                    "code": "automation_invalid",
+                    "message": "Choose 1 to 28, or Last day, so the rule runs every month",
+                    "path": "schedule.month_days",
+                    "reason": "schedule_invalid",
                 },
-                "actions[0].link_field_id",
             ),
             (
+                "Needs record",
                 {
-                    "conditions": [],
-                    "actions": [
-                        {
-                            "kind": "create_record",
-                            "module_id": str(w.tasks.id),
-                            "link_field_id": None,
-                            "values": [
-                                {
-                                    "field_id": str(w.task_title.id),
-                                    "value": {"copy": str(w.status.id)},
-                                }
-                            ],
-                        }
-                    ],
-                },
-                "actions[0].values[0].value",
-            ),
-            (
-                {
-                    "conditions": [],
-                    "actions": [
-                        {
-                            "kind": "notify",
-                            "user_ids": [],
-                            "group_ids": [],
-                            "user_field_ids": [str(w.owner_user_field.id)],
-                            "message": "Hi",
-                        }
-                    ],
-                },
-                "actions[0].user_field_ids",
-            ),
-            (
-                {
-                    "conditions": [],
-                    "actions": [
-                        {
-                            "kind": "post",
-                            "conversation_id": str(w.channel.id),
-                            "message": "Product {Expiry}",
-                        }
-                    ],
-                },
-                "actions[0].message",
-            ),
-            (
-                {
-                    "conditions": [],
-                    "actions": [
-                        {
-                            "kind": "board_card",
-                            "title": "Card {Expiry}",
-                            "stage_id": str(w.stage.id),
-                        }
-                    ],
-                },
-                "actions[0].title",
-            ),
-        ]
-        for idx, (patch_fields, expected_path) in enumerate(needs_record_cases):
-            res = client.post(
-                f"/api/modules/{w.products.id}/automations",
-                json={
-                    "name": f"Needs record {idx}",
-                    "when_kind": "schedule",
                     "schedule": {"cadence": "daily", "time": "08:00"},
-                    **patch_fields,
+                    "actions": _set_status_action(w),
                 },
+                {
+                    "code": "automation_invalid",
+                    "message": "Set field is not available on a schedule",
+                    "path": "actions[0]",
+                    "reason": "needs_record",
+                },
+            ),
+        ):
+            refused = client.post(
+                f"/api/modules/{w.products.id}/automations",
+                json={"name": name, "when_kind": "schedule", **parts},
             )
-            assert res.status_code == 422, f"{expected_path}: {res.text}"
-            detail = res.json()["detail"]
-            assert detail["code"] == "automation_invalid"
-            assert detail["reason"] == "needs_record"
-            assert detail["path"] == expected_path
+            assert refused.status_code == 422, refused.text
+            assert refused.json()["detail"] == detail
+
+    # A refused schedule writes nothing: only the valid rule exists.
+    w.db.expire_all()
+    saved = select(Automation.name).where(Automation.module_id == w.products.id)
+    assert w.db.scalars(saved).all() == ["Release payroll"]
 
 
 def test_run_response_allows_null_record_id_and_desk_blocks_time_routes_ac_t16(

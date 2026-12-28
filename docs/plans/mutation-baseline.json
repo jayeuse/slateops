@@ -2005,6 +2005,12 @@
       ],
       "baseline": null
     },
+    "app/systems/sandbox/automations/validate_time.py": {
+      "owners": [
+        "tests/automations/test_rule_time_validate_edge_unit.py"
+      ],
+      "baseline": null
+    },
     "app/systems/sandbox/departments/router.py": {
       "owners": [
         "tests/catalog/test_fields_api_contract.py"

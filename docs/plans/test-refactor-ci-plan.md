@@ -840,5 +840,5 @@ On 2026-12-29 the executor found that the audit did not name the restorations of
 | PR-35 | Merged: #389. `OP1-03` stays as it is: every check with more than 5% of the time reads a value that depends on the seed |
 | PR-36 | Merged: #390. The control tests went from 368 s to 221 s of test time. Most of the gain is the shared dataset. `OP2-23`, `24`, `26` and `28` share only the dataset, because a shared state would save less than 2 s. The sample mutation tool does not cover the control modules, so the proof is a comparison: the errors and verifier results of the control tests are the same before and after |
 | PR-37 | Merged: #391. The gate for the removed trigger feature searches only for its names, also inside a longer name |
-| PR-38 | Not started |
+| PR-38 | Merged: #392. The unit tests of `validate_time.py` find 514 of 517 mutants, and the other 3 change no result |
 

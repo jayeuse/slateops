@@ -73,6 +73,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: the sample data checks share their preparation, so they finish sooner. (#389)
 - Internal: the sample control checks start from a prepared state, so they finish sooner. (#390)
 - Internal: the installer and workflow checks keep the safety warnings and no longer copy every label. (#391)
+- Internal: the rules for automation schedules have their own fast checks. (#392)
 - Internal: the automated server checks run in more parallel parts. (#353)
 - Internal: the automated database checks start sooner on each change. (#352)
 - Internal: the automated browser checks finish in about half the time. (#351)
