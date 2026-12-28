@@ -14,6 +14,7 @@ from operations.sample.controls.openview_verification import verify_openview_con
 from operations.sample.packs.registry import get_pack, pack_keys
 from operations.sample.packs.types import SampleProfile
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.sample_datasets import sample_dataset
 
 INCUMBENT_OPENVIEW_ROUTES = frozenset(
     {
@@ -56,9 +57,7 @@ def test_openview_control_plan_is_pack_derived_and_covers_query_and_edit_control
 ) -> None:
     from operations.sample.controls.openview import plan_openview_controls
 
-    dataset = build_dataset(
-        profile, seed=42, anchor_date=date(2026, 9, 30), organization=get_pack(pack_key)
-    )
+    dataset = sample_dataset(profile, pack=pack_key)
 
     actions = plan_openview_controls(dataset)
     operations = [action.values.get("operation") for action in actions]

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import date
 from pathlib import Path
 
 import httpx
@@ -11,10 +10,9 @@ from operations.sample.controls.sandbox import (
     plan_sandbox_controls,
     verify_sandbox_controls,
 )
-from operations.sample.packs import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
-from operations.sample.scenario import build_dataset
 from tests.operations.sample.client_support import login_response, signed_in_client
+from tests.operations.sample.sample_datasets import sample_dataset
 
 ADMIN_ID = "6e6a48f9-77c2-44cc-8c4d-2f87a73d47e8"
 TEMP_VERSION_ID = "fc550514-f60a-4e3b-b483-880eed498014"
@@ -22,9 +20,7 @@ IMPORT_VERSION_ID = "dc10c8cb-1c5a-4b99-a79e-a95e7897bc70"
 
 
 def _dataset(pack_key: str = "harbor") -> SampleDataset:
-    return build_dataset(
-        "small", seed=42, anchor_date=date(2026, 9, 30), organization=get_pack(pack_key)
-    )
+    return sample_dataset("small", pack=pack_key)
 
 
 def _context(tmp_path: Path, handler) -> PhaseExecutionContext:

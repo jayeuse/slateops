@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
@@ -21,13 +20,11 @@ from operations.sample.controls.calculated_links import (
     plan_calculated_link_controls,
 )
 from operations.sample.controls.request_verification import verify_request_evidence
-from operations.sample.packs.registry import get_pack, pack_keys
+from operations.sample.packs.registry import pack_keys
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
-from operations.sample.scenario import build_dataset
 from operations.sample.verification.route_coverage import SEEDER_ROUTES, read_route_evidence
 from tests.operations.sample.client_support import login_reply
-
-ANCHOR = datetime(2026, 9, 30, tzinfo=UTC).date()
+from tests.operations.sample.sample_datasets import sample_dataset
 
 
 def _uuid(label: str) -> str:
@@ -47,7 +44,7 @@ def test_the_control_owns_every_calculated_link_and_record_calculated_route() ->
 def test_calculated_link_control_plans_a_same_department_pair_for_every_pack(
     pack_key: str,
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack(pack_key))
+    dataset = sample_dataset("small", pack=pack_key)
     actions = plan_calculated_link_controls(dataset)
     assert len(actions) == 1
     action = actions[0]
@@ -68,7 +65,7 @@ def test_calculated_link_control_plans_a_same_department_pair_for_every_pack(
 def test_calculated_link_control_guards_missing_phases_peers_records_and_manager(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    dataset = sample_dataset("small", pack="harbor")
     no_phases = replace(dataset, organization=replace(dataset.organization, phases=None))
     assert plan_calculated_link_controls(no_phases) == ()
 
@@ -102,7 +99,7 @@ def test_calculated_link_control_guards_missing_phases_peers_records_and_manager
 def test_calculated_link_control_calls_three_routes_in_order_and_deletes_link(
     tmp_path: Path, pack_key: str
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack(pack_key))
+    dataset = sample_dataset("small", pack=pack_key)
     [action] = plan_calculated_link_controls(dataset)
     module_key = str(action.values["module_key"])
     target_module_key = str(action.values["target_module_key"])
@@ -225,7 +222,7 @@ def test_calculated_link_control_calls_three_routes_in_order_and_deletes_link(
 def test_calculated_link_control_refuses_mismatched_response_and_unplanned_action(
     tmp_path: Path,
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    dataset = sample_dataset("small", pack="harbor")
     [action] = plan_calculated_link_controls(dataset)
     module_key = str(action.values["module_key"])
     target_module_key = str(action.values["target_module_key"])

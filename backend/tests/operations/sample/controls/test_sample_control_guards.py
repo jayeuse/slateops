@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import NAMESPACE_URL, uuid4, uuid5
@@ -24,13 +23,11 @@ from operations.sample.controls.guards import (
     plan_guard_controls,
 )
 from operations.sample.controls.request_verification import verify_request_evidence
-from operations.sample.packs.registry import get_pack, pack_keys
+from operations.sample.packs.registry import pack_keys
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
-from operations.sample.scenario import build_dataset
 from operations.sample.verification.route_coverage import SEEDER_ROUTES, read_route_evidence
 from tests.operations.sample.client_support import login_reply
-
-ANCHOR = datetime(2026, 9, 30, tzinfo=UTC).date()
+from tests.operations.sample.sample_datasets import sample_dataset
 
 
 def _uuid(label: str) -> str:
@@ -44,7 +41,7 @@ def test_the_control_owns_every_guard_route_of_the_coverage_list() -> None:
 
 @pytest.mark.parametrize("pack_key", pack_keys())
 def test_guard_control_plans_a_numeric_module_for_every_pack(pack_key: str) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack(pack_key))
+    dataset = sample_dataset("small", pack=pack_key)
     actions = plan_guard_controls(dataset)
     assert len(actions) == 1
     action = actions[0]
@@ -64,7 +61,7 @@ def test_guard_control_plans_a_numeric_module_for_every_pack(pack_key: str) -> N
 
 
 def test_guard_control_plans_status_path_and_skips_missing_select_field() -> None:
-    harbor = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    harbor = sample_dataset("small", pack="harbor")
     [harbor_action] = plan_guard_controls(harbor)
     assert "status_module_key" in harbor_action.values
     assert "status_field_key" in harbor_action.values
@@ -98,7 +95,7 @@ def test_guard_control_plans_status_path_and_skips_missing_select_field() -> Non
 def test_guard_control_guards_missing_phases_missing_numbers_and_missing_manager(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    dataset = sample_dataset("small", pack="harbor")
     no_phases = replace(dataset, organization=replace(dataset.organization, phases=None))
     assert plan_guard_controls(no_phases) == ()
 
@@ -159,7 +156,7 @@ def test_guard_control_guards_missing_phases_missing_numbers_and_missing_manager
 def test_guard_control_calls_four_routes_in_order_and_deletes_guard(
     tmp_path: Path, pack_key: str
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack(pack_key))
+    dataset = sample_dataset("small", pack=pack_key)
     [action] = plan_guard_controls(dataset)
     module_key = str(action.values["module_key"])
     field_key = str(action.values["field_key"])
@@ -482,7 +479,7 @@ def test_guard_control_calls_four_routes_in_order_and_deletes_guard(
 def test_guard_control_refuses_missing_updated_at_missing_list_item_and_unplanned_action(
     tmp_path: Path,
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    dataset = sample_dataset("small", pack="harbor")
     [action] = plan_guard_controls(dataset)
     module_key = str(action.values["module_key"])
     field_key = str(action.values["field_key"])
@@ -547,7 +544,7 @@ def test_guard_control_refuses_missing_updated_at_missing_list_item_and_unplanne
 def test_guard_control_skips_status_path_execution_when_select_fields_are_absent(
     tmp_path: Path,
 ) -> None:
-    harbor = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    harbor = sample_dataset("small", pack="harbor")
     stripped_modules = tuple(
         replace(
             module,

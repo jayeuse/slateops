@@ -21,10 +21,8 @@ from operations.sample.controls.access import (
 )
 from operations.sample.controls.actions import plan_controls
 from operations.sample.controls.request_verification import verify_request_evidence
-from operations.sample.packs import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.phases.plan import plan_phases
-from operations.sample.scenario import build_dataset
 from tests.operations.sample.client_support import login_response, signed_in_client
 from tests.operations.sample.controls.access_invitation_fixtures import (
     INVITATION_CASES,
@@ -33,6 +31,7 @@ from tests.operations.sample.controls.access_invitation_fixtures import (
     corrupt_link,
     user_response,
 )
+from tests.operations.sample.sample_datasets import sample_dataset
 
 ADMIN_ID = "6e6a48f9-77c2-44cc-8c4d-2f87a73d47e8"
 OPERATOR_ID = "0b6f1f5e-2c39-4f4e-9d0a-0c2bb1f6a1d4"
@@ -42,11 +41,7 @@ GROUP_ID = "4f10e3a8-6798-4ae8-bf5a-66ef6c54c02e"
 
 
 def _dataset(pack_key: str = "harbor") -> SampleDataset:
-    from datetime import date
-
-    return build_dataset(
-        "small", seed=42, anchor_date=date(2026, 9, 30), organization=get_pack(pack_key)
-    )
+    return sample_dataset("small", pack=pack_key)
 
 
 def _pending_key(dataset: SampleDataset) -> str:

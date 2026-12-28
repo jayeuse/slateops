@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
@@ -25,13 +24,11 @@ from operations.sample.controls.calculated_fields import (
     plan_calculated_field_controls,
 )
 from operations.sample.controls.request_verification import verify_request_evidence
-from operations.sample.packs.registry import get_pack, pack_keys
+from operations.sample.packs.registry import pack_keys
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
-from operations.sample.scenario import build_dataset
 from operations.sample.verification.route_coverage import SEEDER_ROUTES, read_route_evidence
 from tests.operations.sample.client_support import login_reply
-
-ANCHOR = datetime(2026, 9, 30, tzinfo=UTC).date()
+from tests.operations.sample.sample_datasets import sample_dataset
 
 
 def _uuid(label: str) -> str:
@@ -45,7 +42,7 @@ def test_the_control_owns_every_calculated_field_route_of_the_coverage_list() ->
 
 @pytest.mark.parametrize("pack_key", pack_keys())
 def test_calculated_field_control_plans_a_numeric_module_for_every_pack(pack_key: str) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack(pack_key))
+    dataset = sample_dataset("small", pack=pack_key)
     actions = plan_calculated_field_controls(dataset)
     assert len(actions) == 1
     action = actions[0]
@@ -57,7 +54,7 @@ def test_calculated_field_control_plans_a_numeric_module_for_every_pack(pack_key
 def test_calculated_field_control_guards_missing_phases_missing_numbers_and_missing_manager(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    dataset = sample_dataset("small", pack="harbor")
     no_phases = replace(dataset, organization=replace(dataset.organization, phases=None))
     assert plan_calculated_field_controls(no_phases) == ()
 
@@ -91,7 +88,7 @@ def test_calculated_field_control_guards_missing_phases_missing_numbers_and_miss
 def test_calculated_field_control_calls_four_routes_in_order_and_deletes_field(
     tmp_path: Path, pack_key: str
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack(pack_key))
+    dataset = sample_dataset("small", pack=pack_key)
     [action] = plan_calculated_field_controls(dataset)
     module_key = str(action.values["module_key"])
     module_id = _uuid(f"module:{module_key}")
@@ -231,7 +228,7 @@ def test_calculated_field_control_calls_four_routes_in_order_and_deletes_field(
 def test_calculated_field_control_refuses_missing_updated_at_and_unplanned_action(
     tmp_path: Path,
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    dataset = sample_dataset("small", pack="harbor")
     [action] = plan_calculated_field_controls(dataset)
     module_key = str(action.values["module_key"])
     module_id = _uuid(f"module:{module_key}")

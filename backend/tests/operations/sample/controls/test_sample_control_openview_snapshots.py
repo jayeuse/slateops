@@ -2,7 +2,6 @@
 
 import json
 from dataclasses import replace
-from datetime import date
 from uuid import NAMESPACE_URL, uuid5
 
 import httpx
@@ -11,11 +10,10 @@ import pytest
 from operations.sample.client import SampleClient, SampleWriteOutcomeUnknown
 from operations.sample.controls.openview import execute_openview_control
 from operations.sample.controls.openview_queries import plan_openview_query_controls
-from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
-from operations.sample.scenario import build_dataset
 from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.controls.sample_openview_snapshots import snapshot_response
+from tests.operations.sample.sample_datasets import sample_dataset
 
 
 def _uuid(value):
@@ -23,7 +21,7 @@ def _uuid(value):
 
 
 def _journey(tmp_path, pack_key, *, fault="none", neutral=False):
-    dataset = build_dataset("small", 42, date(2026, 9, 30), organization=get_pack(pack_key))
+    dataset = sample_dataset("small", pack=pack_key)
     if neutral:
         dataset = replace(
             dataset,
