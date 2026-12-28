@@ -347,6 +347,7 @@ test("cold Comms reads are deduplicated and configuration catalogs wait for inte
           !isSidebarDepartmentRead(new URL(call.path + call.query, "http://x")),
       ),
     ).toHaveLength(1);
+    expect(api.warnings).toEqual([]);
   } finally {
     token.release();
     heartbeat.release();

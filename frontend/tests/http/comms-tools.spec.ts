@@ -840,6 +840,18 @@ test("all six main admin tools split into two scrolling panes on desktop", async
     await expect(tool.getByText("Loading tool", { exact: true })).toHaveCount(
       0,
     );
+    await expect(tool.getByRole("region")).toHaveCount(2);
+    if (name === "Settings history")
+      await expect(
+        tool.getByRole("heading", { level: 3, name: "Saved changes" }),
+      ).toBeVisible();
+    if (name === "Message retention")
+      await expect(
+        tool.getByRole("heading", {
+          level: 3,
+          name: "This organization's retention",
+        }),
+      ).toBeVisible();
     const panes = await tool
       .locator('[data-slot="tool-pane"]')
       .evaluateAll((elements) =>
