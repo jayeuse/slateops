@@ -695,6 +695,7 @@ test("Record files: in-flight upload results cannot follow another record or a c
     .getByRole("button", { name: "Centrifugal pump 04", exact: true })
     .click();
   const initialDialog = page.getByRole("dialog", { name: "Record details" });
+  await openedSheet(initialDialog);
   await initialDialog.getByRole("tab", { name: "Files", exact: true }).click();
   const files = initialDialog.getByRole("tabpanel", {
     name: "Files",
@@ -4514,6 +4515,7 @@ test.describe("OpenView workspace regional dates", () => {
     await expect(
       inspector.getByText("Updated 22 sept. 2026", { exact: false }),
     ).toBeVisible();
+    await openedSheet(inspector);
     await inspector.getByRole("tab", { name: "History", exact: true }).click();
     await expect(
       inspector.getByText(/22 sept\. 2026.*17:00/).first(),
@@ -4576,6 +4578,7 @@ test.describe("OpenView workspace regional dates", () => {
       name: "Record details",
       exact: true,
     });
+    await openedSheet(inspector);
     await inspector.getByRole("tab", { name: "History", exact: true }).click();
     const history = inspector.getByRole("list", {
       name: "Record history",
@@ -4635,6 +4638,7 @@ test.describe("OpenView workspace regional dates", () => {
       `/openview?section=views&module=${moduleId}&view=${viewId}&record=${recordOneId}`,
     );
     const inspector = page.getByRole("dialog", { name: "Record details" });
+    await openedSheet(inspector);
     await inspector.getByRole("tab", { name: "History", exact: true }).click();
     const history = inspector.getByRole("list", {
       name: "Record history",
@@ -4697,6 +4701,7 @@ test.describe("OpenView workspace regional dates", () => {
       `/openview?section=views&module=${moduleId}&view=${viewId}&record=${recordOneId}`,
     );
     const inspector = page.getByRole("dialog", { name: "Record details" });
+    await openedSheet(inspector);
     await inspector.getByRole("tab", { name: "History", exact: true }).click();
     const history = inspector.getByRole("list", {
       name: "Record history",
@@ -4760,6 +4765,7 @@ test.describe("OpenView workspace regional dates", () => {
       `/openview?section=views&module=${moduleId}&view=${viewId}&record=${recordTwoId}`,
     );
     const inspector = page.getByRole("dialog", { name: "Record details" });
+    await openedSheet(inspector);
     await inspector.getByRole("tab", { name: "History", exact: true }).click();
     const history = inspector.getByRole("list", {
       name: "Record history",
@@ -4770,6 +4776,7 @@ test.describe("OpenView workspace regional dates", () => {
     await page
       .getByRole("button", { name: "Centrifugal pump 04", exact: true })
       .click();
+    await openedSheet(inspector);
     await inspector.getByRole("tab", { name: "History", exact: true }).click();
     await expect(history.locator(":scope > li")).toHaveCount(20);
     await inspector
@@ -4783,6 +4790,7 @@ test.describe("OpenView workspace regional dates", () => {
     await page
       .getByRole("button", { name: "Cooling panel 02", exact: true })
       .click();
+    await openedSheet(inspector);
     await inspector.getByRole("tab", { name: "History", exact: true }).click();
     await expect(
       inspector.getByText("History could not be loaded."),
