@@ -465,14 +465,14 @@ async function measureTitleGap(page: Page): Promise<TitleGap | null> {
   });
 }
 
-test("Whiteboard and Stockroom match Slate control sizes, edges and strengths in light and dark", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const failures: string[] = [];
-  const baselineSummary: string[] = [];
+for (const surface of SURFACES)
+  test(`Whiteboard and Stockroom match Slate control sizes, edges and strengths in light and dark on ${surface.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const failures: string[] = [];
+    const baselineSummary: string[] = [];
 
-  for (const surface of SURFACES) {
     await surface.open(page);
     await serveSystemColorMode(page);
     for (const mode of MODES) {
@@ -554,12 +554,10 @@ test("Whiteboard and Stockroom match Slate control sizes, edges and strengths in
         }
       }
     }
-    await page.unrouteAll({ behavior: "ignoreErrors" });
-  }
 
-  console.log("SLATE_BASELINE:\n" + baselineSummary.join("\n"));
-  expect(failures, failures.slice(0, 40).join("\n")).toEqual([]);
-});
+    console.log("SLATE_BASELINE:\n" + baselineSummary.join("\n"));
+    expect(failures, failures.slice(0, 40).join("\n")).toEqual([]);
+  });
 
 test("changing the look keeps the first control below a page title in place", async ({
   page,

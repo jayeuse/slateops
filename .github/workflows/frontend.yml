@@ -181,22 +181,38 @@ jobs:
         # static-site code (frontend/playwright.config.ts). Whole-file shards use
         # verified CI duration weights; current native collection owns membership.
         include:
-          - suite: http 1/8
+          - suite: http 1/16
             duration-shard: 1
-          - suite: http 2/8
+          - suite: http 2/16
             duration-shard: 2
-          - suite: http 3/8
+          - suite: http 3/16
             duration-shard: 3
-          - suite: http 4/8
+          - suite: http 4/16
             duration-shard: 4
-          - suite: http 5/8
+          - suite: http 5/16
             duration-shard: 5
-          - suite: http 6/8
+          - suite: http 6/16
             duration-shard: 6
-          - suite: http 7/8
+          - suite: http 7/16
             duration-shard: 7
-          - suite: http 8/8
+          - suite: http 8/16
             duration-shard: 8
+          - suite: http 9/16
+            duration-shard: 9
+          - suite: http 10/16
+            duration-shard: 10
+          - suite: http 11/16
+            duration-shard: 11
+          - suite: http 12/16
+            duration-shard: 12
+          - suite: http 13/16
+            duration-shard: 13
+          - suite: http 14/16
+            duration-shard: 14
+          - suite: http 15/16
+            duration-shard: 15
+          - suite: http 16/16
+            duration-shard: 16
     defaults:
       run:
         working-directory: frontend
@@ -241,7 +257,7 @@ jobs:
           npm test -- --project=http --list --reporter=json
           python3 ../scripts/playwright_shards.py plan \
             --collection test-results/ci/collection.json --weights tests/http/.test-durations.json \
-            --shard ${{ matrix.duration-shard }} --shards 8 \
+            --shard ${{ matrix.duration-shard }} --shards 16 \
             --test-list test-results/ci/selected.txt --receipt test-results/ci/assignment.json
       # The wait repeats the download action, which asks the run's own artifact
       # service. The REST API allows 1,000 requests an hour for the repository.
@@ -467,7 +483,7 @@ jobs:
           REPORT_DURATION_SHARD: ${{ matrix.duration-shard }}
         run: |
           mkdir -p test-results/ci
-          printf 'revision=%s\ntree=%s\nrun_id=%s\nrun_attempt=%s\njob=%s\nproject=http\nshard=%s\nduration-shard=%s/8\n' \
+          printf 'revision=%s\ntree=%s\nrun_id=%s\nrun_attempt=%s\njob=%s\nproject=http\nshard=%s\nduration-shard=%s/16\n' \
             "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" \
             "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "$REPORT_SHARD" "$REPORT_DURATION_SHARD" \
             > test-results/ci/http-${{ strategy.job-index }}.metadata.txt

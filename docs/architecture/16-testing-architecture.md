@@ -138,7 +138,7 @@ a separate project or the daily development workflow. Daily `npm run dev` remain
 the Next origin proxying `/api` to the local FastAPI process.
 
 The frontend CI workflow ([`frontend.yml`](../../.github/workflows/frontend.yml))
-runs `npm run check`, `npm run build`, and the isolated job independently. Eight
+runs `npm run check`, `npm run build`, and the isolated job independently. Sixteen
 duration-balanced, whole-file HTTP shards install, restore Chromium, and plan their
 tests while the build runs. Then each shard repeats the artifact download, for at most
 180 seconds, until that one artifact, the static export with its build manifests, arrives. The build job reads the change scope
