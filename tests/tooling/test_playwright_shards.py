@@ -143,8 +143,8 @@ class PlaywrightShardTests(unittest.TestCase):
         self.assertEqual(reordered_selection, plans[0][0])
         self.assertEqual(reordered_receipt["assignments"], receipt["assignments"])
 
-    def write_shard_report(self, index, specs, revision="r1", unexpected=0):
-        folder = self.root / f"reports/frontend-playwright-http-{index}"
+    def write_shard_report(self, index, specs, revision="r1", unexpected=0, run="42"):
+        folder = self.root / f"reports/{run}/frontend-playwright-http-{index}"
         folder.mkdir(parents=True)
         report = {
             "stats": {"unexpected": unexpected},
@@ -164,7 +164,7 @@ class PlaywrightShardTests(unittest.TestCase):
         }
         (folder / f"http-{index}.json").write_text(json.dumps(report))
         (folder / f"http-{index}.metadata.txt").write_text(
-            f"revision={revision}\ntree=t1\nrun_id=42\nrun_attempt=1\n"
+            f"revision={revision}\ntree=t1\nrun_id={run}\nrun_attempt=1\n"
         )
 
     def refresh(self, shards=2):
@@ -210,6 +210,44 @@ class PlaywrightShardTests(unittest.TestCase):
                 self.write_shard_report(0, {"http/a.spec.ts": [1]})
                 setup()
                 self.assertNotEqual(self.refresh().returncode, 0)
+
+    def test_weights_take_the_median_of_each_file_over_several_runs(self):
+        for run, (a, b) in {"9": (100, 10), "10": (900, 30), "11": (200, 20)}.items():
+            self.write_shard_report(0, {"http/a.spec.ts": [a]}, revision=f"r{run}", run=run)
+            self.write_shard_report(1, {"http/b.spec.ts": [b]}, revision=f"r{run}", run=run)
+        # The newest run owns the file list: a deleted spec goes, a new spec stays.
+        self.write_shard_report(2, {"http/deleted.spec.ts": [50]}, revision="r9", run="9")
+        self.write_shard_report(2, {"http/deleted.spec.ts": [50]}, revision="r10", run="10")
+        self.write_shard_report(2, {"http/new.spec.ts": [70]}, revision="r11", run="11")
+
+        result = self.refresh(shards=3)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        seed = json.loads((self.root / "weights.json").read_text())
+        self.assertEqual(
+            seed["files"],
+            {"http/a.spec.ts": 200, "http/b.spec.ts": 20, "http/new.spec.ts": 70},
+        )
+        self.assertEqual(
+            seed["provenance"],
+            {
+                "run_id": "11",
+                "revision": "r11",
+                "tree": "t1",
+                "units": "ms",
+                "median_of_runs": ["9", "10", "11"],
+            },
+        )
+
+    def test_weights_refuse_several_runs_when_one_misses_a_shard(self):
+        self.write_shard_report(0, {"http/a.spec.ts": [1]}, run="9")
+        self.write_shard_report(1, {"http/b.spec.ts": [1]}, run="9")
+        self.write_shard_report(0, {"http/a.spec.ts": [1]}, run="10")
+
+        result = self.refresh()
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("run 10: expected 2 shard reports, found 1", result.stderr)
 
 
 if __name__ == "__main__":
