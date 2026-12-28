@@ -117,6 +117,7 @@ import {
   rememberAddressWords,
   replaceAddressWords,
 } from "../helpers/search-panel";
+import { uploadOutcome } from "../helpers/upload-outcome";
 
 const ACCESS_ENTITIES = new Set([
   "departments",
@@ -732,33 +733,21 @@ function LibraryContents({
         file.expectedSize !== check.expectedSize
       )
         throw apiContractError(file);
-      if (
-        file.isDeleted ||
-        ["rejected", "purged", "deleting"].includes(file.state)
-      ) {
+      const outcome = uploadOutcome(file);
+      if (outcome.kind === "release") {
         client.setQueryData(uploadKey(department.id), null);
-        setError(
-          file.state === "rejected"
-            ? "This upload was rejected. Check the file and try again."
-            : "This upload is no longer available. Choose the file again.",
-        );
+        setError(outcome.message);
         await listRef.current?.refresh({ own: true });
         markLibraryStale();
-      } else if (file.state === "ready") {
+      } else if (outcome.kind === "ready") {
         client.setQueryData(uploadKey(department.id), null);
         setError("");
         await listRef.current?.refresh({ own: true });
         markLibraryStale();
         if (live(owned)) reportDone(`${file.filename} uploaded.`);
       } else {
-        setCheckedState(
-          file.state === "awaiting_upload" ? "awaiting_upload" : "uploading",
-        );
-        setError(
-          file.state === "awaiting_upload"
-            ? "The upload did not finish."
-            : "The upload outcome is not confirmed. Check status before trying again.",
-        );
+        setCheckedState(outcome.checkedState);
+        setError(outcome.message);
       }
     },
     [client, department.id, getCheck, live, markLibraryStale],
@@ -1232,38 +1221,37 @@ function LibraryContents({
                 aria-label="Unfinished library files"
                 className="flex min-w-0 flex-col gap-2"
               >
-                {unfinished.map((file) => (
-                  <li
-                    key={file.id}
-                    data-file-id={file.id}
-                    className="border-border bg-popover rounded-concentric flex min-w-0 flex-wrap items-center justify-between gap-2 border px-3 py-2 shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
-                  >
-                    <div className="min-w-0 text-sm wrap-anywhere">
-                      <p>{file.filename}</p>
-                      <p className="text-muted-foreground">
-                        {file.state === "rejected"
-                          ? "Upload rejected."
-                          : ["purged", "deleting"].includes(file.state)
-                            ? "File unavailable."
-                            : "Upload pending."}
-                      </p>
-                      <span className="text-muted-foreground mt-1 block text-xs">
-                        {metadata(file)}
-                      </span>
-                    </div>
-                    {(deleted === "only" ? canReopen : canManage) &&
-                    !["purged", "deleting"].includes(file.state) ? (
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void lifecycle(file, deleted === "only")}
-                      >
-                        {deleted === "only" ? "Reopen" : "Archive"}
-                        <span className="sr-only"> {file.filename}</span>
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
+                {unfinished.map((file) => {
+                  const outcome = uploadOutcome(file);
+                  return (
+                    <li
+                      key={file.id}
+                      data-file-id={file.id}
+                      className="border-border bg-popover rounded-concentric flex min-w-0 flex-wrap items-center justify-between gap-2 border px-3 py-2 shadow-xs [--r-inset:24px] [--r-parent:var(--radius-container)]"
+                    >
+                      <div className="min-w-0 text-sm wrap-anywhere">
+                        <p>{file.filename}</p>
+                        <p className="text-muted-foreground">{outcome.label}</p>
+                        <span className="text-muted-foreground mt-1 block text-xs">
+                          {metadata(file)}
+                        </span>
+                      </div>
+                      {(deleted === "only" ? canReopen : canManage) &&
+                      outcome.canArchive ? (
+                        <Button
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() =>
+                            void lifecycle(file, deleted === "only")
+                          }
+                        >
+                          {deleted === "only" ? "Reopen" : "Archive"}
+                          <span className="sr-only"> {file.filename}</span>
+                        </Button>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             ) : null}
             <InfiniteListEnd list={list} itemCount={items.length} />
