@@ -34,6 +34,15 @@ class CiWorkflowContractTests(unittest.TestCase):
         command = textwrap.dedent(run[2:]) if run.startswith("|\n") else run.strip()
         return step, command
 
+    def test_required_workflows_drop_a_stalled_git_transfer(self) -> None:
+        # 8 of 2,239 checkouts stalled for 47 to 500 s; a normal one takes 3 s. Git stops a
+        # transfer below this speed, and actions/checkout then fetches again by itself.
+        for name in ("backend.yml", "frontend.yml", "security.yml"):
+            with self.subTest(workflow=name):
+                env = yaml.safe_load(self.source(name)).get("env", {})
+                self.assertEqual(env.get("GIT_HTTP_LOW_SPEED_LIMIT"), "500000")
+                self.assertEqual(env.get("GIT_HTTP_LOW_SPEED_TIME"), "10")
+
     def run_backend_comparison_step(
         self, root: Path, script: str, event: str, base: str, outputs: dict[str, str] | None = None
     ) -> subprocess.CompletedProcess[str]:

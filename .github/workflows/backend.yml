@@ -14,6 +14,11 @@ permissions:
   # ci_scope.py reads the pull request run that tested a merged tree.
   actions: read
 
+env:
+  # Git drops a transfer that is slower than 500 kB/s for 10 s; checkout then fetches again.
+  GIT_HTTP_LOW_SPEED_LIMIT: "500000"
+  GIT_HTTP_LOW_SPEED_TIME: "10"
+
 jobs:
   changes:
     runs-on: ubuntu-latest

@@ -15,6 +15,9 @@ permissions:
   actions: read
 
 env:
+  # Git drops a transfer that is slower than 500 kB/s for 10 s; checkout then fetches again.
+  GIT_HTTP_LOW_SPEED_LIMIT: "500000"
+  GIT_HTTP_LOW_SPEED_TIME: "10"
   TEST_LAYER: all
   BASE_URL: http://127.0.0.1:3104
   PLAYWRIGHT_CONFIGURATION: process
