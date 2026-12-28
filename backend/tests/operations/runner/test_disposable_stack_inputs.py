@@ -26,11 +26,17 @@ def _env_values(path: Path) -> dict[str, str]:
     return values
 
 
-def _start_until_create(tmp_path: Path, monkeypatch, block: int, **options) -> DisposablePostgres:
+def _start_until_create(
+    tmp_path: Path,
+    monkeypatch,
+    block: int,
+    free_ports: tuple[int, ...] = (49152, 49153, 49154, 49155),
+    **options,
+) -> DisposablePostgres:
     """Run start() with fake Docker until Compose would create the stack."""
     log = (tmp_path / f"process-{block}.log").open("w")
     runtime = DisposablePostgres(tmp_path, "a" * 32, {"PATH": "test"}, log, **options)
-    ports = iter((49152, 49153, 49154, 49155))
+    ports = iter(free_ports)
     calls: list[int] = []
 
     def available_port() -> int:
@@ -50,7 +56,7 @@ def _start_until_create(tmp_path: Path, monkeypatch, block: int, **options) -> D
         runtime.start()
     log.close()
     # db, gateway, mail, and the private Comms publisher; never a free port for templates
-    assert len(calls) == 4
+    assert len(calls) == len(free_ports)
     return runtime
 
 
@@ -68,6 +74,28 @@ def test_backend_only_stacks_get_a_fixed_template_port_from_their_network_block(
     assert base + 254 < 30000  # also below the Kubernetes NodePort range
     url = _env_values(first.env_file)["AUTH_TEMPLATE_BASE_URL"]
     assert url == f"http://host.docker.internal:{base + 7}/api/auth/email-templates"
+
+
+def test_a_stack_takes_another_port_when_the_system_offers_one_twice(
+    tmp_path: Path, monkeypatch
+) -> None:
+    runtime = _start_until_create(
+        tmp_path, monkeypatch, 7, free_ports=(49152, 49152, 49153, 49153, 49152, 49154, 49155)
+    )
+
+    taken = (runtime.port, runtime.api_port, runtime.mail_port, runtime.publisher_port)
+    assert taken == (49152, 49153, 49154, 49155)
+
+
+def test_a_stack_stops_when_the_system_offers_too_few_ports(tmp_path: Path, monkeypatch) -> None:
+    log = (tmp_path / "process.log").open("w")
+    runtime = DisposablePostgres(tmp_path, "a" * 32, {"PATH": "test"}, log)
+    monkeypatch.setattr(runtime, "_pull_images", lambda: None)
+    monkeypatch.setattr(supabase_runtime, "_available_port", lambda: 49152)
+
+    with pytest.raises(RuntimeError, match="host ports collided"):
+        runtime.start()
+    log.close()
 
 
 def test_a_stack_beside_the_runner_api_keeps_its_template_port(

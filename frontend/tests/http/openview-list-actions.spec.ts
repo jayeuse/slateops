@@ -1,4 +1,5 @@
 import {
+  answeredHeaders,
   answeredReference,
   expect,
   test,
@@ -1850,6 +1851,9 @@ test("Assign to shows loading and error rows and retries when opened again", asy
       if (calls === 2)
         return route.fulfill({
           status: 500,
+          // Without the server's header the shell shows its banner, which
+          // pushes the open menu away from the pointer.
+          headers: answeredHeaders,
           json: { detail: "Internal error" },
         });
       return route.fulfill({ json: pageOf(people, { limit: 100 }) });

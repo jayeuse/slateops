@@ -200,6 +200,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- A data reset waits a moment for busy tables, so it no longer stops halfway. (#349)
 - In Comms, a channel that you opened no longer stays unread when you leave it quickly. (#345)
 - In the Sandbox, text that you type in a field's settings now stays when a save ends. (#344)
 - A dashboard that refreshes on a timer now opens when a widget filters by a text with a `|` in it. (#319)

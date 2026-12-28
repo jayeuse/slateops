@@ -359,12 +359,24 @@ test("automation panels slide in and out like the record panel, preserve discard
         '[data-slot="sheet-content"]',
       );
       if (!popup) return;
-      const capture = () => {
-        if (!popup.isConnected) return;
+      // Reads the slide near its end, not once a frame: a busy machine can
+      // skip every late frame.
+      new MutationObserver((_records, observer) => {
+        if (!popup.hasAttribute("data-ending-style")) return;
+        observer.disconnect();
+        const slides = popup.getAnimations();
+        if (slides.length === 0) return;
+        for (const slide of slides) {
+          slide.pause();
+          slide.currentTime =
+            Number(slide.effect?.getComputedTiming().endTime ?? 0) * 0.9;
+        }
         samples.push(Math.round(popup.getBoundingClientRect().x));
-        if (samples.length < 30) requestAnimationFrame(capture);
-      };
-      requestAnimationFrame(capture);
+        for (const slide of slides) {
+          slide.currentTime = 0;
+          slide.play();
+        }
+      }).observe(popup, { attributes: true });
     });
     await closeAction();
   };

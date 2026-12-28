@@ -562,7 +562,8 @@ def main(arguments=()):
     except Exception as error:
         failure_type = type(error).__name__
         failure_message = str(error) if type(error) is RuntimeError else None
-        print(f"Full-stack FAIL at {stage} ({failure_type}). See {result_path}.")
+        reason = f"{failure_type}: {failure_message}" if failure_message else failure_type
+        print(f"Full-stack FAIL at {stage} ({reason}). See {result_path}.")
         result = 1
     finally:
         stage_seconds[stage] = round(time.monotonic() - started, 3)

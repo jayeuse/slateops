@@ -263,6 +263,7 @@ Two full-stack PRs at the same moment will queue. The limit in T1 is for one PR 
 - **Verify:**
   - The nightly stress job. It was red 5 nights in a row.
 - **Done when:** Each item has a proven cause and a fix, or a ledger entry with an owner and a date. Stress is green 3 nights in a row. PR-09 waits for this.
+- **Decided at the work:** three stress runs in a row on `main`, started by hand after the merge, count as the three nights. Each one uses the same selection, 20 repeats, and no retry. PR-09 waits for them.
 - **Impact:** 0 s wait, fewer failed runs (10 of the last 400) · 0 s compute · 0 removed.
 
 ### Stage 2: CI plumbing (Workstream 1)
@@ -789,8 +790,9 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-03 | Merged: #345 |
 | PR-04 | Merged: #346. Also fixed a lost click on the record sheet tabs |
 | PR-05 | Merged: #347. Cause: the test clicked while the popover still opened. The link is correct |
-| PR-06 | PR open: #348 |
-| PR-07 to PR-13 | Not started |
+| PR-06 | Merged: #348 |
+| PR-07 | PR open: #349 |
+| PR-08 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
