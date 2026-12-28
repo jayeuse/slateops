@@ -2,6 +2,7 @@ import {
   chooseWhen,
   openMoreOptions,
   pickWhenField,
+  visibleControls,
 } from "./helpers/openview-builders";
 import { expect, test } from "./helpers/test";
 import { installRulesApi, ruleIds } from "./helpers/openview-rules-api";
@@ -30,34 +31,19 @@ async function openBuilder(page: import("@playwright/test").Page) {
   return { api, dialog };
 }
 
-test("UX-1 first screen shows at most seven controls and no Save bar", async ({
-  page,
-}) => {
-  const { dialog } = await openBuilder(page);
-  await expect(
-    dialog.getByRole("button", { name: /Start blank/ }),
-  ).toBeVisible();
-  const count = await dialog.evaluate((root) => {
-    const selector =
-      "button, a[href], input, select, textarea, [role='switch'], [role='radio'], [role='checkbox']";
-    return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
-      (el) => {
-        if (el.closest("[aria-hidden='true']")) return false;
-        const rect = el.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0;
-      },
-    ).length;
-  });
-  expect(count).toBeLessThanOrEqual(7);
-  await expect(
-    dialog.getByRole("button", { name: "Add workflow" }),
-  ).toHaveCount(0);
-});
-
-test("UX-2 UX-3 a card fills the blocks, Save waits for who to tell, then saves a nameless workflow", async ({
+test("UX-1 UX-2 UX-3 a card fills the blocks, Save waits for who to tell, then saves a nameless workflow", async ({
   page,
 }) => {
   const { api, dialog } = await openBuilder(page);
+  // The first screen: at most seven controls, and no Save bar yet.
+  await expect(
+    dialog.getByRole("button", { name: "Start blank" }),
+  ).toBeVisible();
+  expect(await visibleControls(dialog)).toBeLessThanOrEqual(7);
+  await expect(
+    dialog.getByRole("button", { name: "Add workflow" }),
+  ).toHaveCount(0);
+
   await dialog
     .getByRole("button", { name: /Notify a person when a record is created/ })
     .click();

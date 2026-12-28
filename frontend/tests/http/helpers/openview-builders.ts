@@ -85,3 +85,17 @@ export async function startBlankWithSetField(dialog: Locator) {
     .getByRole("button", { name: "Remove action 1" })
     .click();
 }
+
+/** The controls that a person can see and use in a builder. */
+export const visibleControls = (dialog: Locator) =>
+  dialog.evaluate((root) => {
+    const selector =
+      "button, a[href], input, select, textarea, [role='switch'], [role='radio'], [role='checkbox']";
+    return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
+      (el) => {
+        if (el.closest("[aria-hidden='true']")) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      },
+    ).length;
+  });

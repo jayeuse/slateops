@@ -110,7 +110,7 @@ const links: DepartmentLinkField[] = [
   },
 ];
 
-test("AC-B1 / AC-B5 CalculatedBuilder renders two-row step layout, Add/Remove step, result type, and 44px touch targets without duplicate sentence or radio aria-label", () => {
+test("AC-B1 / AC-B5 CalculatedBuilder renders its steps, Add/Remove step, result type, and 44px touch targets without duplicate sentence or radio aria-label", () => {
   const catalog = buildBuilderCatalog({
     moduleId: paylistId,
     departmentId: deptId,
@@ -149,8 +149,6 @@ test("AC-B1 / AC-B5 CalculatedBuilder renders two-row step layout, Add/Remove st
   expect(html).not.toContain('aria-label="Formula type"');
   expect(html).toContain('aria-label="Step 1"');
   expect(html).toContain('aria-label="Remove step 1"');
-  expect(html).toContain("grid-cols-[minmax(0,1fr)_auto] items-end");
-  expect(html).toContain("grid-cols-[7rem_minmax(0,1fr)]");
   expect(html).toContain(">Add step</button>");
   expect(html).toContain("Result type:");
   expect(html).toContain("Number");

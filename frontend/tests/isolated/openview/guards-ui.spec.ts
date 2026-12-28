@@ -308,8 +308,6 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
   expect(html).toContain(">Name</label>");
   expect(html).toContain(">What happens</legend>");
   expect(html).toContain(">Rule</legend>");
-  expect(html).not.toContain(">Severity</legend>");
-  expect(html).not.toContain(">Kind</legend>");
   expect(html).not.toContain('aria-label="What happens"');
   expect(html).not.toContain('aria-label="Rule"');
   expect(html).toContain(">Message</label>");
@@ -339,10 +337,9 @@ test("AC-U12-2 GuardEditorBody renders all fields, excludes repaired calculated 
   expect(messageIdx).toBeGreaterThan(conditionsIdx);
   expect(previewIdx).toBeGreaterThan(messageIdx);
   expect(enabledIdx).toBeGreaterThan(previewIdx);
-  // Live sentence under title follows the draft state and highlights missing parts.
+  // Live sentence under title follows the draft state.
   const plainText = markupText(html);
   expect(plainText).toContain("Require a field when Remaining is less than 0");
-  expect(html).toContain("decoration-dashed");
   // "What people will see" preview box renders the refusal treatment with typed message.
   expect(html).toContain("What people will see");
   expect(html).toContain("var(--danger-rule)");

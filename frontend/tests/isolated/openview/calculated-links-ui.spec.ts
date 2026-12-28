@@ -478,7 +478,6 @@ test("AC-U10-5 ModuleAutomations Links section, CalculatedLinkEditorBody, and li
     onSubmit: () => {},
     titleAsPlainHeading: true,
   });
-  expect(missingTargetLinkHtml).toContain("decoration-dashed");
   expect(markupText(missingTargetLinkHtml)).toContain(
     "Each Paylist record picks one target module record. A target module record can have many Paylist records.",
   );

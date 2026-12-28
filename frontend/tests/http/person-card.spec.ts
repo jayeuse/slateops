@@ -31,6 +31,9 @@ async function visit(
   surface: CardSurface = "platform",
 ) {
   await page.goto(api.href);
+  await reachOpener(page, surface);
+}
+async function reachOpener(page: Page, surface: CardSurface) {
   if (surface === "platform" || surface === "access")
     await page.getByRole("searchbox", { name: "Search workspace" }).fill("Ana");
   // On a phone OpenView lists records as two-line rows; the person card is
@@ -601,41 +604,46 @@ for (const surface of [
 // Access has no card host of its own: its card is the workspace search
 // card, which the platform rows already fit.
 for (const surface of ["posts", "openview", "calendar", "platform"] as const) {
-  for (const theme of ["light", "dark"] as const) {
-    for (const viewport of [
-      { width: 1440, height: 900 },
-      { width: 390, height: 844 },
-    ]) {
-      test(`Person card populated ${surface} fits ${viewport.width}x${viewport.height} in ${theme}`, async ({
-        page,
-      }) => {
-        const api = await installPersonCardApi(page, surface, "admin");
-        api.theme = theme;
-        await page.setViewportSize(viewport);
-        await visit(page, api, surface);
-        await opener(page).first().click();
-        await expectMemberCard(page);
-        await expect
-          .poll(() =>
-            page.evaluate(() =>
-              document.documentElement.classList.contains("dark"),
-            ),
-          )
-          .toBe(theme === "dark");
-        const bounds = await card(page).boundingBox();
-        expect(bounds).not.toBeNull();
-        expect(bounds!.x).toBeGreaterThanOrEqual(0);
-        expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
-        await expect
-          .poll(() =>
-            page.evaluate(
-              () => document.documentElement.scrollWidth <= innerWidth,
-            ),
-          )
-          .toBe(true);
-      });
+  test(`Person card populated ${surface} fits a desktop and a phone in light and dark`, async ({
+    page,
+  }) => {
+    const api = await installPersonCardApi(page, surface, "admin");
+    const expectCardFits = async (width: number) => {
+      await opener(page).first().click();
+      await expectMemberCard(page);
+      const bounds = await card(page).boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        )
+        .toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(card(page)).toBeHidden();
+    };
+
+    for (const theme of ["light", "dark"] as const) {
+      // The next load reads the changed preference.
+      api.theme = theme;
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await visit(page, api, surface);
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            document.documentElement.classList.contains("dark"),
+          ),
+        )
+        .toBe(theme === "dark");
+      await expectCardFits(1440);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await reachOpener(page, surface);
+      await expectCardFits(390);
     }
-  }
+  });
 }
 
 test("the event sheet names its author in plain ink, as the post pane does", async ({

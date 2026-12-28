@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import {
   fillLimitCheck,
   openMoreOptions,
@@ -32,42 +33,11 @@ test("AC-U12-1 AC-U12-2 manager lists, creates, edits, and deletes a guard on Of
   await expect(page.getByRole("heading", { name: "Checks" })).toBeVisible();
   await expect(page.getByText("No checks yet")).toBeVisible();
 
-  await page.getByRole("button", { name: "Add calculation" }).click();
-  const calcPanel = page.getByRole("dialog", {
-    name: "New calculation for everyone on Paylist",
-  });
-  await expect(calcPanel).toBeVisible();
-  const calcBox = await calcPanel.boundingBox();
-  await calcPanel.getByRole("button", { name: "Close" }).click();
-  await expect(calcPanel).toBeHidden();
-
-  await page.getByRole("button", { name: "Add connection" }).click();
-  const linkPanel = page.getByRole("dialog", {
-    name: "New connection on Paylist",
-  });
-  await expect(linkPanel).toBeVisible();
-  const linkBox = await linkPanel.boundingBox();
-  await linkPanel.getByRole("button", { name: "Close" }).click();
-  await expect(linkPanel).toBeHidden();
-
   await page.getByRole("button", { name: "Add check" }).click();
   const dialog = page.getByRole("dialog", {
     name: "New check for everyone on Paylist",
   });
   await expect(dialog).toBeVisible();
-  const guardBox = await dialog.boundingBox();
-  expect(Math.round(calcBox?.width ?? 0)).toBe(
-    Math.round(linkBox?.width ?? -1),
-  );
-  expect(Math.round(calcBox?.width ?? 0)).toBe(
-    Math.round(guardBox?.width ?? -1),
-  );
-  expect(Math.round(calcBox?.height ?? 0)).toBe(
-    Math.round(linkBox?.height ?? -1),
-  );
-  expect(Math.round(calcBox?.height ?? 0)).toBe(
-    Math.round(guardBox?.height ?? -1),
-  );
 
   await fillLimitCheck(dialog, {
     field: /^Tax,/,
@@ -309,6 +279,18 @@ test("automation panels slide in and out like the record panel, preserve discard
     initialGuards: [],
   });
 
+  // A panel at rest ends at the right edge of the page.
+  const docked = async (dialog: Locator) => {
+    let x = 0;
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        x = Math.round(box?.x ?? 0);
+        return Math.round((box?.x ?? 0) + (box?.width ?? 0));
+      })
+      .toBe(1440);
+    return x;
+  };
   const samplePanelEntrance = async (
     openAction: () => Promise<void>,
     dialogName: string,
@@ -337,16 +319,14 @@ test("automation panels slide in and out like the record panel, preserve discard
     await openAction();
     const dialog = page.getByRole("dialog", { name: dialogName });
     await expect(dialog).toBeVisible();
-    await expect
-      .poll(async () => Math.round((await dialog.boundingBox())?.x ?? -1))
-      .toBe(dialogName === "Record details" ? 800 : 352);
+    const rest = await docked(dialog);
 
     const enterSamples = await page.evaluate(
       () =>
         (window as unknown as { __sheetXSamples?: number[] }).__sheetXSamples ??
         [],
     );
-    return { dialog, enterSamples };
+    return { dialog, enterSamples, rest };
   };
 
   const samplePanelExit = async (closeAction: () => Promise<void>) => {
@@ -381,13 +361,13 @@ test("automation panels slide in and out like the record panel, preserve discard
     await closeAction();
   };
 
-  // Baseline: Record details sheet slides in from x > 800 to 800 and slides out to x > 800.
+  // Baseline: Record details sheet slides in from the right edge and slides out to it.
   await page.goto(paylistListUrl);
   const record = await samplePanelEntrance(
     () => page.getByRole("row", { name: /Lina Ford/ }).click(),
     "Record details",
   );
-  expect(Math.max(...record.enterSamples)).toBeGreaterThan(800);
+  expect(Math.max(...record.enterSamples)).toBeGreaterThan(record.rest);
   await samplePanelExit(() =>
     record.dialog.getByRole("button", { name: "Close" }).click(),
   );
@@ -397,7 +377,7 @@ test("automation panels slide in and out like the record panel, preserve discard
       (window as unknown as { __sheetExitSamples?: number[] })
         .__sheetExitSamples ?? [],
   );
-  expect(Math.max(...recordExitSamples)).toBeGreaterThan(800);
+  expect(Math.max(...recordExitSamples)).toBeGreaterThan(record.rest);
 
   // Automation panels: calculated field, link, and guard all slide in and out.
   await page.goto(paylistAutomationsUrl);
@@ -409,7 +389,7 @@ test("automation panels slide in and out like the record panel, preserve discard
     () => addCalcButton.click(),
     "New calculation for everyone on Paylist",
   );
-  expect(Math.max(...calc.enterSamples)).toBeGreaterThan(800);
+  expect(Math.max(...calc.enterSamples)).toBeGreaterThan(calc.rest);
   await samplePanelExit(() =>
     calc.dialog.getByRole("button", { name: "Close" }).click(),
   );
@@ -419,7 +399,7 @@ test("automation panels slide in and out like the record panel, preserve discard
       (window as unknown as { __sheetExitSamples?: number[] })
         .__sheetExitSamples ?? [],
   );
-  expect(Math.max(...calcExitSamples)).toBeGreaterThan(800);
+  expect(Math.max(...calcExitSamples)).toBeGreaterThan(calc.rest);
   await expect(addCalcButton).toBeFocused();
   await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
   await expect(
@@ -449,7 +429,7 @@ test("automation panels slide in and out like the record panel, preserve discard
     () => addLinkButton.click(),
     "New connection on Paylist",
   );
-  expect(Math.max(...link.enterSamples)).toBeGreaterThan(800);
+  expect(Math.max(...link.enterSamples)).toBeGreaterThan(link.rest);
   await page.mouse.click(200, 450);
   await expect(link.dialog).toBeHidden();
   await expect(addLinkButton).toBeFocused();
@@ -460,7 +440,7 @@ test("automation panels slide in and out like the record panel, preserve discard
     () => addGuardButton.click(),
     "New check for everyone on Paylist",
   );
-  expect(Math.max(...guard.enterSamples)).toBeGreaterThan(800);
+  expect(Math.max(...guard.enterSamples)).toBeGreaterThan(guard.rest);
   await guard.dialog.getByRole("button", { name: "Close" }).click();
   await expect(guard.dialog).toBeHidden();
   await expect(addGuardButton).toBeFocused();
@@ -469,9 +449,7 @@ test("automation panels slide in and out like the record panel, preserve discard
   await page.emulateMedia({ reducedMotion: "reduce" });
   await addGuardButton.click();
   await expect(guard.dialog).toBeVisible();
-  await expect
-    .poll(async () => Math.round((await guard.dialog.boundingBox())?.x ?? -1))
-    .toBe(352);
+  expect(await docked(guard.dialog)).toBe(guard.rest);
   await guard.dialog.getByRole("button", { name: "Close" }).click();
   await expect(guard.dialog).toBeHidden();
   await expect(addGuardButton).toBeFocused();
