@@ -268,7 +268,7 @@ def test_generated_edges_respect_each_declared_cardinality() -> None:
 
 @pytest.mark.parametrize("profile", ["small", "standard", "large"])
 def test_purchase_and_sales_document_statuses_match_their_linked_activity(profile: str) -> None:
-    dataset = build_dataset(profile, seed=42, anchor_date=date(2026, 9, 29))
+    dataset = sample_dataset(profile, 42, date(2026, 9, 29))
     purchase_cases = {
         1: ("Delayed", ("Received", "Partially received"), 30),
         3: ("Partially received", ("Partially received", "Received"), 30),

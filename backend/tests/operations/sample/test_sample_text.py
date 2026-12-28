@@ -177,10 +177,11 @@ def test_no_value_borrows_a_real_brand() -> None:
 
 
 def test_titles_use_business_names_not_machine_codes() -> None:
+    dataset = _dataset("small")
     titles = [
         value
-        for module_key in dict.fromkeys(record.module_key for record in _dataset("small").records)
-        for value in _values(_dataset("small"), module_key, "Name")
+        for module_key in dict.fromkeys(record.module_key for record in dataset.records)
+        for value in _values(dataset, module_key, "Name")
     ]
     assert all(isinstance(title, str) and title.strip() for title in titles)
     assert not [title for title in titles if "HOG-" in str(title) or "·" in str(title)]
@@ -307,21 +308,24 @@ SAME_DAY = (
 )
 
 
-@pytest.mark.parametrize(("module_key", "earlier", "later"), DATE_ORDER + SAME_DAY)
-def test_related_dates_follow_business_order(module_key: str, earlier: str, later: str) -> None:
+def test_related_dates_follow_business_order() -> None:
     dataset = _dataset("standard")
-    pairs = [
-        (str(first)[:10], str(second)[:10])
-        for first, second in zip(
-            _values(dataset, module_key, earlier), _values(dataset, module_key, later), strict=True
-        )
-        if first and second
-    ]
-    assert pairs
-    if (module_key, earlier, later) in SAME_DAY:
-        assert all(first == second for first, second in pairs)
-    else:
-        assert all(first <= second for first, second in pairs)
+    for module_key, earlier, later in DATE_ORDER + SAME_DAY:
+        pairs = [
+            (str(first)[:10], str(second)[:10])
+            for first, second in zip(
+                _values(dataset, module_key, earlier),
+                _values(dataset, module_key, later),
+                strict=True,
+            )
+            if first and second
+        ]
+        pair = (module_key, earlier, later)
+        assert pairs, pair
+        if pair in SAME_DAY:
+            assert all(first == second for first, second in pairs), pair
+        else:
+            assert all(first <= second for first, second in pairs), pair
 
 
 def _content_texts() -> list[str]:
@@ -396,35 +400,32 @@ PAST_EVENTS = (
 )
 
 
-@pytest.mark.parametrize(
-    ("relationship", "parent", "parent_field", "child", "child_field"), LINKED_DATES
-)
-def test_linked_records_happen_after_their_parent(
-    relationship: str, parent: str, parent_field: str, child: str, child_field: str
-) -> None:
+def test_linked_records_happen_after_their_parent() -> None:
     dataset = _dataset("standard")
     records = {record.logical_id: record for record in dataset.records}
-    parent_id = _field_ids(dataset, parent)[parent_field]
-    child_id = _field_ids(dataset, child)[child_field]
-    link = dataset.relationship_ids[relationship]
-    late = [
-        edge.target_record_id
-        for edge in dataset.edges
-        if edge.relationship_id == link
-        and str(records[edge.target_record_id].data.get(child_id))[:10]
-        < str(records[edge.source_record_id].data.get(parent_id))[:10]
-    ]
-    assert late == []
+    for relationship, parent, parent_field, child, child_field in LINKED_DATES:
+        parent_id = _field_ids(dataset, parent)[parent_field]
+        child_id = _field_ids(dataset, child)[child_field]
+        link = dataset.relationship_ids[relationship]
+        late = [
+            edge.target_record_id
+            for edge in dataset.edges
+            if edge.relationship_id == link
+            and str(records[edge.target_record_id].data.get(child_id))[:10]
+            < str(records[edge.source_record_id].data.get(parent_id))[:10]
+        ]
+        assert late == [], (relationship, parent_field, child_field)
 
 
-@pytest.mark.parametrize(("module_key", "field_name"), PAST_EVENTS)
-def test_things_that_happened_are_not_dated_in_the_future(module_key: str, field_name: str) -> None:
-    future = [
-        value
-        for value in _values(_dataset("standard"), module_key, field_name)
-        if value and str(value)[:10] > ANCHOR.isoformat()
-    ]
-    assert future == []
+def test_things_that_happened_are_not_dated_in_the_future() -> None:
+    dataset = _dataset("standard")
+    for module_key, field_name in PAST_EVENTS:
+        future = [
+            value
+            for value in _values(dataset, module_key, field_name)
+            if value and str(value)[:10] > ANCHOR.isoformat()
+        ]
+        assert future == [], (module_key, field_name)
 
 
 @pytest.mark.parametrize("module_key", ["customers", "suppliers"])

@@ -12,8 +12,8 @@ from operations.sample.actors import planned_access_level
 from operations.sample.board_text import post_text
 from operations.sample.controls.actions import plan_controls
 from operations.sample.packs.local_government import PACK, automations
-from operations.sample.scenario import build_dataset
 from tests.operations.sample.packs.pack_support import marked, strings
+from tests.operations.sample.sample_datasets import sample_dataset
 from tests.operations.sample.test_sample_text import RUN_MARKERS
 
 ANCHOR = date(2026, 9, 30)
@@ -44,7 +44,7 @@ def _content_text() -> list[str]:
 
 
 def test_small_plans_every_control_family_from_its_own_people_and_records() -> None:
-    dataset = build_dataset("small", 83, date(2026, 10, 2), organization=PACK)
+    dataset = sample_dataset("small", 83, date(2026, 10, 2), "local_government")
     actions = plan_controls(dataset)
     assert {action.kind for action in actions} == _FAMILIES
     assert len({action.key for action in actions}) == len(actions)
@@ -55,7 +55,7 @@ def test_small_plans_every_control_family_from_its_own_people_and_records() -> N
 
 
 def test_all_generated_city_text_passes_the_marker_rule() -> None:
-    dataset = build_dataset("standard", 42, ANCHOR, organization=PACK)
+    dataset = sample_dataset("standard", 42, ANCHOR, "local_government")
     values = [value for record in dataset.records for value in record.data.values()
               if isinstance(value, str)]  # fmt: skip
     values += _content_text()
@@ -80,7 +80,7 @@ def test_all_generated_city_text_passes_the_marker_rule() -> None:
 
 
 def test_trade_phrases_are_used_in_real_city_hall_text() -> None:
-    dataset = build_dataset("standard", 42, ANCHOR, organization=PACK)
+    dataset = sample_dataset("standard", 42, ANCHOR, "local_government")
     values = " ".join(value for record in dataset.records for value in record.data.values()
                       if isinstance(value, str)) + " ".join(_content_text())  # fmt: skip
     assert [phrase for phrase in PACK.text.trade_phrases if phrase not in values.lower()] == []
@@ -108,7 +108,7 @@ def test_treasury_board_announces_the_named_quarterly_installment() -> None:
 def test_every_person_named_on_a_record_can_read_it(profile: str) -> None:
     # The server refuses a User field that names someone who cannot read the module
     # (Clinic's live run: POST /api/records 422 for a requester without read access).
-    dataset = build_dataset(profile, 42, ANCHOR, organization=PACK)
+    dataset = sample_dataset(profile, 42, ANCHOR, "local_government")
     modules = {module.key: module for module in PACK.catalog.modules}
     failures = set()
     for record in dataset.records:

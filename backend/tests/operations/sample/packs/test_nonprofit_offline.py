@@ -9,8 +9,8 @@ from app.systems.sandbox.designs.schemas import SandboxDocument
 from operations.sample.board_text import post_text
 from operations.sample.controls.actions import plan_controls
 from operations.sample.packs.nonprofit import PACK, automations
-from operations.sample.scenario import build_dataset
 from tests.operations.sample.packs.pack_support import marked, strings
+from tests.operations.sample.sample_datasets import sample_dataset
 from tests.operations.sample.test_sample_text import (
     MARKERS,
     REAL_BRANDS,
@@ -44,7 +44,7 @@ def _content_text() -> list[str]:
 
 
 def test_fairhaven_small_plans_every_control_family_from_its_own_people_and_records() -> None:
-    dataset = build_dataset("small", 83, date(2026, 10, 2), organization=PACK)
+    dataset = sample_dataset("small", 83, date(2026, 10, 2), "nonprofit")
     actions = plan_controls(dataset)
     assert {action.kind for action in actions} == _FAMILIES
     assert len({action.key for action in actions}) == len(actions)
@@ -55,7 +55,7 @@ def test_fairhaven_small_plans_every_control_family_from_its_own_people_and_reco
 
 
 def test_all_fairhaven_generated_text_passes_the_marker_and_brand_rules() -> None:
-    dataset = build_dataset("standard", 42, ANCHOR, organization=PACK)
+    dataset = sample_dataset("standard", 42, ANCHOR, "nonprofit")
     values = [value for record in dataset.records for value in record.data.values()
               if isinstance(value, str)]  # fmt: skip
     values += _content_text()

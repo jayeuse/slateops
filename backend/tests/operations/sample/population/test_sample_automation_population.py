@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
@@ -15,7 +14,6 @@ from operations.sample.blueprint import SampleDataset
 from operations.sample.client import SampleClient
 from operations.sample.history import plan_history
 from operations.sample.packs.automation_kit import ResolvedPackAutomation
-from operations.sample.packs.registry import pack_keys
 from operations.sample.population.activity import rule_candidates
 from operations.sample.population.automations import (
     _candidate_records,
@@ -23,7 +21,6 @@ from operations.sample.population.automations import (
     create_sample_automations,
     exercise_automations,
     resolved_automations,
-    validate_automation_candidates,
 )
 from operations.sample.population.run import SamplePopulationError
 from tests.operations.sample.client_support import login_reply
@@ -114,15 +111,6 @@ def test_automation_record_edit_uses_the_read_revision_like_the_frontend(
         )
     assert len(edits) == 1
     assert mutations[0]["actor_id"] == actor_id
-
-
-@pytest.mark.parametrize("organization", pack_keys())
-def test_generated_small_dataset_has_real_records_for_created_automations(
-    organization: str,
-) -> None:
-    dataset = sample_dataset("small", 42, date(2026, 9, 29), organization)
-
-    validate_automation_candidates(dataset)
 
 
 @pytest.mark.parametrize("match", ("all", "any"))

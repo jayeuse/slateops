@@ -12,8 +12,8 @@ from operations.sample.actors import planned_access_level
 from operations.sample.board_text import post_text
 from operations.sample.controls.actions import plan_controls
 from operations.sample.packs.clinic import PACK, automations
-from operations.sample.scenario import build_dataset
 from tests.operations.sample.packs.pack_support import marked, strings
+from tests.operations.sample.sample_datasets import sample_dataset
 from tests.operations.sample.test_sample_text import RUN_MARKERS
 
 ANCHOR = date(2026, 9, 30)
@@ -43,7 +43,7 @@ def _content_text() -> list[str]:
 
 
 def test_clinic_small_plans_every_control_family_from_its_own_people_and_records() -> None:
-    dataset = build_dataset("small", 83, date(2026, 10, 2), organization=PACK)
+    dataset = sample_dataset("small", 83, date(2026, 10, 2), "clinic")
     actions = plan_controls(dataset)
     assert {action.kind for action in actions} == _FAMILIES
     assert len({action.key for action in actions}) == len(actions)
@@ -54,7 +54,7 @@ def test_clinic_small_plans_every_control_family_from_its_own_people_and_records
 
 
 def test_all_clinic_generated_text_passes_the_marker_rule() -> None:
-    dataset = build_dataset("standard", 42, ANCHOR, organization=PACK)
+    dataset = sample_dataset("standard", 42, ANCHOR, "clinic")
     values = [value for record in dataset.records for value in record.data.values()
               if isinstance(value, str)]  # fmt: skip
     values += _content_text()
@@ -98,7 +98,7 @@ def test_revenue_board_announces_the_named_claim_part_payment() -> None:
 def test_every_assigned_person_can_read_the_record_they_are_named_on(profile: str) -> None:
     # Live run: POST /api/records 422 "User must be an active reader of this module" for a
     # Purchase Request whose requester was the lab lead (mutation_validation.py).
-    dataset = build_dataset(profile, 42, ANCHOR, organization=PACK)
+    dataset = sample_dataset(profile, 42, ANCHOR, "clinic")
     modules = {module.key: module for module in PACK.catalog.modules}
     failures = set()
     for record in dataset.records:

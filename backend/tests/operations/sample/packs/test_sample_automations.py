@@ -18,7 +18,7 @@ from operations.sample.blueprint import SampleDataset, _option_id
 from operations.sample.packs import automation_kit
 from operations.sample.packs.automation_kit import PackAutomation, resolve_payload
 from operations.sample.packs.registry import get_pack, pack_keys
-from operations.sample.scenario import build_dataset
+from tests.operations.sample.sample_datasets import sample_dataset
 
 # Automations kept per pack after the weekly/daily schedule rules were dropped:
 # school 7, clinic 7, nonprofit 9, local-government 7, fmcg-distributor 7,
@@ -66,9 +66,7 @@ def _rules(pack_key: str) -> tuple[PackAutomation, ...]:
 
 
 def _dataset(pack_key: str) -> SampleDataset:
-    return build_dataset(
-        "small", 42, anchor_date=date(2026, 9, 29), organization=get_pack(pack_key)
-    )
+    return sample_dataset("small", 42, date(2026, 9, 29), pack_key)
 
 
 @pytest.mark.parametrize("pack_key", pack_keys())

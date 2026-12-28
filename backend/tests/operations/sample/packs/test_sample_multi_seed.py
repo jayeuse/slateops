@@ -7,6 +7,7 @@ import pytest
 from operations.sample.packs.registry import get_pack, pack_keys
 from operations.sample.scenario import build_dataset
 from tests.operations.sample.packs.sample_pack_preflight import admit_dataset
+from tests.operations.sample.sample_datasets import sample_dataset
 
 ANCHOR = date(2026, 9, 30)
 SEEDS = (
@@ -37,7 +38,13 @@ SEEDS = (
 @pytest.mark.parametrize("seed", SEEDS)
 @pytest.mark.parametrize("pack_key", pack_keys())
 def test_twenty_small_seeds_per_pack_pass_offline_admission(pack_key: str, seed: int) -> None:
-    dataset = build_dataset("small", seed=seed, anchor_date=ANCHOR, organization=get_pack(pack_key))
+    dataset = (
+        sample_dataset("small", seed, ANCHOR, pack_key)
+        if seed == 42
+        else build_dataset(
+            "small", seed=seed, anchor_date=ANCHOR, organization=get_pack(pack_key)
+        )
+    )
     try:
         admit_dataset(dataset)
     except Exception as error:
