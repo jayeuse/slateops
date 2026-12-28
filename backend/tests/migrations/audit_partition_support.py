@@ -42,9 +42,10 @@ class AuditEngines:
     runtime: Engine
 
 
-@pytest.fixture
-def audit_engines() -> Iterator[AuditEngines]:
-    # NullPool: a lock that a test holds ends with its connection, not with a pooled session.
+@contextmanager
+def module_audit_engines() -> Iterator[AuditEngines]:
+    """Engines for a module-scoped fixture; each fixture disposes its own pair."""
+
     owner = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"], poolclass=NullPool)
     runtime = guarded_create_engine(os.environ["TEST_DATABASE_URL"], poolclass=NullPool)
     try:
@@ -52,6 +53,13 @@ def audit_engines() -> Iterator[AuditEngines]:
     finally:
         owner.dispose()
         runtime.dispose()
+
+
+@pytest.fixture
+def audit_engines() -> Iterator[AuditEngines]:
+    # NullPool: a lock that a test holds ends with its connection, not with a pooled session.
+    with module_audit_engines() as engines:
+        yield engines
 
 
 @contextmanager
