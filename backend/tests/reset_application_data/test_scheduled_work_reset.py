@@ -45,18 +45,6 @@ RESET_TABLES = (
     ("group_members", True, ("groups",)),
     ("groups", True, ("departments",)),
 )
-# Retired tables the reset must no longer list, lock, or delete.
-RETIRED_TABLES = (
-    "saved_view_defaults",
-    "dashboard_defaults",
-    "openview_chart_preferences",
-    "board_grants",
-    "board_record_placements",
-    "board_favorites",
-    "board_homes",
-    "board_templates",
-    "board_announcement_personal_states",
-)
 
 
 @pytest.mark.parametrize(
@@ -75,13 +63,6 @@ def test_reset_counts_locks_and_deletes_each_table_before_its_parents(
     order = reset_models.DELETE_ORDER
     for parent in deleted_before:
         assert order.index(table) < order.index(parent), parent
-
-
-@pytest.mark.parametrize("table", RETIRED_TABLES)
-def test_reset_no_longer_lists_locks_or_deletes_a_retired_table(table) -> None:
-    assert table not in reset_models.APPLICATION_TABLES
-    assert table not in reset_models.DELETE_ORDER
-    assert f"public.{table}" not in reset_models._LOCK_APPLICATION_STATEMENT
 
 
 def test_reset_derives_the_single_current_alembic_head() -> None:

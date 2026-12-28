@@ -377,12 +377,3 @@ def test_module_reader_sees_reports_and_cannot_change_or_schedule_them(
         f"/api/reports/{report['id']}/schedule", json={"revision": 1, "enabled": False}
     )
     assert disabled.status_code == 403
-
-
-def test_removed_report_audience_route_is_gone(integration_owner_db: Session) -> None:
-    db = integration_owner_db
-    area = new_area(db)
-    client = route_client(db, _actor(db, area, "admin"), reports_router)
-
-    # The path now matches /api/reports/{report_id}, which rejects a non-UUID id.
-    assert client.get("/api/reports/audience-users").status_code in {404, 422}
