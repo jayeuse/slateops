@@ -79,29 +79,19 @@ def test_compound_pair_saves_one_complete_record_and_event_beside_both_single_fo
         assert events[0].values == saved["data"]
 
 
-@pytest.mark.parametrize(
-    "bad_field", ["date", "datetime", "title", "user", "closed", "foreign", "relationship"]
-)
+@pytest.mark.parametrize("bad_field", ["date", "title", "user", "closed"])
 def test_invalid_second_change_rolls_back_both_fields_while_other_items_commit(
     batch_world, bad_field
 ):
     world = batch_world
     first, rejected, last = [create(world, name) for name in ("First", "Rejected", "Last")]
-    if bad_field in {"closed", "foreign", "relationship"}:
+    if bad_field == "closed":
         second = Field(
             org_id=world.module.org_id,
             module_id=world.module.id, name="Unsupported", type="text", position=20, config={}
         )
-        if bad_field == "closed":
-            second.is_deleted = True
-            second.deleted_at = utc_now()
-        elif bad_field == "foreign":
-            second.module_id = add_module(world.db, add_department(world.db)).id
-        else:
-            second.type = "relationship"
-            second.relationship_target_module_id = world.module.id
-            second.relationship_multiple_targets = True
-            second.relationship_multiple_sources = True
+        second.is_deleted = True
+        second.deleted_at = utc_now()
         world.db.add(second)
         world.db.commit()
         invalid_value = "Must not save"
@@ -109,7 +99,6 @@ def test_invalid_second_change_rolls_back_both_fields_while_other_items_commit(
         second = world.fields[bad_field]
         invalid_value = {
             "date": "2026-02-30",
-            "datetime": {"not": "a timestamp"},
             "title": None,
             "user": str(world.reader.id),
         }[bad_field]
@@ -230,50 +219,13 @@ def test_compound_outer_commit_failure_confirms_nothing_and_rolls_back_all_items
         assert effects(world.db, row) == ([], [], [])
 
 
-@pytest.mark.parametrize(
-    "bad_envelope",
-    [
-        "empty",
-        "too_many",
-        "duplicate",
-        "mixed",
-        "missing_value",
-        "missing_field",
-        "extra_change",
-        "extra_item",
-        "numeric_revision",
-        "naive_revision",
-        "date_revision",
-    ],
-)
-def test_compound_invalid_envelope_is_422_before_even_valid_items_write(batch_world, bad_envelope):
+def test_compound_invalid_envelope_is_422_before_even_valid_items_write(batch_world):
+    """One HTTP case; test_record_import_rules.py owns every compound envelope rule."""
+
     world = batch_world
     row = create(world, "Keep")
     change = compound(row, (world.fields["title"].id, "Refused"))
-    if bad_envelope == "empty":
-        change["changes"] = []
-    elif bad_envelope == "too_many":
-        change["changes"] += [
-            {"field_id": str(world.fields[name].id), "value": None} for name in ("date", "datetime")
-        ]
-    elif bad_envelope == "duplicate":
-        change["changes"].append(
-            {"field_id": str(world.fields["title"].id).upper(), "value": "Duplicate"}
-        )
-    elif bad_envelope == "mixed":
-        change.update(field_id=str(world.fields["title"].id), value="Mixed")
-    elif bad_envelope in {"missing_value", "missing_field"}:
-        change["changes"][0].pop("value" if bad_envelope == "missing_value" else "field_id")
-    elif bad_envelope == "extra_change":
-        change["changes"][0]["data"] = {}
-    elif bad_envelope == "extra_item":
-        change["data"] = {}
-    else:
-        change["revision"] = {
-            "numeric_revision": 1,
-            "naive_revision": "2026-10-03T00:00:00",
-            "date_revision": "2026-10-03",
-        }[bad_envelope]
+    change.update(field_id=str(world.fields["title"].id), value="Mixed")
     response = submit(world, [item(row, world.fields["title"].id, "Also refused"), change])
     assert response.status_code == 422, response.text
     assert world.client.get(f"/api/records/{row['id']}").json() == row

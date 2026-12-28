@@ -392,3 +392,12 @@ The stack-free run reaches this module only through `tests/lifecycle/test_lifecy
 ## app/systems/comms/search.py
 
 - `_candidates` and `query_messages`, the query builders and database reads: 451 mutants — stack-owned (database lane): they need PostgreSQL and have no unit owner; no mock tests are added. `tests/comms/routes/search/test_search_boundaries.py`, `tests/comms/routes/search/test_comms_search_routes.py`, `tests/comms/routes/search/test_search_function.py` and `tests/comms/routes/search/test_search_performance.py` own those reads. The 6 `_midnight` mutants are killed by `tests/comms/test_search_request_validation.py::test_search_date_boundary_starts_at_utc_midnight`.
+
+## app/systems/openview/worksheets/cells.py
+
+- `_number`, the `ValueError` texts (`None`, `"XXnot a numberXX"`, `"NOT A NUMBER"`): 3 mutants — internal wording: the `except` clause replaces the error with `cell_error("cell_invalid", key, "Enter a number")`, so the `ValueError` text is never exposed.
+- `_number`, `number != 0` changed to `number != 1` in the underflow check: 1 mutant — equivalent: `Decimal(0).adjusted()` is 0, so the guard changes nothing for zero or for any tiny number.
+- `_field_rules`, the transient `Field` `id` (`None` or dropped): 2 mutants — equivalent: the field is never flushed, and the only reader of its id is a `ValueError` text that `_field_rules` replaces with the column name.
+- `_field_rules`, `required=None` and dropped `required`: 2 mutants — equivalent: `required` is read only for a `None` value, which `convert_cell` already returned before `_field_rules`, and `None` is false like `False`.
+- `_field_rules`, `required=True`: 1 mutant — unreachable default: `_field_rules` is reached only with a non-`None` value.
+- `convert_cell`, the decimal `format` spec `"f"` changed to `"F"`: 1 mutant — equivalent: `Decimal.__format__` renders fixed-point digits identically for `"f"` and `"F"`.
