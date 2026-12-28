@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   buildField,
+  draftAfterChange,
   reconcileSelectOptions,
 } from "../../../src/components/systems/sandbox/components/designer-field-settings";
 import type {
@@ -349,4 +350,77 @@ test("a Choice list save refuses each choice problem in the Choice list words", 
   ];
   for (const [choices, refusal] of rows)
     expect(buildField(field, draft(choices, ""))).toBe(refusal);
+});
+
+// The user can type while a save runs. The http tests "a choice typed …" keep
+// the typed text in the form; these rows own when an edit stays.
+test.describe("the draft after the saved field changed", () => {
+  const field = (options: SelectOption[]): Field => ({
+    id: "status",
+    name: "Status",
+    type: "Select",
+    required: false,
+    value: "",
+    options: "",
+    config: { kind: "select", defaultValue: null, options },
+    closed: false,
+  });
+  const draft = (options: SelectOption[], defaultValue = "") => ({
+    name: "Status",
+    description: "",
+    type: "Select" as const,
+    required: false,
+    defaultValue,
+    options: options.map((option) => option.label).join(", "),
+    selectOptions: options,
+    maxLength: "",
+    min: "",
+    max: "",
+    step: "",
+    earliest: "",
+    latest: "",
+    checked: false,
+  });
+  const open = { id: "id-open", label: "Open" };
+  const waiting = { id: "id-waiting", label: "Waiting" };
+  const submitted = {
+    draft: draft([open, { id: "new:1", label: "Waiting" }]),
+    field: field([open, waiting]),
+  };
+  const stored = draft([open, waiting]);
+
+  test("its own save, with no newer edit, gives the saved values", () => {
+    expect(draftAfterChange(submitted.draft, submitted, stored)).toEqual(
+      stored,
+    );
+  });
+
+  test("its own save keeps newer choices and a newer default, with the saved IDs", () => {
+    const blocked = { id: "new:2", label: "Blocked" };
+    expect(
+      draftAfterChange(
+        draft([open, { id: "new:1", label: "On hold" }, blocked], "new:1"),
+        submitted,
+        stored,
+      ),
+    ).toEqual(
+      draft(
+        [open, { id: "id-waiting", label: "On hold" }, blocked],
+        "id-waiting",
+      ),
+    );
+  });
+
+  test("its own save keeps an edit that puts back the earlier value", () => {
+    expect(draftAfterChange(draft([open]), submitted, stored)).toEqual(
+      draft([open]),
+    );
+  });
+
+  test("a change from elsewhere replaces the draft, also while a save waits", () => {
+    const typed = draft([open, { id: "new:3", label: "Typed" }]);
+    const reloaded = draft([{ id: "id-closed", label: "Closed" }]);
+    expect(draftAfterChange(typed, null, reloaded)).toEqual(reloaded);
+    expect(draftAfterChange(typed, submitted, reloaded)).toEqual(reloaded);
+  });
 });

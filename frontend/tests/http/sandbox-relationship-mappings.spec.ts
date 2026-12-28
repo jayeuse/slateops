@@ -3570,6 +3570,97 @@ test("editing select choices preserves IDs, even when a label matches the defaul
   await page.evaluate((y) => window.scrollTo(0, y), originalScrollY);
 });
 
+test("a choice typed while a field save waits for an earlier add is still there after both saves", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const save = Promise.withResolvers<void>();
+  const sandbox = await openAuthenticatedSandbox(
+    page,
+    structuredClone(configuredSandboxDesign),
+    { saveDelay: save.promise },
+  );
+  const saveState = page.locator("[data-sandbox-save-state]");
+  // An add saves in the background, so a field stays editable meanwhile.
+  await addDepartmentsFromToolbar(page, ["Finance"]);
+  await expect(saveState).toHaveText(/· Saving…$/);
+  const views = page.getByRole("tablist", { name: "Workbench view" });
+  await views.getByRole("tab", { name: "Structure" }).click();
+  await page
+    .getByRole("tree", { name: "Structure" })
+    .getByRole("treeitem", { name: "Service requests", exact: true })
+    .click();
+  await views.getByRole("tab", { name: "Properties" }).click();
+  const settings = page.getByLabel("Status field settings");
+  await fieldRowOpener(settings, "Status").click();
+  const choices = settings.getByLabel("Status choices");
+  await choices.fill("Open, In progress, Complete, Waiting");
+  await settings.getByRole("button", { name: "Save field changes" }).click();
+  await choices.fill("Open, In progress, Complete, Waiting, Blocked");
+  save.resolve();
+  await expect.poll(sandbox.documentWrites).toBe(2);
+  await expect(saveState).not.toHaveText(/· Saving…$/);
+  await expect(choices).toHaveValue(
+    "Open, In progress, Complete, Waiting, Blocked",
+  );
+});
+
+test("a choice typed as soon as a field save ends stays, and the saved choices keep their IDs", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const save = Promise.withResolvers<void>();
+  const sandbox = await openAuthenticatedSandbox(
+    page,
+    structuredClone(configuredSandboxDesign),
+    { path: "/sandbox?module=sample-requests", saveDelay: save.promise },
+  );
+  const savedChoices = () => {
+    const config = sandbox
+      .document()
+      .design.modules.flatMap((module) => module.fields)
+      .find((field) => field.name === "Status")?.config;
+    return config?.kind === "select" ? config.options : [];
+  };
+  const settings = page.getByLabel("Status field settings");
+  await fieldRowOpener(settings, "Status").click();
+  const choices = settings.getByLabel("Status choices");
+  await choices.fill("Open, In progress, Complete, Waiting");
+  await settings.getByRole("button", { name: "Save field changes" }).click();
+  await expect(choices).toBeDisabled();
+  // Type in the same task that opens the form again, before React settles.
+  await choices.evaluate((element) => {
+    const input = element as HTMLInputElement;
+    new MutationObserver((_, observer) => {
+      if (input.matches(":disabled")) return;
+      observer.disconnect();
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, "Open, In progress, Complete, Waiting, Blocked");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }).observe(input.closest("fieldset")!, { attributeFilter: ["disabled"] });
+  });
+  save.resolve();
+  await expect(choices).toBeEnabled();
+  await expect(choices).toHaveValue(
+    "Open, In progress, Complete, Waiting, Blocked",
+  );
+  const waiting = savedChoices().find((choice) => choice.label === "Waiting");
+  await settings.getByRole("button", { name: "Save field changes" }).click();
+  await expect.poll(sandbox.documentWrites).toBe(2);
+  expect(savedChoices().map((choice) => choice.label)).toEqual([
+    "Open",
+    "In progress",
+    "Complete",
+    "Waiting",
+    "Blocked",
+  ]);
+  expect(savedChoices().find((choice) => choice.label === "Waiting")).toEqual(
+    waiting,
+  );
+});
+
 test("removing an unsaved selected choice requires an explicit new default", async ({
   page,
 }) => {
