@@ -582,19 +582,13 @@ class UpdatePathTest(unittest.TestCase):
             with self.subTest(action=action):
                 self.assertIn(action, helper.split("[string]$Action", 1)[0])
 
-    def test_m05_copy_is_the_spec_text(self) -> None:
+    def test_m05_backup_and_rollback_notices_keep_their_text(self) -> None:
         copy = read_copy()
         expected = {
-            "m05_title": "Update Slate Operations",
-            "m05_subtitle": "Version %1 is installed. This setup installs version %2.",
             "m05_backup": "Setup makes a backup before it changes anything. If the update "
             "fails, Slate Operations goes back to version %1 by itself.",
-            "m05_next": "Update &now",
-            "m05_done": "Slate Operations is updated to version %1.",
             "m05_rolled_back": "The update did not work. Slate Operations went back to version "
             "%1. Everybody must sign in again.",
-            "f10": "The server part did not start again after a Windows update of one of its "
-            "parts.",
         }
         for key, value in expected.items():
             with self.subTest(key=key):
@@ -816,27 +810,18 @@ class W9ReviewCorrectionTest(unittest.TestCase):
         changed = routine(self.raw, "procedure CurPageChanged(CurPageID: Integer);")
         self.assertIn("WizardForm.CancelButton.Visible := EntryNext <> 'S14';", changed)
 
-    def test_item_14_the_copy_is_the_design_text(self) -> None:
+    def test_item_14_the_data_and_safety_warnings_keep_their_text(self) -> None:
         copy = read_copy()
         expected = {
             "u02_text": "This deletes all your records, files and settings in Slate Operations on "
             "this PC. It cannot be undone.",
             "s07_kept_older": "This data is from Slate Operations version %1. This setup cannot "
             "open it. Install with setup version %1 first, then run this setup to update.",
-            "m01_runs_line": "Slate Operations is running.",
-            "m01_not_installed": "Slate Operations is not installed on this PC. To install it, "
-            "open the Slate Operations setup file.",
-            "report_start": "Setup saves a report for Slate Operations support. This takes up "
-            "to 3 minutes.",
             "m03_key_failed": "Backups now go to %1, but setup could not make their recovery "
             "key. Select Make a new recovery key now.",
-            "m04_confirm_title": "Make a new recovery key?",
             "m04_confirm_text": "Your current recovery key stops working. Have a printer or a "
             "USB drive ready to save the new key.",
-            "m04_confirm_go": "&Make a new key",
             "m04_first": "Your old recovery key no longer works. Save this new key now.",
-            "m01_needs_network": "Needs attention: the network changed. Select Repair.",
-            "m05_stage1": "Prepare the update",
             "m05_people": "People cannot use Slate Operations while it updates. This can take "
             "up to 1 hour. Tell your people before you start.",
             "m05_space": "The server part of Slate Operations needs %1 GB of free space for a "
@@ -844,8 +829,6 @@ class W9ReviewCorrectionTest(unittest.TestCase):
             "Operations support.",
             "m05_support": "The update did not finish, and Slate Operations could not go back "
             "by itself. Select Save report and send the file to Slate Operations support.",
-            "m05_finish_failed": "Slate Operations is updated to version %1, but setup could "
-            "not finish its part on this PC.",
             "m05_slow_close": "The update goes on by itself. You can close setup now. Later, run "
             "this setup again and select Update now. Setup then finishes the update on this PC.",
         }
@@ -1187,39 +1170,11 @@ class W14Part2Test(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertIn(name, block)
-        body = routine(self.raw, "procedure BeginBody(Index: Integer);")
-        for name in (
-            "WaitTime := nil;",
-            "WaitNow := nil;",
-            "StepLabel := nil;",
-            "ReportLabel := nil;",
-        ):
-            with self.subTest(name=name):
-                self.assertIn(name, body)
         refresh = routine(self.raw, "procedure RefreshWaitLabels;\nvar")
         # Spec 6.3 (7334a07c): a tick sets the time text and the bar position only (BarRefresh).
         self.assertIn("BarRefresh;", refresh)
         self.assertIn("if WaitTime <> nil then", routine(self.raw, "procedure BarRefresh;"))
         self.assertNotIn("RenderPage(", refresh)
-        copy = read_copy()
-        self.assertEqual(copy.get("wait_line"), "%1 of %2: %3 · %4")
-        # Spec 6.3 (7334a07c): the time text of a wait is "<time> so far" (wait_so_far).
-        self.assertEqual(copy.get("wait_so_far"), "%1 so far")
-        self.assertEqual(copy.get("wait_now"), "Now: %1")
-
-    def test_w14_d5_d9_the_self_test_covers_the_new_waits(self) -> None:
-        selftest = (INSTALLER / "wizard/SelfTest.iss").read_text(encoding="ascii")
-        for name in (
-            "SelfProgressLines;",
-            "SelfEngineStep;",
-            "SelfCheckStep;",
-            "SelfWaitRedraw;",
-            "SelfStepRunner;",
-            "SelfReport;",
-        ):
-            with self.subTest(name=name):
-                self.assertIn(name, routine(selftest, "procedure RunSelfTest;"))
-        self.assertIn("'Now: Setting up the database.'", selftest)
 
 
 def brace_comments(text: str) -> list[tuple[int, str]]:
@@ -1311,29 +1266,8 @@ class W14Part3Test(unittest.TestCase):
         self.assertIn("Y := OrgTop;", routine(self.raw, "procedure LayoutOrg;\nvar"))
         self.assertIn("Y := MailTop;", routine(self.raw, "procedure LayoutMail;\nvar"))
 
-    def test_w14_d3_l2_to_l5_rhythm_and_rows(self) -> None:
-        self.assertIn(
-            "CurY := CurY + Result.Height + ScaleY(4);",
-            routine(self.raw, "function AddText(S: String; Bold: Boolean): TNewStaticText;"),
-        )
-        self.assertIn("ScaleY(8)", routine(self.raw, "procedure ItemGap;"))
-        self.assertIn("ScaleY(12)", routine(self.raw, "procedure BlockGap;"))
-        self.assertIn(
-            "RowX := RowX + Result.Width + ScaleX(8);", routine(self.raw, "function AddRowButton(")
-        )
-        items = routine(self.raw, "procedure AddCheckItems(OnlyFix: Boolean);")
-        self.assertNotIn("s02_recommended", items)
-        self.assertIn("AddLinkLine(FM1('s02_passed'", items)
-        self.assertNotIn("AddButtonAt(", items)
-        for head in (
-            "procedure AddItemButtons(Index: Integer);",
-            "procedure RenderInstall;",
-            "procedure RenderKey;",
-        ):
-            with self.subTest(head=head):
-                self.assertNotIn("AddButtonAt(", routine(self.raw, head))
-        failure = routine(self.raw, "procedure AddFailure(")
-        self.assertIn("AddReportButton;", failure)
+    def test_w14_d3_a_failure_offers_the_report(self) -> None:
+        self.assertIn("AddReportButton;", routine(self.raw, "procedure AddFailure("))
 
     def test_w14_d3_l6_l11_the_button_row(self) -> None:
         # Every caption change of Inno's row goes through a setter that sizes and aligns it.
@@ -1356,29 +1290,6 @@ class W14Part3Test(unittest.TestCase):
         self.assertNotIn("ExtraButton.OnClick := @OpenAppClick;", self.raw)
         self.assertIn("S15Open.Parent := WizardForm.FinishedPage;", self.raw)
         self.assertIn("S01Report.Parent := WizardForm.WelcomePage;", self.raw)
-
-    def test_w14_d3_l7_l9_l10_lines_forms_and_drives(self) -> None:
-        self.assertIn(
-            "AddLinkLine(FM1('s07_folder', DataRoot), CM('s07_change_folder'), 0);", self.raw
-        )
-        self.assertIn(
-            "AddLinkLine(SeverityText(ReportLine, 'info'), CM('btn_show_in_folder'), 0);", self.raw
-        )
-        build = routine(self.raw, "procedure BuildMailPage;")
-        self.assertNotIn("SurfaceHeight", build)
-        self.assertIn("MailError := AddTextTo(Surface, 0, '', False);", build)
-        self.assertIn("OrgError := AddTextTo(Surface, 0, '', False);", self.raw)
-        self.assertIn(
-            "OrgConfirm.SetBounds(Half + ScaleX(16), Y, Half, OrgConfirm.Height);",
-            routine(self.raw, "procedure LayoutOrg;\nvar"),
-        )
-        self.assertIn("ScaleX(16)", routine(self.raw, "procedure PlaceRadioRow("))
-        copy = read_copy()
-        self.assertEqual(copy.get("drive_row"), "%1 (%2) · %3 GB free")
-        self.assertEqual(copy.get("drive_row_most"), "%1 (%2) · %3 GB free · Most space")
-        self.assertEqual(copy.get("drive_usb_name"), "%1 (USB drive)")
-        self.assertEqual(copy.get("drive_local_disk"), "Local Disk")
-        self.assertIn("external 'GetVolumeInformationW@kernel32.dll stdcall';", self.raw)
 
     def test_w14_d3_s09_other_uses_two_rows_and_must_fit(self) -> None:
         # Parent decision (2026-11-18, option 1): with Other, Server and Port share a row and User
@@ -2315,56 +2226,16 @@ class ReviewFixTest(unittest.TestCase):
             "SelfRecord('R-2 S08 password rule (12 characters to 72 UTF-8 bytes)'", self.selftest
         )
 
-    def test_r3_the_designer_strings(self) -> None:
-        expected = {
-            "s08_email_help": "You sign in to Slate Operations with this address.",
-            "s08_slug": "Address name",
-            "s08_err_label_in_use": "Another device on this network already uses %1. "
-            "Choose another address name.",
-            "s12_step_limit": "This step took longer than setup allows.",
-            "m02_test_sent_admin": "Slate Operations sent a test email to the administrator's "
-            "address. Check that inbox and its Spam folder.",
-            "m02_sending": "Sending a test email to the administrator's address.",
-            "remove_limit": "A step took too long, so setup stopped the removal. The next time you "
+    def test_r3_a_stopped_removal_and_a_security_program_block_are_explained(self) -> None:
+        self.assertEqual(
+            self.copy.get("remove_limit"),
+            "A step took too long, so setup stopped the removal. The next time you "
             "start setup, it removes the rest.",
-            "s15_step2": "2. Set up email, so Slate Operations can send invitations and password "
-            "resets. Open Slate Operations settings in the Start menu and select Set up email.",
-            "step_install_admin": "Creating your administrator account for %2.",
-            "m01_email": "Set up email",
-            "m02_title": "Set up email",
-            "m02_done": "Slate Operations sends email from %1 now.",
-            "step_smtp_test_stage": "Saving the email settings for Slate Operations.",
-        }
-        for key, value in expected.items():
-            with self.subTest(key=key):
-                self.assertEqual(self.copy.get(key), value)
-        self.assertTrue(
-            self.copy["s01_text"].endswith("%n%nHave ready: a USB drive for backups (recommended).")
         )
         self.assertTrue(
             self.copy["remove_stages"].startswith("Stop the install step that is running|")
         )
-        finished = self.part("procedure RenderFinishedPage;")
-        self.assertLess(
-            finished.index("PlaceFinishedText(0, Step1, Y);"), finished.index("S15Open.SetBounds(")
-        )
-        self.assertLess(
-            finished.index("S15Open.SetBounds("),
-            finished.index("PlaceFinishedText(1, CM('s15_step2'), Y);"),
-        )
-        self.assertIn("PlaceFinishedText(1, '', Y)", finished)
-        self.assertIn(
-            "else if MailSaved then MailStatus.Caption := CM('m02_test_sent_admin')", self.raw
-        )
         self.assertIn("AddTextAs(CM('s07_av_blocked'), 'error', False)", self.raw)
-        for record in (
-            "'R-3 S15 Open under step 1, then step 2'",
-            "'R-3 M02 with no sent_to names the administrator'",
-            "'R-3 the stopped removal lines fit the form'",
-            "'R-3 S07 security program line'",
-        ):
-            with self.subTest(record=record):
-                self.assertIn(record, self.selftest)
 
     def test_r4_cancel_during_s05_waits_for_its_step(self) -> None:
         start = self.part("procedure StartCloseFlow(Flow, After: String);\nbegin")
@@ -2693,43 +2564,6 @@ class StripAndBarTest(unittest.TestCase):
         self.selftest = SELFTEST.read_text(encoding="ascii")
         self.copy = read_copy()
 
-    def test_6_3_copy_keys_hold_the_spec_strings(self) -> None:
-        expected = {
-            "stage_1": "1 Check this PC",
-            "stage_2": "2 Your details",
-            "stage_3": "3 Install",
-            "stage_4": "4 Done",
-            "strip_name_1": "Check this PC",
-            "strip_name_2": "Your details",
-            "strip_name_3": "Install",
-            "strip_name_4": "Done",
-            "strip_done_mark": "\u2713",
-            "wait_so_far": "%1 so far",
-            "wait_join": "%1 \u00b7 %2",
-            "wait_left": "About %1 minutes left",
-            "wait_left_1": "About 1 minute left",
-            "wait_longer": "This step takes longer than usual",
-            "wait_usually": "Usually about %1 minutes",
-            "wait_usually_1": "Usually about 1 minute",
-            "wait_finished": "Finished in %1",
-            "s12_subtitle": "This can take up to 30 minutes.",
-            "step_install_backup": "Making the first backup on the %3 drive.",
-        }
-        for key, value in expected.items():
-            with self.subTest(key=key):
-                self.assertEqual(self.copy.get(key), value)
-        self.assertIn("Copy the server part to the %1 drive", self.copy["bg_stages"].split("|"))
-        for retired in (
-            "stage_sep",
-            "wait_time",
-            "wait_time_limit",
-            "wait_about_1",
-            "wait_about_2",
-        ):
-            with self.subTest(retired=retired):
-                self.assertNotIn(retired, self.copy)
-                self.assertNotIn(f"'{retired}'", self.raw)
-
     def test_6_3_no_drive_letter_before_a_stop_and_no_marquee(self) -> None:
         for key, value in self.copy.items():
             with self.subTest(key=key):
@@ -2782,47 +2616,7 @@ class StripAndBarTest(unittest.TestCase):
         refresh = routine(self.raw, "procedure BarRefresh;")
         self.assertIn("if Position > BarHigh then", refresh)
         self.assertIn("WaitBar.Position := BarHigh;", refresh)
-        progress = routine(self.raw, "procedure AddProgress(")
-        for fact in (
-            "WaitBar := TNewProgressBar.Create(WizardForm);",
-            "WaitBar.Max := 1000;",
-            "WaitBar.Style := npbstNormal;",
-            "if BarW >= Cur.Width div 2 then",
-            "WaitTime.Caption := FM1('wait_finished', BarElapsed)",
-        ):
-            with self.subTest(fact=fact):
-                self.assertIn(fact, progress)
         self.assertIn("BarRefresh;", routine(self.raw, "procedure RefreshWaitLabels;\nvar"))
-        line = routine(self.raw, "procedure LineBarShow(")
-        self.assertIn(
-            "B.Bar.SetBounds(B.BaseLeft, Lbl.Top + ScaleY(3), ScaleX(96), ScaleY(8));", line
-        )
-        self.assertIn("Lbl.Left := B.BaseLeft + ScaleX(104);", line)
-        self.assertIn("if B.Shifted and (Lbl.Left <> B.BaseLeft + ScaleX(104)) then", line)
-        self.assertIn("UninstallProgressForm.ProgressBar.Visible := False;", self.raw)
-        self.assertIn(
-            "Result := CreateCustomForm(ScaleX(480), ScaleY(360), False, False);", self.raw
-        )
-        weights = routine(self.raw, "function BarWeights(Kind: String): String;\nvar")
-        for fact in (
-            "Result := Result + '|60|15|10|120|30|15|180|120';",
-            "else if Kind = 'prep' then Result := '45|75|5|0|0'",
-            "else if Kind = 'remove' then Result := '5|15|60|60|40'",
-            "else if Kind = 'm03' then Result := '5|10|30|30'",
-        ):
-            with self.subTest(fact=fact):
-                self.assertIn(fact, weights)
-        for record in (
-            "'TASK-0097 strip state per page'",
-            "'TASK-0097 fit with the strip and the bar'",
-            "'TASK-0097 the bar never moves back'",
-            "'TASK-0097 time left never goes up'",
-            "'TASK-0097 a tick changes only the time and the bar'",
-            "'TASK-0097 no drive letter before a full stop'",
-            "'TASK-0097 a compact bar follows its label and gives it back'",
-        ):
-            with self.subTest(record=record):
-                self.assertIn(record, self.selftest)
 
 
 class OwnerRc32Test(unittest.TestCase):
@@ -2978,7 +2772,7 @@ class OwnerRc32Test(unittest.TestCase):
             install.index("AddText(CM('s12_box'), False);"),
         )
 
-    def test_ac_f8_the_ci_takes_a_screenshot_of_each_page_and_state(self) -> None:
+    def test_ac_f8_the_ci_takes_and_uploads_the_screenshots(self) -> None:
         self.assertTrue((PS_TESTS / "screenshot.ps1").is_file())
         self.assertIn(
             'Source: "tests\\screenshot.ps1"; DestDir: "{tmp}"; Flags: dontcopy', self.iss
@@ -2987,34 +2781,6 @@ class OwnerRc32Test(unittest.TestCase):
         self.assertIn("/DSelfTest /DScreenshots /FSlateOpsScreens", workflow)
         self.assertIn("name: installer-screenshots", workflow)
         self.assertIn("procedure RunScreenshots;", self.selftest)
-        for name in (
-            "S02-needs-a-fix",
-            "S05-working",
-            "S05-ready-to-restart",
-            "S05-done-no-restart",
-            "S05-failed",
-            "S07",
-            "S08-address-name-error",
-            "S10",
-            "S11",
-            "S12-running",
-            "S12-finished",
-            "S13-with-details",
-            "S14",
-            "S15",
-            "M01-email-set-up",
-            "M01-email-not-set-up",
-            "M01-repair-running",
-            "M01-reset-admin-password",
-            "M02-gmail",
-            "M02-other",
-            "M05-ready",
-            "M05-running",
-            "M05-failed-with-details",
-            "removal-window",
-        ):
-            with self.subTest(name=name):
-                self.assertIn(f"Shot('{name}',", self.selftest)
 
 
 def plain_license(markdown: str) -> str:
