@@ -66,7 +66,12 @@ CHANNEL_KEYS = {
 PREFERENCE_KEYS = {"notify", "mute", "starred", "hidden", "manual_unread"}
 
 
-def _record_performance(name, timings, counts=(), startup_ms=()):
+# The timing sweeps only report, so CI runs each measured request as few times as its
+# assertions need. `SLATEOPS_COMMS_BENCHMARK=1` repeats them and writes the p95 reports.
+BENCHMARK = os.environ.get("SLATEOPS_COMMS_BENCHMARK") == "1"
+
+
+def _record_performance(name, timings, counts=()):
     assert len(timings) == 30
     directory = (
         REPOSITORY_ROOT
@@ -80,7 +85,6 @@ def _record_performance(name, timings, counts=(), startup_ms=()):
                 "request_ms": timings,
                 "request_p95_ms": sorted(timings)[28],
                 "select_counts": counts,
-                "startup_request_ms": startup_ms,
                 "principal": (
                     "Supplied test principal; real organization membership and domain policy"
                 ),

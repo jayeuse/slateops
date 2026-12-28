@@ -461,12 +461,16 @@ def main(arguments=()):
                         if arguments == ("--comms-capacity-only",)
                         else {}
                     ),
-                    # Not CI: Hypothesis and pytest change behavior on it.
-                    **(
-                        {"GITHUB_STEP_SUMMARY": os.environ["GITHUB_STEP_SUMMARY"]}
-                        if "GITHUB_STEP_SUMMARY" in os.environ
-                        else {}
-                    ),
+                    # Optional timing sweeps of the Comms route tests. Not CI: Hypothesis and
+                    # pytest change behavior on it.
+                    **{
+                        name: os.environ[name]
+                        for name in (
+                            "SLATEOPS_COMMS_BENCHMARK",
+                            "SLATEOPS_COMMS_LATENCY_CONCURRENCY",
+                        )
+                        if name in os.environ
+                    },
                 },
                 run_id,
                 *([batch] if batch else [shard] if shard else []),

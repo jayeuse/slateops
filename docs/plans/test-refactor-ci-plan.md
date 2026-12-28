@@ -410,6 +410,7 @@ Each card in this stage also changes `tests/tooling/test_ci_workflows.py`, the t
 - **Verify:**
   - With the flag on, the loops still run. Run `test_search_performance.py` in both orders. Compare the seconds of the 4 files.
 - **Done when:** The 4 files need at most 35 s in place of about 80 s. All named assertions run in CI.
+- **Decided at the work:** The two search tests keep separate message sets, so test order cannot change a total. One set-based insert makes the large set in about 2 s in place of 6 s. The four files need 34 s of test time on the development machine.
 - **Impact:** about 3 s wait · about 60 s compute · 2 assertions.
 
 #### PR-15. One token expiry window for two proofs
@@ -807,8 +808,9 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-11 | Merged: #353 |
 | PR-12 | Merged: #354. Pilot H3 accepted: 12 × 2 |
 | PR-13 | Merged: #355 |
-| PR-39 | PR open: #358 |
-| PR-14 to PR-16 | Not started |
+| PR-39 | Merged: #358 |
+| PR-14 | PR open: #359 |
+| PR-15 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
 | PR-17 to PR-38 | Not started |
 

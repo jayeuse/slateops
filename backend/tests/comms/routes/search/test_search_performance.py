@@ -1,4 +1,7 @@
-"""Thirty searches over 100,000 owned messages; provider-auth latency is not measured."""
+"""Search over 100,000 owned messages: its plans, pages and statement counts.
+
+Set ``SLATEOPS_COMMS_BENCHMARK=1`` for 30 timed searches; provider-auth latency is not measured.
+"""
 
 import json
 import os
@@ -11,6 +14,7 @@ from uuid6 import uuid7
 
 from app.systems.comms.messages.models import CommsMessage
 from tests.comms.conftest import NOW
+from tests.comms.routes.message_support import BENCHMARK
 from tests.comms.routes.structure_support import ROOT, _ok
 from tests.migrations.plan_profiles import apply_profile
 from tests.repository import REPOSITORY_ROOT
@@ -173,14 +177,14 @@ def test_search_over_one_hundred_thousand_messages_is_bounded_and_measured(
             assert page["pagination"]["total"] == 10_000 and page["pagination"]["count"] == limit
             assert page["pagination"]["total_is_capped"] is True
             counts.append((len(baseline_selects), len(handler_selects)))
-        for _ in range(5):
+        for _ in range(5 if BENCHMARK else 0):
             started = perf_counter()
             assert (
                 api.get(ROOT + "/search", params={"q": "history", "limit": 50}).status_code == 200
             )
             setup.append((perf_counter() - started) * 1000)
         handler_samples.clear()
-        for _ in range(30):
+        for _ in range(30 if BENCHMARK else 1):
             started = perf_counter()
             page = _ok(api.get(ROOT + "/search", params={"q": "history", "limit": 50}))
             samples.append((perf_counter() - started) * 1000)
@@ -194,14 +198,16 @@ def test_search_over_one_hundred_thousand_messages_is_bounded_and_measured(
         "request_ms": samples,
         "handler_ms": handler_samples,
         "warmup_ms": setup,
-        "request_p95_ms": sorted(samples)[28],
-        "handler_p95_ms": sorted(handler_samples)[28],
         "select_counts_baseline_handler": counts,
         "principal": "Supplied principal; real membership, current policy and PostgreSQL",
         "production_org_baseline_reference": (
             "6 warm or 9 cold SELECTs plus scope; provider-auth latency not measured"
         ),
     }
+    if BENCHMARK:
+        for name, values in (("request", samples), ("handler", handler_samples)):
+            evidence[f"{name}_p95_ms"] = sorted(values)[28]
+            record_property(f"search_{name}_p95_ms", evidence[f"{name}_p95_ms"])
     # After `evidence`: these requests also pass through `timed`, and must not join its samples.
     selective_page, selective_sql = _search_sql(case, api, SELECTIVE_TERM)
     assert selective_page["pagination"]["total"] == SELECTIVE_ROWS
@@ -229,8 +235,6 @@ def test_search_over_one_hundred_thousand_messages_is_bounded_and_measured(
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(evidence, indent=2) + "\n")
-    record_property("search_request_p95_ms", evidence["request_p95_ms"])
-    record_property("search_handler_p95_ms", evidence["handler_p95_ms"])
     record_property("search_pages_read", json.dumps(evidence["pages_read"]))
     # Page counts do not depend on runner speed, so they block in every run, CI included.
     for mode, plan in body.items():
@@ -247,12 +251,9 @@ def test_search_over_one_hundred_thousand_messages_is_bounded_and_measured(
         assert _pages_read(plan) <= broad_ceiling, evidence["pages_read"]
         assert plan["Temp Read Blocks"] + plan["Temp Written Blocks"] == 0, plan
     # The page counts, the index assertions and the temp-block check above block in every run.
-    # The wall-clock p95 is a report in every run (job summary in CI, the record_property
-    # values above elsewhere): the broad case reads its matches twice by design, in the
-    # function and then by primary key (D22, accepted by the Human Owner on 2026-11-09).
-    if job_summary := os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(job_summary, "a", encoding="utf-8") as summary:
-            summary.write(f"Search p95: {evidence['request_p95_ms']:.1f} ms (report only)\n")
+    # The wall-clock p95 is a report of the benchmark only: the broad case reads its matches
+    # twice by design, in the function and then by primary key (D22, accepted by the Human
+    # Owner on 2026-11-09).
 
 
 FOREIGN_MATCHES = 20_000

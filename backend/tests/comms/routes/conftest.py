@@ -10,7 +10,7 @@ from uuid import UUID
 import pytest
 from fastapi import Depends, Request
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import ARRAY, Uuid, func, literal, select, text
 from uuid6 import uuid7
 
 from app.common.dependencies.auth import (
@@ -193,21 +193,24 @@ class MessageRoutes:
         return identities
 
     def seed_large_history(self, count: int = 100_000) -> dict[int, UUID]:
-        org, identities = self.world.first, {}
+        org, identities = self.world.first, [uuid7() for _ in range(count)]
+        rows = func.unnest(
+            literal(identities, ARRAY(Uuid)), literal([uuid7() for _ in identities], ARRAY(Uuid)),
+        ).table_valued("id", "sender_id", with_ordinality="seq").render_derived()
         with self.world.owner.begin() as connection:
-            for start in range(1, count + 1, 1000):
-                rows = []
-                for seq in range(start, min(start + 1000, count + 1)):
-                    identity = uuid7()
-                    if seq > count - 50:
-                        identities[seq] = identity
-                    rows.append({
-                        "id": identity, "org_id": org.id, "conversation_id": org.conversation,
-                        "author_id": org.author, "client_key": uuid7(), "seq": seq,
-                        "body": "Large history sample", "send_fingerprint": "c" * 64,
-                        "created_at": NOW - timedelta(seconds=count - seq),
-                    })
-                connection.execute(CommsMessage.__table__.insert(), rows)
+            # One set-based statement: row by row, 100,000 messages take 6 seconds.
+            connection.execute(CommsMessage.__table__.insert().from_select(
+                [
+                    "id", "org_id", "conversation_id", "author_id", "client_key", "seq", "body",
+                    "send_fingerprint", "created_at",
+                ],
+                select(
+                    rows.c.id, literal(org.id), literal(org.conversation), literal(org.author),
+                    rows.c.sender_id, rows.c.seq, literal("Large history sample"),
+                    literal("c" * 64),
+                    literal(NOW) - func.make_interval(0, 0, 0, 0, 0, 0, count - rows.c.seq),
+                ),
+            ))
             connection.execute(CommsConversationCounter.__table__.update().where(
                 CommsConversationCounter.org_id == org.id,
                 CommsConversationCounter.conversation_id == org.conversation,
@@ -217,7 +220,8 @@ class MessageRoutes:
             # (test_cold_load_latency) leaves reltuples = 0, and the planner scans the
             # whole table for every purge batch.
             connection.execute(text("ANALYZE comms_messages"))
-        return identities
+        # The callers name only messages of the newest page.
+        return dict(list(enumerate(identities, start=1))[-50:])
 
     def hide_other_conversation(self) -> None:
         org = self.world.first
