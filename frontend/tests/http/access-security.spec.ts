@@ -2099,87 +2099,79 @@ test("invalid local policy and unavailable caller address retain the draft witho
   await expect(save).toBeDisabled();
 });
 
-for (const transition of ["new account"] as const) {
-  test(`a late caller address cannot edit the draft after ${transition}`, async ({
-    page,
-  }) => {
-    const security = await mockManageSecurity(page);
-    const identity = await mockMfa(page);
-    await page.route("**/api/users/me/preferences", (route) =>
-      route.fulfill({
-        json: {
-          user_id: identity.userId,
-          theme: "system",
-          appearance: { motion: "system", keyboard_shortcuts: true },
-        },
-      }),
-    );
-    const held = deferredMfaResponse();
-    let returned = () => {};
-    const responseReturned = new Promise<void>((resolve) => {
-      returned = resolve;
-    });
-    await page.route("**/api/workspace/security/caller-ip", async (route) => {
-      held.start();
-      await held.waiting;
-      try {
-        await route.fulfill({ json: { address: "192.0.2.90" } });
-      } finally {
-        returned();
-      }
-    });
-    await page.goto("/access?view=security");
+test("a late caller address cannot edit the draft after a new account", async ({
+  page,
+}) => {
+  const security = await mockManageSecurity(page);
+  const identity = await mockMfa(page);
+  await page.route("**/api/users/me/preferences", (route) =>
+    route.fulfill({
+      json: {
+        user_id: identity.userId,
+        theme: "system",
+        appearance: { motion: "system", keyboard_shortcuts: true },
+      },
+    }),
+  );
+  const held = deferredMfaResponse();
+  let returned = () => {};
+  const responseReturned = new Promise<void>((resolve) => {
+    returned = resolve;
+  });
+  await page.route("**/api/workspace/security/caller-ip", async (route) => {
+    held.start();
+    await held.waiting;
+    try {
+      await route.fulfill({ json: { address: "192.0.2.90" } });
+    } finally {
+      returned();
+    }
+  });
+  await page.goto("/access?view=security");
+  await page.getByRole("button", { name: "Edit policy", exact: true }).click();
+  const policy = page.getByRole("dialog", {
+    name: "Account policy",
+    exact: true,
+  });
+  await openAdvanced(policy);
+  const minimum = policy.getByLabel("Minimum password length", {
+    exact: true,
+  });
+  await minimum.fill("17");
+  await policy
+    .getByRole("button", { name: "Use my address", exact: true })
+    .click();
+  await held.begun;
+  const recheck = deferredMfaResponse();
+  identity.holdSession = recheck;
+  identity.userId = mfaUserB;
+  try {
+    await page.evaluate(() => window.dispatchEvent(new FocusEvent("focus")));
+    await recheck.begun;
+    recheck.release();
+    await expect(
+      page.getByRole("dialog", { name: "Session verification", exact: true }),
+    ).toBeHidden();
     await page
       .getByRole("button", { name: "Edit policy", exact: true })
       .click();
-    const policy = page.getByRole("dialog", {
-      name: "Account policy",
-      exact: true,
-    });
-    await openAdvanced(policy);
-    const minimum = policy.getByLabel("Minimum password length", {
-      exact: true,
-    });
-    await minimum.fill("17");
-    await policy
-      .getByRole("button", { name: "Use my address", exact: true })
-      .click();
-    await held.begun;
-    const recheck = deferredMfaResponse();
-    identity.holdSession = recheck;
-    if (transition === "new account") identity.userId = mfaUserB;
-    try {
-      await page.evaluate(() => window.dispatchEvent(new FocusEvent("focus")));
-      await recheck.begun;
-      recheck.release();
-      await expect(
-        page.getByRole("dialog", { name: "Session verification", exact: true }),
-      ).toBeHidden();
-      if (transition === "new account") {
-        await page
-          .getByRole("button", { name: "Edit policy", exact: true })
-          .click();
-        await expect(minimum).toHaveValue("12");
-        await minimum.fill("23");
-      } else await expect(minimum).toHaveValue("17");
-      held.release();
-      await responseReturned;
-      await expect(
-        policy.getByRole("button", { name: "Use my address", exact: true }),
-      ).toBeEnabled();
-      await expect(
-        policy.getByRole("button", { name: "Remove 192.0.2.90", exact: true }),
-      ).toHaveCount(0);
-      await expect(minimum).toHaveValue(
-        transition === "new account" ? "23" : "17",
-      );
-      expect(security.writes).toEqual([]);
-    } finally {
-      recheck.release();
-      held.release();
-    }
-  });
-}
+    await expect(minimum).toHaveValue("12");
+    await minimum.fill("23");
+    held.release();
+    await responseReturned;
+    await expect(
+      policy.getByRole("button", { name: "Use my address", exact: true }),
+    ).toBeEnabled();
+    await expect(
+      policy.getByRole("button", { name: "Remove 192.0.2.90", exact: true }),
+    ).toHaveCount(0);
+    await expect(minimum).toHaveValue("23");
+    expect(security.writes).toEqual([]);
+  } finally {
+    recheck.release();
+    held.release();
+  }
+});
 
 for (const width of [1440, 390])
   test(`organization sessions show sign-in IP metadata at ${width}px without changing caller-IP controls`, async ({

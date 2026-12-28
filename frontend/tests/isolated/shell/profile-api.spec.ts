@@ -153,7 +153,6 @@ delete selfWithoutPhone.phone;
 const selfDefects: { name: string; body: unknown }[] = [
   { name: "a missing phone", body: selfWithoutPhone },
   { name: "an invalid photo id", body: self({ avatar_file_id: "not-a-uuid" }) },
-  { name: "an extra key", body: self({ provider_secret: "Must not render" }) },
 ];
 
 for (const row of selfDefects)

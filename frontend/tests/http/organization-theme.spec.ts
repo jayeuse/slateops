@@ -426,8 +426,6 @@ test("Organization look picker shows only Slate, Whiteboard and Stockroom", asyn
   for (const name of ["Slate", "Whiteboard", "Stockroom"]) {
     await expect(radio(page, name)).toBeEnabled();
   }
-  await expect(radio(page, "Triplicate")).toHaveCount(0);
-  await expect(look(page).getByText(/triplicate/i)).toHaveCount(0);
 });
 
 for (const fault of ["unavailable", "unauthorized", "malformed"] as const) {

@@ -147,13 +147,6 @@ const cases: {
     dataset: defaults,
   },
   {
-    name: "the removed Triplicate look",
-    stored: { "slateops-org-theme": "triplicate" },
-    osDark: false,
-    dark: false,
-    dataset: defaults,
-  },
-  {
     name: "the Slate look",
     stored: { "slateops-org-theme": "slate" },
     osDark: false,

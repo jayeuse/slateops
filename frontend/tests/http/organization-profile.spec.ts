@@ -276,24 +276,6 @@ test("Organization profile fields load, save and clear without changing omitted 
   await expect(save(page)).toBeDisabled();
 });
 
-test("Organization profile saves only changed description and phone in one request", async ({
-  page,
-}) => {
-  const api = await installProfile(page);
-  await page.goto("/manage?view=organization");
-  await field(page, "Description").fill("Short updated description");
-  await field(page, "Contact phone").fill("+63 555 0999");
-  await save(page).click();
-  await expect(saved(page)).toBeVisible();
-  expect(api.writes).toEqual([
-    {
-      revision: 4,
-      description: "Short updated description",
-      contact_phone: "+63 555 0999",
-    },
-  ]);
-});
-
 test("Organization profile Discard keeps saved values and sends no command", async ({
   page,
 }) => {

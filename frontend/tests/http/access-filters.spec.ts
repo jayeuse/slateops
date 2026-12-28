@@ -21,7 +21,7 @@ const countOption = (name: string) =>
     `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll(" ", "\\s*")}$`,
   );
 
-test("the Group chip searches inside its own list, applies at once, keeps the page still, and closes back to its chip", async ({
+test("the Group chip searches inside its own list, applies at once, keeps the page still, closes back to its chip, and clears back to any", async ({
   page,
 }) => {
   const api = await mockAccessApi(page);
@@ -30,6 +30,8 @@ test("the Group chip searches inside its own list, applies at once, keeps the pa
   const table = peopleTable(page);
   await expect(table.locator("tbody tr")).toHaveCount(5);
   const before = await table.boundingBox();
+  const tableY = async () => (await table.boundingBox())?.y;
+  const initial = before?.y;
   const controls = peopleControls(page);
 
   const groupChip = controls.getByRole("button", {
@@ -90,9 +92,20 @@ test("the Group chip searches inside its own list, applies at once, keeps the pa
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(activeGroup).toBeFocused();
+  // Closing the popover leaves the table where it was.
+  expect(await tableY()).toBe(initial);
   await expect(
     controls.getByRole("button", { name: "Filters", exact: true }),
   ).toHaveCount(0);
+
+  await controls
+    .getByRole("button", { name: "Remove filter: Group", exact: true })
+    .click();
+  await expect(
+    controls.getByRole("button", { name: "Group: any", exact: true }),
+  ).toBeVisible();
+  // Clearing the filter leaves the table where it was.
+  expect(await tableY()).toBe(initial);
 });
 
 test("the Status chip lists five counts and the rare statuses, and a rare status stays the active blue chip", async ({
@@ -238,7 +251,7 @@ test("an Overview link lands as active chips that each clear their own filter an
   ).toHaveCount(0);
 });
 
-test("status and role chips load active from the URL, status lists 5 counts, and X updates the URL", async ({
+test("status and role chips load active from the URL and X updates the URL", async ({
   page,
 }) => {
   await mockAccessApi(page);
@@ -266,29 +279,6 @@ test("status and role chips load active from the URL, status lists 5 counts, and
   await expect(
     controls.getByRole("button", { name: "Remove filter: Role", exact: true }),
   ).toBeVisible();
-
-  await statusChip.click();
-  const statusDialog = page.getByRole("dialog", {
-    name: "Status filter",
-    exact: true,
-  });
-  await expect(statusDialog).toBeVisible();
-  for (const name of [
-    "All 5",
-    "Active 4",
-    "Invited 1",
-    "Ending soon 1",
-    "Disabled 0",
-  ])
-    await expect(
-      statusDialog.getByRole("radio", { name: countOption(name) }),
-    ).toBeVisible();
-  for (const name of ["Expired", "Deleted", "Everyone, including deleted"])
-    await expect(
-      statusDialog.getByRole("radio", { name, exact: true }),
-    ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(statusDialog).toBeHidden();
 
   await controls
     .getByRole("button", { name: "Remove filter: Status", exact: true })
@@ -342,44 +332,6 @@ test("Clear all shows only from two things to clear and clears search and chips 
     controls.getByRole("combobox", { name: "Sort", exact: true }),
   ).toHaveValue("email");
   await expect(page).toHaveURL(/sort=email/);
-});
-
-test("the People table stays still when a filter opens, closes, or clears", async ({
-  page,
-}) => {
-  await mockAccessApi(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/access?view=people");
-  const controls = peopleControls(page);
-  const table = peopleTable(page);
-  await expect(table.locator("tbody tr").first()).toBeVisible();
-  const tableY = async () => (await table.boundingBox())?.y;
-  const initial = await tableY();
-  const statusChip = controls.getByRole("button", {
-    name: "Status: all",
-    exact: true,
-  });
-  await statusChip.click();
-  const dialog = page.getByRole("dialog", {
-    name: "Status filter",
-    exact: true,
-  });
-  await expect(dialog).toBeVisible();
-  expect(await tableY()).toBe(initial);
-  await dialog.getByRole("radio", { name: countOption("Active 4") }).click();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-  const active = controls.getByRole("button", {
-    name: "Status: Active",
-    exact: true,
-  });
-  await expect(active).toBeVisible();
-  expect(await tableY()).toBe(initial);
-  await controls
-    .getByRole("button", { name: "Remove filter: Status", exact: true })
-    .click();
-  await expect(statusChip).toBeVisible();
-  expect(await tableY()).toBe(initial);
 });
 
 test("on a phone the People filter row keeps 44px controls, the first inactive chip, and no sideways scroll", async ({
