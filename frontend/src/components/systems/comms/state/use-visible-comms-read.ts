@@ -25,7 +25,6 @@ export function useVisibleCommsRead(
   useEffect(() => {
     const node = viewport.current;
     if (!node || !client || !summary) return;
-    const abort = new AbortController();
     let frame = 0;
     const read = () => {
       const box = node.getBoundingClientRect();
@@ -72,14 +71,15 @@ export function useVisibleCommsRead(
         return;
       // Observing an already-read page is still an engagement, not permission
       // for a later preference refresh to clear a newly set reminder.
-      sent.current = { id, seq };
+      const mark = { id, seq };
+      sent.current = mark;
       if (seq <= summary.last_read_seq && !summary.preferences.manual_unread)
         return;
-      void client
-        .markRead(id, { last_read_seq: seq }, { signal: abort.signal })
-        .catch(() => {
-          if (!abort.signal.aborted) sent.current = undefined;
-        });
+      // The person saw these messages, so the mark is saved even when the
+      // channel changes or closes before the reply. Never cancel it.
+      void client.markRead(id, { last_read_seq: seq }).catch(() => {
+        if (sent.current === mark) sent.current = undefined;
+      });
     };
     const schedule = (event?: Event) => {
       if (event && event.type !== "scroll") engagement.current = true;
@@ -98,7 +98,6 @@ export function useVisibleCommsRead(
     mounted.observe(node, { childList: true, subtree: true });
     schedule();
     return () => {
-      abort.abort();
       cancelAnimationFrame(frame);
       resize.disconnect();
       mounted.disconnect();

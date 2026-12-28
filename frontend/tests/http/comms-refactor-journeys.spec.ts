@@ -12,7 +12,7 @@ import {
   commsDraftTextKey,
   ownedCommsDraftTextId,
 } from "../../src/components/systems/comms/state/draft-text";
-import { installCommsLiveApi } from "./helpers/comms-live-api";
+import { holdReadMark, installCommsLiveApi } from "./helpers/comms-live-api";
 import { installCommsWorld } from "./helpers/comms-world";
 import { createMemorySeed } from "../support/comms-memory/memory/seed";
 import { createMemoryCommsRuntime } from "../support/comms-memory/memory-client";
@@ -1108,6 +1108,36 @@ test("a channel row names its state, and leaving a channel marks it read", async
   await page.getByRole("button", { name: /^workshop(,|$)/ }).click();
   await page.getByRole("button", { name: /^operations(,|$)/ }).click();
   await expect(page.locator('[data-type="error"]')).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "workshop", exact: true }),
+  ).toBeVisible();
+});
+
+test("leaving a channel while its read mark is still on its way keeps the mark", async ({
+  page,
+}) => {
+  await installOwnedJourneyApi(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/comms");
+  await createWorkshop(page);
+  await page
+    .getByRole("button", { name: /^workshop(,|$)/ })
+    .click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Mark unread", exact: true })
+    .click();
+  const workshop = page.getByRole("button", {
+    name: "workshop, marked unread",
+    exact: true,
+  });
+  await expect(workshop).toBeVisible();
+  const mark = await holdReadMark(page);
+  await workshop.click();
+  await mark.entered;
+  const operations = page.getByRole("button", { name: /^operations(,|$)/ });
+  await operations.click();
+  await expect(operations).toHaveAttribute("aria-current", "page");
+  mark.release();
   await expect(
     page.getByRole("button", { name: "workshop", exact: true }),
   ).toBeVisible();
