@@ -65,6 +65,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: repeated checks of Manage and the looks are gone, and each behavior keeps one clear check. (#381)
 - Internal: server tests build the application once per file, so they finish sooner. (#382)
 - Internal: repeated server checks are gone, and each behavior keeps one clear check. (#383)
+- Internal: server tests share their preparation inside one test, so they finish sooner. (#384)
 - Internal: the automated server checks run in more parallel parts. (#353)
 - Internal: the automated database checks start sooner on each change. (#352)
 - Internal: the automated browser checks finish in about half the time. (#351)
