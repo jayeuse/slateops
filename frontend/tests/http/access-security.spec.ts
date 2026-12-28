@@ -874,9 +874,9 @@ test("independent roles and numeric limits save only changed keys, including fal
 });
 
 // Isolated settings own the value rules; this journey owns the original
-// empty-lifetime and exponent submissions, plus retention drafts submitted
-// with valid siblings, linked errors and retained values, and no writes or
-// page errors before the exact valid save body.
+// empty-lifetime and exponent submissions, the 8-field batch aria-invalid
+// wiring, one retention draft with valid siblings, linked errors and retained
+// values, and no writes or page errors before the exact valid save body.
 test("numeric bounds and whole numbers retain invalid drafts without a request or page error", async ({
   page,
 }) => {
@@ -942,24 +942,20 @@ test("numeric bounds and whole numbers retain invalid drafts without a request o
   expect(pageErrors).toEqual([]);
   for (const [label, , valid] of cases)
     await policy.getByLabel(label, { exact: true }).fill(valid);
-  // Each retention field must reject its own draft while every sibling is valid.
-  for (const [label, valid] of [
-    ["Keep session history (days)", "1"],
-    ["Keep security events (days)", "3650"],
-  ] as const) {
-    const field = policy.getByLabel(label, { exact: true });
-    for (const invalid of ["", "0", "-1", "1.5", "1e2", "3651"]) {
-      await field.fill(invalid);
-      await save.click();
-      await expect(field).toHaveAttribute("aria-invalid", "true");
-      await expect(field).toHaveAccessibleDescription(
-        /whole number from 1 to 3650/,
-      );
-      await expect(field).toHaveValue(invalid);
-      expect(state.writes).toEqual([]);
-    }
-    await field.fill(valid);
-  }
+  // The isolated form table owns the repeated single retention drafts. One
+  // retained example proves the linked message while every sibling is valid.
+  const retentionDraft = policy.getByLabel("Keep session history (days)", {
+    exact: true,
+  });
+  await retentionDraft.fill("");
+  await save.click();
+  await expect(retentionDraft).toHaveAttribute("aria-invalid", "true");
+  await expect(retentionDraft).toHaveAccessibleDescription(
+    /whole number from 1 to 3650/,
+  );
+  await expect(retentionDraft).toHaveValue("");
+  expect(state.writes).toEqual([]);
+  await retentionDraft.fill("1");
   await save.click();
   await expect(save).toBeDisabled();
   expect(state.writes.at(-1)?.body).toEqual({

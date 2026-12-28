@@ -1785,154 +1785,10 @@ const emittedSentenceCases: {
   patch?: Parameters<typeof securityEvent>[1];
 }[] = [
   {
-    type: "identity.sign_in",
-    sentence: "Mara's sign-in was accepted from 198.51.100.42.",
-  },
-  {
-    type: "identity.sign_in_failure",
-    sentence: "Failed sign-in attempts were recorded from 198.51.100.42.",
-    patch: { outcome: "failure", actor_id: null, subject_id: null },
-  },
-  {
-    type: "identity.ip_blocked",
-    sentence: "Sign-in was blocked from 198.51.100.42.",
-    patch: { outcome: "denied", actor_id: null, subject_id: null },
-  },
-  {
-    type: "identity.lockout",
-    sentence: "Sign-in was temporarily locked from 198.51.100.42.",
-    patch: { outcome: "denied", actor_id: null, subject_id: null },
-  },
-  {
-    type: "identity.password_change",
-    sentence: "Mara changed their password.",
-  },
-  {
-    type: "identity.recovery_request",
-    sentence: "A password recovery request was accepted.",
-    patch: { actor_id: null, subject_id: null },
-  },
-  {
-    type: "identity.recovery_complete",
-    sentence: "Mara completed password recovery.",
-  },
-  {
-    type: "identity.mfa.enrolled",
-    sentence: "Mara enrolled a two-step verification factor.",
-  },
-  {
-    type: "identity.mfa.verified",
-    sentence: "Mara completed two-step verification.",
-  },
-  {
-    type: "identity.mfa.removed",
-    sentence: "Mara removed a two-step verification factor.",
-  },
-  {
-    type: "identity.mfa.cancelled",
-    sentence: "Mara cancelled two-step verification setup.",
-  },
-  {
     type: "identity.mfa.removal_incomplete",
     sentence:
       "Two-step verification removal for Mara was only partly completed.",
     patch: { outcome: "partial" },
-  },
-  {
-    type: "identity.recovery",
-    sentence: "Mara requested password recovery for Jay.",
-    patch: { subject_id: mfaUserB },
-  },
-  {
-    type: "identity.mfa_reset",
-    sentence: "Mara reset two-step verification for Jay.",
-    patch: { subject_id: mfaUserB },
-  },
-  {
-    type: "identity.session_revocation",
-    sentence: "Mara ended Jay's other sessions.",
-    patch: { subject_id: mfaUserB, labels: { scope: "others" } },
-  },
-  {
-    type: "identity.local_admin_recovery",
-    sentence: "Local administrator recovery was requested for Jay.",
-    patch: { actor_id: null, subject_id: mfaUserB },
-  },
-  {
-    type: "identity.local_security_recovery",
-    sentence: "Local security recovery completed for Jay.",
-    patch: { actor_id: null, subject_id: mfaUserB },
-  },
-  {
-    type: "user.invitation",
-    sentence: "Mara invited Jay.",
-    patch: { subject_id: mfaUserB },
-  },
-  {
-    type: "user.invitation_resend",
-    sentence: "Mara resent an invitation for Jay.",
-    patch: { subject_id: mfaUserB },
-  },
-  {
-    type: "user.invitation_revocation",
-    sentence: "Mara revoked Jay's invitation.",
-    patch: { subject_id: mfaUserB },
-  },
-  {
-    type: "user.invitation_acceptance",
-    sentence: "Jay accepted an invitation.",
-    patch: { actor_id: mfaUserB, subject_id: mfaUserB },
-  },
-  {
-    type: "user.authentication_activation",
-    sentence: "Mara enabled sign-in for Jay.",
-    patch: { subject_id: mfaUserB },
-  },
-  {
-    type: "user.authentication_disable",
-    sentence: "Mara disabled sign-in for Jay.",
-    patch: { subject_id: mfaUserB },
-  },
-  {
-    type: "user.authentication_restore",
-    sentence: "Mara restored sign-in for Jay.",
-    patch: { subject_id: mfaUserB },
-  },
-  {
-    type: "workspace.security_policy_change",
-    sentence: "Mara changed the account security policy.",
-    patch: { subject_id: null },
-  },
-  {
-    type: "security.retention",
-    sentence: "Session history cleanup removed 4 session records.",
-    patch: {
-      actor_id: null,
-      subject_id: null,
-      metadata: {
-        scope: "identity_sessions",
-        deleted_sessions: 4,
-        retention_days: 30,
-      },
-    },
-  },
-  {
-    type: "backup.export.download",
-    sentence: "Backup export download by Mara was attempted.",
-    patch: {
-      outcome: "attempt",
-      subject_id: eventOperationId,
-      metadata: { size_bytes: 200, backup_run_id: eventOperationId },
-    },
-  },
-  {
-    type: "file.download",
-    sentence: "File download by Mara was attempted.",
-    patch: {
-      outcome: "attempt",
-      subject_id: null,
-      metadata: { file_id: eventOperationId },
-    },
   },
   {
     type: "records.export.authorized",
@@ -1942,42 +1798,9 @@ const emittedSentenceCases: {
       metadata: { format: "xlsx", row_count: 120, column_count: 3 },
     },
   },
-  {
-    type: "records.aggregate_snapshot.authorized",
-    sentence: "Mara was authorized to read a record summary with 7 groups.",
-    patch: { subject_id: eventOperationId, metadata: { bucket_count: 7 } },
-  },
-  {
-    type: "records.aggregate_snapshots.authorized",
-    sentence: "Mara was authorized to read 2 record summaries with 7 groups.",
-    patch: {
-      subject_id: null,
-      metadata: {
-        query_count: 2,
-        bucket_count: 7,
-        module_ids: [eventOperationId, historicalPersonId],
-      },
-    },
-  },
-  {
-    type: "lifecycle.record_purge",
-    sentence: "Mara deleted a record forever.",
-    patch: {
-      subject_id: eventOperationId,
-      metadata: { automation_history_rows_removed: 3 },
-    },
-  },
-  {
-    type: "job.retry",
-    sentence: "Mara queued a retry for a backup job.",
-    patch: {
-      subject_id: eventOperationId,
-      metadata: { kind: "backup", result_id: historicalPersonId },
-    },
-  },
 ];
 
-test("S09: emitted event sentences use recorded facts without claiming unfinished work", async ({
+test("Event type filter serializes two representative types and renders recorded-fact sentences without raw metadata", async ({
   page,
 }) => {
   const state = await mockSecurityEvents(page);
@@ -2011,39 +1834,11 @@ test("S09: emitted event sentences use recorded facts without claiming unfinishe
   expect(state.security.writes).toEqual([]);
 });
 
-test("S09: missing and malformed sentence facts keep non-success outcomes truthful", async ({
+test("a malformed export event renders a truthful sentence without guessed facts or raw metadata", async ({
   page,
 }) => {
   const state = await mockSecurityEvents(page);
   state.events = [
-    securityEvent(0, {
-      actor_id: null,
-      subject_id: null,
-      event_type: "identity.recovery_complete",
-      outcome: "attempt",
-      metadata: {},
-    }),
-    securityEvent(1, {
-      actor_id: null,
-      subject_id: null,
-      event_type: "identity.password_change",
-      outcome: "failure",
-      metadata: {},
-    }),
-    securityEvent(2, {
-      actor_id: null,
-      subject_id: null,
-      event_type: "user.invitation",
-      outcome: "denied",
-      metadata: {},
-    }),
-    securityEvent(3, {
-      actor_id: null,
-      subject_id: null,
-      event_type: "identity.mfa_reset",
-      outcome: "partial",
-      metadata: {},
-    }),
     securityEvent(4, {
       actor_id: null,
       subject_id: null,
@@ -2054,36 +1849,14 @@ test("S09: missing and malformed sentence facts keep non-success outcomes truthf
         module_name: unsafeEventCanary,
       },
     }),
-    securityEvent(5, {
-      actor_id: null,
-      subject_id: null,
-      event_type: "records.aggregate_snapshots.authorized",
-      metadata: {
-        bucket_count: -1,
-        query_count: "2",
-        module_ids: [unsafeEventCanary],
-      },
-    }),
-    securityEvent(6, {
-      actor_id: null,
-      subject_id: null,
-      event_type: "job.retry",
-      metadata: { kind: "__proto__", result_id: unsafeEventCanary },
-    }),
   ];
   await page.goto("/manage?view=audit&audit=security-events");
-  for (const sentence of [
-    "Password recovery for Unknown person was attempted.",
-    "Password change for Unknown person failed.",
-    "An invitation from Unknown person to Unknown person was denied.",
-    "Two-step verification reset by Unknown person for Unknown person was only partly completed.",
-    "Unknown person was authorized to export records.",
-    "Unknown person was authorized to read record summaries.",
-    "Unknown person queued a retry for a job.",
-  ])
-    await expect(
-      eventRows(page).getByText(sentence, { exact: true }),
-    ).toBeVisible();
+  await expect(
+    eventRows(page).getByText(
+      "Unknown person was authorized to export records.",
+      { exact: true },
+    ),
+  ).toBeVisible();
   await expect(eventRows(page)).not.toContainText(
     /completed password recovery|changed their password|invited |reset two-step verification|0 records|0 buckets|__proto__|constructor/,
   );

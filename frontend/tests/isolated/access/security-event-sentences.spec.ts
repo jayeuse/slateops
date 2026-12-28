@@ -326,7 +326,11 @@ const typeRows: {
     patch: {
       actor_id: null,
       subject_id: null,
-      metadata: { deleted_sessions: 4, retention_days: 30 },
+      metadata: {
+        scope: "identity_sessions",
+        deleted_sessions: 4,
+        retention_days: 30,
+      },
     },
     success: "Session history cleanup removed 4 session records.",
     unfinished: {
@@ -337,7 +341,10 @@ const typeRows: {
   {
     type: "backup.export.download",
     label: "Backup export download",
-    patch: { subject_id: operation, metadata: { size_bytes: 200 } },
+    patch: {
+      subject_id: operation,
+      metadata: { size_bytes: 200, backup_run_id: operation },
+    },
     success: "Backup export download was authorized for Mara.",
     unfinished: {
       outcome: "attempt",
@@ -382,7 +389,11 @@ const typeRows: {
     label: "Record summaries authorization",
     patch: {
       subject_id: null,
-      metadata: { query_count: 2, bucket_count: 7, module_ids: [operation] },
+      metadata: {
+        query_count: 2,
+        bucket_count: 7,
+        module_ids: [operation, historical],
+      },
     },
     success: "Mara was authorized to read 2 record summaries with 7 groups.",
     unfinished: {
@@ -406,7 +417,10 @@ const typeRows: {
   {
     type: "job.retry",
     label: "Job retry",
-    patch: { subject_id: operation, metadata: { kind: "backup" } },
+    patch: {
+      subject_id: operation,
+      metadata: { kind: "backup", result_id: historical },
+    },
     success: "Mara queued a retry for a backup job.",
     unfinished: {
       outcome: "denied",
@@ -616,6 +630,8 @@ const factRows: {
   {
     name: "an export with malformed facts",
     patch: {
+      id: "00000000-0000-4000-8000-000000000704",
+      occurred_at: "2026-10-06T08:00:00Z",
       actor_id: null,
       subject_id: null,
       event_type: "records.export.authorized",
@@ -771,6 +787,8 @@ const factRows: {
   {
     name: "a denied invitation without people",
     patch: {
+      id: "00000000-0000-4000-8000-000000000702",
+      occurred_at: "2026-10-06T10:00:00Z",
       actor_id: null,
       subject_id: null,
       event_type: "user.invitation",
