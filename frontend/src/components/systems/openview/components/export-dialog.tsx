@@ -69,7 +69,7 @@ type ExportDialogProps = {
   onDownloaded: () => void;
 };
 
-function failureMessage(error: unknown): ApiErrorText {
+export function exportFailureMessage(error: unknown): ApiErrorText {
   if (error instanceof ApiError) {
     if (isAdmissionRefusalCode(error.code)) {
       return {
@@ -235,7 +235,7 @@ export function ExportDialog({
       saveFile(attachment.blob, attachment.filename);
       if (ownsResult()) onDownloaded();
     } catch (failure) {
-      if (ownsResult()) setError(failureMessage(failure));
+      if (ownsResult()) setError(exportFailureMessage(failure));
     } finally {
       if (ownsResult()) {
         submitLock.current = false;

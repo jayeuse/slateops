@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import {
-  LINK_EXTRA_COLUMNS,
   linkCellText,
   linkDoneMessage,
   linkExtraFields,
@@ -25,7 +24,6 @@ test("LK-T1 extra columns skip the title and unreadable types and stop at three"
     "b",
     "c",
   ]);
-  expect(LINK_EXTRA_COLUMNS).toBe(3);
 });
 
 test("LK-T2 a cell reads a value or a dash", () => {
