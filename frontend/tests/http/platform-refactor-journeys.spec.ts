@@ -2,6 +2,7 @@ import {
   expect,
   heldResponse,
   signedInAs,
+  signedOut,
   test,
   type Locator,
   type Page,
@@ -664,6 +665,8 @@ test("Search clears cached rows when another search's cold first page returns 40
   ).toBeVisible();
   const field = page.getByRole("searchbox", { name: "Search workspace" });
   refuse = true;
+  // The session ended too; a sign-in page with a live session sends the person home.
+  await signedOut(page);
   await field.fill("beta");
   await expect(page).toHaveURL(/\/login$/);
   await expect(
@@ -861,6 +864,7 @@ test("Search 401 leaves for sign-in and clears every cached search kind across w
     records.getByRole("link", { name: /beta record hit 1 / }),
   ).toBeVisible();
   refuse = true;
+  await signedOut(page);
   await records
     .locator('[data-slot="search-section-scroll"]')
     .evaluate((element) => {
