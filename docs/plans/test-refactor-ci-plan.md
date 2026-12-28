@@ -823,5 +823,6 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-20 | Merged: #374 |
 | PR-21 | Merged: #375 |
 | PR-22 | Merged: #376 |
-| PR-23 to PR-38 | Not started |
+| PR-23 | Merged: #377 |
+| PR-24 to PR-38 | Not started |
 
