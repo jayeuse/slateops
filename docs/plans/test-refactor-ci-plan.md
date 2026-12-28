@@ -439,6 +439,7 @@ Each card in this stage also changes `tests/tooling/test_ci_workflows.py`, the t
 - **Verify:**
   - Run the two files alone, in file order and in reverse order. Both must pass.
 - **Done when:** The two files need at most 120 worker-s in place of about 276 s, with the same number of tests.
+- **Decided at the work:** One test for each pack and profile checks all five criteria, so 70 tests become 14 and no check is lost. A cache does not help enough: CI spreads the five tests of one plan over four parts, and each part builds the plan again. A failure still names the criterion. The test of unique people uses the small plan, because the people come from the pack in every profile. The two files need 51 s on the development machine.
 - **Impact:** with PR-14 and PR-15: 4 s wait · about 160 s compute · 0 assertions. `OP1-01` is about 57 s now, not the 125 s of the audit.
 
 ### Gate G1: measure, then decide
