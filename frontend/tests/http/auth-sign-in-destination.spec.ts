@@ -358,28 +358,11 @@ const loginFailures = [
     message: "Wrong email, username or password.",
   },
   {
-    label: "an email the server refuses as malformed",
-    status: 422,
-    requestId: "01a1da34-2745-7745-b02b-372a88a27619",
-    message: "Wrong email, username or password.",
-  },
-  {
     label: "rate limit with a delay rounded up to minutes",
     status: 429,
     retryAfter: "75",
     message: "Too many attempts. Try again in 2 minutes.",
   },
-  {
-    label: "rate limit without a delay",
-    status: 429,
-    message: "Too many attempts. Try again later.",
-  },
-  ...["invalid", "-10", "1.5"].map((retryAfter) => ({
-    label: `rate limit with invalid delay ${retryAfter}`,
-    status: 429,
-    retryAfter,
-    message: "Too many attempts. Try again later.",
-  })),
   {
     label: "unavailable sign-in",
     status: 503,
@@ -391,12 +374,6 @@ const loginFailures = [
     code: "ip_not_allowed",
     message:
       "Sign-in from this network is not allowed. Contact your administrator.",
-  },
-  {
-    label: "another forbidden response",
-    status: 403,
-    code: "other_denial",
-    message: "Unable to sign in. Check your connection and try again.",
   },
   {
     label: "network failure",

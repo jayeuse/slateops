@@ -2436,13 +2436,11 @@ test("inactivity days validate drafts in the People history filter and reach the
   await expect(days).toHaveValue("30");
   const beforeInvalidDrafts = api.listReads.length;
 
-  // The isolated inactive-days cases also cover the pure rule.
+  // The isolated inactive-days cases own every draft row; one blank and one
+  // range example prove the rendered messages and withheld reads.
   for (const [value, message] of [
     ["", "Enter the number of days."],
-    ["0", "Enter a whole number from 1 to 3650."],
     ["3651", "Enter a whole number from 1 to 3650."],
-    ["1.5", "Enter a whole number from 1 to 3650."],
-    ["-1", "Enter a whole number from 1 to 3650."],
   ] as const) {
     await days.fill(value);
     await expect(days).toHaveAttribute("aria-invalid", "true");
