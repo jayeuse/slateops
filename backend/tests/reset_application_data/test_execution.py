@@ -235,6 +235,10 @@ def test_provider_accounts_are_deleted_before_application_profiles(monkeypatch) 
     assert max(index for index, event in enumerate(events) if event == "storage_inventory") < (
         events.index(reset._LOCK_APPLICATION_STATEMENT)
     )
+    # A table that stays in use, or a long wait for many tables, still ends the reset.
+    before_the_lock = events[: events.index(reset._LOCK_APPLICATION_STATEMENT)]
+    assert "SET LOCAL lock_timeout = '5s'" in before_the_lock
+    assert "SET LOCAL statement_timeout = '30s'" in before_the_lock
 
 
 def test_changed_auth_inventory_refuses_reset_before_any_provider_deletion(monkeypatch) -> None:
