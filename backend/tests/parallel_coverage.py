@@ -67,8 +67,11 @@ def main(arguments: list[str]) -> int:
     )
     options = parser.parse_args(arguments)
     total, groups = options.shards, options.groups or list(range(1, options.shards + 1))
-    if not 2 <= len(groups) <= 5 or not set(groups) <= set(range(1, total + 1)):
-        parser.error("run 2 to 5 shards at once, each from 1 to --shards")
+    if (
+        not 2 <= len(set(groups)) == len(groups) <= 5
+        or not 1 <= min(groups) <= max(groups) <= total
+    ):
+        parser.error("run 2 to 5 different shards at once, each from 1 to --shards")
     stop_on_signals()
     if SHARDS_ROOT.exists():
         shutil.rmtree(SHARDS_ROOT)
