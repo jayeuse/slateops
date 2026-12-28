@@ -782,8 +782,9 @@ States: not started, in progress, PR open, merged, dropped.
 
 | Card | State |
 |---|---|
-| PR-01 | PR open: #343 |
-| PR-02 to PR-13 | Not started |
+| PR-01 | Merged: #343. Slowest http shard 1.21 times the mean |
+| PR-02 | PR open: #344 |
+| PR-03 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |

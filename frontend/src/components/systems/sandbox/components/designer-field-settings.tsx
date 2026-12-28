@@ -143,6 +143,43 @@ export function reconcileSelectOptions(
   });
 }
 
+const sameDraft = (one: FieldDraft, other: FieldDraft) =>
+  JSON.stringify(one) === JSON.stringify(other);
+
+/**
+ * The draft after the saved field changed to `saved`. When the change is this
+ * form's own save, edits made since `submitted.draft` stay, and choices that
+ * were new in it take the IDs that the save gave them. Any other change, such
+ * as Undo or a reload, replaces the draft.
+ */
+export function draftAfterChange(
+  current: FieldDraft,
+  submitted: { draft: FieldDraft; field: Field } | null,
+  saved: FieldDraft,
+): FieldDraft {
+  if (
+    !submitted ||
+    !sameDraft(draftForField(submitted.field), saved) ||
+    sameDraft(current, submitted.draft)
+  )
+    return saved;
+  const savedIds = new Map(
+    submitted.draft.selectOptions?.map((option, index) => [
+      option.id,
+      saved.selectOptions?.[index]?.id ?? option.id,
+    ]),
+  );
+  const savedId = (id: string) => savedIds.get(id) ?? id;
+  return {
+    ...current,
+    defaultValue: savedId(current.defaultValue),
+    selectOptions: current.selectOptions?.map((option) => ({
+      ...option,
+      id: savedId(option.id),
+    })),
+  };
+}
+
 function selectOptionsForDraft(
   field: Field,
   draft: FieldDraft,
@@ -401,7 +438,7 @@ export function FieldSettings({
   const [draft, setDraft] = useState(() => draftForField(field));
   const closed = lifecycleClosed ?? field.closed;
   const isRecordTitle = titleFieldId === field.id && !closed;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(draftForField(field));
+  const dirty = !sameDraft(draft, draftForField(field));
   useEffect(() => {
     onDraftStateChange(draftId, dirty);
   }, [draftId, dirty, onDraftStateChange]);
@@ -414,8 +451,18 @@ export function FieldSettings({
   const [failure, setError] = useReadyErrorText();
   const error = failure?.message ?? "";
   const [saving, setSaving] = useState(false);
+  // A save can end while the user types, so only a real change of the saved
+  // field touches the draft.
+  const savedField = useRef(field);
+  const submitted = useRef<{ draft: FieldDraft; field: Field } | null>(null);
   useEffect(() => {
-    setDraft(draftForField(field));
+    const before = draftForField(savedField.current);
+    const saved = draftForField(field);
+    savedField.current = field;
+    if (sameDraft(before, saved)) return;
+    const own = submitted.current;
+    submitted.current = null;
+    setDraft((current) => draftAfterChange(current, own, saved));
     setError("");
   }, [field]);
   const update = <K extends keyof FieldDraft>(key: K, value: FieldDraft[K]) => {
@@ -607,6 +654,7 @@ export function FieldSettings({
                       return;
                     }
                     setSaving(true);
+                    submitted.current = { draft, field: result };
                     const saved = await onSave(result);
                     setSaving(false);
                     if (!saved.ok) setError(saved.error, saved.reference);

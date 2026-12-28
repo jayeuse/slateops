@@ -197,6 +197,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- In the Sandbox, text that you type in a field's settings now stays when a save ends. (#344)
 - A dashboard that refreshes on a timer now opens when a widget filters by a text with a `|` in it. (#319)
 - On a phone, "+ Filter" in Jobs and in the Live usage request log no longer offers the filter that is already open. (#304)
 - When your browser does not allow copying, "Copy link" on boards and in Comms, and the snapshot ID of a backup, now say so instead of doing nothing. (#303)

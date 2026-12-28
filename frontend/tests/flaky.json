@@ -2,13 +2,6 @@
   "$comment": "Tests that may pass only on their CI retry (docs/plans/ci-stability.md D1). Each entry: test ('<file> › <describe…> › <title>' as the CI flaky summary prints it), owner, added and expires (ISO dates, at most 14 days apart), and reason. Fix the cause and remove the entry before it expires.",
   "tests": [
     {
-      "test": "http/sandbox-relationship-mappings.spec.ts › editing select choices preserves IDs, even when a label matches the default ID",
-      "owner": "Claude (found on PR #123)",
-      "added": "2026-11-25",
-      "expires": "2026-12-09",
-      "reason": "First CI attempt timed out in locator.selectOption after the page loaded; the retry passed. It passed 5 of 5 alone and 250 of 250 with the whole spec at 4 workers locally, without retries. The PR changes no select-choice code. Find the race and remove this entry."
-    },
-    {
       "test": "http/comms-refactor-journeys.spec.ts › a channel row names its state, and leaving a channel marks it read",
       "owner": "Claude (found on PR #123)",
       "added": "2026-11-25",
