@@ -1552,6 +1552,19 @@
       ],
       "baseline": null
     },
+    "app/systems/comms/messages/schemas.py": {
+      "owners": [
+        "tests/comms/test_message_request_validation.py",
+        "tests/comms/test_search_request_validation.py"
+      ],
+      "baseline": null
+    },
+    "app/systems/comms/search.py": {
+      "owners": [
+        "tests/comms/test_search_request_validation.py"
+      ],
+      "baseline": null
+    },
     "app/systems/manage/audit/context.py": {
       "owners": [
         "tests/audit/test_audit_listeners.py",

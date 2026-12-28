@@ -2,7 +2,6 @@
 
 import pytest
 from fastapi import HTTPException
-from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.systems.access.policy.models import GroupMember
@@ -10,7 +9,6 @@ from app.systems.access.users.person_visibility import visible_person_ids
 from app.systems.comms.access import explain_conversation_access, require_conversation_access
 from app.systems.comms.capabilities import capability_check
 from app.systems.comms.conversations.models import CommsCategory, CommsChannelAccess
-from app.systems.platform.events.models import event_for_entity
 from tests.comms.policy.test_comms_policy_access import assert_views
 from tests.rbac.support import make_group_access
 
@@ -157,11 +155,6 @@ def test_category_grants_follow_the_channels_current_category(policy_case):
     outside.category_id = c.category.id
     db.flush()
     assert_views(db, c.actor, [outside], {outside.id: "read"})
-
-
-def test_grant_rows_never_emit_a_generic_invalidation():
-    # A generic event would announce grant changes to every signed-in person.
-    assert event_for_entity("comms_channel_access", uuid7()) is None
 
 
 def test_a_roster_manager_who_reads_only_by_grant_keeps_manage(policy_case):

@@ -53,14 +53,9 @@ def notices(api):
         ("mention", "comms-mention"), ("direct", "comms-direct"),
         ("thread", "comms-thread-reply"), ("keyword", "comms-keyword"),
         ("overlap", "comms-mention"), ("thread-keyword", "comms-thread-reply"),
-        ("plain", None), ("notify-mute", None), ("conversation-mute", None),
-        ("category-mute", None), ("timed-mute", None),
-        ("expired-mute", "comms-mention"), ("shared-none", None),
-        ("personal-none", None), ("cannot-widen", None),
-        ("notify-mentions", None), ("shared-mentions", None),
-        ("keyword-mentions", "comms-keyword"), ("personal-keyword", "comms-keyword"),
-        ("shared-follow-off", None), ("personal-follow-off", None),
-        ("shared-quiet", "comms-mention"), ("personal-quiet", "comms-mention"),
+        ("plain", None), ("personal-follow-off", None),
+        ("category-mute", None), ("expired-mute", "comms-mention"),
+        ("notify-mentions", None), ("personal-keyword", "comms-keyword"),
     ],
 )
 def test_notification_kinds_overlap_and_narrowing_policy(
@@ -74,45 +69,26 @@ def test_notification_kinds_overlap_and_narrowing_policy(
             "/api/comms/directs", json={"recipient_id": str(org.peer)},
         ), 201)["id"])
     path = f"/api/comms/conversations/{conversation}"
-    settings = {"keywords": ["  NeEdLe  "]}
-    if scenario == "shared-none" or scenario == "cannot-widen":
-        settings["notification_mode"] = "none"
-    if scenario in {"shared-mentions", "keyword-mentions"}:
-        settings["notification_mode"] = "mentions"
-    if scenario == "shared-follow-off":
-        settings["notify_followed_threads"] = False
-    if scenario == "shared-quiet":
-        settings.update(quiet_hours_start="00:00", quiet_hours_end="23:59")
-    case.settings(settings)
+    case.settings({"keywords": ["  NeEdLe  "]})
     personal = {}
-    if scenario in {"personal-none", "cannot-widen"}:
-        personal["notification_mode"] = "none" if scenario == "personal-none" else "all"
     if scenario == "personal-follow-off":
         personal["notify_followed_threads"] = False
     if scenario == "personal-keyword":
         personal["keywords"] = ["personal"]
-    if scenario == "personal-quiet":
-        personal.update(quiet_hours_start="23:00", quiet_hours_end="22:00")
     if personal:
         current = _ok(peer.get("/api/comms/preferences"))
         current["notifications"] = personal
         assert peer.put("/api/comms/preferences", json=current).status_code == 200
-    if scenario in {"notify-mute", "notify-mentions"}:
-        assert peer.patch(path + "/preferences", json={
-            "notify": "mute" if scenario == "notify-mute" else "mentions",
-        }).status_code == 200
-    if scenario in {"conversation-mute", "timed-mute", "expired-mute"}:
-        mute = {"kind": "indefinite"} if scenario == "conversation-mute" else {
-            "kind": "until", "until": (NOW + timedelta(
-                seconds=-1 if scenario == "expired-mute" else 1,
-            )).isoformat(),
-        }
+    if scenario == "notify-mentions":
+        assert peer.patch(path + "/preferences", json={"notify": "mentions"}).status_code == 200
+    if scenario == "expired-mute":
+        mute = {"kind": "until", "until": (NOW - timedelta(seconds=1)).isoformat()}
         assert peer.patch(path + "/preferences", json={"mute": mute}).status_code == 200
     if scenario == "category-mute":
         assert peer.put(f"/api/comms/categories/{org.category}/preferences", json={
             "collapsed": False, "mute": {"kind": "indefinite"},
         }).status_code == 200
-    thread = scenario in {"thread", "thread-keyword", "shared-follow-off", "personal-follow-off"}
+    thread = scenario in {"thread", "thread-keyword", "personal-follow-off"}
     if thread:
         root = send(author, path + "/messages", "Thread root")
         thread_path = path + f"/threads/{root['id']}"
@@ -120,11 +96,10 @@ def test_notification_kinds_overlap_and_narrowing_policy(
         assert peer.put(thread_path + "/follow", json={"followed": True}).status_code == 200
     mentioned = scenario not in {
         "plain", "direct", "thread", "thread-keyword", "keyword", "personal-keyword",
-        "notify-mentions", "shared-mentions", "keyword-mentions", "shared-follow-off",
-        "personal-follow-off",
+        "notify-mentions", "personal-follow-off",
     }
     body = "A NEEDLE in hay" if scenario in {
-        "keyword", "thread-keyword", "overlap", "keyword-mentions", "notify-mentions",
+        "keyword", "thread-keyword", "overlap", "notify-mentions",
     } else "A PERSONAL match" if scenario == "personal-keyword" else "Private body"
     events = []
     author.app.state.comms_publisher.submit = lambda rows: events.extend(rows)

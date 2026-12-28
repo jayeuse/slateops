@@ -192,3 +192,8 @@ def test_unsafe_invalidation_values_fail_before_serialization(
 @pytest.mark.parametrize("entity", AUDIENCE_SCOPED + BOARD_CHILDREN + sorted(COMMS_TABLES))
 def test_audience_scoped_and_raw_board_rows_have_no_generic_invalidation(entity: str) -> None:
     assert event_for_entity(entity, uuid7()) is None
+
+
+def test_grant_rows_never_emit_a_generic_invalidation():
+    # A generic event would announce grant changes to every signed-in person.
+    assert event_for_entity("comms_channel_access", uuid7()) is None
