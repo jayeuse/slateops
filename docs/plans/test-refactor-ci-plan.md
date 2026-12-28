@@ -337,6 +337,7 @@ Each card in this stage also changes `tests/tooling/test_ci_workflows.py`, the t
   - 5 runs. The number of unit tests stays 6,518.
 - **Done when:** The slowest unit part ends at 300 s or less at p50. With 3 parts the PR would end near 372 s.
 - **Impact:** see PR-10; needed for the target · about 60 s compute · 0 assertions.
+- **Decided at the work:** The lane passes the list of its files to pytest. With `--ignore` for each integration-only file, the collection took 6.2 s instead of 2.0 s, because pytest compares each path with each entry. The number of unit tests is now 6,522.
 
 #### PR-12. Two Supabase stacks on each coverage runner
 
@@ -798,8 +799,9 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-07 | Merged: #349 |
 | PR-08 | Merged: #350 |
 | PR-09 | Merged: #351. Pilot H2 missed its limit: 16 × 2 |
-| PR-10 | PR open: #352 |
-| PR-11 to PR-13 | Not started |
+| PR-10 | Merged: #352 |
+| PR-11 | In progress |
+| PR-12 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
