@@ -132,7 +132,9 @@ def test_auth_holds_the_session_limits_and_sign_in_and_refresh_work_a46c(
             headers={"X-CSRF-Token": browser.cookies.get("slateops_csrf") or ""},
         )
         assert refreshed.status_code == 200, "A live session must refresh"
-        assert browser.get("/api/auth/me").status_code == 200
+        me = browser.get("/api/auth/me")
+        assert me.status_code == 200
+        assert me.json()["id"] == str(local_id), "The session must belong to the account"
     finally:
         browser.close()
         with owner.begin() as connection:
