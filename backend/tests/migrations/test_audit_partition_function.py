@@ -12,6 +12,7 @@ from tests.migrations.audit_partition_support import (
     INSUFFICIENT_PRIVILEGE,
     LOCK_NOT_AVAILABLE,
     AuditEngines,
+    autovacuum_paused,
     insert_audit_row,
     leaf_names,
     month_starts,
@@ -55,15 +56,16 @@ def months(audit_engines: AuditEngines) -> Iterator[list[str]]:
 
     with audit_engines.owner.connect() as connection:
         first_days = month_starts(connection)
-    try:
-        yield first_days
-    finally:
-        with audit_engines.owner.begin() as connection:
-            connection.execute(
-                text("DELETE FROM public.audit_logs_default WHERE created_at >= :first"),
-                {"first": first_days[0]},
-            )
-            connection.execute(ENSURE)
+    with autovacuum_paused(audit_engines.owner):
+        try:
+            yield first_days
+        finally:
+            with audit_engines.owner.begin() as connection:
+                connection.execute(
+                    text("DELETE FROM public.audit_logs_default WHERE created_at >= :first"),
+                    {"first": first_days[0]},
+                )
+                connection.execute(ENSURE)
 
 
 def test_the_runtime_creates_the_missing_months_in_utc_and_a_second_call_changes_nothing(
