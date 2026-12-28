@@ -102,6 +102,137 @@ def test_schedule_spec_refuses_conflicting_cadence_parts() -> None:
     assert normalized == {"cadence": "weekly", "time": "09:30", "weekday": 2}
 
 
+MONTH_DAYS_MESSAGE = "Choose 1 to 28, or Last day, so the rule runs every month"
+
+
+@pytest.mark.parametrize(
+    "schedule,path,message",
+    [
+        (
+            {"cadence": "daily", "time": "24:00"},
+            "schedule.time",
+            "Schedule time must be HH:MM (00:00 to 23:59)",
+        ),
+        (
+            {"cadence": "daily", "time": "08:00", "weekday": 1},
+            "schedule.weekday",
+            "Daily schedule does not take weekday",
+        ),
+        *(
+            (
+                {"cadence": "weekly", "time": "08:00", "weekday": weekday},
+                "schedule.weekday",
+                "Weekly schedule weekday must be 1 (Monday) to 7 (Sunday)",
+            )
+            for weekday in (None, 0, 8)
+        ),
+        *(
+            (
+                {"cadence": "monthly", "time": "08:00", "month_days": [day]},
+                "schedule.month_days",
+                MONTH_DAYS_MESSAGE,
+            )
+            for day in (0, 29, 30, 31)
+        ),
+    ],
+)
+def test_schedule_spec_refuses_a_time_or_day_out_of_range(
+    schedule: dict[str, Any], path: str, message: str
+) -> None:
+    refused = _refusal(_payload(schedule=schedule))
+
+    assert refused.status_code == 422
+    assert refused.detail["code"] == "automation_invalid"
+    assert refused.detail["reason"] == "schedule_invalid"
+    assert refused.detail["path"] == path
+    assert refused.detail["message"] == message
+
+
+@pytest.mark.parametrize(
+    "schedule,normalized",
+    [
+        ({"cadence": "daily", "time": "00:00"}, {"cadence": "daily", "time": "00:00"}),
+        ({"cadence": "daily", "time": "23:59"}, {"cadence": "daily", "time": "23:59"}),
+        (
+            {"cadence": "weekly", "time": "08:00", "weekday": 1},
+            {"cadence": "weekly", "time": "08:00", "weekday": 1},
+        ),
+        (
+            {"cadence": "weekly", "time": "08:00", "weekday": 7},
+            {"cadence": "weekly", "time": "08:00", "weekday": 7},
+        ),
+        (
+            {"cadence": "monthly", "time": "08:00", "month_days": [1, 28, "last"]},
+            {"cadence": "monthly", "time": "08:00", "month_days": [1, 28, "last"]},
+        ),
+    ],
+)
+def test_schedule_spec_keeps_the_first_and_last_valid_values(
+    schedule: dict[str, Any], normalized: dict[str, Any]
+) -> None:
+    assert validate_time.validate_time_rule(
+        payload=_payload(schedule=schedule), own_fields=[], own_fields_by_id={}
+    ) == (None, normalized)
+
+
+CREATE_RECORD = {"kind": "create_record", "module_id": str(uuid7()), "values": []}
+
+
+@pytest.mark.parametrize(
+    "parts,path",
+    [
+        (
+            {"conditions": [{"left": "1", "operator": "=", "right": {"literal": 1}}]},
+            "conditions[0]",
+        ),
+        (
+            {
+                "actions": [
+                    {"kind": "set_field", "field_id": str(uuid7()), "value": {"literal": "Done"}}
+                ]
+            },
+            "actions[0]",
+        ),
+        (
+            {"actions": [{**CREATE_RECORD, "link_field_id": str(uuid7())}]},
+            "actions[0].link_field_id",
+        ),
+        (
+            {
+                "actions": [
+                    {
+                        **CREATE_RECORD,
+                        "values": [
+                            {"field_id": str(uuid7()), "value": {"literal": "Run payroll"}},
+                            {"field_id": str(uuid7()), "value": {"copy": str(uuid7())}},
+                        ],
+                    }
+                ]
+            },
+            "actions[0].values[1].value",
+        ),
+        (
+            {"actions": [{"kind": "notify", "user_field_ids": [str(uuid7())], "message": "Hi"}]},
+            "actions[0].user_field_ids",
+        ),
+        ({"actions": [_action(), _action(message="Product {Expiry}")]}, "actions[1].message"),
+        (
+            {"actions": [{"kind": "board_card", "title": "Card {Expiry}"}]},
+            "actions[0].title",
+        ),
+    ],
+)
+def test_recordless_schedule_refuses_each_part_that_needs_a_record(
+    parts: dict[str, Any], path: str
+) -> None:
+    refused = _refusal(_payload(**parts))
+
+    assert refused.status_code == 422
+    assert refused.detail["code"] == "automation_invalid"
+    assert refused.detail["reason"] == "needs_record"
+    assert refused.detail["path"] == path
+
+
 def test_recordless_schedule_refuses_notify_and_board_tokens() -> None:
     """Templates on a schedule cannot reference a field, on any action part."""
 
