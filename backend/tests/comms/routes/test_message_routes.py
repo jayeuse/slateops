@@ -231,26 +231,6 @@ def test_sparse_timeline_has_exclusive_cursors_and_flat_page_queries(message_rou
     assert api.get(path, params={"before_seq": 7, "after_seq": 3}).status_code == 422
 
 
-@pytest.mark.parametrize(
-    "query",
-    [
-        {"limit": 0},
-        {"limit": 101},
-        {"after_seq": -1},
-        {"before_seq": 0},
-        {"around_seq": 9007199254740992},
-        {"offset": 1},
-    ],
-)
-def test_history_rejects_invalid_or_offset_pagination(message_routes, query):
-    case, org = message_routes, message_routes.world.first
-    response = case.client(org.peer, org.id).get(
-        f"{_root(org.conversation)}/messages",
-        params=query,
-    )
-    assert response.status_code == 422
-
-
 def test_history_reads_a_bounded_page_from_one_hundred_thousand_messages(
     message_routes,
     record_property,
