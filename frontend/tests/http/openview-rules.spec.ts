@@ -6,7 +6,7 @@ import {
   pickWhenField,
   startWorkflowFromCard,
 } from "./helpers/openview-builders";
-import { expect, test } from "./helpers/test";
+import { expect, heldResponse, settleReact, test } from "./helpers/test";
 import { sendOpenViewEvent } from "./helpers/openview-event-source";
 import {
   installRulesApi,
@@ -602,8 +602,10 @@ test("AC-24 a new rule panel keeps its starter chips and closes without a prompt
 }) => {
   await installRulesApi(page, { edition: "office", initialRules: [] });
   const fieldsUrl = /\/api\/views\/data-sources\/[0-9a-f-]{36}\/fields/;
+  const fields = heldResponse();
   await page.route(fieldsUrl, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    fields.enter();
+    await fields.released;
     await route.fallback();
   });
 
@@ -616,7 +618,10 @@ test("AC-24 a new rule panel keeps its starter chips and closes without a prompt
   });
   await expect(dialog).toBeVisible();
 
+  await fields.entered;
+  fields.release();
   await fieldsArrived;
+  await settleReact(page);
   await expect(dialog.getByText("What should this workflow do?")).toBeVisible();
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);

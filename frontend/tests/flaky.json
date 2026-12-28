@@ -2,20 +2,6 @@
   "$comment": "Tests that may pass only on their CI retry (docs/plans/ci-stability.md D1). Each entry: test ('<file> › <describe…> › <title>' as the CI flaky summary prints it), owner, added and expires (ISO dates, at most 14 days apart), and reason. Fix the cause and remove the entry before it expires.",
   "tests": [
     {
-      "test": "http/comms-refactor-journeys.spec.ts › a deleted message can be put back from the visible Undo notice",
-      "owner": "Claude (found on PR #146)",
-      "added": "2026-12-12",
-      "expires": "2026-12-26",
-      "reason": "First CI attempt hit a strict-mode violation on getByText('Message deleted.'): two success toasts were on screen at once; the retry passed. The PR changes no Comms source file and not this spec. Find the race (a stale toast from the earlier parametrized delete) and remove this entry."
-    },
-    {
-      "test": "http/openview-calculated-survival.spec.ts › AC-3/D6 Details shows Take-home pay as a value, Edit offers no input for it, and a Salary save sends stored keys only and updates the cell from the write response",
-      "owner": "Claude (found on PR #155)",
-      "added": "2026-12-12",
-      "expires": "2026-12-26",
-      "reason": "First CI attempt sent 'Lina Ford20000' and 23000 in the first write: the Employee and Salary inputs kept a typed value and the fill appended to it; the retry passed. The PR changes no record-editing code and not this spec. Find the race in the sheet's edit form and remove this entry."
-    },
-    {
       "test": "http/platform-report-notifications.spec.ts › cached inbox revisits retain the authorized page while a refresh is held",
       "owner": "Claude (found on PR #183)",
       "added": "2026-12-23",

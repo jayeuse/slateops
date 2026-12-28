@@ -162,7 +162,7 @@ test("the first Enter after reload retains its exact draft until one real messag
     expect(posts).toHaveLength(1);
     receipt.release();
     await expect(page.getByText(body, { exact: true })).toBeVisible();
-    expect([body, ""]).toContain(await input.inputValue());
+    await expect(input).toHaveValue("");
     expect(posts).toHaveLength(1);
   } finally {
     await testInfo.attach("first-submit ownership", {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./helpers/test";
+import { expect, settleReact, test, type Page } from "./helpers/test";
 import { sendOpenViewEvent } from "./helpers/openview-event-source";
 import {
   at,
@@ -1779,11 +1779,13 @@ test("a resync reads a records widget once", async ({ page }) => {
     card(page, "Equipment").getByRole("table").locator("tbody tr"),
   ).toHaveCount(9);
   await expect(page.getByText("Refreshed just now")).toBeVisible();
+  await page.clock.install();
   const before = api.recordReads.length;
   await sendOpenViewEvent(page, "resync");
   await expect.poll(() => api.recordReads.length).toBe(before + 1);
   // The page's own refresh starts 300 ms after the event.
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  await page.clock.runFor(600);
+  await settleReact(page);
   expect(api.recordReads).toHaveLength(before + 1);
 });
 
