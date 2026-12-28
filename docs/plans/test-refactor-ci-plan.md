@@ -780,11 +780,13 @@ Stop the card, report, and wait for the owner when one of these is true:
 
 States: not started, in progress, PR open, merged, dropped.
 
+On 2026-12-28 the owner delegated every "stop and wait for the owner" of this plan, Gate G1 included. The stop still means: find the cause, decide, and record the decision here or in the PR. It never permits a weaker check.
+
 | Card | State |
 |---|---|
 | PR-01 | Merged: #343. Slowest http shard 1.21 times the mean |
 | PR-02 | Merged: #344 |
-| PR-03 | In progress |
+| PR-03 | PR open: #345 |
 | PR-04 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
