@@ -528,10 +528,6 @@ def test_apply_plan_writes_changes_stages_edge_and_formats_one_to_one_conflict(
             source_fields=(tax_field,),
         )
 
-    # Validation error helper sanity check.
-    err = RecordValidationError([], False)
-    assert isinstance(err, RecordValidationError)
-
 
 def test_conditions_loaders_and_guard_path_resolver_branches(
     monkeypatch: pytest.MonkeyPatch,
