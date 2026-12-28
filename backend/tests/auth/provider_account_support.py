@@ -3,9 +3,11 @@
 ``provider_account`` creates the provider user through the admin API of the runner-owned
 stack and deletes it, its local sessions, notices and profile afterwards. Real provider
 journeys use it with ``pytest_plugins = ("tests.auth.provider_account_support",)``.
+``second_provider_account`` is another one for the same test.
 """
 
 import os
+from contextlib import contextmanager
 from secrets import token_urlsafe
 from uuid import UUID, uuid4
 
@@ -25,6 +27,18 @@ from tests.conftest import create_member, create_organization, guarded_create_en
 
 @pytest.fixture
 def provider_account():
+    with _provider_account() as account:
+        yield account
+
+
+@pytest.fixture
+def second_provider_account():
+    with _provider_account() as account:
+        yield account
+
+
+@contextmanager
+def _provider_account():
     settings = get_settings()
     assert_provider_instance(
         dict(os.environ), database_url=settings.database_url, expected_user="slateops_runtime"

@@ -809,8 +809,9 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-12 | Merged: #354. Pilot H3 accepted: 12 × 2 |
 | PR-13 | Merged: #355 |
 | PR-39 | Merged: #358 |
-| PR-14 | PR open: #359 |
-| PR-15 to PR-16 | Not started |
+| PR-14 | Merged: #359 |
+| PR-15 | PR open: #360 |
+| PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
 | PR-17 to PR-38 | Not started |
 
