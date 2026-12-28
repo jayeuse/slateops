@@ -60,6 +60,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: long tables of access and sign-in cases now run without a browser. (#376)
 - Internal: repeated checks of access, sign-in and profile are gone, and each behavior keeps one clear check. (#377)
 - Internal: repeated Boards checks are gone, and each behavior keeps one clear check. (#378)
+- Internal: repeated Comms checks are gone, and each behavior keeps one clear check. (#379)
 - Internal: the automated server checks run in more parallel parts. (#353)
 - Internal: the automated database checks start sooner on each change. (#352)
 - Internal: the automated browser checks finish in about half the time. (#351)
