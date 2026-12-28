@@ -292,8 +292,10 @@ SELECT count(*) FILTER (WHERE profile.id <> %s),
                        WHERE operator.user_id = profile.id AND operator.is_deleted = false))
 FROM public.users AS profile
 """
-# NOWAIT refuses at once if a table is in use, so the order of the names has no effect.
-_LOCK_APPLICATION_STATEMENT = "LOCK TABLE {} IN ACCESS EXCLUSIVE MODE NOWAIT".format(
+# The caller's lock_timeout refuses a table that stays in use. No NOWAIT: autovacuum holds a
+# table for a moment and leaves when another session waits, and the provider accounts are
+# already deleted here, so a refusal leaves half a reset.
+_LOCK_APPLICATION_STATEMENT = "LOCK TABLE {} IN ACCESS EXCLUSIVE MODE".format(
     ", ".join(f"public.{table}" for table in ("alembic_version", *APPLICATION_TABLES))
 )
 
