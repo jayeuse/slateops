@@ -665,6 +665,9 @@ class CiWorkflowContractTests(unittest.TestCase):
             docker = Path(folder, "docker")
             docker.write_text(f'#!/bin/sh\necho "$*" >> "{log}"\nexit 1\n')
             docker.chmod(0o755)
+            limit = Path(folder, "timeout")
+            limit.write_text('#!/bin/sh\nshift\nexec "$@"\n')
+            limit.chmod(0o755)
             run = subprocess.run(
                 ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", f"{script}\nwait"],
                 cwd=ROOT / "backend",
@@ -682,8 +685,10 @@ class CiWorkflowContractTests(unittest.TestCase):
 
         # Without this wait, 13 of 20 shards ran into the 30 s limit of `docker create`.
         caddy_step = step.split("- name: Provision pinned native Caddy\n", 1)[1]
-        wait = "timeout 300 bash -c 'while pgrep -x docker >/dev/null; do sleep 1; done'\n"
+        wait = "timeout 220 bash -c 'while pgrep -x docker >/dev/null; do sleep 1; done'\n"
         self.assertIn(wait, caddy_step.split("docker create", 1)[0])
+        # A stalled pull ends before the wait does, so the runner can pull that image again.
+        self.assertIn("nohup timeout 200 docker pull", script)
 
     def test_backend_requires_a_separate_destructive_reset_acceptance_run(self):
         source = self.source("backend.yml")
