@@ -41,7 +41,7 @@ test("Comms shows Sending until its real send receipt is released", async ({
   await expect(page.getByText("Sending…", { exact: true })).toHaveCount(0);
 });
 
-test("Comms Mark unread on fully read history survives refresh until new engagement", async ({
+test("Comms Mark unread on fully read history stays until new engagement", async ({
   page,
 }) => {
   await page.clock.install();

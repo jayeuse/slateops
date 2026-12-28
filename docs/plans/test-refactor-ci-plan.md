@@ -187,8 +187,8 @@ Two full-stack PRs at the same moment will queue. The limit in T1 is for one PR 
 - **First:** A failing test that proves the cause: hold the `markRead` request, change the conversation summary, and expect a second request.
 - **Do:**
   1. **Strong hypothesis.** The effect cleanup cancels a running `markRead`. The error handler clears `sent.current` only when the request was not cancelled. So the mark is never sent again.
-  2. If the test proves it, clear the sent marker on a cancel too.
-  3. `CO-41`: the title says "survives refresh", but the test never reloads. Add `page.reload()` and assert that the mark is still there.
+  2. The test proves it. Never cancel a mark that was sent. A resend cannot work after the person leaves the channel.
+  3. `CO-41`: the title said "survives refresh", but the test never reloads, and on `main` a reload clears the mark. Owner decision (2026-12-28): keep that behavior and correct the title.
   4. Remove both entries from `flaky.json`.
 - **Keep:** Both tests in full. Each one owns a row in `comms.md` (L74, L75).
 - **Verify:**
@@ -784,7 +784,7 @@ States: not started, in progress, PR open, merged, dropped.
 |---|---|
 | PR-01 | Merged: #343. Slowest http shard 1.21 times the mean |
 | PR-02 | Merged: #344 |
-| PR-03 | In progress. **Stopped** for the owner (5.4, condition 5): on `main`, a page reload clears a "Mark unread" reminder |
+| PR-03 | In progress |
 | PR-04 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
