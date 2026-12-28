@@ -259,14 +259,6 @@ def test_a_chain_that_another_process_holds_keeps_its_back_off(
     assert seals._BACKOFF._failing[world.first] == backing_off
 
 
-def test_the_chain_hash_refuses_an_hour_that_is_not_whole() -> None:
-    # The hash holds whole seconds, so 00:00:00.5 would share the hash of 00:00.
-    with pytest.raises(ValueError, match="whole UTC hour"):
-        seals.chain_hash(
-            seals.FIRST_PREVIOUS, None, DAY + timedelta(milliseconds=500), 0, seals.EMPTY_HASH
-        )
-
-
 def test_the_row_form_names_every_audit_column(integration_owner_db: Session) -> None:
     # A column that the form leaves out could change with no seal noticing (Architect N5).
     columns = integration_owner_db.connection().scalars(

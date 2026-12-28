@@ -128,32 +128,25 @@ def test_settings_require_a_private_es256_realtime_key(mutation) -> None:
     assert rejected not in str(error.value)
 
 
-@pytest.mark.parametrize("concurrency", [1, 2])
-def test_settings_reserve_capacity_for_connection_admission_sse_and_http(
-    concurrency: int,
-) -> None:
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        # One request slot each for the connection admission, the event stream, and HTTP.
+        ("server_max_concurrency", 1),
+        ("server_max_concurrency", 2),
+        # Zero threads would never run an automation; many would drain the API pool.
+        ("automation_workers", 0),
+        ("automation_workers", 17),
+        # Zero would serve nothing; each process adds a full database pool and its threads.
+        ("api_workers", 0),
+        ("api_workers", 9),
+    ],
+)
+def test_settings_bound_concurrency_and_the_worker_counts(setting: str, value: int) -> None:
     with pytest.raises(ValidationError) as error:
-        Settings(**settings_values(server_max_concurrency=concurrency), _env_file=None)
+        Settings(**settings_values(**{setting: value}), _env_file=None)
 
-    assert "server_max_concurrency" in str(error.value)
-
-
-@pytest.mark.parametrize("lanes", [0, 17])
-def test_settings_bound_the_automation_worker_threads(lanes: int) -> None:
-    # Zero threads would never run an automation; many would drain the API pool.
-    with pytest.raises(ValidationError) as error:
-        Settings(**settings_values(automation_workers=lanes), _env_file=None)
-
-    assert "automation_workers" in str(error.value)
-
-
-@pytest.mark.parametrize("workers", [0, 9])
-def test_settings_bound_the_api_worker_processes(workers: int) -> None:
-    # Zero would serve nothing; each process adds a full database pool and its threads.
-    with pytest.raises(ValidationError) as error:
-        Settings(**settings_values(api_workers=workers), _env_file=None)
-
-    assert "api_workers" in str(error.value)
+    assert setting in str(error.value)
 
 
 def test_settings_accepts_the_minimum_sse_safe_concurrency() -> None:

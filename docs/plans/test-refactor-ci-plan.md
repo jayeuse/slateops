@@ -796,6 +796,8 @@ States: not started, in progress, PR open, merged, dropped.
 
 On 2026-12-28 the owner delegated every "stop and wait for the owner" of this plan, Gate G1 included. The stop still means: find the cause, decide, and record the decision here or in the PR. It never permits a weaker check.
 
+On 2026-12-29 the executor found that the audit did not name the restorations of October 2026. That review restored tests in their old layer when only a unit table or an isolated table held the same inputs (ledger tags `MF` and `AR`). The cards of stage 4 are newer and the owner approved them, so they win: the inputs move down, and one refused request with its no-write proof stays in the old layer. A card that touches such a test must name the older ledger row.
+
 | Card | State |
 |---|---|
 | PR-01 | Merged: #343. Slowest http shard 1.21 times the mean |
@@ -832,5 +834,6 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-29 | Merged: #383. `BE4-24` stays: no other test proves the exact list of dependencies |
 | PR-30 | Merged: #384. `BE4-30` stays as it is: one shared client saved no time |
 | PR-31 | Merged: #385. `BE1-02` keeps two more rows, `thread-keyword` and `personal-follow-off`, because no unit test can prove them |
-| PR-32 to PR-38 | Not started |
+| PR-32 | Merged: #386. The mutation tool finds nothing to change in `security_schemas.py` that a test can catch, so there is no score before or after |
+| PR-33 to PR-38 | Not started |
 
