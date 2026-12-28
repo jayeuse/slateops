@@ -175,11 +175,14 @@ class CiWorkflowContractTests(unittest.TestCase):
         # One isolated test drives next dev in Chromium.
         self.assertIn("playwright install chromium", isolated)
         self.assertNotIn("download-artifact", isolated)
-        for shard in range(1, 9):
-            with self.subTest(shard=shard):
-                self.assertIn(f"duration-shard: {shard}", source)
+        # The matrix, the planner and the receipt must name the same number of shards: a
+        # missing shard would leave out its test files without a failure.
+        self.assertEqual(
+            re.findall(r"- suite: (http \d+/\d+)\n +duration-shard: (\d+)\n", source),
+            [(f"http {shard}/16", str(shard)) for shard in range(1, 17)],
+        )
         self.assertNotIn("--shard=", source)
-        self.assertIn("--shard ${{ matrix.duration-shard }} --shards 8", source)
+        self.assertIn("--shard ${{ matrix.duration-shard }} --shards 16 ", source)
         self.assertIn("--weights tests/http/.test-durations.json", source)
         self.assertIn("--project=http --list --reporter=json", source)
         self.assertIn("python3 ../scripts/playwright_shards.py plan", source)
@@ -556,7 +559,7 @@ class CiWorkflowContractTests(unittest.TestCase):
                 self.assertIn(f"frontend/{report}.metadata.txt", upload)
                 self.assertIn("retention-days: 14", upload)
                 self.assertIn("if-no-files-found: error", upload)
-        self.assertIn("duration-shard=%s/8", http)
+        self.assertIn("duration-shard=%s/16", http)
         self.assertIn("frontend/test-results/ci/assignment.json", http)
 
     def test_frontend_has_no_production_container_or_runtime_contract(self):
