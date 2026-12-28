@@ -1,6 +1,5 @@
 """Structure readbacks see every row, not only the API's first page."""
 
-from datetime import date
 from uuid import uuid4
 
 import httpx
@@ -8,10 +7,9 @@ import httpx
 from operations.sample.client import SampleClient
 from operations.sample.controls.comms_structure import plan_structure_controls
 from operations.sample.controls.comms_structure_common import StructureRun
-from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext
-from operations.sample.scenario import build_dataset
 from tests.operations.sample.client_support import login_reply
+from tests.operations.sample.sample_datasets import sample_dataset
 
 ORG = "0190a000-0000-7000-8000-00000000000a"
 
@@ -52,7 +50,7 @@ def test_member_readback_reads_every_page(tmp_path) -> None:
             },
         )
 
-    dataset = build_dataset("small", organization=get_pack("harbor"), anchor_date=date(2026, 9, 30))
+    dataset = sample_dataset("small", pack="harbor")
     action = plan_structure_controls(dataset)[0]
     with SampleClient(
         "https://api.example.test",

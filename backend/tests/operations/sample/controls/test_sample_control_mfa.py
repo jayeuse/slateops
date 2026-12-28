@@ -5,17 +5,15 @@ import re
 from contextlib import ExitStack
 from copy import deepcopy
 from dataclasses import replace
-from datetime import date
 from uuid import uuid4
 
 import httpx
 import pytest
 
 from operations.sample.client import SampleClient, SampleWriteOutcomeUnknown
-from operations.sample.packs import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.population.people import SampleActorCredential
-from operations.sample.scenario import build_dataset
+from tests.operations.sample.sample_datasets import sample_dataset
 
 ORIGIN = "http://127.0.0.1:3000"
 PASSWORD = "owned-fixture-password"
@@ -281,9 +279,7 @@ def setup_mfa(tmp_path, monkeypatch):
     with ExitStack() as stack:
 
         def setup(pack="harbor", fault=None):
-            dataset = build_dataset(
-                "small", seed=42, anchor_date=date(2026, 9, 30), organization=get_pack(pack)
-            )
+            dataset = sample_dataset("small", pack=pack)
             server = MfaServer(dataset, fault)
 
             def new_client():
@@ -330,9 +326,7 @@ def test_mfa_plan_uses_two_distinct_owned_active_members(pack):
     from operations.sample.controls.reads import plan_read_controls
     from operations.sample.phases.plan import plan_phases
 
-    dataset = build_dataset(
-        "small", seed=42, anchor_date=date(2026, 9, 30), organization=get_pack(pack)
-    )
+    dataset = sample_dataset("small", pack=pack)
     eligible = {
         p.key
         for p in dataset.organization.actors.people

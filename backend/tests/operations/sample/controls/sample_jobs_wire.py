@@ -4,14 +4,21 @@ import copy
 import csv
 import io
 import json
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, time, timedelta
+from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import httpx
 
-from tests.operations.sample.client_support import login_response
+from operations.sample.blueprint import SampleDataset
+from operations.sample.packs.phase_types import PhaseAction
+from operations.sample.phases.actions import PhaseExecutionContext
+from tests.operations.sample.client_support import login_response, signed_in_client
 from tests.operations.sample.controls.sample_lifecycle_wire import _LifecycleWire
 from tests.operations.sample.controls.test_sample_control_sandbox import ADMIN_ID
+from tests.operations.sample.sample_datasets import private_copy
 
 
 class Clock:
@@ -335,3 +342,34 @@ class JobsWire:
             self.purged = self.fault != "retained_report"
             return httpx.Response(200, json={"operation_id": str(uuid4()), "impact": self.impact()})
         return None
+
+
+@dataclass
+class JobsSnapshot:
+    dataset: SampleDataset
+    wire: JobsWire
+    context: PhaseExecutionContext
+    actions: tuple[PhaseAction, ...]
+    pairs: list[tuple[PhaseAction, dict[str, Any]]]
+    done: int
+    journal: bytes
+
+
+def copy_jobs_snapshot(snapshot: JobsSnapshot) -> JobsSnapshot:
+    return private_copy(snapshot)
+
+
+def restore_jobs_snapshot(
+    snapshot: JobsSnapshot, tmp_path: Path
+) -> tuple[JobsSnapshot, PhaseExecutionContext]:
+    copied = copy_jobs_snapshot(snapshot)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        login = login_response(request)
+        if login is not None:
+            return login
+        return copied.wire.handle(request)
+
+    client = signed_in_client(tmp_path, handler)
+    (tmp_path / "requests.jsonl").write_bytes(copied.journal)
+    return copied, replace(copied.context, clients={"admin": client})

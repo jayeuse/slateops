@@ -1,14 +1,12 @@
 """Comms control evidence proves each declared actor and each planned refusal (F12)."""
 
-from datetime import date
 from uuid import uuid4
 
 import pytest
 
 from operations.sample.controls.actions import plan_controls
 from operations.sample.controls.request_verification import verify_request_evidence
-from operations.sample.packs.registry import get_pack
-from operations.sample.scenario import build_dataset
+from tests.operations.sample.sample_datasets import sample_dataset
 
 ADMIN = str(uuid4())
 EXPORTS = "/api/comms/exports"
@@ -16,7 +14,7 @@ SCHEDULES = "/api/comms/scheduled-messages"
 
 
 def _setup():
-    dataset = build_dataset("small", 42, date(2026, 9, 30), organization=get_pack("school"))
+    dataset = sample_dataset("small", pack="school")
     action = next(a for a in plan_controls(dataset) if a.key == "control:comms:primary-jobs")
     member = action.values["member_key"]
     outsider = next(

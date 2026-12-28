@@ -838,5 +838,6 @@ On 2026-12-29 the executor found that the audit did not name the restorations of
 | PR-33 | Merged: #387 |
 | PR-34 | Merged: #388. The mutation tool finds nothing to change in `backups/schemas.py`, so there is no score before or after |
 | PR-35 | Merged: #389. `OP1-03` stays as it is: every check with more than 5% of the time reads a value that depends on the seed |
-| PR-36 to PR-38 | Not started |
+| PR-36 | Merged: #390. The control tests went from 368 s to 221 s of test time. Most of the gain is the shared dataset. `OP2-23`, `24`, `26` and `28` share only the dataset, because a shared state would save less than 2 s. The sample mutation tool does not cover the control modules, so the proof is a comparison: the errors and verifier results of the control tests are the same before and after |
+| PR-37 to PR-38 | Not started |
 

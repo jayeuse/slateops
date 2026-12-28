@@ -71,6 +71,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: the input rules of records, worksheets and automations are now checked without a database, so the checks finish sooner. (#387)
 - Internal: the input rules of files, backups and charts are now checked without a database, so the checks finish sooner. (#388)
 - Internal: the sample data checks share their preparation, so they finish sooner. (#389)
+- Internal: the sample control checks start from a prepared state, so they finish sooner. (#390)
 - Internal: the automated server checks run in more parallel parts. (#353)
 - Internal: the automated database checks start sooner on each change. (#352)
 - Internal: the automated browser checks finish in about half the time. (#351)

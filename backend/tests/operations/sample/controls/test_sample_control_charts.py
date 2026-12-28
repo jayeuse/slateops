@@ -3,7 +3,6 @@
 import json
 from copy import deepcopy
 from dataclasses import replace
-from datetime import date
 
 import httpx
 import pytest
@@ -12,23 +11,17 @@ from operations.sample.client import SampleClient
 from operations.sample.controls.charts import plan_chart_control
 from operations.sample.controls.openview import execute_openview_control
 from operations.sample.controls.openview_queries import select_openview_target
-from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext
 from operations.sample.phases.planning import _manager_key
-from operations.sample.scenario import build_dataset
 from tests.operations.sample.controls.sample_chart_query_wire import corrupt_boundary_receipts
 from tests.operations.sample.controls.sample_chart_wire import ChartWire, identity
+from tests.operations.sample.sample_datasets import sample_dataset
 
 
 @pytest.fixture
 def chart_setup(tmp_path, request):
     pack_key = getattr(request, "param", "harbor")
-    dataset = build_dataset(
-        "small",
-        42,
-        date(2026, 9, 30),
-        organization=get_pack("harbor" if pack_key == "neutral" else pack_key),
-    )
+    dataset = sample_dataset("small", pack="harbor" if pack_key == "neutral" else pack_key)
     if pack_key == "neutral":
         pack = dataset.organization
         _, selected, manager = select_openview_target(dataset)

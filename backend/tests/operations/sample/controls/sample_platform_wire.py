@@ -2,6 +2,9 @@
 
 import copy
 import json
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
@@ -14,11 +17,15 @@ from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.records.import_router import RecordImportRequest
 from app.systems.sandbox.records.importing import creation_schema_digest
 from app.systems.sandbox.records.query_schemas import RecordQuery
-from tests.operations.sample.client_support import login_response
+from operations.sample.blueprint import SampleDataset
+from operations.sample.packs.phase_types import PhaseAction
+from operations.sample.phases.actions import PhaseExecutionContext
+from tests.operations.sample.client_support import login_response, signed_in_client
 from tests.operations.sample.controls.sample_lifecycle_wire import _LifecycleWire
 from tests.operations.sample.controls.sample_platform_export import export_response
 from tests.operations.sample.controls.sample_record_batch import batch_response
 from tests.operations.sample.controls.test_sample_control_sandbox import ADMIN_ID
+from tests.operations.sample.sample_datasets import private_copy
 
 
 class PlatformWire:
@@ -465,3 +472,34 @@ class PlatformWire:
                 "board_id": self.ids["board"],
             },
         }
+
+
+@dataclass
+class PlatformSnapshot:
+    dataset: SampleDataset
+    wire: PlatformWire
+    context: PhaseExecutionContext
+    actions: tuple[PhaseAction, ...]
+    results: list[dict[str, Any]]
+    done: int
+    journal: bytes
+
+
+def copy_platform_snapshot(snapshot: PlatformSnapshot) -> PlatformSnapshot:
+    return private_copy(snapshot)
+
+
+def restore_platform_snapshot(
+    snapshot: PlatformSnapshot, tmp_path: Path
+) -> tuple[PlatformSnapshot, PhaseExecutionContext]:
+    copied = copy_platform_snapshot(snapshot)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        login = login_response(request)
+        if login is not None:
+            return login
+        return copied.wire.handle(request)
+
+    client = signed_in_client(tmp_path, handler)
+    (tmp_path / "requests.jsonl").write_bytes(copied.journal)
+    return copied, replace(copied.context, clients={"admin": client})

@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from contextlib import ExitStack
 from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
 
@@ -27,13 +26,11 @@ from operations.sample.controls.automations import (
 )
 from operations.sample.controls.calculated_fields import plan_calculated_field_controls
 from operations.sample.controls.request_verification import verify_request_evidence
-from operations.sample.packs.registry import get_pack, pack_keys
+from operations.sample.packs.registry import pack_keys
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
-from operations.sample.scenario import build_dataset
 from operations.sample.verification.route_coverage import SEEDER_ROUTES, read_route_evidence
 from tests.operations.sample.client_support import login_reply
-
-ANCHOR = datetime(2026, 9, 30, tzinfo=UTC).date()
+from tests.operations.sample.sample_datasets import sample_dataset
 
 
 def _uuid(label: str) -> str:
@@ -53,7 +50,7 @@ def test_the_control_owns_every_automation_route_of_the_coverage_list() -> None:
 def test_automation_control_plans_a_numeric_module_and_record_for_every_pack(
     pack_key: str,
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack(pack_key))
+    dataset = sample_dataset("small", pack=pack_key)
     actions = plan_automation_controls(dataset)
     assert len(actions) == 1
     action = actions[0]
@@ -77,7 +74,7 @@ def test_automation_control_plans_a_numeric_module_and_record_for_every_pack(
 
 
 def test_automation_control_plans_date_and_schedule_and_skips_missing_date_field() -> None:
-    harbor = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    harbor = sample_dataset("small", pack="harbor")
     [harbor_action] = plan_automation_controls(harbor)
     assert "date_field_key" in harbor_action.values
     assert harbor_action.values["date_rule_name"] == "Upcoming date notice"
@@ -110,7 +107,7 @@ def test_automation_control_plans_date_and_schedule_and_skips_missing_date_field
     assert no_date_action.expected_end_state["date_automation_deleted"] is False
     assert no_date_action.expected_end_state["scheduled_automation_deleted"] is True
 
-    manufacturer = build_dataset("small", 42, ANCHOR, organization=get_pack("manufacturer"))
+    manufacturer = sample_dataset("small", pack="manufacturer")
     [mfg_action] = plan_automation_controls(manufacturer)
     assert "date_field_key" not in mfg_action.values
     assert mfg_action.expected_end_state["date_automation_deleted"] is False
@@ -120,7 +117,7 @@ def test_automation_control_plans_date_and_schedule_and_skips_missing_date_field
 def test_automation_control_guards_missing_phases_numbers_records_and_manager(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    dataset = sample_dataset("small", pack="harbor")
     no_phases = replace(dataset, organization=replace(dataset.organization, phases=None))
     assert plan_automation_controls(no_phases) == ()
 
@@ -161,7 +158,7 @@ def test_automation_control_guards_missing_phases_numbers_records_and_manager(
 def test_automation_control_calls_all_nine_routes_and_deletes_rule(
     tmp_path: Path, pack_key: str
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack(pack_key))
+    dataset = sample_dataset("small", pack=pack_key)
     [action] = plan_automation_controls(dataset)
     department_key = str(action.values["department_key"])
     module_key = str(action.values["module_key"])
@@ -621,7 +618,7 @@ def test_automation_control_calls_all_nine_routes_and_deletes_rule(
 def test_automation_control_refuses_missing_updated_at_missing_list_item_and_unplanned_action(
     tmp_path: Path,
 ) -> None:
-    dataset = build_dataset("small", 42, ANCHOR, organization=get_pack("harbor"))
+    dataset = sample_dataset("small", pack="harbor")
     [action] = plan_automation_controls(dataset)
     department_key = str(action.values["department_key"])
     module_key = str(action.values["module_key"])

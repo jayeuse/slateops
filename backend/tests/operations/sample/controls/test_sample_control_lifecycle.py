@@ -5,8 +5,9 @@ from __future__ import annotations
 import copy
 import json
 import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import httpx
@@ -22,12 +23,18 @@ from operations.sample.controls.sandbox import (
     verify_sandbox_controls,
 )
 from operations.sample.phases.actions import SamplePhaseActionError
-from tests.operations.sample.controls.sample_sandbox_control_wire import SandboxControlWire
+from tests.operations.sample.controls.sample_sandbox_control_wire import (
+    SandboxControlWire,
+    SandboxSnapshot,
+    copy_sandbox_snapshot,
+    restore_sandbox_snapshot,
+)
 from tests.operations.sample.controls.test_sample_control_sandbox import (
     ADMIN_ID,
     _context,
     _dataset,
 )
+from tests.operations.sample.sample_datasets import mutation_aware_cache
 
 
 @pytest.mark.parametrize("pack_key", ("harbor", "school"))
@@ -73,6 +80,27 @@ def _route(request: httpx.Request) -> tuple[str, str]:
             rf"/api/{resource}/[0-9a-f-]{{36}}", f"/api/{resource}/{{{parameter}_id}}", path
         )
     return request.method, path
+
+
+@mutation_aware_cache
+def _sandbox_snapshot(pack_key: str = "harbor", completed: bool = False) -> SandboxSnapshot:
+    dataset = _dataset(pack_key)
+    actions = plan_sandbox_controls(dataset)
+    wire = SandboxControlWire(dataset, actions, "none")
+    with TemporaryDirectory() as directory:
+        tmp_path = Path(directory)
+        context = _context(tmp_path, wire.handle)
+        wire.prepare(context, tmp_path / "requests.jsonl")
+        results: list[dict[str, object]] = []
+        if completed:
+            for action in actions:
+                wire.begin_action(action)
+                results.append(execute_sandbox_control(action, dataset, context))
+        journal = (tmp_path / "requests.jsonl").read_bytes()
+        context.clients["admin"].close()
+        return SandboxSnapshot(
+            dataset, actions, wire, results, replace(context, clients={}), journal
+        )
 
 
 @pytest.mark.parametrize(
@@ -144,13 +172,24 @@ def _route(request: httpx.Request) -> tuple[str, str]:
 def test_sandbox_controls_use_ui_shapes_and_complete_version_work(
     tmp_path: Path, pack_key: str, fault: str
 ) -> None:
-    dataset = _dataset(pack_key)
-    actions = plan_sandbox_controls(dataset)
-    wire = SandboxControlWire(dataset, actions, fault)
-    context = _context(tmp_path, wire.handle)
+    snapshot = None
+    if fault in {"none", "history_export_valid"}:
+        dataset = _dataset(pack_key)
+        actions = plan_sandbox_controls(dataset)
+        wire = SandboxControlWire(dataset, actions, fault)
+        context = _context(tmp_path, wire.handle)
+    elif fault.startswith("final_"):
+        snapshot, context = restore_sandbox_snapshot(
+            _sandbox_snapshot(pack_key, completed=True), tmp_path
+        )
+        dataset, actions, wire = snapshot.dataset, snapshot.actions, snapshot.wire
+        wire.control_fault = fault
+    else:
+        snapshot, context = restore_sandbox_snapshot(_sandbox_snapshot(pack_key), tmp_path)
+        dataset, actions, wire = snapshot.dataset, snapshot.actions, snapshot.wire
+        wire.control_fault = fault
+    lifecycle, requests = wire.lifecycle, wire.requests
     try:
-        wire.prepare(context, tmp_path / "requests.jsonl")
-        lifecycle, requests = wire.lifecycle, wire.requests
         if fault not in {"none", "history_export_valid"} and not fault.startswith("final_"):
             expected_steps = {
                 "bad_snapshot": "read_lifecycle_snapshot",
@@ -202,10 +241,16 @@ def test_sandbox_controls_use_ui_shapes_and_complete_version_work(
             else:
                 assert raised.value.step == expected_steps.get(fault, "read_fixture_bindings")
             return
-        results = []
-        for action in actions:
-            wire.begin_action(action)
-            results.append(execute_sandbox_control(action, dataset, context))
+        if fault.startswith("final_"):
+            assert snapshot is not None
+            results = snapshot.results
+            lifecycle.fault = fault
+        else:
+            wire.prepare(context, tmp_path / "requests.jsonl")
+            results = []
+            for action in actions:
+                wire.begin_action(action)
+                results.append(execute_sandbox_control(action, dataset, context))
         by_key = {result["action_key"]: result for result in results}
         lifecycle_actions = [
             action for action in actions if action.values["operation"] in OPERATIONS
@@ -450,3 +495,22 @@ def test_sandbox_history_export_matches_independent_stored_snapshots(
         assert wire.import_checkpoint_id not in wire.history
     finally:
         client.close()
+
+
+def test_sandbox_snapshot_copies_do_not_share_mutable_state() -> None:
+    original = _sandbox_snapshot("harbor", completed=True)
+    first = copy_sandbox_snapshot(original)
+    first.wire.document["design"]["departments"].clear()
+    first.wire.revision += 10
+    first.results[0]["outcome"] = "changed"
+    first.context.runtime_mappings["sandbox_versions"]["published"] = "changed"
+    second = copy_sandbox_snapshot(original)
+    assert second.wire is not original.wire
+    assert second.wire.document == original.wire.document
+    assert second.wire.revision == original.wire.revision
+    assert second.results == original.results
+    assert second.context.runtime_mappings == original.context.runtime_mappings
+    assert second.wire.history.owner is second.wire
+    assert second.wire.lifecycle.owner is second.wire
+    assert second.wire.lifecycle.derived.lifecycle is second.wire.lifecycle
+    assert second.wire.lifecycle.initial_revision() == second.wire.revision

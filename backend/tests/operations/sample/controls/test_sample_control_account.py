@@ -4,18 +4,16 @@ import base64
 import json
 import time
 from dataclasses import replace
-from datetime import date
 from uuid import uuid4
 
 import httpx
 import pytest
 
 from operations.sample.client import SampleClient, SampleWriteOutcomeUnknown
-from operations.sample.packs import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.population import invitations as sample_invitations
 from operations.sample.population.people import SampleActorCredential
-from operations.sample.scenario import build_dataset
+from tests.operations.sample.sample_datasets import sample_dataset
 
 ORIGIN = "http://127.0.0.1:3000"
 PASSWORD = "original-fixture-password"
@@ -33,9 +31,7 @@ def test_account_planning_requires_active_non_admin_pack_person_without_pack_ide
 ) -> None:
     from operations.sample.controls.account import plan_account_controls
 
-    dataset = build_dataset(
-        "small", seed=42, anchor_date=date(2026, 9, 30), organization=get_pack(pack_key)
-    )
+    dataset = sample_dataset("small", pack=pack_key)
     plan = plan_account_controls(dataset)
     assert len(plan) == 1 and plan[0].kind == "account_controls"
     target = next(
@@ -206,7 +202,7 @@ class AccountServer:
 def _setup(tmp_path, monkeypatch, *, uncertain_password=False, server_type=AccountServer):
     from operations.sample.controls.account import plan_account_controls
 
-    dataset = build_dataset("small", seed=42, anchor_date=date(2026, 9, 30))
+    dataset = sample_dataset("small", pack="harbor")
     action = plan_account_controls(dataset)[0]
     person = next(
         person for person in dataset.organization.actors.people if person.key == action.actor_key
@@ -370,7 +366,7 @@ def test_account_action_refuses_an_admin_target_before_transport(tmp_path, monke
 def test_account_verification_cannot_accept_missing_execution_evidence() -> None:
     from operations.sample.controls.account import verify_account_controls
 
-    dataset = build_dataset("small", seed=42, anchor_date=date(2026, 9, 30))
+    dataset = sample_dataset("small", pack="harbor")
     counts, issues = verify_account_controls(None, dataset, {}, ADMIN_ID)
     assert issues and counts.get("account_control_actions", 0) == 0
 

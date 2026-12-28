@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date
 from re import escape, split
 from uuid import NAMESPACE_URL, uuid5
 
@@ -23,15 +22,15 @@ from app.systems.sandbox.records.query_schemas import (
 from app.systems.sandbox.records.schemas import RecordCreate, RecordUpdate
 from app.systems.sandbox.relationships.schemas import RelationshipCreate
 from operations.sample.client import SampleClient
-from operations.sample.packs.registry import get_pack, pack_keys
+from operations.sample.packs.registry import pack_keys
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
-from operations.sample.scenario import build_dataset
 from tests.operations.sample.client_support import login_reply
 from tests.operations.sample.controls.sample_openview_snapshots import snapshot_response
 from tests.operations.sample.controls.sample_purge_wire import SamplePurgeWire, report_fixture
 from tests.operations.sample.controls.test_sample_control_openview_plan import (
     INCUMBENT_OPENVIEW_ROUTES,
 )
+from tests.operations.sample.sample_datasets import sample_dataset
 
 
 def _uuid(value: str) -> str:
@@ -69,9 +68,7 @@ def test_openview_executor_sends_every_declared_route_with_server_request_shapes
         plan_openview_controls,
     )
 
-    dataset = build_dataset(
-        "small", seed=42, anchor_date=date(2026, 9, 30), organization=get_pack(pack_key)
-    )
+    dataset = sample_dataset("small", pack=pack_key)
     actions = tuple(
         action
         for action in plan_openview_controls(dataset)

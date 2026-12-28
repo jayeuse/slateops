@@ -2,7 +2,10 @@
 
 import copy
 import json
+from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import httpx
@@ -13,9 +16,14 @@ from operations.sample.controls.actions import execute_control_action, plan_cont
 from operations.sample.controls.platform import OPERATIONS
 from operations.sample.controls.sandbox import OPERATIONS as LIFECYCLE_OPERATIONS
 from operations.sample.phases.actions import SamplePhaseActionError
-from tests.operations.sample.controls.sample_platform_wire import PlatformWire
+from tests.operations.sample.controls.sample_platform_wire import (
+    PlatformSnapshot,
+    PlatformWire,
+    restore_platform_snapshot,
+)
 from tests.operations.sample.controls.sample_record_batch import batch_response
 from tests.operations.sample.controls.test_sample_control_sandbox import _context, _dataset
+from tests.operations.sample.sample_datasets import mutation_aware_cache
 
 BATCH_PATH = "/api/records/batch-update"
 
@@ -138,6 +146,28 @@ def _execute(tmp_path, monkeypatch, wire):
             if action.values["operation"] == OPERATIONS[2]:
                 return result, context
     raise AssertionError("Export control was not planned")
+
+
+@mutation_aware_cache
+def _batch_snapshot() -> PlatformSnapshot:
+    dataset = _dataset("harbor")
+    wire = BatchWire(dataset)
+    with TemporaryDirectory() as directory:
+        tmp_path = Path(directory)
+        context = _context(tmp_path, wire.handle)
+        wire.bind(context)
+        actions = tuple(
+            action
+            for action in plan_controls(dataset)
+            if action.values["operation"] in (*OPERATIONS, *LIFECYCLE_OPERATIONS)
+        )
+        for action in actions[:3]:
+            execute_control_action(action, dataset, context)
+        journal = (tmp_path / "requests.jsonl").read_bytes()
+        context.clients["admin"].close()
+        return PlatformSnapshot(
+            dataset, wire, replace(context, clients={}), actions, [], 3, journal
+        )
 
 
 @pytest.mark.parametrize("pack_key", ("harbor", "school"))
@@ -325,21 +355,31 @@ def test_batch_control_refuses_unconfirmed_outcomes_without_retry_or_purge(
     monkeypatch,
     fault,
 ):
-    wire = BatchWire(_dataset("harbor"), fault)
-    with pytest.raises((SamplePhaseActionError, SampleWriteOutcomeUnknown)) as caught:
-        _execute(tmp_path, monkeypatch, wire)
-    assert len(wire.batches) == (
-        2
-        if fault in {"stale_as_updated", "stale_changed", "stale_title_changed"}
-        else 3
-        if fault.startswith("restore_")
-        else 1
-    )
-    assert wire.purges == 0
-    assert not any(
-        request.method == "DELETE" and request.url.path.startswith("/api/records/")
-        for request in wire.requests
-    )
-    if fault not in {"restore_state", "restore_title_state"}:
-        assert not any(request.url.path == "/api/records/export" for request in wire.requests)
-    assert "private-canary" not in str(caught.value)
+    snapshot, context = restore_platform_snapshot(_batch_snapshot(), tmp_path)
+    dataset, wire = snapshot.dataset, snapshot.wire
+    wire.batch_fault = fault
+    monkeypatch.setattr("operations.sample.controls.openview_purge._PURGE_POLL_SECONDS", 0)
+    try:
+        def run_controls() -> None:
+            for action in snapshot.actions[snapshot.done :]:
+                execute_control_action(action, dataset, context)
+
+        with pytest.raises((SamplePhaseActionError, SampleWriteOutcomeUnknown)) as caught:
+            run_controls()
+        assert len(wire.batches) == (
+            2
+            if fault in {"stale_as_updated", "stale_changed", "stale_title_changed"}
+            else 3
+            if fault.startswith("restore_")
+            else 1
+        )
+        assert wire.purges == 0
+        assert not any(
+            request.method == "DELETE" and request.url.path.startswith("/api/records/")
+            for request in wire.requests
+        )
+        if fault not in {"restore_state", "restore_title_state"}:
+            assert not any(request.url.path == "/api/records/export" for request in wire.requests)
+        assert "private-canary" not in str(caught.value)
+    finally:
+        context.clients["admin"].close()

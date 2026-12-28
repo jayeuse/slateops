@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 from uuid import uuid4
 
@@ -21,6 +22,12 @@ from operations.sample.controls.actions import plan_controls
 from operations.sample.packs.phase_types import PhaseAction
 from operations.sample.phases.plan import phase_action_to_manifest
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.controls.sample_platform_wire import (
+    PlatformSnapshot,
+    PlatformWire,
+    restore_platform_snapshot,
+)
+from tests.operations.sample.sample_datasets import mutation_aware_cache
 
 ADMIN_ID = "55555555-5555-4555-8555-555555555555"
 OPERATOR_ID = "0b6f1f5e-2c39-4f4e-9d0a-0c2bb1f6a1d4"
@@ -157,6 +164,41 @@ def test_control_verifier_checks_request_and_all_final_families(
     assert all(counts[f"family_{index}"] == 1 for index in range(5))
 
 
+@mutation_aware_cache
+def _verification_snapshot() -> PlatformSnapshot:
+    import operations.sample.controls.openview_purge as frozen_helpers
+    from operations.sample.controls.actions import execute_control_action
+    from operations.sample.controls.platform import OPERATIONS
+    from tests.operations.sample.controls.test_sample_control_sandbox import _context
+
+    dataset = build_dataset("small", seed=83, anchor_date=date(2026, 10, 2))
+    wire = PlatformWire(dataset)
+    with TemporaryDirectory() as directory:
+        tmp_path = Path(directory)
+        context = _context(tmp_path, wire.handle)
+        wire.bind(context)
+        actions = tuple(
+            row for row in plan_controls(dataset) if row.values["operation"] in OPERATIONS
+        )
+        setup = next(
+            row
+            for row in plan_controls(dataset)
+            if row.values["operation"] == "prepare_lifecycle_bindings"
+        )
+        old = frozen_helpers._PURGE_POLL_SECONDS
+        frozen_helpers._PURGE_POLL_SECONDS = 0
+        try:
+            execute_control_action(setup, dataset, context)
+            results = [execute_control_action(row, dataset, context) for row in actions]
+        finally:
+            frozen_helpers._PURGE_POLL_SECONDS = old
+        journal = (tmp_path / "requests.jsonl").read_bytes()
+        context.clients["admin"].close()
+        return PlatformSnapshot(
+            dataset, wire, replace(context, clients={}), actions, results, 0, journal
+        )
+
+
 @pytest.mark.parametrize(
     "fault",
     (
@@ -185,25 +227,35 @@ def test_platform_verification_requires_exact_requests_and_restored_state(
 ):
     import operations.sample.controls.openview_purge as frozen_helpers
     from operations.sample.controls.actions import execute_control_action
-    from tests.operations.sample.controls.sample_platform_wire import PlatformWire
+    from operations.sample.controls.platform import OPERATIONS
     from tests.operations.sample.controls.test_sample_control_sandbox import _context
 
     monkeypatch.setattr(frozen_helpers, "_PURGE_POLL_SECONDS", 0)
-    dataset = build_dataset("small", seed=83, anchor_date=date(2026, 10, 2))
-    wire = PlatformWire(dataset)
-    context = _context(tmp_path, wire.handle)
-    wire.bind(context)
-    from operations.sample.controls.platform import OPERATIONS
-
-    actions = tuple(row for row in plan_controls(dataset) if row.values["operation"] in OPERATIONS)
-    setup = next(
-        row
-        for row in plan_controls(dataset)
-        if row.values["operation"] == "prepare_lifecycle_bindings"
-    )
+    setup = None
+    results = None
+    if fault == "none":
+        dataset = build_dataset("small", seed=83, anchor_date=date(2026, 10, 2))
+        wire = PlatformWire(dataset)
+        context = _context(tmp_path, wire.handle)
+        wire.bind(context)
+        actions = tuple(
+            row for row in plan_controls(dataset) if row.values["operation"] in OPERATIONS
+        )
+        setup = next(
+            row
+            for row in plan_controls(dataset)
+            if row.values["operation"] == "prepare_lifecycle_bindings"
+        )
+    else:
+        snapshot, context = restore_platform_snapshot(_verification_snapshot(), tmp_path)
+        dataset, wire, actions = snapshot.dataset, snapshot.wire, snapshot.actions
+        results = snapshot.results
     try:
-        execute_control_action(setup, dataset, context)
-        results = [execute_control_action(row, dataset, context) for row in actions]
+        if fault == "none":
+            assert setup is not None
+            execute_control_action(setup, dataset, context)
+            results = [execute_control_action(row, dataset, context) for row in actions]
+        assert results is not None
         _patch_plan_and_final_verifiers(monkeypatch, actions[0])
         monkeypatch.setattr(sample_control_actions, "plan_controls", lambda _: actions)
         manifest = {
@@ -492,3 +544,18 @@ def test_search_shape_requires_department_id_only_on_file_rows(
     else:
         with pytest.raises(SamplePhaseActionError, match="Search result shape differs"):
             search_page_contains_target(body, kind, oracle, offset=0, step="search")
+
+
+def test_platform_snapshot_copies_do_not_share_mutable_state() -> None:
+    from tests.operations.sample.controls.sample_platform_wire import copy_platform_snapshot
+
+    original = _verification_snapshot()
+    first = copy_platform_snapshot(original)
+    first.wire.records["changed"] = {"id": "changed"}
+    first.results[0]["outcome"] = "changed"
+    first.context.runtime_mappings.setdefault("platform_records", {})["opening_review"] = "changed"
+    second = copy_platform_snapshot(original)
+    assert second.wire is not original.wire
+    assert second.wire.records == original.wire.records
+    assert second.results == original.results
+    assert second.context.runtime_mappings == original.context.runtime_mappings

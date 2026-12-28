@@ -3,11 +3,19 @@
 import copy
 import hashlib
 import json
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
 import httpx
 
+from operations.sample.blueprint import SampleDataset
+from operations.sample.client import SampleClient
+from operations.sample.packs.phase_types import PhaseAction
+from operations.sample.phases.actions import PhaseExecutionContext
 from tests.operations.sample.client_support import login_reply
+from tests.operations.sample.sample_datasets import private_copy
 
 ADMIN_ID = "6e6a48f9-77c2-44cc-8c4d-2f87a73d47e8"
 RUN_ID = "4e2f9a7c" * 4
@@ -345,3 +353,38 @@ class VersionPruneWire:
                 },
             )
         raise AssertionError("Unexpected synthetic version-prune route: " + method + " " + path)
+
+
+@dataclass
+class PruneSnapshot:
+    dataset: SampleDataset
+    wire: VersionPruneWire
+    context: PhaseExecutionContext
+    action: PhaseAction
+    result: dict[str, Any] | None
+    journal: bytes
+
+
+def copy_prune_snapshot(snapshot: PruneSnapshot) -> PruneSnapshot:
+    return private_copy(snapshot)
+
+
+def restore_prune_snapshot(
+    snapshot: PruneSnapshot, tmp_path: Path
+) -> tuple[PruneSnapshot, PhaseExecutionContext]:
+    copied = copy_prune_snapshot(snapshot)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/auth/login":
+            return login_reply()
+        return copied.wire.handle(request)
+
+    client = SampleClient(
+        "http://sample.test",
+        "http://localhost",
+        tmp_path / "requests.jsonl",
+        transport=httpx.MockTransport(handler),
+    )
+    assert client.login("fixture@example.test", "fixture-only").status_code == 200
+    (tmp_path / "requests.jsonl").write_bytes(copied.journal)
+    return copied, replace(copied.context, clients={"admin": client})

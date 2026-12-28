@@ -2,7 +2,6 @@
 
 import copy
 import json
-from datetime import date
 from uuid import uuid4
 
 import httpx
@@ -12,18 +11,15 @@ from operations.sample.client import SampleClient, SampleWriteOutcomeUnknown
 from operations.sample.controls.account import plan_account_controls
 from operations.sample.controls.actions import execute_control_action
 from operations.sample.controls.mfa import plan_mfa_controls
-from operations.sample.packs import get_pack
 from operations.sample.packs.phase_types import PhaseAction
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.phases.plan import plan_phases
-from operations.sample.scenario import build_dataset
 from tests.operations.sample.controls.sample_profile_wire import ORIGIN, PASSWORD, ProfileWire
+from tests.operations.sample.sample_datasets import sample_dataset
 
 
 def setup(tmp_path, *, pack="harbor", defect=None):
-    dataset = build_dataset(
-        "small", seed=42, anchor_date=date(2026, 9, 30), organization=get_pack(pack)
-    )
+    dataset = sample_dataset("small", pack=pack)
     excluded = {
         key
         for action in (
