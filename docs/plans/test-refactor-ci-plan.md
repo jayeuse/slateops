@@ -821,5 +821,6 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-19, views (`OV1`) | Merged: #372 |
 | PR-19, rules (`OV2`) | Merged: #373 |
 | PR-20 | Merged: #374 |
-| PR-21 to PR-38 | Not started |
+| PR-21 | Merged: #375 |
+| PR-22 to PR-38 | Not started |
 
