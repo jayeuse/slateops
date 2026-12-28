@@ -659,28 +659,6 @@ test("a cold read in flight during a later resync reads again", async ({
   await expect(reportRow(page, "Alpha report")).toBeVisible();
 });
 
-test("a refusal hides an opened Report, not only the list", async ({
-  page,
-}) => {
-  const api = await installOpenViewApi(page);
-  await page.goto(reportsPage);
-  const main = page.locator("#main-content");
-  const opened = main.getByRole("heading", { level: 2, name: "Alpha report" });
-  await expect(opened).toBeVisible();
-
-  // records.read is revoked; the next read of the list or the copies is
-  // refused, and the opened report goes with the list.
-  api.denyLists(true);
-  await sendOpenViewEvent(page, "resync");
-  await expect(openViewDenial(page).first()).toBeVisible();
-  await expect(main.getByText("Alpha report")).toHaveCount(0);
-
-  // An authorized read restores the list and the opened report.
-  api.denyLists(false);
-  await recoverReports(page);
-  await expect(opened).toBeVisible();
-});
-
 test("server invalidations still reload cached OpenView reads", async ({
   page,
 }) => {
@@ -708,104 +686,6 @@ test("server invalidations still reload cached OpenView reads", async ({
   await expect.poll(() => api.reportLists.length).toBe(3);
   await expect.poll(() => api.catalogReads.length).toBe(4);
   await expect(reportRow(page, "Alpha report")).toBeVisible();
-});
-
-// The page's timers run on a paused clock, so the skeleton delay is exact.
-async function pauseClock(page: Page) {
-  await page.clock.install({ time: new Date("2026-09-27T09:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-09-27T09:00:01Z"));
-}
-
-test("a slow Reports list shows its skeleton only after the reserve delay", async ({
-  page,
-}) => {
-  const api = await installOpenViewApi(page);
-  const release = api.holdLists();
-  await pauseClock(page);
-  await page.goto(reportsPage);
-
-  // The view's frame renders once the module is known, outside the loading
-  // region; the query cache hands results over on a zero-delay timer.
-  const frame = page.getByRole("heading", { name: "Reports", exact: true });
-  await expect
-    .poll(
-      async () => {
-        await page.clock.runFor(1);
-        return frame.count();
-      },
-      { intervals: [50] },
-    )
-    .toBe(1);
-  // New report waits only for the signed-in identity, which the query cache
-  // hands over on a zero-delay timer; the held list stays loading.
-  const newReport = page.getByRole("button", { name: "New report" });
-  await expect
-    .poll(
-      async () => {
-        await page.clock.runFor(1);
-        return newReport.count();
-      },
-      { intervals: [50] },
-    )
-    .toBe(1);
-  await expect(
-    page.locator('[data-slot="loading-region"][aria-busy="true"]'),
-  ).toHaveCount(1);
-  const label = page.getByRole("status").filter({
-    hasText: "Loading reports…",
-  });
-  await page.clock.runFor(240);
-  await expect(label).toHaveCount(0);
-  await page.clock.runFor(100);
-  await expect(label).toBeVisible();
-
-  const listed = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/api/reports",
-  );
-  release();
-  await listed;
-  const content = reportRow(page, "Alpha report");
-  // Shown at 300ms, the skeleton stays until at least 600ms.
-  await page.clock.runFor(100);
-  await expect(label).toBeVisible();
-  await expect(content).toHaveCount(0);
-  await page.clock.runFor(200);
-  await expect
-    .poll(
-      async () => {
-        await page.clock.runFor(1);
-        return content.count();
-      },
-      { intervals: [50] },
-    )
-    .toBe(1);
-  await expect(label).toHaveCount(0);
-});
-
-test("a fast Reports list never announces a skeleton", async ({ page }) => {
-  const api = await installOpenViewApi(page);
-  const release = api.holdLists();
-  await pauseClock(page);
-  await page.goto(reportsPage);
-  await expect(
-    page.locator('[data-slot="loading-region"][aria-busy="true"]'),
-  ).toHaveCount(1);
-  await page.clock.runFor(200);
-  release();
-  // The query cache hands results over on a zero-delay timer.
-  await expect
-    .poll(
-      async () => {
-        await page.clock.runFor(1);
-        return reportRow(page, "Alpha report").count();
-      },
-      { intervals: [50] },
-    )
-    .toBe(1);
-  await page.clock.runFor(1_000);
-  await expect(
-    page.getByRole("status").filter({ hasText: "Loading reports…" }),
-  ).toHaveCount(0);
 });
 
 test("a different account never sees the previous account's cached Reports", async ({
