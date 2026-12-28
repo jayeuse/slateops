@@ -53,6 +53,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: the checks that switch organization wait until the menu stops moving, so a click is never lost. (#369)
 - Internal: the automatic checks no longer fail on a machine with a slow connection. (#370)
 - Internal: the tests of the monthly audit log tables no longer fail when the database cleans a table at the same moment. (#371)
+- Internal: many Views checks now run without a browser, so they finish sooner. (#372)
 - Internal: the automated server checks run in more parallel parts. (#353)
 - Internal: the automated database checks start sooner on each change. (#352)
 - Internal: the automated browser checks finish in about half the time. (#351)
