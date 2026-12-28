@@ -1038,6 +1038,14 @@ test("Audit's virtual list keeps the folded system row and expands it across 150
     })
     .toBe(true);
   expect(await rows.count()).toBeLessThan(60);
+  const { rowCount, maxRowIndex } = await table.evaluate((el) => {
+    const count = Number(el.getAttribute("aria-rowcount"));
+    const indices = [...el.querySelectorAll("tbody tr[aria-rowindex]")].map(
+      (row) => Number(row.getAttribute("aria-rowindex")),
+    );
+    return { rowCount: count, maxRowIndex: Math.max(...indices) };
+  });
+  expect(maxRowIndex).toBeLessThanOrEqual(rowCount);
   await page.emulateMedia({ media: "print" });
   await expect(rows).toHaveCount(150);
 });

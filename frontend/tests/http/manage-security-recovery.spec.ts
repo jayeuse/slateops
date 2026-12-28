@@ -217,6 +217,8 @@ test("Backup history loads 12 backups, keeps selection through filters, and shri
   await page.keyboard.press("Escape");
   await expect(rows).toHaveCount(12);
   await expect(page.getByText("12 backups", { exact: true })).toBeVisible();
+  expect(backup.historyReads[0]?.get("limit")).toBe("50");
+  expect(backup.historyReads[0]?.get("offset")).toBe("0");
   await expect(
     page.getByRole("combobox", { name: "Rows per page" }),
   ).toHaveCount(0);
@@ -590,6 +592,7 @@ for (const status of [403, 404, 401] as const) {
       exact: true,
     });
     await expect(list.getByRole("listitem")).toHaveCount(50);
+    await expect(page.getByText("60 backups", { exact: true })).toBeVisible();
     // Load a second filter first so its page 1 is in memory.
     await bar.getByRole("button", { name: "Status: all", exact: true }).click();
     await page
@@ -607,6 +610,7 @@ for (const status of [403, 404, 401] as const) {
       .click();
     await page.keyboard.press("Escape");
     await expect(list.getByRole("listitem")).toHaveCount(50);
+    await expect(page.getByText("60 backups", { exact: true })).toBeVisible();
     await page
       .getByRole("button", { name: "Inspect Backup 1", exact: true })
       .click();

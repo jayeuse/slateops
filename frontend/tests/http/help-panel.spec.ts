@@ -799,6 +799,12 @@ for (const viewport of [
         "Redo",
       ])
         await expect(shortcuts(page)).toContainText(text);
+      if (viewport.width === 390) {
+        // DR-9.6: the header search panel's shortcut, for everyone.
+        await expect(
+          shortcuts(page).getByText("Search workspace", { exact: true }),
+        ).toBeVisible();
+      }
       await expect(shortcuts(page)).not.toContainText(
         /new message|search messages/i,
       );

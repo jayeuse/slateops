@@ -1389,6 +1389,10 @@ test("refreshing Jobs shows the authoritative empty state", async ({
     page.getByRole("button", { name: "Load more", exact: true }),
   ).toHaveCount(0);
   await expect(page.getByText("End of list", { exact: true })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByText("No jobs match these filters.", { exact: true }),
+  ).toBeVisible();
 });
 
 test("thirty jobs load in one 50-row page without page buttons", async ({
