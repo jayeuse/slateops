@@ -290,6 +290,8 @@ jobs:
       - &look-for-the-build
         name: Look for the build
         if: env.BUILD_READY != 'true'
+        # GitHub can list a new artifact and not find it a moment later; the next look asks again.
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           # A pattern without a match is not an error; a name is.
