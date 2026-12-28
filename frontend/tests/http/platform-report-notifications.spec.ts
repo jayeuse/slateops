@@ -15,6 +15,7 @@ import {
   installOpenViewEventSource,
   sendOpenViewEvent,
 } from "./helpers/openview-event-source";
+import { openedSheet } from "./helpers/settled";
 import { pageOf, wirePagination } from "../helpers/pagination";
 import {
   installModuleReportsApi,
@@ -1146,8 +1147,9 @@ async function notificationPopover(page: Page) {
     name: "Notifications",
     exact: true,
   });
-  await expect(popup).toBeVisible();
-  return popup;
+  // Click only after the popover has opened: Playwright scrolls the page when
+  // it retries a moving target, and the popover then moves under the pointer.
+  return openedSheet(popup);
 }
 
 for (const count of [0, 8, 125]) {
