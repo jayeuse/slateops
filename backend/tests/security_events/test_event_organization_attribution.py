@@ -12,8 +12,6 @@ from app.systems.manage.audit.security_events import append_security_event
 from app.systems.platform.files import delivery
 from tests.conftest import create_member, create_organization
 
-pytestmark = pytest.mark.integration
-
 
 def _payload(actor_id) -> SecurityEventIngestRequest:
     return SecurityEventIngestRequest(
@@ -25,6 +23,7 @@ def _payload(actor_id) -> SecurityEventIngestRequest:
     )
 
 
+@pytest.mark.integration
 def test_events_record_their_named_organization_and_account_events_stay_unscoped(
     integration_db: Session,
 ) -> None:
