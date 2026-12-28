@@ -664,10 +664,10 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("name: backend-coverage-shard-${{ matrix.shard }}", coverage)
         unit = source.split("\n  unit:\n", 1)[1].split("\n  coverage:\n", 1)[0]
         # docs/plans/ci-speed.md S1: each part has its own evidence, and combine needs all.
-        self.assertIn("part: [1, 2, 3]", unit)
+        self.assertIn("part: [1, 2, 3, 4]", unit)
         self.assertIn("fail-fast: false", unit)
         self.assertIn(
-            "tests/backend_coverage.py unit --workers 4 --part ${{ matrix.part }}/3", unit
+            "tests/backend_coverage.py unit --workers 4 --part ${{ matrix.part }}/4", unit
         )
         self.assertIn("name: backend-coverage-unit-${{ matrix.part }}", unit)
         self.assertNotIn("fullstack_runner", unit)
@@ -680,7 +680,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("fetch-depth: 0", gate)
         self.assertIn("pattern: backend-coverage-*", gate)
         self.assertIn("tests/backend_coverage.py combine", gate)
-        self.assertIn("--shards 10 --unit-parts 3", gate)
+        self.assertIn("--shards 10 --unit-parts 4", gate)
         self.assertIn("backend/test-results/coverage/unit-durations.json", gate)
         self.assertIn("COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}", gate)
 

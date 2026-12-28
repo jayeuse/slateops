@@ -94,7 +94,7 @@ jobs:
     # Tests not marked `integration` need no stack; they run here in parallel and the
     # stack shards below run only the integration tests. pytest-split divides them by
     # tests/.test_durations_unit; coverage-gate fails unless every part reports.
-    name: unit (${{ matrix.part }}/3)
+    name: unit (${{ matrix.part }}/4)
     needs: changes
     if: needs.changes.outputs.run_backend == 'true'
     runs-on: ubuntu-latest
@@ -102,7 +102,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: backend
@@ -127,7 +127,7 @@ jobs:
       - name: Run the unit lane without a stack
         env:
           COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}
-        run: uv run python tests/backend_coverage.py unit --workers 4 --part ${{ matrix.part }}/3
+        run: uv run python tests/backend_coverage.py unit --workers 4 --part ${{ matrix.part }}/4
       - name: Upload unit lane coverage data
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -256,7 +256,7 @@ jobs:
           COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}
         run: >-
           uv run python tests/backend_coverage.py combine
-          "$RUNNER_TEMP/coverage-shards" --shards 10 --unit-parts 3
+          "$RUNNER_TEMP/coverage-shards" --shards 10 --unit-parts 4
       - name: Upload compact backend coverage evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
