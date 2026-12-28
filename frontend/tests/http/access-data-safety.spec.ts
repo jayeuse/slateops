@@ -18,7 +18,7 @@ import {
   mockAccessApi,
   person,
 } from "./helpers/access-api";
-import { openedSheet } from "./helpers/settled";
+import { chooseOrganization, openedSheet } from "./helpers/settled";
 
 // Access never loses an unsaved form or draft without a question, and never
 // reports a change that was discarded or made twice (see
@@ -443,7 +443,7 @@ test("a save that may have completed is kept inside Access and asked about befor
     exact: true,
   });
   await organization.click();
-  await page.getByRole("menuitem", { name: /Other organization/ }).click();
+  await chooseOrganization(page, /Other organization/);
   await expect(leave).toContainText(
     "A change in Access may not have been saved.",
   );
@@ -489,7 +489,7 @@ test("after leaving Access, sign-out and an organization switch still ask about 
     exact: true,
   });
   await organization.click();
-  await page.getByRole("menuitem", { name: /Other organization/ }).click();
+  await chooseOrganization(page, /Other organization/);
   await expect(leave).toContainText(
     "A change in Access may not have been saved.",
   );

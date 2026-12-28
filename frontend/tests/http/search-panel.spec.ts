@@ -12,7 +12,7 @@ import {
 } from "./helpers/test";
 import { installCommsSearchApi } from "./helpers/comms-search-api";
 import { installProfileApi } from "./helpers/profile-api";
-import { openedSheet } from "./helpers/settled";
+import { chooseOrganization, openedSheet } from "./helpers/settled";
 
 // The header search panel (docs/specs/ux-friction-pass.md item 4, DR-4.1 to
 // DR-4.9). The panel reads five Platform kinds from /api/search and messages
@@ -840,7 +840,7 @@ test("FX-S3-2 after a change of organization the panel opens empty and shows onl
     (request) =>
       new URL(request.url()).pathname === "/api/auth/session/organization",
   );
-  await page.getByRole("menuitem", { name: /Other organization/ }).click();
+  await chooseOrganization(page, /Other organization/);
   expect((await switched).postDataJSON()).toEqual({ org_id: other.org_id });
   // The switch opens the workspace home of the other organization.
   await expect(page).toHaveURL(/\/openview/);
@@ -1037,7 +1037,7 @@ async function switchOrganization(page: Page) {
       exact: true,
     })
     .click();
-  await page.getByRole("menuitem", { name: /Other organization/ }).click();
+  await chooseOrganization(page, /Other organization/);
   await expect(page).toHaveURL(/\/openview/);
 }
 

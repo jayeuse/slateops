@@ -10,6 +10,7 @@ import { wireWorkspace } from "../helpers/wire";
 import { createMemorySeed } from "../support/comms-memory/memory/seed";
 import { createMemoryCommsRuntime } from "../support/comms-memory/memory-client";
 import { installCommsLiveApi } from "./helpers/comms-live-api";
+import { chooseOrganization } from "./helpers/settled";
 
 const userId = "00000000-0000-4000-8000-000000000101";
 test.beforeEach(async ({ page }) => {
@@ -276,7 +277,7 @@ test("Comms does not substitute content for unknown or another organization's co
       exact: true,
     })
     .click();
-  await page.getByRole("menuitem", { name: /Other organization/ }).click();
+  await chooseOrganization(page, /Other organization/);
   await expect(
     page.getByRole("button", {
       name: "Organization: Other organization",
