@@ -18,6 +18,7 @@ import { installCommsWorld } from "./helpers/comms-world";
 import { createMemorySeed } from "../support/comms-memory/memory/seed";
 import { createMemoryCommsRuntime } from "../support/comms-memory/memory-client";
 import type { Page } from "@playwright/test";
+import { chooseOrganization } from "./helpers/settled";
 
 async function installOwnedJourneyApi(page: Page) {
   const owner = {
@@ -176,7 +177,7 @@ test("Comms binds drafts to the admitted organization while the next organizatio
         exact: true,
       })
       .click();
-    await page.getByRole("menuitem", { name: /Second organization/ }).click();
+    await chooseOrganization(page, /Second organization/);
     await verification.entered;
     try {
       await expect(

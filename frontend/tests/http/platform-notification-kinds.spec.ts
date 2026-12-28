@@ -14,6 +14,7 @@ import {
   sendOpenViewEvent,
 } from "./helpers/openview-event-source";
 import { pageOf, wirePagination } from "../helpers/pagination";
+import { chooseOrganization } from "./helpers/settled";
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -432,7 +433,7 @@ test("Comms inbox opens a current-organization message through the shell's unsav
       exact: true,
     })
     .click();
-  await page.getByRole("menuitem", { name: /Second organization/ }).click();
+  await chooseOrganization(page, /Second organization/);
   await expect(
     page.getByRole("button", {
       name: "Organization: Second organization",
@@ -550,7 +551,7 @@ test("Comms metadata completed after organization and account changes cannot pop
       exact: true,
     })
     .click();
-  await page.getByRole("menuitem", { name: /Second organization/ }).click();
+  await chooseOrganization(page, /Second organization/);
   await expect(
     page.getByRole("button", {
       name: "Organization: Second organization",
