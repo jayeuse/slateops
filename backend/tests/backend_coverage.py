@@ -246,7 +246,6 @@ def run_backend_coverage(run, backend, private, environment, run_id, shard=None)
     else:
         reports = [
             f"--cov-report=json:{private / 'coverage.json'}",
-            f"--cov-report=xml:{private / 'coverage.xml'}",
             f"--cov-report=html:{private / 'html'}",
         ]
     gate_exit = 1
@@ -275,7 +274,7 @@ def run_backend_coverage(run, backend, private, environment, run_id, shard=None)
                 shutil.copyfile(private / "pytest.xml", output / "pytest.xml")
         if shard and (private / ".coverage").exists():
             shutil.copyfile(private / ".coverage", output / "coverage.data")
-        for name in ("coverage.json", "coverage.xml", "html"):
+        for name in ("coverage.json", "html"):
             source = private / name
             if source.is_dir():
                 shutil.copytree(source, output / name)
@@ -442,7 +441,6 @@ def combine_backend_coverage(backend, shards_dir, total, unit_parts=1):
     coverage.combine([str(folder / "coverage.data") for folder in folders], keep=True)
     coverage.save()
     coverage.json_report(outfile=str(output / "coverage.json"))
-    coverage.xml_report(outfile=str(output / "coverage.xml"))
     (output / ".coverage").unlink()
     (output / "test-durations.json").write_text(compact_durations(durations))
     (output / "unit-durations.json").write_text(

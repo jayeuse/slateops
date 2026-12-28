@@ -12,6 +12,8 @@ import textwrap
 import unittest
 from pathlib import Path
 
+import yaml
+
 from tests.tooling.git_support import git
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -479,7 +481,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         measure = source.split("\n  measure:\n", 1)[1]
         backend = self.source("backend.yml")
         unit = backend.split("\n  unit:\n", 1)[1].split("\n  coverage:\n", 1)[0]
-        coverage = backend.split("\n  coverage:\n", 1)[1].split("\n  coverage-gate:\n", 1)[0]
+        coverage = backend.split("\n  coverage:\n", 1)[1].split("\n  reset-acceptance:\n", 1)[0]
 
         # docs/plans/ci-speed.md S4: a job limit is about twice the slowest measured job, on
         # the slow runner, with a floor of 5 minutes for setup on a cold cache. A step limit
@@ -587,7 +589,6 @@ class CiWorkflowContractTests(unittest.TestCase):
             "quality",
             "unit",
             "coverage",
-            "coverage-gate",
             "reset-acceptance",
             "container",
             "verify",
@@ -602,7 +603,6 @@ class CiWorkflowContractTests(unittest.TestCase):
                 "quality",
                 "unit",
                 "coverage",
-                "coverage-gate",
                 "reset-acceptance",
                 "container",
             ],
@@ -610,7 +610,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("if: ${{ always() }}", source)
         self.assertIn("CHANGES: ${{ needs.changes.result }}", source)
         self.assertIn('test "$CHANGES" = "success"', source)
-        for result in ("UNIT", "COVERAGE", "COVERAGE_GATE", "RESET"):
+        for result in ("UNIT", "COVERAGE", "RESET"):
             with self.subTest(result=result):
                 self.assertIn(f'test "${result}" = "success"', source)
         self.assertIn("run_server_image", source)
@@ -624,7 +624,6 @@ class CiWorkflowContractTests(unittest.TestCase):
             "QUALITY": "quality",
             "UNIT": "unit",
             "COVERAGE": "coverage",
-            "COVERAGE_GATE": "coverage-gate",
             "RESET": "reset-acceptance",
         }
         for name, job in ({"CHANGES": "changes", "CONTAINER": "container"} | heavy).items():
@@ -633,7 +632,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         full = {"CHANGES": "success", "RUN_BACKEND": "true", "RUN_SERVER_IMAGE": "true"}
         full |= {"REASON": "r", "CONTAINER": "success"} | dict.fromkeys(heavy, "success")
         none = full | {"RUN_BACKEND": "false", "RUN_SERVER_IMAGE": "false"}
-        none |= {"CONTAINER": "skipped"} | dict.fromkeys(heavy, "skipped")
+        none |= {"CONTAINER": "skipped", "QUALITY": "skipped", "RESET": "skipped"}
 
         def passes(results: dict[str, str]) -> bool:
             run = subprocess.run(
@@ -650,11 +649,15 @@ class CiWorkflowContractTests(unittest.TestCase):
                 for result in {"success", "failure", "cancelled", "skipped"} - {results[job]}:
                     with self.subTest(case=case, job=job, result=result):
                         self.assertFalse(passes(results | {job: result}))
+        # A scope output that got lost is not "the backend did not change".
+        for output in ("RUN_BACKEND", "RUN_SERVER_IMAGE"):
+            with self.subTest(lost=output):
+                self.assertFalse(passes(none | {output: ""}))
 
     def test_backend_coverage_shards_combine_before_the_gate(self):
         source = self.source("backend.yml")
-        coverage = source.split("\n  coverage:\n", 1)[1].split("\n  coverage-gate:\n", 1)[0]
-        gate = source.split("\n  coverage-gate:\n", 1)[1].split("\n  reset-acceptance:\n", 1)[0]
+        coverage = source.split("\n  coverage:\n", 1)[1].split("\n  reset-acceptance:\n", 1)[0]
+        gate = source.split("\n  verify:\n", 1)[1]
 
         self.assertIn("runner: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]", coverage)
         self.assertIn("fail-fast: false", coverage)
@@ -671,21 +674,64 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("name: backend-coverage-unit-${{ matrix.part }}", unit)
         self.assertNotIn("fullstack_runner", unit)
         for job in (unit, coverage):
-            self.assertIn("COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}", job)
+            self.assertIn("COVERAGE_BASE_REF: ${{ steps.scope.outputs.base }}", job)
         changes = source.split("\n  changes:\n", 1)[1].split("\n  quality:\n", 1)[0]
         self.assertIn("fetch-depth: 0", changes)
         self.assertIn("base: ${{ steps.scope.outputs.base }}", changes)
-        self.assertIn("needs: [changes, unit, coverage]", gate)
         self.assertIn("fetch-depth: 0", gate)
         self.assertIn("pattern: backend-coverage-*", gate)
-        self.assertIn("tests/backend_coverage.py combine", gate)
-        self.assertIn("--shards 24 --unit-parts 4", gate)
+        combine = next(
+            step["run"]
+            for step in yaml.safe_load(source)["jobs"]["verify"]["steps"]
+            if step.get("name") == "Combine shards and apply the coverage gates"
+        )
+        self.assertEqual(
+            combine,
+            "uv run python tests/backend_coverage.py combine "
+            '"$RUNNER_TEMP/coverage-shards" --shards 24 --unit-parts 4',
+        )
         self.assertIn("backend/test-results/coverage/unit-durations.json", gate)
         self.assertIn("COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}", gate)
 
+    def test_backend_lanes_read_the_scope_themselves_and_the_gate_reads_their_evidence(self):
+        jobs = yaml.safe_load(self.source("backend.yml"))["jobs"]
+        classify = next(step for step in jobs["changes"]["steps"] if step.get("id") == "scope")
+        changed = "steps.scope.outputs.run_backend == 'true'"
+
+        for name in ("unit", "coverage"):
+            with self.subTest(job=name):
+                job = jobs[name]
+                self.assertNotIn("needs", job)
+                self.assertNotIn("if", job)
+                checkout, scope, *rest = job["steps"]
+                self.assertEqual(checkout["with"]["fetch-depth"], 0)
+                self.assertEqual(scope, classify)
+                for step in rest:
+                    self.assertIn(step["if"], (changed, f"always() && {changed}"))
+        self.assertEqual(jobs["reset-acceptance"]["needs"], ["changes", "quality"])
+
+        # A lane that skipped itself although the backend changed succeeds without evidence.
+        # The gate asks its own scope result, so that the combine step runs and fails. When
+        # the gate does not combine, the last step refuses the result that stopped it.
+        verify = jobs["verify"]
+        *gate, results = verify["steps"]
+        combine = "env.COMBINE == 'true'"
+        self.assertEqual(verify["if"], "${{ always() }}")
+        self.assertEqual(
+            verify["env"]["COMBINE"],
+            "${{ needs.changes.outputs.run_backend == 'true' "
+            "&& needs.unit.result == 'success' && needs.coverage.result == 'success' }}",
+        )
+        for step in gate:
+            self.assertIn(step["if"], (combine, f"always() && {combine}"))
+        self.assertEqual(results["if"], "always()")
+        # No job or step of this workflow may hide its failure.
+        self.assertNotIn("continue-on-error", self.source("backend.yml"))
+        self.assertEqual(sum(" combine" in step.get("run", "") for step in gate), 1)
+
     def test_backend_runners_start_every_shard_that_the_gate_expects_once(self):
         source = self.source("backend.yml")
-        coverage = source.split("\n  coverage:\n", 1)[1].split("\n  coverage-gate:\n", 1)[0]
+        coverage = source.split("\n  coverage:\n", 1)[1].split("\n  reset-acceptance:\n", 1)[0]
         runners = re.search(r"\n        runner: \[([\d, ]+)\]\n", coverage)[1].split(", ")
         step = coverage.split("- name: Run two test shards", 1)[1].split("\n      - name:", 1)[0]
         command = textwrap.dedent(step.split("run: >-\n", 1)[1]).replace("\n", " ")

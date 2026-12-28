@@ -26,8 +26,11 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
-      - id: scope
+      # The unit and coverage lanes run this step too, so that they need not wait for this job.
+      - &classify-changes
+        id: scope
         name: Classify changes
+        working-directory: .
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -93,10 +96,8 @@ jobs:
   unit:
     # Tests not marked `integration` need no stack; they run here in parallel and the
     # stack shards below run only the integration tests. pytest-split divides them by
-    # tests/.test_durations_unit; coverage-gate fails unless every part reports.
+    # tests/.test_durations_unit; backend-verify fails unless every part reports.
     name: unit (${{ matrix.part }}/4)
-    needs: changes
-    if: needs.changes.outputs.run_backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 11
     strategy:
@@ -111,25 +112,32 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+          fetch-depth: 0
+      - *classify-changes
+      - if: steps.scope.outputs.run_backend == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - if: steps.scope.outputs.run_backend == 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           # Match the development machine (uv 0.12); bump both together.
           version: "0.12.x"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - run: uv sync --locked
+      - if: steps.scope.outputs.run_backend == 'true'
+        run: uv sync --locked
       # Runners come in two speeds (docs/plans/ci-speed.md 1.1); this confirms the cause.
       - name: Report the runner CPU
+        if: steps.scope.outputs.run_backend == 'true'
         run: grep -m1 'model name' /proc/cpuinfo | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run the unit lane without a stack
+        if: steps.scope.outputs.run_backend == 'true'
         env:
-          COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}
+          COVERAGE_BASE_REF: ${{ steps.scope.outputs.base }}
         run: uv run python tests/backend_coverage.py unit --workers 4 --part ${{ matrix.part }}/4
       - name: Upload unit lane coverage data
-        if: always()
+        if: always() && steps.scope.outputs.run_backend == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-coverage-unit-${{ matrix.part }}
@@ -142,8 +150,6 @@ jobs:
 
   coverage:
     name: coverage (${{ matrix.runner }}/12)
-    needs: changes
-    if: needs.changes.outputs.run_backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 13
     strategy:
@@ -158,9 +164,12 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - *classify-changes
       # Python installs during these pulls. The Caddy step waits for their end. A pull that
       # fails or stalls ends here, and the runner pulls the missing image again.
       - name: Pull the test images in the background
+        if: steps.scope.outputs.run_backend == 'true'
         shell: bash
         run: |
           images="$(grep -ohE '[a-z0-9./_-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}' \
@@ -168,17 +177,21 @@ jobs:
           for image in $images; do
             nohup timeout 200 docker pull --quiet "$image" >/dev/null 2>&1 &
           done
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - if: steps.scope.outputs.run_backend == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - if: steps.scope.outputs.run_backend == 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           # Match the development machine (uv 0.12); bump both together.
           version: "0.12.x"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - run: uv sync --locked
+      - if: steps.scope.outputs.run_backend == 'true'
+        run: uv sync --locked
       - name: Provision pinned native Caddy
+        if: steps.scope.outputs.run_backend == 'true'
         timeout-minutes: 8
         shell: bash
         run: |
@@ -204,24 +217,26 @@ jobs:
           timeout 10 "$caddy_dir/caddy" version
           printf '%s\n' "$caddy_dir" >> "${GITHUB_PATH:?}"
       - name: Record memory and disk use in the background
+        if: steps.scope.outputs.run_backend == 'true'
         run: |
           nohup sh -c 'while sleep 5; do free -m | awk "/^Mem:/ {print \$3}"; done' \
             > "$RUNNER_TEMP/memory-used-mb" 2>/dev/null &
       - name: Run two test shards, each on its own disposable Supabase stack
+        if: steps.scope.outputs.run_backend == 'true'
         env:
-          COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}
+          COVERAGE_BASE_REF: ${{ steps.scope.outputs.base }}
           RUNNER: ${{ matrix.runner }}
         run: >-
           uv run python -m tests.parallel_coverage --shards 24
           --groups "$((2 * RUNNER - 1))" "$((2 * RUNNER))"
       - name: Report the highest memory use and the free disk space
-        if: always()
+        if: always() && steps.scope.outputs.run_backend == 'true'
         run: |
           printf 'Highest memory use: %s MB of %s MB\n' \
             "$(sort -n "$RUNNER_TEMP/memory-used-mb" | tail -1)" "$(free -m | awk '/^Mem:/ {print $2}')"
           df -h --output=avail,target / | tail -1
       - name: Upload shard coverage data
-        if: always()
+        if: always() && steps.scope.outputs.run_backend == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-coverage-shards-${{ matrix.runner }}
@@ -235,59 +250,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  coverage-gate:
-    needs: [changes, unit, coverage]
-    if: needs.changes.outputs.run_backend == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          # Match the development machine (uv 0.12); bump both together.
-          version: "0.12.x"
-          enable-cache: true
-          cache-dependency-glob: backend/uv.lock
-      - run: uv sync --locked
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          # The stack shards and the unit lane.
-          pattern: backend-coverage-*
-          path: ${{ runner.temp }}/coverage-shards
-      - name: Combine shards and apply the coverage gates
-        env:
-          COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}
-        run: >-
-          uv run python tests/backend_coverage.py combine
-          "$RUNNER_TEMP/coverage-shards" --shards 24 --unit-parts 4
-      - name: Upload compact backend coverage evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: backend-coverage
-          path: |
-            backend/test-results/coverage/coverage.json
-            backend/test-results/coverage/coverage.xml
-            backend/test-results/coverage/metadata.json
-            backend/test-results/coverage/gate.json
-            backend/test-results/coverage/operational-coverage.json
-            backend/test-results/coverage/test-durations.json
-            backend/test-results/coverage/unit-durations.json
-          if-no-files-found: ignore
-          retention-days: 14
-
   reset-acceptance:
-    needs: changes
+    # After `quality`, so that it frees a runner for the lanes that every change waits for.
+    needs: [changes, quality]
     if: needs.changes.outputs.run_backend == 'true'
     runs-on: ubuntu-latest
     # Stays above the 5-minute image pull budget of the test stack.
@@ -349,13 +314,69 @@ jobs:
       - quality
       - unit
       - coverage
-      - coverage-gate
       - reset-acceptance
       - container
     if: ${{ always() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # After a lane that did not succeed there is nothing to combine, and the last step fails.
+      # The lanes read the scope themselves: one that skipped itself although the backend
+      # changed succeeds without evidence, so the combine step fails.
+      COMBINE: >-
+        ${{ needs.changes.outputs.run_backend == 'true'
+        && needs.unit.result == 'success' && needs.coverage.result == 'success' }}
     steps:
+      - if: env.COMBINE == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - if: env.COMBINE == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - if: env.COMBINE == 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          # Match the development machine (uv 0.12); bump both together.
+          version: "0.12.x"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - if: env.COMBINE == 'true'
+        run: uv sync --locked
+        working-directory: backend
+      - if: env.COMBINE == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          # The stack shards and the unit lane.
+          pattern: backend-coverage-*
+          path: ${{ runner.temp }}/coverage-shards
+      - name: Combine shards and apply the coverage gates
+        if: env.COMBINE == 'true'
+        env:
+          COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}
+        working-directory: backend
+        run: >-
+          uv run python tests/backend_coverage.py combine
+          "$RUNNER_TEMP/coverage-shards" --shards 24 --unit-parts 4
+      - name: Upload compact backend coverage evidence
+        if: always() && env.COMBINE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-coverage
+          path: |
+            backend/test-results/coverage/coverage.json
+            backend/test-results/coverage/metadata.json
+            backend/test-results/coverage/gate.json
+            backend/test-results/coverage/operational-coverage.json
+            backend/test-results/coverage/test-durations.json
+            backend/test-results/coverage/unit-durations.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Preserve the Backend required check
+        if: always()
         env:
           CHANGES: ${{ needs.changes.result }}
           RUN_BACKEND: ${{ needs.changes.outputs.run_backend }}
@@ -363,7 +384,6 @@ jobs:
           QUALITY: ${{ needs.quality.result }}
           UNIT: ${{ needs.unit.result }}
           COVERAGE: ${{ needs.coverage.result }}
-          COVERAGE_GATE: ${{ needs.coverage-gate.result }}
           RESET: ${{ needs.reset-acceptance.result }}
           CONTAINER: ${{ needs.container.result }}
           REASON: ${{ needs.changes.outputs.reason_backend }}
@@ -373,18 +393,18 @@ jobs:
             test "$QUALITY" = "success"
             test "$UNIT" = "success"
             test "$COVERAGE" = "success"
-            test "$COVERAGE_GATE" = "success"
             test "$RESET" = "success"
           else
+            test "$RUN_BACKEND" = "false"
             test "$QUALITY" = "skipped"
-            test "$UNIT" = "skipped"
-            test "$COVERAGE" = "skipped"
-            test "$COVERAGE_GATE" = "skipped"
+            test "$UNIT" = "success"
+            test "$COVERAGE" = "success"
             test "$RESET" = "skipped"
             printf 'Backend checks skipped: %s\n' "$REASON"
           fi
           if [ "$RUN_SERVER_IMAGE" = "true" ]; then
             test "$CONTAINER" = "success"
           else
+            test "$RUN_SERVER_IMAGE" = "false"
             test "$CONTAINER" = "skipped"
           fi
