@@ -1681,7 +1681,8 @@
     "app/systems/manage/backups/schemas.py": {
       "owners": [
         "tests/backups/test_backup_bridge.py",
-        "tests/backups/test_backup_export_contracts.py"
+        "tests/backups/test_backup_export_contracts.py",
+        "tests/backups/test_backup_policy_contracts.py"
       ],
       "baseline": null
     },

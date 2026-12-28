@@ -17,8 +17,6 @@ from app.systems.platform.files.validation import MAX_BYTES
 from tests.conftest import create_member, create_organization
 from tests.organization_scope_support import scoped_override
 
-pytestmark = pytest.mark.integration
-
 
 def _client(db, actor, organization) -> TestClient:
     application = create_app()
@@ -29,6 +27,7 @@ def _client(db, actor, organization) -> TestClient:
     return TestClient(application)
 
 
+@pytest.mark.integration
 def test_an_organization_file_is_invisible_to_an_administrator_of_another(
     integration_db: Session,
 ) -> None:

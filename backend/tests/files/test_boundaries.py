@@ -14,7 +14,7 @@ from app.systems.access.users.models import UserRole
 from app.systems.platform.files import providers
 from app.systems.platform.files.access import authorize
 from app.systems.platform.files.providers import transfer_admission
-from app.systems.platform.files.schemas import FileCreate
+from app.systems.platform.files.schemas import FileCreate, FilePurpose
 from app.systems.platform.files.validation import validate_content
 from tests.users.user_support import local_user
 
@@ -108,6 +108,65 @@ def test_reservation_rejects_parent_forgery_limits_and_provider_keys(payload):
         payload = {"department_id": str(uuid4()), **payload}
     with pytest.raises(ValidationError):
         FileCreate.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("values", "loc", "error_type", "message"),
+    [
+        pytest.param(
+            {"expected_size": 2097153},
+            (),
+            "value_error",
+            "Value error, Avatars must not exceed 2 MiB",
+            id="too-large",
+        ),
+        pytest.param(
+            {"expected_size": 0},
+            ("expected_size",),
+            "greater_than",
+            "Input should be greater than 0",
+            id="zero-size",
+        ),
+        pytest.param(
+            {"record_id": "not-an-id"},
+            ("record_id",),
+            "uuid_parsing",
+            "Input should be a valid UUID, invalid character: found `n` at 1",
+            id="bad-parent",
+        ),
+        pytest.param(
+            {"filename": "avatar.svg"},
+            (),
+            "value_error",
+            "Value error, Avatars must be PNG or JPEG",
+            id="non-image-name",
+        ),
+    ],
+)
+def test_user_avatar_reservation_refuses_invalid_bounds_parents_and_non_image_name(
+    values: dict[str, object], loc: tuple[str, ...], error_type: str, message: str
+) -> None:
+    payload = {
+        "purpose": "user_avatar",
+        "filename": "avatar.png",
+        "expected_size": 10,
+        **values,
+    }
+    with pytest.raises(ValidationError) as refused:
+        FileCreate.model_validate(payload)
+    assert [
+        (error["loc"], error["type"], error["msg"]) for error in refused.value.errors()
+    ] == [(loc, error_type, message)]
+
+
+def test_user_avatar_reservation_accepts_a_valid_payload() -> None:
+    created = FileCreate.model_validate(
+        {"purpose": "user_avatar", "filename": "avatar.png", "expected_size": 10}
+    )
+    assert created.purpose is FilePurpose.USER_AVATAR
+    assert created.filename == "avatar.png"
+    assert created.expected_size == 10
+    assert created.record_id is None
 
 
 @pytest.mark.parametrize("purpose", ["workspace_logo"])
