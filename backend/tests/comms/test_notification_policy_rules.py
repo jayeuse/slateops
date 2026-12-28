@@ -45,130 +45,97 @@ def _shared(patch: dict[str, object]) -> dict[str, object]:
 
 @pytest.mark.parametrize(
     (
-        "scenario",
-        "shared_patch",
-        "personal",
-        "body",
-        "mentioned",
-        "followed",
-        "preference_kind",
-        "expected_muted",
-        "expected_eligible",
-        "expected_keyword",
-        "expected_result",
+        "shared_patch", "personal", "body", "mentioned", "followed", "preference_kind",
+        "expected_muted", "expected_eligible", "expected_keyword",
     ),
     [
         pytest.param(
-            "notify-mute", {}, {}, "Private body", True, False, "notify-mute",
-            True, True, False, None, id="notify-mute",
+            {}, {}, "Private body", True, False, "notify-mute",
+            True, True, False, id="notify-mute",
         ),
         pytest.param(
-            "conversation-mute", {}, {}, "Private body", True, False, "conversation-mute",
-            True, True, False, None, id="conversation-mute",
+            {}, {}, "Private body", True, False, "conversation-mute",
+            True, True, False, id="conversation-mute",
         ),
         pytest.param(
-            "category-mute", {}, {}, "Private body", True, False, "category-mute",
-            True, True, False, None, id="category-mute",
+            {}, {}, "Private body", True, False, "category-mute",
+            True, True, False, id="category-mute",
         ),
         pytest.param(
-            "timed-mute", {}, {}, "Private body", True, False, "timed-mute",
-            True, True, False, None, id="timed-mute",
+            {}, {}, "Private body", True, False, "timed-mute",
+            True, True, False, id="timed-mute",
         ),
         pytest.param(
-            "expired-mute", {}, {}, "Private body", True, False, "expired-mute",
-            False, True, False, "comms-mention", id="expired-mute",
+            {}, {}, "Private body", True, False, "expired-mute",
+            False, True, False, id="expired-mute",
         ),
         pytest.param(
-            "shared-none", {"notification_mode": "none"}, {}, "Private body",
-            True, False, None, False, False, False, None, id="shared-none",
+            {"notification_mode": "none"}, {}, "Private body", True, False, None,
+            False, False, False, id="shared-none",
         ),
         pytest.param(
-            "personal-none", {}, {"notification_mode": "none"}, "Private body",
-            True, False, None, False, False, False, None, id="personal-none",
+            {}, {"notification_mode": "none"}, "Private body", True, False, None,
+            False, False, False, id="personal-none",
         ),
         pytest.param(
-            "cannot-widen", {"notification_mode": "none"},
-            {"notification_mode": "all"}, "Private body",
-            True, False, None, False, False, False, None, id="cannot-widen",
-        ),
-        pytest.param(
-            "notify-mentions", {}, {}, "A NEEDLE in hay", False, False, "notify-mentions",
-            False, False, True, None, id="notify-mentions",
-        ),
-        pytest.param(
-            "shared-mentions", {"notification_mode": "mentions"}, {}, "Private body",
-            False, False, None, False, False, False, None, id="shared-mentions",
-        ),
-        pytest.param(
-            "keyword-mentions", {"notification_mode": "mentions"}, {}, "A NEEDLE in hay",
-            False, False, None, False, True, True, "comms-keyword", id="keyword-mentions",
-        ),
-        pytest.param(
-            "personal-keyword", {}, {"keywords": ["personal"]}, "A PERSONAL match",
-            False, False, None, False, True, True, "comms-keyword", id="personal-keyword",
-        ),
-        pytest.param(
-            "shared-follow-off", {"notify_followed_threads": False}, {}, "Private body",
-            False, True, None, False, False, False, None, id="shared-follow-off",
-        ),
-        pytest.param(
-            "personal-follow-off", {}, {"notify_followed_threads": False}, "Private body",
-            False, True, None, False, False, False, None, id="personal-follow-off",
-        ),
-        pytest.param(
-            "shared-quiet", {"quiet_hours_start": "00:00", "quiet_hours_end": "23:59"},
-            {}, "Private body", True, False, None,
-            False, True, False, "comms-mention", id="shared-quiet",
-        ),
-        pytest.param(
-            "personal-quiet", {}, {"quiet_hours_start": "23:00", "quiet_hours_end": "22:00"},
+            {"notification_mode": "none"}, {"notification_mode": "all"},
             "Private body", True, False, None,
-            False, True, False, "comms-mention", id="personal-quiet",
+            False, False, False, id="cannot-widen",
+        ),
+        pytest.param(
+            {}, {}, "A NEEDLE in hay", False, False, "notify-mentions",
+            False, False, True, id="notify-mentions",
+        ),
+        pytest.param(
+            {}, {}, "Private body", True, False, "notify-mentions",
+            False, True, False, id="notify-mentions-and-mentioned",
+        ),
+        pytest.param(
+            {"notification_mode": "mentions"}, {}, "Private body", False, False, None,
+            False, False, False, id="shared-mentions",
+        ),
+        pytest.param(
+            {"notification_mode": "mentions"}, {}, "A NEEDLE in hay", False, False, None,
+            False, True, True, id="keyword-mentions",
+        ),
+        pytest.param(
+            {}, {"keywords": ["personal"]}, "A PERSONAL match", False, False, None,
+            False, True, True, id="personal-keyword",
+        ),
+        pytest.param(
+            {"notify_followed_threads": False}, {}, "Private body", False, True, None,
+            False, False, False, id="shared-follow-off",
+        ),
+        pytest.param(
+            {}, {"notify_followed_threads": False}, "Private body", False, True, None,
+            False, False, False, id="personal-follow-off",
+        ),
+        pytest.param(
+            {"quiet_hours_start": "00:00", "quiet_hours_end": "23:59"}, {},
+            "Private body", True, False, None,
+            False, True, False, id="shared-quiet",
+        ),
+        pytest.param(
+            {}, {"quiet_hours_start": "23:00", "quiet_hours_end": "22:00"},
+            "Private body", True, False, None,
+            False, True, False, id="personal-quiet",
         ),
     ],
 )
-def test_notification_policy_matrix_matches_the_http_results(
-    scenario,
-    shared_patch,
-    personal,
-    body,
-    mentioned,
-    followed,
-    preference_kind,
-    expected_muted,
-    expected_eligible,
-    expected_keyword,
-    expected_result,
+def test_notification_policy_matrix(
+    shared_patch, personal, body, mentioned, followed, preference_kind,
+    expected_muted, expected_eligible, expected_keyword,
 ):
+    """The message is delivered only to a person who is not muted and is eligible."""
+
     shared = _shared(shared_patch)
     preference = _preference(preference_kind)
-    muted = _muted(preference, NOW)
     words = [*shared["keywords"], *personal.get("keywords", [])]
-    keyword = _keyword(body, words)
     eligible = _eligible(
-        shared,
-        personal,
-        body,
-        mentioned=mentioned,
-        followed=followed,
-        preference=preference,
+        shared, personal, body, mentioned=mentioned, followed=followed, preference=preference,
     )
-    base_kind = (
-        "comms-mention"
-        if mentioned
-        else "comms-thread-reply"
-        if followed
-        else "comms-keyword"
-        if keyword
-        else None
-    )
-    result = base_kind if not muted and base_kind is not None and eligible else None
-    assert (scenario, muted, eligible, keyword, result) == (
-        scenario,
-        expected_muted,
-        expected_eligible,
-        expected_keyword,
-        expected_result,
+    assert (_muted(preference, NOW), eligible, _keyword(body, words)) == (
+        expected_muted, expected_eligible, expected_keyword,
     )
 
 

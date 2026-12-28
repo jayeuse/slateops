@@ -1,7 +1,6 @@
 """Direct candidate query shape refuses missing, unbounded, or extra input before the database."""
 
 from collections.abc import Mapping
-from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -49,6 +48,3 @@ def test_direct_candidate_query_accepts_trimmed_bounded_text_and_limit() -> None
     assert (trimmed.q, trimmed.limit) == ("x", 1)
     maximum = DirectCandidateQuery.model_validate({"q": "x" * 100, "limit": "20"})
     assert (maximum.q, maximum.limit) == ("x" * 100, 20)
-    typed: dict[str, Any] = {"q": "x", "limit": "20"}
-    parsed = DirectCandidateQuery.model_validate(typed)
-    assert parsed.limit == 20

@@ -52,7 +52,8 @@ def notices(api):
     [
         ("mention", "comms-mention"), ("direct", "comms-direct"),
         ("thread", "comms-thread-reply"), ("keyword", "comms-keyword"),
-        ("overlap", "comms-mention"), ("plain", None),
+        ("overlap", "comms-mention"), ("thread-keyword", "comms-thread-reply"),
+        ("plain", None), ("personal-follow-off", None),
         ("category-mute", None), ("expired-mute", "comms-mention"),
         ("notify-mentions", None), ("personal-keyword", "comms-keyword"),
     ],
@@ -70,6 +71,8 @@ def test_notification_kinds_overlap_and_narrowing_policy(
     path = f"/api/comms/conversations/{conversation}"
     case.settings({"keywords": ["  NeEdLe  "]})
     personal = {}
+    if scenario == "personal-follow-off":
+        personal["notify_followed_threads"] = False
     if scenario == "personal-keyword":
         personal["keywords"] = ["personal"]
     if personal:
@@ -85,18 +88,19 @@ def test_notification_kinds_overlap_and_narrowing_policy(
         assert peer.put(f"/api/comms/categories/{org.category}/preferences", json={
             "collapsed": False, "mute": {"kind": "indefinite"},
         }).status_code == 200
-    thread = scenario == "thread"
+    thread = scenario in {"thread", "thread-keyword", "personal-follow-off"}
     if thread:
         root = send(author, path + "/messages", "Thread root")
         thread_path = path + f"/threads/{root['id']}"
         assert peer.post(thread_path).status_code == 201
         assert peer.put(thread_path + "/follow", json={"followed": True}).status_code == 200
     mentioned = scenario not in {
-        "plain", "direct", "thread", "keyword", "notify-mentions", "personal-keyword",
+        "plain", "direct", "thread", "thread-keyword", "keyword", "personal-keyword",
+        "notify-mentions", "personal-follow-off",
     }
-    body = "A NEEDLE in hay" if scenario in {"keyword", "overlap", "notify-mentions"} else (
-        "A PERSONAL match" if scenario == "personal-keyword" else "Private body"
-    )
+    body = "A NEEDLE in hay" if scenario in {
+        "keyword", "thread-keyword", "overlap", "notify-mentions",
+    } else "A PERSONAL match" if scenario == "personal-keyword" else "Private body"
     events = []
     author.app.state.comms_publisher.submit = lambda rows: events.extend(rows)
     message = send(author, thread_path + "/replies" if thread else path + "/messages", body,
