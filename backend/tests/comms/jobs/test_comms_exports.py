@@ -5,7 +5,7 @@ import io
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from threading import Barrier, local
+from threading import Barrier, Event, local
 from uuid import UUID
 from xml.etree import ElementTree
 
@@ -170,7 +170,10 @@ def test_failed_upload_is_cleaned_without_requiring_a_retention_policy(job_route
         assert not persisted.cleanup_pending and persisted.artifact_key is None
 
 
-def test_concurrent_confirmed_artifact_cleanup_is_idempotent(job_routes, monkeypatch):
+@pytest.mark.parametrize("second_reads", ["before the deletion", "after the deletion"])
+def test_concurrent_confirmed_artifact_cleanup_is_idempotent(
+    job_routes, monkeypatch, second_reads
+):
     from app.systems.comms.jobs.export_service import cleanup_artifact, retire
     from app.systems.comms.jobs.export_worker import run_export_job
 
@@ -184,19 +187,33 @@ def test_concurrent_confirmed_artifact_cleanup_is_idempotent(job_routes, monkeyp
     with case.world.session(org) as db:
         retire(db, [identity], now=datetime.now(UTC))
         db.commit()
-    gate, state, original = Barrier(2), local(), storage.download
+    both_started, deleted, state = Barrier(2), Event(), local()
+    original_download, original_delete = storage.download, storage.delete
 
+    # Storage answers a read in the middle of a deletion with an error, which the cleanup
+    # reports. So the first read of each cleanup ends before, or starts after, a deletion.
     def download(key):
-        if not getattr(state, "arrived", False):
-            state.arrived = True
-            gate.wait(timeout=10)
-        return original(key)
+        if getattr(state, "arrived", False):
+            return original_download(key)
+        state.arrived = True
+        if second_reads == "before the deletion":
+            content = original_download(key)
+            both_started.wait(timeout=10)
+            return content
+        if both_started.wait(timeout=10) == 0:
+            assert deleted.wait(timeout=10)
+        return original_download(key)
+
+    def delete(key):
+        original_delete(key)
+        deleted.set()
 
     def clean():
         with case.world.session(org) as db:
             return cleanup_artifact(db, identity, storage)
 
     monkeypatch.setattr(storage, "download", download)
+    monkeypatch.setattr(storage, "delete", delete)
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(clean) for _ in range(2)]
         assert [future.result(timeout=30) for future in futures] == [True, True]
