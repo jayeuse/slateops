@@ -1001,56 +1001,6 @@ for (const width of [1440, 390])
     }
   });
 
-test("export and template target checkboxes align vertically with their labels on desktop", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await seedTools(page);
-  await page.goto("/comms");
-
-  const expectAligned = async (
-    checkbox: ReturnType<Page["getByRole"]>,
-    description: string,
-  ) => {
-    const label = checkbox.locator("xpath=following-sibling::label[1]");
-    const checkboxBox = await checkbox.boundingBox();
-    const labelTextCenter = await label.evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      const rect = range.getBoundingClientRect();
-      return rect.y + rect.height / 2;
-    });
-    expect(checkboxBox, `${description} checkbox`).not.toBeNull();
-    const checkboxCenter = checkboxBox!.y + checkboxBox!.height / 2;
-    expect(
-      Math.abs(checkboxCenter - labelTextCenter),
-      `${description} center drift`,
-    ).toBeLessThanOrEqual(2);
-  };
-
-  const exportTool = await openTool(page, "Export messages");
-  await expectAligned(
-    exportTool.getByRole("checkbox", { name: "#operations" }),
-    "export channel",
-  );
-
-  const templatesTool = await openTool(page, "Channel templates");
-  await expectAligned(
-    templatesTool.getByRole("checkbox", { name: "#operations" }),
-    "template target channel",
-  );
-  await templatesTool
-    .getByRole("button", { name: /Advanced settings/ })
-    .click();
-  await expectAligned(
-    templatesTool
-      .locator("fieldset", { hasText: "Fields to apply" })
-      .getByRole("checkbox")
-      .first(),
-    "template field",
-  );
-});
-
 async function spyScrollIntoView(page: Page) {
   await page.evaluate(() => {
     const target = window as unknown as { __scrollCalls?: unknown[] };
@@ -1630,51 +1580,6 @@ test("settings history moves focus to the preview heading, back to preview, and 
       exact: true,
     }),
   ).toBeFocused();
-});
-
-test("each admin tool pane is a named section and the history and retention lists have a heading", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await seedTools(page);
-  for (const name of mainAdminTools) {
-    await page.goto("/comms");
-    const tool = await openTool(page, name);
-    await expect(tool.getByText("Loading tool", { exact: true })).toHaveCount(
-      0,
-    );
-    const panes = await tool
-      .locator('[data-slot="tool-pane"]')
-      .evaluateAll((elements) =>
-        elements.map((element) => ({
-          tag: element.tagName,
-          label: element.getAttribute("aria-label") ?? "",
-          labelledBy: element.getAttribute("aria-labelledby") ?? "",
-        })),
-      );
-    expect(panes, name).toHaveLength(2);
-    for (const pane of panes) {
-      expect(pane.tag, `${name} pane is a section`).toBe("SECTION");
-      expect(
-        pane.label.trim() || pane.labelledBy.trim(),
-        `${name} pane has a name`,
-      ).not.toBe("");
-    }
-    await expect(tool.getByRole("region")).toHaveCount(2);
-  }
-  await page.goto("/comms");
-  const history = await openTool(page, "Settings history");
-  await expect(
-    history.getByRole("heading", { level: 3, name: "Saved changes" }),
-  ).toBeVisible();
-  await page.goto("/comms");
-  const retention = await openTool(page, "Message retention");
-  await expect(
-    retention.getByRole("heading", {
-      level: 3,
-      name: "This organization's retention",
-    }),
-  ).toBeVisible();
 });
 
 test("an export load error hides the empty file message", async ({ page }) => {

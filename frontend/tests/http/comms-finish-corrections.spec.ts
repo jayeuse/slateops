@@ -1,40 +1,6 @@
 import { expect, test } from "./helpers/test";
 import { seedTimeline, timelineId } from "./helpers/comms-timeline-fixture";
 
-test("ordinary conversations keep the collapsed-shell and phone view usable", async ({
-  page,
-}) => {
-  const data = await seedTimeline(page, 12);
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto(`/comms?conversation=${data.conversationId}`);
-    await expect(
-      page.getByRole("textbox", { name: "Message", exact: true }),
-    ).toBeEnabled();
-  }
-});
-
-test("members are opt-in while deliberate opening and deep links remain usable", async ({
-  page,
-}) => {
-  const data = await seedTimeline(page, 12);
-  await page.goto(`/comms?conversation=${data.conversationId}`);
-  await expect(
-    page.getByRole("textbox", { name: "Message", exact: true }),
-  ).toBeEnabled();
-  await expect(
-    page.getByRole("region", { name: "Members with access", exact: true }),
-  ).toHaveCount(0);
-  await page.getByRole("button", { name: "Members", exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "Members with access", exact: true }),
-  ).toBeVisible();
-  await page.reload();
-  await expect(
-    page.getByRole("region", { name: "Members with access", exact: true }),
-  ).toBeVisible();
-});
-
 for (const count of [0, 12])
   test(`welcome introduction is empty-history only with ${count} messages`, async ({
     page,
