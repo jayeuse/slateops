@@ -139,8 +139,10 @@ the Next origin proxying `/api` to the local FastAPI process.
 
 The frontend CI workflow ([`frontend.yml`](../../.github/workflows/frontend.yml))
 runs `npm run check`, `npm run build`, and the isolated job independently. Eight
-duration-balanced, whole-file HTTP shards wait for and download that one static
-export. [`playwright_shards.py`](../../scripts/playwright_shards.py) uses current
+duration-balanced, whole-file HTTP shards install, restore Chromium, and plan their
+tests while the build runs. Then each shard repeats the artifact download, for at most
+180 seconds, until that one static export arrives. The build job reads the change scope
+itself, and `frontend-verify` fails when it skipped the build of a frontend change. [`playwright_shards.py`](../../scripts/playwright_shards.py) uses current
 native collection for membership and committed duration weights for assignment;
 the shards run `--project=http --workers=2 --test-list=<selected-file>` with the
 lockfile-pinned Chromium browser. The isolated CI job uses the configured default

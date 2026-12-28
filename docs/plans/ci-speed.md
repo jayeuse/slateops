@@ -20,7 +20,7 @@ The same unit tests took 1.36× longer on the slow GitHub runner (EPYC 7763) tha
 | B1 | The Comms search timing test reports its 300 ms number in CI and does not block, as ci-stability D2 does for the timeline. The SELECT-count and row-bound assertions block. |
 | S1 | The unit lane runs as 3 pytest-split jobs, `-n 4` each, with its own durations file. Each part has its own evidence, and `combine` needs all parts. |
 | S2 | 10 coverage shards with committed integration durations; refresh by [ci-stability.md section 5](ci-stability.md#5-risks). |
-| S3 | 8 HTTP shards, 2 workers each. |
+| S3 | 8 HTTP shards, 2 workers each. They prepare during the build, then repeat the artifact download until the build arrives (test refactor PR-08). They never ask the REST API: its limit is 1,000 requests an hour for the repository. |
 | S4 | Each job timeout is about twice the slowest measured job, so it stays a real hang guard. |
 | R1 | Each duplicate sample dataset builds once per test process; a digest fails a test that changes shared data. |
 | R3 | A deterministic page ceiling on the search SQL blocks in CI. |
