@@ -44,6 +44,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: chat speed measurements run only on request, so the normal checks finish sooner. (#359)
 - Internal: two sign-in checks share one wait of 45 seconds. (#360)
 - Internal: the checks of the sample organizations build each sample once, not five times. (#361)
+- Internal: an automated check that waits on a stalled download now starts the download again. (#362)
 - Internal: the automated server checks run in more parallel parts. (#353)
 - Internal: the automated database checks start sooner on each change. (#352)
 - Internal: the automated browser checks finish in about half the time. (#351)
