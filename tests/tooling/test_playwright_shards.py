@@ -196,6 +196,7 @@ class PlaywrightShardTests(unittest.TestCase):
             ("separator in a title", ("a › b", "two", "three"), ""),
             ("space at the end of a title", ("one ", "two", "three"), ""),
             ("line break in a title", ("one\ntwo", "three"), ""),
+            ("a test without a title", ("", "two", "three"), ""),
             ("a title that is also a group", ("group", "two", "three"), ""),
             (
                 "tests that run in series",

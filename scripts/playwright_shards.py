@@ -132,7 +132,7 @@ def can_divide(titles: list[tuple[str, ...]], source: Path) -> bool:
 
     paths = set(titles)
     for path in titles:
-        if any(title != " ".join(title.split()) or "›" in title for title in path):
+        if any(not title or title != " ".join(title.split()) or "›" in title for title in path):
             return False
         # A line for a test also selects a group with the same title.
         if any(path[:length] in paths for length in range(1, len(path))):

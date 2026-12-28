@@ -167,13 +167,6 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/ci/isolated.json
         run: npm test -- --project=isolated --reporter=line,json
-      # A test list that matches nothing is no error in Playwright.
-      - name: Check that this shard ran exactly its tests
-        run: >-
-          python3 ../scripts/playwright_shards.py ran
-          --collection test-results/ci/collection.json
-          --test-list test-results/ci/selected.txt
-          --report test-results/ci/http-${{ strategy.job-index }}.json
       - name: Check retried tests against the flaky ledger
         if: ${{ always() }}
         run: python3 ../scripts/playwright_flaky.py test-results/ci/isolated.json --ledger tests/flaky.json
@@ -502,6 +495,13 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/ci/http-${{ strategy.job-index }}.json
         run: npm test -- --project=http --workers=2 --test-list=test-results/ci/selected.txt --reporter=line,json
+      # A test list that matches nothing is no error in Playwright.
+      - name: Check that this shard ran exactly its tests
+        run: >-
+          python3 ../scripts/playwright_shards.py ran
+          --collection test-results/ci/collection.json
+          --test-list test-results/ci/selected.txt
+          --report test-results/ci/http-${{ strategy.job-index }}.json
       - name: Check retried tests against the flaky ledger
         if: ${{ always() }}
         run: python3 ../scripts/playwright_flaky.py test-results/ci/http-${{ strategy.job-index }}.json --ledger tests/flaky.json
