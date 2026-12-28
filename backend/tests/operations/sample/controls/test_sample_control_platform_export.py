@@ -2,6 +2,9 @@
 
 import copy
 import json
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -9,11 +12,70 @@ from operations.sample.client import SampleWriteOutcomeUnknown
 from operations.sample.controls.actions import plan_controls
 from operations.sample.controls.platform_verification import verify_platform_evidence
 from operations.sample.phases.actions import SamplePhaseActionError
+from tests.operations.sample.controls.sample_platform_wire import (
+    PlatformSnapshot,
+    PlatformWire,
+    restore_platform_snapshot,
+)
 from tests.operations.sample.controls.test_sample_control_sandbox import (
     ADMIN_ID,
     _context,
     _dataset,
 )
+from tests.operations.sample.sample_datasets import mutation_aware_cache
+
+
+def _prefix_actions(fault: str) -> int:
+    # First acting action: import=1, search=2, export/purge=3, theme_owner=4, other theme=5.
+    if fault.startswith(("csv_", "xlsx_")) or fault in {"purge_blocker", "purge_remains"}:
+        return 3
+    if fault.startswith("search_"):
+        return 2
+    if fault in {
+        "preview_created",
+        "bad_digest",
+        "duplicate_ids",
+        "wrong_row",
+        "wrong_data",
+        "import_503",
+    }:
+        return 1
+    if fault == "theme_owner":
+        return 4
+    return 5
+
+
+@mutation_aware_cache
+def _platform_snapshot(pack_key: str, done: int) -> PlatformSnapshot:
+    import operations.sample.controls.openview_purge as frozen_helpers
+    from operations.sample.controls.actions import execute_control_action
+    from operations.sample.controls.platform import OPERATIONS
+    from operations.sample.controls.sandbox import OPERATIONS as lifecycle_operations
+
+    dataset = _dataset(pack_key)
+    original_theme = "system" if pack_key == "school" else "dark"
+    wire = PlatformWire(dataset, "none", original_theme=original_theme)
+    with TemporaryDirectory() as directory:
+        tmp_path = Path(directory)
+        context = _context(tmp_path, wire.handle)
+        wire.bind(context)
+        selected = tuple(
+            row
+            for row in plan_controls(dataset)
+            if row.values["operation"] in (*OPERATIONS, *lifecycle_operations)
+        )
+        old = frozen_helpers._PURGE_POLL_SECONDS
+        frozen_helpers._PURGE_POLL_SECONDS = 0
+        try:
+            for action in selected[:done]:
+                execute_control_action(action, dataset, context)
+        finally:
+            frozen_helpers._PURGE_POLL_SECONDS = old
+        journal = (tmp_path / "requests.jsonl").read_bytes()
+        context.clients["admin"].close()
+        return PlatformSnapshot(
+            dataset, wire, replace(context, clients={}), selected, [], done, journal
+        )
 
 
 @pytest.mark.parametrize(
@@ -81,25 +143,33 @@ def test_platform_wire_imports_searches_exports_disposes_and_restores(
     from operations.sample.controls.actions import execute_control_action
     from operations.sample.controls.platform import OPERATIONS
     from operations.sample.controls.sandbox import OPERATIONS as lifecycle_operations
-    from tests.operations.sample.controls.sample_platform_wire import PlatformWire
 
     monkeypatch.setattr(frozen_helpers, "_PURGE_POLL_SECONDS", 0)
-    dataset = _dataset(pack_key)
-    original_theme = "system" if pack_key == "school" else "dark"
-    wire = PlatformWire(dataset, fault, original_theme=original_theme)
-    context = _context(tmp_path, wire.handle)
-    wire.bind(context)
-    selected = [
-        row
-        for row in plan_controls(dataset)
-        if row.values["operation"] in (*OPERATIONS, *lifecycle_operations)
-    ]
+    snapshot = None
+    if fault != "none":
+        snapshot, context = restore_platform_snapshot(
+            _platform_snapshot(pack_key, _prefix_actions(fault)), tmp_path
+        )
+        dataset, wire, selected = snapshot.dataset, snapshot.wire, snapshot.actions
+        wire.fault = fault
+    else:
+        dataset = _dataset(pack_key)
+        original_theme = "system" if pack_key == "school" else "dark"
+        wire = PlatformWire(dataset, fault, original_theme=original_theme)
+        context = _context(tmp_path, wire.handle)
+        wire.bind(context)
+        selected = [
+            row
+            for row in plan_controls(dataset)
+            if row.values["operation"] in (*OPERATIONS, *lifecycle_operations)
+        ]
     results = []
     try:
         if fault != "none":
+            assert snapshot is not None
 
             def run_controls() -> None:
-                for action in selected:
+                for action in selected[snapshot.done :]:
                     results.append(execute_control_action(action, dataset, context))
 
             with pytest.raises((SamplePhaseActionError, SampleWriteOutcomeUnknown)) as caught:
