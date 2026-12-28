@@ -47,6 +47,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: an automated check that waits on a stalled download now starts the download again. (#362)
 - Internal: a browser check asks again when GitHub does not find a new build at once. (#364)
 - Internal: browser checks no longer save pictures and recordings that nobody opens. (#365)
+- Internal: OpenView checks that tested the same thing twice now test it once. (#366)
 - Internal: the automated server checks run in more parallel parts. (#353)
 - Internal: the automated database checks start sooner on each change. (#352)
 - Internal: the automated browser checks finish in about half the time. (#351)
