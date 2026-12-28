@@ -1,21 +1,26 @@
 """Sample backup planning and the isolated metadata control boundary."""
 
 import copy
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
 from uuid import uuid4
 
 import httpx
 import pytest
 
 from app.systems.manage.backups.schemas import BackupCreate, BackupPolicyUpdate
+from operations.sample.blueprint import SampleDataset
 from operations.sample.client import SampleWriteOutcomeUnknown
 from operations.sample.controls.actions import execute_control_action, plan_controls
+from operations.sample.packs.phase_types import PhaseAction
 from operations.sample.packs.registry import get_pack
-from operations.sample.phases.actions import SamplePhaseActionError
+from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.phases.plan import phase_action_to_manifest
 from operations.sample.scenario import build_dataset
-from tests.operations.sample.client_support import login_response
+from tests.operations.sample.client_support import login_response, signed_in_client
 from tests.operations.sample.controls.test_sample_control_host_delivery import (
     host_dataset as host_dataset,
 )
@@ -26,6 +31,7 @@ from tests.operations.sample.controls.test_sample_control_host_delivery import (
     topology_runtime as topology_runtime,
 )
 from tests.operations.sample.controls.test_sample_control_sandbox import _context
+from tests.operations.sample.sample_datasets import mutation_aware_cache, private_copy
 
 OPERATOR_ID = "0b6f1f5e-2c39-4f4e-9d0a-0c2bb1f6a1d4"
 
@@ -249,6 +255,57 @@ def _backup_journey(tmp_path, fault=None, version_status="unknown", pack_key="ha
     return dataset, wire, context, actions
 
 
+@dataclass
+class BackupSnapshot:
+    dataset: SampleDataset
+    wire: BackupWire
+    context: PhaseExecutionContext
+    actions: tuple[PhaseAction, ...]
+    results: list[dict[str, Any]]
+    journal: bytes
+
+
+def _copy_backup_snapshot(snapshot: BackupSnapshot) -> BackupSnapshot:
+    return private_copy(snapshot)
+
+
+def _restore_backup_snapshot(
+    snapshot: BackupSnapshot, tmp_path: Path
+) -> tuple[BackupSnapshot, PhaseExecutionContext]:
+    copied = _copy_backup_snapshot(snapshot)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        login = login_response(request)
+        if login is not None:
+            return login
+        return copied.wire.handle(request)
+
+    client = signed_in_client(tmp_path, handler)
+    (tmp_path / "requests.jsonl").write_bytes(copied.journal)
+    return copied, replace(copied.context, clients={"operator": client})
+
+
+@mutation_aware_cache
+def _backup_snapshot() -> BackupSnapshot:
+    dataset = build_dataset(
+        "small", 83, date(2026, 10, 2), organization=get_pack("harbor")
+    )
+    wire = BackupWire()
+    with TemporaryDirectory() as directory:
+        tmp_path = Path(directory)
+        context = _operator_context(tmp_path, wire.handle)
+        from operations.sample.controls.backups import plan_backup_controls
+
+        actions = plan_backup_controls(dataset)
+        results = [execute_control_action(row, dataset, context) for row in actions]
+        journal = (tmp_path / "requests.jsonl").read_bytes()
+        for client in context.clients.values():
+            client.close()
+        return BackupSnapshot(
+            dataset, wire, replace(context, clients={}), actions, results, journal
+        )
+
+
 @pytest.mark.parametrize(
     "pack_key,version_status", [("harbor", "unknown"), ("school", "unavailable")]
 )
@@ -375,9 +432,18 @@ def test_backup_reconciliation_requires_exact_descriptors_and_current_owned_read
         _patch_plan_and_final_verifiers,
     )
 
-    dataset, wire, context, actions = _backup_journey(tmp_path)
-    try:
+    if tamper is None:
+        dataset, wire, context, actions = _backup_journey(tmp_path)
         results = [execute_control_action(row, dataset, context) for row in actions]
+    else:
+        snapshot, context = _restore_backup_snapshot(_backup_snapshot(), tmp_path)
+        dataset, wire, actions, results = (
+            snapshot.dataset,
+            snapshot.wire,
+            snapshot.actions,
+            snapshot.results,
+        )
+    try:
         _patch_plan_and_final_verifiers(monkeypatch, actions[0])
         monkeypatch.setattr(actions_module, "plan_controls", lambda _: actions)
         manifest = {
@@ -511,3 +577,18 @@ def test_host_callback_and_public_receipts_reconcile_through_common_verifier(
     )
     assert issues, "A request reused by an earlier action must fail global reconciliation"
     assert observed["control_requests_verified"] < len(result["request_evidence"])
+
+
+def test_backup_snapshot_copies_do_not_share_mutable_state() -> None:
+    original = _backup_snapshot()
+    first = _copy_backup_snapshot(original)
+    first.wire.policy["retention_days"] = 7
+    first.wire.requests.clear()
+    first.results[0]["outcome"] = "changed"
+    first.context.runtime_mappings.setdefault("backup_requests", {})["probe"] = "changed"
+    second = _copy_backup_snapshot(original)
+    assert second.wire is not original.wire
+    assert second.wire.policy == original.wire.policy
+    assert len(second.wire.requests) == len(original.wire.requests)
+    assert second.results == original.results
+    assert second.context.runtime_mappings == original.context.runtime_mappings
