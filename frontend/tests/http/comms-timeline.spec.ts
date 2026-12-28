@@ -1,6 +1,7 @@
 import {
   expect,
   heldResponse,
+  settleReact,
   test,
   expectNoHorizontalScroll,
 } from "./helpers/test";
@@ -77,6 +78,9 @@ test("Comms Mark unread on fully read history stays until new engagement", async
       .getByRole("complementary", { name: "Conversations", exact: true })
       .getByRole("button", { name: /^operations, marked unread/ }),
   ).toBeVisible();
+  // The closing menu returns focus; a key pressed before that never reaches
+  // the messages.
+  await expect(channelMenu).toBeFocused();
   await page.getByLabel("Messages", { exact: true }).press("PageUp");
   await page.clock.runFor(32);
   await expect.poll(reminder).toBe(false);
@@ -105,6 +109,7 @@ test("Comms saves a read mark that is still on its way when the channel changes"
   await expect(
     channels.getByRole("button", { name: /^operations, marked unread/ }),
   ).toBeVisible();
+  await expect(channelMenu).toBeFocused();
   const mark = await holdReadMark(page);
   await page.getByLabel("Messages", { exact: true }).press("PageUp");
   await mark.entered;
@@ -112,6 +117,7 @@ test("Comms saves a read mark that is still on its way when the channel changes"
   await expect(
     channels.getByRole("region", { name: "Starred", exact: true }),
   ).toBeVisible();
+  await settleReact(page);
   mark.release();
   await expect(
     channels.getByRole("button", { name: /^operations, marked unread/ }),

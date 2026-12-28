@@ -1374,7 +1374,8 @@ export async function holdReadMark(page: Page) {
     async (route) => {
       mark.enter();
       await mark.released;
-      if (route.request().failure()) return;
+      if (route.request().failure())
+        return route.abort("aborted").catch(() => {});
       await route.fallback();
     },
     { times: 1 },

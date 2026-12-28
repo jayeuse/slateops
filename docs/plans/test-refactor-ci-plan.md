@@ -184,7 +184,7 @@ Two full-stack PRs at the same moment will queue. The limit in T1 is for one PR 
 
 - **Audit IDs:** `CO` 40–41
 - **Files:** `frontend/src/components/systems/comms/state/use-visible-comms-read.ts`, `frontend/tests/flaky.json`
-- **First:** A failing test that proves the cause: hold the `markRead` request, change the conversation summary, and expect a second request.
+- **First:** A failing test that proves the cause: hold the `markRead` request, change the conversation summary, and expect the mark to be saved.
 - **Do:**
   1. **Strong hypothesis.** The effect cleanup cancels a running `markRead`. The error handler clears `sent.current` only when the request was not cancelled. So the mark is never sent again.
   2. The test proves it. Never cancel a mark that was sent. A resend cannot work after the person leaves the channel.

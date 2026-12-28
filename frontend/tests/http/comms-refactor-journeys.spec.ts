@@ -3,6 +3,7 @@ import {
   defaultOrganization,
   expect,
   heldResponse,
+  settleReact,
   signedInAs,
   test,
   installMultiOrgSession,
@@ -1137,6 +1138,7 @@ test("leaving a channel while its read mark is still on its way keeps the mark",
   const operations = page.getByRole("button", { name: /^operations(,|$)/ });
   await operations.click();
   await expect(operations).toHaveAttribute("aria-current", "page");
+  await settleReact(page);
   mark.release();
   await expect(
     page.getByRole("button", { name: "workshop", exact: true }),
