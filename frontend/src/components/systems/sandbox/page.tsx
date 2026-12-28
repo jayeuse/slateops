@@ -43,6 +43,11 @@ import {
 } from "./domain/document";
 import type { SandboxOrganizationTemplate } from "./domain/templates";
 import { sandboxIssueDestination } from "./domain/issue-destination";
+import {
+  SANDBOX_SECTIONS,
+  sectionFromSearch,
+  type SandboxSection,
+} from "./domain/section";
 import { clearSandboxViewPreferences } from "./helpers/view-preferences";
 import { sandboxWorkInProgress } from "./helpers/work-in-progress";
 import { Designer } from "./components/designer";
@@ -126,20 +131,6 @@ import {
 import type { LifecyclePurgeInput } from "@/lib/lifecycle";
 import { useErrorText } from "@/lib/use-error-text";
 
-const SANDBOX_SECTIONS = {
-  build: "Build",
-  history: "History",
-} as const;
-const LEGACY_SECTION_ALIASES: Readonly<Record<string, SandboxSection>> = {
-  designer: "Build",
-  trigger: "Build",
-  triggers: "Build",
-  simulation: "Build",
-  preview: "Build",
-  test: "Build",
-  versions: "History",
-};
-type SandboxSection = (typeof SANDBOX_SECTIONS)[keyof typeof SANDBOX_SECTIONS];
 type Conflict = {
   proposedDocument: SandboxDocument;
   reason: "conflict" | "save-failed";
@@ -163,16 +154,6 @@ type LatestSandboxActions = {
   reloadLiveState: () => Promise<void>;
 };
 const SANDBOX_ACTION_HOLD = "Wait for the current Sandbox action to finish.";
-
-export function sectionFromSearch(
-  requestedSection: string | null,
-): SandboxSection {
-  if (requestedSection === null) return "Build";
-  const normalized = requestedSection.toLowerCase();
-  return Object.hasOwn(SANDBOX_SECTIONS, normalized)
-    ? SANDBOX_SECTIONS[normalized as keyof typeof SANDBOX_SECTIONS]
-    : (LEGACY_SECTION_ALIASES[normalized] ?? "Build");
-}
 
 function sectionHref(
   section: SandboxSection,

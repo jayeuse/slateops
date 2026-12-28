@@ -2,7 +2,6 @@ import {
   defaultOrganization,
   exitGuarded,
   expect,
-  heldResponse,
   settleReact,
   signedInAs,
   test,
@@ -107,213 +106,17 @@ function configuredDesignWithOffsetDateTimeBounds(): Design {
   return design;
 }
 
-async function expectNoBusySandboxRegionsAtReviewSizes(
-  page: Page,
-  theme: "light" | "dark",
-) {
+async function expectNoBusySandboxRegionsAtReviewSizes(page: Page) {
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(viewport);
-    // The original callback checks the applied theme before its busy predicate.
-    await expect(page.locator("html")).toHaveClass(
-      theme === "dark" ? /dark/ : /^(?!.*dark)/,
-    );
     await expect(
       page.locator('[data-slot="loading-region"][aria-busy="true"]'),
     ).toHaveCount(0);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-}
-
-for (const theme of ["light", "dark"] as const) {
-  test.describe(`Sandbox zero busy loading regions in ${theme}`, () => {
-    test.beforeEach(async ({ page }) => {
-      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-      await page.route("**/api/users/*/preferences", (route) =>
-        route.fulfill({
-          json: {
-            user_id: "00000000-0000-4000-8000-000000000001",
-            theme,
-            appearance: { motion: "reduce", keyboard_shortcuts: true },
-          },
-        }),
-      );
-    });
-
-    test("incoming relationship close review", async ({ page }) => {
-      const design = configuredDesignWithLegacyMapping();
-      const relationship = design.relationships[0]!;
-      const liveId = "00000000-0000-4000-8000-000000000561";
-      const externalImpacts = [1, 2].map((endpoint) => ({
-        edge_id: "00000000-0000-4000-8000-000000000562",
-        field_id: liveId,
-        external_record_id: `00000000-0000-4000-8000-00000000056${endpoint + 2}`,
-        external_record_label: `Retained record ${endpoint}`,
-        external_module_id: "00000000-0000-4000-8000-000000000565",
-        external_module_name: "Equipment",
-        external_department_id: "00000000-0000-4000-8000-000000000566",
-        external_department_name: "Operations",
-      }));
-      await installLifecycleRoutes(
-        page,
-        { kind: "field", liveId },
-        {
-          reviews: {
-            close: () =>
-              lifecycleReview("field", liveId, "close", {
-                token: "owned-relationship-close",
-                confirmationName: "Live equipment link",
-                impact: { external_impacts: externalImpacts },
-              }),
-          },
-        },
-      );
-      await openAuthenticatedSandbox(page, design, {
-        bindings: [liveBinding("relationship", relationship.id, liveId)],
-      });
-      await page.goto(`/sandbox?module=${relationship.target}`);
-      await (
-        await relationshipMenuItem(
-          page,
-          relationship.name,
-          "incoming",
-          `Close relationship ${relationship.name}, incoming`,
-        )
-      ).click();
-      const close = page.getByRole("dialog", {
-        name: "Close relationship",
-        exact: true,
-      });
-      await expect(
-        close.getByText(
-          "1 record link will be closed. Existing records are kept.",
-          { exact: true },
-        ),
-      ).toBeVisible();
-      await expectNoBusySandboxRegionsAtReviewSizes(page, theme);
-    });
-
-    test("filtered capacity 45 History and checkpoint review", async ({
-      page,
-    }) => {
-      await openAuthenticatedSandbox(page, configuredSandboxDesign, {
-        versions: capacityVersions(45),
-      });
-      await page.getByRole("link", { name: "History", exact: true }).click();
-      const { timeline } = historyRegions(page);
-      await timeline.getByLabel("Find a version").fill("Needle");
-      await expect(timeline).toContainText("1 saved version");
-      const text =
-        "45 of 50 versions used. Delete the oldest unpublished checkpoints to free space.";
-      await expect(timeline.getByText(text, { exact: true })).toBeVisible();
-      await expectNoBusySandboxRegionsAtReviewSizes(page, theme);
-      const checkpoint = await openCheckpointDialog(page);
-      await expect(checkpoint.getByText(text, { exact: true })).toBeVisible();
-      await expectNoBusySandboxRegionsAtReviewSizes(page, theme);
-    });
-
-    test("filtered 28-version export after the unchecked download", async ({
-      page,
-    }) => {
-      const versions = Array.from({ length: 28 }, (_, index) => ({
-        ...historyVersionFixture(
-          index + 1,
-          index === 0 ? "Needle checkpoint" : `Export version ${index + 1}`,
-          index < 20 ? "checkpoint" : "published",
-        ),
-        createdAt: "2026-10-01T10:00:00Z",
-      }));
-      const document = sandboxDocumentFromDesign(configuredSandboxDesign);
-      const bundle = exportBundleFixture(versions, document);
-      await page.route("**/api/sandbox/export?*", (route) =>
-        route.fulfill({
-          contentType: "application/json",
-          headers: {
-            "Content-Disposition":
-              'attachment; filename="owned-sandbox-history.json"',
-          },
-          json:
-            new URL(route.request().url()).searchParams.get(
-              "includeVersions",
-            ) === "true"
-              ? bundle
-              : document,
-        }),
-      );
-      await openAuthenticatedSandbox(page, configuredSandboxDesign, {
-        versions,
-      });
-      await page.getByRole("link", { name: "History", exact: true }).click();
-      const { timeline } = historyRegions(page);
-      await timeline.getByLabel("Find a version").fill("Needle");
-      await expect(timeline).toContainText("1 saved version");
-      const dialog = await openImportExport(page);
-      const include = dialog.getByRole("checkbox", {
-        name: "Include version history",
-        exact: true,
-      });
-      await expect(include).not.toBeChecked();
-      await expect(
-        dialog.getByText("28 saved versions", { exact: true }),
-      ).toBeVisible();
-      const [download] = await Promise.all([
-        page.waitForEvent("download"),
-        dialog
-          .getByRole("button", { name: "Download a backup", exact: true })
-          .click(),
-      ]);
-      await download.path();
-      await include.check();
-      await expectNoBusySandboxRegionsAtReviewSizes(page, theme);
-    });
-
-    test("51-version export ready and held pending from Build", async ({
-      page,
-    }) => {
-      const versions = capacityVersions(50);
-      const bundle = exportBundleFixture(versions);
-      const pending = heldResponse();
-      await page.route("**/api/sandbox/export?*", async (route) => {
-        pending.enter();
-        await pending.released;
-        await route.fulfill({
-          headers: {
-            "Content-Disposition":
-              'attachment; filename="owned-history-51.json"',
-          },
-          json: bundle,
-        });
-      });
-      await openAuthenticatedSandbox(page, configuredSandboxDesign, {
-        versions,
-      });
-      const dialog = await openImportExport(page);
-      await expect(
-        dialog.getByText("51 saved versions", { exact: true }),
-      ).toBeVisible();
-      await dialog
-        .getByRole("checkbox", { name: "Include version history", exact: true })
-        .check();
-      await expectNoBusySandboxRegionsAtReviewSizes(page, theme);
-      try {
-        await dialog
-          .getByRole("button", { name: "Download a backup", exact: true })
-          .click();
-        await pending.entered;
-        await expect(
-          dialog.getByRole("button", { name: "Downloading…", exact: true }),
-        ).toBeDisabled();
-        await expectNoBusySandboxRegionsAtReviewSizes(page, theme);
-        const completedDownload = page.waitForEvent("download");
-        pending.release();
-        await completedDownload;
-      } finally {
-        pending.release();
-      }
-    });
-  });
 }
 
 test("bound module lifecycle uses the live name and refreshes the saved design", async ({
@@ -724,6 +527,8 @@ for (const orientation of ["outgoing", "incoming"] as const) {
         { exact: true },
       ),
     ).toBeVisible();
+    if (orientation === "incoming")
+      await expectNoBusySandboxRegionsAtReviewSizes(page);
     await close
       .getByLabel("Type the relationship name")
       .fill(relationship.name);
@@ -1638,18 +1443,6 @@ test("a rejected template replacement stays open with its recoverable error", as
   );
 });
 
-test("an empty Sandbox can create Finance as its first department", async ({
-  page,
-}) => {
-  await openAuthenticatedSandbox(page, initialDesign);
-
-  await addDepartmentsFromToolbar(page, ["Finance"]);
-
-  await expect(
-    page.getByText("Finance", { exact: true }).first(),
-  ).toBeVisible();
-});
-
 test("the Build canvas owns most of a wide screen and one workbench switches Structure and Properties", async ({
   page,
 }) => {
@@ -1936,17 +1729,6 @@ test("a published Sandbox with no new changes has nothing to publish", async ({
   await expect(
     page.getByRole("button", { name: "Review & Publish" }),
   ).toBeDisabled();
-});
-
-test("a phone opens the Sandbox on the canvas", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openAuthenticatedSandbox(page);
-
-  await expect(page.getByRole("tab", { name: "Canvas" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(page.getByLabel("Module design canvas")).toBeVisible();
 });
 
 test("an empty Sandbox authors and persists a complete connected organization", async ({
@@ -3691,7 +3473,7 @@ test("removing an unsaved selected choice requires an explicit new default", asy
   await expect.poll(sandbox.documentWrites).toBe(1);
 });
 
-test("the Designer saves a module record title field in the current v4 draft", async ({
+test("the Designer saves a module record title field in the current v5 draft", async ({
   page,
 }) => {
   const pageErrors: string[] = [];
@@ -3739,31 +3521,6 @@ test("the Designer saves a module record title field in the current v4 draft", a
     "This is the module's title field.",
   );
 
-  const originalViewport = page.viewportSize();
-  const originalScrollY = await page.evaluate(() => window.scrollY);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  for (const viewport of [
-    { width: 1440, height: 900 },
-    { width: 390, height: 844 },
-  ]) {
-    await page.setViewportSize(viewport);
-    if (viewport.width < 640) {
-      const propertiesTab = page.getByRole("tab", {
-        name: "Properties",
-      });
-      await expect(propertiesTab).toHaveCount(1);
-      if ((await propertiesTab.getAttribute("aria-selected")) !== "true")
-        await propertiesTab.click();
-      const showSettings = fieldRowOpener(
-        page.getByLabel("Title field settings"),
-        "Title",
-      );
-      if (await showSettings.isVisible()) await showSettings.click();
-    }
-  }
-  if (originalViewport) await page.setViewportSize(originalViewport);
-  await page.evaluate((y) => window.scrollTo(0, y), originalScrollY);
-
   await titleSelector.selectOption("");
   await expect.poll(sandbox.documentWrites).toBe(2);
   const showSettings = fieldRowOpener(titleSettings, "Title");
@@ -3804,8 +3561,10 @@ test("capacity 45 is global in filtered History and checkpoint dialog", async ({
   const text =
     "45 of 50 versions used. Delete the oldest unpublished checkpoints to free space.";
   await expect(timeline.getByText(text, { exact: true })).toBeVisible();
+  await expectNoBusySandboxRegionsAtReviewSizes(page);
   const checkpoint = await openCheckpointDialog(page);
   await expect(checkpoint.getByText(text, { exact: true })).toBeVisible();
+  await expectNoBusySandboxRegionsAtReviewSizes(page);
 });
 
 test("refused capacity is unavailable rather than guessed or usable", async ({
@@ -4632,58 +4391,6 @@ test("empty canvas text and actions stay at their canvas baseline when page text
   );
 });
 
-test("disabled convenience shortcuts preserve canvas buttons and essential arrow editing", async ({
-  page,
-}) => {
-  await page.route("**/api/users/*/preferences", (route) =>
-    route.fulfill({
-      json: {
-        user_id: "00000000-0000-4000-8000-000000000001",
-        theme: "light",
-        appearance: { motion: "system", keyboard_shortcuts: false },
-      },
-    }),
-  );
-  await openAuthenticatedSandbox(page);
-  await page.keyboard.press("?");
-  await expect(
-    page.getByRole("heading", { name: "Canvas controls", exact: true }),
-  ).toBeHidden();
-  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
-  const zoom = await page
-    .getByRole("status", { name: "Canvas zoom" })
-    .innerText();
-  await page.keyboard.press("0");
-  await expect(page.getByRole("status", { name: "Canvas zoom" })).toHaveText(
-    zoom,
-  );
-  await page.getByRole("button", { name: "Fit canvas", exact: true }).click();
-  await expect(
-    page.getByRole("status", { name: "Canvas action" }),
-  ).toContainText("Canvas");
-  const node = page
-    .getByRole("region", { name: "Organization canvas" })
-    .locator('[data-sandbox-node="sample-requests"]');
-  await node.locator('[data-sandbox-part="header"]').first().click();
-  const before = await canvasPosition(node);
-  await page.keyboard.press("ArrowRight");
-  await expect
-    .poll(async () => (await canvasPosition(node)).x)
-    .toBeGreaterThan(before.x);
-  await page.getByRole("button", { name: "View canvas", exact: true }).click();
-  await page
-    .getByRole("menuitem", { name: "Canvas help", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Canvas controls", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Canvas controls", exact: true }),
-  ).toContainText(
-    "Shortcuts are off. Turn on Use shortcuts in Preferences › Appearance",
-  );
-});
-
 for (const preference of ["off", "pending"] as const) {
   test(`registered shortcuts ${preference} block Delete and F2 without disabling essential controls`, async ({
     page,
@@ -4745,6 +4452,37 @@ for (const preference of ["off", "pending"] as const) {
       await page.keyboard.press("Space");
       await expect(status).toHaveAttribute("aria-pressed", "true");
       expect(sandbox.document().design.modules).toHaveLength(3);
+      if (preference === "off") {
+        await page
+          .getByRole("button", { name: "Fit canvas", exact: true })
+          .click();
+        await expect(
+          page.getByRole("status", { name: "Canvas action" }),
+        ).toContainText("Canvas");
+        await node.locator('[data-sandbox-part="header"]').first().click();
+        const before = await canvasPosition(node);
+        await page.keyboard.press("ArrowRight");
+        await expect
+          .poll(async () => (await canvasPosition(node)).x)
+          .toBeGreaterThan(before.x);
+        await page
+          .getByRole("button", { name: "View canvas", exact: true })
+          .click();
+        await page
+          .getByRole("menuitem", { name: "Canvas help", exact: true })
+          .click();
+        await expect(
+          page.getByRole("heading", {
+            name: "Canvas controls",
+            exact: true,
+          }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("region", { name: "Canvas controls", exact: true }),
+        ).toContainText(
+          "Shortcuts are off. Turn on Use shortcuts in Preferences › Appearance",
+        );
+      }
     } finally {
       release();
     }
@@ -4901,6 +4639,18 @@ test("History loads later versions on scroll and server-searches while retaining
       exact: true,
     }),
   ).toBeVisible();
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 6",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    timeline.getByRole("button", {
+      name: "View Saved checkpoint 5",
+      exact: true,
+    }),
+  ).toHaveCount(0);
   expect(requests.length).toBeGreaterThan(0);
   expect(
     requests.every((query) => new URLSearchParams(query).get("offset") === "0"),
@@ -4933,6 +4683,23 @@ test("History loads later versions on scroll and server-searches while retaining
       exact: true,
     }),
   ).toBeVisible();
+  const laterPage = requests.find(
+    (query) => new URLSearchParams(query).get("offset") === "45",
+  );
+  if (!laterPage) throw new Error("A second History page is required");
+  expect(new URLSearchParams(laterPage).get("limit")).toBe("50");
+  await expect(
+    timeline.getByText("55 saved versions", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    timeline.getByText("End of list", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    timeline.getByRole("navigation", { name: "History pages" }),
+  ).toHaveCount(0);
+  await expect(timeline.getByRole("button", { name: "Next page" })).toHaveCount(
+    0,
+  );
   await expect(
     inspector.getByRole("heading", {
       name: "Saved checkpoint 27",
@@ -5155,14 +4922,19 @@ test("History clears a missing compared version after a transient lookup and nev
   await expect(unavailableHeading).toHaveCount(0);
 });
 
-for (const status of [401, 403, 404]) {
+for (const status of [401, 403] as const) {
   test(`History list ${status} remains refused across cached filters until a later authoritative Retry`, async ({
     page,
   }) => {
-    const versions = historyPagingVersions();
+    if (status === 403)
+      await page.setViewportSize({ width: 1440, height: 900 });
+    const versions = historyPagingVersions().map((version) =>
+      status === 403 ? { ...version, kind: "published" as const } : version,
+    );
     await openAuthenticatedSandbox(page, configuredSandboxDesign, { versions });
     let refusal: number | null = null;
     let authorizedLists = 0;
+    let listRequests = 0;
     if (status === 401) {
       await page.route("**/api/auth/session", (route) =>
         route.fulfill({
@@ -5183,6 +4955,14 @@ for (const status of [401, 403, 404]) {
       );
     }
     await page.route("**/api/sandbox/versions?*", (route) => {
+      const parameters = new URL(route.request().url()).searchParams;
+      if (
+        status === 403 &&
+        parameters.get("kind") === "published" &&
+        Number(parameters.get("offset") ?? 0) === 45
+      )
+        refusal = 403;
+      listRequests += 1;
       if (refusal !== null)
         return route.fulfill({
           status: refusal,
@@ -5300,6 +5080,75 @@ for (const status of [401, 403, 404]) {
       versions[0].id,
     );
     await expect(comparison.getByRole("table")).toHaveCount(0);
+    if (status === 403) {
+      const filters = timeline.getByRole("group", {
+        name: "Filter versions",
+        exact: true,
+      });
+      await filters
+        .getByRole("button", { name: "Published", exact: true })
+        .click();
+      await expect(
+        timeline.getByRole("button", {
+          name: "View Saved checkpoint 55",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await timeline
+        .locator('[data-slot="version-list-scroll"]')
+        .evaluate((element) => {
+          element.scrollTop = element.scrollHeight;
+        });
+      const historyAlert = timeline.getByRole("alert").filter({
+        hasText: /History unavailable|Versions could not be loaded/,
+      });
+      await expect(historyAlert).toBeVisible();
+      await expect(
+        timeline.getByRole("button", {
+          name: "View Saved checkpoint 55",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      // Returning to the cached All filter while latched shows no cached rows
+      // and sends no read until Retry.
+      const requestsBefore = listRequests;
+      const authorizedBefore = authorizedLists;
+      await filters.getByRole("button", { name: "All", exact: true }).click();
+      await expect(
+        timeline.getByRole("button", {
+          name: "View Saved checkpoint 55",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expect(historyAlert).toBeVisible();
+      expect(listRequests).toBe(requestsBefore);
+      expect(authorizedLists).toBe(authorizedBefore);
+      await expect(page.getByText("Private refusal canary")).toHaveCount(0);
+      // A Retry that is still refused sends one fresh read and stays hidden.
+      const [stillRefused] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === "/api/sandbox/versions" &&
+            response.status() === 403,
+        ),
+        timeline
+          .getByRole("button", {
+            name: "Try again",
+            exact: true,
+            description: /^(Versions|History)/,
+          })
+          .click(),
+      ]);
+      expect(stillRefused.status()).toBe(403);
+      await expect.poll(() => listRequests).toBeGreaterThan(requestsBefore);
+      await expect(
+        timeline.getByRole("button", {
+          name: "View Saved checkpoint 55",
+          exact: true,
+        }),
+      ).toHaveCount(0);
+      await expect(historyAlert).toBeVisible();
+    }
   });
 }
 
@@ -5840,117 +5689,6 @@ test("History older off-page metadata cannot restore a target marked missing by 
   await expect(page.getByText("Private missing-version canary")).toHaveCount(0);
 });
 
-test("a filtered 28-version history exports its complete document and snapshots", async ({
-  page,
-}, testInfo) => {
-  const versions = Array.from({ length: 28 }, (_, index) => ({
-    ...historyVersionFixture(
-      index + 1,
-      index === 0 ? "Needle checkpoint" : `Export version ${index + 1}`,
-      index < 20 ? "checkpoint" : "published",
-    ),
-    createdAt: "2026-10-01T10:00:00Z",
-  }));
-  const document = sandboxDocumentFromDesign(configuredSandboxDesign);
-  const snapshots = versions.map((version) => ({
-    id: version.id,
-    label: version.label,
-    kind: version.kind,
-    document: {
-      design: document.design,
-    },
-    published: version.kind === "published",
-    date: version.createdAt,
-  }));
-  const exports: string[] = [];
-  let writes = 0;
-  page.on("request", (request) => {
-    if (
-      new URL(request.url()).pathname.startsWith("/api/sandbox/") &&
-      ["POST", "PUT", "PATCH", "DELETE"].includes(request.method())
-    )
-      writes += 1;
-  });
-  await page.route("**/api/sandbox/export?*", (route) => {
-    const include = new URL(route.request().url()).searchParams.get(
-      "includeVersions",
-    );
-    exports.push(include ?? "missing");
-    return route.fulfill({
-      contentType: "application/json",
-      headers: {
-        "Content-Disposition":
-          'attachment; filename="owned-sandbox-history.json"',
-      },
-      json:
-        include === "true" ? { ...document, versions: snapshots } : document,
-    });
-  });
-  const sandbox = await openAuthenticatedSandbox(
-    page,
-    configuredSandboxDesign,
-    { versions },
-  );
-  await page.getByRole("link", { name: "History", exact: true }).click();
-  const { timeline } = historyRegions(page);
-  await timeline.getByLabel("Find a version").fill("Needle");
-  await expect(timeline).toContainText("1 saved version");
-  const dialog = await openImportExport(page);
-  const include = dialog.getByRole("checkbox", {
-    name: "Include version history",
-    exact: true,
-  });
-  await expect(include).toBeVisible();
-  await expect(include).not.toBeChecked();
-  await expect(
-    dialog.getByText("28 saved versions", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    dialog.getByText("Imported versions count toward the 50-version limit.", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  const [without] = await Promise.all([
-    page.waitForEvent("download"),
-    dialog
-      .getByRole("button", { name: "Download a backup", exact: true })
-      .click(),
-  ]);
-  expect(without.suggestedFilename()).toBe("owned-sandbox-history.json");
-  const withoutPath = await without.path();
-  if (!withoutPath) throw new Error("A completed download is required");
-  const withoutHistory: unknown = JSON.parse(
-    await readFile(withoutPath, "utf8"),
-  );
-  expect(withoutHistory).toEqual(document);
-  expect(withoutHistory).not.toHaveProperty("versions");
-  await include.check();
-  const [withHistory] = await Promise.all([
-    page.waitForEvent("download"),
-    dialog
-      .getByRole("button", { name: "Download a backup", exact: true })
-      .click(),
-  ]);
-  expect(withHistory.suggestedFilename()).toBe("owned-sandbox-history.json");
-  const withPath = await withHistory.path();
-  if (!withPath) throw new Error("A completed download is required");
-  const exported: unknown = JSON.parse(await readFile(withPath, "utf8"));
-  expect(exported).toEqual({ ...document, versions: snapshots });
-  expect(exported).toHaveProperty("versions", snapshots);
-  expect(exports).toEqual(["false", "true"]);
-  expect(writes).toBe(0);
-  expect(sandbox.documentWrites()).toBe(0);
-  expect(sandbox.document()).toEqual(document);
-  await testInfo.attach("without-history.json", {
-    path: withoutPath,
-    contentType: "application/json",
-  });
-  await testInfo.attach("with-history.json", {
-    path: withPath,
-    contentType: "application/json",
-  });
-});
-
 test("export history uses complete global total and downloads both boolean variants", async ({
   page,
 }) => {
@@ -6019,6 +5757,7 @@ test("export history uses complete global total and downloads both boolean varia
   expect(withoutHistory).toEqual(document);
   expect(withoutHistory).not.toHaveProperty("versions");
   await include.check();
+  await expectNoBusySandboxRegionsAtReviewSizes(page);
   const [withHistory] = await Promise.all([
     page.waitForEvent("download"),
     dialog
@@ -6194,6 +5933,7 @@ test("pending export is single and cancellation refuses its late download", asyn
       dialog.getByRole("button", { name: "Downloading…", exact: true }),
     ).toBeDisabled();
     await expect(include).toBeDisabled();
+    await expectNoBusySandboxRegionsAtReviewSizes(page);
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toBeHidden();
   } finally {

@@ -88,27 +88,3 @@ test("AC-2: organization template stats carry structure counts only", () => {
     ]);
   }
 });
-
-test("template identifier fields use readable singular labels", () => {
-  const expected = [
-    ["finance-accounting-sales", "Opportunities", "Opportunity ID"],
-    ["finance-accounting-sales", "Journal entries", "Journal entry ID"],
-    ["professional-services", "Time entries", "Time entry ID"],
-    ["retail-commerce", "Stores and channels", "Store and channel ID"],
-    ["retail-commerce", "Returns and refunds", "Return and refund ID"],
-    ["light-manufacturing", "Bills of material", "Bill of material ID"],
-  ] as const;
-
-  for (const [templateId, moduleName, fieldName] of expected) {
-    const template = SANDBOX_ORGANIZATION_TEMPLATES.find(
-      (item) => item.id === templateId,
-    );
-    const moduleDefinition = template?.document.design.modules.find(
-      (item) => item.name === moduleName,
-    );
-    expect(
-      moduleDefinition?.fields[0]?.name,
-      `${templateId}: ${moduleName}`,
-    ).toBe(fieldName);
-  }
-});

@@ -131,13 +131,6 @@ export type Version = {
   note?: string;
 };
 
-export function appendVersion(
-  versions: Version[],
-  version: Version,
-): Version[] {
-  return [...versions.slice(-49), version];
-}
-
 const canonicalFieldNames = new Map<string, FieldTypeName>([
   ...FIELD_TYPES.map((entry) => [entry.name, entry.name] as const),
   ["Date time", "Date/Time"],

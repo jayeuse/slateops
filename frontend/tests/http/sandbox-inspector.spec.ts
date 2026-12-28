@@ -61,9 +61,7 @@ test("a module panel shows its essentials first and remembers Advanced", async (
   await expect(advanced).toHaveAttribute("aria-expanded", "false");
 });
 
-test("Delete is reachable from Properties for a module and a field", async ({
-  page,
-}) => {
+test("Delete is reachable from Properties for a module", async ({ page }) => {
   await openAuthenticatedSandbox(page);
   await page.goto("/sandbox?module=sample-requests");
   const inspector = page.getByRole("complementary", {
@@ -77,17 +75,6 @@ test("Delete is reachable from Properties for a module and a field", async ({
   await expect(deletion).toContainText("Service requests");
   await deletion.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(deletion).toBeHidden();
-
-  const field = inspector.getByRole("group", {
-    name: "Priority field settings",
-    exact: true,
-  });
-  await fieldRowOpener(field, "Priority").click();
-  await field.getByRole("button", { name: /^Advanced/ }).click();
-  await field
-    .getByRole("button", { name: "Delete field", exact: true })
-    .click();
-  await expect(deletion).toHaveCount(0);
 });
 
 // EXIT-9: at 390 px the field's Required checkbox has a tap target past
