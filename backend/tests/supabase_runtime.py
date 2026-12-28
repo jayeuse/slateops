@@ -430,12 +430,13 @@ class DisposablePostgres:
         began = perf_counter()
         self._pull_images()
         pulled = perf_counter()
-        self.port, self.api_port, self.mail_port, self.publisher_port = (
-            _available_port(),
-            _available_port(),
-            _available_port(),
-            _available_port(),
-        )
+        # Each probe closes its socket, so the system can offer one port twice.
+        ports: list[int] = []
+        while len(ports) < 4:
+            port = _available_port()
+            if port not in ports:
+                ports.append(port)
+        self.port, self.api_port, self.mail_port, self.publisher_port = ports
         with _network_allocation():
             # Hold the lock only until Compose has created this stack's networks.
             self.network_block = self._free_network_block()
