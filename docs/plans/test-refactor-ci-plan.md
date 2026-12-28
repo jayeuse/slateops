@@ -374,6 +374,7 @@ Each card in this stage also changes `tests/tooling/test_ci_workflows.py`, the t
   - Scratch branch, 5 cases: a shard fails, a shard is cancelled, a changed line has no coverage, a lane skips itself although the backend changed, and a documentation-only PR. The first 4 must be red and the last green.
 - **Done when:** The 5 cases behave as stated. The time from the last shard to the end of `backend-verify` is 42 s or less.
 - **Impact:** 18 s wait · about 30 s compute · 0 assertions.
+- **Decided at the work:** The combine step runs only when all unit and coverage jobs succeeded, so a cancelled run ends in seconds and does not hold back the next push. A lost scope result now fails the gate; before, it counted as "the backend did not change".
 
 #### PR-39. A push to `main` skips the heavy lanes when a green PR tested the same tree
 
@@ -803,8 +804,8 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-09 | Merged: #351. Pilot H2 missed its limit: 16 × 2 |
 | PR-10 | Merged: #352 |
 | PR-11 | Merged: #353 |
-| PR-12 | PR open: #354. Pilot H3 accepted: 12 × 2 |
-| PR-13 | Not started |
+| PR-12 | Merged: #354. Pilot H3 accepted: 12 × 2 |
+| PR-13 | PR open: #355 |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
