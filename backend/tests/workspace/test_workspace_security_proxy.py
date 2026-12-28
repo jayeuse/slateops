@@ -7,7 +7,6 @@ No development policy, existing account, frontend build or fullstack suite is us
 
 import json
 import os
-import socket
 import subprocess
 import sys
 import time
@@ -43,19 +42,12 @@ _PROVIDER_KEYS = (
 
 
 def test_workspace_security_resolves_caddy_peer_and_refuses_forged_lockout(
-    provider_account, tmp_path: Path
+    provider_account, tmp_path: Path, owned_caddy_ports
 ) -> None:
     email, password, provider_id, local_id, owner = provider_account
     settings = get_settings()
     assert settings.environment == "test"
     assert os.environ["E2E_ALLOW_MUTATIONS"] == "true"
-    for family, address, port in (
-        (socket.AF_INET, "127.0.0.1", 8008),
-        (socket.AF_INET6, "::1", 3448),
-        (socket.AF_INET, "127.0.0.1", 3449),
-    ):
-        with socket.socket(family, socket.SOCK_STREAM) as listener:
-            listener.bind((address, port))
     private = tmp_path / "proxy"
     private.mkdir(mode=0o700)
     observation: dict[str, object] = {

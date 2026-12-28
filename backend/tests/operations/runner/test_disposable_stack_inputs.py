@@ -1,6 +1,7 @@
 """Inputs a disposable Supabase stack writes before Compose creates it."""
 
 import re
+import socket
 import subprocess
 from pathlib import Path
 
@@ -39,7 +40,8 @@ def _start_until_create(
     ports = iter(free_ports)
     calls: list[int] = []
 
-    def available_port() -> int:
+    def available_port(offered_block: int) -> int:
+        assert offered_block == block
         calls.append(1)
         return next(ports)
 
@@ -91,11 +93,34 @@ def test_a_stack_stops_when_the_system_offers_too_few_ports(tmp_path: Path, monk
     log = (tmp_path / "process.log").open("w")
     runtime = DisposablePostgres(tmp_path, "a" * 32, {"PATH": "test"}, log)
     monkeypatch.setattr(runtime, "_pull_images", lambda: None)
-    monkeypatch.setattr(supabase_runtime, "_available_port", lambda: 49152)
+    monkeypatch.setattr(runtime, "_free_network_block", lambda: 7)
+    monkeypatch.setattr(supabase_runtime, "_available_port", lambda _block: 49152)
 
     with pytest.raises(RuntimeError, match="host ports collided"):
         runtime.start()
     log.close()
+
+
+def test_two_live_stacks_never_choose_from_the_same_host_ports() -> None:
+    # Docker takes a chosen port only seconds later, so a free port is not yet a taken one.
+    offered = {
+        block: {supabase_runtime._available_port(block) for _ in range(200)} for block in (7, 8)
+    }
+
+    base = supabase_runtime.HOST_PORT_BASE
+    assert len(offered[7]) >= 4 and offered[7] <= set(range(base + 70, base + 80))
+    assert offered[8] <= set(range(base + 80, base + 90))
+    # The last block ends below the template ports, which are below the ephemeral ranges.
+    assert base + 255 * supabase_runtime.HOST_PORTS_PER_BLOCK <= supabase_runtime.TEMPLATE_PORT_BASE
+
+
+def test_a_port_that_another_program_uses_is_not_offered(monkeypatch) -> None:
+    with socket.create_server(("127.0.0.1", 0)) as program:
+        used = program.getsockname()[1]
+        monkeypatch.setattr(supabase_runtime, "HOST_PORT_BASE", used)
+        monkeypatch.setattr(supabase_runtime, "HOST_PORTS_PER_BLOCK", 1)
+        with pytest.raises(RuntimeError, match="No free disposable Supabase host port"):
+            supabase_runtime._available_port(0)
 
 
 def test_a_stack_beside_the_runner_api_keeps_its_template_port(

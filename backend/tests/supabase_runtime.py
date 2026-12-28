@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from random import sample
 from secrets import token_urlsafe
 from threading import Event
 from time import monotonic, perf_counter
@@ -41,6 +42,11 @@ NETWORK_LOCK = Path(tempfile.gettempdir()) / "slateops-e2e-networks.lock"
 # block: unique per live stack, below the ephemeral ranges (Linux 32768+, macOS 49152+)
 # and the Kubernetes NodePort range (30000-32767).
 TEMPLATE_PORT_BASE = 29000
+# The four published ports come from a range of the same block. Docker takes them seconds
+# after they are chosen, so two stacks that start together must not choose from one range,
+# and no outgoing connection may take one: these ranges are below the ephemeral ones too.
+HOST_PORT_BASE = 26000
+HOST_PORTS_PER_BLOCK = 10
 # A cold CI runner pulls every pinned provider image. In 247 passing CI shards
 # (2026-10-15 to 2026-10-24) the whole startup took 62-98 s, yet two cold pulls
 # outlived the old 120 s `compose create` limit. Pulls get their own measured budget
@@ -92,10 +98,17 @@ def provider_network_name(run_id: str) -> str:
     return f"slateops-e2e-{run_id}_provider"
 
 
-def _available_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
+def _available_port(block: int) -> int:
+    """Offer a free port from the range of this network block; it can offer one twice."""
+    first = HOST_PORT_BASE + block * HOST_PORTS_PER_BLOCK
+    for port in sample(range(first, first + HOST_PORTS_PER_BLOCK), HOST_PORTS_PER_BLOCK):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    raise RuntimeError("No free disposable Supabase host port")
 
 
 @contextmanager
@@ -430,20 +443,20 @@ class DisposablePostgres:
         began = perf_counter()
         self._pull_images()
         pulled = perf_counter()
-        # Each probe closes its socket, so the system can offer one port twice.
-        ports: list[int] = []
-        for _ in range(32):
-            port = _available_port()
-            if port not in ports:
-                ports.append(port)
-            if len(ports) == 4:
-                break
-        else:
-            raise RuntimeError("Disposable Supabase host ports collided")
-        self.port, self.api_port, self.mail_port, self.publisher_port = ports
         with _network_allocation():
             # Hold the lock only until Compose has created this stack's networks.
             self.network_block = self._free_network_block()
+            # Each probe closes its socket, so one port can be offered twice.
+            ports: list[int] = []
+            for _ in range(32):
+                port = _available_port(self.network_block)
+                if port not in ports:
+                    ports.append(port)
+                if len(ports) == 4:
+                    break
+            else:
+                raise RuntimeError("Disposable Supabase host ports collided")
+            self.port, self.api_port, self.mail_port, self.publisher_port = ports
             self.template_port = self.fixed_template_port or (
                 TEMPLATE_PORT_BASE + self.network_block
             )

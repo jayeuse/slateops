@@ -355,6 +355,8 @@ Each card in this stage also changes `tests/tooling/test_ci_workflows.py`, the t
   - The pilot, then 10 runs with no stack start failure.
 - **Done when:** The coverage lane ends at 310 s or less at p50, and memory stays below 13 GB. If not, use 14 × 2, then 18 × 1.
 - **Impact:** 123 s wait · about 560 s compute less · 0 assertions.
+- **Pilot H3 (accepted):** 5 runs of 12 × 2, 60 jobs. The tests are 1.16 to 1.22 times slower (limit 1.4). The highest memory use is 5.6 GB (limit 13 GB). No stack start failed.
+- **Decided at the work:** One job failed in `test_concurrent_confirmed_artifact_cleanup_is_idempotent`. Supabase Storage answers 500 to a read in the middle of a deletion, and a probe got about 80 such answers in 1,600 reads. The product stops safely there and tries again later. The test let the two cleanups meet by chance; now it runs both orders on purpose. Each stack also chooses its host ports from its own range, because Docker takes a chosen port only seconds later.
 
 #### PR-13. Backend lanes start at once, and the gate moves into `backend-verify`
 
@@ -800,8 +802,9 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-08 | Merged: #350 |
 | PR-09 | Merged: #351. Pilot H2 missed its limit: 16 × 2 |
 | PR-10 | Merged: #352 |
-| PR-11 | PR open: #353 |
-| PR-12 to PR-13 | Not started |
+| PR-11 | Merged: #353 |
+| PR-12 | PR open: #354. Pilot H3 accepted: 12 × 2 |
+| PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |

@@ -1,13 +1,13 @@
 """Run the backend coverage gate on this machine: the unit lane, then parallel stack shards.
 
-CI runs ten shards on separate runners. Locally, three disposable stacks fit beside the
-development stack (10 CPUs, 8 GB for Docker); each test stack takes its own network block
-outside Docker's default address pools. Each shard writes to its own folder; the combine
-step applies the same 90% overall and changed-line gates as CI and writes the usual
-test-results/coverage evidence. A stop (Ctrl-C, SIGTERM, SIGHUP) reaches each shard once
-and waits for it to remove its stack.
+A CI runner starts only its own shards with `--groups`, and the `coverage-gate` job combines
+all of them. Locally, three disposable stacks fit beside the development stack (10 CPUs, 8
+GB for Docker); each test stack takes its own network block outside Docker's default address
+pools. Each shard writes to its own folder; the combine step applies the same 90% overall
+and changed-line gates as CI and writes the usual test-results/coverage evidence. A stop
+(Ctrl-C, SIGTERM, SIGHUP) reaches each shard once and waits for it to remove its stack.
 
-From backend/:  uv run python -m tests.parallel_coverage [--shards 3]
+From backend/:  uv run python -m tests.parallel_coverage [--shards 3] [--groups 1 2]
 Do not start another heavy job beside it (for example a frontend suite or a live sample
 run).
 """
@@ -61,18 +61,27 @@ def stop_shards(processes: list[subprocess.Popen[str]]) -> None:
 
 def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--shards", type=int, default=3, choices=range(2, 6))
-    total = parser.parse_args(arguments).shards
+    parser.add_argument("--shards", type=int, default=3)
+    parser.add_argument(
+        "--groups", type=int, nargs="+", help="run only these shards: no unit lane, no combine"
+    )
+    options = parser.parse_args(arguments)
+    total, groups = options.shards, options.groups or list(range(1, options.shards + 1))
+    if (
+        not 2 <= len(set(groups)) == len(groups) <= 5
+        or not 1 <= min(groups) <= max(groups) <= total
+    ):
+        parser.error("run 2 to 5 different shards at once, each from 1 to --shards")
     stop_on_signals()
     if SHARDS_ROOT.exists():
         shutil.rmtree(SHARDS_ROOT)
     SHARDS_ROOT.mkdir(parents=True)
-    if run_unit_lane(BACKEND, SHARDS_ROOT / "unit", UNIT_LANE_WORKERS):
+    if not options.groups and run_unit_lane(BACKEND, SHARDS_ROOT / "unit", UNIT_LANE_WORKERS):
         print(f"Backend unit lane FAIL; evidence is in {SHARDS_ROOT / 'unit'}")
         return 1
     runs = []
     try:
-        for group in range(1, total + 1):
+        for group in groups:
             log = (SHARDS_ROOT / f"shard-{group}.log").open("w")
             environment = {**os.environ, OUTPUT_OVERRIDE: str(SHARDS_ROOT / f"shard-{group}")}
             process = subprocess.Popen(
@@ -109,6 +118,8 @@ def main(arguments: list[str]) -> int:
     if failed:
         print(f"Backend coverage FAIL; shard logs are in {SHARDS_ROOT}")
         return 1
+    if options.groups:
+        return 0
     return combine_backend_coverage(BACKEND, SHARDS_ROOT, total)
 
 

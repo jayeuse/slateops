@@ -141,7 +141,7 @@ jobs:
           retention-days: 14
 
   coverage:
-    name: coverage (${{ matrix.shard }}/10)
+    name: coverage (${{ matrix.runner }}/12)
     needs: changes
     if: needs.changes.outputs.run_backend == 'true'
     runs-on: ubuntu-latest
@@ -149,7 +149,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        runner: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     defaults:
       run:
         working-directory: backend
@@ -203,22 +203,35 @@ jobs:
           chmod 0755 "$caddy_dir/caddy"
           timeout 10 "$caddy_dir/caddy" version
           printf '%s\n' "$caddy_dir" >> "${GITHUB_PATH:?}"
-      - name: Run one disposable Supabase test shard
+      - name: Record memory and disk use in the background
+        run: |
+          nohup sh -c 'while sleep 5; do free -m | awk "/^Mem:/ {print \$3}"; done' \
+            > "$RUNNER_TEMP/memory-used-mb" 2>/dev/null &
+      - name: Run two test shards, each on its own disposable Supabase stack
         env:
           COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}
-        run: uv run python -m tests.fullstack_runner --backend-coverage-shard ${{ matrix.shard }}/10
+          RUNNER: ${{ matrix.runner }}
+        run: >-
+          uv run python -m tests.parallel_coverage --shards 24
+          --groups "$((2 * RUNNER - 1))" "$((2 * RUNNER))"
+      - name: Report the highest memory use and the free disk space
+        if: always()
+        run: |
+          printf 'Highest memory use: %s MB of %s MB\n' \
+            "$(sort -n "$RUNNER_TEMP/memory-used-mb" | tail -1)" "$(free -m | awk '/^Mem:/ {print $2}')"
+          df -h --output=avail,target / | tail -1
       - name: Upload shard coverage data
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: backend-coverage-shard-${{ matrix.shard }}
+          name: backend-coverage-shards-${{ matrix.runner }}
           path: |
-            backend/test-results/coverage/coverage.data
-            backend/test-results/coverage/pytest.xml
-            backend/test-results/coverage/metadata.json
-            backend/test-results/coverage/summary.json
-            backend/test-results/coverage/test-durations.json
-            backend/test-results/coverage/operational-coverage.json
+            backend/test-results/coverage-shards/*/coverage.data
+            backend/test-results/coverage-shards/*/pytest.xml
+            backend/test-results/coverage-shards/*/metadata.json
+            backend/test-results/coverage-shards/*/summary.json
+            backend/test-results/coverage-shards/*/test-durations.json
+            backend/test-results/coverage-shards/*/operational-coverage.json
           if-no-files-found: ignore
           retention-days: 14
 
@@ -256,7 +269,7 @@ jobs:
           COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}
         run: >-
           uv run python tests/backend_coverage.py combine
-          "$RUNNER_TEMP/coverage-shards" --shards 10 --unit-parts 4
+          "$RUNNER_TEMP/coverage-shards" --shards 24 --unit-parts 4
       - name: Upload compact backend coverage evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
