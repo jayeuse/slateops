@@ -141,7 +141,7 @@ The frontend CI workflow ([`frontend.yml`](../../.github/workflows/frontend.yml)
 runs `npm run check`, `npm run build`, and the isolated job independently. Eight
 duration-balanced, whole-file HTTP shards install, restore Chromium, and plan their
 tests while the build runs. Then each shard repeats the artifact download, for at most
-180 seconds, until that one static export arrives. The build job reads the change scope
+180 seconds, until that one artifact, the static export with its build manifests, arrives. The build job reads the change scope
 itself, and `frontend-verify` fails when it skipped the build of a frontend change. [`playwright_shards.py`](../../scripts/playwright_shards.py) uses current
 native collection for membership and committed duration weights for assignment;
 the shards run `--project=http --workers=2 --test-list=<selected-file>` with the
