@@ -916,15 +916,15 @@ test("mark all as read expects one own event and keeps later live updates", asyn
   await expect(notice).toBeVisible();
 });
 
-for (const width of [1440, 390] as const) {
-  test(`the notification footer sits on the window bottom at ${width}`, async ({
-    page,
-  }) => {
+test("the notification footer sits on the window bottom at 1440 and 390", async ({
+  page,
+}) => {
+  await installNotificationJourney(page, 60);
+  for (const width of [1440, 390] as const) {
     await page.setViewportSize({
       width,
       height: width === 390 ? 844 : 900,
     });
-    await installNotificationJourney(page, 60);
     await page.goto("/platform?section=notifications");
     const footer = page.locator('[data-slot="infinite-list-footer"]');
     await expect(footer).toBeVisible();
@@ -942,8 +942,8 @@ for (const width of [1440, 390] as const) {
     await expect(backToTop).toBeVisible();
     await expect(backToTop).toBeInViewport();
     expect(Math.abs((await bottom()) - height)).toBeLessThanOrEqual(1);
-  });
-}
+  }
+});
 
 function noticePage(
   items: ReturnType<typeof notification>[],
@@ -1152,75 +1152,81 @@ async function notificationPopover(page: Page) {
   return openedSheet(popup);
 }
 
-for (const count of [0, 8, 125]) {
-  test(`shell uses confirmed unread count ${count} and latest ten authorized titles`, async ({
-    page,
-  }) => {
-    const state = await installNotificationJourney(page, count);
-    if (count === 125) await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/platform");
-    await expect(
-      page.getByRole("button", {
-        name: `Notifications, ${count} unread`,
-        exact: true,
-      }),
-    ).toBeVisible();
-    if (count === 125) {
-      const bell = page.getByRole("button", {
-        name: "Notifications, 125 unread",
-      });
-      await expect(bell).toContainText("99+");
-      const geometry = await bell.evaluate((button) => {
-        const badge = [...button.querySelectorAll("span")].find(
-          (element) => element.textContent === "99+",
-        );
-        const icon = button.querySelector("svg");
-        if (!badge || !icon)
-          throw new Error("Visible bell badge or icon is missing");
-        const controlBounds = button.getBoundingClientRect();
-        const badgeBounds = badge.getBoundingClientRect();
-        const iconBounds = icon.getBoundingClientRect();
-        return {
-          fontSize: parseFloat(getComputedStyle(badge).fontSize),
-          width: controlBounds.width,
-          height: controlBounds.height,
-          contained:
-            badgeBounds.left >= controlBounds.left &&
-            badgeBounds.right <= controlBounds.right &&
-            badgeBounds.top >= controlBounds.top &&
-            badgeBounds.bottom <= controlBounds.bottom,
-          separate: badgeBounds.bottom <= iconBounds.top,
-        };
-      });
-      expect(geometry.fontSize).toBeGreaterThanOrEqual(12);
-      expect(geometry.width).toBeGreaterThanOrEqual(44);
-      expect(geometry.height).toBeGreaterThanOrEqual(44);
-      expect(geometry.contained).toBe(true);
-      expect(geometry.separate).toBe(true);
-    }
-    const popup = await notificationPopover(page);
-    await expect(
-      popup.getByText("Operations review", { exact: true }),
-    ).toHaveCount(10);
-    await expect(popup).not.toContainText(reportId);
-    // Only the inbox shows the scheduled time.
-    await expect(popup.getByText(/· Scheduled/)).toHaveCount(0);
-    expect(state.listReads).toContainEqual({
-      limit: 10,
-      offset: 0,
-      status: null,
+test("shell bell shows the confirmed unread count at 0, 8 and 99+ at 390 px and opens the inbox", async ({
+  page,
+}) => {
+  const state = await installNotificationJourney(page, 125);
+  state.count = 0;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/platform");
+  const bell = (count: number) =>
+    page.getByRole("button", {
+      name: `Notifications, ${count} unread`,
+      exact: true,
     });
-    await popup.getByRole("link", { name: "View all" }).click();
-    const inbox = page.getByRole("region", { name: "Notifications" });
-    await expect(
-      inbox.getByText("Operations review", { exact: true }),
-    ).toHaveCount(50);
-    await expect(inbox.getByText(/· Scheduled/)).toHaveCount(50);
-    await expect(
-      inbox.getByText(`${Math.max(70, count)} notifications`, { exact: true }),
-    ).toBeVisible();
+  await expect(bell(0)).toBeVisible();
+  await expect(bell(0)).not.toContainText("0");
+  state.count = 8;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "in_app_notifications",
   });
-}
+  await expect(bell(8)).toBeVisible();
+  await expect(bell(8)).toContainText("8");
+  state.count = 125;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "in_app_notifications",
+  });
+  await expect(bell(125)).toBeVisible();
+  await expect(bell(125)).toContainText("99+");
+  const geometry = await bell(125).evaluate((button) => {
+    const badge = [...button.querySelectorAll("span")].find(
+      (element) => element.textContent === "99+",
+    );
+    const icon = button.querySelector("svg");
+    if (!badge || !icon)
+      throw new Error("Visible bell badge or icon is missing");
+    const controlBounds = button.getBoundingClientRect();
+    const badgeBounds = badge.getBoundingClientRect();
+    const iconBounds = icon.getBoundingClientRect();
+    return {
+      fontSize: parseFloat(getComputedStyle(badge).fontSize),
+      width: controlBounds.width,
+      height: controlBounds.height,
+      contained:
+        badgeBounds.left >= controlBounds.left &&
+        badgeBounds.right <= controlBounds.right &&
+        badgeBounds.top >= controlBounds.top &&
+        badgeBounds.bottom <= controlBounds.bottom,
+      separate: badgeBounds.bottom <= iconBounds.top,
+    };
+  });
+  expect(geometry.fontSize).toBeGreaterThanOrEqual(12);
+  expect(geometry.width).toBeGreaterThanOrEqual(44);
+  expect(geometry.height).toBeGreaterThanOrEqual(44);
+  expect(geometry.contained).toBe(true);
+  expect(geometry.separate).toBe(true);
+  const popup = await notificationPopover(page);
+  await expect(
+    popup.getByText("Operations review", { exact: true }),
+  ).toHaveCount(10);
+  await expect(popup).not.toContainText(reportId);
+  // Only the inbox shows the scheduled time.
+  await expect(popup.getByText(/· Scheduled/)).toHaveCount(0);
+  expect(state.listReads).toContainEqual({
+    limit: 10,
+    offset: 0,
+    status: null,
+  });
+  await popup.getByRole("link", { name: "View all" }).click();
+  const inbox = page.getByRole("region", { name: "Notifications" });
+  await expect(
+    inbox.getByText("Operations review", { exact: true }),
+  ).toHaveCount(50);
+  await expect(inbox.getByText(/· Scheduled/)).toHaveCount(50);
+  await expect(
+    inbox.getByText("125 notifications", { exact: true }),
+  ).toBeVisible();
+});
 
 test("a bell row keeps its height while its title is checked", async ({
   page,

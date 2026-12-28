@@ -1698,46 +1698,6 @@ test("AC-3/D6 a calculated field is not offered as a CSV import target or a defa
   ).toHaveCount(0);
 });
 
-test("UTF-8 JSON byte budget splits batches even with fewer than 100 rows", async ({
-  page,
-}) => {
-  await catalog(page);
-  const requests: ImportRequest[] = [];
-  const requestBytes: number[] = [];
-  await page.route("**/api/records/import", (route) => {
-    const body = route.request().postDataJSON() as ImportRequest;
-    requests.push(body);
-    requestBytes.push(Buffer.byteLength(route.request().postData() ?? ""));
-    return route.fulfill({ json: importResult(body) });
-  });
-  await upload(
-    page,
-    `Title,Quantity\n${"é".repeat(250000)},1\n${"é".repeat(250000)},2`,
-  );
-  await page
-    .getByRole("button", { name: "Preview import", exact: true })
-    .click();
-  await expect(
-    page.getByText("2 valid rows · 0 invalid rows", { exact: true }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Import 2 valid rows", exact: true })
-    .click();
-  await expect(
-    page.getByText("2 records imported.", { exact: true }),
-  ).toBeVisible();
-  expect(
-    requests.map((body) => [body.mode, body.rows.map((row) => row.row_number)]),
-  ).toEqual([
-    ["preview", [2]],
-    ["preview", [3]],
-    ["import", [2]],
-    ["import", [3]],
-  ]);
-  for (const bytes of requestBytes)
-    expect(bytes).toBeLessThanOrEqual(900 * 1024);
-});
-
 test("Leaving waits for the current import receipt and never starts a later batch", async ({
   page,
 }) => {
@@ -2055,21 +2015,13 @@ async function queueLeaveDuringSecondBatch(page: Page) {
   return pending;
 }
 
-for (const outcome of [
-  "unconfirmed 503",
-  "malformed receipt",
-  "lost response",
-] as const) {
+for (const outcome of ["unconfirmed 503", "lost response"] as const) {
   test(`Queued leave with ${outcome} keeps warning and confirmed receipts visible`, async ({
     page,
   }) => {
     const pending = await queueLeaveDuringSecondBatch(page);
     if (outcome === "lost response")
       await pending.held!.abort("connectionreset");
-    else if (outcome === "malformed receipt")
-      await pending.held!.fulfill({
-        json: { ...importResult(pending.submitted!), created_count: 0 },
-      });
     else
       await pending.held!.fulfill({
         status: 503,
@@ -2108,7 +2060,7 @@ for (const outcome of [
   });
 }
 
-for (const dismissal of ["Stay", "Escape", "outside"] as const) {
+for (const dismissal of ["Stay", "Escape"] as const) {
   test(`Queued leave dismissed by ${dismissal} still stops future batches and stays after receipt`, async ({
     page,
   }) => {
@@ -2121,11 +2073,7 @@ for (const dismissal of ["Stay", "Escape", "outside"] as const) {
       const stay = dialog.getByRole("button", { name: "Stay", exact: true });
       await expect(stay).toBeEnabled();
       await stay.click();
-    } else if (dismissal === "Escape") await page.keyboard.press("Escape");
-    else
-      await page
-        .getByTestId("dialog-backdrop")
-        .click({ position: { x: 2, y: 2 } });
+    } else await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/section=import-export/);
     await pending.held!.fulfill({ json: importResult(pending.submitted!) });

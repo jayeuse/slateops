@@ -37,11 +37,11 @@ const passwordErrorMessage = passwordChangeErrorMessage;
  * came back, or the server failed. A refusal (403, 422, 429) changed nothing,
  * so it says nothing about other devices.
  */
-function passwordOutcomeUncertain(error: unknown): boolean {
+export function passwordOutcomeUncertain(error: unknown): boolean {
   return !(error instanceof ApiError) || error.status >= 500;
 }
 
-function passwordErrorField(error: unknown): "current" | "new" | null {
+export function passwordErrorField(error: unknown): "current" | "new" | null {
   if (!(error instanceof ApiError)) return null;
   if (error.status === 403) return "current";
   if (error.status === 422) return "new";

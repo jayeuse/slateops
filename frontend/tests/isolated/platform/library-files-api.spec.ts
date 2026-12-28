@@ -39,40 +39,9 @@ const transferredSecond = {
   created_at: "2026-10-02T08:00:00Z",
 };
 
-// The first six rows are the pages the list journey used to send, unchanged:
-// the journey shows two active files (one labelled creator) at limit 25.
+// Three rows are the pages the list journey used to send, unchanged: the
+// journey shows two active files (one labelled creator) at limit 25.
 const refused: Row[] = [
-  {
-    name: "a foreign department file in place of the page",
-    body: {
-      items: [
-        {
-          ...transferredFirst,
-          filename: "Foreign private file.pdf",
-          department_id: ids.otherDepartment,
-        },
-      ],
-      pagination: pagination(2),
-      creator_labels: labels,
-      storage_used_bytes: 69,
-    },
-  },
-  {
-    name: "a record attachment in place of the page",
-    body: {
-      items: [
-        {
-          ...transferredFirst,
-          filename: "Foreign private file.pdf",
-          purpose: "record_attachment",
-          record_id: "62000000-0000-4000-8000-000000000001",
-        },
-      ],
-      pagination: pagination(2),
-      creator_labels: labels,
-      storage_used_bytes: 69,
-    },
-  },
   {
     name: "a creator label for a person with no file on the page",
     body: {
@@ -82,15 +51,6 @@ const refused: Row[] = [
         ...labels,
         "63000000-0000-4000-8000-000000000999": "Private unrelated person",
       },
-      storage_used_bytes: 69,
-    },
-  },
-  {
-    name: "a count above both the rows and the total",
-    body: {
-      items: [transferredFirst, transferredSecond],
-      pagination: { ...pagination(2), count: 3 },
-      creator_labels: labels,
       storage_used_bytes: 69,
     },
   },

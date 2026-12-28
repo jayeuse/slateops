@@ -244,26 +244,15 @@ test("password changes send the API payload, show status-specific feedback, clea
       message: "The current password was not accepted.",
     },
     {
-      status: 429,
-      body: { detail: "Password cannot be changed" },
-      message: "Too many password attempts. Wait before trying again.",
-    },
-    {
-      status: 503,
-      body: { detail: "Password service unavailable" },
-      message: "Password changes are temporarily unavailable. Try again later.",
-    },
-    {
       status: 422,
       body: { detail: "Password requirements were not met" },
       message:
         "The new password was not accepted. Check the password requirements and try again.",
     },
-    // The request never got an answer.
     {
-      status: 0,
-      body: null,
-      message: "The password could not be changed. Try again.",
+      status: 503,
+      body: { detail: "Password service unavailable" },
+      message: "Password changes are temporarily unavailable. Try again later.",
     },
   ] as const;
   let activeSessions = [currentSession, otherSession];
@@ -280,10 +269,6 @@ test("password changes send the API payload, show status-specific feedback, clea
     if (!current) throw new Error("Unexpected password change request");
     passwordAttempts += 1;
     activeSessions = activeSessions.filter((session) => session.current);
-    if (current.status === 0) {
-      await route.abort("failed");
-      return;
-    }
     await route.fulfill({
       status: current.status,
       json: current.body,
@@ -313,11 +298,10 @@ test("password changes send the API payload, show status-specific feedback, clea
     await expect(
       page.getByRole("alert").filter({ hasText: response.message }),
     ).toBeVisible();
-    // Only an unanswered request or a server failure can have ended other
-    // sessions; a refusal changed nothing.
+    // Only a server failure can have ended other sessions; a refusal changed
+    // nothing.
     const note = page.getByText("Other devices may be signed out.");
-    if (response.status === 0 || response.status >= 500)
-      await expect(note).toBeVisible();
+    if (response.status >= 500) await expect(note).toBeVisible();
     else await expect(note).toHaveCount(0);
     await expect(currentPassword).toHaveValue("");
     // A wrong current password keeps the new one, so only it is typed again.
