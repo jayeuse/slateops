@@ -1,17 +1,41 @@
 """Disposable Caddy gateway support for the full-stack release runner."""
 
+import fcntl
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import IO
 
 ROOT = Path(__file__).resolve().parents[2]
 GATEWAY_PORT = 3448
 HEALTH_PORT = 3449
+RUNNER_API_PORT = 8008
+PORT_LOCK = ROOT / "backend/test-results/caddy-ports.lock"
 CADDY_IMAGE = "caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
+
+
+@contextmanager
+def fixed_ports() -> Iterator[None]:
+    """Own ports 8008, 3448 and 3449 while another shard on this machine waits its turn."""
+    PORT_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with PORT_LOCK.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for family, address, port in (
+            (socket.AF_INET, "127.0.0.1", RUNNER_API_PORT),
+            (socket.AF_INET6, "::1", GATEWAY_PORT),
+            (socket.AF_INET, "127.0.0.1", HEALTH_PORT),
+        ):
+            with socket.socket(family, socket.SOCK_STREAM) as listener:
+                # As the servers do: closed connections of the last owner do not count.
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                listener.bind((address, port))
+        yield
 
 
 def render_gateway_config(

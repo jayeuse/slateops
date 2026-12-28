@@ -24,6 +24,7 @@ from app.systems.access.identity.provider_user_cache import clear_provider_users
 from app.systems.access.users.models import Membership, PlatformOperator, User, UserRole
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, AuditContext
 from app.systems.manage.workspace.models import WorkspaceProfile
+from tests.caddy_runtime import fixed_ports
 from tests.config_support import settings_environment
 from tests.database_pool import pooled_engine
 from tests.integration_files import files_the_shards_miss, missed_files
@@ -285,6 +286,12 @@ def _isolated_provider_user_cache():
     clear_provider_users()
     yield
     clear_provider_users()
+
+
+@pytest.fixture
+def owned_caddy_ports() -> Generator[None, None, None]:
+    with fixed_ports():
+        yield
 
 
 @pytest.fixture(autouse=True)
