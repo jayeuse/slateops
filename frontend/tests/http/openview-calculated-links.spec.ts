@@ -81,6 +81,14 @@ test("AC-5 a department manager adds a link on Paylist and handles 409 link refu
   await dialog
     .getByRole("combobox", { name: "Connect to" })
     .selectOption(calculatedFieldIds.receivableModule);
+  // The sentence follows each choice.
+  const sentence = (picks: string) =>
+    dialog.getByText(
+      `Each Paylist record picks ${picks}. A Receivable record can have many Paylist records.`,
+    );
+  await expect(sentence("one Receivable record")).toBeVisible();
+  await dialog.getByRole("radio", { name: "Many to many" }).click();
+  await expect(sentence("several Receivable records")).toBeVisible();
   await dialog.getByRole("radio", { name: "One to many" }).click();
   await dialog
     .getByRole("textbox", { name: "Name", exact: true })
@@ -463,69 +471,6 @@ test("AC-8 Sandbox module inspector lists OpenView-added fields and links read-o
   );
   await expect(page.getByText("Remaining")).toBeVisible();
   await expect(page.getByText("Receivable link")).toBeVisible();
-});
-
-test("AC-N1 link editor header sentence updates live from missing target through multiplicity edits", async ({
-  page,
-}) => {
-  await installCalculatedFieldsApi(page, { includeReceivable: true });
-  await page.route("**/api/modules?*", async (route: Route) => {
-    const url = new URL(route.request().url());
-    if (route.request().method() === "GET" && url.pathname === "/api/modules") {
-      return route.fulfill({
-        json: pageOf(
-          [
-            {
-              id: calculatedFieldIds.module,
-              module_name: "Paylist",
-              department_id: calculatedFieldIds.department,
-              title_field_id: calculatedFieldIds.employee,
-              is_deleted: false,
-            },
-            {
-              id: calculatedFieldIds.receivableModule,
-              module_name: "Receivable",
-              department_id: calculatedFieldIds.department,
-              title_field_id: calculatedFieldIds.receivableName,
-              is_deleted: false,
-            },
-            {
-              id: "00000000-0000-4000-8000-000000000c29",
-              module_name: "Vendors",
-              department_id: calculatedFieldIds.department,
-              title_field_id: calculatedFieldIds.receivableName,
-              is_deleted: false,
-            },
-          ],
-          { limit: 100 },
-        ),
-      });
-    }
-    return route.fallback();
-  });
-
-  await page.goto(paylistAutomationsUrl);
-  await page.getByRole("button", { name: "Add connection" }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "New connection on Paylist",
-  });
-  await expect(dialog).toBeVisible();
-
-  await dialog
-    .getByRole("combobox", { name: "Connect to" })
-    .selectOption(calculatedFieldIds.receivableModule);
-  await expect(
-    dialog.getByText(
-      "Each Paylist record picks one Receivable record. A Receivable record can have many Paylist records.",
-    ),
-  ).toBeVisible();
-
-  await dialog.getByRole("radio", { name: "Many to many" }).click();
-  await expect(
-    dialog.getByText(
-      "Each Paylist record picks several Receivable records. A Receivable record can have many Paylist records.",
-    ),
-  ).toBeVisible();
 });
 
 test("AC-N2 creating a link offers Add a total on target and opens the target Automations editor prefilled", async ({

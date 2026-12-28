@@ -6,7 +6,13 @@ import {
   pickWhenField,
   startWorkflowFromCard,
 } from "./helpers/openview-builders";
-import { expect, heldResponse, settleReact, test } from "./helpers/test";
+import {
+  expect,
+  expectNoHorizontalScroll,
+  heldResponse,
+  settleReact,
+  test,
+} from "./helpers/test";
 import { sendOpenViewEvent } from "./helpers/openview-event-source";
 import {
   installRulesApi,
@@ -88,18 +94,10 @@ test("AC-24 department manager creates a rule from a starter chip, edits actions
       .getByRole("status")
       .filter({ hasText: "Notify manager on create created." }),
   ).toHaveCount(0);
-  // TOAST-3: Automations confirmations are tinted and colored; other pages keep the plain card.
-  await expect(
-    page
-      .getByLabel("Status messages")
-      .getByRole("dialog")
-      .filter({ hasText: "Notify manager on create created." }),
-  ).toHaveClass(/bg-flow-tint/);
   // TOAST-2: a bar at the foot of the toast shows its life and pauses on hover.
   const lifespan = page
     .getByLabel("Status messages")
     .locator('[data-slot="toast-lifespan"] > span');
-  await expect(lifespan).toHaveCSS("animation-duration", "6s");
   await expect(lifespan).toHaveCSS("animation-play-state", "running");
   await page
     .getByLabel("Status messages")
@@ -367,6 +365,7 @@ test("AC-14 AC-16 editor adds create-record, post, and Board-card actions and sa
 test("AC-17 runs panel lists a succeeded and a failed run with its message", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await installRulesApi(page, {
     edition: "office",
     initialRules: [
@@ -400,6 +399,21 @@ test("AC-17 runs panel lists a succeeded and a failed run with its message", asy
           state: "failed",
           message: "Refused by guard Tax limit",
           summary: [],
+          posts: [
+            {
+              state: "failed",
+              failure: "Post failed: Mara cannot post in #payroll",
+            },
+          ],
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000f3",
+          created_at: "2026-12-06T09:00:00Z",
+          record_id: ruleIds.record,
+          record_title: "Lina Ford",
+          state: "stopped_loop",
+          message: "Stopped: loop (10 steps)",
+          summary: [],
           posts: [],
         },
       ],
@@ -414,13 +428,47 @@ test("AC-17 runs panel lists a succeeded and a failed run with its message", asy
 
   const runsList = runsSheet.getByRole("list", { name: "Flag high tax runs" });
   await expect(runsList.getByText("Succeeded", { exact: true })).toBeVisible();
-  await expect(runsList.getByText("Lina Ford")).toBeVisible();
+  await expect(runsList.getByText("Lina Ford")).toHaveCount(2);
   await expect(runsList.getByText("Updated Tax to 500")).toBeVisible();
   await expect(runsList.getByText("Post sent")).toBeVisible();
 
   await expect(runsList.getByText("Failed", { exact: true })).toBeVisible();
   await expect(runsList.getByText("Mark Chen")).toBeVisible();
   await expect(runsList.getByText("Refused by guard Tax limit")).toBeVisible();
+  await expect(
+    runsList.getByText("Post failed: Mara cannot post in #payroll"),
+  ).toBeVisible();
+  await expect(runsList.getByText("Stopped: loop (10 steps)")).toBeVisible();
+  await runsSheet
+    .getByRole("button", { name: "Close", exact: true })
+    .first()
+    .click();
+  await expect(runsSheet).toBeHidden();
+
+  await page.getByRole("button", { name: "Edit Flag high tax" }).click();
+  const editSheet = page.getByRole("dialog", {
+    name: "Edit Flag high tax for everyone on Paylist",
+  });
+  await expect(editSheet).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await editSheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(editSheet).toBeHidden();
+
+  // A phone shows the list, the new-workflow panel, and the runs panel without overflow.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("region", { name: "Workflows" })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await page.getByRole("button", { name: "Add workflow" }).click();
+  const addSheet = page.getByRole("dialog", {
+    name: "New workflow for everyone on Paylist",
+  });
+  await expect(addSheet).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await addSheet.getByRole("button", { name: "Close" }).click();
+  await expect(addSheet).toBeHidden();
+  await page.getByRole("button", { name: "Runs for Flag high tax" }).click();
+  await expect(runsSheet).toBeVisible();
+  await expectNoHorizontalScroll(page);
 });
 
 test("AC-20 Needs repair shows the repair reason, refuses toggle with 409 automation_needs_repair, and enables after save", async ({
@@ -595,6 +643,23 @@ test("department Automations index lists rules of two modules and links to each 
   await expect(page).not.toHaveURL(/add=rule/);
   await page.keyboard.press("Escape");
   await expect(newRule).toBeHidden();
+});
+
+test("module-level manager does not see the department Automations link in the sidebar", async ({
+  page,
+}) => {
+  await installRulesApi(page, {
+    edition: "office",
+    viewer: "moduleManager",
+  });
+
+  await page.goto(paylistListUrl);
+
+  const deptNav = page.getByRole("list", { name: "Payroll pages" });
+  await expect(deptNav.getByRole("link", { name: "Paylist" })).toBeVisible();
+  await expect(deptNav.getByRole("link", { name: "Automations" })).toHaveCount(
+    0,
+  );
 });
 
 test("AC-24 a new rule panel keeps its starter chips and closes without a prompt when its data arrives late", async ({

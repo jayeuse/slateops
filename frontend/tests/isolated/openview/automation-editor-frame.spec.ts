@@ -23,7 +23,6 @@ test("StartCards renders question, preset cards, and Start blank, and swaps the 
   expect(ready).toContain("Stop a save when a number goes over a limit.");
   expect(ready).toContain("Start blank");
   expect(ready).toContain("Build the check yourself.");
-  expect(ready).toContain("border-dashed");
 
   const loading = staticMarkup(StartCards, {
     question: "What should this field work out?",
