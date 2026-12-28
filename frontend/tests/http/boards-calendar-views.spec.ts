@@ -249,6 +249,12 @@ test("a phone opens on today's day list, Month shows dots and the day's rows, an
   ).toContainText(calendarName);
   await page.getByRole("button", { name: "Month", exact: true }).click();
   await expect(
+    page.getByRole("button", { name: "Month", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("view") === "month",
+  );
+  await expect(
     page.getByRole("heading", { name: "Nov 2026", exact: true }),
   ).toBeVisible();
   await page

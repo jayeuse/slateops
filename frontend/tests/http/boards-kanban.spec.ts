@@ -1343,6 +1343,16 @@ test("right-click opens the card menu, and Assign to, Due date, Open and Pick a 
     await expect(
       menu.getByRole("menuitem", { name, exact: true }),
     ).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Open",
+    "Move to",
+    "Assign to",
+    "Due date",
+    "Labels",
+    "Sync to",
+    "Copy link",
+    "Archive card",
+  ]);
   expect(api.writes).toEqual([]);
 
   await menu.getByRole("menuitem", { name: "Assign to", exact: true }).click();

@@ -12,7 +12,10 @@ import {
   type BoardManagementDraft,
   type BoardManagementView,
 } from "../../../src/components/systems/boards/domain/board-details";
-import { boardLifecycleConfirmation } from "../../../src/components/systems/boards/domain/board-settings";
+import {
+  boardLifecycleConfirmation,
+  boardPurgeEnabled,
+} from "../../../src/components/systems/boards/domain/board-settings";
 import { purgePreview } from "../../helpers/board-replies";
 
 const boardId = "00000000-0000-4000-8000-000000000001";
@@ -379,6 +382,29 @@ test("archived Board permanent-deletion controls are hidden from non-admins", ()
   expect(html).not.toContain("Delete forever");
   expect(html).not.toContain("Delete board forever");
   expect(html).toContain("Restore board");
+});
+
+test("archived Board permanent deletion stays hidden when purge is off, unknown, or unreadable", () => {
+  expect(
+    boardPurgeEnabled({ isSuccess: true, data: { purge_enabled: true } }),
+  ).toBe(true);
+  const workspaces: Parameters<typeof boardPurgeEnabled>[0][] = [
+    { isSuccess: true, data: { purge_enabled: false } },
+    { isSuccess: true, data: { purge_enabled: undefined } },
+    { isSuccess: false, data: undefined },
+  ];
+  for (const workspace of workspaces) {
+    expect(boardPurgeEnabled(workspace)).toBe(false);
+    const html = renderToStaticMarkup(
+      createElement(ServerBoardManagementDisplay, {
+        view: { ...baseView, board: { ...board, status: "archived" } },
+        isAdmin: true,
+        purgeEnabled: boardPurgeEnabled(workspace),
+      }),
+    );
+    expect(html).not.toContain("Delete forever");
+    expect(html).toContain("Restore board");
+  }
 });
 
 test("Board purge preserves safe lifecycle messages when the server returns their actual status", async () => {

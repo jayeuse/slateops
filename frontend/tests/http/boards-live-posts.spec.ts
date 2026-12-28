@@ -2657,6 +2657,18 @@ test("the pane shows Links and Files only when the post has them, at the reading
   const message = reader.getByText(linked.body.trim(), { exact: false });
   const box = await message.boundingBox();
   expect(box?.width ?? 0).toBeLessThanOrEqual(672);
+  // The measure is in characters of the body's own font (BR38).
+  const characters = await message.evaluate((node) => {
+    const zero = document.createElement("span");
+    zero.style.font = getComputedStyle(node).font;
+    zero.style.position = "absolute";
+    zero.textContent = "0";
+    document.body.append(zero);
+    const ch = zero.getBoundingClientRect().width;
+    zero.remove();
+    return node.getBoundingClientRect().width / ch;
+  });
+  expect(characters).toBeLessThanOrEqual(65.5);
   await expect(message).toHaveCSS("line-height", "28px");
 });
 

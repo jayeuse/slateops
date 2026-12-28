@@ -222,6 +222,11 @@ test("Kanban and its card sheet keep 44px targets at 390", async ({ page }) => {
       name: "Card actions for Book the expo booth crew",
     }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Card actions for Book the expo booth crew",
+    }),
+  ).toHaveCSS("opacity", "1");
   await expectPhoneTargets(page, "Kanban");
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await expect(
@@ -260,6 +265,13 @@ test("Gantt keeps 44px targets at 390, and only its panel scrolls sideways", asy
       .getByRole("region", { name: "Gantt" })
       .getByRole("button", { name: /^Book the expo booth crew/ }),
   ).toBeVisible();
+  const actions = page
+    .getByRole("region", { name: "Gantt" })
+    .getByRole("button", {
+      name: "Card actions for Book the expo booth crew",
+    });
+  await expect(actions).toBeVisible();
+  await expect(actions).toHaveCSS("opacity", "1");
   await expectPhoneTargets(page, "Gantt");
 });
 

@@ -804,6 +804,35 @@ for (const viewport of [
       ),
     }));
     expect(scroll).toEqual({ document: 0, panel: true });
+    const wall = page.getByRole("region", { name: "Posts", exact: true });
+    const search = wall.getByRole("searchbox", { name: "Search posts" });
+    await expect(search).toBeVisible();
+    expect(
+      (
+        await search
+          .locator("xpath=ancestor::*[@data-slot='input-group'][1]")
+          .boundingBox()
+      )?.height,
+    ).toBeLessThanOrEqual(32);
+    const headline = wall.getByRole("button", {
+      name: /^Shift note 5( |$)/,
+    });
+    await expect(headline).toBeVisible();
+    expect((await headline.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+    expect(
+      await wall.evaluate((element) => {
+        let node: HTMLElement | null = element.parentElement;
+        while (node && node.tagName !== "MAIN") {
+          if (
+            node.scrollHeight > node.clientHeight + 1 &&
+            ["auto", "scroll"].includes(getComputedStyle(node).overflowY)
+          )
+            return true;
+          node = node.parentElement;
+        }
+        return false;
+      }),
+    ).toBe(true);
   });
 }
 

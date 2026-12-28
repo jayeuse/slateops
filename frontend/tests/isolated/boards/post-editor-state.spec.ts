@@ -98,7 +98,7 @@ test("Board switch and permission denial clear all private editor content", () =
   }
 });
 
-test("revision conflict retains unsaved text and prevents false success", () => {
+test("revision conflict and server failure retain unsaved text and prevent false success", () => {
   const conflicted = editorFailure(
     ready,
     new ApiError(409, "Post changed; reload before saving"),
@@ -109,6 +109,14 @@ test("revision conflict retains unsaved text and prevents false success", () => 
   expect(conflicted.conflict).toBe(true);
   expect(conflicted.error).toContain("Your text has been kept");
   expect(conflicted.notice).toBeNull();
+
+  const failed = editorFailure(ready, new ApiError(503, "Service unavailable"));
+  expect(failed.form).toEqual(ready.form);
+  expect(failed.selected).toEqual(draft);
+  expect(failed.pending).toBe(false);
+  expect(failed.conflict).toBe(false);
+  expect(failed.error).toBe("Post request failed. Try again.");
+  expect(failed.notice).toBeNull();
 });
 
 test("a draft update never sends an audience", () => {
