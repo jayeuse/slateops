@@ -158,13 +158,15 @@ a separate project or the daily development workflow. Daily `npm run dev` remain
 the Next origin proxying `/api` to the local FastAPI process.
 
 The frontend CI workflow ([`frontend.yml`](../../.github/workflows/frontend.yml))
-runs `npm run check`, `npm run build`, and the isolated job independently. Sixteen
-duration-balanced, whole-file HTTP shards install, restore Chromium, and plan their
+runs `npm run check`, `npm run build`, and the isolated job independently. Twenty
+duration-balanced HTTP shards install, restore Chromium, and plan their
 tests while the build runs. Then each shard repeats the artifact download, for at most
 180 seconds, until that one artifact, the static export with its build manifests, arrives. The build job reads the change scope
 itself, and `frontend-verify` fails when it skipped the build of a frontend change. [`playwright_shards.py`](../../scripts/playwright_shards.py) uses current
-native collection for membership and committed duration weights for assignment;
-the shards run `--project=http --workers=2 --test-list=<selected-file>` with the
+native collection for membership and committed duration weights for assignment. A shard
+gets whole files; only a file above the fair share of one shard is divided by test, and
+a file with serial tests always stays whole. After the run, the `ran` command fails a shard
+that did not run exactly its tests. The shards run `--project=http --workers=2 --test-list=<selected-file>` with the
 lockfile-pinned Chromium browser. The isolated CI job uses the configured default
 of one worker; local Playwright uses up to three workers. UTC and `en-US` are
 pinned in the config. CI allows one retry and local runs allow none; a test that
