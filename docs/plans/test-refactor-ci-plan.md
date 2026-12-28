@@ -787,7 +787,7 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-01 | Merged: #343. Slowest http shard 1.21 times the mean |
 | PR-02 | Merged: #344 |
 | PR-03 | Merged: #345 |
-| PR-04 | In progress |
+| PR-04 | PR open: #346 |
 | PR-05 to PR-13 | Not started |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
