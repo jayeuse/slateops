@@ -2,6 +2,7 @@ import logging
 from secrets import token_urlsafe
 
 import pytest
+from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
 from uuid6 import uuid7
 
@@ -70,11 +71,18 @@ def test_realtime_failure_remains_best_effort_and_is_visible(monkeypatch, caplog
             # A top-level commit: the only commit that publishes invalidations.
             return False
 
-    def unavailable(events):
+        def get_bind(self):
+            return create_engine("postgresql+psycopg://", creator=lambda: None)
+
+    published = []
+
+    def unavailable(events, *, database_url):
+        published.append(events)
         raise RuntimeError("private event transport response")
 
     monkeypatch.setattr(listeners, "publish_invalidations", unavailable)
     with caplog.at_level(logging.WARNING):
         listeners.broadcast_committed_changes(CommittedSession())
+    assert published == [(InvalidationEvent(entity="records"),)]
     assert "realtime_invalidation_failure" in caplog.text
-    assert "private provider response" not in caplog.text
+    assert "private event transport response" not in caplog.text

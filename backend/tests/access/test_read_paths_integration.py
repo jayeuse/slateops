@@ -193,7 +193,9 @@ def test_query_endpoints_hide_the_module_from_a_member_in_no_group(world: _World
 
 def test_a_guest_queries_readable_records(world: _World) -> None:
     client = world.client(world.guest)
-    assert client.post("/api/records/query", json=_query(world)).status_code == 200
+    result = client.post("/api/records/query", json=_query(world))
+    assert result.status_code == 200
+    assert [item["id"] for item in result.json()["items"]] == [str(world.record.id)]
     # D12 export success/denial uses committed data and real Auth in test_export_http.py.
 
 
