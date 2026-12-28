@@ -62,22 +62,8 @@ def backup(
     return row
 
 
-@pytest.mark.parametrize(
-    "kind",
-    [
-        "department",
-        "module",
-        "field",
-        "record",
-        "board",
-        "file",
-        "board_file",
-        "report",
-        "board_event",
-    ],
-)
 def test_every_preview_reports_latest_success_fenced_to_installation(
-    integration_owner_db: Session, monkeypatch, kind: str
+    integration_owner_db: Session, monkeypatch, subtests: pytest.Subtests
 ) -> None:
     db = integration_owner_db
     actor = _actor(db, admin=True)
@@ -156,11 +142,14 @@ def test_every_preview_reports_latest_success_fenced_to_installation(
         "report": f"/api/reports/{report.id}",
         "board_event": f"/api/boards/{file_board.id}/events/{event.id}",
     }
-    path = f"{paths[kind]}/purge/preview"
     with client(db, actor, lifecycle, boards, events, reports, files, board_files) as api:
-        empty = api.post(path)
-        assert empty.status_code == 200, empty.text
-        assert empty.json()["last_successful_backup_at"] is None
+        empty_by_kind = {}
+        for kind, path in paths.items():
+            with subtests.test(kind=kind, phase="before"):
+                empty = api.post(f"{path}/purge/preview")
+                assert empty.status_code == 200, empty.text
+                assert empty.json()["last_successful_backup_at"] is None
+                empty_by_kind[kind] = empty
         instant = datetime(2026, 10, 7, 10, tzinfo=UTC)
         instance = installation_id(db)
         backup(db, actor.id, instance, instant - timedelta(days=1))
@@ -168,12 +157,18 @@ def test_every_preview_reports_latest_success_fenced_to_installation(
         backup(db, actor.id, "different-installation", instant + timedelta(hours=1))
         backup(db, actor.id, instance, instant + timedelta(hours=2), state="failed")
         db.commit()
-        result = api.post(path)
-        assert result.status_code == 200, result.text
-        assert (
-            datetime.fromisoformat(
-                result.json()["last_successful_backup_at"].replace("Z", "+00:00")
-            )
-            == instant
-        )
-        assert result.json()["impact"]["impact_digest"] == empty.json()["impact"]["impact_digest"]
+        for kind, path in paths.items():
+            with subtests.test(kind=kind, phase="after"):
+                empty = empty_by_kind[kind]
+                result = api.post(f"{path}/purge/preview")
+                assert result.status_code == 200, result.text
+                assert (
+                    datetime.fromisoformat(
+                        result.json()["last_successful_backup_at"].replace("Z", "+00:00")
+                    )
+                    == instant
+                )
+                assert (
+                    result.json()["impact"]["impact_digest"]
+                    == empty.json()["impact"]["impact_digest"]
+                )
