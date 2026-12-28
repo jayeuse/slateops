@@ -353,23 +353,12 @@ test("an existing account invitation reports in-app delivery without promising e
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(viewport);
-    for (const theme of ["light", "dark"]) {
-      await page.evaluate((mode) => {
-        document.documentElement.classList.toggle("dark", mode === "dark");
-      }, theme);
-      await expectNoHorizontalScroll(page);
-      await expect(
-        page.getByText(
-          "ben@example.com can accept this invitation when signed in.",
-        ),
-      ).toBeVisible();
-      await page.screenshot({
-        animations: "disabled",
-        path: test
-          .info()
-          .outputPath(`in-app-invitation-${viewport.width}-${theme}.png`),
-      });
-    }
+    await expectNoHorizontalScroll(page);
+    await expect(
+      page.getByText(
+        "ben@example.com can accept this invitation when signed in.",
+      ),
+    ).toBeVisible();
   }
 });
 

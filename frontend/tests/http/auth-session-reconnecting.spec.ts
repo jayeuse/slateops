@@ -106,7 +106,7 @@ for (const viewport of [
   test(`an Auth outage during refresh keeps the person signed in at ${viewport.width}px`, async ({
     page,
     baseURL,
-  }, testInfo) => {
+  }) => {
     await page.setViewportSize(viewport);
     await page.clock.install();
     const state = await workspaceWithAuthOutage(page, baseURL);
@@ -139,9 +139,6 @@ for (const viewport of [
     await expect(
       page.getByRole("status").filter({ hasText: "Reconnecting…" }),
     ).toBeVisible();
-    await page.screenshot({
-      path: testInfo.outputPath(`reconnecting-${viewport.width}.png`),
-    });
 
     // The fourth refresh, 4 seconds after the third, succeeds; the search runs.
     answer = refreshAnswer();

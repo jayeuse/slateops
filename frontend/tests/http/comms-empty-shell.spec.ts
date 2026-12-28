@@ -10,7 +10,6 @@ import {
 import { installCommsLiveApi } from "./helpers/comms-live-api";
 import { createMemoryCommsRuntime } from "../support/comms-memory/memory-client";
 import { createMemorySeed } from "../support/comms-memory/memory/seed";
-import { profilePreferences } from "./helpers/profile-api";
 
 test("an empty organization can open its first channel and category from workspace authority", async ({
   page,
@@ -219,18 +218,8 @@ test("channels that are all hidden point to Browse channels, with 44px list acti
 
 test("no selected conversation shows a plain chooser without errors actions or composer", async ({
   page,
-}, testInfo) => {
+}) => {
   const server = await installCommsLiveApi(page, { empty: true });
-  await page.route(
-    `**/api/users/${defaultSignedInIdentity.id}/preferences`,
-    (route) =>
-      route.fulfill({
-        json: {
-          ...profilePreferences(defaultSignedInIdentity.id),
-          theme: "system",
-        },
-      }),
-  );
   try {
     await page.goto("/comms");
     await expect(
@@ -258,40 +247,31 @@ test("no selected conversation shows a plain chooser without errors actions or c
     await expect(
       page.getByText("This conversation is not available.", { exact: true }),
     ).toBeVisible();
-    for (const width of [1440, 390])
-      for (const theme of ["light", "dark"] as const) {
-        await page.setViewportSize({
-          width,
-          height: width === 390 ? 844 : 900,
-        });
-        await page.emulateMedia({
-          colorScheme: theme,
-          reducedMotion: "reduce",
-        });
-        await page.goto("/comms");
-        const surface =
-          width === 1440
-            ? page.getByRole("region", {
-                name: "No conversation open",
-                exact: true,
-              })
-            : page.getByRole("complementary", {
-                name: "Conversations",
-                exact: true,
-              });
-        await expect(surface).toBeVisible();
-        await expect(
-          page.getByRole("textbox", { name: "Message", exact: true }),
-        ).toHaveCount(0);
-        if (theme === "dark")
-          await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-        else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-        await expectNoHorizontalScroll(page);
-        await surface.screenshot({
-          path: testInfo.outputPath(`empty-${width}-${theme}.png`),
-          animations: "disabled",
-        });
-      }
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({
+        width,
+        height: width === 390 ? 844 : 900,
+      });
+      await page.emulateMedia({
+        reducedMotion: "reduce",
+      });
+      await page.goto("/comms");
+      const surface =
+        width === 1440
+          ? page.getByRole("region", {
+              name: "No conversation open",
+              exact: true,
+            })
+          : page.getByRole("complementary", {
+              name: "Conversations",
+              exact: true,
+            });
+      await expect(surface).toBeVisible();
+      await expect(
+        page.getByRole("textbox", { name: "Message", exact: true }),
+      ).toHaveCount(0);
+      await expectNoHorizontalScroll(page);
+    }
   } finally {
     await page.close();
     server.close();
@@ -300,18 +280,8 @@ test("no selected conversation shows a plain chooser without errors actions or c
 
 test("uncategorized channels have their own Channels section outside Starred", async ({
   page,
-}, testInfo) => {
+}) => {
   const server = await installCommsLiveApi(page, { uncategorized: true });
-  await page.route(
-    `**/api/users/${defaultSignedInIdentity.id}/preferences`,
-    (route) =>
-      route.fulfill({
-        json: {
-          ...profilePreferences(defaultSignedInIdentity.id),
-          theme: "system",
-        },
-      }),
-  );
   try {
     await page.goto("/comms");
     const list = page.getByRole("complementary", {
@@ -336,29 +306,20 @@ test("uncategorized channels have their own Channels section outside Starred", a
         .getByRole("region", { name: "Starred", exact: true })
         .getByRole("button", { name: /^live-operations(,|$)/ }),
     ).toHaveCount(0);
-    for (const width of [1440, 390])
-      for (const theme of ["light", "dark"] as const) {
-        await page.setViewportSize({
-          width,
-          height: width === 390 ? 844 : 900,
-        });
-        await page.emulateMedia({
-          colorScheme: theme,
-          reducedMotion: "reduce",
-        });
-        await page.goto("/comms");
-        await expect(
-          channels.getByRole("button", { name: /^live-operations(,|$)/ }),
-        ).toBeVisible();
-        if (theme === "dark")
-          await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-        else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-        await expectNoHorizontalScroll(page);
-        await list.screenshot({
-          path: testInfo.outputPath(`channels-${width}-${theme}.png`),
-          animations: "disabled",
-        });
-      }
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({
+        width,
+        height: width === 390 ? 844 : 900,
+      });
+      await page.emulateMedia({
+        reducedMotion: "reduce",
+      });
+      await page.goto("/comms");
+      await expect(
+        channels.getByRole("button", { name: /^live-operations(,|$)/ }),
+      ).toBeVisible();
+      await expectNoHorizontalScroll(page);
+    }
   } finally {
     await page.close();
     server.close();

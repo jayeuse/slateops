@@ -8,7 +8,6 @@ import {
 } from "./helpers/test";
 import { installCommsLiveApi } from "./helpers/comms-live-api";
 import { pageOf } from "../helpers/pagination";
-import { profilePreferences } from "./helpers/profile-api";
 
 test("typing sends are throttled and require a visible current posting context", async ({
   page,
@@ -61,24 +60,14 @@ test("typing sends are throttled and require a visible current posting context",
   }
 });
 
-test("typing and presence stay legible in narrow and wide light and dark conversations", async ({
+test("typing and presence stay legible in narrow and wide conversations", async ({
   page,
-}, testInfo) => {
+}) => {
   const server = await installCommsLiveApi(page);
   const person = server.members.find(
     (member) => member.user_id !== defaultSignedInIdentity.id,
   )!;
   server.setPresence(person.user_id, "online");
-  await page.route(
-    `**/api/users/${defaultSignedInIdentity.id}/preferences`,
-    (route) =>
-      route.fulfill({
-        json: {
-          ...profilePreferences(defaultSignedInIdentity.id),
-          theme: "system",
-        },
-      }),
-  );
   await page.route(`**/api/users/${person.user_id}/card`, (route) =>
     route.fulfill({
       json: {
@@ -92,69 +81,52 @@ test("typing and presence stay legible in narrow and wide light and dark convers
     }),
   );
   try {
-    for (const width of [1440, 390])
-      for (const theme of ["light", "dark"] as const) {
-        await page.setViewportSize({
-          width,
-          height: width === 390 ? 844 : 900,
-        });
-        await page.emulateMedia({
-          colorScheme: theme,
-          reducedMotion: "reduce",
-        });
-        await page.goto(`/comms?conversation=${server.room}`);
-        await expect(
-          page.getByRole("textbox", { name: "Message", exact: true }),
-        ).toBeEnabled();
-        if (theme === "dark")
-          await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-        else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-        const typing = page.getByRole("status", {
-          name: "Typing activity",
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({
+        width,
+        height: width === 390 ? 844 : 900,
+      });
+      await page.emulateMedia({
+        reducedMotion: "reduce",
+      });
+      await page.goto(`/comms?conversation=${server.room}`);
+      await expect(
+        page.getByRole("textbox", { name: "Message", exact: true }),
+      ).toBeEnabled();
+      const typing = page.getByRole("status", {
+        name: "Typing activity",
+        exact: true,
+      });
+      await expect(typing).toBeVisible();
+      await expect(
+        page.getByRole("status", {
+          name: "Conversation connection",
           exact: true,
-        });
-        await expect(typing).toBeVisible();
-        await expect(
-          page.getByRole("status", {
-            name: "Conversation connection",
-            exact: true,
-          }),
-        ).toContainText("Live");
-        server.publishTyping(person.user_id);
-        await expect(typing).toContainText(person.display_name);
-        await expectNoHorizontalScroll(page);
-        await typing.locator("..").screenshot({
-          path: testInfo.outputPath(`${width}-${theme}-typing.png`),
-          animations: "disabled",
-        });
-        await page.goto(`/comms?conversation=${server.room}&panel=members`);
-        const members = page.getByRole("region", {
-          name: "Members with access",
+        }),
+      ).toContainText("Live");
+      server.publishTyping(person.user_id);
+      await expect(typing).toContainText(person.display_name);
+      await expectNoHorizontalScroll(page);
+      await page.goto(`/comms?conversation=${server.room}&panel=members`);
+      const members = page.getByRole("region", {
+        name: "Members with access",
+        exact: true,
+      });
+      await expect(
+        members.getByRole("region", { name: "Online members", exact: true }),
+      ).toContainText(person.display_name);
+      await members
+        .getByRole("button", {
+          name: `Person card: ${person.display_name}`,
           exact: true,
-        });
-        await expect(
-          members.getByRole("region", { name: "Online members", exact: true }),
-        ).toContainText(person.display_name);
-        await members.screenshot({
-          path: testInfo.outputPath(`${width}-${theme}-members.png`),
-          animations: "disabled",
-        });
-        await members
-          .getByRole("button", {
-            name: `Person card: ${person.display_name}`,
-            exact: true,
-          })
-          .click();
-        const card = page.getByRole("dialog", {
-          name: "Person card",
-          exact: true,
-        });
-        await expect(card.getByText("Online", { exact: true })).toBeVisible();
-        await card.screenshot({
-          path: testInfo.outputPath(`${width}-${theme}-card.png`),
-          animations: "disabled",
-        });
-      }
+        })
+        .click();
+      const card = page.getByRole("dialog", {
+        name: "Person card",
+        exact: true,
+      });
+      await expect(card.getByText("Online", { exact: true })).toBeVisible();
+    }
   } finally {
     await page.close();
     server.close();

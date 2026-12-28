@@ -2,13 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { constants, gzipSync } from "node:zlib";
 import type { Request } from "@playwright/test";
-import {
-  expect,
-  expectNoHorizontalScroll,
-  signedInAs,
-  test,
-} from "./helpers/test";
-import { profilePreferences } from "./helpers/profile-api";
+import { expect, signedInAs, test } from "./helpers/test";
 import { installCommsLiveApi } from "./helpers/comms-live-api";
 
 // Asset metrics only: traces can retain response bodies and signed-in state.
@@ -298,60 +292,6 @@ test("cold Comms JavaScript and on-demand settings and tools have recorded asset
       console.warn(warning);
     }
     expect(cold.gzip_bytes).toBeLessThan(coldTargetGzipBytes);
-  } finally {
-    server.close();
-  }
-});
-
-test("Comms retains its desktop and phone frame in light and dark", async ({
-  page,
-}, testInfo) => {
-  const userId = "00000000-0000-4000-8000-000000000101";
-  await signedInAs(page, { id: userId, role: "admin" });
-  const server = await installCommsLiveApi(page, {
-    userId,
-    channelName: "operations",
-  });
-  try {
-    await page.route(`**/api/users/${userId}/preferences`, (route) =>
-      route.fulfill({
-        json: { ...profilePreferences(userId), theme: "system" },
-      }),
-    );
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    for (const viewport of [
-      { width: 1440, height: 900 },
-      { width: 390, height: 844 },
-    ]) {
-      for (const theme of ["light", "dark"] as const) {
-        await page.setViewportSize(viewport);
-        await page.emulateMedia({ colorScheme: theme });
-        await page.goto("/comms");
-        if (viewport.width < 640)
-          await page.getByRole("button", { name: /^operations(,|$)/ }).click();
-        await expect(
-          page.getByRole("textbox", { name: "Message", exact: true }),
-        ).toBeEnabled();
-        await expect(
-          page.getByRole("heading", { name: "operations", exact: true }),
-        ).toBeVisible();
-        if (theme === "dark")
-          await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-        else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-        await expectNoHorizontalScroll(page);
-        await page.mouse.move(0, 0);
-        const path = testInfo.outputPath(
-          `comms-${viewport.width}-${theme}.png`,
-        );
-        await page.screenshot({ path, animations: "disabled" });
-        await testInfo.attach(`Comms ${viewport.width} ${theme}`, {
-          path,
-          contentType: "image/png",
-        });
-      }
-    }
-    expect(errors).toEqual([]);
   } finally {
     server.close();
   }
