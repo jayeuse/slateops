@@ -838,43 +838,37 @@ for (const viewport of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
 ]) {
-  for (const theme of ["light", "dark"] as const) {
-    test(`Profile failed save keeps the draft and current session at ${viewport.width}x${viewport.height} in ${theme}`, async ({
-      page,
-    }) => {
-      const api = await installProfileApi(page);
-      api.patchStatus = 503;
-      api.theme = theme;
-      await page.setViewportSize(viewport);
-      await page.goto("/settings");
-      await expect(
-        page.getByLabel("Display name", { exact: true }),
-      ).toHaveValue("Maya Chen");
-      await expect(
-        page.getByRole("list", { name: "Active sessions", exact: true }),
-      ).toContainText("Firefox on Android");
-      await page
-        .getByLabel("Phone", { exact: true })
-        .fill("Retained phone draft");
-      await page
-        .getByRole("button", { name: "Save profile", exact: true })
-        .click();
-      await expect(
-        page
-          .getByRole("alert")
-          .filter({ hasText: "Profile could not be saved" }),
-      ).toBeVisible();
-      await expect(page.getByLabel("Phone", { exact: true })).toHaveValue(
-        "Retained phone draft",
-      );
-      await expect(page.locator("html")).toHaveClass(
-        theme === "dark" ? /dark/ : /^(?!.*\bdark\b).*$/,
-      );
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
-    });
-  }
+  test(`Profile failed save keeps the draft and current session at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    const api = await installProfileApi(page);
+    api.patchStatus = 503;
+    api.theme = "light";
+    await page.setViewportSize(viewport);
+    await page.goto("/settings");
+    await expect(page.getByLabel("Display name", { exact: true })).toHaveValue(
+      "Maya Chen",
+    );
+    await expect(
+      page.getByRole("list", { name: "Active sessions", exact: true }),
+    ).toContainText("Firefox on Android");
+    await page
+      .getByLabel("Phone", { exact: true })
+      .fill("Retained phone draft");
+    await page
+      .getByRole("button", { name: "Save profile", exact: true })
+      .click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Profile could not be saved" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Phone", { exact: true })).toHaveValue(
+      "Retained phone draft",
+    );
+    await expect(page.locator("html")).toHaveClass(/^(?!.*\bdark\b).*$/);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
 }

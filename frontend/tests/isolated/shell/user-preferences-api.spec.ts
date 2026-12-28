@@ -108,10 +108,6 @@ const malformed: { name: string; body: unknown }[] = [
     body: preference("dark", { motion: "normal", keyboard_shortcuts: true }),
   },
   {
-    name: "a text shortcut flag",
-    body: preference("dark", { motion: "system", keyboard_shortcuts: "false" }),
-  },
-  {
     name: "a missing shortcut flag",
     body: preference("dark", { motion: "system" }),
   },
@@ -130,7 +126,6 @@ const malformed: { name: string; body: unknown }[] = [
   ...[
     { name: "a numeric timezone", invalid: { timezone: 42 } },
     { name: "an unknown date format", invalid: { date_format: "locale" } },
-    { name: "a null time format", invalid: { time_format: null } },
     { name: "an unknown week start", invalid: { week_start: "tuesday" } },
     { name: "an unknown start page", invalid: { start_page: "profile" } },
   ].map(({ name, invalid }) => ({

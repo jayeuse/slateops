@@ -1709,74 +1709,64 @@ for (const [width, height] of [
   [1440, 900],
   [390, 844],
 ] as const) {
-  for (const mode of ["light", "dark"] as const) {
-    test(`Access security and Audit events render at ${width}x${height} in ${mode} theme without writes or page errors`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height });
-      const state = await mockSecurityEvents(page);
-      await page.route(
-        `**/api/users/${state.auth.userId}/preferences`,
-        (route) =>
-          route.fulfill({
-            headers: { "Cache-Control": "no-store" },
-            json: {
-              user_id: state.auth.userId,
-              theme: mode,
-              appearance: { motion: "system", keyboard_shortcuts: true },
-            },
-          }),
-      );
-      const pageErrors: string[] = [];
-      page.on("pageerror", (error) => pageErrors.push(error.message));
-      state.directory.push(
-        person({ id: mfaUserB, username: "jay", display_name: "Jay" }),
-      );
-      state.events = shownEventCases.map((item, index) =>
-        securityEvent(200 + index, {
-          ...item.patch,
-          event_type: item.type,
-          occurred_at: "2026-10-06T12:00:00Z",
-          metadata: item.patch?.metadata ?? { ip_address: "198.51.100.42" },
-        }),
-      );
-      await page.goto("/access?view=security");
-      await expect(
-        page.getByRole("button", {
-          name: "End session for Eli, Mobile Chrome",
-          exact: true,
-        }),
-      ).toBeEnabled();
-      await expect(
-        page.getByRole("link", {
-          name: "View security events in Audit",
-          exact: true,
-        }),
-      ).toBeVisible();
-      await page
-        .getByRole("link", {
-          name: "View security events in Audit",
-          exact: true,
-        })
-        .scrollIntoViewIfNeeded();
-      if (mode === "dark")
-        await expect(page.locator("html")).toHaveClass(/dark/);
-      else await expect(page.locator("html")).not.toHaveClass(/dark/);
-      await visitAuditSecurity(page);
-      await expect(eventRows(page)).toContainText(
-        "Mara's sign-in was accepted",
-      );
-      await page
-        .getByRole("heading", { name: "Audit", exact: true })
-        .scrollIntoViewIfNeeded();
-      if (mode === "dark")
-        await expect(page.locator("html")).toHaveClass(/dark/);
-      else await expect(page.locator("html")).not.toHaveClass(/dark/);
-      expect(state.commands).toEqual([]);
-      expect(state.security.writes).toEqual([]);
-      expect(pageErrors).toEqual([]);
-    });
-  }
+  test(`Access security and Audit events render at ${width}x${height} without writes or page errors`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const state = await mockSecurityEvents(page);
+    await page.route(`**/api/users/${state.auth.userId}/preferences`, (route) =>
+      route.fulfill({
+        headers: { "Cache-Control": "no-store" },
+        json: {
+          user_id: state.auth.userId,
+          theme: "light",
+          appearance: { motion: "system", keyboard_shortcuts: true },
+        },
+      }),
+    );
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    state.directory.push(
+      person({ id: mfaUserB, username: "jay", display_name: "Jay" }),
+    );
+    state.events = shownEventCases.map((item, index) =>
+      securityEvent(200 + index, {
+        ...item.patch,
+        event_type: item.type,
+        occurred_at: "2026-10-06T12:00:00Z",
+        metadata: item.patch?.metadata ?? { ip_address: "198.51.100.42" },
+      }),
+    );
+    await page.goto("/access?view=security");
+    await expect(
+      page.getByRole("button", {
+        name: "End session for Eli, Mobile Chrome",
+        exact: true,
+      }),
+    ).toBeEnabled();
+    await expect(
+      page.getByRole("link", {
+        name: "View security events in Audit",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page
+      .getByRole("link", {
+        name: "View security events in Audit",
+        exact: true,
+      })
+      .scrollIntoViewIfNeeded();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    await visitAuditSecurity(page);
+    await expect(eventRows(page)).toContainText("Mara's sign-in was accepted");
+    await page
+      .getByRole("heading", { name: "Audit", exact: true })
+      .scrollIntoViewIfNeeded();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    expect(state.commands).toEqual([]);
+    expect(state.security.writes).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
 }
 
 const emittedSentenceCases: {

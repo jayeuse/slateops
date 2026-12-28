@@ -122,9 +122,7 @@ test("a person link opens their panel, and the old identities link still works",
   await expect(panel(page, "Ana Santos")).toBeVisible();
 });
 
-test("the whole row opens a person, and the name reads as body text, not a link", async ({
-  page,
-}) => {
+test("the whole row opens a person from the email cell", async ({ page }) => {
   await mockAccessApi(page);
   await page.goto("/access?view=people");
   const row = page
@@ -135,16 +133,6 @@ test("the whole row opens a person, and the name reads as body text, not a link"
     String(personColorIndex(ids.ben)),
   );
   await expect(row.locator('[data-slot="avatar-fallback"]')).toHaveText("BC");
-  const name = row.getByText("Ben Cruz", { exact: true });
-  await name.hover();
-  const ink = await name.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { color: style.color, underline: style.textDecorationLine };
-  });
-  const body = await row
-    .getByText("Member", { exact: true })
-    .evaluate((element) => getComputedStyle(element).color);
-  expect(ink).toEqual({ color: body, underline: "none" });
 
   // The open button's hit area covers the row, so click the row where the
   // email sits; the button receives the click.

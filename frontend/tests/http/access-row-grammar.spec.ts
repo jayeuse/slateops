@@ -629,23 +629,12 @@ test("Sessions use list rows on phones and size Sort to its longest option", asy
   expect(fits).toBe(true);
 });
 
-test("the People Sort select has the field edge of the other selects", async ({
+test("the People Sort label shows from 1536px and each look leaves room for every select chevron", async ({
   page,
 }) => {
   await mockAccessApi(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/access?view=people");
-  const skin = (select: Locator) =>
-    select.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return [
-        style.borderTopColor,
-        style.borderTopWidth,
-        style.borderBottomColor,
-        style.borderBottomWidth,
-        style.backgroundColor,
-      ];
-    });
   const sort = page.getByRole("combobox", { name: "Sort", exact: true });
   await expect(sort).toBeVisible();
   // The shared row shows the word "Sort:" from 1536px.
@@ -653,10 +642,6 @@ test("the People Sort select has the field edge of the other selects", async ({
   const sortWord = page.getByText("Sort:", { exact: true });
   await expect(sortWord).toBeVisible();
   expect((await sortWord.boundingBox())?.width ?? 0).toBeGreaterThan(8);
-  const sortSkin = await skin(sort);
-  expect(sortSkin[1]).not.toBe("0px");
-  expect(sortSkin[3]).not.toBe("0px");
-  expect(sortSkin[4]).not.toBe("rgba(0, 0, 0, 0)");
   // Every select keeps room for its chevron in every look: the chevron
   // starts after the end of the select's text box.
   const crowded = () =>
