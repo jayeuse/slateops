@@ -271,6 +271,10 @@ class CiWorkflowContractTests(unittest.TestCase):
         looks = test.count("*look-for-the-build\n")
         self.assertEqual(looks, test.count("*check-for-the-build\n"))
         self.assertGreaterEqual(looks, 80)
+        # GitHub can list a new artifact and answer "not found" for it a moment later. That
+        # look must not end the shard; the next look asks again until the deadline.
+        look = test.split("- &look-for-the-build\n", 1)[1].split("\n      - ", 1)[0]
+        self.assertIn("        continue-on-error: true\n", look)
         stop = test.split("- name: Stop when the build did not arrive\n", 1)[1]
         self.assertRegex(
             stop,
@@ -803,10 +807,22 @@ class CiWorkflowContractTests(unittest.TestCase):
                 with self.subTest(job=job, step=step):
                     evidence = "upload-artifact" in step.get("uses", "")
                     self.assertEqual(step.get("if"), "always()" if evidence else None)
-        # Only the measurement, which no gate needs, may hide a failure.
-        frontend = self.source("frontend.yml")
-        self.assertEqual(frontend.count("continue-on-error"), 1)
-        self.assertIn("continue-on-error", frontend.split("\n  measure:\n", 1)[1])
+        # Only the measurement, which no gate needs, may hide a failure. A failed look for the
+        # build hides nothing: the shard stops when no look finds the build.
+        frontend = yaml.safe_load(self.source("frontend.yml"))["jobs"]
+        self.assertFalse([job for job in frontend.values() if "continue-on-error" in job])
+        self.assertEqual(
+            {
+                (job, step.get("name"))
+                for job, body in frontend.items()
+                for step in body["steps"]
+                if "continue-on-error" in step
+            },
+            {
+                ("measure", "Run the measurements alone against the static export"),
+                ("test", "Look for the build"),
+            },
+        )
         # Pull requests reuse the browser that `main` caches, and the lanes that fill that
         # cache do not run for a tested tree.
         check = jobs["check"]["steps"]
