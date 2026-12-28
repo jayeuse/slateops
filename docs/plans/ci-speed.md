@@ -23,6 +23,7 @@ The same unit tests took 1.36× longer on the slow GitHub runner (EPYC 7763) tha
 | S3 | 16 HTTP shards, 2 workers each. With 14 shards and 3 workers, 3 of 5 pilot runs had an unstable or failed test (test refactor PR-09). The shards prepare during the build, then repeat the artifact download until the build arrives (test refactor PR-08). They never ask the REST API: its limit is 1,000 requests an hour for the repository. |
 | S4 | Each job timeout is about twice the slowest measured job, so it stays a real hang guard. |
 | S5 | The unit and coverage jobs do not wait for `changes`: each reads the scope itself. `backend-verify` combines the coverage and applies both 90% limits, so no separate gate job waits for a runner. `reset-acceptance` starts after `quality` (test refactor PR-13). |
+| S6 | A push to `main` skips the heavy lanes when a green pull request run of the same workflow tested the same tree (test refactor PR-39). Every doubt runs every lane. |
 | R1 | Each duplicate sample dataset builds once per test process; a digest fails a test that changes shared data. |
 | R3 | A deterministic page ceiling on the search SQL blocks in CI. |
 | R4 | The stress selection budget uses real minutes from measured runs. |

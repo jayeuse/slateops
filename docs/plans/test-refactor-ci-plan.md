@@ -391,6 +391,7 @@ Each card in this stage also changes `tests/tooling/test_ci_workflows.py`, the t
 - **Verify:**
   - Scratch branch that stands in for `main`: a push with the same tree skips, a direct commit runs all lanes, a merge with another tree runs all lanes.
 - **Done when:** The three scratch cases and the tooling tests behave as stated.
+- **Decided at the work:** The pull request jobs check out the head of the pull request, not the merge commit of GitHub. The head is the second parent of the merge, so the script needs no pull request lookup. A green run can hold skipped jobs, so every job of that run must be green. `main` keeps the browser cache that pull requests reuse: the `check` job saves it.
 - **Impact:** 0 s wait for a single PR, and up to 28 jobs fewer in the queue after each merge · about 8,000 s compute for each merge · 0 assertions.
 
 ### Stage 3: large setup costs (Workstreams 4 and 5)
@@ -805,7 +806,7 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-10 | Merged: #352 |
 | PR-11 | Merged: #353 |
 | PR-12 | Merged: #354. Pilot H3 accepted: 12 × 2 |
-| PR-13 | PR open: #355 |
+| PR-13 | Merged: #355 |
 | PR-39 | Not started. Runs after PR-13 |
 | PR-14 to PR-16 | Not started |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
