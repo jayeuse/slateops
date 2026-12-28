@@ -656,12 +656,11 @@ class CiWorkflowContractTests(unittest.TestCase):
         coverage = source.split("\n  coverage:\n", 1)[1].split("\n  coverage-gate:\n", 1)[0]
         gate = source.split("\n  coverage-gate:\n", 1)[1].split("\n  reset-acceptance:\n", 1)[0]
 
-        self.assertIn("shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]", coverage)
+        self.assertIn("runner: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]", coverage)
         self.assertIn("fail-fast: false", coverage)
-        self.assertIn(
-            "tests.fullstack_runner --backend-coverage-shard ${{ matrix.shard }}/10", coverage
-        )
-        self.assertIn("name: backend-coverage-shard-${{ matrix.shard }}", coverage)
+        self.assertIn("RUNNER: ${{ matrix.runner }}", coverage)
+        self.assertIn("name: backend-coverage-shards-${{ matrix.runner }}", coverage)
+        self.assertIn("backend/test-results/coverage-shards/*/coverage.data", coverage)
         unit = source.split("\n  unit:\n", 1)[1].split("\n  coverage:\n", 1)[0]
         # docs/plans/ci-speed.md S1: each part has its own evidence, and combine needs all.
         self.assertIn("part: [1, 2, 3, 4]", unit)
@@ -680,9 +679,32 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("fetch-depth: 0", gate)
         self.assertIn("pattern: backend-coverage-*", gate)
         self.assertIn("tests/backend_coverage.py combine", gate)
-        self.assertIn("--shards 10 --unit-parts 4", gate)
+        self.assertIn("--shards 24 --unit-parts 4", gate)
         self.assertIn("backend/test-results/coverage/unit-durations.json", gate)
         self.assertIn("COVERAGE_BASE_REF: ${{ needs.changes.outputs.base }}", gate)
+
+    def test_backend_runners_start_every_shard_that_the_gate_expects_once(self):
+        source = self.source("backend.yml")
+        coverage = source.split("\n  coverage:\n", 1)[1].split("\n  coverage-gate:\n", 1)[0]
+        runners = re.search(r"\n        runner: \[([\d, ]+)\]\n", coverage)[1].split(", ")
+        step = coverage.split("- name: Run two test shards", 1)[1].split("\n      - name:", 1)[0]
+        command = textwrap.dedent(step.split("run: >-\n", 1)[1]).replace("\n", " ")
+        command = command.replace("uv run python -m tests.parallel_coverage", "printf '%s '")
+
+        groups: list[int] = []
+        for runner in runners:
+            printed = subprocess.run(
+                ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", command],
+                env={"PATH": os.environ["PATH"], "RUNNER": runner},
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.split()
+            self.assertEqual([*printed[:3], len(printed)], ["--shards", "24", "--groups", 5])
+            groups += [int(group) for group in printed[3:]]
+
+        self.assertEqual(groups, list(range(1, 25)))
+        self.assertIn("--shards 24 ", source.split("backend_coverage.py combine", 1)[1])
 
     def test_backend_shards_pull_every_pinned_image_before_python_installs(self):
         coverage = self.source("backend.yml").split("\n  coverage:\n", 1)[1]
