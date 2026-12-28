@@ -11,6 +11,8 @@ concurrency:
 
 permissions:
   contents: read
+  # ci_scope.py reads the pull request run that tested a merged tree.
+  actions: read
 
 env:
   TEST_LAYER: all
@@ -23,6 +25,8 @@ jobs:
     outputs:
       run_frontend: ${{ steps.scope.outputs.run_frontend }}
       reason_frontend: ${{ steps.scope.outputs.reason_frontend }}
+      heavy_frontend: ${{ steps.scope.outputs.heavy_frontend }}
+      tested: ${{ steps.scope.outputs.tested }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,7 +37,10 @@ jobs:
         name: Classify changes
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python3 scripts/ci_scope.py --base "$BASE_SHA" --github-output "$GITHUB_OUTPUT"
+          # Only a push may ask whether a pull request tested this tree. Code of a pull
+          # request never gets the token.
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+        run: python3 scripts/ci_scope.py --base "$BASE_SHA" --workflow frontend.yml --github-output "$GITHUB_OUTPUT"
 
   check:
     needs: changes
@@ -57,6 +64,17 @@ jobs:
         run: npm ci --prefer-offline --no-audit --no-fund
       - name: Check formatting, lint, and types
         run: npm run check
+      # Pull requests reuse the browser that main caches. When the browser jobs do not run
+      # on main, this job keeps that cache.
+      - name: Keep the pinned Playwright browser in the cache of main
+        if: github.event_name == 'push' && needs.changes.outputs.heavy_frontend == 'false'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Install pinned Playwright Chromium for the cache
+        if: github.event_name == 'push' && needs.changes.outputs.heavy_frontend == 'false'
+        run: npm exec --no -- playwright install chromium
 
   build:
     # Every browser shard waits for this job, so it starts at once and reads the
@@ -79,24 +97,27 @@ jobs:
         working-directory: .
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python3 scripts/ci_scope.py --base "$BASE_SHA" --github-output "$GITHUB_OUTPUT"
-      - if: steps.scope.outputs.run_frontend == 'true'
+          # Only a push may ask whether a pull request tested this tree. Code of a pull
+          # request never gets the token.
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+        run: python3 scripts/ci_scope.py --base "$BASE_SHA" --workflow frontend.yml --github-output "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.heavy_frontend == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install locked frontend dependencies
-        if: steps.scope.outputs.run_frontend == 'true'
+        if: steps.scope.outputs.heavy_frontend == 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
       - name: Build the production frontend
-        if: steps.scope.outputs.run_frontend == 'true'
+        if: steps.scope.outputs.heavy_frontend == 'true'
         run: npm run build
       # One artifact, so a shard never gets the export of one build and the manifests
       # of another. The asset budget test reads the client build manifests.
       - id: export
         name: Keep the static export and its manifests for the browser tests
-        if: steps.scope.outputs.run_frontend == 'true'
+        if: steps.scope.outputs.heavy_frontend == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-export
@@ -110,7 +131,7 @@ jobs:
 
   isolated:
     needs: changes
-    if: needs.changes.outputs.run_frontend == 'true'
+    if: needs.changes.outputs.heavy_frontend == 'true'
     runs-on: ubuntu-latest
     # The test step keeps its own 3-minute hang limit.
     timeout-minutes: 5
@@ -170,7 +191,7 @@ jobs:
     name: test (${{ matrix.suite }})
     # No `build` here: a shard prepares while the build runs, then waits for it.
     needs: changes
-    if: needs.changes.outputs.run_frontend == 'true'
+    if: needs.changes.outputs.heavy_frontend == 'true'
     runs-on: ubuntu-latest
     # The test step keeps its own 9-minute hang limit, and the wait for the build 3 minutes.
     timeout-minutes: 16
@@ -516,21 +537,30 @@ jobs:
           BUILT: ${{ needs.build.outputs.built }}
           ISOLATED: ${{ needs.isolated.result }}
           TEST: ${{ needs.test.result }}
+          HEAVY_FRONTEND: ${{ needs.changes.outputs.heavy_frontend }}
           REASON: ${{ needs.changes.outputs.reason_frontend }}
+          TESTED: ${{ needs.changes.outputs.tested }}
         run: |
           test "$CHANGES" = "success"
-          if [ "$RUN_FRONTEND" = "true" ]; then
-            test "$CHECK" = "success"
-            test "$BUILD" = "success"
+          test "$BUILD" = "success"
+          if [ "$HEAVY_FRONTEND" = "true" ]; then
             test "$BUILT" = "true"
             test "$ISOLATED" = "success"
             test "$TEST" = "success"
           else
-            test "$CHECK" = "skipped"
-            test "$BUILD" = "success"
+            test "$HEAVY_FRONTEND" = "false"
             test "$BUILT" = "false"
             test "$ISOLATED" = "skipped"
             test "$TEST" = "skipped"
+          fi
+          if [ "$RUN_FRONTEND" = "true" ]; then
+            test "$CHECK" = "success"
+            test "$HEAVY_FRONTEND" = "true" || test -n "$TESTED"
+            printf 'Tested before this push: %s\n' "${TESTED:-no, so every lane ran}"
+          else
+            test "$RUN_FRONTEND" = "false"
+            test "$HEAVY_FRONTEND" = "false"
+            test "$CHECK" = "skipped"
             printf 'Frontend check satisfied without execution: %s\n' "$REASON"
           fi
 
@@ -541,7 +571,7 @@ jobs:
     # this job reports its numbers and frontend-verify does not need it; `npm test`
     # on a free machine keeps the limit blocking.
     needs: [changes, build]
-    if: needs.changes.outputs.run_frontend == 'true'
+    if: needs.changes.outputs.heavy_frontend == 'true'
     runs-on: ubuntu-latest
     # The measurement step keeps its own 3-minute hang limit.
     timeout-minutes: 5

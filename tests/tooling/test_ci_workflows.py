@@ -227,12 +227,12 @@ class CiWorkflowContractTests(unittest.TestCase):
             )
             self.assertIn(
                 'run: python3 scripts/ci_scope.py --base "$BASE_SHA" '
-                '--github-output "$GITHUB_OUTPUT"\n',
+                '--workflow frontend.yml --github-output "$GITHUB_OUTPUT"\n',
                 job,
             )
         for step in re.split(r"(?m)^      - ", build.split("id: scope", 1)[1])[1:]:
             with self.subTest(step=step.split("\n", 1)[0]):
-                self.assertIn("if: steps.scope.outputs.run_frontend == 'true'\n", step)
+                self.assertIn("if: steps.scope.outputs.heavy_frontend == 'true'\n", step)
         self.assertIn("built: ${{ steps.export.outcome == 'success' }}", build)
 
         # A shard does all its preparation before the wait, and the wait comes before the tests.
@@ -316,6 +316,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         for binding in (
             "CHANGES: ${{ needs.changes.result }}",
             "RUN_FRONTEND: ${{ needs.changes.outputs.run_frontend }}",
+            "HEAVY_FRONTEND: ${{ needs.changes.outputs.heavy_frontend }}",
             "CHECK: ${{ needs.check.result }}",
             "BUILD: ${{ needs.build.result }}",
             "BUILT: ${{ needs.build.outputs.built }}",
@@ -325,10 +326,10 @@ class CiWorkflowContractTests(unittest.TestCase):
             with self.subTest(binding=binding):
                 self.assertIn(f"          {binding}\n", verify)
         # A change without frontend work starts none of these jobs.
-        for job in ("check", "isolated", "test"):
+        for job, scope in (("check", "run"), ("isolated", "heavy"), ("test", "heavy")):
             with self.subTest(job=job):
                 head = source.split(f"\n  {job}:\n", 1)[1].split("\n    steps:\n", 1)[0]
-                self.assertIn("    if: needs.changes.outputs.run_frontend == 'true'\n", head)
+                self.assertIn(f"    if: needs.changes.outputs.{scope}_frontend == 'true'\n", head)
         for result in ("CHECK", "BUILD", "ISOLATED", "TEST"):
             with self.subTest(result=result):
                 self.assertIn(f'test "${result}" = "success"', verify)
@@ -344,10 +345,14 @@ class CiWorkflowContractTests(unittest.TestCase):
         script = textwrap.dedent(verify.split("        run: |\n", 1)[1])
         jobs = ("CHECK", "BUILD", "ISOLATED", "TEST")
         full = {"CHANGES": "success", "RUN_FRONTEND": "true", "BUILT": "true", "REASON": "r"}
+        full |= {"HEAVY_FRONTEND": "true", "TESTED": ""}
         full |= dict.fromkeys(jobs, "success")
         # The build job always runs; without a frontend change it builds nothing.
         none = full | dict.fromkeys(jobs, "skipped")
         none |= {"RUN_FRONTEND": "false", "BUILD": "success", "BUILT": "false"}
+        none |= {"HEAVY_FRONTEND": "false"}
+        # A push to `main` whose tree a green pull request run tested keeps the light check.
+        tested = none | {"RUN_FRONTEND": "true", "CHECK": "success", "TESTED": "#7"}
 
         def passes(results: dict[str, str]) -> bool:
             run = subprocess.run(
@@ -358,9 +363,13 @@ class CiWorkflowContractTests(unittest.TestCase):
             )
             return run.returncode == 0
 
-        self.assertTrue(passes(full))
-        self.assertTrue(passes(none))
-        for case, results in (("full", full), ("none", none)):
+        for case, results in (("full", full), ("none", none), ("tested", tested)):
+            self.assertTrue(passes(results), case)
+            # Heavy lanes stay off for this change only when a run is named that tested it.
+            self.assertEqual(passes(results | {"TESTED": ""}), case != "tested")
+            for output in ("RUN_FRONTEND", "HEAVY_FRONTEND"):
+                with self.subTest(case=case, lost=output):
+                    self.assertFalse(passes(results | {output: ""}))
             for job in ("CHANGES", *jobs):
                 for result in {"success", "failure", "cancelled", "skipped"} - {results[job]}:
                     with self.subTest(case=case, job=job, result=result):
@@ -468,7 +477,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         # that download for up to 619 s. Each job installs Chromium alone.
         install = "run: npm exec --no -- playwright install chromium\n"
 
-        self.assertEqual(self.source("frontend.yml").count(install), 3)
+        self.assertEqual(self.source("frontend.yml").count(install), 4)
         self.assertEqual(self.source("stress.yml").count(install), 1)
         for workflow in sorted((ROOT / ".github/workflows").glob("*.yml")):
             with self.subTest(workflow=workflow.name):
@@ -631,8 +640,12 @@ class CiWorkflowContractTests(unittest.TestCase):
                 self.assertIn(f"          {name}: ${{{{ needs.{job}.result }}}}\n", verify)
         full = {"CHANGES": "success", "RUN_BACKEND": "true", "RUN_SERVER_IMAGE": "true"}
         full |= {"REASON": "r", "CONTAINER": "success"} | dict.fromkeys(heavy, "success")
+        full |= {"HEAVY_BACKEND": "true", "TESTED": ""}
         none = full | {"RUN_BACKEND": "false", "RUN_SERVER_IMAGE": "false"}
         none |= {"CONTAINER": "skipped", "QUALITY": "skipped", "RESET": "skipped"}
+        none |= {"HEAVY_BACKEND": "false"}
+        # A push to `main` whose tree a green pull request run tested keeps the light jobs.
+        tested = full | {"HEAVY_BACKEND": "false", "RESET": "skipped", "TESTED": "#7"}
 
         def passes(results: dict[str, str]) -> bool:
             run = subprocess.run(
@@ -643,16 +656,18 @@ class CiWorkflowContractTests(unittest.TestCase):
             )
             return run.returncode == 0
 
-        for case, results in (("full", full), ("none", none)):
+        for case, results in (("full", full), ("none", none), ("tested", tested)):
             self.assertTrue(passes(results), case)
             for job in ("CHANGES", "CONTAINER", *heavy):
                 for result in {"success", "failure", "cancelled", "skipped"} - {results[job]}:
                     with self.subTest(case=case, job=job, result=result):
                         self.assertFalse(passes(results | {job: result}))
-        # A scope output that got lost is not "the backend did not change".
-        for output in ("RUN_BACKEND", "RUN_SERVER_IMAGE"):
-            with self.subTest(lost=output):
-                self.assertFalse(passes(none | {output: ""}))
+            # Heavy lanes stay off for this change only when a run is named that tested it.
+            self.assertEqual(passes(results | {"TESTED": ""}), case != "tested")
+            # A scope output that got lost is not "the backend did not change".
+            for output in ("RUN_BACKEND", "HEAVY_BACKEND", "RUN_SERVER_IMAGE"):
+                with self.subTest(case=case, lost=output):
+                    self.assertFalse(passes(results | {output: ""}))
 
     def test_backend_coverage_shards_combine_before_the_gate(self):
         source = self.source("backend.yml")
@@ -696,7 +711,7 @@ class CiWorkflowContractTests(unittest.TestCase):
     def test_backend_lanes_read_the_scope_themselves_and_the_gate_reads_their_evidence(self):
         jobs = yaml.safe_load(self.source("backend.yml"))["jobs"]
         classify = next(step for step in jobs["changes"]["steps"] if step.get("id") == "scope")
-        changed = "steps.scope.outputs.run_backend == 'true'"
+        changed = "steps.scope.outputs.heavy_backend == 'true'"
 
         for name in ("unit", "coverage"):
             with self.subTest(job=name):
@@ -708,7 +723,9 @@ class CiWorkflowContractTests(unittest.TestCase):
                 self.assertEqual(scope, classify)
                 for step in rest:
                     self.assertIn(step["if"], (changed, f"always() && {changed}"))
-        self.assertEqual(jobs["reset-acceptance"]["needs"], ["changes", "quality"])
+        reset = jobs["reset-acceptance"]
+        self.assertEqual(reset["needs"], ["changes", "quality"])
+        self.assertEqual(reset["if"], "needs.changes.outputs.heavy_backend == 'true'")
 
         # A lane that skipped itself although the backend changed succeeds without evidence.
         # The gate asks its own scope result, so that the combine step runs and fails. When
@@ -719,7 +736,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertEqual(verify["if"], "${{ always() }}")
         self.assertEqual(
             verify["env"]["COMBINE"],
-            "${{ needs.changes.outputs.run_backend == 'true' "
+            "${{ needs.changes.outputs.heavy_backend == 'true' "
             "&& needs.unit.result == 'success' && needs.coverage.result == 'success' }}",
         )
         for step in gate:
@@ -728,6 +745,44 @@ class CiWorkflowContractTests(unittest.TestCase):
         # No job or step of this workflow may hide its failure.
         self.assertNotIn("continue-on-error", self.source("backend.yml"))
         self.assertEqual(sum(" combine" in step.get("run", "") for step in gate), 1)
+
+    def test_a_push_to_main_may_skip_only_the_heavy_lanes_of_a_tested_tree(self):
+        token = "${{ github.event_name == 'push' && github.token || '' }}"
+        for name, light in (
+            ("backend.yml", {"quality": "run_backend", "container": "run_server_image"}),
+            ("frontend.yml", {"check": "run_frontend"}),
+        ):
+            workflow = yaml.safe_load(self.source(name))
+            jobs = workflow["jobs"]
+            with self.subTest(workflow=name):
+                self.assertEqual(workflow["permissions"], {"contents": "read", "actions": "read"})
+                # Code of a pull request never gets the token.
+                self.assertEqual(
+                    self.source(name).count("github.token"), self.source(name).count(token)
+                )
+                scopes = [
+                    step
+                    for job in jobs.values()
+                    for step in job["steps"]
+                    if step.get("id") == "scope"
+                ]
+                self.assertGreaterEqual(len(scopes), 2)
+                for step in scopes:
+                    self.assertEqual(step["env"]["GH_TOKEN"], token)
+                    self.assertIn(f"--workflow {name} ", step["run"])
+                self.assertNotIn("if", jobs["changes"])
+                for job, scope in light.items():
+                    self.assertEqual(jobs[job]["if"], f"needs.changes.outputs.{scope} == 'true'")
+        # Pull requests reuse the browser that `main` caches, and the lanes that fill that
+        # cache do not run for a tested tree.
+        check = jobs["check"]["steps"]
+        keep = "github.event_name == 'push' && needs.changes.outputs.heavy_frontend == 'false'"
+        kept = [step for step in check if step.get("if") == keep]
+        restore = next(
+            step for step in jobs["isolated"]["steps"] if "ms-playwright" in str(step.get("with"))
+        )
+        self.assertEqual([step.get("with") for step in kept], [restore["with"], None])
+        self.assertEqual(kept[1]["run"], "npm exec --no -- playwright install chromium")
 
     def test_backend_runners_start_every_shard_that_the_gate_expects_once(self):
         source = self.source("backend.yml")
