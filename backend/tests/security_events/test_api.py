@@ -1,4 +1,5 @@
 import json
+from collections.abc import Generator
 from secrets import token_urlsafe
 
 import pytest
@@ -22,15 +23,26 @@ WRONG_SERVER_KEY = token_urlsafe(32)
 REJECTED_TOKEN = token_urlsafe(32)
 
 
-@pytest.fixture
-def api(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
-    monkeypatch.setenv("SLATEOPS_ENV_SOURCE", "process")
-    monkeypatch.setenv("SECURITY_EVENT_SERVER_KEY", SERVER_KEY)
+@pytest.fixture(scope="module")
+def _server_key_environment() -> Generator[None, None, None]:
+    patch = pytest.MonkeyPatch()
+    patch.setenv("SLATEOPS_ENV_SOURCE", "process")
+    patch.setenv("SECURITY_EVENT_SERVER_KEY", SERVER_KEY)
     get_settings.cache_clear()
+    try:
+        yield
+    finally:
+        patch.undo()
+        get_settings.cache_clear()
+
+
+@pytest.fixture(scope="module")
+def module_application(_server_key_environment: None) -> Generator[FastAPI, None, None]:
     application = create_app()
-    yield application
-    application.dependency_overrides.clear()
-    get_settings.cache_clear()
+    try:
+        yield application
+    finally:
+        application.dependency_overrides.clear()
 
 
 def _configure_api(
@@ -48,10 +60,10 @@ def _configure_api(
     return TestClient(application)
 
 
-def test_exact_admin_can_list_detail_and_bounded_export(api: FastAPI) -> None:
+def test_exact_admin_can_list_detail_and_bounded_export(application: FastAPI) -> None:
     event = _make_event()
     database = _SecurityEventDatabase([event])
-    client = _configure_api(api, user=_user(UserRole.ADMIN), database=database)
+    client = _configure_api(application, user=_user(UserRole.ADMIN), database=database)
 
     listing = client.get("/api/security-events")
     detail = client.get(f"/api/security-events/{event.id}")
@@ -74,9 +86,11 @@ def test_exact_admin_can_list_detail_and_bounded_export(api: FastAPI) -> None:
         f"/api/security-events/{_PATH_ID}",
     ],
 )
-def test_non_admin_cannot_list_detail_or_export_security_events(api: FastAPI, path: str) -> None:
+def test_non_admin_cannot_list_detail_or_export_security_events(
+    application: FastAPI, path: str
+) -> None:
     client = _configure_api(
-        api,
+        application,
         user=_user("operator"),
         database=_SecurityEventDatabase([]),
     )
@@ -86,9 +100,9 @@ def test_non_admin_cannot_list_detail_or_export_security_events(api: FastAPI, pa
     assert response.status_code == 403
 
 
-def test_security_event_export_rejects_unbounded_limit_for_admin(api: FastAPI) -> None:
+def test_security_event_export_rejects_unbounded_limit_for_admin(application: FastAPI) -> None:
     client = _configure_api(
-        api,
+        application,
         user=_user(UserRole.ADMIN),
         database=_SecurityEventDatabase([]),
     )
@@ -104,10 +118,10 @@ def test_security_event_export_rejects_unbounded_limit_for_admin(api: FastAPI) -
     ids=["missing-key", "wrong-key"],
 )
 def test_internal_security_event_ingestion_rejects_missing_or_wrong_server_key(
-    api: FastAPI, headers: dict[str, str]
+    application: FastAPI, headers: dict[str, str]
 ) -> None:
     database = _SecurityEventDatabase([])
-    client = _configure_api(api, database=database)
+    client = _configure_api(application, database=database)
 
     response = client.post(
         "/api/internal/security-events",
@@ -120,10 +134,10 @@ def test_internal_security_event_ingestion_rejects_missing_or_wrong_server_key(
 
 
 def test_internal_security_event_ingestion_accepts_configured_key_and_valid_payload(
-    api: FastAPI,
+    application: FastAPI,
 ) -> None:
     database = _SecurityEventDatabase([])
-    client = _configure_api(api, database=database)
+    client = _configure_api(application, database=database)
 
     response = client.post(
         "/api/internal/security-events",
@@ -138,9 +152,11 @@ def test_internal_security_event_ingestion_accepts_configured_key_and_valid_payl
     assert "password" not in json.dumps(response.json()).lower()
 
 
-def test_internal_security_event_ingestion_validates_before_persisting(api: FastAPI) -> None:
+def test_internal_security_event_ingestion_validates_before_persisting(
+    application: FastAPI,
+) -> None:
     database = _SecurityEventDatabase([])
-    client = _configure_api(api, database=database)
+    client = _configure_api(application, database=database)
 
     response = client.post(
         "/api/internal/security-events",
@@ -170,12 +186,12 @@ def test_internal_security_event_ingestion_validates_before_persisting(api: Fast
     ],
 )
 def test_feed_rejects_invalid_filters_before_reading_events(
-    api: FastAPI, params: dict[str, str], location: list[str], error: str
+    application: FastAPI, params: dict[str, str], location: list[str], error: str
 ) -> None:
     # The inverted date range keeps its HTTP row in test_feed_integration.py, through a
     # real administrator session.
     database = _SecurityEventDatabase([_make_event()])
-    client = _configure_api(api, user=_user(UserRole.ADMIN), database=database)
+    client = _configure_api(application, user=_user(UserRole.ADMIN), database=database)
 
     response = client.get("/api/security-events", params=params)
 

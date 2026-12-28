@@ -242,12 +242,11 @@ def _empty_keyset_list_result() -> ListQueryResult[Any]:
 
 
 @pytest.fixture
-def api() -> Generator[FastAPI, None, None]:
-    from app.main import create_app
-
-    application = create_app()
-    yield application
-    application.dependency_overrides.clear()
+def api(module_application: FastAPI) -> Generator[FastAPI, None, None]:
+    try:
+        yield module_application
+    finally:
+        module_application.dependency_overrides.clear()
 
 
 def _client(

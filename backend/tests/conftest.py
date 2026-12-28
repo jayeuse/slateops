@@ -11,6 +11,7 @@ from secrets import token_urlsafe
 import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from fastapi import FastAPI
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
@@ -36,6 +37,27 @@ from tests.organization_scope_support import (
 from tests.postgres_runtime import assert_runner_database_url
 
 MOCK_DATABASE_PASSWORD = token_urlsafe(32)
+
+
+@pytest.fixture(scope="module")
+def module_application() -> Generator[FastAPI, None, None]:
+    """One FastAPI application for a test file, built only when the file needs it."""
+    from app.main import create_app
+
+    built = create_app()
+    try:
+        yield built
+    finally:
+        built.dependency_overrides.clear()
+
+
+@pytest.fixture
+def application(module_application: FastAPI) -> Generator[FastAPI, None, None]:
+    """The file's application for one test; overrides clear after it, also on failure."""
+    try:
+        yield module_application
+    finally:
+        module_application.dependency_overrides.clear()
 
 
 def create_organization(db: Session, **values) -> WorkspaceProfile:

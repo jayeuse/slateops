@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
 from pydantic import ValidationError
 from sqlalchemy import false, true
 from uuid6 import uuid7
@@ -76,12 +76,15 @@ def test_presentation_uses_bounded_field_id_wire_projection() -> None:
     ],
 )
 def test_removed_layout_or_setting_is_refused_with_422(
-    method: str, presentation: dict[str, object], loc: str, error_type: str
+    application: FastAPI,
+    method: str,
+    presentation: dict[str, object],
+    loc: str,
+    error_type: str,
 ) -> None:
-    from app.main import create_app
     from tests.rbac.support import _client
 
-    client = _client(create_app(), _admin())
+    client = _client(application, _admin())
     body: dict[str, object] = {"presentation": {"version": 1, **presentation}}
     if method == "POST":
         body |= {"module_id": str(uuid7()), "name": "Removed layout", "definition": {}}

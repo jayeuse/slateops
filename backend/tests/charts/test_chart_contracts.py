@@ -3,15 +3,26 @@
 ``test_sources.py`` keeps one HTTP case for the 422 response and the unsaved Chart.
 """
 
+from collections.abc import Generator
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from uuid6 import uuid7
 
 from app.systems.openview.charts.schemas import ChartCreate
 from tests.route_app_support import route_app
+
+
+@pytest.fixture(scope="module")
+def module_application() -> Generator[FastAPI, None, None]:
+    application = route_app()
+    try:
+        yield application
+    finally:
+        application.dependency_overrides.clear()
 
 
 @pytest.mark.parametrize(
@@ -26,8 +37,10 @@ from tests.route_app_support import route_app
         ("GET", "/api/charts/11111111-1111-4111-8111-111111111111/usage"),
     ],
 )
-def test_chart_list_is_mounted_and_requires_authentication(method, path):
-    with TestClient(route_app()) as client:
+def test_chart_list_is_mounted_and_requires_authentication(
+    application: FastAPI, method, path
+):
+    with TestClient(application) as client:
         assert (
             client.request(
                 method, path, json={} if method in {"POST", "PATCH"} else None
