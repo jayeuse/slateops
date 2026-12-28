@@ -25,6 +25,7 @@ from operations.sample.dummy_files import MEDIA_TYPES, dummy_file, extension_of
 from operations.sample.packs.registry import get_pack
 from operations.sample.phases.actions import PhaseExecutionContext, SamplePhaseActionError
 from operations.sample.scenario import build_dataset
+from tests.operations.sample.sample_datasets import mutation_aware_cache, private_copy
 
 OPERATIONS = ("generic_record_file", "generic_library_file", "workspace_logo_files")
 ADMIN_ID = str(uuid5(NAMESPACE_URL, "sample-file-admin"))
@@ -37,8 +38,23 @@ def _uuid(label: str) -> str:
     return str(uuid5(NAMESPACE_URL, label))
 
 
-def _dataset(pack_key: str = "harbor"):
+@mutation_aware_cache
+def _built_dataset(pack_key: str):
     return build_dataset("small", 83, date(2026, 10, 7), organization=get_pack(pack_key))
+
+
+def _dataset(pack_key: str = "harbor"):
+    return private_copy(_built_dataset(pack_key))
+
+
+def test_file_dataset_copies_are_independent() -> None:
+    original = _built_dataset("harbor")
+    first = _dataset("harbor")
+    first.document["design"]["modules"].clear()
+    first.records[0].data.clear()
+    second = _dataset("harbor")
+    assert second.document == original.document
+    assert second.records[0].data == original.records[0].data
 
 
 @pytest.mark.parametrize("pack_key", ("harbor", "school"))
