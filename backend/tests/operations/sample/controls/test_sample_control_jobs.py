@@ -2,13 +2,22 @@
 
 import copy
 from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
 from operations.sample.controls.actions import execute_control_action, plan_controls
+from operations.sample.packs.phase_types import PhaseAction
 from operations.sample.phases.actions import SamplePhaseActionError
-from tests.operations.sample.controls.sample_jobs_wire import JobsWire
+from tests.operations.sample.controls.sample_jobs_wire import (
+    JobsSnapshot,
+    JobsWire,
+    copy_jobs_snapshot,
+    restore_jobs_snapshot,
+)
 from tests.operations.sample.controls.test_sample_control_sandbox import _context, _dataset
+from tests.operations.sample.sample_datasets import mutation_aware_cache
 
 JOB_OPERATIONS = ("jobs_prepare", "jobs_observe_failure", "jobs_retry_recover_cleanup")
 
@@ -70,6 +79,46 @@ def _journey(tmp_path, monkeypatch, pack_key="harbor", fault="none"):
         action for action in plan_controls(dataset) if action.values["operation"] in selected
     ]
     return dataset, wire, context, actions
+
+
+@mutation_aware_cache
+def _jobs_snapshot(done: int = -1) -> JobsSnapshot:
+    import operations.sample.controls.jobs as jobs
+
+    dataset = _dataset()
+    wire = JobsWire(dataset)
+    with TemporaryDirectory() as directory:
+        tmp_path = Path(directory)
+        context = _context(tmp_path, wire.handle)
+        selected = {
+            "prepare_lifecycle_bindings",
+            "close_field",
+            "reopen_field",
+            "purge_field",
+            *JOB_OPERATIONS,
+        }
+        actions = tuple(
+            action for action in plan_controls(dataset) if action.values["operation"] in selected
+        )
+        count = len(actions) if done < 0 else done
+        saved = {name: getattr(jobs, name) for name in ("_now_utc", "_monotonic", "_sleep")}
+        pairs: list[tuple[PhaseAction, dict[str, object]]] = []
+        try:
+            jobs._now_utc = wire.clock.now
+            jobs._monotonic = wire.clock.monotonic
+            jobs._sleep = wire.clock.sleep
+            for action in actions[:count]:
+                result = execute_control_action(action, dataset, context)
+                if action.kind == "jobs_controls":
+                    pairs.append((action, result))
+        finally:
+            for name, value in saved.items():
+                setattr(jobs, name, value)
+        journal = (tmp_path / "requests.jsonl").read_bytes()
+        context.clients["admin"].close()
+        return JobsSnapshot(
+            dataset, wire, replace(context, clients={}), actions, pairs, count, journal
+        )
 
 
 @pytest.mark.parametrize("pack_key", ("harbor", "school", "neutral"))
@@ -137,10 +186,17 @@ def test_jobs_faults_stop_without_selecting_another_job_or_replaying_writes(
     monkeypatch,
     fault,
 ):
-    dataset, wire, context, actions = _journey(tmp_path, monkeypatch, fault=fault)
+    import operations.sample.controls.jobs as jobs
+
+    snapshot, context = restore_jobs_snapshot(_jobs_snapshot(1), tmp_path)
+    dataset, wire, actions = snapshot.dataset, snapshot.wire, snapshot.actions
+    monkeypatch.setattr(jobs, "_now_utc", wire.clock.now, raising=False)
+    monkeypatch.setattr(jobs, "_monotonic", wire.clock.monotonic, raising=False)
+    monkeypatch.setattr(jobs, "_sleep", wire.clock.sleep, raising=False)
+    wire.fault = fault
 
     def run_controls() -> None:
-        for action in actions:
+        for action in actions[snapshot.done :]:
             execute_control_action(action, dataset, context)
 
     with context.clients["admin"], pytest.raises(SamplePhaseActionError) as caught:
@@ -185,7 +241,8 @@ def test_jobs_actual_transport_receipts_are_admitted_by_control_verification(tmp
 
     from operations.sample.controls.request_verification import verify_request_evidence
 
-    dataset, wire, context, pairs = _completed(tmp_path, monkeypatch)
+    snapshot, context = restore_jobs_snapshot(_jobs_snapshot(), tmp_path)
+    dataset, wire, pairs = snapshot.dataset, snapshot.wire, snapshot.pairs
     manifest = {
         "mappings": context.runtime_mappings,
         "control_plan": [asdict(action) for action, _ in pairs],
@@ -221,7 +278,8 @@ def test_job_control_proof_rejects_tampered_transport_or_end_state(tmp_path, mon
 
     from operations.sample.controls.request_verification import verify_request_evidence
 
-    dataset, _, context, pairs = _completed(tmp_path, monkeypatch)
+    snapshot, context = restore_jobs_snapshot(_jobs_snapshot(), tmp_path)
+    dataset, pairs = snapshot.dataset, snapshot.pairs
     action, result = pairs[1] if fault in {"job_id", "pages"} else pairs[2]
     result = copy.deepcopy(result)
     if fault == "job_id":
@@ -327,3 +385,19 @@ def test_final_jobs_scan_refuses_incomplete_or_invalid_pages(tmp_path, monkeypat
         "observed": observed,
         "issues": issues,
     }
+
+
+def test_jobs_snapshot_copies_do_not_share_mutable_state() -> None:
+    original = _jobs_snapshot()
+    first = copy_jobs_snapshot(original)
+    first.wire.purged = not first.wire.purged
+    first.wire.report["name"] = "changed"
+    first.pairs[0][1]["outcome"] = "changed"
+    first.context.runtime_mappings.setdefault("jobs_runs", {})["control:jobs_retry"] = "changed"
+    second = copy_jobs_snapshot(original)
+    assert second.wire is not original.wire
+    assert second.wire.purged == original.wire.purged
+    assert second.wire.report == original.wire.report
+    assert second.pairs == original.pairs
+    assert second.context.runtime_mappings == original.context.runtime_mappings
+    assert second.wire.lifecycle.derived.lifecycle is second.wire.lifecycle
