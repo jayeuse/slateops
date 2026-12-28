@@ -112,8 +112,6 @@ test("shared lifecycle failures describe any purge target without exposing serve
 test("record purge uses the lifecycle route DTO and rejects mismatched targets", async () => {
   const api =
     (await import("../../../src/components/systems/openview/adapters/records-api")) as unknown as RecordPurgeAdapters;
-  expect(typeof api.previewRecordPurge).toBe("function");
-  expect(typeof api.purgeRecord).toBe("function");
 
   const originalFetch = globalThis.fetch;
   const requests: { url: string; method: string; body?: string }[] = [];

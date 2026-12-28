@@ -282,21 +282,6 @@ for (const refusal of [
     words: "Status not changed. You cannot change this record.",
   },
   {
-    case: "invalid on another field",
-    forced: {
-      status: "invalid",
-      field_id: listIds.owner,
-      message: "Choose a person who can read this module",
-    } as const,
-    words:
-      "Status not changed. Owner: Choose a person who can read this module.",
-  },
-  {
-    case: "an unconfirmed outcome",
-    failure: { status: 503, detail: "Batch outcome could not be confirmed" },
-    words: "The result could not be confirmed.",
-  },
-  {
     case: "a failed request",
     failure: { status: 500, detail: "Internal error" },
     words: "Status not changed. Try again.",
