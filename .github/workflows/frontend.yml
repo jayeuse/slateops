@@ -3,7 +3,7 @@ name: Frontend
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "scratch/main"]
 
 concurrency:
   group: frontend-${{ github.workflow }}-${{ github.ref }}
