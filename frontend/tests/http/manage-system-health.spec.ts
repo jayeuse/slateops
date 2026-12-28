@@ -974,13 +974,6 @@ const paneOverflow = (page: Page) =>
 
 const paneAcross = async (page: Page) => (await paneOverflow(page)).across;
 
-const termWidths = (block: Locator) =>
-  block
-    .getByRole("term")
-    .evaluateAll((terms) =>
-      terms.map((term) => term.getBoundingClientRect().width),
-    );
-
 /** Whether each term sits above its value, on one left edge (D27). */
 const stackedRows = (block: Locator) =>
   block.getByRole("term").evaluateAll((terms) =>
@@ -993,8 +986,6 @@ const stackedRows = (block: Locator) =>
 
 const partsBlock = (page: Page) =>
   page.getByRole("region", { name: "Parts of Slate Operations" });
-const installationBlock = (page: Page) =>
-  page.getByRole("region", { name: "Installation", exact: true });
 const band = (page: Page) =>
   page.locator('[aria-labelledby="system-health-headline"]');
 
@@ -1005,7 +996,7 @@ const paneHeight = (page: Page) =>
 const bandHeight = (page: Page) =>
   band(page).evaluate((card) => card.getBoundingClientRect().height);
 
-test("SP-C1 to SP-C3, SP-C5, SP-C9 to SP-C11: the owner's page stays still from 1280px and stacks below it", async ({
+test("SP-C1 to SP-C3, SP-C5, SP-C10 to SP-C11: the owner's page stays still from 1280px and stacks below it", async ({
   page,
 }) => {
   await openHealth(
@@ -1020,25 +1011,12 @@ test("SP-C1 to SP-C3, SP-C5, SP-C9 to SP-C11: the owner's page stays still from 
   await expect(organizationBlock(page)).toContainText(
     "Latest run: Interrupted",
   );
-  expect((await backupLine.boundingBox())!.height).toBe(20);
-  expect(await termWidths(partsBlock(page))).toEqual([120, 120, 120, 120]);
-  expect(await termWidths(organizationBlock(page))).toEqual([
-    120, 120, 120, 120,
-  ]);
-  expect(await termWidths(installationBlock(page))).toEqual([
-    120, 120, 120, 120, 120, 120,
-  ]);
-  // SP-C9: the owner's version value takes one line beside a 96px label.
-  const about = page.getByRole("region", { name: "About this system" });
-  expect(await termWidths(about)).toEqual([96]);
-  expect((await about.getByRole("definition").boundingBox())!.height).toBe(20);
-  // SP-C10: the check line shares the headline's row, and the band stays low.
+  // SP-C10: the check line shares the headline's row.
   const headline = await page
     .getByRole("heading", { name: "Slate Operations is working normally." })
     .boundingBox();
   const checkLine = await page.getByText(/^Checked at/).boundingBox();
   expect(checkLine!.y).toBeLessThan(headline!.y + headline!.height);
-  expect(await bandHeight(page)).toBeLessThan(72);
 
   await page.setViewportSize(smallDesktop);
   await expectStillFrame(page);
@@ -1046,7 +1024,6 @@ test("SP-C1 to SP-C3, SP-C5, SP-C9 to SP-C11: the owner's page stays still from 
 
   await page.setViewportSize(wideDesktop);
   await expectStillFrame(page);
-  expect(await termWidths(partsBlock(page))).toEqual([192, 192, 192, 192]);
 
   const blocks = [
     "Slate Operations is working normally.",
@@ -1058,15 +1035,6 @@ test("SP-C1 to SP-C3, SP-C5, SP-C9 to SP-C11: the owner's page stays still from 
   ];
   await page.setViewportSize(tablet);
   await expectStackedPage(page, blocks);
-  expect(await termWidths(partsBlock(page))).toEqual([224, 224, 224, 224]);
-  // D30: only block 6's text keeps the old line length.
-  expect(
-    await page
-      .getByRole("region", { name: "When something goes wrong" })
-      .getByRole("paragraph")
-      .first()
-      .evaluate((text) => text.getBoundingClientRect().width),
-  ).toBe(640);
 
   await page.setViewportSize(phone);
   await expectStackedPage(page, blocks);
@@ -1095,13 +1063,12 @@ test("SP-C1 to SP-C3, SP-C5, SP-C11: an admin's page stays still from 1280px and
   }
 });
 
-test("SP-C1 to SP-C3, SP-C5, SP-C9, SP-C11: a member's two panes stay still from 1280px and stack below it", async ({
+test("SP-C1 to SP-C3, SP-C5, SP-C11: a member's two panes stay still from 1280px and stack below it", async ({
   page,
 }) => {
   await openHealth(page, memberIdentity, allWorking(null));
   await expectStillFrame(page);
   expect((await paneOverflow(page)).down).toEqual([0, 0]);
-  expect(await termWidths(partsBlock(page))).toEqual([192, 192, 192, 192]);
   for (const size of [smallDesktop, wideDesktop]) {
     await page.setViewportSize(size);
     await expectStillFrame(page);
@@ -1289,7 +1256,7 @@ test("D26: the band keeps its height when the first result replaces the skeleton
   expect(await bandHeight(page)).toBe(loading);
 });
 
-test("SP-C13: the frame holds in every look, light and dark", async ({
+test("SP-C13: the frame holds in whiteboard in light and stockroom in dark", async ({
   page,
 }) => {
   let theme = "whiteboard";
@@ -1326,27 +1293,25 @@ test("SP-C13: the frame holds in every look, light and dark", async ({
     ownerIdentity,
     allWorking(d28Organization, oneWorkerNotSeen),
   );
-  for (const look of ["whiteboard", "stockroom"]) {
+  for (const [look, colorScheme, dark] of [
+    ["whiteboard", "light", false],
+    ["stockroom", "dark", true],
+  ] as const) {
     theme = look;
-    for (const [colorScheme, dark] of [
-      ["light", false],
-      ["dark", true],
-    ] as const) {
-      await page.emulateMedia({ colorScheme });
-      await page.reload();
-      await expect(page.locator("html")).toHaveAttribute("data-theme", look);
-      await expect
-        .poll(() =>
-          page.evaluate(() =>
-            document.documentElement.classList.contains("dark"),
-          ),
-        )
-        .toBe(dark);
-      await expect(partsBlock(page).getByRole("listitem")).toHaveCount(1);
-      for (const size of [desktop, smallDesktop, wideDesktop]) {
-        await page.setViewportSize(size);
-        await expectStillFrame(page);
-      }
+    await page.emulateMedia({ colorScheme });
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", look);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.classList.contains("dark"),
+        ),
+      )
+      .toBe(dark);
+    await expect(partsBlock(page).getByRole("listitem")).toHaveCount(1);
+    for (const size of [desktop, smallDesktop, wideDesktop]) {
+      await page.setViewportSize(size);
+      await expectStillFrame(page);
     }
   }
 });

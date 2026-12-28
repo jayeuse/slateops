@@ -229,71 +229,6 @@ test("Help keyboard opening traps focus and Escape returns to the header without
   expect(api.writes).toEqual([]);
 });
 
-test("Help fits a phone and lists Search workspace and the Sandbox Build keys, not a Comms dispatcher", async ({
-  page,
-}) => {
-  const api = await installHelpApi(page);
-  // The Sandbox keys show only to an account that can open the Sandbox.
-  api.role = "admin";
-  api.workspace = {
-    ...fullWorkspace,
-    contact_email:
-      "organization-administrator-with-a-long-contact-name@example.test",
-  };
-  await page.setViewportSize({ width: 390, height: 844 });
-  await visitPlatform(page);
-  await openHelp(page);
-  for (const text of [
-    "Sandbox",
-    "Build",
-    "?",
-    "0",
-    "Delete",
-    "F2",
-    "Undo",
-    "Redo",
-  ])
-    await expect(shortcuts(page)).toContainText(text);
-  // DR-9.6: the header search panel's shortcut, for everyone.
-  await expect(
-    shortcuts(page).getByText("Search workspace", { exact: true }),
-  ).toBeVisible();
-  await expect(shortcuts(page)).not.toContainText(
-    /new message|search messages/i,
-  );
-  await expect(contact(page)).toContainText(
-    "organization-administrator-with-a-long-contact-name@example.test",
-  );
-  const metrics = await sheet(page).evaluate((el) => {
-    const bounds = el.getBoundingClientRect();
-    return {
-      left: bounds.left,
-      right: bounds.right,
-      width: el.clientWidth,
-      contentWidth: el.scrollWidth,
-      viewportWidth: innerWidth,
-      pageWidth: document.documentElement.scrollWidth,
-    };
-  });
-  expect(metrics.left).toBeGreaterThanOrEqual(0);
-  expect(metrics.right).toBeLessThanOrEqual(metrics.viewportWidth);
-  expect(metrics.contentWidth).toBeLessThanOrEqual(metrics.width);
-  expect(metrics.pageWidth).toBeLessThanOrEqual(metrics.viewportWidth);
-  await contact(page).scrollIntoViewIfNeeded();
-  await expect(contact(page)).toBeInViewport();
-  const profile = shortcuts(page).getByRole("link", {
-    name: "Open Preferences",
-    exact: true,
-  });
-  await profile.scrollIntoViewIfNeeded();
-  await expect(profile).toBeInViewport();
-  expect((await profile.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  const close = sheet(page).getByRole("button", { name: /close/i });
-  await close.scrollIntoViewIfNeeded();
-  await expect(close).toBeInViewport();
-  expect((await close.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-});
-
 // docs/specs/ux-friction-pass.md DR-9.6.
 for (const [role, sandbox] of [
   ["member", false],
@@ -799,6 +734,12 @@ for (const viewport of [
         "Redo",
       ])
         await expect(shortcuts(page)).toContainText(text);
+      if (viewport.width === 390) {
+        // DR-9.6: the header search panel's shortcut, for everyone.
+        await expect(
+          shortcuts(page).getByText("Search workspace", { exact: true }),
+        ).toBeVisible();
+      }
       await expect(shortcuts(page)).not.toContainText(
         /new message|search messages/i,
       );

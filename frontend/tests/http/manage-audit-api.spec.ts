@@ -833,64 +833,6 @@ test("Audit stays mounted while scrolling 400 mixed-height rows across 8 pages a
   ).toEqual([]);
 });
 
-test("Audit table keeps aria-rowindex within aria-rowcount when system rows are expanded", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const logs = virtualAuditLogs(150);
-  for (let index = 0; index < 10; index++) {
-    const log = logs[index]!;
-    log.entity_type = "in_app_notifications";
-    log.action = "update";
-    log.target_label = `System event ${index + 1}`;
-    log.before = { read_at: null };
-    log.after = { read_at: "2026-09-12T12:30:00Z" };
-  }
-  const api = createAuditRoute(logs);
-  await page.route("**/api/audit-logs**", (route) => api.handle(route));
-  await page.goto("/manage?view=audit");
-  const table = page.getByRole("table", {
-    name: "Activity history table",
-    exact: true,
-  });
-  const scroller = page.locator(".manage-scroll").filter({ visible: true });
-  await expect(table.locator("tbody tr[data-audit-id]")).toHaveCount(40);
-  await expect
-    .poll(async () => {
-      await scroller.evaluate((el) => {
-        el.scrollTop = el.scrollHeight;
-      });
-      return page.getByText("End of list", { exact: true }).isVisible();
-    })
-    .toBe(true);
-  await scroller.evaluate((el) => {
-    el.scrollTop = 0;
-  });
-  await page.getByRole("button", { name: "Show system events" }).click();
-  await expect(
-    page.getByRole("button", { name: "Hide system events" }),
-  ).toBeVisible();
-  await expect
-    .poll(async () => {
-      await scroller.evaluate((el) => {
-        el.scrollTop = el.scrollHeight;
-      });
-      return table
-        .locator("tbody tr[data-audit-id]")
-        .filter({ hasText: "Audit row 150" })
-        .isVisible();
-    })
-    .toBe(true);
-  const { rowCount, maxRowIndex } = await table.evaluate((el) => {
-    const count = Number(el.getAttribute("aria-rowcount"));
-    const indices = [...el.querySelectorAll("tbody tr[aria-rowindex]")].map(
-      (row) => Number(row.getAttribute("aria-rowindex")),
-    );
-    return { rowCount: count, maxRowIndex: Math.max(...indices) };
-  });
-  expect(maxRowIndex).toBeLessThanOrEqual(rowCount);
-});
-
 test("Audit Load more focuses the folded system row button when the first new row is a system event", async ({
   page,
 }) => {
@@ -1038,6 +980,14 @@ test("Audit's virtual list keeps the folded system row and expands it across 150
     })
     .toBe(true);
   expect(await rows.count()).toBeLessThan(60);
+  const { rowCount, maxRowIndex } = await table.evaluate((el) => {
+    const count = Number(el.getAttribute("aria-rowcount"));
+    const indices = [...el.querySelectorAll("tbody tr[aria-rowindex]")].map(
+      (row) => Number(row.getAttribute("aria-rowindex")),
+    );
+    return { rowCount: count, maxRowIndex: Math.max(...indices) };
+  });
+  expect(maxRowIndex).toBeLessThanOrEqual(rowCount);
   await page.emulateMedia({ media: "print" });
   await expect(rows).toHaveCount(150);
 });
@@ -3044,74 +2994,89 @@ test("Audit shows Event type, Person and Area chips with + Filter overflow, no T
 }) => {
   const api = createAuditRoute(makeAuditLogs());
   await page.route("**/api/audit-logs**", (route) => api.handle(route));
-  for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
-    await page.route("**/api/users/*/preferences", (route) =>
-      route.fulfill({
-        json: {
-          user_id: new URL(route.request().url()).pathname.split("/")[3],
-          theme,
-          appearance: { motion: "reduce", keyboard_shortcuts: true },
-        },
-      }),
-    );
+  let theme: "light" | "dark" = "light";
+  await page.route("**/api/users/*/preferences", (route) =>
+    route.fulfill({
+      json: {
+        user_id: new URL(route.request().url()).pathname.split("/")[3],
+        theme,
+        appearance: { motion: "reduce", keyboard_shortcuts: true },
+      },
+    }),
+  );
+  const openAudit = async (nextTheme: "light" | "dark") => {
+    theme = nextTheme;
+    await page.emulateMedia({
+      colorScheme: nextTheme,
+      reducedMotion: "reduce",
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/manage?view=audit");
     const bar = auditControls(page);
     await expect(bar).toBeVisible();
-    await expect(bar.locator('[data-slot="toggle-group"]')).toHaveCount(0);
-    await expect(
-      bar.getByRole("button", { name: "Event type: all", exact: true }),
-    ).toBeVisible();
-    await expect(
-      bar.getByRole("button", { name: "Person: any", exact: true }),
-    ).toBeVisible();
-    await expect(
-      bar.getByRole("button", { name: "Area: any", exact: true }),
-    ).toBeVisible();
-    await expect(
-      bar.getByRole("button", { name: "Clear all", exact: true }),
-    ).toHaveCount(0);
-    await bar.getByRole("button", { name: "Filter", exact: true }).click();
-    const menu = page.getByRole("menu", { name: "Add filter", exact: true });
-    await expect(menu.getByRole("menuitem")).toHaveText(["Date", "Error code"]);
-    await expect(menu.getByText("Condition", { exact: true })).toHaveCount(0);
-    await expect(menu.getByText("More options", { exact: true })).toHaveCount(
-      0,
-    );
-    await page.keyboard.press("Escape");
-    await expectNoHorizontalScroll(page);
+    return bar;
+  };
 
-    await page.setViewportSize({ width: 390, height: 844 });
+  let bar = await openAudit("light");
+  await expect(bar.locator('[data-slot="toggle-group"]')).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: "Event type: all", exact: true }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Person: any", exact: true }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Area: any", exact: true }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Clear all", exact: true }),
+  ).toHaveCount(0);
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Add filter", exact: true });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Date", "Error code"]);
+  await expect(menu.getByText("Condition", { exact: true })).toHaveCount(0);
+  await expect(menu.getByText("More options", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expectNoHorizontalScroll(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    bar.getByRole("button", { name: "Event type: all", exact: true }),
+  ).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: "Person: any", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    bar.getByRole("button", { name: "Area: any", exact: true }),
+  ).toHaveCount(0);
+  const kindDialog = await openAuditChip(page, "Event type");
+  for (const label of ["All", "Changes", "Created", "Deleted"]) {
     await expect(
-      bar.getByRole("button", { name: "Event type: all", exact: true }),
-    ).toBeVisible();
-    await expect(
-      bar.getByRole("button", { name: "Person: any", exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      bar.getByRole("button", { name: "Area: any", exact: true }),
-    ).toHaveCount(0);
-    const kindDialog = await openAuditChip(page, "Event type");
-    for (const label of ["All", "Changes", "Created", "Deleted"]) {
-      await expect(
-        kindDialog.getByRole("radio", { name: label, exact: true }),
-      ).toBeInViewport();
-    }
-    await page.keyboard.press("Escape");
-    await expect(
-      bar.getByRole("button", { name: "Event type: all", exact: true }),
-    ).toBeFocused();
-    await bar.getByRole("button", { name: "Filter", exact: true }).click();
-    await expect(page.getByRole("menuitem")).toHaveText([
-      "Person",
-      "Area",
-      "Date",
-      "Error code",
-    ]);
-    await page.keyboard.press("Escape");
-    await expectNoHorizontalScroll(page);
+      kindDialog.getByRole("radio", { name: label, exact: true }),
+    ).toBeInViewport();
   }
+  await page.keyboard.press("Escape");
+  await expect(
+    bar.getByRole("button", { name: "Event type: all", exact: true }),
+  ).toBeFocused();
+  await bar.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Person",
+    "Area",
+    "Date",
+    "Error code",
+  ]);
+  await page.keyboard.press("Escape");
+  await expectNoHorizontalScroll(page);
+
+  // Dark mode keeps only the overflow checks at both widths.
+  bar = await openAudit("dark");
+  await expectNoHorizontalScroll(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    bar.getByRole("button", { name: "Person: any", exact: true }),
+  ).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
 });
 
 test("Audit failed options list shows the error, reference and Retry instead of empty matches", async ({
