@@ -108,7 +108,14 @@ def _module_fields() -> dict[str, Field]:
 
 @pytest.mark.parametrize(
     ("mapped", "default"),
-    [("closed", None), ("link", None), ("unknown", None), (None, "closed"), (None, "link")],
+    [
+        ("closed", None),
+        ("link", None),
+        ("unknown", None),
+        (None, "closed"),
+        (None, "link"),
+        (None, "unknown"),
+    ],
 )
 def test_import_mapping_and_defaults_must_name_active_primitive_fields(
     mapped: str | None, default: str | None

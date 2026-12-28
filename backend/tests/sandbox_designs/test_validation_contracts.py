@@ -8,6 +8,7 @@ from app.systems.sandbox.designs.schemas import (
     ValidationIssue,
     VersionCreateRequest,
     VersionMetadataUpdateRequest,
+    VersionMutationRequest,
 )
 from app.systems.sandbox.designs.validation import validate_document
 from tests.sandbox_designs.fixtures import sample_document, sample_option_id
@@ -227,6 +228,33 @@ def test_validation_accepts_each_mapping_that_always_fits(
 
 
 OLDER_FORMAT_MESSAGE = "This design uses an older format and cannot be opened."
+
+
+@pytest.mark.parametrize(
+    ("payload", "loc", "error_type"),
+    [
+        ({}, ("expectedRevision",), "missing"),
+        ({"expectedRevision": 0}, ("expectedRevision",), "greater_than"),
+        ({"expectedRevision": -1}, ("expectedRevision",), "greater_than"),
+        ({"expectedRevision": 1, "retain": 1}, ("retain",), "extra_forbidden"),
+    ],
+    ids=("missing", "zero", "negative", "extra-retain"),
+)
+def test_version_mutation_request_refuses_invalid_input(
+    payload: dict[str, object], loc: tuple[str, ...], error_type: str,
+) -> None:
+    with pytest.raises(ValidationError) as refused:
+        VersionMutationRequest.model_validate(payload)
+
+    assert [
+        (error["loc"], error["type"]) for error in refused.value.errors()
+    ] == [(loc, error_type)]
+
+
+def test_version_mutation_request_accepts_a_positive_revision() -> None:
+    request = VersionMutationRequest.model_validate({"expectedRevision": 1})
+
+    assert request.expected_revision == 1
 
 
 @pytest.mark.parametrize("schema_version", (1, 2, 3, 4))
