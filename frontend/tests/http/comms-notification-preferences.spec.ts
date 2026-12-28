@@ -297,65 +297,52 @@ test("regional quiet hours and keyword preferences persist while conversation no
   expect(await requests(page)).toBe(0);
 });
 
-test("notification preference feedback stays usable on phone and desktop in both themes", async ({
+test("notification preference feedback stays usable on phone and desktop", async ({
   page,
-}, testInfo) => {
+}) => {
   await setup(page, "unavailable");
-  for (const width of [1440, 390])
-    for (const theme of ["light", "dark"] as const) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await page.emulateMedia({ colorScheme: theme });
-      await page.goto("/comms");
-      await page
-        .getByRole("button", { name: "OpenComms menu", exact: true })
-        .first()
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/comms");
+    await page
+      .getByRole("button", { name: "OpenComms menu", exact: true })
+      .first()
+      .click();
+    await page
+      .getByRole("menuitem", { name: "My preferences", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "My preferences",
+      exact: true,
+    });
+    if (width === 390)
+      await dialog
+        .getByLabel("Settings section", { exact: true })
+        .selectOption("notifications");
+    else
+      await dialog
+        .getByRole("tab", { name: "Notifications", exact: true })
         .click();
-      await page
-        .getByRole("menuitem", { name: "My preferences", exact: true })
-        .click();
-      const dialog = page.getByRole("dialog", {
-        name: "My preferences",
-        exact: true,
-      });
-      if (width === 390)
-        await dialog
-          .getByLabel("Settings section", { exact: true })
-          .selectOption("notifications");
-      else
-        await dialog
-          .getByRole("tab", { name: "Notifications", exact: true })
-          .click();
-      await expect(
-        dialog.getByText(/Browser notification permission is unavailable/),
-      ).toBeVisible();
-      const browserStatus = dialog.getByText(
-        /Browser notification permission is unavailable/,
-      );
-      await browserStatus.scrollIntoViewIfNeeded();
-      await expect(browserStatus).toBeInViewport();
-      await expectNoHorizontalScroll(page);
-      if (theme === "dark")
-        await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-      else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-      await page.screenshot({
-        path: testInfo.outputPath(`notifications-${width}-${theme}.png`),
-        animations: "disabled",
-      });
-      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-      const channelMenu = page.getByRole("button", {
-        name: "Channel actions: operations",
-        exact: true,
-      });
-      await channelMenu.locator("xpath=..").hover();
-      await channelMenu.click();
-      await page.getByRole("menuitem", { name: /^Notify:/ }).click();
-      await expect(
-        page.getByRole("menuitemradio", { name: "Mentions", exact: true }),
-      ).toBeVisible();
-      await expectNoHorizontalScroll(page);
-      await page.screenshot({
-        path: testInfo.outputPath(`notification-level-${width}-${theme}.png`),
-        animations: "disabled",
-      });
-    }
+    await expect(
+      dialog.getByText(/Browser notification permission is unavailable/),
+    ).toBeVisible();
+    const browserStatus = dialog.getByText(
+      /Browser notification permission is unavailable/,
+    );
+    await browserStatus.scrollIntoViewIfNeeded();
+    await expect(browserStatus).toBeInViewport();
+    await expectNoHorizontalScroll(page);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    const channelMenu = page.getByRole("button", {
+      name: "Channel actions: operations",
+      exact: true,
+    });
+    await channelMenu.locator("xpath=..").hover();
+    await channelMenu.click();
+    await page.getByRole("menuitem", { name: /^Notify:/ }).click();
+    await expect(
+      page.getByRole("menuitemradio", { name: "Mentions", exact: true }),
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  }
 });

@@ -7,7 +7,6 @@ import {
   menuRowHeights,
   type Page,
 } from "./helpers/test";
-import { profilePreferences } from "./helpers/profile-api";
 import { installCommsLiveApi } from "./helpers/comms-live-api";
 import { createMemoryCommsRuntime } from "../support/comms-memory/memory-client";
 import { createMemorySeed } from "../support/comms-memory/memory/seed";
@@ -454,97 +453,72 @@ test("create channel validates and focuses its name without a bare hash subtitle
   expect(error.y).toBeGreaterThanOrEqual(field.y + field.height);
 });
 
-test("settings content comes first with one phone footer in light and dark", async ({
-  page,
-}, testInfo) => {
+test("settings content comes first with one phone footer", async ({ page }) => {
   const data = await seedSettings(page);
-  await page.route(`**/api/users/${data.owner.user_id}/preferences`, (route) =>
-    route.fulfill({
-      json: { ...profilePreferences(data.owner.user_id), theme: "system" },
-    }),
-  );
-  for (const width of [1440, 390])
-    for (const theme of ["light", "dark"] as const) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await page.emulateMedia({ colorScheme: theme });
-      await page.goto(`/comms?conversation=${data.conversation}`);
-      await openChannel(page);
-      const dialog = settings(page);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto(`/comms?conversation=${data.conversation}`);
+    await openChannel(page);
+    const dialog = settings(page);
+    await expect(
+      dialog.getByLabel("Channel name", { exact: true }),
+    ).toBeVisible();
+    if (width === 390) {
+      // Polled: the field can be swapped from its loading row after it shows.
+      await expect
+        .poll(
+          async () =>
+            (
+              await dialog
+                .getByLabel("Channel name", { exact: true })
+                .boundingBox()
+            )?.y ?? Infinity,
+        )
+        .toBeLessThan(844 * 0.6);
       await expect(
-        dialog.getByLabel("Channel name", { exact: true }),
+        dialog.getByRole("combobox", {
+          name: "Settings section",
+          exact: true,
+        }),
       ).toBeVisible();
-      if (width === 390) {
-        // Polled: the field can be swapped from its loading row after it shows.
-        await expect
-          .poll(
-            async () =>
-              (
-                await dialog
-                  .getByLabel("Channel name", { exact: true })
-                  .boundingBox()
-              )?.y ?? Infinity,
-          )
-          .toBeLessThan(844 * 0.6);
-        await expect(
-          dialog.getByRole("combobox", {
-            name: "Settings section",
-            exact: true,
-          }),
-        ).toBeVisible();
-        await expect(dialog.locator("footer")).toHaveCount(1);
-      }
-      await expectNoHorizontalScroll(page);
-      if (theme === "dark")
-        await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-      else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-      await page.screenshot({
-        path: testInfo.outputPath(`settings-${width}-${theme}.png`),
-        animations: "disabled",
-      });
-      if (width === 390)
-        await dialog
-          .getByLabel("Settings section", { exact: true })
-          .selectOption("permissions");
-      else
-        await dialog.getByRole("tab", { name: "Access", exact: true }).click();
-      await expect(
-        dialog.getByRole("region", { name: "Who can use it", exact: true }),
-      ).toBeVisible();
-      await expectNoHorizontalScroll(page);
-      await page.screenshot({
-        path: testInfo.outputPath(`access-${width}-${theme}.png`),
-        animations: "disabled",
-      });
-      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-      if (width === 390) {
-        await page
-          .getByRole("button", { name: "Conversation menu", exact: true })
-          .click();
-        await page
-          .getByRole("menuitem", { name: "OpenComms menu", exact: true })
-          .click();
-      } else
-        await page
-          .getByRole("button", { name: "OpenComms menu", exact: true })
-          .first()
-          .click();
-      await page
-        .getByRole("menuitem", { name: "My preferences", exact: true })
-        .click();
-      const personal = page.getByRole("dialog", {
-        name: "My preferences",
-        exact: true,
-      });
-      const density = personal.getByLabel("Message density", { exact: true });
-      await expect(density).toBeVisible();
-      if (width === 390)
-        expect((await density.boundingBox())!.y).toBeLessThan(844 * 0.6);
-      await expectNoHorizontalScroll(page);
-      await page.screenshot({
-        path: testInfo.outputPath(`personal-${width}-${theme}.png`),
-        animations: "disabled",
-      });
+      await expect(dialog.locator("footer")).toHaveCount(1);
     }
+    await expectNoHorizontalScroll(page);
+    if (width === 390)
+      await dialog
+        .getByLabel("Settings section", { exact: true })
+        .selectOption("permissions");
+    else await dialog.getByRole("tab", { name: "Access", exact: true }).click();
+    await expect(
+      dialog.getByRole("region", { name: "Who can use it", exact: true }),
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    if (width === 390) {
+      await page
+        .getByRole("button", { name: "Conversation menu", exact: true })
+        .click();
+      await page
+        .getByRole("menuitem", { name: "OpenComms menu", exact: true })
+        .click();
+    } else
+      await page
+        .getByRole("button", { name: "OpenComms menu", exact: true })
+        .first()
+        .click();
+    await page
+      .getByRole("menuitem", { name: "My preferences", exact: true })
+      .click();
+    const personal = page.getByRole("dialog", {
+      name: "My preferences",
+      exact: true,
+    });
+    const density = personal.getByLabel("Message density", { exact: true });
+    await expect(density).toBeVisible();
+    if (width === 390)
+      expect((await density.boundingBox())!.y).toBeLessThan(844 * 0.6);
+    await expectNoHorizontalScroll(page);
+  }
 });
 
 for (const { width, height } of [

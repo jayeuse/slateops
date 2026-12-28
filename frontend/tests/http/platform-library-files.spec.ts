@@ -743,7 +743,7 @@ test("Library files: writer uploads once and manage-only lifecycle actions use c
 
 test("Library files: an upload waits out busy file capacity and then shows the file", async ({
   page,
-}, testInfo) => {
+}) => {
   const fixture = await installLibrary(page);
   fixture.uploadBusyAnswers = 2;
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -758,14 +758,8 @@ test("Library files: an upload waits out busy file capacity and then shows the f
     .getByRole("status")
     .filter({ hasText: "Waiting for the server…" });
   await expect(waiting).toBeVisible();
-  await page.screenshot({
-    path: testInfo.outputPath("library-upload-waiting-1440.png"),
-  });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(waiting).toBeVisible();
-  await page.screenshot({
-    path: testInfo.outputPath("library-upload-waiting-390.png"),
-  });
   await page.clock.runFor(1000);
   await expect
     .poll(() => fixture.calls.filter((call) => call.method === "PUT").length)

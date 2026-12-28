@@ -9,15 +9,13 @@ import {
 import { ids, mockAccessApi } from "./helpers/access-api";
 import { mockMfa } from "./helpers/mfa";
 
-test.use({ trace: "on", screenshot: "on", video: "off" });
-
 for (const [width, theme] of [
   [1440, "light"],
   [390, "dark"],
 ] as const) {
   test(`Account-only Profile and photo remain reachable without organization resources at ${width}`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     const api = await installProfileApi(page, { role: null });
     api.theme = theme;
     const organizationReads: string[] = [];
@@ -47,10 +45,6 @@ for (const [width, theme] of [
     });
     await profile.focus();
     await expect(profile).toBeFocused();
-    await page.screenshot({
-      path: testInfo.outputPath("account-gate.png"),
-      fullPage: true,
-    });
     await profile.press("Enter");
     await expect(page.getByLabel("Display name", { exact: true })).toHaveValue(
       "Maya Chen",
@@ -95,10 +89,6 @@ for (const [width, theme] of [
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page.screenshot({
-      path: testInfo.outputPath("account-profile.png"),
-      fullPage: true,
-    });
     expect(organizationReads).toEqual([]);
     await page.goto("/boards");
     await expect(
@@ -111,7 +101,7 @@ for (const [width, theme] of [
 for (const blocked of ["ip_not_allowed", "mfa_required"] as const) {
   test(`Profile can leave a pinned organization refused by ${blocked}`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     await installProfileApi(page, { role: null });
     const organizationReads: string[] = [];
     await page.route(
@@ -173,10 +163,6 @@ for (const blocked of ["ip_not_allowed", "mfa_required"] as const) {
     await expect(profile).toBeVisible();
     await profile.focus();
     await expect(profile).toBeFocused();
-    await page.screenshot({
-      path: testInfo.outputPath("policy-gate.png"),
-      fullPage: true,
-    });
     await profile.press("Enter");
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByLabel("Display name", { exact: true })).toHaveValue(
@@ -190,10 +176,6 @@ for (const blocked of ["ip_not_allowed", "mfa_required"] as const) {
         sessionStorage.getItem("slateops-organization"),
       ),
     ).toBeNull();
-    await page.screenshot({
-      path: testInfo.outputPath("policy-profile.png"),
-      fullPage: true,
-    });
     expect(organizationReads).toEqual([]);
   });
 }
@@ -246,7 +228,7 @@ test("Profile entry from a pinned-organization gate cannot bypass account-wide M
 test("Inline avatar stays in tab A after tab B changes the session default", async ({
   page,
   context,
-}, testInfo) => {
+}) => {
   const first = {
     org_id: "00000000-0000-4000-8000-000000000901",
     name: "Example A",
@@ -347,10 +329,6 @@ test("Inline avatar stays in tab A after tab B changes the session default", asy
         (image: HTMLImageElement) => image.complete && image.naturalWidth > 0,
       ),
     ).toBe(true);
-    await page.screenshot({
-      path: testInfo.outputPath("tab-a-avatar.png"),
-      fullPage: true,
-    });
     expect(imageRequests).toContain(`?size=64&org=${first.org_id}`);
     expect(
       await page.evaluate(() =>

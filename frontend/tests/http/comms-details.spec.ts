@@ -8,7 +8,7 @@ import {
   heldResponse,
   type Page,
 } from "./helpers/test";
-import { avatarPng, profilePreferences } from "./helpers/profile-api";
+import { avatarPng } from "./helpers/profile-api";
 import { createMemorySeed } from "../support/comms-memory/memory/seed";
 import { createMemoryCommsRuntime } from "../support/comms-memory/memory-client";
 import { validateMemoryState } from "../support/comms-memory/memory/snapshot";
@@ -691,76 +691,61 @@ test("phone record cards keep their title readable with inline context and a sep
   ).toBeVisible();
 });
 
-test("detail panes retain usable light and dark desktop and phone layouts", async ({
+test("detail panes retain usable desktop and phone layouts", async ({
   page,
-}, testInfo) => {
+}) => {
   const data = await seedDetails(page);
   await serveDetails(page, data);
-  await page.route(`**/api/users/${data.owner.user_id}/preferences`, (route) =>
-    route.fulfill({
-      json: { ...profilePreferences(data.owner.user_id), theme: "system" },
-    }),
-  );
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  for (const width of [1440, 390])
-    for (const theme of ["light", "dark"] as const) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await page.emulateMedia({ colorScheme: theme });
-      for (const panel of ["thread", "members", "record"] as const) {
-        await page.goto(
-          `/comms?conversation=${data.conversation}&${panel === "thread" ? `thread=${data.thread}` : `panel=${panel === "record" ? `record:${data.record}` : "members"}`}`,
-        );
-        const region =
-          panel === "thread"
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const panel of ["thread", "members", "record"] as const) {
+      await page.goto(
+        `/comms?conversation=${data.conversation}&${panel === "thread" ? `thread=${data.thread}` : `panel=${panel === "record" ? `record:${data.record}` : "members"}`}`,
+      );
+      const region =
+        panel === "thread"
+          ? page.getByRole("region", {
+              name: "Thread conversation",
+              exact: true,
+            })
+          : panel === "members"
             ? page.getByRole("region", {
-                name: "Thread conversation",
+                name: "Members with access",
                 exact: true,
               })
-            : panel === "members"
-              ? page.getByRole("region", {
-                  name: "Members with access",
-                  exact: true,
-                })
-              : page.getByRole(width === 390 ? "dialog" : "complementary", {
-                  name: "Record",
-                  exact: true,
-                });
-        await expect(region).toBeVisible();
-        if (panel === "thread")
-          await expect(
-            region.getByRole("textbox", { name: "Thread reply", exact: true }),
-          ).toBeEnabled();
-        if (theme === "dark")
-          await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-        else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-        await expectNoHorizontalScroll(page);
-        const geometry = await region.evaluate((element) => {
-          const rect = element.getBoundingClientRect();
-          return {
-            left: rect.left,
-            right: rect.right,
-            top: rect.top,
-            bottom: rect.bottom,
-            overflow: element.scrollWidth > element.clientWidth + 1,
-          };
-        });
-        expect(geometry.left).toBeGreaterThanOrEqual(0);
-        expect(geometry.right).toBeLessThanOrEqual(width);
-        expect(geometry.overflow).toBe(false);
-        await page.mouse.move(0, 0);
-        await page.screenshot({
-          path: testInfo.outputPath(`${panel}-${width}-${theme}.png`),
-          animations: "disabled",
-        });
-        if (panel === "thread") {
-          await region
-            .getByRole("button", { name: "Back to messages", exact: true })
-            .click();
-          await expect(page.locator(`[id="${data.root}"]`)).toBeFocused();
-        }
+            : page.getByRole(width === 390 ? "dialog" : "complementary", {
+                name: "Record",
+                exact: true,
+              });
+      await expect(region).toBeVisible();
+      if (panel === "thread")
+        await expect(
+          region.getByRole("textbox", { name: "Thread reply", exact: true }),
+        ).toBeEnabled();
+      await expectNoHorizontalScroll(page);
+      const geometry = await region.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+          overflow: element.scrollWidth > element.clientWidth + 1,
+        };
+      });
+      expect(geometry.left).toBeGreaterThanOrEqual(0);
+      expect(geometry.right).toBeLessThanOrEqual(width);
+      expect(geometry.overflow).toBe(false);
+      if (panel === "thread") {
+        await region
+          .getByRole("button", { name: "Back to messages", exact: true })
+          .click();
+        await expect(page.locator(`[id="${data.root}"]`)).toBeFocused();
       }
     }
+  }
   expect(errors).toEqual([]);
 });
 

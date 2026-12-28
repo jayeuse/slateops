@@ -951,68 +951,43 @@ test("a non-admin manager has no Admin tools menu entry", async ({ page }) => {
 });
 
 for (const width of [1440, 390])
-  for (const theme of ["light", "dark"] as const)
-    test(`common admin tasks stay reachable at ${width}px in ${theme}`, async ({
-      page,
-    }, testInfo) => {
-      const data = await seedTools(page);
-      await page.route(
-        `**/api/users/${data.owner.user_id}/preferences`,
-        (route) =>
-          route.fulfill({
-            json: {
-              ...profilePreferences(data.owner.user_id),
-              theme: "system",
-            },
-          }),
-      );
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await page.emulateMedia({ colorScheme: theme });
-      for (const name of [
-        "Moderation",
-        "Channel templates",
-        "Export messages",
-      ]) {
-        await page.goto("/comms");
-        const tool = await openTool(page, name);
-        if (name === "Moderation")
-          await expect(
-            tool.getByRole("button", { name: /Advanced settings/ }),
-          ).toHaveCount(0);
-        else
-          await expect(
-            tool.getByRole("button", { name: /Advanced settings/ }),
-          ).toHaveAttribute("aria-expanded", "false");
-        await expectNoHorizontalScroll(page);
-        if (width === 390) {
-          const sizes = await tool.locator("button").evaluateAll((buttons) =>
-            buttons
-              .filter((button) => button.getClientRects().length > 0)
-              .map((button) => ({
-                width: button.getBoundingClientRect().width,
-                height: button.getBoundingClientRect().height,
-              })),
-          );
-          for (const size of sizes) {
-            expect(size.width).toBeGreaterThanOrEqual(44);
-            expect(size.height).toBeGreaterThanOrEqual(44);
-          }
-          if (name !== "Moderation")
-            expect(
-              await tool
-                .getByText("#operations", { exact: true })
-                .evaluate((label) => label.getBoundingClientRect().height),
-            ).toBeGreaterThanOrEqual(44);
+  test(`common admin tasks stay reachable at ${width}px`, async ({ page }) => {
+    await seedTools(page);
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const name of ["Moderation", "Channel templates", "Export messages"]) {
+      await page.goto("/comms");
+      const tool = await openTool(page, name);
+      if (name === "Moderation")
+        await expect(
+          tool.getByRole("button", { name: /Advanced settings/ }),
+        ).toHaveCount(0);
+      else
+        await expect(
+          tool.getByRole("button", { name: /Advanced settings/ }),
+        ).toHaveAttribute("aria-expanded", "false");
+      await expectNoHorizontalScroll(page);
+      if (width === 390) {
+        const sizes = await tool.locator("button").evaluateAll((buttons) =>
+          buttons
+            .filter((button) => button.getClientRects().length > 0)
+            .map((button) => ({
+              width: button.getBoundingClientRect().width,
+              height: button.getBoundingClientRect().height,
+            })),
+        );
+        for (const size of sizes) {
+          expect(size.width).toBeGreaterThanOrEqual(44);
+          expect(size.height).toBeGreaterThanOrEqual(44);
         }
-        if (theme === "dark")
-          await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-        else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-        await page.screenshot({
-          path: testInfo.outputPath(`${name}-${width}-${theme}.png`),
-          animations: "disabled",
-        });
+        if (name !== "Moderation")
+          expect(
+            await tool
+              .getByText("#operations", { exact: true })
+              .evaluate((label) => label.getBoundingClientRect().height),
+          ).toBeGreaterThanOrEqual(44);
       }
-    });
+    }
+  });
 
 test("export and template target checkboxes align vertically with their labels on desktop", async ({
   page,

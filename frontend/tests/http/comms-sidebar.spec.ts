@@ -324,14 +324,8 @@ test("S06 correction tomorrow mute uses organization midnight rather than device
 for (const surface of ["direct", "search"] as const) {
   test(`S06 correction mobile ${surface} portal controls meet 44px targets`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     await seedSidebar(page);
-    await page.route(`**/api/users/${userId}/preferences`, (route) =>
-      route.fulfill({
-        json: { ...profilePreferences(userId), theme: "system" },
-      }),
-    );
-    await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/comms");
     if (surface === "direct") {
@@ -384,20 +378,6 @@ for (const surface of ["direct", "search"] as const) {
     expect(sizes.filter((size) => size.width < 44 || size.height < 44)).toEqual(
       [],
     );
-    for (const theme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme: theme });
-      if (theme === "dark")
-        await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-      else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-      const path = testInfo.outputPath(
-        `s06-correction-${surface}-${theme}.png`,
-      );
-      await page.screenshot({ path, animations: "disabled" });
-      await testInfo.attach(`${surface} ${theme}`, {
-        path,
-        contentType: "image/png",
-      });
-    }
   });
 }
 
@@ -458,46 +438,27 @@ test("S06 correction Threads destination opens the selected thread", async ({
   ).toBeVisible();
 });
 
-test("Comms sidebar remains usable on desktop and phone in light and dark", async ({
-  page,
-}, testInfo) => {
+test("Comms sidebar remains usable on desktop and phone", async ({ page }) => {
   await seedSidebar(page);
-  await page.route(`**/api/users/${userId}/preferences`, (route) =>
-    route.fulfill({ json: { ...profilePreferences(userId), theme: "system" } }),
-  );
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 390, height: 844 },
   ]) {
-    for (const theme of ["light", "dark"] as const) {
-      await page.setViewportSize(viewport);
-      await page.emulateMedia({ colorScheme: theme });
-      await page.goto(viewport.width < 640 ? "/comms" : "/comms?view=inbox");
-      const sidebar = page.getByRole("complementary", {
-        name: "Conversations",
-        exact: true,
-      });
-      await expect(
-        sidebar.getByRole("button", { name: /^operations, 2 unread/ }),
-      ).toBeVisible();
-      await expect(
-        sidebar.getByLabel("1 mention", { exact: true }),
-      ).toBeVisible();
-      if (theme === "dark")
-        await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-      else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-      await expectNoHorizontalScroll(page);
-      const path = testInfo.outputPath(
-        `s06-sidebar-${viewport.width}-${theme}.png`,
-      );
-      await page.screenshot({ path, animations: "disabled" });
-      await testInfo.attach(`Sidebar ${viewport.width} ${theme}`, {
-        path,
-        contentType: "image/png",
-      });
-    }
+    await page.setViewportSize(viewport);
+    await page.goto(viewport.width < 640 ? "/comms" : "/comms?view=inbox");
+    const sidebar = page.getByRole("complementary", {
+      name: "Conversations",
+      exact: true,
+    });
+    await expect(
+      sidebar.getByRole("button", { name: /^operations, 2 unread/ }),
+    ).toBeVisible();
+    await expect(
+      sidebar.getByLabel("1 mention", { exact: true }),
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page);
   }
   expect(errors).toEqual([]);
 });

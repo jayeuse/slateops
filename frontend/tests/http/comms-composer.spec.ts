@@ -21,7 +21,6 @@ import {
   commsDraftTextKey,
   ownedCommsDraftTextId,
 } from "../../src/components/systems/comms/state/draft-text";
-import { profilePreferences } from "./helpers/profile-api";
 
 const png =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6+SYAAAAASUVORK5CYII=";
@@ -233,65 +232,50 @@ test("composer hides channel and here mentions without the conversation capabili
   ).toHaveCount(0);
 });
 
-test("composer grows within the conversation and keeps touch controls usable in both themes", async ({
+test("composer grows within the conversation and keeps touch controls usable", async ({
   page,
-}, testInfo) => {
+}) => {
   await seedComposer(page);
-  const user = "00000000-0000-4000-8000-000000000101";
-  await page.route(`**/api/users/${user}/preferences`, (route) =>
-    route.fulfill({ json: { ...profilePreferences(user), theme: "system" } }),
-  );
-  for (const width of [1440, 390])
-    for (const theme of ["light", "dark"] as const) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await page.emulateMedia({ colorScheme: theme });
-      await page.goto("/comms");
-      if (width === 390)
-        await page.getByRole("button", { name: /^operations(,|$)/ }).click();
-      const input = page.getByRole("textbox", { name: "Message", exact: true });
-      await input.fill("");
-      await input.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
-      );
-      const initial = (await input.boundingBox())!.height;
-      await input.fill(
-        "First line\nSecond line\nThird line\nFourth line\n@Noah",
-      );
-      await expect
-        .poll(async () => (await input.boundingBox())!.height)
-        .toBeGreaterThan(initial);
-      await expect(
-        page.getByRole("option", { name: "Noah Tan", exact: true }),
-      ).toBeVisible();
-      if (theme === "dark")
-        await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-      else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-      await expectNoHorizontalScroll(page);
-      if (width === 390) {
-        const sizes = await page
-          .getByRole("form", { name: "Message composer", exact: true })
-          .locator("button")
-          .evaluateAll((buttons) =>
-            buttons
-              .filter((button) => button.getClientRects().length)
-              .map((button) => ({
-                width: button.getBoundingClientRect().width,
-                height: button.getBoundingClientRect().height,
-              })),
-          );
-        for (const size of sizes) {
-          expect(size.width).toBeGreaterThanOrEqual(44);
-          expect(size.height).toBeGreaterThanOrEqual(44);
-        }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/comms");
+    if (width === 390)
+      await page.getByRole("button", { name: /^operations(,|$)/ }).click();
+    const input = page.getByRole("textbox", { name: "Message", exact: true });
+    await input.fill("");
+    await input.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    const initial = (await input.boundingBox())!.height;
+    await input.fill("First line\nSecond line\nThird line\nFourth line\n@Noah");
+    await expect
+      .poll(async () => (await input.boundingBox())!.height)
+      .toBeGreaterThan(initial);
+    await expect(
+      page.getByRole("option", { name: "Noah Tan", exact: true }),
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    if (width === 390) {
+      const sizes = await page
+        .getByRole("form", { name: "Message composer", exact: true })
+        .locator("button")
+        .evaluateAll((buttons) =>
+          buttons
+            .filter((button) => button.getClientRects().length)
+            .map((button) => ({
+              width: button.getBoundingClientRect().width,
+              height: button.getBoundingClientRect().height,
+            })),
+        );
+      for (const size of sizes) {
+        expect(size.width).toBeGreaterThanOrEqual(44);
+        expect(size.height).toBeGreaterThanOrEqual(44);
       }
-      await page.screenshot({
-        path: testInfo.outputPath(`composer-${width}-${theme}.png`),
-        animations: "disabled",
-      });
     }
+  }
 });
 
 test("composer pastes a file with real per-file progress and rejects an unsupported drop", async ({

@@ -7381,13 +7381,6 @@ async function s16DownloadedBytes(page: Page, action: () => Promise<void>) {
 }
 
 test.describe("export journeys", () => {
-  test.beforeEach(async ({ context }) => {
-    await context.tracing.start({ screenshots: true, snapshots: true });
-  });
-  test.afterEach(async ({ context }, info) => {
-    await context.tracing.stop({ path: info.outputPath("trace.zip") });
-  });
-
   for (const role of ["member", "guest"] as const) {
     test(`UF-C1.1: ${role} exports current query and pinned columns without saving`, async ({
       page,
