@@ -5,13 +5,13 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import get_current_user
 from app.core.database.session import get_db
-from app.main import create_app
 from app.systems.access.policy.models import AccessLevel, Group, GroupAccess, GroupMember
 from app.systems.access.users.models import User
 from app.systems.manage.backups.models import BackupPolicy
@@ -68,22 +68,23 @@ def people(integration_db: Session, monkeypatch) -> tuple[Session, UUID, dict[st
     }
 
 
-def _get_status(db: Session, actor: User):
-    application = create_app()
+def _get_status(application: FastAPI, db: Session, actor: User):
     application.dependency_overrides[get_db] = lambda: db
     application.dependency_overrides[get_current_user] = scoped_override(lambda: actor)
     return TestClient(application).get("/api/system/status")
 
 
-def test_s2_c1_c10_every_role_reads_the_status_and_no_audit_or_security_row_is_written(people):
+def test_s2_c1_c10_every_role_reads_the_status_and_no_audit_or_security_row_is_written(
+    application: FastAPI, people
+):
     db, org_id, actors = people
     before = organization_written_counts(db, org_id)
 
     answers = {
-        role: _get_status(db, actors[role])
+        role: _get_status(application, db, actors[role])
         for role in ("admin", "member", "guest", "member_without_group_access")
     }
-    refused = _get_status(db, actors["unbound"])
+    refused = _get_status(application, db, actors["unbound"])
 
     for role, response in answers.items():
         assert response.status_code == 200, (role, response.text)
@@ -111,12 +112,14 @@ def _backup_facts(db: Session) -> tuple[int, object]:
     return count, policy.runner_last_seen_at if policy is not None else None
 
 
-def test_s3_c1_c6_only_an_admin_gets_the_organization_part_and_it_writes_nothing(people):
+def test_s3_c1_c6_only_an_admin_gets_the_organization_part_and_it_writes_nothing(
+    application: FastAPI, people
+):
     db, org_id, actors = people
     before = (organization_written_counts(db, org_id), _backup_facts(db))
 
     answers = {
-        role: _get_status(db, actors[role])
+        role: _get_status(application, db, actors[role])
         for role in ("admin", "member", "guest", "member_without_group_access")
     }
 
