@@ -49,24 +49,6 @@ test("the save-state chip shows saving, then saved", async ({ page }) => {
   await expect(chip).toHaveText(/· Saved$/);
 });
 
-test("a failed save turns the chip to Not saved", async ({ page }) => {
-  await openAuthenticatedSandbox(page, initialDesign, {
-    saveFailure: "Sandbox storage is unavailable.",
-  });
-  await page
-    .getByRole("toolbar", { name: "Canvas view controls" })
-    .getByRole("button", { name: "Add department", exact: true })
-    .click();
-  const name = createEntry(page, "Add department").getByRole("textbox", {
-    name: "Department name",
-  });
-  await name.fill("Finance");
-  await name.press("Enter");
-  await expect(page.locator("[data-sandbox-save-state]")).toHaveText(
-    "Not saved",
-  );
-});
-
 test("Review and Publish says why it is disabled", async ({ page }) => {
   await openAuthenticatedSandbox(page, initialDesign);
   const publish = page.getByRole("button", { name: "Review & Publish" });

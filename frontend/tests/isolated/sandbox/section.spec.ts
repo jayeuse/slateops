@@ -10,6 +10,11 @@ test("legacy section addresses open Build while build and history open their sec
     ["test", "Build"],
     ["trigger", "Build"],
     ["simulation", "Build"],
+    ["designer", "Build"],
+    ["preview", "Build"],
+    ["versions", "History"],
+    ["History", "History"],
+    ["unknown", "Build"],
   ];
   for (const [section, expected] of addresses)
     expect(sectionFromSearch(section), String(section)).toBe(expected);

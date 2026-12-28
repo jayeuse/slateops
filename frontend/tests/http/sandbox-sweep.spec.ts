@@ -59,6 +59,11 @@ test.beforeEach(async ({ page }) => {
 
 test("every Sandbox section fits a 390 px screen", async ({ page }) => {
   await openAuthenticatedSandbox(page, configuredSandboxDesign, { versions });
+  await expect(page.getByRole("tab", { name: "Canvas" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByLabel("Module design canvas")).toBeVisible();
   await page.goto("/sandbox?module=sample-requests");
   for (const tab of ["Canvas", "Structure", "Properties"]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();

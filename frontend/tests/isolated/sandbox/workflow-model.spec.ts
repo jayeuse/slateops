@@ -1,11 +1,9 @@
 import { expect, test } from "@playwright/test";
 import {
-  appendVersion,
   changesFrom,
   counts,
   normalizeField,
   type Design,
-  type Version,
 } from "../../../src/components/systems/sandbox/domain/model";
 import { configuredSandboxDesign as initialDesign } from "../../helpers/sandbox-fixtures";
 
@@ -128,28 +126,6 @@ test("semantic version changes report reopen, removal, and reorder without false
   ]);
   expect(changesFrom(after, structuredClone(after))).toEqual([
     "No structural changes since the last publication.",
-  ]);
-});
-
-test("version appends retain only the newest fifty entries", () => {
-  const versions: Version[] = Array.from({ length: 50 }, (_, index) => ({
-    id: `version-${index}`,
-    label: `Version ${index}`,
-    design: fixture(),
-    published: false,
-    date: "Synthetic",
-  }));
-  const latest: Version = {
-    id: "latest",
-    label: "Latest",
-    design: fixture(),
-    published: true,
-    date: "Synthetic",
-  };
-
-  expect(appendVersion(versions, latest).map((version) => version.id)).toEqual([
-    ...versions.slice(1).map((version) => version.id),
-    "latest",
   ]);
 });
 

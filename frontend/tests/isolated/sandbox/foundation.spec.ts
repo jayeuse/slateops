@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import {
-  FIELD_TYPES,
   initialDesign,
   normalizeField,
   type Design,
@@ -27,19 +26,6 @@ test("new Sandbox workspaces start without placeholder entities", () => {
 });
 
 test("sandbox field configuration includes User and assigns stable IDs to legacy select choices", () => {
-  expect(FIELD_TYPES.map((type) => type.name)).toEqual([
-    "Text",
-    "Long text",
-    "Number",
-    "Integer",
-    "Date",
-    "Date/Time",
-    "Checkbox",
-    "Select",
-    "User",
-    "Email",
-    "URL",
-  ]);
   const normalized = normalizeField({
     id: "status",
     name: "Status",

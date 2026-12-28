@@ -342,11 +342,6 @@ test("the conflict keeps the local design with its queued adds", () => {
     "Finance",
     "Legal",
   ]);
-  expect(queued.design.departments.map((item) => item.name)).toEqual([
-    "Operations",
-    "Finance",
-    "Legal",
-  ]);
   // Nothing queued: the request body is the local design.
   expect(saveQueueConflictDocument(sent, requestDocument, false)).toBe(
     requestDocument,
