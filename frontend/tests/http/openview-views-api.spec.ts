@@ -9896,6 +9896,8 @@ test("changing sort aborts a stale continuation and scrolls to the top", async (
   const scroller = page
     .locator('[data-slot="table-container"]')
     .filter({ visible: true });
+  // The table scrolls only once the records have replaced its placeholder.
+  await expect(scroller.locator("tbody tr")).toHaveCount(50);
   await scroller.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
