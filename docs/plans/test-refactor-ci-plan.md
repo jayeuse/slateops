@@ -812,7 +812,7 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-39 | Merged: #358 |
 | PR-14 | Merged: #359 |
 | PR-15 | Merged: #360 |
-| PR-16 | PR open: #361. 70 tests became 14, with the same checks |
-| Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
+| PR-16 | Merged: #361. 70 tests became 14, with the same checks |
+| Gate G1 | Tuning before the runs: #362 (stalled checkouts). On 2026-12-28 the owner let the executor decide at this gate: report the 10 runs, then go on |
 | PR-17 to PR-38 | Not started |
 
