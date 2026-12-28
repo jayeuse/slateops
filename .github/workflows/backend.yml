@@ -58,6 +58,10 @@ jobs:
         env:
           BASE_SHA: ${{ steps.scope.outputs.base }}
         run: python3 scripts/assertion_guard.py --base "$BASE_SHA"
+      # These two read files of the frontend and the documents, so they run on every change,
+      # also when `quality` does not run.
+      - name: Check removed names and the test selection
+        run: python3 -m unittest tests.tooling.test_trigger_extinction tests.tooling.test_test_selection
 
   quality:
     needs: changes

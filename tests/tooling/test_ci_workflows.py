@@ -44,6 +44,21 @@ class CiWorkflowContractTests(unittest.TestCase):
                 self.assertEqual(env.get("GIT_HTTP_LOW_SPEED_LIMIT"), "100000")
                 self.assertEqual(env.get("GIT_HTTP_LOW_SPEED_TIME"), "10")
 
+    def test_every_change_runs_the_tooling_checks_that_read_the_frontend(self) -> None:
+        # `quality` runs all tooling tests, but only for a backend change. A frontend change
+        # broke this check on main (#374), and the next backend change found it.
+        changes = yaml.safe_load(self.source("backend.yml"))["jobs"]["changes"]
+        self.assertNotIn("if", changes)
+        [step] = [
+            step for step in changes["steps"] if "test_trigger_extinction" in step.get("run", "")
+        ]
+        self.assertEqual(
+            step["run"],
+            "python3 -m unittest tests.tooling.test_trigger_extinction "
+            "tests.tooling.test_test_selection",
+        )
+        self.assertFalse({"if", "continue-on-error"} & set(step))
+
     def run_backend_comparison_step(
         self, root: Path, script: str, event: str, base: str, outputs: dict[str, str] | None = None
     ) -> subprocess.CompletedProcess[str]:
