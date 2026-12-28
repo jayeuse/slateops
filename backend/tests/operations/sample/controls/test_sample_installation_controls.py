@@ -1,17 +1,20 @@
 """Packs that populate at the same time leave the installation controls to one of them."""
 
 import json
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 
+from operations.sample.blueprint import SampleDataset
 from operations.sample.controls.actions import plan_controls
 from operations.sample.journal import append_event
 from operations.sample.packs.registry import get_pack, pack_keys
 from operations.sample.scenario import build_dataset
 from operations.sample.verification import route_coverage
+from tests.operations.sample.sample_datasets import sample_dataset
 
 ANCHOR = date(2026, 10, 2)
 INSTALLATION_KEYS = {
@@ -20,16 +23,15 @@ INSTALLATION_KEYS = {
 }
 
 
-def _plan(pack: str, *, installation: bool) -> set[str]:
-    dataset = build_dataset(
-        "small", 83, ANCHOR, organization=get_pack(pack), installation_controls=installation
-    )
+def _plan(dataset: SampleDataset) -> set[str]:
     return {action.key for action in plan_controls(dataset)}
 
 
 @pytest.mark.parametrize("pack", pack_keys())
 def test_a_pack_beside_another_leaves_out_only_the_installation_controls(pack: str) -> None:
-    full, beside = _plan(pack, installation=True), _plan(pack, installation=False)
+    dataset = sample_dataset("small", 83, ANCHOR, pack)
+    full = _plan(dataset)
+    beside = _plan(replace(dataset, installation_controls=False))
     removed = full - beside
 
     assert beside < full
