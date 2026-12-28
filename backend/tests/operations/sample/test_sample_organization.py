@@ -147,7 +147,9 @@ def test_people_are_unique_across_every_pack_in_one_installation() -> None:
     emails: Counter[str] = Counter()
     for key in pack_keys():
         pack = get_pack(key)
-        people = build_dataset("large", 83, date(2026, 10, 2), organization=pack).organization
+        # The people come from the pack in every profile, so the smallest plan is enough.
+        people = build_dataset("small", 83, date(2026, 10, 2), organization=pack).organization
+        assert people is pack
         usernames.update(person.username.lower() for person in people.actors.people)
         emails.update(person.email.lower() for person in people.actors.people)
         emails[pack_administrator_email(pack)] += 1

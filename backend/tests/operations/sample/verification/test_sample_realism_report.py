@@ -29,11 +29,14 @@ def test_round_numbers_are_the_ones_people_type(value: float, expected: bool) ->
 
 
 @pytest.mark.parametrize("pack", pack_keys())
-@pytest.mark.parametrize("criterion", [1, 2, 3, 4, 5])
 @pytest.mark.parametrize("profile", ["standard", "large"])
-def test_pack_plan_has_a_real_organizations_shape(pack: str, criterion: int, profile: str) -> None:
+def test_pack_plan_has_a_real_organizations_shape(pack: str, profile: str) -> None:
+    # One report answers all five criteria. A test for each criterion built the plan again
+    # in each CI part and worker that got one of them.
     dataset = sample_dataset(profile, 42, ANCHOR, pack)
-    assert realism_report(dataset, **pack_realism(dataset)).failed(criterion) == []
+    report = realism_report(dataset, **pack_realism(dataset))
+    criteria = (1, 2, 3, 4, 5)
+    assert {c: report.failed(c) for c in criteria} == {c: [] for c in criteria}
 
 
 def test_status_and_date_checks_find_flat_values_and_accept_values_drawn_by_the_rules() -> None:

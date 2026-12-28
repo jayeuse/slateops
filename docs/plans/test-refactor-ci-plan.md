@@ -439,6 +439,7 @@ Each card in this stage also changes `tests/tooling/test_ci_workflows.py`, the t
 - **Verify:**
   - Run the two files alone, in file order and in reverse order. Both must pass.
 - **Done when:** The two files need at most 120 worker-s in place of about 276 s, with the same number of tests.
+- **Decided at the work:** One test for each pack and profile checks all five criteria, so 70 tests become 14 and no check is lost. A cache does not help enough: CI spreads the five tests of one plan over four parts, and each part builds the plan again. A failure still names the criterion. The test of unique people uses the small plan, because the people come from the pack in every profile. The two files need 51 s on the development machine.
 - **Impact:** with PR-14 and PR-15: 4 s wait · about 160 s compute · 0 assertions. `OP1-01` is about 57 s now, not the 125 s of the audit.
 
 ### Gate G1: measure, then decide
@@ -810,8 +811,8 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-13 | Merged: #355 |
 | PR-39 | Merged: #358 |
 | PR-14 | Merged: #359 |
-| PR-15 | PR open: #360 |
-| PR-16 | Not started |
+| PR-15 | Merged: #360 |
+| PR-16 | PR open: #361. 70 tests became 14, with the same checks |
 | Gate G1 | Not started. **Stop:** report the 10 measured runs to the owner before Stage 4 |
 | PR-17 to PR-38 | Not started |
 
