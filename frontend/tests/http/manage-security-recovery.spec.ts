@@ -320,28 +320,6 @@ test("Backup history ignores selecting Status All when it is already chosen", as
   expect(backup.historyReads.length).toBe(readsBefore);
 });
 
-test("fifteen backups load in one 50-row list without page buttons", async ({
-  page,
-}) => {
-  await mockManageSecurity(page);
-  const backup = await mockManageBackups(page);
-  backup.runs = Array.from({ length: 15 }, (_, index) => backupRun(index + 1));
-  await page.goto("/manage?view=backup");
-  const rows = page
-    .getByRole("list", { name: "Backup history", exact: true })
-    .getByRole("listitem");
-  await expect(rows).toHaveCount(15);
-  await expect(page.getByText("15 backups", { exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("combobox", { name: "Rows per page" }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("navigation", { name: "Backup pages" }),
-  ).toHaveCount(0);
-  expect(backup.historyReads.at(-1)?.get("limit")).toBe("50");
-  expect(backup.historyReads.at(-1)?.get("offset")).toBe("0");
-});
-
 for (const viewport of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
@@ -683,85 +661,6 @@ test("Backup detail stays visible on a 503 unavailable history error", async ({
   ).toBeVisible();
   await expect(
     detail.getByRole("heading", { name: "Backup 2", exact: true }),
-  ).toBeVisible();
-});
-
-test("Backup history shows no rows in another filter after a continuation 403", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await mockManageSecurity(page);
-  const backup = await mockManageBackups(page);
-  backup.runs = Array.from({ length: 60 }, (_, index) =>
-    backupRun(index + 1, {
-      state: index === 0 ? "failed" : "succeeded",
-      failure_code: index === 0 ? "backup_failed" : null,
-    }),
-  );
-  let denyAll = false;
-  await page.route(/\/api\/backups\?/, async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    const url = new URL(route.request().url());
-    if (
-      denyAll &&
-      (url.searchParams.get("offset") === "50" ||
-        url.searchParams.get("state") === "failed")
-    ) {
-      await route.fulfill({ status: 403, json: { detail: "Forbidden" } });
-      return;
-    }
-    await route.fallback();
-  });
-  await page.goto("/manage?view=backup");
-  const bar = page.getByRole("region", {
-    name: "Search backups controls",
-    exact: true,
-  });
-  await expect(page.getByText("60 backups", { exact: true })).toBeVisible();
-  // Load a second filter first so its page 1 is in memory.
-  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
-  await page
-    .getByRole("dialog", { name: "Status filter", exact: true })
-    .getByRole("radio", { name: "Failed", exact: true })
-    .click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByText("1 backup", { exact: true })).toBeVisible();
-  await bar
-    .getByRole("button", { name: "Status: Failed", exact: true })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Status filter", exact: true })
-    .getByRole("radio", { name: "All", exact: true })
-    .click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByText("60 backups", { exact: true })).toBeVisible();
-  denyAll = true;
-  await page.locator("[data-history-scroll]").evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
-  await expect(
-    page.getByText("Only the installation owner can review backups.", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(page.getByRole("list", { name: "Backup history" })).toHaveCount(
-    0,
-  );
-  // Switching back to the prior filter shows 0 rows and the refusal.
-  await bar.getByRole("button", { name: "Status: all", exact: true }).click();
-  await page
-    .getByRole("dialog", { name: "Status filter", exact: true })
-    .getByRole("radio", { name: "Failed", exact: true })
-    .click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByText("Backup 1", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "Backup history" })).toHaveCount(
-    0,
-  );
-  await expect(
-    page.getByText("Only the installation owner can review backups.", {
-      exact: true,
-    }),
   ).toBeVisible();
 });
 

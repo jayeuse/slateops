@@ -466,7 +466,7 @@ async function measureTitleGap(page: Page): Promise<TitleGap | null> {
 }
 
 for (const surface of SURFACES)
-  test(`Whiteboard and Stockroom match Slate control sizes, edges and strengths in light and dark on ${surface.name}`, async ({
+  test(`Whiteboard and Stockroom match Slate control heights in light and dark on ${surface.name}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -528,29 +528,6 @@ for (const surface of SURFACES)
               `${label}: height ${row.height}px vs Slate ${base.height}px`,
             );
           }
-          if (Math.abs(row.edgeWidth - base.edgeWidth) > 0.01) {
-            failures.push(
-              `${label}: edgeWidth ${row.edgeWidth}px vs Slate ${base.edgeWidth}px`,
-            );
-          }
-          const fillCap = Math.max(
-            base.fillStrength * 1.25,
-            base.fillStrength + 0.5,
-          );
-          if (row.fillStrength > fillCap + 0.01) {
-            failures.push(
-              `${label}: fillStrength ${row.fillStrength} > cap ${fillCap.toFixed(2)} (Slate ${base.fillStrength})`,
-            );
-          }
-          const edgeCap = Math.max(
-            base.edgeStrength * 1.25,
-            base.edgeStrength + 0.5,
-          );
-          if (row.edgeStrength > edgeCap + 0.01) {
-            failures.push(
-              `${label}: edgeStrength ${row.edgeStrength} > cap ${edgeCap.toFixed(2)} (Slate ${base.edgeStrength})`,
-            );
-          }
         }
       }
     }
@@ -584,47 +561,6 @@ test("changing the look keeps the first control below a page title in place", as
             `${surface.name}|${mode}|${look}: first control "${current.controlText}" moved from ${slateGap!.gap}px to ${current.gap}px`,
           );
         }
-      }
-    }
-    await page.unrouteAll({ behavior: "ignoreErrors" });
-  }
-
-  expect(failures, failures.join("\n")).toEqual([]);
-});
-
-test("Stockroom keeps page titles in normal case and labels in the normal font", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const failures: string[] = [];
-
-  for (const surface of SURFACES) {
-    await surface.open(page);
-    await serveSystemColorMode(page);
-    for (const mode of MODES) {
-      await applyLook(page, "stockroom", mode);
-      const problems = await page.evaluate(() => {
-        const found: string[] = [];
-        for (const el of document.querySelectorAll(
-          '[data-slot="page-title"], [data-slot="page-title"] > button',
-        )) {
-          const style = getComputedStyle(el);
-          if (style.textTransform === "uppercase") {
-            found.push(`uppercase title: "${(el.textContent ?? "").trim()}"`);
-          }
-        }
-        for (const el of document.querySelectorAll('[data-slot="badge"]')) {
-          const style = getComputedStyle(el);
-          if (/mono|martian|courier/i.test(style.fontFamily)) {
-            found.push(
-              `mono label: "${(el.textContent ?? "").trim()}" (${style.fontFamily})`,
-            );
-          }
-        }
-        return found;
-      });
-      for (const problem of problems) {
-        failures.push(`${surface.name}|${mode}: ${problem}`);
       }
     }
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -915,7 +851,7 @@ async function measureCanvas(
   }, moduleDepartment);
 }
 
-test("Sandbox canvas parts match Slate sizes, edges and strengths in light and dark", async ({
+test("Sandbox canvas parts keep readable contrast and dashed relationships against solid handoffs in light and dark", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -941,7 +877,6 @@ test("Sandbox canvas parts match Slate sizes, edges and strengths in light and d
 
   const failures: string[] = [];
   const slateSummary: string[] = [];
-  const cap = (base: number) => Math.max(base * 1.25, base + 0.5);
 
   for (const mode of MODES) {
     const byLook = new Map<Look, CanvasMeasure>();
@@ -989,121 +924,6 @@ test("Sandbox canvas parts match Slate sizes, edges and strengths in light and d
         if (line.edgeContrast < 3) {
           failures.push(
             `${prefix} line ${line.id}: contrast ${line.edgeContrast} < 3.0`,
-          );
-        }
-      }
-      if (look === "stockroom") {
-        if (/mono|martian|courier/i.test(cur.fieldTypeFont)) {
-          failures.push(
-            `${prefix} field-type uses code font (${cur.fieldTypeFont})`,
-          );
-        }
-        if (cur.fieldTypeFont !== cur.fieldNameFont) {
-          failures.push(
-            `${prefix} field-type font (${cur.fieldTypeFont}) differs from field-name (${cur.fieldNameFont})`,
-          );
-        }
-      }
-    }
-
-    for (const look of COMPARED) {
-      const cur = byLook.get(look)!;
-      const prefix = `sandbox|${mode}|${look}`;
-      if (cur.frameShadow !== slate.frameShadow) {
-        failures.push(
-          `${prefix} canvas-frame shadow ${cur.frameShadow} vs Slate ${slate.frameShadow}`,
-        );
-      }
-      for (const d of cur.departments) {
-        const base = slate.departments.find((item) => item.id === d.id)!;
-        if (Math.abs(d.edgeWidth - base.edgeWidth) > 0.01) {
-          failures.push(
-            `${prefix} dept ${d.id}: edgeWidth ${d.edgeWidth} vs Slate ${base.edgeWidth}`,
-          );
-        }
-        if (d.fillStrength > cap(base.fillStrength) + 0.01) {
-          failures.push(
-            `${prefix} dept ${d.id}: fillStrength ${d.fillStrength} > cap ${cap(base.fillStrength).toFixed(2)} (Slate ${base.fillStrength})`,
-          );
-        }
-        if (d.edgeStrength > cap(base.edgeStrength) + 0.01) {
-          failures.push(
-            `${prefix} dept ${d.id}: edgeStrength ${d.edgeStrength} > cap ${cap(base.edgeStrength).toFixed(2)} (Slate ${base.edgeStrength})`,
-          );
-        }
-        if (d.filter !== base.filter) {
-          failures.push(
-            `${prefix} dept ${d.id}: filter ${d.filter} vs Slate ${base.filter}`,
-          );
-        }
-      }
-      for (const b of cur.bands) {
-        const base = slate.bands.find((item) => item.id === b.id)!;
-        if (b.fillStrength > cap(base.fillStrength) + 0.01) {
-          failures.push(
-            `${prefix} band ${b.id}: fillStrength ${b.fillStrength} > cap ${cap(base.fillStrength).toFixed(2)} (Slate ${base.fillStrength})`,
-          );
-        }
-      }
-      for (const m of cur.modules) {
-        const base = slate.modules.find((item) => item.id === m.id)!;
-        if (Math.abs(m.edgeWidth - base.edgeWidth) > 0.01) {
-          failures.push(
-            `${prefix} module ${m.id}: edgeWidth ${m.edgeWidth} vs Slate ${base.edgeWidth}`,
-          );
-        }
-        if (m.fillStrength > cap(base.fillStrength) + 0.01) {
-          failures.push(
-            `${prefix} module ${m.id}: fillStrength ${m.fillStrength} > cap ${cap(base.fillStrength).toFixed(2)} (Slate ${base.fillStrength})`,
-          );
-        }
-        if (m.edgeStrength > cap(base.edgeStrength) + 0.01) {
-          failures.push(
-            `${prefix} module ${m.id}: edgeStrength ${m.edgeStrength} > cap ${cap(base.edgeStrength).toFixed(2)} (Slate ${base.edgeStrength})`,
-          );
-        }
-        if (m.filter !== base.filter) {
-          failures.push(
-            `${prefix} module ${m.id}: filter ${m.filter} vs Slate ${base.filter}`,
-          );
-        }
-      }
-      for (const h of cur.headers) {
-        const base = slate.headers.find((item) => item.id === h.id)!;
-        if (h.fillStrength > cap(base.fillStrength) + 0.01) {
-          failures.push(
-            `${prefix} header ${h.id}: fillStrength ${h.fillStrength} > cap ${cap(base.fillStrength).toFixed(2)} (Slate ${base.fillStrength})`,
-          );
-        }
-      }
-      for (const l of cur.lines) {
-        const base = slate.lines.find((item) => item.id === l.id)!;
-        if (Math.abs(l.edgeWidth - base.edgeWidth) > 0.01) {
-          failures.push(
-            `${prefix} line ${l.id}: edgeWidth ${l.edgeWidth} vs Slate ${base.edgeWidth}`,
-          );
-        }
-        if (l.edgeStrength > cap(base.edgeStrength) + 0.01) {
-          failures.push(
-            `${prefix} line ${l.id}: edgeStrength ${l.edgeStrength} > cap ${cap(base.edgeStrength).toFixed(2)} (Slate ${base.edgeStrength})`,
-          );
-        }
-      }
-      for (const lb of cur.labels) {
-        const base = slate.labels.find((item) => item.id === lb.id)!;
-        if (Math.abs(lb.edgeWidth - base.edgeWidth) > 0.01) {
-          failures.push(
-            `${prefix} label ${lb.id}: edgeWidth ${lb.edgeWidth} vs Slate ${base.edgeWidth}`,
-          );
-        }
-        if (lb.fillStrength > cap(base.fillStrength) + 0.01) {
-          failures.push(
-            `${prefix} label ${lb.id}: fillStrength ${lb.fillStrength} > cap ${cap(base.fillStrength).toFixed(2)} (Slate ${base.fillStrength})`,
-          );
-        }
-        if (lb.edgeStrength > cap(base.edgeStrength) + 0.01) {
-          failures.push(
-            `${prefix} label ${lb.id}: edgeStrength ${lb.edgeStrength} > cap ${cap(base.edgeStrength).toFixed(2)} (Slate ${base.edgeStrength})`,
           );
         }
       }

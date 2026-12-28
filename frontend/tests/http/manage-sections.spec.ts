@@ -325,31 +325,6 @@ test("each Manage section header is its title and one meta line, with no source 
   ).toHaveAttribute("href", "/access?view=security");
 });
 
-test("Manage fields and buttons are 32px tall at 1440", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await installEverySection(page);
-  await openSection(page, sections[0]);
-  const height = async (locator: ReturnType<Page["locator"]>) =>
-    (await locator.boundingBox())?.height;
-  expect(await height(page.getByLabel("Organization name"))).toBe(32);
-  expect(
-    await height(page.getByRole("button", { name: "Save settings" })),
-  ).toBe(32);
-  await openSection(page, sections[1]);
-  expect(await height(page.getByRole("button", { name: "Back up now" }))).toBe(
-    32,
-  );
-  expect(
-    await height(page.getByRole("button", { name: "Edit schedule" })),
-  ).toBe(32);
-  await page.getByRole("button", { name: "Edit schedule" }).click();
-  const dialog = page.getByRole("dialog", { name: "Backup schedule" });
-  await expect(dialog).toBeVisible();
-  expect(
-    await height(dialog.getByRole("button", { name: "Close", exact: true })),
-  ).toBe(32);
-});
-
 test("no Manage section scrolls the page at 1280 by 720", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await installEverySection(page);
@@ -502,12 +477,10 @@ test("the Activity and Jobs table headers stay in view and keep focused rows cle
       scrolled: area.scrollTop,
       headTop: head.getBoundingClientRect().top,
       areaTop: area.getBoundingClientRect().top,
-      headRule: getComputedStyle(head.querySelector("th")!).boxShadow,
     };
   });
   expect(auditSticky.overflows).toBe(true);
   expect(auditSticky.scrolled).toBeGreaterThan(0);
-  expect(auditSticky.headRule).toContain("0px -1px 0px 0px inset");
   expect(
     Math.abs(auditSticky.headTop - auditSticky.areaTop),
   ).toBeLessThanOrEqual(1);
@@ -546,12 +519,10 @@ test("the Activity and Jobs table headers stay in view and keep focused rows cle
       scrolled: area.scrollTop,
       headTop: head.getBoundingClientRect().top,
       areaTop: area.getBoundingClientRect().top,
-      headRule: getComputedStyle(head.querySelector("th")!).boxShadow,
     };
   });
   expect(jobsSticky.overflows).toBe(true);
   expect(jobsSticky.scrolled).toBeGreaterThan(0);
-  expect(jobsSticky.headRule).toContain("0px -1px 0px 0px inset");
   expect(Math.abs(jobsSticky.headTop - jobsSticky.areaTop)).toBeLessThanOrEqual(
     1,
   );

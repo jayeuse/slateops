@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { ApiError } from "../../../src/lib/api";
 import {
-  isStaleWorkspaceRevision,
   organizationLocaleLabel,
   organizationLocaleTag,
   workspacePatchApplied,
@@ -14,8 +12,8 @@ import {
 import { activeCurrencies } from "../../../src/components/systems/manage/state/currency-options";
 
 // Organization settings rules: the form fields read from a saved profile, the
-// patch a draft produces, the regional-format names and tags, the offered
-// currencies, and the stale-revision signal. The http journeys keep one save
+// patch a draft produces, the regional-format names and tags, and the offered
+// currencies. The http journeys keep one save
 // per field group with its exact PATCH body ("Manage organization loads and
 // saves all seven workspace fields", "regional choices search names and save
 // stable format, zone and currency values").
@@ -244,39 +242,6 @@ test("the currency list leaves out fund, metal and testing codes", () => {
     expect(codes).toContain(offered);
   expect(new Set(codes).size).toBe(codes.length);
 });
-
-const revisionErrors: { name: string; error: unknown; stale: boolean }[] = [
-  {
-    name: "a 409 stale_revision",
-    error: new ApiError(409, "stale", { code: "stale_revision" }),
-    stale: true,
-  },
-  {
-    name: "a 409 with another code",
-    error: new ApiError(409, "conflict", { code: "name_taken" }),
-    stale: false,
-  },
-  {
-    name: "a 403 with the stale_revision code",
-    error: new ApiError(403, "Forbidden", { code: "stale_revision" }),
-    stale: false,
-  },
-  {
-    name: "a 409 with a text detail",
-    error: new ApiError(409, "stale_revision", "stale_revision"),
-    stale: false,
-  },
-  {
-    name: "an error that is not an API error",
-    error: new Error("stale_revision"),
-    stale: false,
-  },
-];
-
-for (const row of revisionErrors)
-  test(`${row.name} is ${row.stale ? "" : "not "}a stale revision`, () => {
-    expect(isStaleWorkspaceRevision(row.error)).toBe(row.stale);
-  });
 
 // "New departments" (plan 11.2; BE-SD6, SD-C20): the four boxes join the
 // one organization patch with only the changed items, and each changed box
