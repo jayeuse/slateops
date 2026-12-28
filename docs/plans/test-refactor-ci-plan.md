@@ -837,5 +837,6 @@ On 2026-12-29 the executor found that the audit did not name the restorations of
 | PR-32 | Merged: #386. The mutation tool finds nothing to change in `security_schemas.py` that a test can catch, so there is no score before or after |
 | PR-33 | Merged: #387 |
 | PR-34 | Merged: #388. The mutation tool finds nothing to change in `backups/schemas.py`, so there is no score before or after |
-| PR-35 to PR-38 | Not started |
+| PR-35 | Merged: #389. `OP1-03` stays as it is: every check with more than 5% of the time reads a value that depends on the seed |
+| PR-36 to PR-38 | Not started |
 
