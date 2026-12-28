@@ -30,6 +30,8 @@ test("the Group chip searches inside its own list, applies at once, keeps the pa
   const table = peopleTable(page);
   await expect(table.locator("tbody tr")).toHaveCount(5);
   const before = await table.boundingBox();
+  const tableY = async () => (await table.boundingBox())?.y;
+  const initial = before?.y;
   const controls = peopleControls(page);
 
   const groupChip = controls.getByRole("button", {
@@ -90,9 +92,20 @@ test("the Group chip searches inside its own list, applies at once, keeps the pa
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(activeGroup).toBeFocused();
+  // Closing the popover leaves the table where it was.
+  expect(await tableY()).toBe(initial);
   await expect(
     controls.getByRole("button", { name: "Filters", exact: true }),
   ).toHaveCount(0);
+
+  await controls
+    .getByRole("button", { name: "Remove filter: Group", exact: true })
+    .click();
+  await expect(
+    controls.getByRole("button", { name: "Group: any", exact: true }),
+  ).toBeVisible();
+  // Clearing the filter leaves the table where it was.
+  expect(await tableY()).toBe(initial);
 });
 
 test("the Status chip lists five counts and the rare statuses, and a rare status stays the active blue chip", async ({
