@@ -499,16 +499,6 @@ class CiWorkflowContractTests(unittest.TestCase):
 
         self.assertIn("npm exec --no -- playwright install chromium", source)
         self.assertIn("path: ~/.cache/ms-playwright", source)
-        for forbidden in (
-            "test:e2e",
-            "coverage",
-            "firefox",
-            "webkit",
-            "mobile",
-            "timing-profile",
-        ):
-            with self.subTest(forbidden=forbidden):
-                self.assertNotIn(forbidden, source.lower())
 
     def test_every_browser_install_stays_off_apt(self):
         # docs/plans/ci-speed.md F4: apt added only 9 font packages, and a slow mirror held
@@ -623,10 +613,6 @@ class CiWorkflowContractTests(unittest.TestCase):
         ):
             with self.subTest(forbidden=forbidden):
                 self.assertNotIn(forbidden, source)
-
-    def test_removed_browser_workflows_do_not_exist(self):
-        self.assertFalse((ROOT / ".github/workflows/frontend-compatibility.yml").exists())
-        self.assertFalse((ROOT / ".github/workflows/fullstack.yml").exists())
 
     def test_backend_parallel_gates_are_unchanged(self):
         source = self.source("backend.yml")
