@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: five automatic browser checks wait for the event itself, so they no longer fail by timing. (#346)
 - Internal: the automatic checks share their work more evenly, with new test timings. (#343)
 - All drop-down boxes are now the same, so a long choice on a phone no longer runs under the arrow. The last two check boxes in Boards match the rest too. (#342)
 - Most check boxes and choices in Boards have the same look and focus ring as the rest of the app. (#325)

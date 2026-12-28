@@ -253,6 +253,9 @@ test("AC-3/D6 Details shows Take-home pay as a value, Edit offers no input for i
   await expect(salary).toHaveValue("23000");
   await expect(sheet.getByText("Take-home pay")).toHaveCount(0);
 
+  // Edit mode moves the focus to the first field once it renders; wait for
+  // that before typing, so the value goes into Salary.
+  await expect(sheet.getByLabel("Employee")).toBeFocused();
   await salary.fill("20000");
   const release = api.holdNextQuery();
   await sheet.getByRole("button", { name: "Save changes" }).click();
