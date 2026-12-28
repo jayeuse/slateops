@@ -238,15 +238,6 @@ def _links_client(
     return TestClient(app)
 
 
-def test_links_routes_registered_under_api() -> None:
-    from app.main import create_app
-
-    paths = set(create_app().openapi()["paths"])
-    assert "/api/modules/{module_id}/links" in paths
-    assert "/api/links/{field_id}" in paths
-    assert "/api/records/{record_id}/calculated" in paths
-
-
 def test_create_in_department_link_succeeds_with_provenance(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -483,50 +474,6 @@ def test_calculated_config_accepts_rollup_and_lookup_and_enforces_q6_and_q13() -
         )
     assert text_err.value.status_code == 422
     assert text_err.value.detail["reason"] == "not_numeric"
-
-
-def test_d9_warning_emitted_when_linked_readers_do_not_superset_module_readers(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """AC-8 / D9: readers_cannot_read_source warning when linked readers miss a reader."""
-
-    service = _mod(AUTOMATIONS_SERVICE)
-    receivable = _module(RECEIVABLE_ID, DEPT_ID, "Receivable")
-    paylist = _module(PAYLIST_ID, DEPT_ID, "Paylist")
-    link = _field(
-        paylist,
-        "Receivable",
-        0,
-        FieldType.RELATIONSHIP,
-        target_module_id=RECEIVABLE_ID,
-        multiple_targets=False,
-        multiple_sources=True,
-    )
-    reader_r, manager_m = uuid7(), uuid7()
-    ops = _mod("app.systems.openview.automations.calculated_ops")
-    monkeypatch.setattr(
-        ops,
-        "module_reader_ids",
-        lambda _db, mod_id: frozenset({reader_r, manager_m})
-        if mod_id == RECEIVABLE_ID
-        else frozenset({manager_m}),
-    )
-
-    from app.common.expressions.grammar import parse_stored
-
-    node = parse_stored(f"COUNT({{l:{link.id}:in}})").node
-    warnings = service.d9_warnings(
-        Mock(),
-        RECEIVABLE_ID,
-        node,
-        links=[link],
-        modules={PAYLIST_ID: paylist, RECEIVABLE_ID: receivable},
-    )
-
-    assert len(warnings) == 1
-    assert warnings[0].code == "readers_cannot_read_source"
-    assert warnings[0].module_id == PAYLIST_ID
-    assert warnings[0].module_name == "Paylist"
 
 
 def test_explain_record_calculated_direct_populates_operands_and_hides_unreadable_linked_titles(

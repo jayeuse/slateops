@@ -175,18 +175,6 @@ def test_dashboard_widget_on_another_department_module_is_refused(
     assert response.json()["detail"]["code"] == "dashboard_invalid"
 
 
-def test_removed_dashboard_default_route_is_gone(integration_owner_db: Session) -> None:
-    db = integration_owner_db
-    area = new_area(db)
-    client = route_client(db, _actor(db, area, "admin"), dashboards_router)
-
-    assert client.put("/api/dashboards/default", json={"dashboard_id": None}).status_code in {
-        404,
-        405,
-        422,
-    }
-
-
 @pytest.mark.parametrize(("kind", "expected"), DENIED)
 def test_only_module_managers_create_views(
     integration_owner_db: Session, kind: str, expected: int
@@ -314,21 +302,6 @@ def test_view_presentation_may_name_some_of_the_module_fields(
     assert response.json()["presentation"]["column_field_ids"] == [str(area.field.id)]
 
 
-def test_removed_view_audience_and_default_routes_are_gone(integration_owner_db: Session) -> None:
-    db = integration_owner_db
-    area = new_area(db)
-    client = route_client(db, _actor(db, area, "admin"), views_router)
-
-    assert client.get("/api/views/audience-options", params={"kind": "user"}).status_code in {
-        404,
-        422,
-    }
-    assert client.get("/api/views/defaults").status_code in {404, 422}
-    assert client.put(
-        f"/api/views/defaults/{area.module.id}", json={"view_id": str(area.module.id)}
-    ).status_code in {404, 405, 422}
-
-
 @pytest.mark.parametrize(("kind", "expected"), DENIED)
 def test_only_module_managers_create_reports(
     integration_owner_db: Session, kind: str, expected: int
@@ -377,12 +350,3 @@ def test_module_reader_sees_reports_and_cannot_change_or_schedule_them(
         f"/api/reports/{report['id']}/schedule", json={"revision": 1, "enabled": False}
     )
     assert disabled.status_code == 403
-
-
-def test_removed_report_audience_route_is_gone(integration_owner_db: Session) -> None:
-    db = integration_owner_db
-    area = new_area(db)
-    client = route_client(db, _actor(db, area, "admin"), reports_router)
-
-    # The path now matches /api/reports/{report_id}, which rejects a non-UUID id.
-    assert client.get("/api/reports/audience-users").status_code in {404, 422}

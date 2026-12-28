@@ -829,5 +829,6 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-26 | Merged: #380 |
 | PR-27 | Merged: #381. `MG-16` stays: one page load cannot prove both time zone cases |
 | PR-28 | Merged: #382 |
-| PR-29 to PR-38 | Not started |
+| PR-29 | Merged: #383. `BE4-24` stays: no other test proves the exact list of dependencies |
+| PR-30 to PR-38 | Not started |
 

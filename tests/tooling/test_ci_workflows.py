@@ -919,6 +919,8 @@ class CiWorkflowContractTests(unittest.TestCase):
         caddy_step = step.split("- name: Provision pinned native Caddy\n", 1)[1]
         wait = "timeout 220 bash -c 'while pgrep -x docker >/dev/null; do sleep 1; done'\n"
         self.assertIn(wait, caddy_step.split("docker create", 1)[0])
+        # A slow disk needed more than 30 s even after the pulls had ended (#382).
+        self.assertIn("timeout 120 docker create", caddy_step)
         # A stalled pull ends before the wait does, so the runner can pull that image again.
         self.assertIn("nohup timeout 200 docker pull", script)
 

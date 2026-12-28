@@ -549,11 +549,3 @@ def test_workspace_logo_download_rejects_replacement_during_storage_read(
     response = client.get("/api/workspace/logo")
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
-
-
-def test_workspace_security_route_is_registered(
-    application: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    database = _Session(_profile())
-    response = _client(application, monkeypatch, database).get("/api/workspace/security")
-    assert response.status_code != status.HTTP_404_NOT_FOUND

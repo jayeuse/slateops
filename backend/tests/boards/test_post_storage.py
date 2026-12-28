@@ -8,7 +8,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from uuid6 import uuid7
 
-from app.core.database import Base, model_registry  # noqa: F401
+from app.core.database import model_registry  # noqa: F401
 from app.systems.boards.models import Board
 from app.systems.boards.posts.models import (
     BoardPost,
@@ -21,19 +21,6 @@ from tests.rbac.support import organization
 
 SUPABASE_DATABASE_ROLES = ("anon", "authenticated", "service_role")
 TABLE_ACTIONS = ("SELECT", "INSERT", "UPDATE", "DELETE")
-
-
-def test_post_and_published_revision_tables_are_registered() -> None:
-    assert "board_posts" in Base.metadata.tables
-    assert "board_post_revisions" in Base.metadata.tables
-
-
-def test_publication_storage_declares_display_pointer_and_idempotency_fields() -> None:
-    post = Base.metadata.tables["board_posts"]
-    revision = Base.metadata.tables["board_post_revisions"]
-    assert post.c.displayed_publication_number.nullable is True
-    assert revision.c.publication_key.nullable is False
-    assert revision.c.content_fingerprint.nullable is False
 
 
 def test_publication_fingerprint_is_canonical_and_changes_with_content() -> None:

@@ -3,7 +3,6 @@ from secrets import token_urlsafe
 from unittest.mock import MagicMock
 
 import pytest
-from sqlalchemy import text
 from uuid6 import uuid7
 
 from operations import check_operational_health as checker
@@ -79,4 +78,3 @@ def test_operation_matching_and_grace_period(integration_db) -> None:
         if row["operation_id"] in {unresolved, resolved, partial, recent}
     }
     assert own_rows == {unresolved: "unresolved", partial: "partial"}
-    assert integration_db.connection().scalar(text("SELECT 1")) == 1

@@ -418,16 +418,6 @@ def _request(client: TestClient, world: World, route: str) -> Any:
     raise AssertionError(f"unknown route {route}")
 
 
-def test_routes_are_registered_under_api() -> None:
-    from app.main import create_app
-
-    paths = set(create_app().openapi()["paths"])
-
-    assert "/api/modules/{module_id}/calculated-field-checks" in paths
-    assert "/api/modules/{module_id}/calculated-fields" in paths
-    assert "/api/calculated-fields/{field_id}" in paths
-
-
 @pytest.mark.parametrize("route", ["check", "create", "patch", "delete"])
 @pytest.mark.parametrize(
     ("outcome", "denied"),

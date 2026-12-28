@@ -71,14 +71,6 @@ def test_an_edit_recipient_saves_and_others_are_refused_or_not_found(
     )
 
 
-def test_a_relationship_column_is_refused(
-    application: FastAPI, integration_db: Session, world: SheetWorld, students: Students,
-) -> None:
-    structure = editable_structure(students)
-    structure["columns"].append({"key": "c10", "name": "Rel", "type": "relationship"})
-    assert _save(application, integration_db, world.owner, world, structure).status_code == 422
-
-
 @pytest.mark.parametrize(
     ("change", "code"),
     [

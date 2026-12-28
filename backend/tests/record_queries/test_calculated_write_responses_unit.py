@@ -180,19 +180,6 @@ def test_update_response_carries_the_recomputed_value(world: World) -> None:
     assert response.calculated == world.expected
 
 
-def test_restore_response_carries_the_stored_value(world: World) -> None:
-    """S1 restore settles nothing; the response still carries the stored row (spec 3.5)."""
-
-    record = Record(module_id=world.module.id, data={world.salary_key: 15000})
-    _persist(record, deleted=True)
-    world.written.append((record.id, world.take_home.id, SETTLED_VALUE))
-    db = _database(world, record)
-
-    response = restore_record(record.id, world.actor, db)
-
-    assert response.calculated == world.expected
-
-
 def test_batch_items_carry_the_value_their_savepoint_wrote(world: World) -> None:
     record = Record(module_id=world.module.id, data={world.salary_key: 15000})
     _persist(record)

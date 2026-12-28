@@ -35,11 +35,20 @@ REMOVED_ROUTES: tuple[tuple[str, str], ...] = (
     ("/api/access/defaults", "GET"),
     ("/api/access/defaults", "PATCH"),
     (f"/api/boards/{_ID}/grant-roles", "GET"),
+    ("/api/dashboards/default", "PUT"),
+    (f"/api/views/defaults/{_ID}", "PUT"),
 )
 
-# The retired chooser path now falls into the report detail route, whose UUID
-# parameter rejects it; it can never reach a dedicated handler again.
-SHADOWED_ROUTES: tuple[tuple[str, str], ...] = (("/api/reports/audience-roles", "GET"),)
+# The retired chooser paths now fall into the report detail or view detail route, whose
+# UUID parameter rejects them; they can never reach a dedicated handler again.
+SHADOWED_ROUTES: tuple[tuple[str, str], ...] = (
+    ("/api/reports/audience-roles", "GET"),
+    ("/api/reports/audience-users", "GET"),
+)
+SHADOWED_VIEW_ROUTES: tuple[tuple[str, str], ...] = (
+    ("/api/views/audience-options", "GET"),
+    ("/api/views/defaults", "GET"),
+)
 
 
 @pytest.mark.parametrize(("url", "method"), REMOVED_ROUTES)
@@ -57,3 +66,15 @@ def test_shadowed_removed_route_is_rejected_as_a_malformed_id(url: str, method: 
 
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["path", "report_id"]
+
+
+@pytest.mark.parametrize(("url", "method"), SHADOWED_VIEW_ROUTES)
+def test_shadowed_removed_view_route_is_rejected_as_a_malformed_id(
+    url: str, method: str
+) -> None:
+    member = make_user("member", role=UserRole.MEMBER)
+
+    response = _client(create_app(), member).request(method, url)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["path", "view_id"]
