@@ -6,12 +6,12 @@ from threading import Event, Lock
 from types import SimpleNamespace
 
 import pytest
+from fastapi import FastAPI
 
 from app.common.dependencies import get_current_user
 from app.core.database import get_db
 from app.core.middleware.file_transfers import FileDispatchMiddleware, FileTransferPolicy
 from app.core.middleware.request_context import RequestContext
-from app.main import create_app
 from app.systems.platform.files import providers, service
 from app.systems.platform.files import router as files_router
 from app.systems.platform.files.providers import FileCapacity, transfer_admission
@@ -25,7 +25,7 @@ BODY = b"x" * 512
 @pytest.mark.parametrize("blocking_stage", ["provider", "dependency"])
 @pytest.mark.parametrize("completion", ["deadline", "cancel"])
 def test_interrupted_file_requests_keep_capacity_until_actual_work_finishes(
-    monkeypatch, blocking_stage, completion
+    application: FastAPI, monkeypatch, blocking_stage, completion
 ):
     import app.request_middleware as request_middleware
 
@@ -73,10 +73,9 @@ def test_interrupted_file_requests_keep_capacity_until_actual_work_finishes(
         return timeout
 
     monkeypatch.setattr(asyncio, "timeout", timeout_after_admission)
-    app = create_app()
-    app.dependency_overrides[get_db] = lambda: object()
-    app.dependency_overrides[files_router.get_upload_user] = scoped_override(actor)
-    app.dependency_overrides[get_storage] = lambda: object()
+    application.dependency_overrides[get_db] = lambda: object()
+    application.dependency_overrides[files_router.get_upload_user] = scoped_override(actor)
+    application.dependency_overrides[get_storage] = lambda: object()
 
     async def scenario():
         tasks = []
@@ -111,7 +110,7 @@ def test_interrupted_file_requests_keep_capacity_until_actual_work_finishes(
                 "client": ("127.0.0.1", 1234),
                 "server": ("localhost", 80),
             }
-            task = asyncio.create_task(app(scope, receive, send))
+            task = asyncio.create_task(application(scope, receive, send))
             tasks.append(task)
             return task, status, done, reads
 
@@ -159,17 +158,18 @@ def _download(*args, **kwargs):
 
 @pytest.mark.parametrize("method", ["GET", "PUT"])
 @pytest.mark.parametrize("disconnect_on", ["http.response.start", "http.response.body"])
-def test_disconnected_response_releases_transfer_capacity(monkeypatch, disconnect_on, method):
+def test_disconnected_response_releases_transfer_capacity(
+    application: FastAPI, monkeypatch, disconnect_on, method
+):
     monkeypatch.setattr(service, "download", _download)
     monkeypatch.setattr(service, "upload", uploaded_file)
     pool = FileCapacity(1024, 4)
     monkeypatch.setattr(providers, "_pool", pool)
-    app = create_app()
     actor = SimpleNamespace(id="actor")
-    app.dependency_overrides[get_db] = lambda: object()
-    app.dependency_overrides[get_current_user] = lambda: actor
-    app.dependency_overrides[files_router.get_upload_user] = lambda: actor
-    app.dependency_overrides[get_storage] = lambda: object()
+    application.dependency_overrides[get_db] = lambda: object()
+    application.dependency_overrides[get_current_user] = lambda: actor
+    application.dependency_overrides[files_router.get_upload_user] = lambda: actor
+    application.dependency_overrides[get_storage] = lambda: object()
     body = BODY if method == "PUT" else b""
 
     async def request(disconnect):
@@ -201,7 +201,9 @@ def test_disconnected_response_releases_transfer_capacity(monkeypatch, disconnec
             "client": ("127.0.0.1", 1234),
             "server": ("localhost", 80),
         }
-        result = await asyncio.gather(app(scope, receive, send), return_exceptions=True)
+        result = await asyncio.gather(
+            application(scope, receive, send), return_exceptions=True
+        )
         if not disconnect:
             assert result == [None]
         return status

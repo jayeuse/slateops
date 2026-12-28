@@ -7,14 +7,25 @@ handler after the fresh-administrator check, so they stay HTTP rows in
 ``test_job_routes.py`` with a real administrator.
 """
 
+from collections.abc import Generator
 from unittest.mock import Mock
 
 import pytest
+from fastapi import FastAPI
 from sqlalchemy.orm import Session
 
 from tests.jobs.job_route_support import NOW
 from tests.rbac.support import _client, make_user
 from tests.route_app_support import route_app
+
+
+@pytest.fixture(scope="module")
+def module_application() -> Generator[FastAPI, None, None]:
+    application = route_app()
+    try:
+        yield application
+    finally:
+        application.dependency_overrides.clear()
 
 
 @pytest.mark.parametrize(
@@ -35,10 +46,13 @@ from tests.route_app_support import route_app
     ],
 )
 def test_jobs_query_validation_refuses_before_the_handler(
-    params: dict[str, object], location: list[str], error: str
+    application: FastAPI,
+    params: dict[str, object],
+    location: list[str],
+    error: str,
 ) -> None:
     database = Mock(spec=Session)
-    with _client(route_app(), make_user("jobs-admin"), database) as client:
+    with _client(application, make_user("jobs-admin"), database) as client:
         response = client.get("/api/jobs", params=params)
     assert response.status_code == 422
     assert [(item["loc"], item["type"]) for item in response.json()["detail"]] == [

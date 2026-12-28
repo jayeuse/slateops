@@ -828,5 +828,6 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-25 | Merged: #379. `CO-21` stays: no other test removes the source on the server |
 | PR-26 | Merged: #380 |
 | PR-27 | Merged: #381. `MG-16` stays: one page load cannot prove both time zone cases |
-| PR-28 to PR-38 | Not started |
+| PR-28 | Merged: #382 |
+| PR-29 to PR-38 | Not started |
 

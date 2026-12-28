@@ -80,6 +80,7 @@ class _Session:
 
 
 def _client(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
     database: _Session,
     actor: object = type(
@@ -88,14 +89,12 @@ def _client(
 ) -> TestClient:
     from app.common.dependencies import get_current_user
     from app.core.database import get_db
-    from app.main import create_app
 
     workspace_router = _router_module()
     database.dirty = set()
     database.membership = Membership(
         user_id=actor.id, role=getattr(actor, "role", "admin"), status="active", is_deleted=False
     )
-    application = create_app()
     monkeypatch.setattr(workspace_router, "lock_quota", lambda _db: None)
     monkeypatch.setattr(database, "flush", lambda: None, raising=False)
     application.dependency_overrides[get_db] = lambda: database
@@ -193,6 +192,7 @@ def test_workspace_update_schema_keeps_omitted_region_fields_out_of_the_update()
 
 @pytest.mark.parametrize("purge_enabled", [False, True])
 def test_get_workspace_returns_existing_singleton_without_creating_it(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
     purge_enabled: bool,
 ) -> None:
@@ -200,7 +200,7 @@ def test_get_workspace_returns_existing_singleton_without_creating_it(
     monkeypatch.setattr(get_settings(), "lifecycle_purge_enabled", purge_enabled)
 
     before = datetime.now(UTC).date()
-    response = _client(monkeypatch, database).get("/api/workspace")
+    response = _client(application, monkeypatch, database).get("/api/workspace")
     after = datetime.now(UTC).date()
 
     assert response.status_code == status.HTTP_200_OK
@@ -212,11 +212,12 @@ def test_get_workspace_returns_existing_singleton_without_creating_it(
 
 
 def test_get_workspace_fails_closed_when_seed_row_is_missing(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     database = _Session(None)
 
-    response = _client(monkeypatch, database).get("/api/workspace")
+    response = _client(application, monkeypatch, database).get("/api/workspace")
 
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
     assert response.json()["detail"]["code"] == "workspace_unavailable"
@@ -224,12 +225,13 @@ def test_get_workspace_fails_closed_when_seed_row_is_missing(
 
 
 def test_workspace_patch_rejects_stale_revision_without_writing(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     profile = _profile(revision=4)
     database = _Session(profile)
 
-    response = _client(monkeypatch, database).patch(
+    response = _client(application, monkeypatch, database).patch(
         "/api/workspace",
         json={"revision": 3, "display_name": "Renamed", "currency": "SGD"},
     )
@@ -273,13 +275,14 @@ def test_workspace_patch_rejects_stale_revision_without_writing(
     ],
 )
 def test_workspace_patch_rejects_invalid_supplied_region_without_writing(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
     body: dict[str, object],
 ) -> None:
     profile = _profile()
     database = _Session(profile)
 
-    response = _client(monkeypatch, database).patch("/api/workspace", json=body)
+    response = _client(application, monkeypatch, database).patch("/api/workspace", json=body)
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
     assert profile.timezone == "UTC"
@@ -288,13 +291,14 @@ def test_workspace_patch_rejects_invalid_supplied_region_without_writing(
 
 
 def test_workspace_patch_uses_exact_admin_and_increments_revision(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     profile = _profile()
     database = _Session(profile)
     actor = type("Actor", (), {"id": uuid7()})()
 
-    response = _client(monkeypatch, database, actor).patch(
+    response = _client(application, monkeypatch, database, actor).patch(
         "/api/workspace",
         json={
             "revision": 3,
@@ -321,12 +325,13 @@ def test_workspace_patch_uses_exact_admin_and_increments_revision(
 
 
 def test_workspace_patch_changes_one_department_setup_default_and_keeps_the_rest(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     profile = _profile()
     database = _Session(profile)
 
-    response = _client(monkeypatch, database).patch(
+    response = _client(application, monkeypatch, database).patch(
         "/api/workspace", json={"revision": 3, "department_setup_defaults": {"channel": False}}
     )
 
@@ -342,11 +347,12 @@ def test_workspace_patch_changes_one_department_setup_default_and_keeps_the_rest
 
 
 def test_workspace_patch_propagates_exact_admin_denial(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     database = _Session(_profile())
     workspace_router = _router_module()
-    client = _client(monkeypatch, database)
+    client = _client(application, monkeypatch, database)
     monkeypatch.setattr(
         workspace_router,
         "require_fresh_exact_admin",
@@ -429,13 +435,14 @@ def test_workspace_model_redacts_contact_fields_from_audit_snapshots() -> None:
 
 
 def test_workspace_patch_sets_only_a_ready_clean_workspace_logo(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     profile = _profile()
     logo = _logo()
     database = _Session(profile, [profile, logo])
 
-    response = _client(monkeypatch, database).patch(
+    response = _client(application, monkeypatch, database).patch(
         "/api/workspace",
         json={"revision": 3, "logo_file_id": str(logo.id)},
     )
@@ -455,6 +462,7 @@ def test_workspace_patch_sets_only_a_ready_clean_workspace_logo(
     ],
 )
 def test_workspace_patch_rejects_unavailable_logo_without_replacing_current_logo(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
     state: str,
     purpose: str,
@@ -466,7 +474,7 @@ def test_workspace_patch_rejects_unavailable_logo_without_replacing_current_logo
     candidate = _logo(state=state, purpose=purpose, deleted=deleted)
     database = _Session(profile, [profile, candidate])
 
-    response = _client(monkeypatch, database).patch(
+    response = _client(application, monkeypatch, database).patch(
         "/api/workspace",
         json={"revision": 3, "logo_file_id": str(candidate.id)},
     )
@@ -478,6 +486,7 @@ def test_workspace_patch_rejects_unavailable_logo_without_replacing_current_logo
 
 
 def test_workspace_logo_download_uses_only_current_ready_logo(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     profile = _profile()
@@ -505,7 +514,7 @@ def test_workspace_logo_download_uses_only_current_ready_logo(
 
     monkeypatch.setattr(workspace_router.file_service, "download", download)
     storage = object()
-    client = _client(monkeypatch, database)
+    client = _client(application, monkeypatch, database)
     cast(FastAPI, client.app).dependency_overrides[workspace_router.get_storage] = lambda: storage
 
     response = client.get("/api/workspace/logo")
@@ -520,6 +529,7 @@ def test_workspace_logo_download_uses_only_current_ready_logo(
 
 
 def test_workspace_logo_download_rejects_replacement_during_storage_read(
+    application: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     profile = _profile()
@@ -533,7 +543,7 @@ def test_workspace_logo_download_rejects_replacement_during_storage_read(
         return b"stale-logo", "image/png", "workspace.png"
 
     monkeypatch.setattr(workspace_router.file_service, "download", download)
-    client = _client(monkeypatch, database)
+    client = _client(application, monkeypatch, database)
     cast(FastAPI, client.app).dependency_overrides[workspace_router.get_storage] = lambda: object()
 
     response = client.get("/api/workspace/logo")
@@ -541,7 +551,9 @@ def test_workspace_logo_download_rejects_replacement_during_storage_read(
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
-def test_workspace_security_route_is_registered(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_workspace_security_route_is_registered(
+    application: FastAPI, monkeypatch: pytest.MonkeyPatch
+) -> None:
     database = _Session(_profile())
-    response = _client(monkeypatch, database).get("/api/workspace/security")
+    response = _client(application, monkeypatch, database).get("/api/workspace/security")
     assert response.status_code != status.HTTP_404_NOT_FOUND

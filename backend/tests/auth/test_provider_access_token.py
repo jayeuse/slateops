@@ -12,6 +12,7 @@ and the key cache timing.
 import base64
 import json
 import threading
+from calendar import timegm
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -66,28 +67,52 @@ def _b64(value: object) -> str:
 def _sized_token(key: ec.EllipticCurvePrivateKey, length: int) -> str:
     """A valid signed token of exactly ``length`` characters (padding claims are ignored)."""
 
+    # An ES256 signature is 64 raw bytes: 86 base64url characters without padding.
+    signature_length = 86
     for header_pad in range(4):
         headers = {"kid": "test-key", "pad": "h" * header_pad}
-        for size in range(length):
-            token = jwt.encode(
-                {
-                    "sub": str(uuid4()),
-                    "session_id": str(uuid4()),
-                    "iss": "https://supabase.example.test/auth/v1",
-                    "aud": "authenticated",
-                    "iat": datetime.now(UTC),
-                    "exp": datetime(2999, 1, 1, tzinfo=UTC),
-                    "aal": "aal1",
-                    "pad": "p" * size,
-                },
-                key,
-                algorithm="ES256",
-                headers=headers,
-            )
-            if len(token) >= length:
-                if len(token) == length:
-                    return token
-                break
+        header = json.dumps(
+            {"alg": "ES256", "kid": headers["kid"], "pad": headers["pad"], "typ": "JWT"},
+            separators=(",", ":"),
+            sort_keys=True,
+        ).encode()
+        header_length = len(base64.urlsafe_b64encode(header).rstrip(b"="))
+        issued_at = datetime.now(UTC)
+        expires_at = datetime(2999, 1, 1, tzinfo=UTC)
+        claims = {
+            "sub": str(uuid4()),
+            "session_id": str(uuid4()),
+            "iss": "https://supabase.example.test/auth/v1",
+            "aud": "authenticated",
+            "iat": issued_at,
+            "exp": expires_at,
+            "aal": "aal1",
+            "pad": "",
+        }
+        payload = json.dumps(
+            {
+                **claims,
+                "iat": timegm(issued_at.utctimetuple()),
+                "exp": timegm(expires_at.utctimetuple()),
+            },
+            separators=(",", ":"),
+        ).encode()
+        target_length = length - header_length - signature_length - 2
+        if target_length % 4 == 1:
+            continue
+        raw_length = target_length // 4 * 3 + {0: 0, 2: 1, 3: 2}[target_length % 4]
+        pad_size = raw_length - len(payload)
+        if pad_size < 0:
+            continue
+        token = jwt.encode(
+            {**claims, "pad": "p" * pad_size},
+            key,
+            algorithm="ES256",
+            headers=headers,
+        )
+        if len(token) == length:
+            return token
+        raise AssertionError(f"no token of length {length}")
     raise AssertionError(f"no token of length {length}")
 
 
@@ -96,9 +121,12 @@ def test_the_token_size_bound_admits_16384_characters_and_refuses_one_more() -> 
     client = _client([_jwk(key)])
 
     largest = _sized_token(key, 16384)
+    assert len(largest) == 16384
     assert client.verify_access_token(largest).assurance_level == "aal1"
+    refused = _sized_token(key, 16385)
+    assert len(refused) == 16385
     with pytest.raises(InvalidProviderToken):
-        client.verify_access_token(_sized_token(key, 16385))
+        client.verify_access_token(refused)
 
 
 @pytest.mark.parametrize(

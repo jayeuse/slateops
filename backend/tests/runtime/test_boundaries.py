@@ -4,7 +4,7 @@ from secrets import token_urlsafe
 from unittest.mock import Mock
 
 import pytest
-from fastapi import HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import Engine
@@ -51,9 +51,10 @@ def test_every_application_response_has_a_server_generated_request_id() -> None:
     assert "sensitive internal error" not in unexpected.text
 
 
-def test_declared_request_body_over_limit_is_rejected_with_a_diagnostic_id() -> None:
-    app = create_app()
-    client = TestClient(app)
+def test_declared_request_body_over_limit_is_rejected_with_a_diagnostic_id(
+    application: FastAPI,
+) -> None:
+    client = TestClient(application)
 
     response = client.post(
         "/api/auth/invitations/accept",
@@ -155,9 +156,10 @@ def test_expired_file_transfer_deadline_uses_file_timeout_response(monkeypatch) 
     assert response.json()["request_id"] == response.headers["X-Request-ID"]
 
 
-def test_actual_request_body_over_limit_is_rejected_despite_false_content_length() -> None:
-    app = create_app()
-    client = TestClient(app)
+def test_actual_request_body_over_limit_is_rejected_despite_false_content_length(
+    application: FastAPI,
+) -> None:
+    client = TestClient(application)
 
     response = client.post(
         "/api/auth/invitations/accept",
@@ -183,10 +185,10 @@ def _json_body_of_size(size: int) -> bytes:
     [("/api/sandbox/document", "put"), ("/api/sandbox/imports", "post")],
 )
 def test_sandbox_document_routes_admit_five_mib_declared_and_actual_bodies_before_auth(
-    path: str, method: str
+    application: FastAPI, path: str, method: str
 ) -> None:
     limit = 5 * 1024 * 1024
-    client = TestClient(create_app())
+    client = TestClient(application)
 
     declared = client.request(
         method,
@@ -210,10 +212,10 @@ def test_sandbox_document_routes_admit_five_mib_declared_and_actual_bodies_befor
     [("/api/sandbox/document", "put"), ("/api/sandbox/imports", "post")],
 )
 def test_sandbox_document_routes_reject_declared_and_actual_bodies_over_five_mib(
-    path: str, method: str
+    application: FastAPI, path: str, method: str
 ) -> None:
     limit = 5 * 1024 * 1024
-    client = TestClient(create_app())
+    client = TestClient(application)
 
     declared = client.request(
         method,
@@ -232,8 +234,8 @@ def test_sandbox_document_routes_reject_declared_and_actual_bodies_over_five_mib
     assert actual.status_code == 413
 
 
-def test_ordinary_routes_retain_the_one_mib_request_limit() -> None:
-    response = TestClient(create_app()).post(
+def test_ordinary_routes_retain_the_one_mib_request_limit(application: FastAPI) -> None:
+    response = TestClient(application).post(
         "/api/records/query",
         content=_json_body_of_size(1024 * 1024 + 1),
         headers={"Content-Length": "1", "Content-Type": "application/json"},
@@ -257,8 +259,10 @@ def test_incremental_body_limit_stops_reading_after_the_first_overflow() -> None
     assert seen == [b"a" * 3, b"b" * 3]
 
 
-def test_file_content_limit_is_scoped_to_real_uuid_transfer_paths() -> None:
-    client = TestClient(create_app())
+def test_file_content_limit_is_scoped_to_real_uuid_transfer_paths(
+    application: FastAPI,
+) -> None:
+    client = TestClient(application)
     body = b"x" * (1024 * 1024 + 1)
     valid = client.put(
         "/api/files/019c0000-0000-7000-8000-000000000001/content",
@@ -272,11 +276,13 @@ def test_file_content_limit_is_scoped_to_real_uuid_transfer_paths() -> None:
     assert ordinary.status_code == 413
 
 
-def test_file_capacity_is_acquired_before_buffering_and_released_on_denial(monkeypatch) -> None:
+def test_file_capacity_is_acquired_before_buffering_and_released_on_denial(
+    application: FastAPI, monkeypatch
+) -> None:
     from app.systems.platform.files import providers
 
     monkeypatch.setattr(providers, "_pool", providers.FileCapacity(1, 4))
-    client = TestClient(create_app())
+    client = TestClient(application)
     url = "/api/files/019c0000-0000-7000-8000-000000000001/content"
     with providers.transfer_admission(1):
         busy = client.put(url, content=b"x")
@@ -293,7 +299,9 @@ def test_file_capacity_is_acquired_before_buffering_and_released_on_denial(monke
     assert client.put(url, content=b"x").status_code == 401
 
 
-def test_readiness_returns_generic_status_and_disables_caching(monkeypatch) -> None:
+def test_readiness_returns_generic_status_and_disables_caching(
+    application: FastAPI, monkeypatch
+) -> None:
     import app.main as main
 
     snapshot = {
@@ -306,7 +314,7 @@ def test_readiness_returns_generic_status_and_disables_caching(monkeypatch) -> N
         },
     }
     monkeypatch.setattr(main, "get_readiness_snapshot", lambda: snapshot)
-    response = TestClient(create_app()).get("/api/ready")
+    response = TestClient(application).get("/api/ready")
 
     assert response.status_code == 503
     assert response.json() == snapshot
@@ -375,19 +383,21 @@ def test_database_session_rolls_back_availability_error_before_propagating(
     session.rollback.assert_called_once_with()
 
 
-def test_health_returns_service_status() -> None:
-    response = TestClient(create_app()).get("/api/health")
+def test_health_returns_service_status(application: FastAPI) -> None:
+    response = TestClient(application).get("/api/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "service": "slateops-api"}
 
 
-def test_health_exposes_the_non_secret_instance_handshake(monkeypatch) -> None:
+def test_health_exposes_the_non_secret_instance_handshake(
+    application: FastAPI, monkeypatch
+) -> None:
     import app.main as main
 
     monkeypatch.setattr(main, "instance_identity_for_process", lambda: "a" * 64)
 
-    response = TestClient(create_app()).get("/api/health")
+    response = TestClient(application).get("/api/health")
 
     assert response.status_code == 200
     assert response.headers["X-SlateOps-Instance"] == "a" * 64

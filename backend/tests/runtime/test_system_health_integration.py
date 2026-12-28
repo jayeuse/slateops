@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import event, func, select, text
 from sqlalchemy.exc import OperationalError
@@ -13,7 +14,6 @@ from sqlalchemy.orm import Session
 from app.common.dependencies.auth import get_current_user
 from app.core.database.organization_scope import scope_session
 from app.core.database.session import get_db
-from app.main import create_app
 from app.systems.manage.audit.models import AuditLog, SecurityEvent
 from app.systems.manage.backups.models import BackupPolicy
 from app.systems.manage.health import errors, history, service, signals
@@ -170,8 +170,7 @@ def people(quiet_email, integration_db: Session, monkeypatch):
     return db, organization, {"admin": admin, "member": member, "guest": guest, "owner": owner}
 
 
-def _client(db: Session, actor) -> TestClient:
-    application = create_app()
+def _client(application: FastAPI, db: Session, actor) -> TestClient:
     application.dependency_overrides[get_db] = lambda: db
     application.dependency_overrides[get_current_user] = scoped_override(lambda: actor)
     return TestClient(application)
@@ -188,7 +187,9 @@ def _z(moment: datetime) -> str:
     return moment.isoformat().replace("+00:00", "Z")
 
 
-def test_s5_c3_i6_every_person_reads_the_same_periods_and_a_signed_out_one_none(people, no_samples):
+def test_s5_c3_i6_every_person_reads_the_same_periods_and_a_signed_out_one_none(
+    application: FastAPI, people, no_samples
+):
     db, _organization, actors = people
     now = datetime.now(UTC).replace(second=0, microsecond=0)
     # The newest sample is this minute, so the run stays going with minutes of slack.
@@ -202,13 +203,14 @@ def test_s5_c3_i6_every_person_reads_the_same_periods_and_a_signed_out_one_none(
     db.commit()
 
     answers = {
-        role: _client(db, actor).get("/api/system/health-periods").json()
+        role: _client(application, db, actor).get("/api/system/health-periods").json()
         for role, actor in actors.items()
     }
-    second_page = _client(db, actors["member"]).get(
+    second_page = _client(application, db, actors["member"]).get(
         "/api/system/health-periods", params={"limit": 1, "offset": 1}
     ).json()
-    signed_out = TestClient(create_app()).get("/api/system/health-periods")
+    application.dependency_overrides.clear()
+    signed_out = TestClient(application).get("/api/system/health-periods")
 
     expected = [
         {"part": "files", "kind": "slow", "started_at": _z(slow_from), "ended_at": None},
@@ -259,7 +261,9 @@ def test_s5_c3_the_history_reads_sample_values_without_loading_sample_rows_as_ob
     assert current.oldest_sample_at == now - timedelta(minutes=2)
 
 
-def test_s5_c4_i7_the_status_shows_slow_from_the_newest_samples(people, no_samples):
+def test_s5_c4_i7_the_status_shows_slow_from_the_newest_samples(
+    application: FastAPI, people, no_samples
+):
     db, _organization, actors = people
     now = datetime.now(UTC).replace(second=0, microsecond=0)
     # This minute and the two before it: within the last 4 minutes with minutes of slack.
@@ -267,7 +271,7 @@ def test_s5_c4_i7_the_status_shows_slow_from_the_newest_samples(people, no_sampl
         _add(db, now - timedelta(minutes=minute), signing_in_ms=2400)
     db.commit()
 
-    parts = _client(db, actors["guest"]).get("/api/system/status").json()["parts"]
+    parts = _client(application, db, actors["guest"]).get("/api/system/status").json()["parts"]
 
     assert [(part["key"], part["status"]) for part in parts] == [
         ("data", "working"), ("signing_in", "slow"), ("files", "working"), ("email", "set_up"),
@@ -275,7 +279,7 @@ def test_s5_c4_i7_the_status_shows_slow_from_the_newest_samples(people, no_sampl
 
 
 def test_s5_c6_i10_only_the_installation_owner_reads_workers_and_the_database_size(
-    people, no_samples
+    application: FastAPI, people, no_samples
 ):
     db, _organization, actors = people
     now = datetime.now(UTC)
@@ -297,7 +301,7 @@ def test_s5_c6_i10_only_the_installation_owner_reads_workers_and_the_database_si
     policy.runner_last_seen_at = now - timedelta(minutes=4)
     db.commit()
 
-    bodies = {role: _client(db, actor).get("/api/system/status").json()
+    bodies = {role: _client(application, db, actor).get("/api/system/status").json()
               for role, actor in actors.items()}
 
     assert bodies["owner"]["installation"] == {
@@ -334,7 +338,9 @@ def _file(db: Session, creator, org_id, size: int, state: str, purpose="workspac
     db.add(item)
 
 
-def test_s5_c7_i12_admins_see_their_organization_storage_and_members_do_not(people):
+def test_s5_c7_i12_admins_see_their_organization_storage_and_members_do_not(
+    application: FastAPI, people
+):
     db, organization, actors = people
     admin = actors["admin"]
     _file(db, admin, organization.id, 100, "ready")
@@ -349,8 +355,10 @@ def test_s5_c7_i12_admins_see_their_organization_storage_and_members_do_not(peop
     db.commit()
 
     storage = {
-        role: (_client(db, actors[role]).get("/api/system/status").json()["organization"] or {})
-        .get("storage_used_bytes")
+        role: (
+            _client(application, db, actors[role]).get("/api/system/status").json()["organization"]
+            or {}
+        ).get("storage_used_bytes")
         for role in ("admin", "member", "guest")
     }
 
@@ -368,7 +376,7 @@ def _in_session(db: Session, org_id) -> tuple[int, int]:
 
 
 def test_s5_c8_i13_sampling_signals_and_reads_write_no_audit_or_security_row(
-    people, no_samples, monkeypatch
+    application: FastAPI, people, no_samples, monkeypatch
 ):
     db, organization, actors = people
     monkeypatch.setattr(errors, "_log", errors.ServerErrorLog())
@@ -378,8 +386,13 @@ def test_s5_c8_i13_sampling_signals_and_reads_write_no_audit_or_security_row(
         _worker().retain_once()
         signals.record_signal("email_accepted")
         for actor in actors.values():
-            assert _client(db, actor).get("/api/system/status").status_code == 200
-            assert _client(db, actor).get("/api/system/health-periods").status_code == 200
+            assert (
+                _client(application, db, actor).get("/api/system/status").status_code == 200
+            )
+            assert (
+                _client(application, db, actor).get("/api/system/health-periods").status_code
+                == 200
+            )
 
     assert written_counts() == committed
     assert _in_session(db, organization.id) == requested
