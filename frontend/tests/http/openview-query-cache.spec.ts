@@ -492,16 +492,22 @@ test("a refused Reports refresh hides the reports it had cached", async ({
   await page.goto(reportsPage);
   const report = reportRow(page, "Alpha report");
   await expect(report).toBeVisible();
+  const main = page.locator("#main-content");
+  const opened = main.getByRole("heading", { level: 2, name: "Alpha report" });
+  await expect(opened).toBeVisible();
 
   api.denyLists(true);
   await sendOpenViewEvent(page, "resync");
   await expect(openViewDenial(page).first()).toBeVisible();
   await expect(report).toHaveCount(0);
+  // The opened report goes with the list.
+  await expect(main.getByText("Alpha report")).toHaveCount(0);
 
   // A read started after the refusal, and authorized, restores the list.
   api.denyLists(false);
   await recoverReports(page);
   await expect(report).toBeVisible();
+  await expect(opened).toBeVisible();
 });
 
 type CatalogDenialCase = {
@@ -635,6 +641,14 @@ test("a cold read in flight during a later resync reads again", async ({
   const release = api.holdLists();
   await page.goto(reportsPage);
   await expect.poll(() => api.reportLists.length).toBe(1);
+  // The frame of the page does not wait for the list.
+  await expect(
+    page.getByRole("heading", { name: "Reports", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "New report" })).toBeVisible();
+  await expect(
+    page.locator('[data-slot="loading-region"][aria-busy="true"]'),
+  ).toHaveCount(1);
   // The opening resync restarts the cold read once.
   await sendOpenViewEvent(page, "resync");
   await expect.poll(() => api.reportLists.length).toBe(2);

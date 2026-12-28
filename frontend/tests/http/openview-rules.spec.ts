@@ -803,6 +803,13 @@ test("412 on workflow save shows the stale notice and Reload workflow loads the 
   await expect(reloadedDialog.getByLabel("Name", { exact: true })).toHaveValue(
     "Server renamed workflow",
   );
+
+  // The reloaded form has no edits, so it closes without a question.
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("alertdialog", { name: "Discard changes?" }),
+  ).toHaveCount(0);
+  await expect(reloadedDialog).toBeHidden();
 });
 
 test("closing a workflow right after Reload workflow without edits does not ask to discard", async ({

@@ -2110,7 +2110,9 @@ test("unsafe integer View filters fail locally without sending a rounded value",
 }) => {
   const api = await installViewsApi(page);
   await page.goto(`/openview?section=views&module=${moduleId}&view=${viewId}`);
+  await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
   const filtersRegion = await addFilterForField(page, integerFieldId);
+  const recordReadsBefore = api.recordQueryRequests.length;
 
   const valueInput = filtersRegion.getByLabel("At least");
   for (const value of ["9007199254740993", "1.0000000000000001"]) {
@@ -2123,7 +2125,7 @@ test("unsafe integer View filters fail locally without sending a rounded value",
       "openview-filter-value-error-0",
     );
     await expect(
-      page.getByText(
+      filtersRegion.getByText(
         "Enter a whole number from -9007199254740991 to 9007199254740991.",
         { exact: true },
       ),
@@ -2140,6 +2142,9 @@ test("unsafe integer View filters fail locally without sending a rounded value",
       ),
     ).toBe(false);
   }
+  // The list keeps its last result and reads nothing.
+  await expect(page.getByText("Centrifugal pump 04")).toBeVisible();
+  expect(api.recordQueryRequests).toHaveLength(recordReadsBefore);
   await expect(
     page.getByRole("button", { name: "Save view", exact: true }),
   ).toBeDisabled();
@@ -3184,6 +3189,11 @@ for (const layout of ["table", "grid"] as const) {
       page.getByRole("button", { name: "Go to next page" }),
     ).toHaveCount(0);
     if (layout === "table") {
+      const results = page.getByRole("region", { name: "Record results" });
+      await expect(results.getByLabel("Rows per page")).toHaveCount(0);
+      await expect(
+        results.getByRole("navigation", { name: "Record result pages" }),
+      ).toHaveCount(0);
       await expect(page.getByRole("table").getByRole("row")).toHaveCount(39);
     } else {
       await expect(
@@ -3197,6 +3207,7 @@ for (const layout of ["table", "grid"] as const) {
     expect(api.groupedQueryRequests.at(-1)).toMatchObject({
       limit: 50,
       offset: 0,
+      group_limit: 50,
       group_offset: 0,
       selected_group: { kind: "value", value: inServiceChoiceId },
     });
@@ -7956,7 +7967,10 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     const fieldsGate = gate();
     const otherTabReads: string[] = [];
-    await installViewsApi(page, { disableInitialSearch: true });
+    await installViewsApi(page, {
+      disableInitialSearch: true,
+      recordTotal: 300,
+    });
     // Hold the module fields read once on load so the loading skeleton shows.
     let heldFieldsOnce = false;
     await page.route(
@@ -8045,7 +8059,7 @@ for (const viewport of [
       );
 
     await expect(nav.getByRole("link")).toHaveText(tabLabels);
-    await expect(metaLine(page)).toContainText("30 records");
+    await expect(metaLine(page)).toContainText("300 records");
     // Only the open tab (Records) reads its count on initial load.
     expect(otherTabReads).toEqual([]);
 
@@ -8199,6 +8213,25 @@ test("filter row keeps Status visible under or, switches Match inside More optio
   await expect
     .poll(() => api.recordQueryRequests.at(-1)?.definition.logic)
     .toBe("or");
+
+  // Match goes back to "and" from any active filter, and from the joiner itself.
+  const match = statusDialog.getByRole("combobox", { name: "Match" });
+  await activeStatus.click();
+  await statusDialog.getByRole("button", { name: "More options" }).click();
+  await expect(
+    statusDialog.getByText("Applies to all filters in this list.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await match.selectOption("and");
+  await page.keyboard.press("Escape");
+  await expect(
+    bar.getByRole("button", { name: /^Filters are joined by/ }),
+  ).toHaveCount(0);
+  await activeStatus.click();
+  await statusDialog.getByRole("button", { name: "More options" }).click();
+  await match.selectOption("or");
+  await page.keyboard.press("Escape");
   await joiner.click();
   await expect(
     bar.getByRole("button", { name: /^Filters are joined by/ }),
