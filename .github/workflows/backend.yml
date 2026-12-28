@@ -229,8 +229,8 @@ jobs:
           # their own limit of 200 s.
           timeout 220 bash -c 'while pgrep -x docker >/dev/null; do sleep 1; done'
           timeout 120 docker pull "$caddy_image"
-          timeout 30 docker create --name "$caddy_container" "$caddy_image" >/dev/null
-          timeout 30 docker cp "$caddy_container:/usr/bin/caddy" "$caddy_dir/caddy"
+          timeout 120 docker create --name "$caddy_container" "$caddy_image" >/dev/null
+          timeout 120 docker cp "$caddy_container:/usr/bin/caddy" "$caddy_dir/caddy"
           chmod 0755 "$caddy_dir/caddy"
           timeout 10 "$caddy_dir/caddy" version
           printf '%s\n' "$caddy_dir" >> "${GITHUB_PATH:?}"
