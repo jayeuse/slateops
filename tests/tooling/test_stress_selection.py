@@ -42,7 +42,7 @@ class StressSelectionTests(unittest.TestCase):
         )
 
     def test_the_budget_fills_75_wall_minutes_on_a_slow_runner(self):
-        self.assertEqual(stress_selection.budget_ms(75), 346154)
+        self.assertEqual(stress_selection.budget_ms(75), 310345)
 
     @staticmethod
     def selected(today: date, specs: list[str], weights: dict[str, int]) -> list[str]:

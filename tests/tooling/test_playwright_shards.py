@@ -1,4 +1,4 @@
-"""Focused CLI contracts for duration-weighted, whole-file CI assignment."""
+"""Focused CLI contracts for duration-weighted CI assignment."""
 
 from __future__ import annotations
 
@@ -24,17 +24,27 @@ class PlaywrightShardTests(unittest.TestCase):
         self.weights = {file: 100 for file in self.files[:-1]}
         self.weights.update({self.files[0]: 900, self.files[1]: 800, "http/deleted.spec.ts": 1000})
 
-    def plan(self, shard=1, files=None):
+    def suite(self, file, titles=("test",), grouped=()):
+        def specs(names):
+            return [
+                {"file": file, "title": name, "tests": [{"projectName": "http"}]} for name in names
+            ]
+
+        group = {"title": "group", "file": file, "specs": specs(grouped)}
+        return {
+            "title": file,
+            "file": file,
+            "specs": specs(titles),
+            "suites": [group] if grouped else [],
+        }
+
+    def plan(self, shard=1, files=None, suites=None):
+        if suites is None:
+            suites = [self.suite(file) for file in (self.files if files is None else files)]
         collection = {
+            "config": {"rootDir": str(self.root / "tests")},
             "errors": [],
-            "suites": [
-                {
-                    "title": file,
-                    "file": file,
-                    "specs": [{"file": file, "title": "test", "tests": [{"projectName": "http"}]}],
-                }
-                for file in (self.files if files is None else files)
-            ],
+            "suites": suites,
         }
         (self.root / "collection.json").write_text(json.dumps(collection))
         (self.root / "weights.json").write_text(
@@ -142,6 +152,111 @@ class PlaywrightShardTests(unittest.TestCase):
         reordered_selection, reordered_receipt = self.plan()
         self.assertEqual(reordered_selection, plans[0][0])
         self.assertEqual(reordered_receipt["assignments"], receipt["assignments"])
+
+    def heavy_suites(self, titles=("one", "two", "three", "four"), grouped=("one", "five")):
+        """File a weighs more than a sixth of the total, so one shard cannot hold it well."""
+
+        spec = self.root / "tests" / self.files[0]
+        spec.parent.mkdir(parents=True, exist_ok=True)
+        spec.write_text("test('one', () => {});\n")
+        return [self.suite(self.files[0], titles, grouped)] + [
+            self.suite(file) for file in self.files[1:]
+        ]
+
+    def test_a_file_above_the_fair_share_of_one_shard_is_divided_by_test(self):
+        # Total 2300 for six shards: the fair share is 383, and a (900) goes in five parts.
+        suites = self.heavy_suites()
+        plans = [self.plan(shard, suites=suites) for shard in range(1, 7)]
+        lists = [selection.splitlines() for selection, _ in plans]
+        union = [line for selection in lists for line in selection]
+        heavy = f"[http] › {self.files[0]}"
+        # File b (800) has one test only, so it stays whole.
+        self.assertEqual(
+            sorted(union),
+            sorted(
+                [f"[http] › {file}" for file in self.files[1:]]
+                + [f"{heavy} › {title}" for title in ("one", "two", "three", "four")]
+                + [f"{heavy} › group › {title}" for title in ("one", "five")]
+            ),
+        )
+        self.assertGreater(sum(any(heavy in line for line in lines) for lines in lists), 1)
+        self.assertEqual(sum(bin_["weight_ms"] for bin_ in plans[0][1]["assignments"]), 2300)
+        self.assertEqual(
+            [plan[1]["assignments"] for plan in plans], [plans[0][1]["assignments"]] * 6
+        )
+
+    def test_a_divided_file_gets_the_same_parts_when_the_collection_order_changes(self):
+        suites = self.heavy_suites()
+        expected = self.plan(1, suites=suites)
+        reordered = self.heavy_suites(("four", "three", "two", "one"), ("five", "one"))
+        self.assertEqual(self.plan(1, suites=list(reversed(reordered))), expected)
+
+    def test_a_file_that_a_test_list_cannot_divide_safely_stays_whole(self):
+        for case, titles, source in (
+            ("separator in a title", ("a › b", "two", "three"), ""),
+            ("space at the end of a title", ("one ", "two", "three"), ""),
+            ("line break in a title", ("one\ntwo", "three"), ""),
+            ("a test without a title", ("", "two", "three"), ""),
+            ("a title that is also a group", ("group", "two", "three"), ""),
+            (
+                "tests that run in series",
+                ("one", "two"),
+                'test.describe.configure({ mode: "serial" });',
+            ),
+            ("the older form of series", ("one", "two"), "test.describe.serial('x', () => {});"),
+        ):
+            with self.subTest(case=case):
+                suites = self.heavy_suites(titles)
+                (self.root / "tests" / self.files[0]).write_text(source)
+                union = [
+                    line
+                    for shard in range(1, 7)
+                    for line in self.plan(shard, suites=suites)[0].splitlines()
+                ]
+                self.assertEqual(sorted(union), [f"[http] › {file}" for file in self.files])
+
+    def ran(self, suites):
+        (self.root / "report.json").write_text(json.dumps({"suites": suites}))
+        return subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts/playwright_shards.py"),
+                "ran",
+                "--collection",
+                str(self.root / "collection.json"),
+                "--test-list",
+                str(self.root / "selected.txt"),
+                "--report",
+                str(self.root / "report.json"),
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_a_shard_fails_when_its_report_does_not_hold_exactly_its_tests(self):
+        suites = self.heavy_suites()
+        shard = next(
+            shard
+            for shard in range(1, 7)
+            if f"{self.files[0]} › one\n" in self.plan(shard, suites=suites)[0]
+        )
+        selection, _ = self.plan(shard, suites=suites)
+        prefix = f"[http] › {self.files[0]} › "
+        titles = [line.removeprefix(prefix) for line in selection.splitlines() if prefix in line]
+        plain = [title for title in titles if not title.startswith("group › ")]
+        grouped = [title.removeprefix("group › ") for title in titles if title not in plain]
+        whole = [self.suite(file) for file in self.files[1:] if f"[http] › {file}\n" in selection]
+
+        exact = self.ran([self.suite(self.files[0], plain, grouped), *whole])
+        self.assertEqual(exact.returncode, 0, exact.stderr)
+        missing = self.ran([self.suite(self.files[0], plain[1:], grouped), *whole])
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn(plain[0], missing.stderr)
+        extra = self.ran([self.suite(self.files[0], [*plain, "stranger"], grouped), *whole])
+        self.assertNotEqual(extra.returncode, 0)
+        self.assertIn("stranger", extra.stderr)
 
     def write_shard_report(self, index, specs, revision="r1", unexpected=0, run="42"):
         folder = self.root / f"reports/{run}/frontend-playwright-http-{index}"

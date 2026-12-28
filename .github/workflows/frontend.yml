@@ -202,41 +202,49 @@ jobs:
       fail-fast: false
       matrix:
         # The http project runs against the static export through the production
-        # static-site code (frontend/playwright.config.ts). Whole-file shards use
+        # static-site code (frontend/playwright.config.ts). The shards use
         # verified CI duration weights; current native collection owns membership.
         include:
-          - suite: http 1/16
+          - suite: http 1/20
             duration-shard: 1
-          - suite: http 2/16
+          - suite: http 2/20
             duration-shard: 2
-          - suite: http 3/16
+          - suite: http 3/20
             duration-shard: 3
-          - suite: http 4/16
+          - suite: http 4/20
             duration-shard: 4
-          - suite: http 5/16
+          - suite: http 5/20
             duration-shard: 5
-          - suite: http 6/16
+          - suite: http 6/20
             duration-shard: 6
-          - suite: http 7/16
+          - suite: http 7/20
             duration-shard: 7
-          - suite: http 8/16
+          - suite: http 8/20
             duration-shard: 8
-          - suite: http 9/16
+          - suite: http 9/20
             duration-shard: 9
-          - suite: http 10/16
+          - suite: http 10/20
             duration-shard: 10
-          - suite: http 11/16
+          - suite: http 11/20
             duration-shard: 11
-          - suite: http 12/16
+          - suite: http 12/20
             duration-shard: 12
-          - suite: http 13/16
+          - suite: http 13/20
             duration-shard: 13
-          - suite: http 14/16
+          - suite: http 14/20
             duration-shard: 14
-          - suite: http 15/16
+          - suite: http 15/20
             duration-shard: 15
-          - suite: http 16/16
+          - suite: http 16/20
             duration-shard: 16
+          - suite: http 17/20
+            duration-shard: 17
+          - suite: http 18/20
+            duration-shard: 18
+          - suite: http 19/20
+            duration-shard: 19
+          - suite: http 20/20
+            duration-shard: 20
     defaults:
       run:
         working-directory: frontend
@@ -271,7 +279,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
       - name: Install pinned Playwright Chromium
         run: npm exec --no -- playwright install chromium
-      - name: Plan whole-file duration shards from current native collection
+      - name: Plan duration shards from current native collection
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/ci/collection.json
           # The export does not exist yet, and a list needs no server.
@@ -281,7 +289,7 @@ jobs:
           npm test -- --project=http --list --reporter=json
           python3 ../scripts/playwright_shards.py plan \
             --collection test-results/ci/collection.json --weights tests/http/.test-durations.json \
-            --shard ${{ matrix.duration-shard }} --shards 16 \
+            --shard ${{ matrix.duration-shard }} --shards 20 \
             --test-list test-results/ci/selected.txt --receipt test-results/ci/assignment.json
       # The wait repeats the download action, which asks the run's own artifact
       # service. The REST API allows 1,000 requests an hour for the repository.
@@ -487,6 +495,13 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/ci/http-${{ strategy.job-index }}.json
         run: npm test -- --project=http --workers=2 --test-list=test-results/ci/selected.txt --reporter=line,json
+      # A test list that matches nothing is no error in Playwright.
+      - name: Check that this shard ran exactly its tests
+        run: >-
+          python3 ../scripts/playwright_shards.py ran
+          --collection test-results/ci/collection.json
+          --test-list test-results/ci/selected.txt
+          --report test-results/ci/http-${{ strategy.job-index }}.json
       - name: Check retried tests against the flaky ledger
         if: ${{ always() }}
         run: python3 ../scripts/playwright_flaky.py test-results/ci/http-${{ strategy.job-index }}.json --ledger tests/flaky.json
@@ -509,7 +524,7 @@ jobs:
           REPORT_DURATION_SHARD: ${{ matrix.duration-shard }}
         run: |
           mkdir -p test-results/ci
-          printf 'revision=%s\ntree=%s\nrun_id=%s\nrun_attempt=%s\njob=%s\nproject=http\nshard=%s\nduration-shard=%s/16\n' \
+          printf 'revision=%s\ntree=%s\nrun_id=%s\nrun_attempt=%s\njob=%s\nproject=http\nshard=%s\nduration-shard=%s/20\n' \
             "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" \
             "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "$REPORT_SHARD" "$REPORT_DURATION_SHARD" \
             > test-results/ci/http-${{ strategy.job-index }}.metadata.txt

@@ -190,14 +190,20 @@ class CiWorkflowContractTests(unittest.TestCase):
         # missing shard would leave out its test files without a failure.
         self.assertEqual(
             re.findall(r"- suite: (http \d+/\d+)\n +duration-shard: (\d+)\n", source),
-            [(f"http {shard}/16", str(shard)) for shard in range(1, 17)],
+            [(f"http {shard}/20", str(shard)) for shard in range(1, 21)],
         )
         self.assertNotIn("--shard=", source)
-        self.assertIn("--shard ${{ matrix.duration-shard }} --shards 16 ", source)
+        self.assertIn("--shard ${{ matrix.duration-shard }} --shards 20 ", source)
         self.assertIn("--weights tests/http/.test-durations.json", source)
         self.assertIn("--project=http --list --reporter=json", source)
         self.assertIn("python3 ../scripts/playwright_shards.py plan", source)
         self.assertIn("--project=http --workers=2 --test-list=test-results/ci/selected.txt", source)
+        # A test list that matches nothing is no error in Playwright, so each shard compares
+        # its report with its list after the run.
+        self.assertEqual(source.count("playwright_shards.py ran"), 1)
+        shard = source.split("\n  test:\n", 1)[1].split("\n  verify:\n", 1)[0]
+        afterwards = shard.split("--test-list=test-results/ci/selected.txt", 1)[1]
+        self.assertIn("python3 ../scripts/playwright_shards.py ran", afterwards)
         self.assertIn("fail-fast: false", source)
 
     def test_frontend_browser_tests_use_the_built_static_export(self):
@@ -583,7 +589,7 @@ class CiWorkflowContractTests(unittest.TestCase):
                 self.assertIn(f"frontend/{report}.metadata.txt", upload)
                 self.assertIn("retention-days: 14", upload)
                 self.assertIn("if-no-files-found: error", upload)
-        self.assertIn("duration-shard=%s/16", http)
+        self.assertIn("duration-shard=%s/20", http)
         self.assertIn("frontend/test-results/ci/assignment.json", http)
 
     def test_frontend_has_no_production_container_or_runtime_contract(self):
