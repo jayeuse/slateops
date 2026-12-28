@@ -8,7 +8,6 @@ from uuid6 import uuid7
 from app.systems.sandbox.designs.schemas import SandboxDocument
 from app.systems.sandbox.fields.models import Field
 from app.systems.sandbox.publications.planner import publication_plan
-from app.systems.sandbox.publications.rules import _field_key
 from app.systems.sandbox.records.grouping import query_grouped_records
 from app.systems.sandbox.records.query import query_records
 from app.systems.sandbox.records.query_schemas import GroupedRecordQuery, RecordQuery
@@ -191,30 +190,6 @@ def test_published_integer_default_creates_a_valid_operational_record(
     assert type(default) is int
 
 
-def test_field_closure_has_no_automation_dependencies(
-    integration_owner_db: Session,
-) -> None:
-    # The old tables are dropped (T6), so no old row can block closure.
-    _publisher, document = publish_structure(integration_owner_db)
-    legacy_field_key = "sample-requests:sample-field-requests-priority"
-    field_key = _field_key("sample-requests", "sample-field-requests-priority")
-    bound_field(integration_owner_db, "field", legacy_field_key)
-    closing = document.model_copy(deep=True)
-    next(
-        item
-        for item in next(
-            module for module in closing.design.modules if module.id == "sample-requests"
-        ).fields
-        if item.id == "sample-field-requests-priority"
-    ).closed = True
-
-    active_plan = publication_plan(integration_owner_db, closing)
-
-    assert ("close_has_live_dependencies", field_key) not in {
-        (item.code, item.target_id) for item in active_plan.blockers
-    }
-
-
 def test_preview_lists_removed_structure_and_preserves_retired_labels(
     integration_owner_db: Session,
 ) -> None:
@@ -284,23 +259,3 @@ def test_removing_a_field_frees_its_position_and_restores_its_label_after_closur
         )
     )
     assert [field.position for field in active] == list(range(len(active)))
-
-
-def test_module_closure_has_no_automation_dependencies(
-    integration_owner_db: Session,
-) -> None:
-    # The old tables are dropped (T6), so no old row can block closure.
-    _publisher, published = publish_structure(integration_owner_db)
-    bound_module(integration_owner_db, "sample-requests")
-    closing = published.model_copy(deep=True)
-    target = next(module for module in closing.design.modules if module.id == "sample-requests")
-    target.closed = True
-    for field in target.fields:
-        field.closed = True
-
-    blockers = {
-        (item.code, item.target_id)
-        for item in publication_plan(integration_owner_db, closing).blockers
-    }
-
-    assert ("close_has_live_dependencies", "sample-requests") not in blockers

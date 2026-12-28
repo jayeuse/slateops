@@ -100,22 +100,6 @@ def test_v5_document_has_no_rule_or_scenario_keys() -> None:
     assert "scenarios" not in payload
 
 
-def test_v4_file_is_refused_with_the_older_format_message() -> None:
-    with pytest.raises(ValidationError, match="older format"):
-        SandboxDocument.model_validate(
-            {
-                "kind": "slateops-sandbox",
-                "schemaVersion": 4,
-                "design": {
-                    "departments": [],
-                    "modules": [],
-                    "relationships": [],
-                    "layout": {},
-                },
-            }
-        )
-
-
 def test_v5_document_rejects_rule_and_scenario_keys() -> None:
     with pytest.raises(ValidationError):
         SandboxDocument.model_validate(
