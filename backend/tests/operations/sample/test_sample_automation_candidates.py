@@ -16,7 +16,7 @@ def test_every_seed_authors_a_record_for_each_created_automation(pack_key: str) 
     # rule needs an Open, Urgent service request; status and priority were drawn
     # separately, so 37 of 200 seeds had none.
     pack = get_pack(pack_key)
-    for seed in (13780166122446134890, 62, 101, *range(40)):
+    for seed in (13780166122446134890, 42, 62, 101, *range(40)):
         validate_automation_candidates(
             build_dataset("small", seed, date(2026, 10, 30), organization=pack)
         )
