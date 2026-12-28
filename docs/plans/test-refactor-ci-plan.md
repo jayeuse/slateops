@@ -813,6 +813,6 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-14 | Merged: #359 |
 | PR-15 | Merged: #360 |
 | PR-16 | Merged: #361. 70 tests became 14, with the same checks |
-| Gate G1 | Tuning before the runs: #362 (stalled checkouts). On 2026-12-28 the owner let the executor decide at this gate: report the 10 runs, then go on |
+| Gate G1 | First try stopped after 4 runs: 356, 358, 357 and 335 s, and run 3 failed because GitHub did not find the new build. Tuning: #362 (stalled checkouts), #364 (new build not found). On 2026-12-28 the owner let the executor decide at this gate: report the 10 runs, then go on |
 | PR-17 to PR-38 | Not started |
 
