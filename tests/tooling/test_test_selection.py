@@ -106,7 +106,7 @@ class TestSelectionTests(unittest.TestCase):
                     "tests/isolated/comms/runtime.spec.ts",
                     "tests/isolated/comms/workspace-view.spec.ts",
                     "tests/isolated/comms-memory/memory-policy.spec.ts",
-                    "tests/isolated/comms-memory/memory-settings.spec.ts",
+                    "tests/isolated/comms-memory/memory-configuration-operations.spec.ts",
                 }.issubset(selected))
 
     def test_shared_and_unknown_application_changes_select_every_section(self):

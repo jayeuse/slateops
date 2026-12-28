@@ -826,5 +826,6 @@ On 2026-12-28 the owner delegated every "stop and wait for the owner" of this pl
 | PR-23 | Merged: #377 |
 | PR-24 | Merged: #378 |
 | PR-25 | Merged: #379. `CO-21` stays: no other test removes the source on the server |
-| PR-26 to PR-38 | Not started |
+| PR-26 | Merged: #380 |
+| PR-27 to PR-38 | Not started |
 

@@ -35,6 +35,7 @@ import {
   templateApplyRequestSchema,
   channelCreationCheckSchemaFor,
 } from "../../../src/components/systems/comms/contract/schemas";
+import { parseTemplateImport } from "../../../src/components/systems/comms/domain/template-import";
 
 const org = "00000000-0000-4000-8000-000000000001";
 const otherOrg = "00000000-0000-4000-8000-000000000002";
@@ -577,6 +578,30 @@ test("template imports count UTF-8 bytes and reject legacy permissions", () => {
       false,
     );
   }
+});
+
+test("template raw import parses valid JSON and rejects invalid fields or input over 65,536 raw UTF-8 bytes", () => {
+  const raw =
+    '{"name":"Dispatch","description":"Owned","settings":{"formatting":false}}';
+  const input = parseTemplateImport(raw);
+  expect(input).toEqual({
+    name: "Dispatch",
+    description: "Owned",
+    settings: { formatting: false },
+  });
+  for (const text of [
+    " ".repeat(65_536) + raw, // Raw byte cap before JSON; canonical object is tiny.
+    '{"name":"x","description":"","settings":{"quiet_hours_start":"22:00"}}',
+    '{"name":"x","description":"","settings":{"retention_days":7}}',
+    '{"name":"x","description":"","settings":{},"messages":[]}',
+    // Below the character cap but above the raw UTF-8 byte cap; canonical JSON
+    // stays within the schema's 64 KiB bound, so only the raw cap rejects it.
+    " ".repeat(2_000) +
+      '{"name":"x","description":"' +
+      "🧭".repeat(16_000) +
+      '","settings":{}}',
+  ])
+    expect(() => parseTemplateImport(text)).toThrow();
 });
 
 test("personal notification inputs set, clear or inherit both quiet-hour endpoints", () => {
