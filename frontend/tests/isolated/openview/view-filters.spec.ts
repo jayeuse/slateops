@@ -268,6 +268,65 @@ test("every field type keeps all existing conditions in operatorChoices", () => 
   ]);
 });
 
+// The labels that the condition menu shows, in menu order, for every field type.
+for (const [types, labels] of [
+  [
+    ["text", "long_text", "email", "url"],
+    [
+      "is",
+      "is not",
+      "is empty",
+      "is not empty",
+      "contains",
+      "starts with",
+      "ends with",
+    ],
+  ],
+  [
+    ["select"],
+    ["is", "is not", "is empty", "is not empty", "contains", "is one of"],
+  ],
+  [["user"], ["is", "is not", "is empty", "is not empty", "is one of"]],
+  [
+    ["number", "decimal", "int"],
+    [
+      "is",
+      "is not",
+      "is empty",
+      "is not empty",
+      "less than",
+      "at most",
+      "greater than",
+      "at least",
+      "between",
+    ],
+  ],
+  [
+    ["date", "datetime"],
+    [
+      "is",
+      "is not",
+      "is empty",
+      "is not empty",
+      "before",
+      "on or before",
+      "after",
+      "on or after",
+      "in period",
+      "between",
+    ],
+  ],
+  [["boolean"], ["is", "is not", "is empty", "is not empty"]],
+] as const) {
+  test(`the condition menu of ${types.join(", ")} fields reads its labels in order`, () => {
+    for (const type of types)
+      expect(
+        operatorChoices(type).map((operator) => operatorLabel(operator, type)),
+        type,
+      ).toEqual(labels);
+  });
+}
+
 test("relative_date and between validate, format, check readiness, and serialize cleanly", () => {
   const relative: Filter = {
     fieldId,
