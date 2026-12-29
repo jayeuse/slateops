@@ -290,6 +290,7 @@ class Installed:
         self.project = json.loads(self.paths.installation.read_text())["project"]
         self.subnet = json.loads(self.paths.journal.read_text())["subnet"]
         self.clock = Clock()
+        self.https_answers = 0
         sources = ROOT / "packaging/linux-image/rootfs/etc/apt/sources.list.d"
         shutil.copytree(sources, self.paths.apt_sources)
         self.origin: dict[str, dict[str, str]] = {}
@@ -327,16 +328,21 @@ class Installed:
         }  # fmt: skip
         (kept / "release-manifest.json").write_text(json.dumps(manifest))
 
+    def _https_get(self, *args: Any) -> tuple[int, bytes]:
+        self.https_answers += 1
+        return self.fake.https_get(*args)
+
     def job(self, job: str, request: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         out = io.StringIO()
         dependencies = deps(
             self.paths,
             make_runner=self.fake.runner,
             docker_api=self.fake.docker_api,
-            https_get=self.fake.https_get,
+            https_get=self._https_get,
             chown=self.fake.chown,
             served_certificate=self.fake.served_certificate,
             clock=self.clock,
+            monotonic=lambda: float(len(self.fake.calls) + self.https_answers),
         )
         data = io.BytesIO(json.dumps(request).encode())
         code = cli.main([job], stdin=data, stdout=out, deps=dependencies)

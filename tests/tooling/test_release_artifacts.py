@@ -626,6 +626,29 @@ class ImageArchiveTests(unittest.TestCase):
             )
 
 
+class SizeCapTests(unittest.TestCase):
+    def test_a_file_at_its_cap_passes_and_one_byte_more_fails_with_both_numbers(self):
+        for kind, cap in release_artifacts.SIZE_CAPS.items():
+            for size, expected in ((cap, 0), (cap + 1, 1)):
+                with self.subTest(kind=kind, size=size), tempfile.TemporaryDirectory() as directory:
+                    asset = Path(directory) / "asset.bin"
+                    with asset.open("wb") as file:
+                        file.truncate(size)  # A sparse file: no disk space used.
+                    errors = io.StringIO()
+                    with contextlib.redirect_stderr(errors):
+                        status = release_artifacts.main(
+                            ["size-cap", "--kind", kind, "--file", str(asset)]
+                        )
+
+                    self.assertEqual(status, expected)
+                    if expected:
+                        self.assertIn(f"asset.bin has {size} bytes", errors.getvalue())
+                        self.assertIn(f"cap of {cap}", errors.getvalue())
+
+    def test_the_setup_file_cap_is_below_the_2_gib_asset_limit(self):
+        self.assertLess(release_artifacts.SIZE_CAPS["setup"], 2 * 1024**3)
+
+
 def write_distribution(
     site: Path, name: str, version: str, metadata: str, files: dict[str, str]
 ) -> None:

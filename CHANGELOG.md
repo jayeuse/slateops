@@ -231,6 +231,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: mutation baselines now cover 19 of 300 modules, and the stale views baseline is refreshed against current main. (#142)
 - Internal: the frontend development toolchain uses a patched dependency release. (#143)
 - Internal: a second frontend development dependency uses a patched release. (#144)
+- Internal: the installer report shows how long each install and update step takes, and a release file that grows too large stops the release. (#393)
 
 ### Removed
 

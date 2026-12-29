@@ -23,6 +23,7 @@ from engine.docker_api import DockerApi
 from engine.logs import RunLog, utc_now
 from engine.redaction import Redactor
 from engine.runner import Runner
+from engine.timing import Stopwatch
 
 RESPONSE_LIMIT = 64 * 1024
 
@@ -74,6 +75,7 @@ class Dependencies:
     paths: Paths = field(default_factory=Paths)
     make_runner: Callable[[RunLog], Runner] = Runner
     clock: Callable[[], datetime] = utc_now
+    monotonic: Callable[[], float] = time.monotonic
     sleep: Callable[[float], None] = time.sleep
     tls_context: Callable[[], ssl.SSLContext] = tls_client_context
     docker_api: Callable[[Path], DockerApi] = DockerApi
@@ -100,6 +102,7 @@ class Context:
     keep_log: bool = True
     # Where ``engine.progress`` writes its lines: the job's standard error (TASK-0097 W14-D5).
     progress: TextIO | None = None
+    timer: Stopwatch = field(default_factory=Stopwatch)
 
     @property
     def paths(self) -> Paths:

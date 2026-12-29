@@ -226,7 +226,7 @@ The owner tests only what end users see (DEC-0031). So the installer must find a
 
 ### 10.2 Installer report and planning values
 
-`/var/lib/slateops/report.json` holds safe values: WSL VM memory (idle and peak), the time from each Linux start to `/api/ready`, disk use and VHD size, backup and `restic check` durations, and kernel and WSL version changes. Planning values until a real report corrects them: R4 16 GB; `.wslconfig` memory 6 GB; free space 25 GB; readiness time limit 5 minutes.
+`/var/lib/slateops/report.json` holds safe values: WSL VM memory (idle and peak), the time from each Linux start to `/api/ready`, disk use and VHD size, backup and `restic check` durations, the duration of each step of the last complete `receive`, `prepare`, `install` and `update` with the downtime of the update (`timing`), and kernel and WSL version changes. Planning values until a real report corrects them: R4 16 GB; `.wslconfig` memory 6 GB; free space 25 GB; readiness time limit 5 minutes.
 
 ### 10.3 Former owner-run items: designs and self-checks
 

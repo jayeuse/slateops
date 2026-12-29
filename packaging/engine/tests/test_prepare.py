@@ -10,6 +10,7 @@ import pytest
 
 from engine import report
 from engine.core import Paths, private_dir
+from engine.progress import STEPS
 from engine.runner import Result
 
 from .helpers import (
@@ -397,6 +398,14 @@ def test_w14_d5_prepare_reports_each_check(
 
 # TASK-0097 owner item 6 (W14 round 3): on Windows, prepare refused
 # `unexpected_listener,interop_enabled` and the engine log was lost.
+
+
+def test_prepare_records_the_time_of_each_check(paths: Paths) -> None:
+    assert _prepare(paths, healthy())[0] == 0
+
+    entry = report.load(paths)["timing"]["prepare"]
+    assert set(entry["steps"]) == set(STEPS["prepare"])
+    assert all(type(value) is int and value > 0 for value in entry["steps"].values())
 
 
 def _removes(written: list[tuple[str, str]]) -> Any:

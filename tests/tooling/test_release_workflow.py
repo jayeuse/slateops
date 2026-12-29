@@ -259,6 +259,8 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
                     f"python3 scripts/release_artifacts.py image-info --reference {server} "
                     "--archive archives/slateops-server-0.1.0-rc.2-amd64.oci.tar "
                     f"--output image-info/server.json --summary {root / 'summary'}",
+                    "python3 scripts/release_artifacts.py size-cap --kind server "
+                    "--file archives/slateops-server-0.1.0-rc.2-amd64.oci.tar",
                     f"skopeo copy --preserve-digests {authfile} "
                     f"docker://ghcr.io/jayeuse/slateops-caddy@sha256:{'b' * 64} "
                     "oci-archive:archives/slateops-caddy-0.1.0-rc.2-amd64.oci.tar:"
@@ -266,8 +268,30 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
                     f"python3 scripts/release_artifacts.py image-info --reference {caddy} "
                     "--archive archives/slateops-caddy-0.1.0-rc.2-amd64.oci.tar "
                     f"--output image-info/caddy.json --summary {root / 'summary'}",
+                    "python3 scripts/release_artifacts.py size-cap --kind caddy "
+                    "--file archives/slateops-caddy-0.1.0-rc.2-amd64.oci.tar",
                 ],
             )
+
+    def test_the_linux_image_and_the_setup_file_pass_their_size_cap_before_upload(self):
+        # docs/plans/installer-optimization.md, S1. The image archives: the test above.
+        for job, command, upload in (
+            (
+                "linux-image",
+                "python3 scripts/release_artifacts.py size-cap --kind linux "
+                '--file "dist/slateops-linux-$VERSION-amd64.tar.gz"',
+                "name: asset-linux",
+            ),
+            (
+                "installer",
+                "python scripts/release_artifacts.py size-cap --kind setup "
+                '--file "dist/SlateOpsSetup-$VERSION.exe"',
+                "name: asset-installer",
+            ),
+        ):
+            with self.subTest(job=job):
+                block = self.jobs[job]
+                self.assertLess(block.index(command), block.rindex(upload))
 
     def test_a_failed_run_is_never_re_run_and_an_existing_release_stops_the_job(self):
         # D5: the rule heads the file and the release job refuses an existing release.

@@ -2,8 +2,9 @@
 
 Sections this task fills: ``versions`` (Windows part, WSL, kernel) with a capped list of
 change ``events``, ``time_sync`` (the offset that ``prepare`` measured) and ``disk``
-(``log-bundle``). Memory samples (W10b) and ready times (install, boot) are added by the
-slices that measure them.
+(``log-bundle``), and ``timing`` (``engine.timing``: the last complete ``receive``,
+``prepare``, ``install`` and ``update``). Memory samples (W10b) and ready times (install,
+boot) are added by the slices that measure them.
 """
 
 from __future__ import annotations
@@ -64,6 +65,11 @@ def record_versions(paths: Paths, now: datetime, versions: dict[str, str]) -> No
         del events[:-EVENT_LIMIT]
 
     update(paths, mutate)
+
+
+def record_timing(paths: Paths, job: str, at: datetime, times: dict[str, Any]) -> None:
+    entry = {"at": at.isoformat(), **times}
+    update(paths, lambda data: data.setdefault("timing", {}).__setitem__(job, entry))
 
 
 def record(paths: Paths, section: str, values: dict[str, Any]) -> None:
