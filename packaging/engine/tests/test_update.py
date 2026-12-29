@@ -66,6 +66,7 @@ class UpdateWorld(World):
         self.drive_gone_at_migration = False  # the rollback finds no backup drive
         self.images: set[str] = set()  # the tagged images of the host
         self.image_rm_fails = False
+        self.image_ls_cut = False  # the listing reaches its time limit after some output
         self.apt: list[list[str]] = []
         self.sources_seen: dict[str, str] = {}
 
@@ -120,6 +121,8 @@ class UpdateWorld(World):
             project = _label_project(argv)
             return _ok("".join(f"{n}\n" for n in self.networks if n.startswith(f"{project}_")))
         if argv[:3] == ["docker", "image", "ls"]:
+            if self.image_ls_cut:
+                return Result(None, b"0.1.0-rc.1\n", b"")
             tags = [name.rsplit(":", 1) for name in sorted(self.images)]
             return _ok("".join(f"{tag}\n" for repository, tag in tags if repository == argv[-1]))
         if argv[:3] == ["docker", "image", "rm"]:
@@ -479,6 +482,17 @@ def test_s8_a_failed_update_removes_no_release(machine: Installed) -> None:
 
     assert machine.fake.images == before
     assert (engines / "0.1.0-rc.1" / "file").is_file()
+
+
+def test_s8_a_cut_image_list_removes_no_image(machine: Installed) -> None:
+    _old_releases(machine)
+    before = set(machine.fake.images)
+    machine.stage()
+    machine.fake.image_ls_cut = True
+
+    assert machine.update()[0] == 0
+
+    assert machine.fake.images == before
 
 
 def test_s8_a_failed_removal_never_fails_the_update(

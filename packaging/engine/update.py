@@ -417,6 +417,9 @@ def _prune(ctx: Context, record: dict[str, Any], images: dict[str, str]) -> None
             repository = name.rpartition(":")[0]
             tags = ctx.runner.run(step, ["docker", "image", "ls", "--format", "{{.Tag}}",
                                          repository], timeout=60)  # fmt: skip
+            if not tags.ok:  # a cut list can end in a cut name
+                ctx.log.line(step, "WARN", f"images of {repository} not listed; none removed")
+                continue
             for tag in tags.text().split():
                 if is_version(tag) and tag not in keep:
                     ctx.runner.run(step, ["docker", "image", "rm", f"{repository}:{tag}"],

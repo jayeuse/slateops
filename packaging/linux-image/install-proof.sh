@@ -617,8 +617,9 @@ kept="$(docker exec "$machine" ls /opt/slateops/engine)"
 grep -Fxq "$good" <<<"$kept" && grep -Fxq "$version" <<<"$kept" || fail "an engine folder is missing: $kept"
 ! grep -Fxq "$bad" <<<"$kept" || fail "the engine folder of $bad remains"
 images="$(docker exec "$machine" docker image ls --format '{{.Repository}}:{{.Tag}}')"
-grep -q "/slateops-server:$good$" <<<"$images" && grep -q "/slateops-server:$version$" <<<"$images" \
-    || fail "an image of the current or the prior release is missing: $images"
+for tag in "server:$good" "server:$version" "caddy:$good" "caddy:$version"; do
+    grep -q "/slateops-$tag$" <<<"$images" || fail "the image slateops-$tag is missing: $images"
+done
 ! grep -Eq "/slateops-(server|caddy):$bad$" <<<"$images" || fail "an image of $bad remains: $images"
 db="$(service_of "$restored" db)"
 make_due
