@@ -61,7 +61,8 @@ jobs:
     # One linux/amd64 image manifest per image, with OCI media types and no BuildKit
     # attestations, so the pushed digest is the one that the archive holds, cosign signs,
     # the attestation names and the manifest lists. No build cache: each release builds
-    # every layer again from the tagged sources and the digest-pinned base images.
+    # every layer again from the tagged sources and the digest-pinned base images. Every
+    # layer, also of the base images, is zstd level 19: smaller, and faster to unpack.
     # Test builds push to private GHCR packages; the setup payload uses the archives.
     needs: check
     runs-on: ubuntu-latest
@@ -96,7 +97,7 @@ jobs:
           file: infra/docker/backend.Dockerfile
           platforms: linux/amd64
           push: true
-          outputs: type=image,oci-mediatypes=true
+          outputs: type=image,oci-mediatypes=true,compression=zstd,compression-level=19,force-compression=true
           provenance: false
           sbom: false
           no-cache: true
@@ -115,7 +116,7 @@ jobs:
           file: infra/docker/caddy.Dockerfile
           platforms: linux/amd64
           push: true
-          outputs: type=image,oci-mediatypes=true
+          outputs: type=image,oci-mediatypes=true,compression=zstd,compression-level=19,force-compression=true
           provenance: false
           sbom: false
           no-cache: true
