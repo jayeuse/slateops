@@ -235,6 +235,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Setup tries a download again when the internet connection drops, gives a slow connection more time, and says why a download failed. (#394)
 - Slate Operations starts sooner after an install, an update or a restart, because setup sees each part as soon as it is ready. (#396)
 - The setup file is smaller, and setup leaves no unpacked system files behind on the PC. (#397)
+- Updates no longer fill the disk: the PC keeps only the current release and the one before it. (#398)
 
 ### Removed
 

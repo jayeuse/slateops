@@ -343,14 +343,13 @@ try {
         }
         'update-done' {
             $result = Install-ScriptsCopy -Layout $layout -SourceDir $PSScriptRoot
-            # Parent decision (DEC-0036): the receive parts of other versions go. A failure here
-            # is logged only; the update itself is done.
+            # The update is done, so its parts go. A failure here is logged only.
             if ($result.code -eq 'copied') {
                 try {
                     $state = Read-InstallState -Layout $layout
                     Set-LayoutDataRoot -Layout $layout -DataRoot $state.data_root
-                    $null = Remove-OldPayloadParts -Layout $layout -Version (Read-HelperVersion).version -ServiceSid $serviceSid
-                } catch { Write-RunLog 'update.payload' 'WARN' ('old parts not removed: {0}' -f $_.Exception.Message) }
+                    $null = Remove-FinishedPayload -Layout $layout -ServiceSid $serviceSid
+                } catch { Write-RunLog 'update.payload' 'WARN' ('parts not removed: {0}' -f $_.Exception.Message) }
             }
         }
         'security-code' { $result = Get-SecurityCodeFromStore -Layout $layout }
@@ -380,6 +379,14 @@ try {
             Save-SetupProgress -Layout $layout -Stage $Stage -RunId $RunId -Marks $marks -SetupVersion $saverVersion
             if (@('check_restart', 'feature_restart') -contains $Stage) { $result = Register-SetupResume -SetupPath $SetupPath }
             else { $result = New-StepResult -Code 'saved' -MessageKey 'setup.progress.saved' }
+            if ($Stage -eq 'install_finished') {
+                # The install is done, so its parts go. A failure here is logged only.
+                try {
+                    $state = Read-InstallState -Layout $layout
+                    Set-LayoutDataRoot -Layout $layout -DataRoot $state.data_root
+                    $null = Remove-FinishedPayload -Layout $layout -ServiceSid $serviceSid
+                } catch { Write-RunLog 'setup.payload' 'WARN' ('parts not removed: {0}' -f $_.Exception.Message) }
+            }
         }
         'clear-resume' {
             if ($Cancel -and (Test-Path -LiteralPath $layout.State)) { Assert-TreeWritable -Tree $layout.StateTree -Directory $layout.State -ServiceSid $serviceSid }

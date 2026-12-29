@@ -531,6 +531,18 @@ class UpdatePathTest(unittest.TestCase):
             r"if \(JobExit = 0\) or \(JobCode = 'version_not_newer'\) then\s+begin\s+"
             r"UpdEngineDone := True;\s+UpdStep\('scripts', 'update-done', ''\);",
         )
+        # Installer optimization S8: the parts leave the data folder only after a finished
+        # update (the scripts copy above) or a finished install.
+        helper = (INSTALLER / "scripts/setup-helper.ps1").read_text(encoding="utf-8")
+        for action, guard in (
+            ("update-done", "if ($result.code -eq 'copied') {"),
+            ("save-progress", "if ($Stage -eq 'install_finished') {"),
+        ):
+            with self.subTest(action=action):
+                block = helper.split(f"        '{action}' {{", 1)[1].split("\n        }\n", 1)[0]
+                self.assertIn(guard, block)
+                self.assertIn("Remove-FinishedPayload", block.split(guard, 1)[1])
+        self.assertEqual(helper.count("Remove-FinishedPayload"), 2)
         # The second call is Try again after a failed scripts copy, once the engine is done.
         self.assertEqual(raw.count("'update-done'"), 2)
         self.assertRegex(

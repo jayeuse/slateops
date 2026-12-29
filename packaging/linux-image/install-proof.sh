@@ -612,6 +612,15 @@ echo "$updated"
 ready || fail "the updated installation is not ready"
 [ "$(docker exec "$machine" readlink /usr/local/bin/slateops-engine)" = "/opt/slateops/engine/$good/slateops-engine" ] \
     || fail "the engine command does not run the $good bundle"
+log "after the update, the current and the prior release stay and the older $bad is gone (installer-optimization S8)"
+kept="$(docker exec "$machine" ls /opt/slateops/engine)"
+grep -Fxq "$good" <<<"$kept" && grep -Fxq "$version" <<<"$kept" || fail "an engine folder is missing: $kept"
+! grep -Fxq "$bad" <<<"$kept" || fail "the engine folder of $bad remains"
+images="$(docker exec "$machine" docker image ls --format '{{.Repository}}:{{.Tag}}')"
+for tag in "server:$good" "server:$version" "caddy:$good" "caddy:$version"; do
+    grep -q "/slateops-$tag$" <<<"$images" || fail "the image slateops-$tag is missing: $images"
+done
+! grep -Eq "/slateops-(server|caddy):$bad$" <<<"$images" || fail "an image of $bad remains: $images"
 db="$(service_of "$restored" db)"
 make_due
 ticked="$(tick 15)"; echo "$ticked"
