@@ -127,7 +127,7 @@ c18_name=Security policy
 c18_policy=A security policy on this PC records the commands that programs run. Setup cannot keep passwords private while it is on. Ask the person who manages this PC to turn it off.
 c18_unreadable=Setup cannot check whether a security policy on this PC records commands. Ask the person who manages this PC.
 c20_name=Antivirus
-c20_other_antivirus=%1 is on this PC. If setup stops, allow the folder C:\Program Files\Slate Operations in %1.
+c20_other_antivirus=%1 is on this PC. If setup stops, allow the folders C:\Program Files\Slate Operations and C:\ProgramData\SlateOps in %1.
 c21_name=Power
 c21_laptop=This PC is a laptop. Keep it plugged in, open and in the office. Phones cannot use Slate Operations while it is away or asleep.
 c21_on_battery=This laptop runs on battery now. Plug it in.
@@ -185,7 +185,7 @@ s07_folder=Folder: %1
 s07_change_folder=Change folder
 s07_change_program=Change program folder
 s07_usb_note=USB and network drives are not listed. The data must stay inside this PC.
-s07_av_blocked=A security program on this PC blocked part of Slate Operations setup. Allow the folder C:\Program Files\Slate Operations in the security program, then select Next again.
+s07_av_blocked=A security program on this PC blocked part of Slate Operations setup. Allow the folders C:\Program Files\Slate Operations and C:\ProgramData\SlateOps, and your data folder, in the security program, then select Next again.
 s07_checking=Checking the folder %1…
 s07_not_empty=This folder is not empty. Choose an empty folder.
 s07_too_small=This drive has %1 GB free. Slate Operations needs 15 GB. Choose another drive.
@@ -323,11 +323,11 @@ s12_https=Slate Operations is installed, but this PC cannot open it at %1.
 s12_step_limit=This step took longer than setup allows.
 s12_no_internet=The server part of Slate Operations cannot reach the internet to check the programs. Restart this PC, then start setup again.
 s12_invalid_input=Slate Operations did not accept the details from Your organization. Start setup again and check them: the password needs 12 to 72 characters.
-s12_av_blocked=A security program on this PC blocked part of Slate Operations setup. Allow the folder C:\Program Files\Slate Operations in the security program, then start setup again.
+s12_av_blocked=A security program on this PC blocked part of Slate Operations setup. Allow the folders C:\Program Files\Slate Operations and C:\ProgramData\SlateOps, and your data folder, in the security program, then start setup again.
 s12_logon_failed=Windows did not let Slate Operations start. A security policy on this PC can cause this. Ask the person who manages this PC, then start setup again.
 s12_folder_changed=Setup cannot keep your data in %1, because a folder above it changed.
 ; Spec 7.5 (catalog rows "Antivirus or Smart App Control blocks a file" and "Service account cannot sign in").
-av_blocked=A security program on this PC blocked part of Slate Operations setup. Allow the folder C:\Program Files\Slate Operations in the security program, then select Try again.
+av_blocked=A security program on this PC blocked part of Slate Operations setup. Allow the folders C:\Program Files\Slate Operations and C:\ProgramData\SlateOps in the security program, then select Try again.
 service_logon_failed=Windows did not let Slate Operations start. A security policy on this PC can cause this. Select Repair. If it happens again, ask the person who manages this PC.
 
 ; ---- S13 Setup stopped (layout shown in place)
@@ -751,3 +751,8 @@ s12_pull_offline=Setup could not find the download servers on the internet. Chec
 s12_pull_tls=A security program or this network blocked the secure connection to the download servers. Ask the person who manages this PC, then start setup again.
 s12_pull_proxy=This PC connects to the internet through a proxy server, which Slate Operations does not support. Use a different internet connection, then start setup again.
 s12_pull_limit=The download servers accept no more downloads from this network now. Wait 6 hours or use a different internet connection, then start setup again.
+; An older setup file on a PC with a newer version
+older_setup=This PC has a newer version of Slate Operations: %1. This setup file is version %2.
+older_setup_help=Setup changes nothing. To change or repair Slate Operations, open its settings.
+older_setup_open=&Open settings
+c07_temp_small=Setup needs 2 GB free on the %2 drive to unpack its files. It has %1 GB free. Free up space, then select Check again.

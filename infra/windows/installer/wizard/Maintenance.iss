@@ -2456,6 +2456,21 @@ begin
   end;
 end;
 
+{ An older setup file changes nothing (installer optimization S3): its Repair would put older
+  files over a newer installation. It offers the installed settings program, then closes. }
+function OlderSetupStops: Boolean;
+var
+  Folder: String;
+begin
+  Result := OlderSetup;
+  if not Result then
+    Exit;
+  Log('This setup file (' + SetupVersion + ') is older than the installed version ' + InstalledVersion + '; it closes.');
+  if ConfirmBox(FM2('older_setup', InstalledVersion, SetupVersion), CM('older_setup_help'), CM('older_setup_open'), CM('btn_close'))
+    and RegQueryStringValue(HKLM64, UNINSTALL_KEY, 'InstallLocation', Folder) then
+    OpenAsUser(AddBackslash(Folder) + 'SlateOpsSettings.exe', '');
+end;
+
 { The settings program never installs (W9); Inno would only get here past M01's pages. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin

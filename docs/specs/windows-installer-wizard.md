@@ -51,7 +51,7 @@ S01 → S02 → S04 → (S05) → S07 with "Use the kept data" → S11 → S12 �
 
 ### 4.4 Maintenance, update and uninstall
 
-The Start menu entry "Slate Operations settings" or Settings → Apps → Modify opens M01. A newer setup file opens M05. Settings → Apps → Uninstall opens U01.
+The Start menu entry "Slate Operations settings" or Settings → Apps → Modify opens M01. A newer setup file opens M05. An older setup file changes nothing: it offers the settings program and closes. Settings → Apps → Uninstall opens U01.
 
 ### 4.5 What is on the PC at each point, and what Cancel does
 
@@ -79,7 +79,7 @@ C09, C10, C12, C13, C14 and C21 rerun on S06 and on Install. An unreadable C18 i
 - **C04** Virtualization on, with SLAT; Fix with "Show me how" and "Restart to startup settings" (UEFI only, BitLocker caution); Stop when SLAT is missing
 - **C05** 12 GiB memory that Windows can use; Stop
 - **C06** Processor cores; Log
-- **C07** One internal drive with 15 GB free; Fix
+- **C07** One internal drive with 15 GB free, and 2 GB free on the drive of the temporary files; Fix
 - **C08** Pending restart; Log
 - **C09** Connected to a network; Fix
 - **C10** Network is Private; Fix ("Make this network private")

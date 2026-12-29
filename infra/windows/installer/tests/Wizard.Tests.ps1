@@ -184,6 +184,12 @@ Test-Case 'W8-1 spec 4.1 the first screen follows the saved progress, then the i
     Assert-Equal 'M01' (Get-SetupEntry -Progress @{ stage = 'key_saved' } -Installed '0.2.0' -SetupVersion '0.2.0').screen
     Assert-Equal 'S14' (Get-SetupEntry -Progress @{ stage = 'install_finished' } -Installed '0.2.0' -SetupVersion '0.2.0').next
     Assert-Equal 'S01' (Get-SetupEntry -Progress $null).screen
+    # docs/plans/installer-optimization.md, S3: only a setup file that is older is marked.
+    foreach ($row in @(@('0.2.0', '0.2.0-rc.3', $true), @('0.0.2', '0.0.1', $true), @('0.2.0', '0.2.0', $false), @('0.2.0', '', $false))) {
+        $entry = Get-SetupEntry -Progress $null -Installed $row[0] -SetupVersion $row[1]
+        Assert-Equal $row[2] ([bool]$entry['older']) ('{0} over {1}' -f $row[1], $row[0])
+        Assert-Equal $row[0] $entry.installed
+    }
 }
 
 Test-Case 'W8-1 the backup target is <drive>:\SlateOps-backups by the engine rule, never a root and never overlapping the data folder' {

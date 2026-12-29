@@ -18,6 +18,9 @@ $SlateOpsCheck = @{
     MinUsableMemoryBytes = [long]12884901888
     # C07: 15 GB free on one fixed NTFS drive (spec C07 planning value). GiB, as Windows shows it.
     MinFreeBytes         = [long]15 * 1GB
+    # C07: free space on the drive of the temporary files, where setup unpacks one part at a
+    # time (the largest is the Linux image); planning value.
+    MinTempFreeBytes     = [long]2 * 1GB
     # C13: 30 seconds (spec C13 planning value).
     MaxClockOffsetSec    = 30
     # C02: the kit's edition rule (precheck): Pro, Enterprise or Education families.
@@ -186,8 +189,13 @@ function Test-C07 {
     if ($candidates.Count -eq 0) { return New-CheckResult 'C07' 'fix' 'no_drive' @{ need_gb = 15 } }
     $best = $candidates[0]
     $values = @{ letter = [string]$best.letter; free_gb = [int][math]::Floor([double]$best.free_bytes / 1GB); need_gb = 15 }
-    if ([long]$best.free_bytes -ge $SlateOpsCheck.MinFreeBytes) { return New-CheckResult 'C07' 'pass' 'ok' $values }
-    return New-CheckResult 'C07' 'fix' 'too_small' $values
+    if ([long]$best.free_bytes -lt $SlateOpsCheck.MinFreeBytes) { return New-CheckResult 'C07' 'fix' 'too_small' $values }
+    foreach ($drive in @($drives)) {
+        if (((Get-DictValue $drive 'temp') -eq $true) -and ([long]$drive.free_bytes -lt $SlateOpsCheck.MinTempFreeBytes)) {
+            return New-CheckResult 'C07' 'fix' 'temp_small' @{ letter = [string]$drive.letter; free_gb = [int][math]::Floor([double]$drive.free_bytes / 1GB); need_gb = 2 }
+        }
+    }
+    return New-CheckResult 'C07' 'pass' 'ok' $values
 }
 
 function Test-C08 {
@@ -613,6 +621,8 @@ function Get-LanFact {
 }
 
 function Get-DriveFact {
+    # temp: the drive of the temporary folder, where setup unpacks its files (C07).
+    $temp = [System.IO.Path]::GetPathRoot([System.IO.Path]::GetTempPath()).TrimEnd('\')
     $out = @()
     foreach ($disk in @(Get-CimInstance -ClassName Win32_LogicalDisk)) {
         $type = switch ([int]$disk.DriveType) { 2 { 'Removable' } 3 { 'Fixed' } 4 { 'Network' } 5 { 'CD' } 6 { 'RAM' } default { 'Unknown' } }
@@ -628,6 +638,7 @@ function Get-DriveFact {
             size_bytes  = [long]$disk.Size
             compressed  = [bool]$disk.Compressed
             encrypted   = $encrypted
+            temp        = ([string]$disk.DeviceID -eq $temp)
         }
     }
     return $out
