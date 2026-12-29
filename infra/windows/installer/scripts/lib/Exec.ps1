@@ -837,7 +837,8 @@ function Test-DataRootPath {
 
 function Read-SetupVersion {
     # version.json next to the scripts (administrator-only; W8's build writes it): the release
-    # version, the pinned WSL MSI, and the Linux image with its SHA-256, all compiled in.
+    # version, the pinned WSL MSI (address and SHA-256), and the Linux image with its SHA-256,
+    # all compiled in.
     param([Parameter(Mandatory = $true)][string]$Path)
     $value = Read-JsonFile -Path $Path
     if (-not ($value -is [System.Collections.IDictionary])) { throw 'version_invalid' }
@@ -847,13 +848,17 @@ function Read-SetupVersion {
         if ([string](Get-DictValue $value $key) -cnotmatch '^[0-9a-f]{64}$') { throw 'version_invalid' }
     }
     if ([string](Get-DictValue $value 'wsl_version') -notmatch '^[0-9]{1,4}(\.[0-9]{1,6}){3}$') { throw 'version_invalid' }
+    # S7: setup downloads the WSL package, so only its own release file on GitHub is accepted.
+    $wslFile = 'wsl.{0}.x64.msi' -f $value['wsl_version']
+    if ([string](Get-DictValue $value 'wsl_url') -cnotmatch ('\Ahttps://github\.com/microsoft/WSL/releases/download/[0-9][0-9.]*/{0}\z' -f [regex]::Escape($wslFile))) { throw 'version_invalid' }
     return @{
         version            = [string]$value['version']
         wsl_version        = [version][string]$value['wsl_version']
+        wsl_url            = [string]$value['wsl_url']
         wsl_msi_sha256     = [string]$value['wsl_msi_sha256']
         linux_image_sha256 = [string]$value['linux_image_sha256']
         linux_image_name   = ('slateops-linux-{0}-amd64.tar' -f $value['version'])
-        wsl_msi_name       = ('wsl.{0}.x64.msi' -f $value['wsl_version'])
+        wsl_msi_name       = $wslFile
     }
 }
 

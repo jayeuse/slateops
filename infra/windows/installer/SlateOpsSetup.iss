@@ -9,8 +9,8 @@
 ; W9: the same project with /DSettingsBuild gives the small maintenance program
 ; SlateOpsSettings.exe (no payload, installs nothing); the main build carries it with
 ; /DSettingsExe and starts it from Settings, Apps, Modify and the Start menu.
-; The release build (release.yml, installer job) passes PayloadDir: version.json, the pinned
-; WSL MSI, the Linux image, the five receive parts (plan 5.2), THIRD-PARTY-NOTICES.txt and
+; The release build (release.yml, installer job) passes PayloadDir: version.json, the
+; Linux image, the five receive parts (plan 5.2), THIRD-PARTY-NOTICES.txt and
 ; SOURCE-OFFER.txt. Without it the file compiles with no payload (the windows-installer job).
 
 #ifndef AppVersion
@@ -77,7 +77,6 @@ Source: "tests\screenshot.ps1"; DestDir: "{tmp}"; Flags: dontcopy
 ; The payload first (help: files extracted on demand go at the top). dontcopy: the wizard
 ; extracts each part when its page needs it; the helper copies it into the admin-only tree.
 Source: "{#PayloadDir}\version.json"; DestDir: "{tmp}\scripts"; Flags: dontcopy
-Source: "{#PayloadDir}\wsl.*.x64.msi"; DestDir: "{tmp}\payload"; Flags: dontcopy nocompression
 ; The Linux image and the five receive parts, by their exact names (plan 5.2; Exec.ps1
 ; Get-ReceivePartNames, Read-SetupVersion).
 Source: "{#PayloadDir}\slateops-linux-{#AppVersion}-amd64.tar"; DestDir: "{tmp}\payload"; Flags: dontcopy

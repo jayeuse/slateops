@@ -245,6 +245,7 @@ function Test-C12 {
     if ($null -eq $internet) { return New-UnreadableResult 'C12' }
     if ($internet.proxy -eq $true) { return New-CheckResult 'C12' 'fix' 'proxy' }
     $failed = Get-OrdinalSorted @($internet.hosts.Keys | Where-Object { $internet.hosts[$_] -ne 'ok' })
+    if (($failed.Count -eq 1) -and ($failed[0] -eq 'github.com')) { return New-CheckResult 'C12' 'fix' 'no_github' @{ hosts = $failed } }
     if ($failed.Count -gt 0) { return New-CheckResult 'C12' 'fix' 'no_connection' @{ hosts = $failed } }
     return New-CheckResult 'C12' 'pass' 'ok'
 }
@@ -652,11 +653,22 @@ function Get-RestartPendingFact {
     }
 }
 
+function Get-InternetAddress {
+    # The addresses that C12 tests, by host: the image registries, and the WSL package only on
+    # a PC that needs it (S7, Get-NeededWslUrl).
+    param([string]$WslUrl = '')
+    $addresses = [ordered]@{ 'ghcr.io' = 'https://ghcr.io/v2/'; 'registry-1.docker.io' = 'https://registry-1.docker.io/v2/' }
+    if ($WslUrl) { $addresses['github.com'] = $WslUrl }
+    return $addresses
+}
+
 function Get-InternetFact {
     # HTTPS HEAD to the image registries with a plain user agent (R8; REQ-0022: a browser-like
     # agent gets a bot check). Any HTTP answer, 401 included, means reachable. The clock offset
-    # is the smallest of three Date-header samples after half the round trip (spec C13).
-    param([string]$UserAgent = 'SlateOpsSetup/1.0')
+    # is the smallest of three Date-header samples after half the round trip (spec C13). The
+    # WSL package is asked once, through GitHub's redirect to its file server; its Date is not
+    # read, because a cache can answer with an old one.
+    param([string]$UserAgent = 'SlateOpsSetup/1.0', [string]$WslUrl = '')
     $proxy = $false
     $settings = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -ErrorAction SilentlyContinue
     if ($settings) {
@@ -666,17 +678,18 @@ function Get-InternetFact {
     $winHttp = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings\Connections' -Name 'WinHttpSettings' -ErrorAction SilentlyContinue
     if ($winHttp -and ($winHttp.WinHttpSettings.Length -gt 8) -and (([int]$winHttp.WinHttpSettings[8] -band 2) -ne 0)) { $proxy = $true }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $hosts = [ordered]@{ 'ghcr.io' = 'https://ghcr.io/v2/'; 'registry-1.docker.io' = 'https://registry-1.docker.io/v2/' }
+    $hosts = Get-InternetAddress -WslUrl $WslUrl
     $result = @{}
     $offsets = @()
     foreach ($name in $hosts.Keys) {
         $result[$name] = 'fail'
-        for ($i = 0; $i -lt 3; $i++) {
+        $registry = ($name -ne 'github.com')
+        for ($i = 0; $i -lt $(if ($registry) { 3 } else { 1 }); $i++) {
             $request = [System.Net.HttpWebRequest]::Create($hosts[$name])
             $request.Method = 'HEAD'
             $request.UserAgent = $UserAgent
             $request.Timeout = 10000
-            $request.AllowAutoRedirect = $false
+            $request.AllowAutoRedirect = (-not $registry)
             $sent = Get-Date
             $response = $null
             try { $response = $request.GetResponse() }
@@ -686,7 +699,7 @@ function Get-InternetFact {
             $result[$name] = 'ok'
             $date = $response.Headers['Date']
             $response.Close()
-            if ($date) {
+            if ($date -and $registry) {
                 $server = [datetime]::Parse($date, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal)
                 $local = $sent.ToUniversalTime().AddMilliseconds((($received - $sent).TotalMilliseconds) / 2)
                 $offsets += ($local - $server).TotalSeconds
@@ -756,6 +769,14 @@ function Get-WslPackageVersion {
     return New-Object -TypeName System.Version -ArgumentList $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart
 }
 
+function Get-NeededWslUrl {
+    # The address of the pinned WSL package when setup has to install it (as C26 decides), else ''.
+    param([Parameter(Mandatory = $true)][System.Collections.IDictionary]$Version)
+    $installed = Get-WslPackageVersion
+    if (($null -ne $installed) -and ($installed -ge $Version['wsl_version'])) { return '' }
+    return [string]$Version['wsl_url']
+}
+
 function Get-KitTree {
     # The boot-test kit's folder tree and its expected access (kit lib/common.ps1).
     param([Parameter(Mandatory = $true)][hashtable]$Kit)
@@ -813,18 +834,19 @@ function Get-LeftoverFact {
 function Get-PcCheckFacts {
     # Reads every fact of the PC check. Changes nothing on the PC. W14-D5: with -ProgressJob
     # (check or recheck) each reader writes the check it serves (Write-CheckProgress); the
-    # readers run in check order, so the count only goes up.
-    param([string]$ProgressJob = '', [string[]]$ProgressIds = @())
+    # readers run in check order, so the count only goes up. -WslUrl adds that address to C12.
+    param([string]$ProgressJob = '', [string[]]$ProgressIds = @(), [string]$WslUrl = '')
     $script:SlateOpsCheckProgress = $null
     if ($ProgressJob) {
         $ids = $ProgressIds
         if ($ids.Count -eq 0) { $ids = @(1..30 | ForEach-Object { 'C{0:D2}' -f $_ }) }
         $script:SlateOpsCheckProgress = @{ Job = $ProgressJob; Ids = $ids }
     }
-    try { return (Read-PcCheckFacts) } finally { $script:SlateOpsCheckProgress = $null }
+    try { return (Read-PcCheckFacts -WslUrl $WslUrl) } finally { $script:SlateOpsCheckProgress = $null }
 }
 
 function Read-PcCheckFacts {
+    param([string]$WslUrl = '')
     $facts = @{}
     $cv = Invoke-Reader 'windows' { Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' }
     if ($cv) {
@@ -864,7 +886,7 @@ function Read-PcCheckFacts {
     $facts.restart_pending = Invoke-Reader 'restart_pending' { Get-RestartPendingFact }
     $lan = Invoke-Reader 'lan' { @{ value = (Get-LanFact) } }
     if ($lan) { $facts.lan = $lan.value }
-    $internet = Invoke-Reader 'internet' { Get-InternetFact }
+    $internet = Invoke-Reader 'internet' { Get-InternetFact -WslUrl $WslUrl }
     if ($internet) { $facts.internet = $internet.internet; $facts.clock_offset_seconds = $internet.clock_offset_seconds }
     $facts.listeners = Invoke-Reader 'listeners' { , @(Get-ListenerFact) }
     $facts.mdns = Invoke-Reader 'mdns' { Get-MdnsFact }

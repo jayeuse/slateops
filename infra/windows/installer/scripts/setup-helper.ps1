@@ -128,10 +128,15 @@ try {
         }
         { $_ -in @('check', 'recheck') } {
             $pinned = [version]'0.0.0.0'
-            try { $pinned = (Read-HelperVersion).wsl_version } catch { Write-RunLog 'helper.check' 'WARN' 'version.json not readable; C26 compares with 0.0.0.0' }
+            $wslUrl = ''
+            try {
+                $version = Read-HelperVersion
+                $pinned = $version.wsl_version
+                $wslUrl = Get-NeededWslUrl -Version $version
+            } catch { Write-RunLog 'helper.check' 'WARN' 'version.json not readable; C26 compares with 0.0.0.0' }
             $only = @()
             if ($Action -eq 'recheck') { $only = $SlateOpsCheck.RecheckIds }
-            $facts = Get-PcCheckFacts -ProgressJob $Action -ProgressIds $only
+            $facts = Get-PcCheckFacts -ProgressJob $Action -ProgressIds $only -WslUrl $wslUrl
             $items = @(Invoke-PcCheck -Facts $facts -PinnedWsl $pinned -Only $only)
             foreach ($item in $items) { Write-RunLog ('check.{0}' -f $item.id.ToLowerInvariant()) 'INFO' ('{0} {1}' -f $item.class, $item.code) }
             $verdict = Get-PcVerdict -Results $items
@@ -401,7 +406,7 @@ try {
             $feature = Enable-VirtualMachinePlatform -Layout $layout
             $msi = Join-Path (Join-Path $helperRoot 'payload') $version.wsl_msi_name
             Write-HelperProgress -Job 'pc' -Number 2 -Total 3 -Key 'wsl'
-            $wsl = Install-WslPackage -Layout $layout -MsiPath $msi -Sha256 $version.wsl_msi_sha256 -PinnedVersion $version.wsl_version
+            $wsl = Install-WslPackage -Layout $layout -MsiPath $msi -Sha256 $version.wsl_msi_sha256 -PinnedVersion $version.wsl_version -Url $version.wsl_url
             Write-HelperProgress -Job 'pc' -Number 3 -Total 3 -Key 'check'
             $restart = [bool]$feature.values.restart_needed -or ($wsl.values.ContainsKey('restart_needed') -and [bool]$wsl.values.restart_needed)
             if (@('present', 'installed') -notcontains $wsl.code) { $result = $wsl }

@@ -240,7 +240,7 @@ Test-Case 'N-2 import-distro keeps the data tree check but not the parent check 
     $tar = Join-Path $layout.Payload 'slateops-linux-0.2.0-amd64.tar'
     [System.IO.File]::WriteAllText($tar, 'rootfs')
     $hash = Get-FileSha256 -Path $tar
-    Write-JsonFile -Path (Join-Path $layout.Scripts 'version.json') -Value ([ordered]@{ schema_version = 1; version = '0.2.0'; wsl_version = '3.0.5.0'; wsl_msi_sha256 = ('0' * 64); linux_image_sha256 = $hash })
+    Write-JsonFile -Path (Join-Path $layout.Scripts 'version.json') -Value ([ordered]@{ schema_version = 1; version = '0.2.0'; wsl_version = '3.0.5.0'; wsl_url = 'https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.x64.msi'; wsl_msi_sha256 = ('0' * 64); linux_image_sha256 = $hash })
     Write-JsonFile -Path $layout.StateFile -Value ([ordered]@{ schema_version = 1; data_root = $layout.DataRoot; vhd_size_gb = 32 })
     Set-ExecRequest -Layout $layout -RequestText (Get-RequestText -Job 'import-distro') -InputBytes $null
     $env:SLATEOPS_STANDIN_MODE = 'big'
@@ -264,7 +264,7 @@ Test-Case 'S6 import-distro gives WSL the checked image itself, and a wrong SHA-
     $env:SLATEOPS_STANDIN_OUT = $seen
     try {
         foreach ($case in @(@{ sha = ('0' * 64); code = 'image_hash_mismatch' }, @{ sha = $hash; code = 'imported' })) {
-            Write-JsonFile -Path (Join-Path $layout.Scripts 'version.json') -Value ([ordered]@{ schema_version = 1; version = '0.2.0'; wsl_version = '3.0.5.0'; wsl_msi_sha256 = ('0' * 64); linux_image_sha256 = $case.sha })
+            Write-JsonFile -Path (Join-Path $layout.Scripts 'version.json') -Value ([ordered]@{ schema_version = 1; version = '0.2.0'; wsl_version = '3.0.5.0'; wsl_url = 'https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.x64.msi'; wsl_msi_sha256 = ('0' * 64); linux_image_sha256 = $case.sha })
             Set-ExecRequest -Layout $layout -RequestText (Get-RequestText -Job 'import-distro') -InputBytes $null
             $result = Invoke-ExecRequest -Layout $layout -WslPath $script:StandIn
             Assert-Equal $case.code $result.code

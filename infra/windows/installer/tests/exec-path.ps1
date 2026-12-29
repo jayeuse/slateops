@@ -584,7 +584,7 @@ try {
         [void][System.IO.Directory]::CreateDirectory($helperRoot)
         Copy-Item -LiteralPath $sourceScripts -Destination (Join-Path $helperRoot 'scripts') -Recurse
         $zero = '0' * 64
-        $versionJson = '{{"schema_version":1,"version":"{0}","wsl_version":"2.6.1.0","wsl_msi_sha256":"{1}","linux_image_sha256":"{1}"}}' -f $version, $zero
+        $versionJson = '{{"schema_version":1,"version":"{0}","wsl_version":"2.6.1.0","wsl_url":"https://github.com/microsoft/WSL/releases/download/2.6.1/wsl.2.6.1.0.x64.msi","wsl_msi_sha256":"{1}","linux_image_sha256":"{1}"}}' -f $version, $zero
         [System.IO.File]::WriteAllText((Join-Path $helperRoot 'scripts\version.json'), $versionJson, (New-Object System.Text.UTF8Encoding($false)))
         $payload = Join-Path $helperRoot 'payload'
         [void][System.IO.Directory]::CreateDirectory($payload)

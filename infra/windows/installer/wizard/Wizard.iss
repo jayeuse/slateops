@@ -106,10 +106,11 @@ const
   HORZRES = 8;
   P_CHECK = 0; P_RESTART = 1; P_BACK = 2; P_DATA = 3; P_ORG = 4; P_EMAIL = 5; P_BACKUP = 6; P_READY = 7;
   P_INSTALL = 8; P_KEY = 9; P_MAINT = 10; P_UPDATE = 11; P_COUNT = 12;
-  { W13b part 2 (M05): the WSL step's own limit: the idle check, msiexec with three 60 s waits
-    on code 1618, then 10 minutes for the engine status (F10). The wait between two idle
-    checks, and the planning time after which the update shows the slow line. }
-  WSL_LIMIT_MS = 1800000;
+  { W13b part 2 (M05): the WSL step's own limit: the download (20 minutes at most, S7), the
+    idle check, msiexec with three 60 s waits on code 1618, then 10 minutes for the engine
+    status (F10). The wait between two idle checks, and the planning time after which the
+    update shows the slow line. }
+  WSL_LIMIT_MS = 2700000;
   UPDATE_WAIT_MS = 30000;
   { AC-F5: the receive step waits for a busy engine at most this many times (5 minutes). }
   RECEIVE_BUSY_TRIES = 10;
@@ -3457,14 +3458,13 @@ begin
   RenderPage(P_RESTART);
 end;
 
-{ W14-D9: the WSL package comes out of the setup file from the timer (pc.unpack), then the
-  helper runs (StepFinished 'prep-unpack'). }
+{ The helper turns the feature on, and downloads and installs WSL when this PC needs it (S7). }
 procedure StartPrepare;
 begin
-  PrepState := 'unpack';
-  PrepOut := '';
+  PrepState := 'working';
+  PrepOut := NewOut('prepare-pc');
   PrepStartedAt := GetTickCount;
-  QueueExtract('wsl.*.msi', 'prep-unpack');
+  StartHelper('prepare-pc', RunId, PrepOut, '');
 end;
 
 { W14-D3 (rule 2.8, spec S05): the stage list that stays after the work, with "(already on this
@@ -3548,7 +3548,7 @@ begin
   SetNextCaption(CM('btn_next'));
   if ExtraButton <> nil then
     ExtraButton.Visible := False;
-  if (PrepState = 'unpack') or (PrepState = 'working') or (PrepState = 'saving') then
+  if (PrepState = 'working') or (PrepState = 'saving') then
   begin
     { W14-D5 (7.6 "S05 prepare"): the stages, the current action and the time so far. }
     AddProgress('prep', CM('s05_stages'), WaitStage('prep'), WaitActionText('prep'), PrepStartedAt);
@@ -3557,7 +3557,9 @@ begin
   else if PrepState = 'failed' then
   begin
     { 7.5: the component by its name. }
-    if Pos('prepare.wsl', PrepFailKey) = 1 then
+    if PrepFailKey = 'prepare.wsl.download_failed' then
+      AddFailure(CM('s05_title'), CM('failed_download'), True)
+    else if Pos('prepare.wsl', PrepFailKey) = 1 then
       AddFailure(CM('s05_title'), CM('s05_failed_wsl'), True)
     else
       AddFailure(CM('s05_title'), CM('s05_failed'), True);

@@ -126,6 +126,26 @@ Test-Case 'AC-1 C12 and C13: proxy, unreachable registry, clock off by more than
     Assert-Equal 'fix wrong 3' ('{0} {1} {2}' -f $late.class, $late.code, $late.values.offset_minutes)
 }
 
+Test-Case 'S7 C12 tests the address of the WSL package only on a PC that needs it, and names a blocked GitHub' {
+    $version = @{ wsl_version = [version]'3.0.5.0'; wsl_url = 'https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.x64.msi' }
+    function Get-WslPackageVersion { return $script:S7Wsl }
+    foreach ($case in @(@{ wsl = $null; url = $version.wsl_url }, @{ wsl = [version]'2.6.1.0'; url = $version.wsl_url }, @{ wsl = [version]'3.0.5.0'; url = '' }, @{ wsl = [version]'3.1.0.0'; url = '' })) {
+        $script:S7Wsl = $case.wsl
+        Assert-Equal $case.url (Get-NeededWslUrl -Version $version) ('installed: {0}' -f $case.wsl)
+    }
+    Assert-Equal @('ghcr.io', 'registry-1.docker.io') @((Get-InternetAddress).Keys)
+    $addresses = Get-InternetAddress -WslUrl $version.wsl_url
+    Assert-Equal @('ghcr.io', 'registry-1.docker.io', 'github.com') @($addresses.Keys)
+    Assert-Equal $version.wsl_url $addresses['github.com']
+    # The address reaches the reader; the reader is a stand-in, so nothing goes to GitHub.
+    function Get-InternetFact { param([string]$WslUrl = '') return @{ internet = @{ proxy = $false; hosts = @{ seen = $WslUrl } }; clock_offset_seconds = 0.0 } }
+    Assert-Equal $version.wsl_url (Get-PcCheckFacts -WslUrl $version.wsl_url).internet.hosts.seen
+    $blocked = Get-Check C12 @{ internet = @{ proxy = $false; hosts = @{ 'ghcr.io' = 'ok'; 'registry-1.docker.io' = 'ok'; 'github.com' = 'fail' } } }
+    Assert-Equal 'fix no_github' ('{0} {1}' -f $blocked.class, $blocked.code)
+    $offline = Get-Check C12 @{ internet = @{ proxy = $false; hosts = @{ 'ghcr.io' = 'fail'; 'registry-1.docker.io' = 'fail'; 'github.com' = 'fail' } } }
+    Assert-Equal 'fix no_connection' ('{0} {1}' -f $offline.class, $offline.code)
+}
+
 Test-Case 'AC-1 C14 names the program that holds port 80 or 443' {
     $used = Get-Check C14 @{ listeners = @(@{ port = 80; process_name = 'System'; ours = $false }, @{ port = 443; process_name = 'wslrelay'; ours = $true }) }
     Assert-Equal 'fix in_use' ('{0} {1}' -f $used.class, $used.code)

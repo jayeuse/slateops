@@ -622,20 +622,96 @@ function Enable-VirtualMachinePlatform {
     return New-StepResult -Code 'enabled_now' -MessageKey 'prepare.feature.enabled_now' -Values @{ restart_needed = $true }
 }
 
+function Save-WebFile {
+    # One GET into a file; redirects are followed. Throws on an HTTP error, a stall of 60 s, a
+    # body shorter than announced, and at the deadline (UTC).
+    param(
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][datetime]$Deadline
+    )
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $request = [System.Net.HttpWebRequest]::Create($Url)
+    $request.UserAgent = 'SlateOpsSetup/1.0'
+    $request.Timeout = 30000
+    $request.ReadWriteTimeout = 60000
+    try {
+        $response = $request.GetResponse()
+        $source = $response.GetResponseStream()
+        $target = [System.IO.File]::Create($Path)
+        try {
+            $buffer = New-Object byte[] 1048576
+            while (($read = $source.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                $target.Write($buffer, 0, $read)
+                if ([datetime]::UtcNow -gt $Deadline) { throw 'the download took too long' }
+            }
+            $length = $target.Length
+        } finally { $target.Dispose() }
+        if (($response.ContentLength -ge 0) -and ($length -ne $response.ContentLength)) { throw ('{0} of {1} bytes arrived' -f $length, $response.ContentLength) }
+    } finally { $request.Abort() }
+}
+
+function Save-WslPackage {
+    # S7 (docs/plans/installer-optimization.md): the pinned WSL MSI from GitHub, three tries.
+    # The file gets its name only after its SHA-256 matches, so a file with that name is
+    # complete and is not downloaded again. Codes: ready, hash_mismatch, download_failed.
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Url,
+        [Parameter(Mandatory = $true)][string]$MsiPath,
+        [Parameter(Mandatory = $true)][string]$Sha256,
+        [int]$LimitMinutes = 20,
+        [int]$WaitSeconds = 15
+    )
+    $step = 'prepare.wsl'
+    if (Test-Path -LiteralPath $MsiPath) { return New-StepResult -Code 'ready' -MessageKey 'prepare.wsl.ready' }
+    Write-HelperProgress -Job 'pc' -Number 2 -Total 3 -Key 'download'
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $MsiPath))
+    $part = $MsiPath + '.part'
+    $deadline = [datetime]::UtcNow.AddMinutes($LimitMinutes)
+    $code = 'download_failed'
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        Write-RunLog $step 'INFO' ('download {0}, try {1} of 3' -f $Url, $attempt)
+        $code = 'download_failed'
+        try {
+            Save-WebFile -Url $Url -Path $part -Deadline $deadline
+            $hash = Get-FileSha256 -Path $part
+            if ($hash -eq $Sha256) {
+                [System.IO.File]::Move($part, $MsiPath)
+                Write-RunLog $step 'INFO' ('downloaded; SHA-256 {0} matches' -f $hash)
+                Write-HelperProgress -Job 'pc' -Number 2 -Total 3 -Key 'wsl'
+                return New-StepResult -Code 'ready' -MessageKey 'prepare.wsl.ready'
+            }
+            $code = 'hash_mismatch'
+            Write-RunLog $step 'WARN' ('SHA-256 {0} of the download does not match the pinned value' -f $hash)
+        } catch { Write-RunLog $step 'WARN' ('download failed: {0}' -f $_.Exception.Message) }
+        if (($attempt -eq 3) -or ([datetime]::UtcNow -gt $deadline)) { break }
+        Start-Sleep -Seconds $WaitSeconds
+    }
+    Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+    Write-RunLog $step 'FAIL' ('no WSL package: {0}' -f $code)
+    return New-StepResult -Code $code -MessageKey ('prepare.wsl.{0}' -f $code)
+}
+
 function Install-WslPackage {
-    # Installs the pinned WSL MSI. The SHA-256 is checked right before msiexec; the MSI log is
-    # verbose. A newer installed WSL is kept (plan 7.4 rule 3).
+    # Installs the pinned WSL MSI; with -Url it downloads the MSI first (S7). The SHA-256 is
+    # checked right before msiexec; the MSI log is verbose. A newer installed WSL is kept
+    # (plan 7.4 rule 3).
     param(
         [Parameter(Mandatory = $true)][hashtable]$Layout,
         [Parameter(Mandatory = $true)][string]$MsiPath,
         [Parameter(Mandatory = $true)][string]$Sha256,
         [Parameter(Mandatory = $true)][version]$PinnedVersion,
+        [string]$Url = '',
         [int]$BusyWaitSeconds = 60
     )
     $installed = Get-WslPackageVersion
     if (($null -ne $installed) -and ($installed -ge $PinnedVersion)) {
         Write-RunLog 'prepare.wsl' 'INFO' ('WSL {0} is installed (pinned {1}); not changed' -f $installed, $PinnedVersion)
         return New-StepResult -Code 'present' -MessageKey 'prepare.wsl.present' -Values @{ restart_needed = $false }
+    }
+    if ($Url) {
+        $saved = Save-WslPackage -Url $Url -MsiPath $MsiPath -Sha256 $Sha256
+        if ($saved.code -ne 'ready') { return $saved }
     }
     $record = Read-WindowsChanges -Layout $Layout
     if (-not $record.Contains('wsl_version_before_setup')) {
@@ -676,9 +752,10 @@ function Install-WslPackage {
 function Invoke-UpdateWsl {
     # W13b-5 (plan 7.4, 10.3 F10): the WSL step of the update path. Only a WSL older than the
     # pinned one is replaced, and only while the engine status reports engine_idle (on
-    # engine_busy the setup program asks again later). Install-WslPackage checks the SHA-256
-    # right before msiexec. Then the engine must answer status within BackSeconds of the
-    # msiexec end, else wsl_not_back (F10).
+    # engine_busy the setup program asks again later). The download comes before that question,
+    # because it takes minutes (S7). Install-WslPackage checks the SHA-256 right before
+    # msiexec. Then the engine must answer status within BackSeconds of the msiexec end, else
+    # wsl_not_back (F10).
     param(
         [Parameter(Mandatory = $true)][hashtable]$Layout,
         [Parameter(Mandatory = $true)][string]$RunId,
@@ -694,6 +771,8 @@ function Invoke-UpdateWsl {
         Write-RunLog $step 'INFO' ('WSL {0} is installed (pinned {1}); not changed' -f $installed, $pinned)
         return New-StepResult -Code 'present' -MessageKey 'update.wsl.present'
     }
+    $saved = Save-WslPackage -Url ([string](Get-DictValue $Version 'wsl_url')) -MsiPath $MsiPath -Sha256 ([string]$Version['wsl_msi_sha256'])
+    if ($saved.code -ne 'ready') { return $saved }
     $status = Get-EngineStatus -Layout $Layout -RunId $RunId -WindowsPartVersion ([string]$Version['version'])
     if ($status.code -ne 'ok') {
         Write-RunLog $step 'WARN' ('no engine status ({0}); WSL not changed' -f $status.code)
