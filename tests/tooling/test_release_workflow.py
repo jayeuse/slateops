@@ -195,7 +195,12 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
     def test_archives_are_copied_from_the_pushed_digest_and_checked_before_signing(self):
         # D1 and W3-2: the archive holds the pushed digest; a bad archive signs nothing.
         images = self.jobs["images"]
-        self.assertEqual(images.count("outputs: type=image,oci-mediatypes=true\n"), 2)
+        # zstd level 19 also for the layers of the base images (installer optimization, S5).
+        output = (
+            "outputs: type=image,oci-mediatypes=true,compression=zstd,"
+            "compression-level=19,force-compression=true\n"
+        )
+        self.assertEqual(images.count(output), 2)
         self.assertIn(
             'skopeo copy --preserve-digests --src-authfile "$HOME/.docker/config.json"', images
         )

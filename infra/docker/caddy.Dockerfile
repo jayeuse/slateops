@@ -4,6 +4,9 @@
 # caddy-license: v2.11.9 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 FROM caddy@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
 
+# The empty image below repeats the version, so it must be the one of this base image.
+RUN [ "$CADDY_VERSION" = "v2.11.9" ]
+
 RUN setcap -r /usr/bin/caddy \
     && chown -R 1000:1000 /config /data \
     && mkdir -p /srv/slateops-trust /srv/slateops-trust-page
@@ -11,6 +14,16 @@ RUN setcap -r /usr/bin/caddy \
 # The trust page (TASK-0088) is part of the image; the engine's public trust files are
 # mounted read-only at /srv/slateops-trust, the template root (TASK-0089 R3, R5).
 COPY --chown=0:0 --chmod=0644 infra/caddy/trust/index.html /srv/slateops-trust-page/index.html
+
+# One layer: setcap writes the Caddy program again, so a layer on top of the base image would
+# carry it twice. The empty image needs every setting that the base image gave.
+FROM scratch
+COPY --from=0 / /
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ENV CADDY_VERSION=v2.11.9
+ENV XDG_CONFIG_HOME=/config
+ENV XDG_DATA_HOME=/data
+WORKDIR /srv
 
 USER 1000:1000
 

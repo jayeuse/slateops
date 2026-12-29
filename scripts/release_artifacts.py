@@ -299,14 +299,14 @@ def image_info(reference: str, archive: Path) -> dict[str, object]:
     }
 
 
-# The largest size in bytes of each part of the setup file: the published 1.0.1 build plus
-# 5 percent (docs/plans/installer-optimization.md, S1). A slice that makes a part smaller
+# The largest size in bytes of each part of the setup file (docs/plans/installer-optimization.md):
+# the expected size plus about 5 percent. A slice that makes a part smaller
 # lowers its cap; raise a cap only when the plan or the owner accepts the growth.
 SIZE_CAPS = {
-    "server": 107_000_000,
-    "caddy": 40_400_000,
+    "server": 90_000_000,
+    "caddy": 23_200_000,
     "linux": 246_000_000,
-    "setup": 321_000_000,
+    "setup": 272_000_000,
 }
 
 

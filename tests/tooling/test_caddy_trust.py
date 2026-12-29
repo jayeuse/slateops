@@ -228,6 +228,35 @@ class TrustImageAndMountTests(unittest.TestCase):
         # R5: the page never goes into the template root.
         self.assertNotIn(f"{TRUST_ROOT}/index.html", "\n".join(lines))
 
+    def test_the_shipped_image_is_one_copy_of_the_prepared_files(self) -> None:
+        # docs/plans/installer-optimization.md, S5: a change to a file of the base image adds
+        # that file a second time (the Caddy program is most of the image).
+        text = (ROOT / "infra/docker/caddy.Dockerfile").read_text()
+        prepared, shipped = text.split("\nFROM scratch\n")
+        steps = re.findall(r"(?m)^([A-Z]+) (.+)$", shipped)
+        self.assertEqual(
+            [step for step in steps if step[0] in ("ADD", "COPY", "RUN")],
+            [("COPY", "--from=0 / /")],
+        )
+        # What the base image sets and the empty one does not have.
+        settings = dict(value.split("=", 1) for name, value in steps if name == "ENV")
+        pinned = re.search(r"(?m)^# caddy-license: (\S+) ", text)
+        assert pinned is not None
+        self.assertEqual(
+            settings,
+            {
+                "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "CADDY_VERSION": pinned[1],
+                "XDG_CONFIG_HOME": "/config",
+                "XDG_DATA_HOME": "/data",
+            },
+        )
+        self.assertIn(("WORKDIR", "/srv"), steps)
+        self.assertIn(("USER", "1000:1000"), steps)
+        self.assertIn(("ENTRYPOINT", '["caddy"]'), steps)
+        # The build stops when the base image has another version than the one written here.
+        self.assertIn(f'RUN [ "$CADDY_VERSION" = "{pinned[1]}" ]\n', prepared)
+
     def test_r3_the_engine_overlay_image_and_generator_name_one_trust_root(self) -> None:
         sys.path.insert(0, str(ROOT / "packaging"))
         install = __import__("engine.install", fromlist=["TRUST_MOUNT"])
