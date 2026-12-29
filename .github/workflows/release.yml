@@ -62,7 +62,8 @@ jobs:
     # attestations, so the pushed digest is the one that the archive holds, cosign signs,
     # the attestation names and the manifest lists. No build cache: each release builds
     # every layer again from the tagged sources and the digest-pinned base images. Every
-    # layer, also of the base images, is zstd level 19: smaller, and faster to unpack.
+    # layer, also of the base images, is zstd: smaller, and faster to unpack.
+    # Level 19 selects the strongest level of BuildKit, which packs about like `zstd -7`.
     # Test builds push to private GHCR packages; the setup payload uses the archives.
     needs: check
     runs-on: ubuntu-latest
