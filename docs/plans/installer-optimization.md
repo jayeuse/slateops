@@ -1,6 +1,6 @@
 # Installer optimization
 
-> **Status: in progress (2026-12-29), PR #393, #394.** S1 to S3 are built. The owner approved the plan and the decisions below on 2026-12-29.
+> **Status: in progress (2026-12-29), PR #393 to #395.** S1 to S3 are built. The owner approved the plan and the decisions below on 2026-12-29.
 
 The [installer plan](windows-installer.md) stays the contract for how setup works. This plan makes setup smaller, faster and more reliable, and changes no safety check.
 
