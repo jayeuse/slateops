@@ -107,6 +107,9 @@ customize() {
     rm -f "$root/etc/apt/sources.list" "$root/etc/apt/apt.conf.d/99mmdebstrap" \
         "$root/etc/dpkg/dpkg.cfg.d/99mmdebstrap"
 
+    # The index that install-info writes after the installation; no info page is installed.
+    rm -f "$root/usr/share/info/dir" "$root/usr/share/info/dir.old"
+
     chroot "$root" systemctl enable containerd.service docker.service chrony.service \
         slateops-interop-off.service
     log "enabled: containerd.service docker.service chrony.service slateops-interop-off.service"
