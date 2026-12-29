@@ -7,8 +7,8 @@ manifest through the Docker API and writes whole-number progress for ``status``.
 
 ``bytes_total`` is the sum of the layer sizes that the daemon has reported so far, so it
 grows during the pull; the Windows side shows it for display only (plan 3.2 rule 2).
-Time-outs and HTTP 429 get three tries in all (two retries, after 30 s and then 90 s);
-the other classes stop at once (plan 10.7).
+Dropped connections, time-outs and HTTP 429 get three tries in all, with the waits in
+``WAITS``; the other classes stop at once (plan 10.7).
 """
 
 from __future__ import annotations
