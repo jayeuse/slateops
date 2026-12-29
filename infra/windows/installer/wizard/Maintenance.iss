@@ -1298,7 +1298,7 @@ begin
     else if Code = 'download_failed' then
       UpdFail(1, CM('failed_download'), True)
     else
-      UpdFail(1, CM('s05_failed'), Code <> 'hash_mismatch');
+      UpdFail(1, CM('s05_failed_wsl'), True);
   end
   else if UpdPhase = 'scripts' then
   begin

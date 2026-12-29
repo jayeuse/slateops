@@ -684,7 +684,7 @@ function Save-WslPackage {
             $code = 'hash_mismatch'
             Write-RunLog $step 'WARN' ('SHA-256 {0} of the download does not match the pinned value' -f $hash)
         } catch { Write-RunLog $step 'WARN' ('download failed: {0}' -f $_.Exception.Message) }
-        if (($attempt -eq 3) -or ([datetime]::UtcNow -gt $deadline)) { break }
+        if (($attempt -eq 3) -or ([datetime]::UtcNow.AddSeconds($WaitSeconds) -ge $deadline)) { break }
         Start-Sleep -Seconds $WaitSeconds
     }
     Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue

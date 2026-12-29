@@ -113,6 +113,9 @@ Test-Case 'S7 the WSL package is downloaded only when needed, three times at mos
         Assert-Equal '3 2 0' ('{0} {1} {2}' -f $script:S7Urls.Count, $script:S7Waits, $script:S7Msi) 'tries, waits, msiexec'
         Assert-Equal 0 @(Get-ChildItem -LiteralPath $payload -Force).Count 'no part of a failed download stays'
     }
+    # A wait that would pass the time limit is not started, so no try begins after it.
+    Assert-Equal 'download_failed' (& { $script:S7Outcomes = @('cut', 'cut'); $script:S7Urls = @(); $script:S7Waits = 0; Save-WslPackage -Url $url -MsiPath $msi -Sha256 ('0' * 64) -LimitMinutes 1 -WaitSeconds 60 }).code
+    Assert-Equal '1 0' ('{0} {1}' -f $script:S7Urls.Count, $script:S7Waits) 'tries, waits'
     Assert-Equal 'installed' (& $run @('cut', 'good'))
     Assert-Equal @($url, $url) $script:S7Urls
     Assert-Equal 1 $script:S7Msi

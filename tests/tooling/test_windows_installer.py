@@ -514,6 +514,12 @@ class InstallerReleaseJobTest(unittest.TestCase):
             routine(raw, "procedure PollUpdate;\nvar"),
             r"Code = 'download_failed' then\s+UpdFail\(1, CM\('failed_download'\), True\)",
         )
+        # Any other code of the WSL step names WSL, and Try again downloads it again.
+        self.assertRegex(
+            routine(raw, "procedure PollUpdate;\nvar"),
+            r"else\s+UpdFail\(1, CM\('s05_failed_wsl'\), True\);\s+end\s+"
+            r"else if UpdPhase = 'scripts'",
+        )
 
     def test_s7_the_wizard_waits_longer_than_the_download_can_take(self) -> None:
         windows = (INSTALLER / "scripts/lib/Windows.ps1").read_text(encoding="ascii")
