@@ -939,6 +939,23 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("uv run pytest ../packaging/engine/tests\n", quality)
         self.assertIn("--no-cov --basetemp .engine-tests", quality)
 
+    def test_the_caddy_image_is_built_as_the_release_builds_it_and_then_started(self):
+        # docs/plans/installer-optimization.md, S5: only a release built caddy.Dockerfile, so a
+        # defect showed there first.
+        options = "oci-mediatypes=true,compression=zstd,compression-level=19,force-compression=true"
+        job = (
+            self.source("backend.yml").split("\n  container:\n", 1)[1].split("\n  verify:\n", 1)[0]
+        )
+        build, check = job.split("- name: Build the Caddy image", 1)[1].split("- name: ", 1)
+        self.assertIn("file: infra/docker/caddy.Dockerfile", build)
+        self.assertIn("push: false", build)
+        self.assertIn(options, build)
+        self.assertIn(options, self.source("release.yml"))
+        self.assertIn("skopeo copy --preserve-digests", check)
+        self.assertIn("size-cap --kind caddy", check)
+        # A file capability on the program stops this start, as it does in the real stack.
+        self.assertIn("(docker run --rm --cap-drop ALL --security-opt no-new-privileges)", check)
+
     def test_unified_server_image_uses_injected_process_configuration(self):
         source = (ROOT / "infra/docker/backend.Dockerfile").read_text()
         runtime_stage = source.rsplit("FROM python:3.14-slim", 1)[1]

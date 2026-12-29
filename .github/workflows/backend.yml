@@ -324,6 +324,34 @@ jobs:
           tags: slateops-server:ci
           cache-from: type=gha,scope=slateops-server
           cache-to: type=gha,mode=max,scope=slateops-server
+      - name: Build the Caddy image with the layer options of the release
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: infra/docker/caddy.Dockerfile
+          platforms: linux/amd64
+          push: false
+          outputs: |
+            type=oci,dest=${{ runner.temp }}/caddy-built.oci.tar,oci-mediatypes=true,compression=zstd,compression-level=19,force-compression=true
+            type=docker,name=slateops-caddy:ci
+          provenance: false
+          sbom: false
+      - name: Check the archive and start the Caddy image as the stack does
+        # Only a release used this image before: a copy that skopeo converts, a second layer, a
+        # lost setting or a file capability has to stop here (installer optimization, S5).
+        run: |
+          archive="$RUNNER_TEMP/caddy.oci.tar"
+          skopeo copy --preserve-digests "oci-archive:$RUNNER_TEMP/caddy-built.oci.tar" \
+            "oci-archive:$archive:slateops-caddy:ci"
+          python3 scripts/release_artifacts.py size-cap --kind caddy --file "$archive"
+          echo "Caddy archive: $(stat --format %s "$archive") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$(docker image inspect --format '{{len .RootFS.Layers}}' slateops-caddy:ci)" = 1
+          start=(docker run --rm --cap-drop ALL --security-opt no-new-privileges)
+          "${start[@]}" slateops-caddy:ci version | grep -F "$(sed -n 's/^ENV CADDY_VERSION=//p' infra/docker/caddy.Dockerfile)"
+          "${start[@]}" --entrypoint sh slateops-caddy:ci -euc '
+            test "$(id -u):$(id -g) $PWD" = "1000:1000 /srv"
+            test -w "$XDG_CONFIG_HOME" && test -w "$XDG_DATA_HOME"
+            test -r /srv/slateops-trust-page/index.html && test ! -w /srv/slateops-trust-page/index.html'
 
   verify:
     name: backend-verify
