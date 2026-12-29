@@ -2458,13 +2458,10 @@ end;
 
 { An older setup file changes nothing (installer optimization S3): its Repair would put older
   files over a newer installation. It offers the installed settings program, then closes. }
-function OlderSetupStops: Boolean;
+procedure ShowOlderSetup;
 var
   Folder: String;
 begin
-  Result := OlderSetup;
-  if not Result then
-    Exit;
   Log('This setup file (' + SetupVersion + ') is older than the installed version ' + InstalledVersion + '; it closes.');
   if ConfirmBox(FM2('older_setup', InstalledVersion, SetupVersion), CM('older_setup_help'), CM('older_setup_open'), CM('btn_close'))
     and RegQueryStringValue(HKLM64, UNINSTALL_KEY, 'InstallLocation', Folder) then

@@ -512,7 +512,7 @@ procedure StartCloseFlow(Flow, After: String); forward;
 procedure PollCloseFlow; forward;
 function CloseFlowRunning: Boolean; forward;
 function SettingsEntry: Boolean; forward;
-function OlderSetupStops: Boolean; forward;
+procedure ShowOlderSetup; forward;
 #ifdef SelfTest
 procedure RunSelfTest; forward;
 #ifdef Screenshots
@@ -6558,6 +6558,12 @@ begin
     EntryScreen := 'S01';
   { W13b P2-1: a newer setup file opens M05; the settings program never updates and opens M01. }
   InstalledVersion := JsonValue(Text, 'installed');
+  if OlderSetup then
+  begin
+    ShowOlderSetup;
+    Result := False;
+    Exit;
+  end;
   if (EntryScreen = 'M05') and SETTINGS_BUILD then
     EntryScreen := 'M01';
   if EntryScreen = 'M01' then
@@ -6581,7 +6587,7 @@ begin
   if EntryNext = 'S07' then
     PrepState := 'done';
   { W9: the settings program opens only M01, or saves a report from the Start menu. }
-  Result := SettingsEntry and not OlderSetupStops;
+  Result := SettingsEntry;
 end;
 
 procedure NoticesClick(Sender: TObject; const Link: String; LinkType: TSysLinkType);

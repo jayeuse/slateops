@@ -97,7 +97,7 @@ Test-Case 'S3 C07 needs 2 GB on the drive where setup unpacks its files, whateve
 Test-Case 'S3 the drive facts mark the one drive that holds the temporary files' {
     $marked = @(Get-DriveFact | Where-Object { $_.temp })
     Assert-Equal 1 $marked.Count
-    Assert-Equal ([System.IO.Path]::GetPathRoot([System.IO.Path]::GetTempPath()).Substring(0, 2)) $marked[0].letter
+    Assert-Equal ([System.IO.Path]::GetPathRoot([System.IO.Path]::GetTempPath()).Substring(0, 2).ToUpperInvariant()) $marked[0].letter
 }
 
 Test-Case 'AC-O1 C08 only records a waiting restart and never blocks setup, and names the values that are set' {

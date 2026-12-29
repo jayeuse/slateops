@@ -444,7 +444,7 @@ function Get-SetupEntry {
     # Spec 4.1: the first screen from Windows-side records only: the saved progress, then the
     # installed version (W8): this setup newer gives M05 (W13b), the same or older gives M01.
     # 'older' marks an older setup file: it must not repair or change a newer installation, so
-    # it only offers the settings program of that installation (OlderSetupStops).
+    # it only offers the settings program of that installation (ShowOlderSetup).
     # DEC-0041 (AC-W4): setup is a complete installation or nothing. A finished install shows its
     # recovery key (S14). AC-W9: a restart that setup asked for before Install continues and
     # removes nothing: the S05 restart and a check restart after S05 (mark prepared: S11 "Restart

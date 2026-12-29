@@ -775,8 +775,12 @@ class W9ReviewCorrectionTest(unittest.TestCase):
     def test_an_older_setup_file_changes_nothing_and_offers_the_settings_program(self) -> None:
         # docs/plans/installer-optimization.md, S3.
         start = routine(self.raw, "function InitializeSetup(): Boolean;")
-        self.assertIn("Result := SettingsEntry and not OlderSetupStops;", start)
-        older = routine(self.raw, "function OlderSetupStops: Boolean;\nvar")
+        self.assertRegex(
+            start, r"if OlderSetup then\s+begin\s+ShowOlderSetup;\s+Result := False;\s+Exit;\s+end;"
+        )
+        # Before any helper of the maintenance mode runs.
+        self.assertLess(start.index("ShowOlderSetup"), start.index("RunHelper('account-sid'"))
+        older = routine(self.raw, "procedure ShowOlderSetup;\nvar")
         self.assertIn(
             "OlderSetup := (Pos('\"older\":true', Text) > 0) and not SETTINGS_BUILD;", start
         )
