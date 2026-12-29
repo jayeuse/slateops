@@ -7,6 +7,7 @@ The files are read as data, with Compose's merge tags kept as markers; the relea
 from __future__ import annotations
 
 import importlib
+import re
 import sys
 import unittest
 from dataclasses import dataclass
@@ -139,6 +140,46 @@ class InstallerOverlayTests(unittest.TestCase):
         self.assertIn("studio", base["api-gw"]["depends_on"])
         self.assertEqual(base["storage"]["environment"]["ENABLE_IMAGE_TRANSFORMATION"], "true")
         self.assertNotIn("compose.installer.yaml", (ROOT / "scripts" / "dev.py").read_text())
+
+
+PROBE_FIELDS = ("interval", "timeout", "start_period", "start_interval")
+
+
+def probe(service: str) -> dict[str, int]:
+    """The health check of a customer service; the api has its own in the server image."""
+    check = merged()[service].get("healthcheck")
+    if check is None:
+        text = (ROOT / "infra/docker/backend.Dockerfile").read_text()
+        options = re.search(r"(?m)^HEALTHCHECK (.*?) CMD ", text)
+        assert options is not None
+        flags = (option.removeprefix("--").split("=") for option in options[1].split())
+        check = {name.replace("-", "_"): value for name, value in flags}
+    values = {name: int(str(check[name]).removesuffix("s")) for name in PROBE_FIELDS}
+    return {**values, "retries": int(check["retries"])}
+
+
+class StartProbeTests(unittest.TestCase):
+    """docs/plans/installer-optimization.md, S4."""
+
+    def test_a_starting_service_is_probed_often_and_a_broken_one_fails_in_time(self) -> None:
+        for service in (*compose.PROVIDER_SERVICES, "api"):
+            with self.subTest(service=service):
+                check = probe(service)
+                # Docker uses the start interval only inside the start period.
+                self.assertLessEqual(check["start_interval"], 2)
+                self.assertGreaterEqual(check["start_period"], 30)
+                # The idle cost does not grow: after the start, the steady interval holds.
+                self.assertGreaterEqual(check["interval"], 5)
+                # A service that never answers is unhealthy before the engine stops waiting.
+                steady = check["retries"] * (check["interval"] + check["timeout"])
+                self.assertLess(check["start_period"] + steady, compose.HEALTH_SECONDS)
+
+    def test_the_api_has_a_start_period_for_a_slow_pc(self) -> None:
+        # After the start period, the next probe can be 30 s away.
+        self.assertGreaterEqual(probe("api")["start_period"], 60)
+
+    def test_the_engine_sees_a_healthy_service_within_a_second(self) -> None:
+        self.assertLessEqual(compose.POLL_SECONDS, 1.0)
 
 
 if __name__ == "__main__":

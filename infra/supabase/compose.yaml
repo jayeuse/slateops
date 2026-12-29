@@ -36,6 +36,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 30s
+      start_interval: 2s
     security_opt:
       - no-new-privileges:true
     networks:
@@ -99,6 +101,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 3
+      start_period: 30s
+      start_interval: 2s
     user: "1000:1000"
     read_only: true
     tmpfs:
@@ -191,6 +195,7 @@ services:
       # Storage runs its schema migrations before it listens: 11 s alone, past 25 s when
       # several stacks start together. A passing check still ends the grace period at once.
       start_period: 60s
+      start_interval: 2s
     user: "1000:1000"
     read_only: true
     tmpfs:
@@ -248,6 +253,7 @@ services:
       retries: 3
       # Realtime migrates its own and the tenant schema before it listens.
       start_period: 60s
+      start_interval: 2s
     user: "65534:65534"
     read_only: true
     tmpfs:
@@ -369,6 +375,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
+      start_period: 30s
+      start_interval: 2s
     user: "1000:1000"
     read_only: true
     tmpfs:

@@ -51,5 +51,8 @@ ENV SLATEOPS_VERSION=$SLATEOPS_VERSION
 
 USER appuser
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['BACKEND_PORT'] + '/api/health', timeout=2).read()"]
+# While the api starts, Docker probes it every 2 s, so an install, an update and a restart go on
+# as soon as it answers; the first passing probe ends the start period. A start that takes
+# longer than the start period waits for the 30 s interval.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --start-interval=2s --retries=3 CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['BACKEND_PORT'] + '/api/health', timeout=2).read()"]
 CMD ["python", "-m", "app"]
