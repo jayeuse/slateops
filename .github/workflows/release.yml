@@ -678,9 +678,9 @@ jobs:
     # W8 (TASK-0094): the one setup file SlateOpsSetup-<version>.exe (plan 5.2). Built with
     # the pinned Inno Setup on Windows from this run's own artifacts: the Linux image, the
     # five receive parts (engine bundle, signed manifest and its bundle, our two image
-    # archives), the notices and the source offer, plus the pinned WSL package (the newest
-    # stable WSL at the W8 build, checked by its GitHub asset digest). version.json carries
-    # the version and both SHA-256 values. W8-7: the file stays below 2 GiB.
+    # archives), the notices and the source offer. version.json carries the version, both
+    # SHA-256 values and the address of the pinned WSL package (the newest stable WSL at the
+    # W8 build, checked by its GitHub asset digest). W8-7: the file stays below 2 GiB.
     needs: [check, images, engine-bundle, linux-image, manifest, notices]
     runs-on: windows-latest
     timeout-minutes: 40
@@ -718,6 +718,8 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: gzip -d "payload/slateops-linux-$VERSION-amd64.tar.gz"
       - name: Download the pinned WSL package and write version.json
+        # The setup file does not carry the package: a PC that needs it downloads it (S7). This
+        # download proves that the address gives the pinned file.
         shell: powershell
         env:
           VERSION: ${{ needs.check.outputs.version }}
@@ -727,13 +729,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
-          $msi = Join-Path 'payload' ('wsl.{0}.x64.msi' -f $env:WSL_VERSION)
+          $msi = Join-Path $env:RUNNER_TEMP ('wsl.{0}.x64.msi' -f $env:WSL_VERSION)
           Invoke-WebRequest -Uri $env:WSL_URL -OutFile $msi -UseBasicParsing
           $hash = (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($hash -ne $env:WSL_SHA256) { throw "WSL package SHA-256 $hash does not match the pin." }
           $image = Join-Path 'payload' ('slateops-linux-{0}-amd64.tar' -f $env:VERSION)
           $imageHash = (Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash.ToLowerInvariant()
-          $json = '{{"schema_version":1,"version":"{0}","wsl_version":"{1}","wsl_msi_sha256":"{2}","linux_image_sha256":"{3}"}}' -f $env:VERSION, $env:WSL_VERSION, $hash, $imageHash
+          $json = '{{"schema_version":1,"version":"{0}","wsl_version":"{1}","wsl_url":"{2}","wsl_msi_sha256":"{3}","linux_image_sha256":"{4}"}}' -f $env:VERSION, $env:WSL_VERSION, $env:WSL_URL, $hash, $imageHash
           [System.IO.File]::WriteAllText((Join-Path (Resolve-Path 'payload') 'version.json'), $json, (New-Object System.Text.UTF8Encoding($false)))
           Get-Content -LiteralPath 'payload\version.json'
       - name: Install the pinned Inno Setup and build the setup file

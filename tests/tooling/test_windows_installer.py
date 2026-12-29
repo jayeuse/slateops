@@ -484,6 +484,57 @@ class InstallerReleaseJobTest(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertIn(f'"{key}":', self.job)
 
+    def test_s7_the_setup_file_names_the_wsl_package_and_does_not_carry_it(self) -> None:
+        # The release still downloads the package, to prove the address and the SHA-256, but
+        # outside the payload folder. The PC downloads it only when it needs it.
+        step = self.job.split("- name: Download the pinned WSL package", 1)[1].split("- name:", 1)[
+            0
+        ]
+        self.assertIn("$msi = Join-Path $env:RUNNER_TEMP ", step)
+        self.assertIn('"wsl_url":"{2}"', step)
+        self.assertRegex(step, r"-f \$env:VERSION, \$env:WSL_VERSION, \$env:WSL_URL, \$hash,")
+        source = (INSTALLER / "SlateOpsSetup.iss").read_text(encoding="utf-8")
+        self.assertNotIn("wsl.*", source)
+        raw = pascal_code()
+        self.assertNotRegex(raw, r"QueueExtract\('[^']*wsl")
+        prepare = routine(raw, "procedure StartPrepare;")
+        self.assertIn("StartHelper('prepare-pc', RunId, PrepOut, '');", prepare)
+
+    def test_s7_a_failed_download_and_a_blocked_github_have_their_own_text(self) -> None:
+        copy = read_copy()
+        for key in ("c12_no_github", "failed_download"):
+            with self.subTest(key=key):
+                self.assertTrue(copy.get(key), key)
+        raw = pascal_code()
+        self.assertIn(
+            "if PrepFailKey = 'prepare.wsl.download_failed' then",
+            routine(raw, "procedure RenderRestart;\nvar"),
+        )
+        self.assertRegex(
+            routine(raw, "procedure PollUpdate;\nvar"),
+            r"Code = 'download_failed' then\s+UpdFail\(1, CM\('failed_download'\), True\)",
+        )
+        # Any other code of the WSL step names WSL, and Try again downloads it again.
+        self.assertRegex(
+            routine(raw, "procedure PollUpdate;\nvar"),
+            r"else\s+UpdFail\(1, CM\('s05_failed_wsl'\), True\);\s+end\s+"
+            r"else if UpdPhase = 'scripts'",
+        )
+
+    def test_s7_the_wizard_waits_longer_than_the_download_can_take(self) -> None:
+        windows = (INSTALLER / "scripts/lib/Windows.ps1").read_text(encoding="ascii")
+        minutes = re.search(r"\[int\]\$LimitMinutes = ([0-9]+)", windows)
+        self.assertIsNotNone(minutes)
+        download = int(minutes.group(1)) * 60000 + 60000  # one stalled read more
+        raw = pascal_code()
+        limits = {
+            name: int(re.search(rf"{name} = ([0-9]+);", raw).group(1))
+            for name in ("DATA_LIMIT_MS", "WSL_LIMIT_MS")
+        }
+        # S05: three 60 s waits on code 1618. M05: also the idle check and 10 minutes after msiexec.
+        self.assertGreater(limits["DATA_LIMIT_MS"], download + 3 * 60000)
+        self.assertGreater(limits["WSL_LIMIT_MS"], download + 4 * 60000 + 600000)
+
 
 def read_copy() -> dict[str, str]:
     text = COPY.read_text(encoding="utf-8").split("[CustomMessages]\n", 1)[1]
@@ -1083,7 +1134,7 @@ def routines(code: str) -> dict[str, str]:
 ENGINE_PROGRESS = ROOT / "packaging/engine/progress.py"
 # Spec 7.6 helper keys (parent decision: final), as the copy names them: step_<group>_<key>.
 HELPER_STEP_KEYS = (
-    "pc_unpack", "pc_vmp", "pc_wsl", "pc_busy", "pc_check", "data_unpack", "data_folder",
+    "pc_download", "pc_vmp", "pc_wsl", "pc_busy", "pc_check", "data_unpack", "data_folder",
     "bg_service", "bg_wslconfig", "bg_import", "bg_restore_kept", "bg_import_kept", "bg_start",
     "bg_kept_status", "backup_check", "win_firewall", "win_hosts", "win_trust", "win_power",
     "win_lid", "win_https", "repair_r7", "repair_account", "repair_tasks", "repair_firewall",

@@ -23,7 +23,7 @@ Setup checks these items before it changes anything (spec S02; Copy.iss `s03_sui
 | Memory | 16 GB. Windows must be able to use at least 12 GB. | plan 4.2, R4; spec C05; Checks.ps1 |
 | Free space | 15 GB free on one drive inside the server PC, and 2 GB free on the Windows drive. USB and network drives cannot hold the data. | plan 4.2, R5; spec C07, S07 |
 | Network | Connected, and set as a Private network. Not a company network that an IT department manages. | plan 4.2, R6; spec C09 to C11 |
-| Internet | Needed during setup. Setup cannot use a proxy server. | plan 4.2, R8; spec C12 |
+| Internet | Needed during setup. Setup cannot use a proxy server. The network must allow github.com, ghcr.io and Docker Hub. | plan 4.2, R8; spec C12 |
 | Clock | Correct to within 30 seconds. Turn on "Set time automatically". | spec C13 |
 | Web connection | No other program uses it, for example a web server program. | spec C14 |
 | Security policy | No policy that records the commands that programs run | plan 4.2, R7; spec C18 |

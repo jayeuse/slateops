@@ -1088,11 +1088,11 @@ begin
     UpdFail(3, UpdStepText(JobCode), True);
 end;
 
-{ The receive parts and the WSL package of this setup; not the Linux image. W14-D9: one file
+{ The receive parts of this setup; not the Linux image. W14-D9: one file
   per timer tick (upd.unpack); StepFinished 'upd-unpack' copies them (update-prepare). }
 procedure ExtractUpdateParts;
 begin
-  QueueExtract('slateops-engine-*|slateops-server-*|slateops-caddy-*|release-manifest.json|release-manifest.json.sigstore.json|wsl.*', 'upd-unpack');
+  QueueExtract('slateops-engine-*|slateops-server-*|slateops-caddy-*|release-manifest.json|release-manifest.json.sigstore.json', 'upd-unpack');
 end;
 
 procedure StartUpdate;
@@ -1295,8 +1295,10 @@ begin
       UpdFail(1, CM('m05_unreachable'), True)
     else if Code = 'helper_timeout' then
       UpdFail(1, CM('av_blocked'), True)
+    else if Code = 'download_failed' then
+      UpdFail(1, CM('failed_download'), True)
     else
-      UpdFail(1, CM('s05_failed'), Code <> 'hash_mismatch');
+      UpdFail(1, CM('s05_failed_wsl'), True);
   end
   else if UpdPhase = 'scripts' then
   begin
@@ -1681,13 +1683,6 @@ begin
     ForceClose := True;
     WizardForm.Close;
   end
-  else if ForTag = 'prep-unpack' then
-  begin
-    PrepOut := NewOut('prepare-pc');
-    PrepState := 'working';
-    StartHelper('prepare-pc', RunId, PrepOut, '');
-    RenderPage(P_RESTART);
-  end
   else if ForTag = 'prep-save' then
   begin
     PrepState := 'restart';
@@ -1990,7 +1985,7 @@ begin
     else if PrepState = 'working' then
     begin
       HelperStep(PrepOut, Job, Key, Number, Total);
-      if (Key = 'wsl') or (Key = 'busy') then Result := 2
+      if (Key = 'download') or (Key = 'wsl') or (Key = 'busy') then Result := 2
       else if Key = 'check' then Result := 3;
     end;
   end
@@ -2087,8 +2082,7 @@ begin
   end
   else if Kind = 'prep' then
   begin
-    if PrepState = 'unpack' then Result := StepText('pc', 'unpack', '', '', '')
-    else if PrepState = 'saving' then Result := CM('later_saving')
+    if PrepState = 'saving' then Result := CM('later_saving')
     else
     begin
       HelperStep(PrepOut, Job, Key, Number, Total);
@@ -2153,7 +2147,12 @@ begin
     if (UpdPhase = 'idle') or (UpdPhase = 'pause') then Result := StepText('upd', 'idle', '', '', '')
     else if UpdPhase = 'unpack' then Result := StepText('upd', 'unpack', SetupVersion, '', '')
     else if UpdPhase = 'copy' then Result := StepText('upd', 'copy', SetupVersion, Drive, '')
-    else if UpdPhase = 'wsl' then Result := StepText('upd', 'wsl', WslVersion, '', '')
+    else if UpdPhase = 'wsl' then
+    begin
+      HelperStep(UpdOut, Job, Key, Number, Total);
+      if Key = 'download' then Result := StepText('pc', 'download', WslVersion, '', '')
+      else Result := StepText('upd', 'wsl', WslVersion, '', '');
+    end
     else if UpdPhase = 'scripts' then Result := StepText('upd', 'scripts', '', '', '')
     else if ((UpdPhase = 'receive') and (JobPurpose = 'updreceive')) or ((UpdPhase = 'update') and (JobPurpose = 'update')) then
       Result := StepText(JobStepJob, JobStepKey, SetupVersion, InstalledVersion, '');

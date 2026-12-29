@@ -61,6 +61,127 @@ Test-Case 'W13b-5 the update path installs an older WSL only when the engine is 
     Assert-True ($log -match 'F10') $log
 }
 
+Test-Case 'S7 version.json names the WSL package by its exact GitHub address' {
+    $path = Join-Path (New-TestDirectory 's7-version') 'version.json'
+    $good = 'https://github.com/microsoft/WSL/releases/download/3.0.5/wsl.3.0.5.0.x64.msi'
+    $write = { param([string]$Url) Write-JsonFile -Path $path -Value ([ordered]@{ schema_version = 1; version = '0.2.0'; wsl_version = '3.0.5.0'; wsl_url = $Url; wsl_msi_sha256 = ('0' * 64); linux_image_sha256 = ('1' * 64) }) }
+    & $write $good
+    Assert-Equal $good (Read-SetupVersion -Path $path).wsl_url
+    foreach ($bad in @('', $good.Replace('https:', 'http:'), $good.Replace('github.com', 'github.com.example'), $good.Replace('microsoft', 'other'), $good.Replace('3.0.5.0', '3.0.4.0'), ($good + '?a=b'), ($good + "`n"))) {
+        & $write $bad
+        Assert-Throws { Read-SetupVersion -Path $path } 'version_invalid'
+    }
+}
+
+Test-Case 'S7 the WSL package is downloaded only when needed, three times at most, and a wrong SHA-256 never reaches msiexec' {
+    $layout = New-SlateOpsLayout -StateRoot (Join-Path (New-TestDirectory 's7-download') 'SlateOps')
+    $source = Join-Path (New-TestDirectory 's7-source') 'source.bin'
+    [System.IO.File]::WriteAllBytes($source, [byte[]](1, 2, 3, 4))
+    $payload = Join-Path (New-TestDirectory 's7-tmp') 'payload'
+    $msi = Join-Path $payload 'wsl.2.6.1.0.x64.msi'
+    $url = 'https://github.com/microsoft/WSL/releases/download/2.6.1/wsl.2.6.1.0.x64.msi'
+    # Stand-ins: the installed WSL, the change record, the download (one outcome for each try)
+    # and msiexec.
+    function Read-WindowsChanges { param([hashtable]$Layout) return @{ wsl_version_before_setup = 'none' } }
+    function Get-WslPackageVersion { return $script:S7Wsl }
+    function Save-WebFile {
+        param([string]$Url, [string]$Path, [datetime]$Deadline)
+        $script:S7Urls += $Url
+        $outcome = $script:S7Outcomes[$script:S7Urls.Count - 1]
+        if ($outcome -eq 'cut') { [System.IO.File]::WriteAllBytes($Path, [byte[]](1, 2)); throw 'the connection was closed' }
+        if ($outcome -eq 'wrong') { [System.IO.File]::WriteAllBytes($Path, [byte[]](9, 9, 9)); return }
+        Copy-Item -LiteralPath $source -Destination $Path -Force
+    }
+    function Start-Process {
+        param([string]$FilePath, [object[]]$ArgumentList, [switch]$Wait, [switch]$PassThru)
+        $script:S7Msi++
+        Assert-Equal (Get-FileSha256 -Path $source) (Get-FileSha256 -Path $msi) 'msiexec gets the checked file'
+        return [pscustomobject]@{ ExitCode = 0 }
+    }
+    function Start-Sleep { param([int]$Seconds) $script:S7Waits++ }
+    $run = {
+        param([string[]]$Outcomes)
+        $script:S7Outcomes = $Outcomes; $script:S7Urls = @(); $script:S7Msi = 0; $script:S7Waits = 0
+        return (Install-WslPackage -Layout $layout -MsiPath $msi -Sha256 (Get-FileSha256 -Path $source) -PinnedVersion ([version]'2.6.1.0') -Url $url).code
+    }
+    $script:S7Wsl = [version]'2.6.1.0'
+    Assert-Equal 'present' (& $run @())
+    Assert-Equal 0 $script:S7Urls.Count 'no download when WSL is new enough'
+    $script:S7Wsl = $null
+    foreach ($case in @(@{ tries = @('wrong', 'wrong', 'wrong'); code = 'hash_mismatch' }, @{ tries = @('wrong', 'cut', 'cut'); code = 'download_failed' })) {
+        Assert-Equal $case.code (& $run $case.tries)
+        Assert-Equal '3 2 0' ('{0} {1} {2}' -f $script:S7Urls.Count, $script:S7Waits, $script:S7Msi) 'tries, waits, msiexec'
+        Assert-Equal 0 @(Get-ChildItem -LiteralPath $payload -Force).Count 'no part of a failed download stays'
+    }
+    # A wait that would pass the time limit is not started, so no try begins after it.
+    Assert-Equal 'download_failed' (& { $script:S7Outcomes = @('cut', 'cut'); $script:S7Urls = @(); $script:S7Waits = 0; Save-WslPackage -Url $url -MsiPath $msi -Sha256 ('0' * 64) -LimitMinutes 1 -WaitSeconds 60 }).code
+    Assert-Equal '1 0' ('{0} {1}' -f $script:S7Urls.Count, $script:S7Waits) 'tries, waits'
+    Assert-Equal 'installed' (& $run @('cut', 'good'))
+    Assert-Equal @($url, $url) $script:S7Urls
+    Assert-Equal 1 $script:S7Msi
+    Assert-Equal 'installed' (& $run @())
+    Assert-Equal 0 $script:S7Urls.Count 'a checked file is not downloaded again'
+}
+
+Test-Case 'S7 the update downloads WSL before it asks whether the engine is idle' {
+    $layout = New-SlateOpsLayout -StateRoot (Join-Path (New-TestDirectory 's7-update') 'SlateOps')
+    $version = @{ version = '0.2.1'; wsl_version = [version]'2.6.1.0'; wsl_url = 'https://github.com/microsoft/WSL/releases/download/2.6.1/wsl.2.6.1.0.x64.msi'; wsl_msi_sha256 = ('0' * 64) }
+    $script:S7Order = @()
+    function Get-WslPackageVersion { return [version]'2.5.10.0' }
+    function Save-WslPackage {
+        param([string]$Url, [string]$MsiPath, [string]$Sha256)
+        $script:S7Order += ('download {0}' -f $Url)
+        return New-StepResult -Code $script:S7Saved -MessageKey ('prepare.wsl.{0}' -f $script:S7Saved)
+    }
+    function Get-EngineStatus {
+        param([hashtable]$Layout, [string]$RunId, [string]$WindowsPartVersion = '0.0.0')
+        $script:S7Order += 'status'
+        return New-StepResult -Code 'ok' -MessageKey 'maintenance.status.ok' -Values @{ engine_idle = $false }
+    }
+    $msi = Join-Path (New-TestDirectory 's7-update-payload') 'wsl.2.6.1.0.x64.msi'
+    $script:S7Saved = 'ready'
+    Assert-Equal 'engine_busy' (Invoke-UpdateWsl -Layout $layout -RunId 'update-20261117T120000Z-w13b05' -Version $version -MsiPath $msi).code
+    Assert-Equal @(('download {0}' -f $version.wsl_url), 'status') $script:S7Order
+    $script:S7Order = @()
+    $script:S7Saved = 'download_failed'
+    Assert-Equal 'download_failed' (Invoke-UpdateWsl -Layout $layout -RunId 'update-20261117T120000Z-w13b05' -Version $version -MsiPath $msi).code
+    Assert-Equal 1 $script:S7Order.Count 'nothing else runs after a failed download'
+}
+
+Test-Case 'S7 a web file is complete or an error: a redirect is followed, a cut body and an error page are refused' {
+    # A web server on the loopback address of this PC, one answer for each connection.
+    $listener = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback), 0
+    $listener.Start()
+    $base = 'http://127.0.0.1:{0}' -f $listener.LocalEndpoint.Port
+    $answers = @(
+        "HTTP/1.1 302 Found`r`nLocation: $base/file`r`nContent-Length: 0`r`nConnection: close`r`n`r`n",
+        "HTTP/1.1 200 OK`r`nContent-Length: 5`r`nConnection: close`r`n`r`nhello",
+        "HTTP/1.1 200 OK`r`nContent-Length: 50`r`nConnection: close`r`n`r`nhello",
+        "HTTP/1.1 404 Not Found`r`nContent-Length: 5`r`nConnection: close`r`n`r`nhello")
+    $server = [powershell]::Create()
+    $null = $server.AddScript({
+        param($Listener, $Answers)
+        foreach ($answer in $Answers) {
+            $client = $Listener.AcceptTcpClient()
+            $stream = $client.GetStream()
+            $reader = New-Object System.IO.StreamReader $stream
+            while ($reader.ReadLine()) { }
+            $bytes = [System.Text.Encoding]::ASCII.GetBytes($answer)
+            $stream.Write($bytes, 0, $bytes.Length)
+            $client.Close()
+        }
+    }).AddArgument($listener).AddArgument($answers)
+    $null = $server.BeginInvoke()
+    try {
+        $path = Join-Path (New-TestDirectory 's7-web') 'file.bin'
+        $deadline = [datetime]::UtcNow.AddSeconds(30)
+        Save-WebFile -Url ($base + '/start') -Path $path -Deadline $deadline
+        Assert-Equal 'hello' ([System.IO.File]::ReadAllText($path))
+        Assert-Throws { Save-WebFile -Url ($base + '/cut') -Path $path -Deadline $deadline }
+        Assert-Throws { Save-WebFile -Url ($base + '/missing') -Path $path -Deadline $deadline } '*404*'
+    } finally { $listener.Stop(); $server.Dispose() }
+}
+
 Test-Case 'W13b-5 the engine status gives engine_idle only for a JSON true' {
     function Get-WslPackageVersion { return [version]'2.6.1.0' }
     function Invoke-ExecJobAndWait {
