@@ -337,6 +337,7 @@ class Installed:
             chown=self.fake.chown,
             served_certificate=self.fake.served_certificate,
             clock=self.clock,
+            monotonic=lambda: float(len(self.fake.calls)),
         )
         data = io.BytesIO(json.dumps(request).encode())
         code = cli.main([job], stdin=data, stdout=out, deps=dependencies)

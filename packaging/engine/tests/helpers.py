@@ -52,6 +52,17 @@ class Clock:
         return self.now
 
 
+class Ticks:
+    """A monotonic timer that moves one second per read."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        self.now += 1.0
+        return self.now
+
+
 Response = Result | Callable[[list[str]], Result]
 
 
@@ -101,6 +112,7 @@ def deps(paths: Paths, script: Script | None = None, **overrides: Any) -> Depend
         "paths": paths,
         "make_runner": (script or Script()).runner,
         "clock": Clock(),
+        "monotonic": Ticks(),
         "sleep": lambda seconds: None,
         "disk_free": lambda path: 100 * 1024**3,
     }

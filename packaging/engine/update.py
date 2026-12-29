@@ -361,6 +361,7 @@ def _backup(ctx: Context, step: str, record: dict[str, Any]) -> None:
     _write_json(run / "backup.json", config)
     record["stopped"] = True
     _save(paths, record)
+    ctx.timer.down()
     if not ctx.runner.run(step, compose.argv(paths, project, "stop"), timeout=300).ok:
         raise failed("services_not_stopped")
     tool = str(paths.bundle_root / "packaging" / "backup" / "backup_installation.py")
@@ -467,6 +468,7 @@ def _forward(ctx: Context, record: dict[str, Any], manifest: dict[str, Any]) -> 
     progress.report(ctx, "caddy")
     compose.up(new, step, project, ("caddy",), deps=False, recreate=True)
     install.wait_https(new, step, _host(paths))
+    ctx.timer.up()
     _mark(ctx, record, 11)
     _switch(ctx, record)
 

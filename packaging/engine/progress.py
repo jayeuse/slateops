@@ -66,6 +66,8 @@ def line(job: str, key: str, state: str = "start") -> str:
 
 def report(ctx: Context, key: str, *, job: str | None = None, state: str = "start") -> None:
     text = line(job or ctx.job, key, state)
+    if state == "start":
+        ctx.timer.step(key if job in (None, ctx.job) else None)
     if ctx.progress is None:
         return
     try:

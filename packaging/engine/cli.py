@@ -33,6 +33,7 @@ from engine import (
     prepare,
     receive,
     renewal,
+    report,
     restore,
     smtp,
     snapshot,
@@ -53,6 +54,8 @@ from engine.core import (
 from engine.held import load_held
 from engine.logs import NullLog, RunLog
 from engine.redaction import Redactor
+from engine.timing import JOBS as TIMED
+from engine.timing import Stopwatch
 
 Handler = Callable[[Context, dict[str, Any]], dict[str, Any]]
 
@@ -145,6 +148,7 @@ def main(
         ctx = Context(
             deps, name, run_id, log, deps.make_runner(log), redactor, deps.clock(), source,
             progress=stderr if stderr is not None else sys.stderr,
+            timer=Stopwatch(deps.monotonic),
         )  # fmt: skip
         log.line(ctx.step(0, "start"), "INFO", f"engine {engine_version(deps.paths)} job {name}")
         lock: AbstractContextManager[None] = (
@@ -157,6 +161,8 @@ def main(
                 # Under the lock: a refused second receive never touches the staging.
                 if name == "receive":
                     receive.discard_staging(deps.paths, ctx)
+            if name in TIMED:
+                _record_times(ctx)
         log.line(ctx.step(0, "result"), "INFO", f"result {result['code']}")
         if not ctx.keep_log:  # an idle tick: 20 runs are kept, the night's log must stay
             shutil.rmtree(log.folder, ignore_errors=True)
@@ -175,6 +181,16 @@ def main(
             _snapshot(ctx)
         _emit(out, {"code": "engine_failed", "message_key": f"{name}.engine_failed"})
         return FAILED
+
+
+def _record_times(ctx: Context) -> None:
+    times = ctx.timer.result()
+    if not times:
+        return
+    try:
+        report.record_timing(ctx.paths, ctx.job, ctx.deps.clock(), times)
+    except OSError as error:  # the job itself succeeded
+        ctx.log.line(ctx.step(0, "result"), "WARN", f"timing not recorded: {error.strerror}")
 
 
 def _snapshot(ctx: Context) -> None:
