@@ -71,7 +71,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [codebase-consolidation-part-8](plans/codebase-consolidation-part-8.md) | done | #313 to #318 |
 | [database-improvements](plans/database-improvements.md) | done | #81 to #99 |
 | [frontend-consolidation](plans/frontend-consolidation.md) | done (F19 not decided) | #164, #165, #167 to #174, #179, #180, #182, #183, #184, #186, #187 |
-| [installer-optimization](plans/installer-optimization.md) | in progress (S1 built) | |
+| [installer-optimization](plans/installer-optimization.md) | in progress (S1 built) | #393 |
 | [mutation-survivors](plans/mutation-survivors.md) | reference (read by `mutation.yml`) | — |
 | [opencomms](plans/opencomms.md) | in progress (S32, S34, S35 open) | #56 |
 | [openview-workspace-split](plans/openview-workspace-split.md) | done | #298 to #300 |
