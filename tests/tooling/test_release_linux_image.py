@@ -84,10 +84,13 @@ def valid_files(pins: dict[str, str]) -> Files:
     files.update(
         {
             "var/lib/dpkg/status": dpkg_status(pins),
-            # Every Debian package has its licence text; Docker's packages ship none.
+            # Every Debian package and containerd.io have a licence text; docker-* have none.
             **{
                 f"usr/share/doc/{name}/copyright": f"{name} copyright\n"
-                for name in ("bash", "chrony", "python3", "restic", "systemd-sysv", "iproute2")
+                for name in (
+                    "bash", "chrony", "python3", "restic", "systemd-sysv", "iproute2",
+                    "containerd.io",
+                )
             },
             "usr/local/bin/cosign": COSIGN,
             "usr/share/doc/cosign/LICENSE": LICENSE,
@@ -372,6 +375,7 @@ class RootFileSystemCheckTests(unittest.TestCase):
             ("journal cap", drop("etc/systemd/journald.conf.d/slateops.conf"), "section 10"),
             # Installer optimization S6: every licence stays, the other package texts go.
             ("no licence", drop("usr/share/doc/bash/copyright"), "S6"),
+            ("no containerd licence", drop("usr/share/doc/containerd.io/copyright"), "S6"),
             ("changelog", put("usr/share/doc/bash/changelog.Debian.gz", b"x"), "S6"),
             ("manual", put("usr/share/man/man1/bash.1.gz", b"x"), "S6"),
             ("info page", put("usr/share/info/bash.info.gz", b"x"), "S6"),
@@ -444,6 +448,10 @@ class RootFileSystemCheckTests(unittest.TestCase):
         links = {**ENGINE_LINK, "usr/share/doc/python3": "python3-lib"}
 
         self.assertEqual(self.problems(files, links=links), [])
+        for target in ("../doc/python3-lib", "/usr/share/doc/python3-lib"):
+            with self.subTest(target=target):
+                links["usr/share/doc/python3"] = target
+                self.assertEqual(self.problems(files, links=links), [])
         self.assertEqual(
             self.problems(files, links={**ENGINE_LINK, "usr/share/doc/python3": "gone"}),
             ["S6: package python3 has no licence text"],

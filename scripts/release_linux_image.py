@@ -53,6 +53,8 @@ DOCKER_PINS = {
     "containerd.io": "CONTAINERD_IO_VERSION",
     "docker-compose-plugin": "DOCKER_COMPOSE_PLUGIN_VERSION",
 }
+# Docker's packages that ship no licence text; the notices name their licence.
+NO_LICENCE_TEXT = frozenset({"docker-ce", "docker-ce-cli", "docker-compose-plugin"})
 REQUIRED_PACKAGES = ("systemd-sysv", "python3", "restic", "chrony", "iproute2")
 REMOTE_LOGIN_PACKAGES = frozenset(
     {"openssh-server", "dropbear", "dropbear-bin", "tinysshd", "telnetd", "inetutils-telnetd"}
@@ -370,6 +372,14 @@ def _engine_problems(root: RootFileSystem, engine_sha256: str | None) -> list[st
     return problems
 
 
+def _linked_copyright(path: str, link: tarfile.TarInfo) -> str:
+    """The copyright file of a doc folder that Debian links to another package's folder."""
+    folder = PurePosixPath(path).parent / link.linkname
+    if link.linkname.startswith("/"):
+        folder = PurePosixPath(link.linkname.lstrip("/"))
+    return posixpath.normpath(f"{folder}/copyright")
+
+
 EXCLUDES = "etc/dpkg/dpkg.cfg.d/slateops-excludes"
 EXCLUDED_FOLDERS = ("doc", "man", "info", "locale")
 _PATH_RULE = re.compile(r"(?m)^path-(exclude|include)=(.+)$")
@@ -392,11 +402,12 @@ def _document_problems(root: RootFileSystem, stanzas: list[dict[str, str]]) -> l
             problems.append(f"S6: /{path} is not excluded")
     for fields in stanzas:
         name = fields["Package"]
-        folder = root.members.get(f"usr/share/doc/{name}")
-        # Debian links some doc folders to another package's folder.
-        source = folder.linkname if folder is not None and folder.issym() else name
-        # Docker's packages ship no licence text; the notices name their licence.
-        if name not in DOCKER_PINS and not root.read(f"usr/share/doc/{source}/copyright"):
+        path = f"usr/share/doc/{name}"
+        folder = root.members.get(path)
+        source = f"{path}/copyright"
+        if folder is not None and folder.issym():
+            source = _linked_copyright(path, folder)
+        if name not in NO_LICENCE_TEXT and not root.read(source):
             problems.append(f"S6: package {name} has no licence text")
     return problems
 
@@ -516,10 +527,7 @@ def write_package_files(tarball: Path, output: Path) -> None:
                 if parts[4] in ("copyright", "LICENSE"):
                     wanted[path] = path
             elif len(parts) == 4 and parts[:3] == ("usr", "share", "doc") and member.issym():
-                folder = PurePosixPath(path).parent / member.linkname
-                if member.linkname.startswith("/"):
-                    folder = PurePosixPath(member.linkname.lstrip("/"))
-                source = posixpath.normpath(f"{folder}/copyright")
+                source = _linked_copyright(path, member)
                 if root.read(source) is not None:
                     wanted[f"{path}/copyright"] = source
         for target, source in sorted(wanted.items()):
