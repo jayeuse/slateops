@@ -254,19 +254,11 @@ def test_ac_f3_pull_errors_get_their_class(message: str, expected: str) -> None:
     assert prefetch.classify(message) == expected
 
 
-@pytest.mark.parametrize(
-    ("message", "waits", "expected"),
-    [
-        (RATE_LIMIT, [30.0, 90.0], "pull_rate_limited"),
-        (RESET, [15.0, 45.0], "pull_transient"),
-    ],
-    ids=["rate-limit", "dropped-connection"],
-)
-def test_ac_f3_a_class_that_is_tried_again_stops_after_three_tries(
-    tmp_path: Path, socket_folder: Path, message: str, waits: list[float], expected: str
+def test_ac_f3_time_outs_and_429_retry_three_times_with_growing_waits(
+    tmp_path: Path, socket_folder: Path
 ) -> None:
     paths = _paths(tmp_path, socket_folder, [DB])
-    error = [{"error": message, "errorDetail": {"message": message}}]
+    error = [{"error": RATE_LIMIT, "errorDetail": {"message": RATE_LIMIT}}]
     docker = FakeDocker(paths.docker_socket, {DB: [error, error, error]})
     sleeps: list[float] = []
     try:
@@ -275,9 +267,9 @@ def test_ac_f3_a_class_that_is_tried_again_stops_after_three_tries(
         docker.close()
 
     assert code == 3
-    assert sleeps == waits
+    assert sleeps == [30.0, 90.0]
     assert len([r for r in docker.requests if r[0] == "POST"]) == 3
-    assert prefetch.progress(paths)["code"] == expected
+    assert prefetch.progress(paths)["code"] == "pull_rate_limited"
 
 
 def test_ac_f3_a_retry_that_succeeds_finishes_the_pull(tmp_path: Path, socket_folder: Path) -> None:
@@ -292,6 +284,22 @@ def test_ac_f3_a_retry_that_succeeds_finishes_the_pull(tmp_path: Path, socket_fo
 
     assert (code, sleeps) == (0, [30.0])
     assert prefetch.progress(paths)["code"] == "prefetch_done"
+
+
+def test_a_connection_that_drops_three_times_stops_the_pull(
+    tmp_path: Path, socket_folder: Path
+) -> None:
+    paths = _paths(tmp_path, socket_folder, [DB])
+    error = [{"error": RESET, "errorDetail": {"message": RESET}}]
+    docker = FakeDocker(paths.docker_socket, {DB: [error, error, error]})
+    sleeps: list[float] = []
+    try:
+        code = _worker(paths, sleeps)
+    finally:
+        docker.close()
+
+    assert (code, sleeps) == (3, [15.0, 45.0])
+    assert prefetch.progress(paths)["code"] == "pull_transient"
 
 
 def test_a_dropped_connection_is_tried_again_after_a_short_wait(
