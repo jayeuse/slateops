@@ -236,6 +236,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Slate Operations starts sooner after an install, an update or a restart, because setup sees each part as soon as it is ready. (#396)
 - The setup file is smaller, and setup leaves no unpacked system files behind on the PC. (#397)
 - Updates no longer fill the disk: the PC keeps only the current release and the one before it. (#398)
+- The setup file is about 370 MB smaller: setup downloads a Windows component only on a PC that needs it. (#399)
 
 ### Removed
 

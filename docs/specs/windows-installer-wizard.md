@@ -84,7 +84,7 @@ C09, C10, C12, C13, C14 and C21 rerun on S06 and on Install. An unreadable C18 i
 - **C09** Connected to a network; Fix
 - **C10** Network is Private; Fix ("Make this network private")
 - **C11** Not on a company domain; Stop
-- **C12** Internet access to the image servers; no proxy; Fix
+- **C12** Internet access to the image servers, and to GitHub when C26 needs WSL; no proxy; Fix
 - **C13** Clock within 30 seconds; Fix
 - **C14** Ports 80 and 443 free; Fix (names the program)
 - **C15** Retired (DEC-0039)

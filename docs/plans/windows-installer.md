@@ -94,7 +94,7 @@ The Git tag is the only version source: `vX.Y.Z` on `main` (stable) or `vX.Y.Z-r
 
 ### 5.2 Release workflow
 
-`.github/workflows/release.yml` runs on a `v*` tag push, with `contents: read` by default and per-job permissions; every Action is SHA-pinned; `linux/amd64` only. It builds the server and Caddy images, signs the digests with cosign keyless, builds the Linux image (`mmdebstrap` from a fixed snapshot date, Docker key fingerprint check, pinned cosign), the engine bundle, `release-manifest.json` (signed), the installer `SlateOpsSetup-<version>.exe` (one file below 2 GiB, carrying the Linux image, the WSL MSI and the setup payload), `THIRD-PARTY-NOTICES.txt`, `SOURCE-OFFER.txt` with the GPL source packages (H4), and `SHA256SUMS`. It always creates a draft release.
+`.github/workflows/release.yml` runs on a `v*` tag push, with `contents: read` by default and per-job permissions; every Action is SHA-pinned; `linux/amd64` only. It builds the server and Caddy images, signs the digests with cosign keyless, builds the Linux image (`mmdebstrap` from a fixed snapshot date, Docker key fingerprint check, pinned cosign), the engine bundle, `release-manifest.json` (signed), the installer `SlateOpsSetup-<version>.exe` (one file below 2 GiB, carrying the Linux image and the setup payload; setup downloads the pinned WSL MSI only on a PC that needs it), `THIRD-PARTY-NOTICES.txt`, `SOURCE-OFFER.txt` with the GPL source packages (H4), and `SHA256SUMS`. It always creates a draft release.
 
 Manifest format (H11): `schema_version` 1; readers ignore unknown keys; an added field keeps version 1; a rename, removal or change of meaning raises it; a reader refuses a higher version. It holds all image digests, the archive SHA-256s, the Linux image and engine bundle SHA-256, the minimum Windows-part version and the known-bad WSL versions. The engine checks the signature with the identity `.github/workflows/release.yml@refs/tags/v*` of this repository, then each part by SHA-256 and each loaded image by config digest. Compose never pulls our images.
 
@@ -169,7 +169,7 @@ A failure before step 7 runs the current `recover` path on the old images. A fai
 
 - **Linux packages:** a weekly package night (Sunday, after the nightly backup, with no update active) under the host lock; only the Debian security repository and the pinned Docker major version.
 - **WSL:** only the setup program installs the pinned WSL MSI, with a person present, after `engine_idle` and a SHA-256 check right before `msiexec`. No unattended WSL install and no `\SlateOps\Maintain` task (F10). Nothing downgrades WSL. The engine accepts a newer WSL unless the manifest's known-bad list names it; then `status` shows "Needs support". The boot task reattaches after a WSL update (E6, about 2.5 min).
-- **Setup-program update path:** a newer `SlateOpsSetup-<version>.exe` finds the installation, keeps every choice and secret, replaces the program folder and tasks, streams the payload (`receive`), installs the WSL MSI when needed, and runs `update` with progress, Retry and Save report.
+- **Setup-program update path:** a newer `SlateOpsSetup-<version>.exe` finds the installation, keeps every choice and secret, replaces the program folder and tasks, streams the payload (`receive`), downloads and installs the WSL MSI when needed, and runs `update` with progress, Retry and Save report.
 
 ### 7.5 Rollback by restore
 
