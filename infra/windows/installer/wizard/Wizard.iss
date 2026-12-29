@@ -226,6 +226,8 @@ var
   { R-1 (Security S97-3): Slate Operations is installed but its record cannot be read; setup
     stops on S01 like an unsafe state folder (Save report, nothing removed). }
   ProgramUnreadable: Boolean;
+  { This setup file is older than the installed version (Get-SetupEntry). }
+  OlderSetup: Boolean;
   { DEC-0041 (AC-W4): the state-check found an earlier run that did not finish; setup removes
     it before S01. }
   EntryCleanup: Boolean;
@@ -510,6 +512,7 @@ procedure StartCloseFlow(Flow, After: String); forward;
 procedure PollCloseFlow; forward;
 function CloseFlowRunning: Boolean; forward;
 function SettingsEntry: Boolean; forward;
+procedure ShowOlderSetup; forward;
 #ifdef SelfTest
 procedure RunSelfTest; forward;
 #ifdef Screenshots
@@ -6548,12 +6551,19 @@ begin
   EntryNext := JsonValue(Text, 'next');
   { AC-W9: a check restart that setup asked for before S05 goes on at S02. }
   EntryWelcomeBack := Pos('"welcome_back":true', Text) > 0;
+  OlderSetup := (Pos('"older":true', Text) > 0) and not SETTINGS_BUILD;
   { DEC-0041 (AC-W4): an earlier run that did not finish; CurPageChanged removes it before S01. }
   EntryCleanup := (Pos('"cleanup":true', Text) > 0) and not StateUnsafe and not SETTINGS_BUILD;
   if (EntryScreen = '') or StateUnsafe then
     EntryScreen := 'S01';
   { W13b P2-1: a newer setup file opens M05; the settings program never updates and opens M01. }
   InstalledVersion := JsonValue(Text, 'installed');
+  if OlderSetup then
+  begin
+    ShowOlderSetup;
+    Result := False;
+    Exit;
+  end;
   if (EntryScreen = 'M05') and SETTINGS_BUILD then
     EntryScreen := 'M01';
   if EntryScreen = 'M01' then

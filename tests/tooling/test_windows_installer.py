@@ -772,6 +772,31 @@ class W9ReviewCorrectionTest(unittest.TestCase):
         poll = routine(self.raw, "procedure PollInstall;")
         self.assertIn("InstallFail(StageOfCode(Code), EngineFailText(Code))", poll)
 
+    def test_an_older_setup_file_changes_nothing_and_offers_the_settings_program(self) -> None:
+        # docs/plans/installer-optimization.md, S3.
+        start = routine(self.raw, "function InitializeSetup(): Boolean;")
+        self.assertRegex(
+            start, r"if OlderSetup then\s+begin\s+ShowOlderSetup;\s+Result := False;\s+Exit;\s+end;"
+        )
+        # Before any helper of the maintenance mode runs.
+        self.assertLess(start.index("ShowOlderSetup"), start.index("RunHelper('account-sid'"))
+        older = routine(self.raw, "procedure ShowOlderSetup;\nvar")
+        self.assertIn(
+            "OlderSetup := (Pos('\"older\":true', Text) > 0) and not SETTINGS_BUILD;", start
+        )
+        self.assertIn("FM2('older_setup', InstalledVersion, SetupVersion)", older)
+        self.assertIn("OpenAsUser(AddBackslash(Folder) + 'SlateOpsSettings.exe', '')", older)
+
+    def test_each_antivirus_message_names_every_folder_of_setup(self) -> None:
+        copy = read_copy()
+        for key in ("c20_other_antivirus", "s07_av_blocked", "s12_av_blocked", "av_blocked"):
+            with self.subTest(key=key):
+                self.assertIn("C:\\Program Files\\Slate Operations", copy[key])
+                self.assertIn("C:\\ProgramData\\SlateOps", copy[key])
+        for key in ("s07_av_blocked", "s12_av_blocked"):  # the data folder is chosen by then
+            with self.subTest(key=key):
+                self.assertIn("your data folder", copy[key])
+
     def test_the_install_job_outlasts_the_wait_for_the_downloads(self) -> None:
         # 10 minutes more than the wait, for the steps after it.
         minutes = re.search(r"(?m)^  INSTALL_JOB_MINUTES = (\d+);", self.raw)
@@ -2559,6 +2584,7 @@ class OwnerRc28Test(unittest.TestCase):
         # sentence ends in "D:." (owner, rc.28).
         drives = {
             "c07_too_small": "%2",
+            "c07_temp_small": "%2",
             "s10_not_writable": "%1",
             "s12_backup_failed": "%1",
             "step_bg_import": "%1",

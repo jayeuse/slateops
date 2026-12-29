@@ -81,6 +81,25 @@ Test-Case 'AC-1 C07 counts only fixed NTFS drives that are not compressed or enc
     Assert-Equal 'pass F:' ('{0} {1}' -f $ok.class, $ok.values.letter)
 }
 
+Test-Case 'S3 C07 needs 2 GB on the drive where setup unpacks its files, whatever the data drive has' {
+    # docs/plans/installer-optimization.md, S3.
+    $system = @{ letter = 'C:'; drive_type = 'Fixed'; file_system = 'NTFS'; free_bytes = [long]1 * 1GB; compressed = $false; encrypted = $false; temp = $true }
+    $data = @{ letter = 'D:'; drive_type = 'Fixed'; file_system = 'NTFS'; free_bytes = [long]50 * 1GB; compressed = $false; encrypted = $false; temp = $false }
+    $full = Get-Check C07 @{ drives = @($system, $data) }
+    Assert-Equal 'fix temp_small C: 1 2' ('{0} {1} {2} {3} {4}' -f $full.class, $full.code, $full.values.letter, $full.values.free_gb, $full.values.need_gb)
+    $system.free_bytes = [long]2 * 1GB
+    Assert-Equal 'pass D:' ('{0} {1}' -f (Get-Check C07 @{ drives = @($system, $data) }).class, (Get-Check C07 @{ drives = @($system, $data) }).values.letter)
+    # No data drive is the first thing to fix.
+    $system.free_bytes = [long]1 * 1GB
+    Assert-Equal 'too_small' (Get-Check C07 @{ drives = @($system) }).code
+}
+
+Test-Case 'S3 the drive facts mark the one drive that holds the temporary files' {
+    $marked = @(Get-DriveFact | Where-Object { $_.temp })
+    Assert-Equal 1 $marked.Count
+    Assert-Equal ([System.IO.Path]::GetPathRoot([System.IO.Path]::GetTempPath()).Substring(0, 2).ToUpperInvariant()) $marked[0].letter
+}
+
 Test-Case 'AC-O1 C08 only records a waiting restart and never blocks setup, and names the values that are set' {
     $pending = Get-Check C08 @{ restart_pending = @{ RebootPending = $true; RebootRequired = $true; PendingFileRenameOperations = $true } }
     Assert-Equal 'log pending' ('{0} {1}' -f $pending.class, $pending.code)

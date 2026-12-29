@@ -1148,6 +1148,9 @@ begin
       InstallFail(StageOfCode('pull_failed'), EngineFailText('pull_failed'));
       SelfRecord('S2 S13 a download that fails for another reason names the stage',
         InstallFailText = FM1('s13_could_not', CM('s12_fail1')), InstallFailText);
+      InstallFail(7, CM('s12_av_blocked'));
+      RenderInstall;
+      SelfFits('S3 S13 antivirus with every folder', P_INSTALL);
     finally
       Codes.Free;
       InstallFailed := False;
@@ -1530,7 +1533,7 @@ var
   I: Integer;
 begin
   try
-    Keys := 'c07_too_small|s10_not_writable|s12_backup_failed|bg_stages|step_bg_import|step_upd_copy|step_backup_check|'
+    Keys := 'c07_too_small|c07_temp_small|s10_not_writable|s12_backup_failed|bg_stages|step_bg_import|step_upd_copy|step_backup_check|'
       + 'step_install_backup|step_repair_backup|step_new_recovery_key_mount|m03_key_line|m03_mount_line|'
       + 'step_set_backup_target_unmount|step_set_backup_target_mount|step_set_backup_target_repository';
     Bad := '';

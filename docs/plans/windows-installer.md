@@ -61,7 +61,7 @@ The setup program (elevated) writes requests to the task `\SlateOps\Exec`, which
 The wizard spec `docs/specs/windows-installer-wizard.md` (TASK-0080) owns the final page order, checks and copy. Rules that stay:
 
 - One restart, if needed, on "Prepare this PC" before any answer is collected. No secret stays on disk across it. Setup resumes at the location page (RunOnce or the desktop shortcut; F4a).
-- Versions are compared by SemVer precedence; `X.Y.Z-rc.N` is older than `X.Y.Z`. A newer setup offers Update; otherwise the maintenance mode opens.
+- Versions are compared by SemVer precedence; `X.Y.Z-rc.N` is older than `X.Y.Z`. A newer setup offers Update; the same version opens the maintenance mode; an older one changes nothing.
 - The data drive must be a fixed NTFS drive with at least 25 GB free (planning value).
 - The address is `<address name>.local`, from the organization name (DEC-0039), answered by setup's own mDNS responder. One inbound rule: UDP 5353, Private profile, local subnet, for Windows PowerShell (S97-5 option a). The IP address is not offered, because the app has one `PUBLIC_ORIGIN`.
 - Setup asks for no email account; email is set up in the maintenance mode (section 9.3, DEC-0041). The administrator password: 12 characters or more, at most 72 bytes, one line.

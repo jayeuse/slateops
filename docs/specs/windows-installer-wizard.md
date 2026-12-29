@@ -37,7 +37,7 @@ Default screens say "this PC", "the server part of Slate Operations", "memory", 
 
 Setup chooses its first screen from Windows-side records only (`C:\ProgramData\SlateOps`, `version.json`, `kept.json`), never from the server part. Every start goes through the administrator prompt, and the state folder must pass the folder safety check first. Setup never continues an unfinished installation (DEC-0038, DEC-0041): only a restart that setup asked for before Install continues; any other record of an earlier run is removed at start, then S01.
 
-First screen: nothing found → S01; a restart from the check (C04 on S02) → S02 with "Welcome back"; a restart after S05, or a C04 restart on S06 or S11 → S06, then S07; installed but key not saved → S06, then S14 with a new key; any other earlier run → the removal (4.5), then S01; an installation and a newer file → M05; an installation and the same or an older file → M01; kept data in the S07 folder → the kept-data card (4.3).
+First screen: nothing found → S01; a restart from the check (C04 on S02) → S02 with "Welcome back"; a restart after S05, or a C04 restart on S06 or S11 → S06, then S07; installed but key not saved → S06, then S14 with a new key; any other earlier run → the removal (4.5), then S01; an installation and a newer file → M05; an installation and the same file → M01; an installation and an older file → the message of 4.4, then setup closes; kept data in the S07 folder → the kept-data card (4.3).
 
 Pages run in one fixed order; failures and recheck results show in place. All server work starts after Install, on S12.
 
@@ -51,7 +51,7 @@ S01 → S02 → S04 → (S05) → S07 with "Use the kept data" → S11 → S12 �
 
 ### 4.4 Maintenance, update and uninstall
 
-The Start menu entry "Slate Operations settings" or Settings → Apps → Modify opens M01. A newer setup file opens M05. Settings → Apps → Uninstall opens U01.
+The Start menu entry "Slate Operations settings" or Settings → Apps → Modify opens M01. A newer setup file opens M05. An older setup file changes nothing: it offers the settings program and closes. Settings → Apps → Uninstall opens U01.
 
 ### 4.5 What is on the PC at each point, and what Cancel does
 
@@ -79,7 +79,7 @@ C09, C10, C12, C13, C14 and C21 rerun on S06 and on Install. An unreadable C18 i
 - **C04** Virtualization on, with SLAT; Fix with "Show me how" and "Restart to startup settings" (UEFI only, BitLocker caution); Stop when SLAT is missing
 - **C05** 12 GiB memory that Windows can use; Stop
 - **C06** Processor cores; Log
-- **C07** One internal drive with 15 GB free; Fix
+- **C07** One internal drive with 15 GB free, and 2 GB free on the drive of the temporary files; Fix
 - **C08** Pending restart; Log
 - **C09** Connected to a network; Fix
 - **C10** Network is Private; Fix ("Make this network private")
@@ -262,7 +262,7 @@ Result rule: "met" only where a merged test names the ID. WZ-4 is met (`tests/to
 - **11** Resend a lost invitation; Superseded by DEC-0041: setup sets the admin password.
 - **12** Inno Setup fit; see 6.1.
 - **13** A desktop shortcut; Accepted; uninstall removes it.
-- **14** An older setup file; opens maintenance mode.
+- **14** An older setup file; offers the settings program and closes.
 - **15** Time values; planning values.
 
 Security Engineer findings W80-1 to W80-9 are applied.
