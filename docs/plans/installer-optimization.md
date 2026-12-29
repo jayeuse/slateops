@@ -64,7 +64,7 @@ Each slice is one pull request, with its failing test first. Revert the pull req
 1. After S8, cut `v0.0.1-rc.1` with everything on `main`.
 2. The owner does one fresh install on a clean Windows 11 PC or VM without WSL 3.0.5. This proves the WSL download, the Linux import and the times. The update path is proven by `install-proof` in the release workflow.
 3. `Release v0.0.1` sets both manifests from 1.0.1 to 0.0.1 and starts the changelog's first release section.
-4. Before v0.0.1 is published, the owner withdraws the 1.0.1 release. Installations read `releases/latest` and compare versions, so a 0.0.1 installation would otherwise offer the defective 1.0.1 as an update.
+4. Done on 2026-12-29: the 1.0.1 release is a draft again, and its tag stays. Installations read `releases/latest` and compare versions, so a 0.0.1 installation would otherwise offer the defective 1.0.1 as an update.
 
 Stop if a check is red, a digest changes, a licence is missing, the setup file is above its cap, or a security, backup or rollback check gets weaker.
 
