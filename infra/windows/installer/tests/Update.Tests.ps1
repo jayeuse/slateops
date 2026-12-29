@@ -140,6 +140,13 @@ Test-Case 'W13b after an update only the receive parts of other versions leave t
         $left = @(Get-ChildItem -LiteralPath $layout.Payload -Force | ForEach-Object { $_.Name } | Sort-Object)
         Assert-Equal @('notes.txt', 'release-manifest.json', 'release-manifest.json.sigstore.json', 'slateops-caddy-0.2.1-amd64.oci.tar',
             'slateops-engine-0.2.1.tar.gz', 'slateops-linux-0.2.0-amd64.tar.gz', 'slateops-linux-notes-amd64.tar', 'slateops-server-0.2.1-amd64.oci.tar') $left
+        [System.IO.File]::WriteAllText((Join-Path $layout.Payload 'slateops-linux-0.2.1-amd64.tar'), 'part')
+        # Installer optimization S8: after a finished install or update every part goes; a file
+        # that setup did not put there stays.
+        $done = Remove-FinishedPayload -Layout $layout
+        Assert-Equal 'removed 6' ('{0} {1}' -f $done.code, $done.values.count)
+        $left = @(Get-ChildItem -LiteralPath $layout.Payload -Force | ForEach-Object { $_.Name } | Sort-Object)
+        Assert-Equal @('notes.txt', 'slateops-linux-0.2.0-amd64.tar.gz', 'slateops-linux-notes-amd64.tar') $left
         # A link inside the protected data tree fails the tree check, as in Copy-PayloadPart: the
         # removal changes nothing and never follows the link.
         [System.IO.File]::WriteAllText((Join-Path $layout.Payload 'slateops-engine-0.2.0.tar.gz'), 'part')

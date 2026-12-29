@@ -26,6 +26,8 @@ journal ``/var/lib/slateops/update/<run ID>.json`` before the next starts:
 12. ``switch``: every container carries the target bundle's Compose folder; then the backup
     config's ``compose_root``, the command link and the ``installation.json`` version, in
     that order (C-2).
+13. ``prune``, after the update is recorded as succeeded: our images and the engine folders
+    of every release but this one and the one before it go. A failure here is only logged.
 
 A failure before step 7 runs ``recover``: the env files get the old image names again and the
 services start on the old images, ``caddy`` last after readiness; the journal closes
@@ -398,6 +400,32 @@ def _check_version(ctx: Context, step: str, project: str, version: str) -> None:
         raise failed("api_version_mismatch")
 
 
+def _remove_old_engines(ctx: Context, step: str, keep: set[str]) -> None:
+    for root in sorted(ctx.paths.bundle_root.parent.iterdir()):
+        if not is_version(root.name) or root.name in keep or root.is_symlink():
+            continue
+        shutil.rmtree(root)
+        ctx.log.line(step, "INFO", f"removed the engine folder of {root.name}")
+
+
+def _prune(ctx: Context, record: dict[str, Any], images: dict[str, str]) -> None:
+    """docs/plans/installer-optimization.md, S8. The prior release stays: its bundle runs this
+    process, and a rollback of the next update never needs an older one."""
+    step, keep = ctx.step(13, "prune"), {record["from_version"], record["target_version"]}
+    try:
+        for name in images.values():
+            repository = name.rpartition(":")[0]
+            tags = ctx.runner.run(step, ["docker", "image", "ls", "--format", "{{.Tag}}",
+                                         repository], timeout=60)  # fmt: skip
+            for tag in tags.text().split():
+                if is_version(tag) and tag not in keep:
+                    ctx.runner.run(step, ["docker", "image", "rm", f"{repository}:{tag}"],
+                                   timeout=300)  # fmt: skip
+        _remove_old_engines(ctx, step, keep)
+    except Exception as error:  # the update is done; the next one removes what is left
+        ctx.log.line(step, "WARN", f"old releases not removed: {type(error).__name__}")
+
+
 def _switch(ctx: Context, record: dict[str, Any]) -> None:
     """Step 12 in the C-2 order; the labels are checked before anything changes."""
     paths, version, project = ctx.paths, record["target_version"], record["project"]
@@ -423,6 +451,7 @@ def _switch(ctx: Context, record: dict[str, Any]) -> None:
     record["state"], record["finished_at"] = "succeeded", _at(ctx)
     _mark(ctx, record, 12)
     ctx.log.line(step, "INFO", f"updated to {version}")
+    _prune(ctx, record, images)
 
 
 def _forward(ctx: Context, record: dict[str, Any], manifest: dict[str, Any]) -> None:

@@ -315,9 +315,16 @@ function Remove-ImportedImage {
     return Remove-PayloadPart -Layout $Layout -Pattern '^slateops-linux-(?<v>.+)-amd64\.tar$' -ServiceSid $ServiceSid
 }
 
+function Remove-FinishedPayload {
+    # Installer optimization S8: a finished install or update needs no part any more; a later
+    # setup file brings its own.
+    param([Parameter(Mandatory = $true)][hashtable]$Layout, [string]$ServiceSid = '')
+    return Remove-PayloadPart -Layout $Layout -Pattern '^(?:release-manifest\.json(?:\.sigstore\.json)?|slateops-(?:engine-(?<v>.+)\.tar\.gz|(?:server|caddy)-(?<v>.+)-amd64\.oci\.tar|linux-(?<v>.+)-amd64\.tar))$' -ServiceSid $ServiceSid
+}
+
 function Remove-PayloadPart {
-    # Removes the files of the payload folder whose name matches Pattern and names a release
-    # version ("v") other than Keep. A link is removed as a link, never followed. A folder that
+    # Removes the files of the payload folder whose name matches Pattern. A name with a version
+    # ("v") must hold a release version other than Keep. A link is removed as a link, never followed. A folder that
     # fails the checks of Copy-PayloadPart is left as it is.
     param(
         [Parameter(Mandatory = $true)][hashtable]$Layout,
@@ -336,8 +343,8 @@ function Remove-PayloadPart {
     foreach ($item in @(Get-ChildItem -LiteralPath $Layout.Payload -Force)) {
         $found = [regex]::Match($item.Name, $Pattern)
         if (-not $found.Success) { continue }
-        $other = $found.Groups['v'].Value
-        if ((-not (Test-ReleaseVersion $other)) -or ($other -ceq $Keep)) { continue }
+        $other = $found.Groups['v']
+        if ($other.Success -and ((-not (Test-ReleaseVersion $other.Value)) -or ($other.Value -ceq $Keep))) { continue }
         Remove-PathNoFollow -Path $item.FullName
         Write-RunLog 'update.payload' 'INFO' ('removed {0}' -f $item.Name)
         $count++

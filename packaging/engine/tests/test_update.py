@@ -64,6 +64,8 @@ class UpdateWorld(World):
         self.loose: dict[str, str] = {}
         self.tool_dies_in_export = False
         self.drive_gone_at_migration = False  # the rollback finds no backup drive
+        self.images: set[str] = set()  # the tagged images of the host
+        self.image_rm_fails = False
         self.apt: list[list[str]] = []
         self.sources_seen: dict[str, str] = {}
 
@@ -117,6 +119,14 @@ class UpdateWorld(World):
         if argv[:3] == ["docker", "network", "ls"]:
             project = _label_project(argv)
             return _ok("".join(f"{n}\n" for n in self.networks if n.startswith(f"{project}_")))
+        if argv[:3] == ["docker", "image", "ls"]:
+            tags = [name.rsplit(":", 1) for name in sorted(self.images)]
+            return _ok("".join(f"{tag}\n" for repository, tag in tags if repository == argv[-1]))
+        if argv[:3] == ["docker", "image", "rm"]:
+            if self.image_rm_fails:
+                return Result(1, b"", b"conflict: unable to remove repository reference\n")
+            self.images.remove(argv[-1])
+            return _ok()
         if argv[:3] == ["docker", "image", "inspect"] and TARGET in argv[-1]:
             role = "server" if "slateops-server" in argv[-1] else "caddy"
             return _ok(TARGET_DIGEST[role] + "\n")
@@ -422,6 +432,71 @@ def test_w13b_1_an_update_runs_the_target_release_and_keeps_the_data(machine: In
     assert json.loads(paths.journal.read_text())["server_image"].endswith(f":{TARGET}")
     # 7.3: the backup runs with the services stopped, before the first target container.
     assert machine.index("backup_installation.py") < machine.index("--force-recreate")
+
+
+# Installer optimization S8 --------------------------------------------------------------------
+
+
+def _old_releases(machine: Installed) -> tuple[set[str], Path]:
+    """Images and engine folders of an older release, and what an update must never touch."""
+    kept = {f"ghcr.io/jayeuse/slateops-{role}:{version}"
+            for role in ("server", "caddy") for version in (VERSION, TARGET)}  # fmt: skip
+    kept |= {"ghcr.io/jayeuse/slateops-server:mine", "supabase/postgres:0.1.0-rc.1"}
+    old = {f"ghcr.io/jayeuse/slateops-{role}:0.1.0-rc.1" for role in ("server", "caddy")}
+    machine.fake.images = kept | old
+    engines = machine.paths.bundle_root.parent
+    for name in ("0.1.0-rc.1", VERSION, "other"):
+        (engines / name).mkdir()
+        (engines / name / "file").write_text("x")
+    (engines / "0.1.0-rc.3").symlink_to(engines / "other")
+    return kept, engines
+
+
+def test_s8_a_finished_update_keeps_only_the_current_and_the_prior_release(
+    machine: Installed,
+) -> None:
+    kept, engines = _old_releases(machine)
+    machine.stage()
+
+    assert machine.update()[0] == 0
+
+    assert machine.fake.images == kept
+    assert not (engines / "0.1.0-rc.1").exists()
+    for name in (VERSION, "other", "0.1.0-rc.3"):  # a link is never followed or removed
+        assert (engines / name / "file").is_file(), name
+    assert (engines / TARGET / "slateops-engine").is_file()
+    # The old release goes only after the new one answers and the switch is recorded.
+    assert machine.index("docker image rm") > machine.index("working_dir")
+
+
+def test_s8_a_failed_update_removes_no_release(machine: Installed) -> None:
+    _, engines = _old_releases(machine)
+    before = set(machine.fake.images)
+    machine.stage()
+    machine.fake.migration_fails = True
+
+    assert machine.update()[0] != 0
+
+    assert machine.fake.images == before
+    assert (engines / "0.1.0-rc.1" / "file").is_file()
+
+
+def test_s8_a_failed_removal_never_fails_the_update(
+    machine: Installed, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _old_releases(machine)
+    machine.stage()
+    machine.fake.image_rm_fails = True
+
+    def refuse(*args: Any, **kwargs: Any) -> None:
+        raise PermissionError("busy")
+
+    monkeypatch.setattr(update, "_remove_old_engines", refuse)
+
+    code, result = machine.update()
+
+    assert (code, result["code"]) == (0, "updated")
+    assert machine.journal()["state"] == "succeeded"
 
 
 def test_ac_b4_an_update_keeps_the_email_settings_and_adds_none_to_a_no_email_install(
