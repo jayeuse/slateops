@@ -1127,6 +1127,38 @@ begin
   end;
 end;
 
+{ Installer optimization S2: each reason of a failed download shows on S13 and fits the page. }
+procedure SelfPullFailures;
+var
+  Codes: TStringList;
+  I: Integer;
+begin
+  Codes := TStringList.Create;
+  try
+    try
+      Codes.CommaText := 'pull_transient,pull_timeout,pull_name_lookup,pull_tls,pull_proxy,pull_rate_limited,insufficient_space';
+      for I := 0 to Codes.Count - 1 do
+      begin
+        InstallFail(StageOfCode(Codes[I]), EngineFailText(Codes[I]));
+        RenderInstall;
+        SelfRecord('S2 S13 names the reason of ' + Codes[I], (EngineFailText(Codes[I]) <> '')
+          and (InstallFailText = EngineFailText(Codes[I])), InstallFailText);
+        SelfFits('S2 S13 ' + Codes[I], P_INSTALL);
+      end;
+      InstallFail(StageOfCode('pull_failed'), EngineFailText('pull_failed'));
+      SelfRecord('S2 S13 a download that fails for another reason names the stage',
+        InstallFailText = FM1('s13_could_not', CM('s12_fail1')), InstallFailText);
+    finally
+      Codes.Free;
+      InstallFailed := False;
+      InstallFailStage := '';
+      InstallFailText := '';
+    end;
+  except
+    SelfRecord('S2 S13 names the reason of a failed download', False, GetExceptionMessage);
+  end;
+end;
+
 { TASK-0097 (spec 6.2, self-test check 1): the step of each page and state, and the strip of
   each step: finished steps with the mark and a 1 px underline, the current step bold with a
   3 px underline, the next steps grey with none; no tab stop; the content starts where the old
@@ -2049,6 +2081,7 @@ begin
   SelfLinks;
   SelfCaret;
   SelfFailDetail;
+  SelfPullFailures;
   SelfAdminPwForm;
   { TASK-0097 (spec 6.2, 6.3): the strip, the bar and the drive lines. }
   SelfStrip;

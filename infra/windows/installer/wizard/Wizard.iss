@@ -82,7 +82,7 @@ const
   { DEC-0041 (AC-W2): the limits of the S12 helper steps (the backup folder, the save, the time
     zone, R7, the Windows steps, the HTTPS check) and of the install job (minutes). }
   INSTALL_STEP_MS = 600000;
-  INSTALL_JOB_MINUTES = 45;
+  INSTALL_JOB_MINUTES = 70;
   DATA_LIMIT_MS = 1800000;
   { DEC-0041 (AC-W1): the S07 folder check reads only; a security program that holds the helper
     shows the antivirus message after this time. }
@@ -5542,6 +5542,20 @@ begin
     InstallFailAt(CM('s12_stage5'), Text);
 end;
 
+{ The message of an engine code that a server part step and the install job share: no free
+  space, or why the download of the server programs failed (installer optimization S2). '':
+  the code has no message of its own. }
+function EngineFailText(Code: String): String;
+begin
+  Result := '';
+  if Code = 'insufficient_space' then Result := CM('s12_disk_full')
+  else if (Code = 'pull_transient') or (Code = 'pull_timeout') then Result := CM('s12_pull_dropped')
+  else if Code = 'pull_name_lookup' then Result := CM('s12_pull_offline')
+  else if Code = 'pull_tls' then Result := CM('s12_pull_tls')
+  else if Code = 'pull_proxy' then Result := CM('s12_pull_proxy')
+  else if Code = 'pull_rate_limited' then Result := CM('s12_pull_limit');
+end;
+
 { The message of a failed data folder or server part step. }
 function PrepFailText(Code: String): String;
 begin
@@ -5554,7 +5568,9 @@ begin
   else if Code = 'not_empty' then Result := CM('s07_not_empty')
   else if Code = 'drive_not_fixed_ntfs' then Result := CM('s07_usb_note')
   else if (Code = 'data_folder_parent_unsafe') or (Code = 'payload_part_missing') then Result := FM1('s12_folder_changed', DataRoot)
-  else Result := CM('s07_start_failed');
+  else Result := EngineFailText(Code);
+  if Result = '' then
+    Result := CM('s07_start_failed');
 end;
 
 { The disk limit that prepare-data recorded in the administrator-only state file. }
@@ -5730,7 +5746,7 @@ begin
       else if Code = 'job_timeout' then InstallFail(0, CM('s12_step_limit'))
       else if Code = 'helper_timeout' then InstallFail(0, CM('s12_av_blocked'))
       else if StageOfCode(Code) = 7 then InstallFail(7, FM1('s12_backup_failed', BackupDrive))
-      else InstallFail(StageOfCode(Code), '');
+      else InstallFail(StageOfCode(Code), EngineFailText(Code));
       Exit;
     end;
     { W8-5: the key stays in this process; a run that did not make it returns none, and S14

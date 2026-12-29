@@ -37,6 +37,7 @@ NAME_LOOKUP = (
     'Get "https://registry-1.docker.io/v2/": dial tcp: lookup registry-1.docker.io '
     "on 127.0.0.11:53: no such host"
 )
+RESET = "read tcp 172.20.0.2:51234->104.16.99.215:443: read: connection reset by peer"
 RATE_LIMIT = (
     "toomanyrequests: You have reached your unauthenticated pull rate limit. "
     "https://www.docker.com/increase-rate-limit"
@@ -235,10 +236,19 @@ def test_ac_f2_the_worker_pulls_by_digest_and_reports_whole_number_progress(
             "dial tcp 10.0.0.1:3128: connect: connection refused",
             "pull_proxy",
         ),
+        (RESET, "pull_transient"),
+        ('Get "https://registry-1.docker.io/v2/": EOF', "pull_transient"),
+        ("failed to copy: httpReadSeeker: failed open: unexpected EOF", "pull_transient"),
+        ("write tcp 172.20.0.2:51234->104.16.99.215:443: write: broken pipe", "pull_transient"),
+        ("read tcp 172.20.0.2:51234->104.16.99.215:443: i/o timeout", "pull_timeout"),
+        ("manifest for example/geofence@sha256:0 not found", "pull_failed"),
         ("manifest unknown: manifest unknown", "pull_failed"),
         ("docker socket: [Errno 2] No such file or directory", "docker_not_ready"),
     ],
-    ids=["name", "tls", "timeout", "tls-timeout", "rate-limit", "proxy", "other", "socket"],
+    ids=[
+        "name", "tls", "timeout", "tls-timeout", "rate-limit", "proxy", "reset", "eof",
+        "cut-layer", "broken-pipe", "read-timeout", "eof-in-a-word", "other", "socket",
+    ],
 )
 def test_ac_f3_pull_errors_get_their_class(message: str, expected: str) -> None:
     assert prefetch.classify(message) == expected
@@ -273,6 +283,38 @@ def test_ac_f3_a_retry_that_succeeds_finishes_the_pull(tmp_path: Path, socket_fo
         docker.close()
 
     assert (code, sleeps) == (0, [30.0])
+    assert prefetch.progress(paths)["code"] == "prefetch_done"
+
+
+def test_a_connection_that_drops_three_times_stops_the_pull(
+    tmp_path: Path, socket_folder: Path
+) -> None:
+    paths = _paths(tmp_path, socket_folder, [DB])
+    error = [{"error": RESET, "errorDetail": {"message": RESET}}]
+    docker = FakeDocker(paths.docker_socket, {DB: [error, error, error]})
+    sleeps: list[float] = []
+    try:
+        code = _worker(paths, sleeps)
+    finally:
+        docker.close()
+
+    assert (code, sleeps) == (3, [15.0, 45.0])
+    assert prefetch.progress(paths)["code"] == "pull_transient"
+
+
+def test_a_dropped_connection_is_tried_again_after_a_short_wait(
+    tmp_path: Path, socket_folder: Path
+) -> None:
+    paths = _paths(tmp_path, socket_folder, [DB])
+    error = [{"error": RESET, "errorDetail": {"message": RESET}}]
+    docker = FakeDocker(paths.docker_socket, {DB: [error, error, _events([10])]})
+    sleeps: list[float] = []
+    try:
+        code = _worker(paths, sleeps)
+    finally:
+        docker.close()
+
+    assert (code, sleeps) == (0, [15.0, 45.0])
     assert prefetch.progress(paths)["code"] == "prefetch_done"
 
 

@@ -232,6 +232,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 - Internal: the frontend development toolchain uses a patched dependency release. (#143)
 - Internal: a second frontend development dependency uses a patched release. (#144)
 - Internal: the installer report shows how long each install and update step takes, and a release file that grows too large stops the release. (#393)
+- Setup tries a download again when the internet connection drops, gives a slow connection more time, and says why a download failed. (#394)
 
 ### Removed
 
