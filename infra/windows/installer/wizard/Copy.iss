@@ -745,3 +745,9 @@ drive_local_disk=Local Disk
 drive_usb_name=%1 (USB drive)
 drive_row=%1 (%2) · %3 GB free
 drive_row_most=%1 (%2) · %3 GB free · Most space
+; Why the download of the server programs failed (S12)
+s12_pull_dropped=The internet connection stopped or was too slow while setup downloaded the server programs. Check the connection, then start setup again.
+s12_pull_offline=Setup could not find the download servers on the internet. Check the internet connection of this PC, then start setup again.
+s12_pull_tls=A security program or this network blocked the secure connection to the download servers. Ask the person who manages this PC, then start setup again.
+s12_pull_proxy=This PC connects to the internet through a proxy server, which Slate Operations does not support. Use a different internet connection, then start setup again.
+s12_pull_limit=The download servers accept no more downloads from this network now. Wait 6 hours or use a different internet connection, then start setup again.

@@ -14,6 +14,7 @@ the other classes stop at once (plan 10.7).
 from __future__ import annotations
 
 import json
+import re
 import traceback
 from collections.abc import Callable
 from datetime import datetime
@@ -44,8 +45,14 @@ REQUIRED = frozenset(KEYS)
 WORKER = "_prefetch-worker"
 UNIT = "slateops-prefetch"
 TRIES = 3
-WAITS = (30.0, 90.0)  # planning values: growing waits before tries 2 and 3
-RETRIED = frozenset({"pull_timeout", "pull_rate_limited"})
+# Planning values: the waits before tries 2 and 3 of each class that is tried again. A
+# dropped connection comes back sooner than a slow or refusing server.
+WAITS = {
+    "pull_transient": (15.0, 45.0),
+    "pull_timeout": (30.0, 90.0),
+    "pull_rate_limited": (30.0, 90.0),
+}
+_DROPPED = re.compile(r"connection reset|broken pipe|\beof\b")
 STARTING_GRACE_SECONDS = 60.0
 CODES = frozenset(
     {
@@ -58,6 +65,7 @@ CODES = frozenset(
         "pull_name_lookup",
         "pull_tls",
         "pull_timeout",
+        "pull_transient",
         "pull_rate_limited",
         "pull_proxy",
         "pull_failed",
@@ -84,6 +92,8 @@ def classify(message: str) -> str:
         return "pull_name_lookup"
     if "x509" in text or "certificate" in text or "tls:" in text:
         return "pull_tls"
+    if _DROPPED.search(text):
+        return "pull_transient"
     return "pull_failed"
 
 
@@ -246,10 +256,10 @@ def pull_all(deps: Dependencies, log: RunLog, step: str, run_id: str, version: s
             except DockerError as error:
                 code = classify(error.message)
                 log.line(step, "WARN", f"{code} try {attempt}: {error.message}")
-                if code not in RETRIED or attempt == TRIES:
+                if code not in WAITS or attempt == TRIES:
                     tracker.save(force=True, code=code)
                     return code
-                wait = WAITS[attempt - 1]
+                wait = WAITS[code][attempt - 1]
                 tracker.save(force=True, code="prefetch_retrying", retry_in_seconds=int(wait))
                 deps.sleep(wait)
         tracker.finished_bytes += sum(total for _, total in tracker.layers.values())

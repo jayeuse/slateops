@@ -757,6 +757,29 @@ class W9ReviewCorrectionTest(unittest.TestCase):
         fail = routine(self.raw, "function PrepFailText(Code: String): String;")
         self.assertIn("'manifest_check_unreachable' then Result := CM('s12_no_internet')", fail)
 
+    def test_every_engine_pull_code_has_its_own_message_on_a_failed_install(self) -> None:
+        # docs/plans/installer-optimization.md, S2.
+        source = (ROOT / "packaging/engine/prefetch.py").read_text(encoding="utf-8")
+        codes = set(re.findall(r'"(pull_[a-z_]+)"', source)) - {"pull_failed"}  # the general one
+        self.assertIn("pull_transient", codes)
+        text = routine(self.raw, "function EngineFailText(Code: String): String;")
+        named = dict(re.findall(r"Code = '([a-z_]+)'\)? then Result := CM\('(\w+)'\)", text))
+        both = re.findall(r"\(Code = '([a-z_]+)'\) or \(Code = '([a-z_]+)'\)", text)
+        self.assertEqual(codes - set(named) - {code for pair in both for code in pair}, set())
+        self.assertEqual(named["insufficient_space"], "s12_disk_full")
+        prep = routine(self.raw, "function PrepFailText(Code: String): String;")
+        self.assertIn("EngineFailText(Code)", prep)
+        poll = routine(self.raw, "procedure PollInstall;")
+        self.assertIn("InstallFail(StageOfCode(Code), EngineFailText(Code))", poll)
+
+    def test_the_install_job_outlasts_the_wait_for_the_downloads(self) -> None:
+        # 10 minutes more than the wait, for the steps after it.
+        minutes = re.search(r"(?m)^  INSTALL_JOB_MINUTES = (\d+);", self.raw)
+        engine = (ROOT / "packaging/engine/install.py").read_text(encoding="utf-8")
+        wait = re.search(r"(?m)^PREFETCH_WAIT_SECONDS = (\d+)$", engine)
+        assert minutes is not None and wait is not None
+        self.assertGreaterEqual(int(minutes[1]) * 60, int(wait[1]) + 600)
+
     def test_m01_stop_start_and_start_with_windows(self) -> None:
         # Owner request 2026-11-25 (scope 1a).
         click = routine(self.raw, "procedure MaintActionClick(Sender: TObject);")
