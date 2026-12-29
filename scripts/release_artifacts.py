@@ -15,6 +15,7 @@
   package databases copied out of the two images and the Linux image, the Python runtime
   and Caddy, and `SOURCE-OFFER.txt` for the Debian and Alpine source packages and the
   upstream parts (decision H4, W4-7).
+- `size-cap` refuses a release file that is larger than its cap.
 - `notes` writes the release notes with the verification commands.
 
 Standard library only: the workflow runs it with a plain Python, before any install.
@@ -296,6 +297,23 @@ def image_info(reference: str, archive: Path) -> dict[str, object]:
         "size": size,
         "config_digest": config_digest,
     }
+
+
+# The largest size in bytes of each part of the setup file: the published 1.0.1 build plus
+# 5 percent (docs/plans/installer-optimization.md, S1). A slice that makes a part smaller
+# lowers its cap; raise a cap only when the plan or the owner accepts the growth.
+SIZE_CAPS = {
+    "server": 107_000_000,
+    "caddy": 40_400_000,
+    "linux": 281_200_000,
+    "setup": 820_000_000,
+}
+
+
+def check_size(kind: str, file: Path) -> None:
+    size, cap = file.stat().st_size, SIZE_CAPS[kind]
+    if size > cap:
+        raise ReleaseError(f"{file.name} has {size} bytes, more than the {kind} cap of {cap}")
 
 
 # release-manifest.json format (decision H11; parent decision D2 on TASK-0079):
@@ -861,6 +879,10 @@ def _parser() -> argparse.ArgumentParser:
     notices.add_argument("--output", type=Path, required=True)
     notices.add_argument("--source-offer", type=Path, required=True)
 
+    cap = commands.add_parser("size-cap", help="refuse a file that is larger than its cap")
+    cap.add_argument("--kind", choices=sorted(SIZE_CAPS), required=True)
+    cap.add_argument("--file", type=Path, required=True)
+
     notes = commands.add_parser("notes", help="write the release notes")
     notes.add_argument("--tag", required=True)
     notes.add_argument("--prerelease", choices=("true", "false"), required=True)
@@ -971,6 +993,8 @@ def main(argv: list[str] | None = None) -> int:
             _write(args.output, json.dumps(content, indent=2) + "\n")
         elif args.command == "notices":
             _write_notices(args)
+        elif args.command == "size-cap":
+            check_size(args.kind, args.file)
         else:
             text = release_notes(
                 args.tag,
