@@ -142,6 +142,10 @@ class InstallerOverlayTests(unittest.TestCase):
         self.assertNotIn("compose.installer.yaml", (ROOT / "scripts" / "dev.py").read_text())
 
 
+# The steady seconds between two probes; they set the idle cost.
+STEADY_INTERVALS = {
+    "db": 5, "auth": 5, "storage": 5, "realtime": 5, "api-gw": 10, "api": 30,
+}
 PROBE_FIELDS = ("interval", "timeout", "start_period", "start_interval")
 
 
@@ -170,6 +174,7 @@ class StartProbeTests(unittest.TestCase):
                 self.assertGreaterEqual(check["start_period"], 30)
                 # The idle cost does not grow: after the start, the steady interval holds.
                 self.assertGreaterEqual(check["interval"], 5)
+                self.assertEqual(check["interval"], STEADY_INTERVALS[service])
                 # A service that never answers is unhealthy before the engine stops waiting.
                 steady = check["retries"] * (check["interval"] + check["timeout"])
                 self.assertLess(check["start_period"] + steady, compose.HEALTH_SECONDS)

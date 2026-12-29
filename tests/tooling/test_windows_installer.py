@@ -444,6 +444,27 @@ class InstallerReleaseJobTest(unittest.TestCase):
         self.assertIn("pattern: asset-*", self.release)
         self.assertRegex(self.release, r"(?m)^    needs: \[.*\binstaller\]$")
 
+    def test_s6_the_setup_file_compresses_the_plain_linux_image(self) -> None:
+        # docs/plans/installer-optimization.md, S6: the release asset stays .tar.gz.
+        unpack = 'gzip -d "payload/slateops-linux-$VERSION-amd64.tar.gz"'
+        self.assertLess(self.job.index("name: asset-linux\n"), self.job.index(unpack))
+        self.assertLess(self.job.index(unpack), self.job.index("$imageHash = "))
+        self.assertIn("('slateops-linux-{0}-amd64.tar' -f $env:VERSION)", self.job)
+        project = (INSTALLER / "SlateOpsSetup.iss").read_text(encoding="utf-8")
+        self.assertIn("\nCompression=lzma2/ultra64\n", project)
+        self.assertIn("\nLZMAUseSeparateProcess=yes\n", project)
+        lines = [line for line in project.splitlines() if line.startswith('Source: "{#PayloadDir}')]
+        [image] = [line for line in lines if "slateops-linux-" in line]
+        self.assertIn('\\slateops-linux-{#AppVersion}-amd64.tar"', image)
+        self.assertNotIn("nocompression", image)
+        helper = (INSTALLER / "scripts/setup-helper.ps1").read_text(encoding="utf-8")
+        boot = helper.split("        'start-boot' {", 1)[1].split("\n        }\n", 1)[0]
+        self.assertIn("Remove-ImportedImage", boot)  # the first step after import-distro
+        for part in ("slateops-engine-", "slateops-server-", "slateops-caddy-"):
+            with self.subTest(part=part):
+                [line] = [line for line in lines if part in line]
+                self.assertIn("nocompression", line)
+
     def test_the_wsl_package_and_inno_setup_are_pinned_and_checked_before_use(self) -> None:
         self.assertIn(f"WSL_URL: {WSL_URL}", self.job)
         self.assertIn(f"WSL_SHA256: {WSL_SHA256}", self.job)

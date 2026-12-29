@@ -305,8 +305,8 @@ def image_info(reference: str, archive: Path) -> dict[str, object]:
 SIZE_CAPS = {
     "server": 107_000_000,
     "caddy": 40_400_000,
-    "linux": 281_200_000,
-    "setup": 820_000_000,
+    "linux": 246_000_000,
+    "setup": 705_000_000,
 }
 
 

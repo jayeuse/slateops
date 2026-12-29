@@ -103,7 +103,9 @@ customize() {
 
     # The image's apt sources are deb.debian.org and Docker's repository (debian.sources
     # and docker.sources from rootfs/); the build's snapshot list and apt options go.
-    rm -f "$root/etc/apt/sources.list" "$root/etc/apt/apt.conf.d/99mmdebstrap"
+    # The dpkg exclude rules stay, as slateops-excludes from rootfs/.
+    rm -f "$root/etc/apt/sources.list" "$root/etc/apt/apt.conf.d/99mmdebstrap" \
+        "$root/etc/dpkg/dpkg.cfg.d/99mmdebstrap"
 
     chroot "$root" systemctl enable containerd.service docker.service chrony.service \
         slateops-interop-off.service
