@@ -9,7 +9,7 @@ from engine import report
 from engine.progress import STEPS
 
 from . import test_receive
-from .helpers import VERSION, call, deps, log_text, make_paths
+from .helpers import VERSION, call, deps, fail, log_text, make_paths
 from .test_install import PASSWORD, _setup, run
 from .test_update import Installed
 
@@ -58,13 +58,26 @@ def test_an_update_records_its_steps_and_how_long_the_services_were_down(tmp_pat
 
     entry = report.load(machine.paths)["timing"]["update"]
     assert set(entry["steps"]) == set(STEPS["update"])
-    # The timer of ``Installed`` counts the commands, so the outage is exact: from the stop
-    # of the services to the switch, which starts when HTTPS answers.
+    assert set(entry) == {"at", "steps", "total_ms", "downtime_ms"}
+    values = [*entry["steps"].values(), entry["total_ms"], entry["downtime_ms"]]
+    assert all(type(value) is int for value in values)
+    # The timer of ``Installed`` counts commands and HTTPS answers, so the outage is exact:
+    # from the stop of the services, through the HTTPS answer, to the switch.
     stopped = machine.index(" stop")
     switched = machine.index("{{.Label \"com.docker.compose.project.working_dir\"}}")
-    assert stopped < switched
-    assert entry["downtime_ms"] == (switched - stopped) * 1000
+    assert machine.https_answers == 1
+    assert entry["downtime_ms"] == (switched - stopped + machine.https_answers) * 1000
     assert entry["total_ms"] > entry["downtime_ms"]
+
+
+def test_a_failed_job_keeps_the_times_of_the_last_complete_one(tmp_path: Path) -> None:
+    paths, payload = make_paths(tmp_path), test_receive.payload()
+    assert call(["receive"], payload, deps(paths, test_receive.script()))[0] == 0
+    before = report.load(paths)["timing"]
+
+    assert call(["receive"], payload, deps(paths, test_receive.script(cosign=fail())))[0] != 0
+
+    assert report.load(paths)["timing"] == before
 
 
 def test_receive_records_the_time_of_each_step(tmp_path: Path) -> None:

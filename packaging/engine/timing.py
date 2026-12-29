@@ -2,8 +2,9 @@
 
 ``progress.report`` starts a step, which ends the one before; the update marks the time its
 services are down. ``cli`` records the result of a job in ``JOBS`` when the job succeeds, so
-the report keeps the last complete run of each. It holds durations in whole milliseconds and
-the time of the record, and nothing about the installation.
+the report keeps the last complete run of each. ``total_ms`` is the whole job, with the
+cleanup of an earlier, interrupted update. An entry holds whole milliseconds and the time of
+the record, and nothing about the installation.
 """
 
 from __future__ import annotations
