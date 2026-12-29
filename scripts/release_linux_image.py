@@ -8,8 +8,9 @@ the tarball that the build wrote:
   Docker's repository at the pinned versions, and only those), W4-3 (`wsl.conf`, no SSH
   server, no secret or identity, cosign pinned and licensed, the required packages and
   folders), W4-5 (the services are enabled), W4-6 (NTS time sync that listens on no
-  port, with its offset logged), AC-W4-8 (the containerd image store) and section 10
-  (the journal cap).
+  port, with its offset logged), AC-W4-8 (the containerd image store), section 10
+  (the journal cap) and S6 of docs/plans/installer-optimization.md (every licence text,
+  and no manuals, other package documentation or other languages).
 - `outputs` writes the package list and the source list (W4-4), the manifest entry of the
   image, and the package files that the notices job reads (regular files only).
 
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import configparser
+import fnmatch
 import hashlib
 import json
 import logging
@@ -368,6 +370,37 @@ def _engine_problems(root: RootFileSystem, engine_sha256: str | None) -> list[st
     return problems
 
 
+EXCLUDES = "etc/dpkg/dpkg.cfg.d/slateops-excludes"
+EXCLUDED_FOLDERS = ("doc", "man", "info", "locale")
+_PATH_RULE = re.compile(r"(?m)^path-(exclude|include)=(.+)$")
+
+
+def _document_problems(root: RootFileSystem, stanzas: list[dict[str, str]]) -> list[str]:
+    """S6: dpkg's exclude rules are in the image, they were applied, and no licence is lost."""
+    rules = _PATH_RULE.findall(root.text(EXCLUDES) or "")
+    problems = [
+        f"S6: /{EXCLUDES} does not exclude /usr/share/{folder}"
+        for folder in EXCLUDED_FOLDERS
+        if ("exclude", f"/usr/share/{folder}/*") not in rules
+    ]
+    if "etc/dpkg/dpkg.cfg.d/99mmdebstrap" in root.members:
+        problems.append("S6: /etc/dpkg/dpkg.cfg.d/99mmdebstrap comes from the build")
+    for path in sorted(root.under("usr/share")):
+        # As dpkg does: the last rule that matches wins.
+        kinds = [kind for kind, pattern in rules if fnmatch.fnmatchcase(f"/{path}", pattern)]
+        if root.members[path].isfile() and kinds and kinds[-1] == "exclude":
+            problems.append(f"S6: /{path} is not excluded")
+    for fields in stanzas:
+        name = fields["Package"]
+        folder = root.members.get(f"usr/share/doc/{name}")
+        # Debian links some doc folders to another package's folder.
+        source = folder.linkname if folder is not None and folder.issym() else name
+        # Docker's packages ship no licence text; the notices name their licence.
+        if name not in DOCKER_PINS and not root.read(f"usr/share/doc/{source}/copyright"):
+            problems.append(f"S6: package {name} has no licence text")
+    return problems
+
+
 def check_rootfs(
     tarball: Path, pins: Mapping[str, str], arch: str, engine_sha256: str | None = None
 ) -> list[str]:
@@ -385,6 +418,7 @@ def check_rootfs(
             *_docker_problems(root, stanzas, pins),
             *_time_problems(root),
             *_engine_problems(root, engine_sha256),
+            *_document_problems(root, stanzas),
         ]
         problems += [
             f"W4-3: package {package} is not installed"

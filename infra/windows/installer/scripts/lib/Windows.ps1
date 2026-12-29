@@ -291,6 +291,9 @@ function Invoke-PrepareData {
     $parts = @($Version.linux_image_name) + @(Get-ReceivePartNames -Version $Version.version)
     $copied = Copy-PayloadPart -Layout $Layout -SourceDir $PayloadDir -Names $parts -ServiceSid $ServiceSid
     if ($copied.code -ne 'copied') { return $copied }
+    # The plain Linux image is large, so only the copy in the data folder stays.
+    try { Remove-PathNoFollow -Path (Join-Path $PayloadDir $Version.linux_image_name) }
+    catch { Write-RunLog 'setup.payload' 'WARN' ('unpacked image not removed: {0}' -f $_.Exception.Message) }
     try { $null = Remove-OldPayloadParts -Layout $Layout -Version $Version.version -ServiceSid $ServiceSid }
     catch { Write-RunLog 'setup.payload' 'WARN' ('old parts not removed: {0}' -f $_.Exception.Message) }
     return New-StepResult -Code 'ready' -MessageKey 'setup.data.ready' -Values $data.values
@@ -300,10 +303,28 @@ function Remove-OldPayloadParts {
     # After a successful update (parent decision, DEC-0036, TASK-0095): the receive parts of other
     # versions leave the payload folder. Only the fixed names of the engine bundle and the two
     # image archives with a valid version other than this one; the manifest names are shared and
-    # stay; every other file stays. A link is removed as a link, never followed. A folder that
-    # fails the checks of Copy-PayloadPart is left as it is.
+    # stay; every other file stays.
     param([Parameter(Mandatory = $true)][hashtable]$Layout, [Parameter(Mandatory = $true)][string]$Version, [string]$ServiceSid = '')
     if (-not (Test-ReleaseVersion $Version)) { throw 'Not a release version.' }
+    return Remove-PayloadPart -Layout $Layout -Pattern '^slateops-(?:engine-(?<v>.+)\.tar\.gz|(?:server|caddy)-(?<v>.+)-amd64\.oci\.tar)$' -Keep $Version -ServiceSid $ServiceSid
+}
+
+function Remove-ImportedImage {
+    # Installer optimization S6: once the distribution is imported, no Linux image stays.
+    param([Parameter(Mandatory = $true)][hashtable]$Layout, [string]$ServiceSid = '')
+    return Remove-PayloadPart -Layout $Layout -Pattern '^slateops-linux-(?<v>.+)-amd64\.tar$' -ServiceSid $ServiceSid
+}
+
+function Remove-PayloadPart {
+    # Removes the files of the payload folder whose name matches Pattern and names a release
+    # version ("v") other than Keep. A link is removed as a link, never followed. A folder that
+    # fails the checks of Copy-PayloadPart is left as it is.
+    param(
+        [Parameter(Mandatory = $true)][hashtable]$Layout,
+        [Parameter(Mandatory = $true)][string]$Pattern,
+        [string]$Keep = '',
+        [string]$ServiceSid = ''
+    )
     $folder = Get-Item -LiteralPath $Layout.Payload -Force -ErrorAction SilentlyContinue
     if ((-not $folder) -or ($folder.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { return New-StepResult -Code 'none' -MessageKey 'setup.payload.none' -Values @{ count = 0 } }
     $problems = @(Get-FolderParentProblem -Path $Layout.DataRoot) + @(Get-TreeProblem -Tree $Layout.DataTree -ServiceSid $ServiceSid)
@@ -313,10 +334,10 @@ function Remove-OldPayloadParts {
     }
     $count = 0
     foreach ($item in @(Get-ChildItem -LiteralPath $Layout.Payload -Force)) {
-        $found = [regex]::Match($item.Name, '^slateops-(?:engine-(?<v>.+)\.tar\.gz|(?:server|caddy)-(?<v>.+)-amd64\.oci\.tar)$')
+        $found = [regex]::Match($item.Name, $Pattern)
         if (-not $found.Success) { continue }
         $other = $found.Groups['v'].Value
-        if ((-not (Test-ReleaseVersion $other)) -or ($other -ceq $Version)) { continue }
+        if ((-not (Test-ReleaseVersion $other)) -or ($other -ceq $Keep)) { continue }
         Remove-PathNoFollow -Path $item.FullName
         Write-RunLog 'update.payload' 'INFO' ('removed {0}' -f $item.Name)
         $count++

@@ -53,8 +53,10 @@ CreateAppDir=no
 OutputBaseFilename=SlateOpsSetup-{#AppVersion}
 #endif
 SetupLogging=yes
-Compression=lzma2
-; The payload parts are compressed archives already; the setup extracts each one on demand
+Compression=lzma2/ultra64
+LZMAUseSeparateProcess=yes
+; The payload parts are compressed archives already, except the Linux image, which the setup
+; file compresses better than gzip does. The setup extracts each one on demand
 ; (ExtractTemporaryFiles), which a solid block would make slow (Inno Setup help).
 SolidCompression=no
 ; Spec S11 is the summary page; Inno's own ready page is not shown.
@@ -78,7 +80,7 @@ Source: "{#PayloadDir}\version.json"; DestDir: "{tmp}\scripts"; Flags: dontcopy
 Source: "{#PayloadDir}\wsl.*.x64.msi"; DestDir: "{tmp}\payload"; Flags: dontcopy nocompression
 ; The Linux image and the five receive parts, by their exact names (plan 5.2; Exec.ps1
 ; Get-ReceivePartNames, Read-SetupVersion).
-Source: "{#PayloadDir}\slateops-linux-{#AppVersion}-amd64.tar.gz"; DestDir: "{tmp}\payload"; Flags: dontcopy nocompression
+Source: "{#PayloadDir}\slateops-linux-{#AppVersion}-amd64.tar"; DestDir: "{tmp}\payload"; Flags: dontcopy
 Source: "{#PayloadDir}\slateops-engine-{#AppVersion}.tar.gz"; DestDir: "{tmp}\payload"; Flags: dontcopy nocompression
 Source: "{#PayloadDir}\slateops-server-{#AppVersion}-amd64.oci.tar"; DestDir: "{tmp}\payload"; Flags: dontcopy nocompression
 Source: "{#PayloadDir}\slateops-caddy-{#AppVersion}-amd64.oci.tar"; DestDir: "{tmp}\payload"; Flags: dontcopy nocompression

@@ -710,6 +710,13 @@ jobs:
         with:
           name: asset-notices
           path: payload
+      - name: Unpack the Linux image
+        # The setup file compresses the plain tar better than gzip does; the .tar.gz stays the
+        # release asset (docs/plans/installer-optimization.md, S6).
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: gzip -d "payload/slateops-linux-$VERSION-amd64.tar.gz"
       - name: Download the pinned WSL package and write version.json
         shell: powershell
         env:
@@ -724,7 +731,7 @@ jobs:
           Invoke-WebRequest -Uri $env:WSL_URL -OutFile $msi -UseBasicParsing
           $hash = (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($hash -ne $env:WSL_SHA256) { throw "WSL package SHA-256 $hash does not match the pin." }
-          $image = Join-Path 'payload' ('slateops-linux-{0}-amd64.tar.gz' -f $env:VERSION)
+          $image = Join-Path 'payload' ('slateops-linux-{0}-amd64.tar' -f $env:VERSION)
           $imageHash = (Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash.ToLowerInvariant()
           $json = '{{"schema_version":1,"version":"{0}","wsl_version":"{1}","wsl_msi_sha256":"{2}","linux_image_sha256":"{3}"}}' -f $env:VERSION, $env:WSL_VERSION, $hash, $imageHash
           [System.IO.File]::WriteAllText((Join-Path (Resolve-Path 'payload') 'version.json'), $json, (New-Object System.Text.UTF8Encoding($false)))

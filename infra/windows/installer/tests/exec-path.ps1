@@ -588,7 +588,7 @@ try {
         [System.IO.File]::WriteAllText((Join-Path $helperRoot 'scripts\version.json'), $versionJson, (New-Object System.Text.UTF8Encoding($false)))
         $payload = Join-Path $helperRoot 'payload'
         [void][System.IO.Directory]::CreateDirectory($payload)
-        $parts = @(('slateops-linux-{0}-amd64.tar.gz' -f $version), 'release-manifest.json', 'release-manifest.json.sigstore.json',
+        $parts = @(('slateops-linux-{0}-amd64.tar' -f $version), 'release-manifest.json', 'release-manifest.json.sigstore.json',
             ('slateops-engine-{0}.tar.gz' -f $version), ('slateops-server-{0}-amd64.oci.tar' -f $version), ('slateops-caddy-{0}-amd64.oci.tar' -f $version))
         foreach ($name in $parts) { [System.IO.File]::WriteAllText((Join-Path $payload $name), 'part') }
     }

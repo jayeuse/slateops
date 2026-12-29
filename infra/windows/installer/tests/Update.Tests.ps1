@@ -131,6 +131,15 @@ Test-Case 'W13b after an update only the receive parts of other versions leave t
         Assert-Equal $true (Test-Path -LiteralPath (Join-Path $outside 'keep.txt')) 'the folder behind the link stays'
         $again = Remove-OldPayloadParts -Layout $layout -Version '0.2.1'
         Assert-Equal 'none 0' ('{0} {1}' -f $again.code, $again.values.count) 'a second run finds nothing'
+        # Installer optimization S6: once the distribution is imported, its image goes too, and
+        # nothing else.
+        [System.IO.File]::WriteAllText((Join-Path $layout.Payload 'slateops-linux-0.2.1-amd64.tar'), 'part')
+        [System.IO.File]::WriteAllText((Join-Path $layout.Payload 'slateops-linux-notes-amd64.tar'), 'part')
+        $image = Remove-ImportedImage -Layout $layout
+        Assert-Equal 'removed 1' ('{0} {1}' -f $image.code, $image.values.count)
+        $left = @(Get-ChildItem -LiteralPath $layout.Payload -Force | ForEach-Object { $_.Name } | Sort-Object)
+        Assert-Equal @('notes.txt', 'release-manifest.json', 'release-manifest.json.sigstore.json', 'slateops-caddy-0.2.1-amd64.oci.tar',
+            'slateops-engine-0.2.1.tar.gz', 'slateops-linux-0.2.0-amd64.tar.gz', 'slateops-linux-notes-amd64.tar', 'slateops-server-0.2.1-amd64.oci.tar') $left
         # A link inside the protected data tree fails the tree check, as in Copy-PayloadPart: the
         # removal changes nothing and never follows the link.
         [System.IO.File]::WriteAllText((Join-Path $layout.Payload 'slateops-engine-0.2.0.tar.gz'), 'part')

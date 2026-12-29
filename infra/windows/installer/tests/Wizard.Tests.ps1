@@ -237,13 +237,9 @@ Test-Case 'N-2 import-distro keeps the data tree check but not the parent check 
     $null = & icacls.exe $parent /grant '*S-1-5-11:(OI)(CI)M' 2>&1
     $problems = @(Initialize-ProtectedTree -Tree $layout.DataTree -ServiceSid $script:SelfSid)
     Assert-Equal 0 $problems.Count ($problems -join '; ')
-    $image = 'slateops-linux-0.2.0-amd64.tar.gz'
-    $gz = Join-Path $layout.Payload $image
-    $stream = [System.IO.File]::Create($gz)
-    $zip = New-Object System.IO.Compression.GZipStream($stream, [System.IO.Compression.CompressionMode]::Compress)
-    $bytes = [System.Text.Encoding]::ASCII.GetBytes('rootfs')
-    $zip.Write($bytes, 0, $bytes.Length); $zip.Dispose(); $stream.Dispose()
-    $hash = Get-FileSha256 -Path $gz
+    $tar = Join-Path $layout.Payload 'slateops-linux-0.2.0-amd64.tar'
+    [System.IO.File]::WriteAllText($tar, 'rootfs')
+    $hash = Get-FileSha256 -Path $tar
     Write-JsonFile -Path (Join-Path $layout.Scripts 'version.json') -Value ([ordered]@{ schema_version = 1; version = '0.2.0'; wsl_version = '3.0.5.0'; wsl_msi_sha256 = ('0' * 64); linux_image_sha256 = $hash })
     Write-JsonFile -Path $layout.StateFile -Value ([ordered]@{ schema_version = 1; data_root = $layout.DataRoot; vhd_size_gb = 32 })
     Set-ExecRequest -Layout $layout -RequestText (Get-RequestText -Job 'import-distro') -InputBytes $null
@@ -251,6 +247,32 @@ Test-Case 'N-2 import-distro keeps the data tree check but not the parent check 
     try { $result = Invoke-ExecRequest -Layout $layout -WslPath $script:StandIn }
     finally { Remove-Item Env:\SLATEOPS_STANDIN_MODE }
     Assert-Equal 'imported' $result.code
+}
+
+Test-Case 'S6 import-distro gives WSL the checked image itself, and a wrong SHA-256 never reaches WSL' {
+    $root = New-TestDirectory 's6-import'
+    $layout = New-SlateOpsLayout -StateRoot (Join-Path $root 'ProgramData\SlateOps') -DataRoot (Join-Path $root 'Data\SlateOps')
+    foreach ($path in @($layout.Requests, $layout.SvcOut, $layout.Scripts, $layout.State, (Split-Path -Parent $layout.DataRoot))) { [void][System.IO.Directory]::CreateDirectory($path) }
+    $problems = @(Initialize-ProtectedTree -Tree $layout.DataTree -ServiceSid $script:SelfSid)
+    Assert-Equal 0 $problems.Count ($problems -join '; ')
+    $tar = Join-Path $layout.Payload 'slateops-linux-0.2.0-amd64.tar'
+    [System.IO.File]::WriteAllText($tar, 'rootfs')
+    $hash = Get-FileSha256 -Path $tar
+    Write-JsonFile -Path $layout.StateFile -Value ([ordered]@{ schema_version = 1; data_root = $layout.DataRoot; vhd_size_gb = 32 })
+    $seen = Join-Path $root 'seen.txt'
+    $env:SLATEOPS_STANDIN_MODE = 'import'
+    $env:SLATEOPS_STANDIN_OUT = $seen
+    try {
+        foreach ($case in @(@{ sha = ('0' * 64); code = 'image_hash_mismatch' }, @{ sha = $hash; code = 'imported' })) {
+            Write-JsonFile -Path (Join-Path $layout.Scripts 'version.json') -Value ([ordered]@{ schema_version = 1; version = '0.2.0'; wsl_version = '3.0.5.0'; wsl_msi_sha256 = ('0' * 64); linux_image_sha256 = $case.sha })
+            Set-ExecRequest -Layout $layout -RequestText (Get-RequestText -Job 'import-distro') -InputBytes $null
+            $result = Invoke-ExecRequest -Layout $layout -WslPath $script:StandIn
+            Assert-Equal $case.code $result.code
+            Assert-Equal ($case.code -eq 'imported') (Test-Path -LiteralPath $seen) ('WSL ran: {0}' -f $case.code)
+        }
+    } finally { Remove-Item Env:\SLATEOPS_STANDIN_MODE; Remove-Item Env:\SLATEOPS_STANDIN_OUT }
+    Assert-Equal ('{0}|{1}' -f $tar, $hash) ([System.IO.File]::ReadAllText($seen))
+    Assert-Equal 0 @(Get-ChildItem -LiteralPath $layout.Distro -Force).Count 'no second copy of the image'
 }
 
 Test-Case 'W8-1 C17 (plan F1) decides from the mDNS facts; an unreadable value is Advice' {
@@ -280,7 +302,7 @@ Test-Case 'AC-1 (TASK-0097, QA B1, Architect A-B1) a resume prepares the data fo
             [void][System.IO.Directory]::CreateDirectory((Join-Path $scripts 'lib'))
             foreach ($name in @('exec.ps1', 'start.ps1', 'setup-helper.ps1', 'version.json', 'lib\Common.ps1')) { [System.IO.File]::WriteAllText((Join-Path $scripts $name), $v) }
             $payload = New-TestDirectory ('ac-1-payload-{0}' -f $v)
-            $version = @{ version = $v; linux_image_name = ('slateops-linux-{0}-amd64.tar.gz' -f $v) }
+            $version = @{ version = $v; linux_image_name = ('slateops-linux-{0}-amd64.tar' -f $v) }
             foreach ($name in (@($version.linux_image_name) + @(Get-ReceivePartNames -Version $v))) { [System.IO.File]::WriteAllText((Join-Path $payload $name), $v) }
             $sources[$v] = @{ scripts = $scripts; payload = $payload; version = $version }
         }
@@ -304,11 +326,13 @@ Test-Case 'AC-1 (TASK-0097, QA B1, Architect A-B1) a resume prepares the data fo
         Assert-Equal 'ready' $again.code (ConvertTo-JsonText $again)
         $left = @(Get-ChildItem -LiteralPath (Join-Path $dataRoot 'payload') -Force | ForEach-Object { $_.Name })
         Assert-Equal (Get-OrdinalSorted @('release-manifest.json', 'release-manifest.json.sigstore.json', 'slateops-caddy-0.1.0-rc.24-amd64.oci.tar',
-            'slateops-engine-0.1.0-rc.24.tar.gz', 'slateops-linux-0.1.0-rc.22-amd64.tar.gz', 'slateops-linux-0.1.0-rc.24-amd64.tar.gz',
+            'slateops-engine-0.1.0-rc.24.tar.gz', 'slateops-linux-0.1.0-rc.22-amd64.tar', 'slateops-linux-0.1.0-rc.24-amd64.tar',
             'slateops-server-0.1.0-rc.24-amd64.oci.tar')) (Get-OrdinalSorted $left) 'the receive parts of rc.22 go; the Linux images stay (DEC-0036 rule)'
         Assert-Equal '0.1.0-rc.24' ([System.IO.File]::ReadAllText((Join-Path (Join-Path $dataRoot 'payload') 'release-manifest.json'))) 'the shared manifest is this version''s'
         Assert-Equal '0.1.0-rc.24' ([System.IO.File]::ReadAllText((Join-Path $resume.Scripts 'exec.ps1'))) 'the Exec task runs this version''s scripts'
         Assert-Equal '0.1.0-rc.24' ([System.IO.File]::ReadAllText((Join-Path $resume.Scripts 'lib\Common.ps1')))
+        # Installer optimization S6: no second copy of the image stays in the temporary folder.
+        Assert-Equal $false (Test-Path -LiteralPath (Join-Path $new.payload 'slateops-linux-0.1.0-rc.24-amd64.tar'))
         $state = Read-InstallState -Layout $resume
         Assert-Equal $dataRoot $state.data_root
         Assert-Equal 77 $state.vhd_size_gb 'the recorded disk limit stays'

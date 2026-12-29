@@ -84,7 +84,11 @@ def valid_files(pins: dict[str, str]) -> Files:
     files.update(
         {
             "var/lib/dpkg/status": dpkg_status(pins),
-            "usr/share/doc/bash/copyright": "bash copyright\n",
+            # Every Debian package has its licence text; Docker's packages ship none.
+            **{
+                f"usr/share/doc/{name}/copyright": f"{name} copyright\n"
+                for name in ("bash", "chrony", "python3", "restic", "systemd-sysv", "iproute2")
+            },
             "usr/local/bin/cosign": COSIGN,
             "usr/share/doc/cosign/LICENSE": LICENSE,
             "etc/machine-id": "",
@@ -203,8 +207,12 @@ class RootFileSystemCheckTests(unittest.TestCase):
             return lambda files: files.pop(name)
 
         def add_package(stanza: str) -> Callable[[Files], None]:
-            return lambda files: files.__setitem__(
-                "var/lib/dpkg/status", dpkg_status(self.pins, "\n" + stanza)
+            name = stanza.splitlines()[0].removeprefix("Package: ")
+            return lambda files: files.update(
+                {
+                    "var/lib/dpkg/status": dpkg_status(self.pins, "\n" + stanza),
+                    f"usr/share/doc/{name}/copyright": "copyright\n",
+                }
             )
 
         cases: list[tuple[str, Callable[[Files], None], str]] = [
@@ -362,6 +370,23 @@ class RootFileSystemCheckTests(unittest.TestCase):
             ),
             # Section 10: the journal is capped.
             ("journal cap", drop("etc/systemd/journald.conf.d/slateops.conf"), "section 10"),
+            # Installer optimization S6: every licence stays, the other package texts go.
+            ("no licence", drop("usr/share/doc/bash/copyright"), "S6"),
+            ("changelog", put("usr/share/doc/bash/changelog.Debian.gz", b"x"), "S6"),
+            ("manual", put("usr/share/man/man1/bash.1.gz", b"x"), "S6"),
+            ("info page", put("usr/share/info/bash.info.gz", b"x"), "S6"),
+            ("other language", put("usr/share/locale/de/LC_MESSAGES/bash.mo", b"x"), "S6"),
+            ("no exclude rules", drop("etc/dpkg/dpkg.cfg.d/slateops-excludes"), "S6"),
+            (
+                "weaker exclude rules",
+                edit(
+                    "etc/dpkg/dpkg.cfg.d/slateops-excludes",
+                    "path-exclude=/usr/share/man/*\n",
+                    "",
+                ),
+                "S6",
+            ),
+            ("build copy of the rules", put("etc/dpkg/dpkg.cfg.d/99mmdebstrap", "x"), "S6"),
             # W4-3 and plan 3.1: the parts that the image must hold.
             ("no engine folder", drop("opt/slateops/engine"), "W4-3"),
         ]
@@ -401,6 +426,28 @@ class RootFileSystemCheckTests(unittest.TestCase):
         self.assertNotRegex(command, r"(?<!\$)\$(?!\$)")
         hooks = (IMAGE / "hooks.sh").read_text()
         self.assertRegex(hooks, r"systemctl enable [^\n]*\\\n\s+slateops-interop-off\.service")
+
+    def test_s6_licence_texts_english_and_linked_licence_folders_pass(self):
+        files = valid_files(self.pins)
+        del files["usr/share/doc/python3/copyright"]
+        for path in (
+            "usr/share/doc/python3-lib/copyright",
+            "usr/share/doc/bash/LICENSE.txt",
+            "usr/share/doc/bash/NOTICE.gz",
+            "usr/share/doc/bash/COPYING",
+            "usr/share/doc/bash/AUTHORS",
+            "usr/share/locale/en_GB/LC_MESSAGES/bash.mo",
+            "usr/share/locale/locale.alias",
+        ):
+            files[path] = "text\n"
+        # Debian links some doc folders to another package's folder.
+        links = {**ENGINE_LINK, "usr/share/doc/python3": "python3-lib"}
+
+        self.assertEqual(self.problems(files, links=links), [])
+        self.assertEqual(
+            self.problems(files, links={**ENGINE_LINK, "usr/share/doc/python3": "gone"}),
+            ["S6: package python3 has no licence text"],
+        )
 
     def test_a_missing_required_package_is_named(self):
         for package in ("python3", "restic", "chrony", "systemd-sysv", "iproute2"):
@@ -479,6 +526,18 @@ class PinTests(unittest.TestCase):
         self.assertIn(
             'security="https://snapshot.debian.org/archive/debian-security/$SNAPSHOT"', build
         )
+
+
+class ExcludeRuleTests(unittest.TestCase):
+    def test_s6_the_build_and_later_package_updates_use_the_same_rules(self):
+        build = (IMAGE / "build-rootfs.sh").read_text()
+        hooks = (IMAGE / "hooks.sh").read_text()
+
+        # mmdebstrap reads the file for the build; hooks.sh installs rootfs/ for later updates
+        # and removes mmdebstrap's own copy.
+        self.assertIn("--dpkgopt=/build/rootfs/etc/dpkg/dpkg.cfg.d/slateops-excludes", build)
+        self.assertTrue((IMAGE / "rootfs/etc/dpkg/dpkg.cfg.d/slateops-excludes").is_file())
+        self.assertIn('"$root/etc/dpkg/dpkg.cfg.d/99mmdebstrap"', hooks)
 
 
 class ImageOutputTests(unittest.TestCase):

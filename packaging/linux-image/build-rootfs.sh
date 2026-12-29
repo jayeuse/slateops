@@ -78,6 +78,7 @@ log "fetch: Debian packages from $debian and $security; Docker packages from $DO
 mmdebstrap \
     --mode=root --variant=important --arch="$ARCH" --format=tar \
     --aptopt='Acquire::Check-Valid-Until "false"' --aptopt='Acquire::Retries "5"' \
+    --dpkgopt=/build/rootfs/etc/dpkg/dpkg.cfg.d/slateops-excludes \
     --include="$include" \
     --setup-hook='bash /build/hooks.sh setup "$1"' \
     --customize-hook='bash /build/hooks.sh customize "$1"' \

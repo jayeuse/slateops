@@ -852,7 +852,7 @@ function Read-SetupVersion {
         wsl_version        = [version][string]$value['wsl_version']
         wsl_msi_sha256     = [string]$value['wsl_msi_sha256']
         linux_image_sha256 = [string]$value['linux_image_sha256']
-        linux_image_name   = ('slateops-linux-{0}-amd64.tar.gz' -f $value['version'])
+        linux_image_name   = ('slateops-linux-{0}-amd64.tar' -f $value['version'])
         wsl_msi_name       = ('wsl.{0}.x64.msi' -f $value['wsl_version'])
     }
 }
@@ -894,23 +894,18 @@ function Invoke-WindowsJob {
                 $Result.code = 'already_imported'
             } else {
                 $image = Join-Path $Layout.Payload $setup.linux_image_name
-                $tar = Join-Path $Layout.Distro 'rootfs.tar'
                 # S91-2: one handle on the image, shared for reading only (no write, no delete or
-                # rename), held from the hash through the decompression, so the bytes unpacked are
-                # the bytes hashed. The plain tar goes into distro, which only this account and
-                # administrators can write. (A stream import with "-" would know the hash only
-                # after WSL has registered the distribution.)
+                # rename), held from the hash through the import, so the bytes that WSL reads are
+                # the bytes hashed. (A stream import with "-" would know the hash only after WSL
+                # has registered the distribution.) This account can only read the payload folder:
+                # the start-boot step deletes the image (Remove-ImportedImage).
                 $handle = [System.IO.File]::Open($image, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
                 try {
                     $hash = Get-StreamSha256 -Stream $handle
                     Write-RunLog $step 'INFO' ('  SHA-256 of {0}: {1}' -f $setup.linux_image_name, $hash)
                     if ($hash -ne $setup.linux_image_sha256) { $Result.code = 'image_hash_mismatch'; $Result.exit_code = 3; $Result.message_key = 'exec.image_hash_mismatch'; return $Result }
-                    [void]$handle.Seek(0, [System.IO.SeekOrigin]::Begin)
-                    Expand-GzipStream -Source $handle -Destination $tar
+                    $import = Invoke-Logged -Step $step -FilePath $WslPath -ArgumentList @('--import', $SlateOps.DistroName, $Layout.Distro, $image, '--version', '2') -NoThrow
                 } finally { $handle.Dispose() }
-                try {
-                    $import = Invoke-Logged -Step $step -FilePath $WslPath -ArgumentList @('--import', $SlateOps.DistroName, $Layout.Distro, $tar, '--version', '2') -NoThrow
-                } finally { Remove-PathNoFollow -Path $tar }
                 if ($import.ExitCode -ne 0) { $Result.code = 'import_failed'; $Result.exit_code = 3; $Result.message_key = 'exec.import_failed'; return $Result }
                 $Result.code = 'imported'
             }
@@ -982,14 +977,6 @@ function Get-StreamSha256 {
     param([Parameter(Mandatory = $true)][System.IO.Stream]$Stream)
     $sha = New-Object System.Security.Cryptography.SHA256Managed
     try { return (-join ($sha.ComputeHash($Stream) | ForEach-Object { $_.ToString('x2') })) } finally { $sha.Dispose() }
-}
-
-function Expand-GzipStream {
-    # Kit step: wsl --import gets a plain tar. The caller owns the source handle.
-    param([Parameter(Mandatory = $true)][System.IO.Stream]$Source, [Parameter(Mandatory = $true)][string]$Destination)
-    $gzip = New-Object System.IO.Compression.GZipStream($Source, [System.IO.Compression.CompressionMode]::Decompress, $true)
-    $out = [System.IO.File]::Open($Destination, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
-    try { $gzip.CopyTo($out, 1MB) } finally { $out.Dispose(); $gzip.Dispose() }
 }
 
 # ---------------------------------------------------------------------------

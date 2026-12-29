@@ -463,6 +463,12 @@ try {
             # Owner request 2026-11-25: a start from setup or the settings program counts until
             # the next PC start, also when Start with Windows is off.
             $null = Set-StartWithWindows -Layout $layout -Started
+            # The image is imported, or was never needed (kept data). A failure here is logged only.
+            try {
+                $state = Read-InstallState -Layout $layout
+                Set-LayoutDataRoot -Layout $layout -DataRoot $state.data_root
+                $null = Remove-ImportedImage -Layout $layout -ServiceSid $serviceSid
+            } catch { Write-RunLog 'setup.payload' 'WARN' ('imported image not removed: {0}' -f $_.Exception.Message) }
             Start-ScheduledTask -TaskPath $SlateOps.TaskPath -TaskName $SlateOps.StartTaskName
             $result = New-StepResult -Code 'started' -MessageKey 'setup.boot.started'
         }

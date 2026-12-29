@@ -34,6 +34,19 @@ public static class StandIn
             error.Write(line, 0, line.Length);
             error.Flush();
         }
+        if (mode == "import")
+        {
+            // Opens the image as wsl.exe 3.0.5 does (read; it shares read and delete), so the test
+            // proves that the handle that Exec holds does not block the import.
+            if (args[0] != "--import") { return 0; }
+            using (FileStream tar = new FileStream(args[3], FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            using (SHA256 tarSha = SHA256.Create())
+            {
+                string tarHex = BitConverter.ToString(tarSha.ComputeHash(tar)).Replace("-", "").ToLowerInvariant();
+                File.WriteAllText(Environment.GetEnvironmentVariable("SLATEOPS_STANDIN_OUT"), args[3] + "|" + tarHex);
+            }
+            return 0;
+        }
         if (mode == "big")
         {
             Stream big = Console.OpenStandardOutput();
