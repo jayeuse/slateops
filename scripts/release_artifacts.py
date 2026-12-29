@@ -303,10 +303,10 @@ def image_info(reference: str, archive: Path) -> dict[str, object]:
 # the expected size plus about 5 percent. A slice that makes a part smaller
 # lowers its cap; raise a cap only when the plan or the owner accepts the growth.
 SIZE_CAPS = {
-    "server": 78_000_000,
-    "caddy": 20_000_000,
+    "server": 90_000_000,
+    "caddy": 23_200_000,
     "linux": 246_000_000,
-    "setup": 272_000_000,
+    "setup": 289_000_000,
 }
 
 

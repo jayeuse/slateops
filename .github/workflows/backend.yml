@@ -343,9 +343,13 @@ jobs:
           archive="$RUNNER_TEMP/caddy.oci.tar"
           skopeo copy --preserve-digests "oci-archive:$RUNNER_TEMP/caddy-built.oci.tar" \
             "oci-archive:$archive:slateops-caddy:ci"
-          python3 scripts/release_artifacts.py size-cap --kind caddy --file "$archive"
           echo "Caddy archive: $(stat --format %s "$archive") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$(docker image inspect --format '{{len .RootFS.Layers}}' slateops-caddy:ci)" = 1
+          python3 scripts/release_artifacts.py size-cap --kind caddy --file "$archive"
+          # WORKDIR adds the empty layer (the SHA-256 of an empty tar); only one may hold files.
+          empty=sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef
+          layers="$(docker image inspect --format '{{range .RootFS.Layers}}{{println .}}{{end}}' slateops-caddy:ci)"
+          echo "$layers"
+          test "$(grep '^sha256:' <<< "$layers" | grep -vc "$empty")" = 1
           start=(docker run --rm --cap-drop ALL --security-opt no-new-privileges)
           "${start[@]}" slateops-caddy:ci version | grep -F "$(sed -n 's/^ENV CADDY_VERSION=//p' infra/docker/caddy.Dockerfile)"
           "${start[@]}" --entrypoint sh slateops-caddy:ci -euc '
