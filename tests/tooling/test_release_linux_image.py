@@ -546,6 +546,9 @@ class ExcludeRuleTests(unittest.TestCase):
         self.assertIn("--dpkgopt=/build/rootfs/etc/dpkg/dpkg.cfg.d/slateops-excludes", build)
         self.assertTrue((IMAGE / "rootfs/etc/dpkg/dpkg.cfg.d/slateops-excludes").is_file())
         self.assertIn('"$root/etc/dpkg/dpkg.cfg.d/99mmdebstrap"', hooks)
+        # install-info writes this index itself, so dpkg's rules do not stop it (v0.0.1-rc.1).
+        customize = hooks.split("\ncustomize() {\n", 1)[1]
+        self.assertIn('rm -f "$root/usr/share/info/dir" "$root/usr/share/info/dir.old"', customize)
 
 
 class ImageOutputTests(unittest.TestCase):
