@@ -57,7 +57,7 @@ Anyone gets an account, makes one organization or joins others, and has a licens
 - **L5. Before joining,** the page shows the name of the organization and the role. The logo comes later, because the present logo address needs a member. It says that administrators will see the person's name and email.
 - **L6. Approval.** The person waits until an administrator approves. This is the default, and the maker can switch it off for one link. A waiting person sees nothing of the organization. A request has its own table, so the person cannot accept it for themselves.
 - **L7. No place.** The people limit counts at approval, or at joining when approval is off. The server locks the count and the uses of the link. Two people for the last place: one gets it, the other gets "This organization is full".
-- **L8. Special cases.** An active member goes to the organization, and the role does not change. A guest who uses a member link, and a removed or paused person, always needs an administrator.
+- **L8. Special cases.** An active member goes to the organization, and the role does not change. A guest who uses a member link, a removed or paused person, and a person whose invitation was cancelled or ended, always needs an administrator. A person who was a member before gets their private conversations back with the approval, as with a new invitation.
 - **L9. What a new person sees.** The Company Board and the list of members, but no department. Groups of an earlier invitation or membership do not come back. The page that makes a link says this.
 
 ## Rules: plans and licenses

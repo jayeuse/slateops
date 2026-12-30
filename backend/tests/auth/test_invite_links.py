@@ -231,7 +231,7 @@ def _membership(
             "open",
             "paused",
         ),
-        # Live waiting invitation vs revoked/expired invitation
+        # Live waiting invitation vs cancelled/expired invitation: then an administrator decides
         (
             _membership(status="pending", accepted=False, sent_at=NOW - timedelta(days=1)),
             "member",
@@ -246,7 +246,7 @@ def _membership(
             False,
             False,
             "open",
-            None,
+            "approval",
         ),
         (
             _membership(status="pending", accepted=False, sent_at=None),
@@ -254,7 +254,7 @@ def _membership(
             False,
             False,
             "open",
-            None,
+            "approval",
         ),
     ],
 )
