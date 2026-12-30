@@ -218,6 +218,7 @@ def invite_user(
         membership.invitation_sent_at = utc_now() if existing is not None else None
         membership.invitation_accepted_at, membership.mfa_required_since = None, None
         membership.is_deleted, membership.deleted_at = False, None
+        membership.former_email, membership.former_name = None, None
         membership.performed_by = actor_id
         membership.worksheets_released_at = utc_now() if removed is not None else None
         db.add(membership)

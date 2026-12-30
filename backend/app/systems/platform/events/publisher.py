@@ -63,11 +63,16 @@ def _notify(connection: Any, events: tuple[InvalidationEvent, ...]) -> None:
     } - {None}
     organizations: dict[UUID, list[UUID]] = {}
     if account_ids:
-        for account_id, org_id in connection.execute(
+        query = (
             "SELECT user_id, org_id FROM public.memberships "
-            "WHERE user_id = ANY(%s) AND is_deleted IS FALSE",
-            (list(account_ids),),
-        ).fetchall():
+            "WHERE user_id = ANY(%s) AND is_deleted IS FALSE "
+            "AND status = 'active' AND invitation_accepted_at IS NOT NULL "
+            "AND (expires_at IS NULL OR expires_at > now())"
+            if get_settings().deployment_mode == "cloud"
+            else "SELECT user_id, org_id FROM public.memberships "
+            "WHERE user_id = ANY(%s) AND is_deleted IS FALSE"
+        )
+        for account_id, org_id in connection.execute(query, (list(account_ids),)).fetchall():
             organizations.setdefault(account_id, []).append(org_id)
     for event in events:
         account_id = event.account_id or (

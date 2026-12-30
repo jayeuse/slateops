@@ -256,7 +256,11 @@ def test_cloud_remove_touches_only_membership(monkeypatch: pytest.MonkeyPatch) -
     db = Mock(spec=Session)
     db.dirty = set()
     db.scalar.side_effect = [actor, target]
-    db.scalars.return_value.all.side_effect = [[actor_membership], [target_membership]]
+    db.scalars.side_effect = [
+        Mock(all=lambda: [actor_membership]),
+        Mock(all=lambda: [target_membership]),
+        [],
+    ]
 
     response = account_operations.delete_user(target.id, actor, db)
 
@@ -491,25 +495,48 @@ def test_cloud_revoke_organization_sessions_limits_to_bound_org_and_protects_own
     assert session_b.revoked_at is None
     assert session_none.revoked_at is None
 
-    # Direct helper revokes only session_a.
-    db_org = Mock(spec=Session)
-    db_org.get.return_value = session_a
-    assert coordination.revoke_organization_session(db_org, session_a.id, member.id, org_a) is True
-    assert session_a.revoked_at is not None
+    # Direct helper: shared accepted member keeps session with ended_org_ids=[org_a],
+    # active_org_id cleared when it was org_a; solo member is revoked.
+    db_shared = Mock(spec=Session)
+    db_shared.get.return_value = session_a
+    db_shared.scalars.return_value = [member.id]
+    session_a.ended_org_ids = []
+    assert coordination.revoke_organization_session(db_shared, session_a.id, member.id, org_a)
+    assert session_a.revoked_at is None
+    assert session_a.active_org_id is None
+    assert session_a.ended_org_ids == [org_a]
+    assert not coordination.revoke_organization_session(db_shared, session_a.id, member.id, org_a)
 
-    # Bulk route uses bound org filter, skips owner, and skips zero shared accounts.
+    solo_session = _session_row(member.id, org_a)
+    solo_session.ended_org_ids = []
+    db_solo = Mock(spec=Session)
+    db_solo.get.return_value = solo_session
+    db_solo.scalars.return_value = []
+    assert coordination.revoke_organization_session(db_solo, solo_session.id, member.id, org_a)
+    assert solo_session.revoked_at is not None
+
+    # Bulk route covers active sessions of org members (even active_org_id=org_b/None),
+    # skips owner, keeps shared sessions alive with ended_org_ids=[org_a], and skips zero.
     db_bulk = Mock(spec=Session)
     owner_session = _session_row(owner.id, org_a)
-    db_bulk.scalars.return_value.all.return_value = [owner_session, session_a]
-    session_a.revoked_at = None
-    db_bulk.get.side_effect = lambda _model, sid, **_kw: (
-        owner_session if sid == owner_session.id else session_a
-    )
+    shared_b_session = _session_row(member.id, org_b)
+    shared_none_session = _session_row(member.id, None)
+    shared_b_session.ended_org_ids = []
+    shared_none_session.ended_org_ids = []
+    db_bulk.scalars.side_effect = [
+        Mock(all=lambda: [owner_session, shared_b_session, shared_none_session]),
+        [member.id],
+    ]
     bulk = sessions_router.revoke_admin_session_collection(identity, db_bulk)
     assert bulk.status_code == 204
     assert bulk.headers["X-Skipped-Shared-Accounts"] == "0"
     assert owner_session.revoked_at is None
-    assert session_a.revoked_at is not None
+    assert shared_b_session.revoked_at is None
+    assert shared_b_session.active_org_id == org_b
+    assert shared_b_session.ended_org_ids == [org_a]
+    assert shared_none_session.revoked_at is None
+    assert shared_none_session.active_org_id is None
+    assert shared_none_session.ended_org_ids == [org_a]
 
 
 def test_cloud_invitation_response_matches_for_known_and_unknown_email(
@@ -717,3 +744,378 @@ def test_on_premise_controls_preserve_existing_behavior(monkeypatch: pytest.Monk
     assert reply.delivery == "in_app"
     assert reply.user.display_name == "Known Name"
     assert reply.user.username == known.username
+
+
+def test_cloud_ended_session_is_refused_in_resolve_membership_default_and_stream(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Break (Y1): a session with org A in ended_org_ids can still enter A."""
+    from contextlib import contextmanager
+
+    from app.common.dependencies import auth as auth_deps
+    from app.systems.platform.events import router as events_router
+
+    _cloud(monkeypatch)
+    org_a = uuid7()
+    user, membership = _membership_user(UserRole.MEMBER, org_id=org_a)
+    user.supabase_user_id = uuid7()
+    ended_session = _session_row(user.id, None)
+    ended_session.ended_org_ids = [org_a]
+    fresh_session = _session_row(user.id, org_a)
+    fresh_session.ended_org_ids = []
+    org = WorkspaceProfile(id=org_a, is_deleted=False, ip_allow_list=[])
+    identity = CurrentIdentity(user, ended_session.id, False, False, "aal2")
+    db = Mock(spec=Session)
+    db.dirty = set()
+    db.get.side_effect = lambda model, key, **_kw: (
+        org if model is WorkspaceProfile else ended_session
+    )
+    db.scalar.return_value = membership
+    monkeypatch.setattr(auth_deps, "recent_provider_user", lambda _id: object())
+    monkeypatch.setattr(auth_deps, "requires_mfa", lambda *_a: False)
+    monkeypatch.setattr(auth_deps, "require_allowed_source", lambda *_a, **_kw: None)
+    monkeypatch.setattr(auth_deps, "scope_session", lambda *_a: None)
+    monkeypatch.setattr(auth_deps, "refuse_read_only_write", lambda *_a: None)
+    monkeypatch.setattr(auth_deps, "remember_membership", lambda *_a: None)
+
+    with pytest.raises(HTTPException) as error:
+        auth_deps.resolve_membership(Mock(), db, identity, org_a)
+    assert error.value.status_code == 403
+    assert error.value.detail == {
+        "code": "organization_sign_in_required",
+        "message": "Sign in again to open this organization.",
+    }
+
+    # Implicit default blocked does not strand the account.
+    ended_session.active_org_id = org_a
+    account_org = auth_deps.get_account_organization(Mock(), identity, db, None)
+    assert account_org.membership is None
+    assert account_org.default_organization_blocked == "organization_sign_in_required"
+
+    # A fresh session without org A in ended_org_ids is admitted.
+    db.get.side_effect = lambda model, key, **_kw: (
+        org if model is WorkspaceProfile else fresh_session
+    )
+    fresh_identity = CurrentIdentity(user, fresh_session.id, False, False, "aal2")
+    assert auth_deps.resolve_membership(Mock(), db, fresh_identity, org_a) is membership
+
+    # SSE reauthorization refuses an ended session with the same 403 error.
+    client = Mock()
+    client.verify_access_token.return_value = SimpleNamespace(
+        user_id=user.supabase_user_id, session_id=uuid7(), assurance_level="aal2"
+    )
+    monkeypatch.setattr(events_router, "get_supabase_auth_client", lambda: client)
+    monkeypatch.setattr(
+        events_router, "resolve_provider_session", lambda *_a: (user, ended_session)
+    )
+    monkeypatch.setattr(events_router, "current_membership", lambda *_a: membership)
+    monkeypatch.setattr(events_router, "scope_session", lambda *_a: None)
+    monkeypatch.setattr(events_router, "get_engine", lambda: object())
+
+    @contextmanager
+    def _audit_session(_engine: object):
+        yield db
+
+    monkeypatch.setattr(events_router, "AuditSession", _audit_session)
+    with pytest.raises(HTTPException) as stream_error:
+        events_router._reauthorize_in_database(events_router.EventPrincipal("tok", org_id=org_a))
+    assert stream_error.value.status_code == 403
+    assert stream_error.value.detail == {
+        "code": "organization_sign_in_required",
+        "message": "Sign in again to open this organization.",
+    }
+
+
+def test_cloud_pause_and_remove_clear_active_org_and_store_former_fields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Break (Y1b/Y6): pausing or removing keeps active_org_id or skips former_email/former_name."""
+    _cloud(monkeypatch)
+    org_a, org_b = uuid7(), uuid7()
+    _stub_account_ops(monkeypatch, org_a)
+    actor, actor_membership = _membership_user(UserRole.ADMIN, org_id=org_a)
+    target, target_membership = _membership_user(UserRole.MEMBER, org_id=org_a)
+    target.email = "alice@a.example.test"
+    target.display_name = "Alice A"
+    target_membership.invitation_accepted_at = datetime.now(UTC)
+    s_a = _session_row(target.id, org_a)
+    s_b = _session_row(target.id, org_b)
+
+    db_pause = Mock(spec=Session)
+    db_pause.dirty = set()
+    db_pause.scalar.side_effect = [actor, target]
+    db_pause.scalars.side_effect = [
+        Mock(all=lambda: [actor_membership]),
+        Mock(all=lambda: [target_membership]),
+        [s_a],
+    ]
+    account_operations.update_user(
+        target.id, UserUpdate(status=UserStatus.DISABLED), actor, db_pause
+    )
+    assert s_a.active_org_id is None
+    assert s_b.active_org_id == org_b
+
+    s_a.active_org_id = org_a
+    db_remove = Mock(spec=Session)
+    db_remove.dirty = set()
+    db_remove.scalar.side_effect = [actor, target]
+    db_remove.scalars.side_effect = [
+        Mock(all=lambda: [actor_membership]),
+        Mock(all=lambda: [target_membership]),
+        [s_a],
+    ]
+    account_operations.delete_user(target.id, actor, db_remove)
+    assert s_a.active_org_id is None
+    assert s_b.active_org_id == org_b
+    assert target_membership.former_email == "alice@a.example.test"
+    assert target_membership.former_name == "Alice A"
+
+    monkeypatch.setattr(account_operations, "refused_as_member", lambda _db, _id: False)
+    db_restore = Mock(spec=Session)
+    db_restore.dirty = set()
+    db_restore.scalar.side_effect = [actor, target, target_membership]
+    db_restore.scalars.return_value.all.return_value = [actor_membership]
+    account_operations.restore_user(target.id, actor, db_restore)
+    assert target_membership.former_email is None
+    assert target_membership.former_name is None
+
+
+def test_cloud_remove_unaccepted_invitation_clears_former_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Break (Y6): removing an unaccepted invitation copies display_name into former_name."""
+    _cloud(monkeypatch)
+    org_a = uuid7()
+    _stub_account_ops(monkeypatch, org_a)
+    actor, actor_membership = _membership_user(UserRole.ADMIN, org_id=org_a)
+    target, target_membership = _membership_user(
+        UserRole.MEMBER, status=UserStatus.PENDING, org_id=org_a
+    )
+    target.display_name = "Private Name"
+    target_membership.invitation_accepted_at = None
+    db_remove = Mock(spec=Session)
+    db_remove.dirty = set()
+    db_remove.scalar.side_effect = [actor, target]
+    db_remove.scalars.side_effect = [
+        Mock(all=lambda: [actor_membership]),
+        Mock(all=lambda: [target_membership]),
+        [],
+    ]
+    account_operations.delete_user(target.id, actor, db_remove)
+    assert target_membership.former_email == target.email
+    assert target_membership.former_name is None
+
+
+@pytest.mark.parametrize("mode", ["on_premise", "cloud"])
+def test_owner_cannot_receive_expires_at_value_in_either_mode(
+    monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    """Break (Y2): update_user lets an owner's membership receive an end date."""
+    monkeypatch.setattr(get_settings(), "deployment_mode", mode)
+    org_id = uuid7()
+    _stub_account_ops(monkeypatch, org_id)
+    actor, actor_membership = _membership_user(UserRole.ADMIN, org_id=org_id)
+    owner, owner_membership = _membership_user(UserRole.ADMIN, org_id=org_id)
+    calls: list[UUID] = []
+
+    def refuse_owner(_db: Session, user: User) -> None:
+        calls.append(user.id)
+        raise HTTPException(
+            status_code=409,
+            detail="The organization owner cannot be removed, disabled, or demoted",
+        )
+
+    monkeypatch.setattr(account_operations, "protect_owners", refuse_owner)
+    db = Mock(spec=Session)
+    db.dirty = set()
+    db.scalar.side_effect = [actor, owner]
+    db.scalars.return_value.all.side_effect = [[actor_membership], [owner_membership]]
+    with pytest.raises(HTTPException) as error:
+        account_operations.update_user(
+            owner.id, UserUpdate(expires_at=datetime.now(UTC) + timedelta(days=5)), actor, db
+        )
+    assert error.value.status_code == 409
+    assert calls == [owner.id]
+    db.commit.assert_not_called()
+
+    # Explicitly clearing expires_at (None) does not trigger the owner refusal.
+    db_clear = Mock(spec=Session)
+    db_clear.dirty = set()
+    db_clear.scalar.side_effect = [actor, owner, 2, 2]
+    db_clear.scalars.return_value.all.side_effect = [[actor_membership], [owner_membership]]
+    account_operations.update_user(owner.id, UserUpdate(expires_at=None), actor, db_clear)
+    assert calls == [owner.id]
+
+
+def test_cloud_read_security_makes_no_provider_call_and_returns_null_factors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Break (Y3): cloud GET /api/users/{id}/security reads provider or observation facts."""
+    _cloud(monkeypatch)
+    org_id = uuid7()
+    admin, _ = _membership_user(UserRole.ADMIN, org_id=org_id)
+    target, membership = _membership_user(UserRole.MEMBER, org_id=org_id)
+    membership.invitation_accepted_at = datetime.now(UTC)
+    identity = CurrentIdentity(admin, uuid7(), False, False, "aal2")
+    monkeypatch.setattr(user_security, "require_fresh_exact_admin", lambda *_a: admin)
+    monkeypatch.setattr(coordination, "bound_organization", lambda _db: org_id)
+    monkeypatch.setattr(user_security.email_setup, "email_configured", lambda: True)
+    monkeypatch.setattr(
+        user_security,
+        "get_supabase_auth_client",
+        lambda: (_ for _ in ()).throw(AssertionError("provider must not be called")),
+    )
+    monkeypatch.setattr(
+        user_security,
+        "record_provider_observation",
+        lambda *_a: (_ for _ in ()).throw(AssertionError("observation must not be written")),
+    )
+
+    db_active = Mock(spec=Session)
+    db_active.scalar.return_value = membership
+    result = user_security.read_security(db_active, identity, Mock(), target.id)
+    assert result.verified_factor_count is None
+    assert result.target_eligible is True
+    assert result.smtp_configured is True
+
+    membership.status = UserStatus.DISABLED.value
+    db_paused = Mock(spec=Session)
+    db_paused.scalar.return_value = membership
+    paused = user_security.read_security(db_paused, identity, Mock(), target.id)
+    assert paused.verified_factor_count is None
+    assert paused.target_eligible is False
+
+    db_missing = Mock(spec=Session)
+    db_missing.scalar.return_value = None
+    with pytest.raises(HTTPException) as missing:
+        user_security.read_security(db_missing, identity, Mock(), target.id)
+    assert missing.value.status_code == 404
+    assert missing.value.detail == {
+        "code": "security_target_missing",
+        "message": "This person is unavailable.",
+    }
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected_code", "expected_message"),
+    [
+        (
+            "cloud",
+            "security_target_unavailable",
+            "This person restores the account without an administrator.",
+        ),
+        (
+            "on_premise",
+            "security_target_shared",
+            "This person also belongs to another organization.",
+        ),
+    ],
+)
+def test_security_checkpoint_refusal_for_shared_person(
+    monkeypatch: pytest.MonkeyPatch, mode: str, expected_code: str, expected_message: str
+) -> None:
+    """Break (Y4): cloud recovery/MFA refusal exposes that the person belongs to another org."""
+    monkeypatch.setattr(get_settings(), "deployment_mode", mode)
+    org_id = uuid7()
+    admin, _ = _membership_user(UserRole.ADMIN, org_id=org_id)
+    target, target_membership = _membership_user(UserRole.MEMBER, org_id=org_id)
+    target.supabase_user_id = uuid7()
+    now = datetime.now(UTC)
+    actor = user_security.Actor(admin.id, uuid7(), Mock())
+    db = Mock(spec=Session)
+    db.dirty = set()
+    db.scalars.return_value = [admin, target]
+    db.get.return_value = _session_row(admin.id, org_id)
+    monkeypatch.setattr(user_security, "require_visible_target", lambda *_a: None)
+    monkeypatch.setattr(user_security, "lock_administrator_changes", lambda *_a, **_kw: None)
+    monkeypatch.setattr(user_security, "require_fresh_exact_admin", lambda *_a: admin)
+    monkeypatch.setattr(user_security, "load_platform_policy", lambda _db: Mock())
+    monkeypatch.setattr(
+        user_security, "effective_session_expiry", lambda _s, _p: now + timedelta(hours=1)
+    )
+    monkeypatch.setattr(user_security, "current_membership", lambda *_a: target_membership)
+    monkeypatch.setattr(user_security, "organization_owner_id", lambda _db: None)
+    monkeypatch.setattr(user_security, "shares_another_organization", lambda *_a: True)
+    monkeypatch.setattr(user_security, "is_platform_operator", lambda *_a: False)
+
+    with pytest.raises(HTTPException) as error:
+        user_security.checkpoint(db, actor, target.id, mutation=True, self_continuation=True)
+    assert error.value.status_code == 409
+    assert error.value.detail == {"code": expected_code, "message": expected_message}
+
+
+def test_cloud_shares_another_organization_requires_accepted_live_membership(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Break (Y5): cloud counts pending, paused, expired, or removed memberships as shared."""
+    from sqlalchemy.dialects import postgresql
+
+    org_id = uuid7()
+    target, _ = _membership_user(UserRole.MEMBER, org_id=org_id)
+    monkeypatch.setattr(coordination, "bound_organization", lambda _db: org_id)
+    db = Mock(spec=Session)
+    db.scalar.return_value = None
+
+    _cloud(monkeypatch)
+    coordination.shares_another_organization(db, target)
+    cloud_sql = str(
+        db.scalar.call_args.args[0].compile(
+            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert "memberships.invitation_accepted_at IS NOT NULL" in cloud_sql
+    assert "memberships.status = 'active'" in cloud_sql
+    assert "memberships.is_deleted IS false" in cloud_sql
+    assert "memberships.expires_at IS NULL OR memberships.expires_at >" in cloud_sql
+    assert "organizations.is_deleted IS false" in cloud_sql
+
+    _on_premise(monkeypatch)
+    coordination.shares_another_organization(db, target)
+    on_prem_sql = str(
+        db.scalar.call_args.args[0].compile(
+            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert "invitation_accepted_at" not in on_prem_sql
+
+
+def test_cloud_get_user_access_and_patch_check_membership_removal_not_account(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Break (Y8): cloud /access or PATCH rejects a live membership when User.is_deleted is True."""
+    import app.systems.access.users.router as router_mod
+
+    _cloud(monkeypatch)
+    org_id = uuid7()
+    _stub_account_ops(monkeypatch, org_id)
+    actor, actor_membership = _membership_user(UserRole.ADMIN, org_id=org_id)
+    target, target_membership = _membership_user(UserRole.MEMBER, deleted=True, org_id=org_id)
+    target_membership.is_deleted = False
+    target_membership.deleted_at = None
+
+    db_patch = Mock(spec=Session)
+    db_patch.dirty = set()
+    db_patch.scalar.side_effect = [actor, target]
+    db_patch.scalars.side_effect = [
+        Mock(all=lambda: [actor_membership]),
+        Mock(all=lambda: [target_membership]),
+        [],
+    ]
+    response = account_operations.update_user(
+        target.id, UserUpdate(status=UserStatus.DISABLED), actor, db_patch
+    )
+    assert response.status is UserStatus.DISABLED
+
+    db_access = Mock(spec=Session)
+    monkeypatch.setattr(router_mod, "load_user", lambda *_a: target)
+    monkeypatch.setattr(router_mod, "organization_member", lambda *_a: target_membership)
+    monkeypatch.setattr(
+        router_mod, "explain_access", lambda *_a: (SimpleNamespace(unrestricted=False), [])
+    )
+    access_response = router_mod.get_user_access(target.id, actor, db_access)
+    assert access_response.user_id == target.id
+
+    _on_premise(monkeypatch)
+    with pytest.raises(HTTPException) as on_prem_error:
+        router_mod.get_user_access(target.id, actor, db_access)
+    assert on_prem_error.value.status_code == 404

@@ -288,10 +288,10 @@ def get_user_access(
     """Show where the person has access and which groups give it."""
 
     user = load_user(db, user_id)
-    if user.is_deleted:
+    if get_settings().deployment_mode != "cloud" and user.is_deleted:
         raise not_found("User")
-    access, entries = explain_access(db, user)
     membership = organization_member(db, user)
+    access, entries = explain_access(db, user)
     return UserAccessResponse.model_validate(
         {
             "user_id": user.id,

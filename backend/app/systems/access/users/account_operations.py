@@ -39,6 +39,7 @@ from app.systems.access.users.directory import directory_membership, membership_
 from app.systems.access.users.eligibility import is_established_user
 from app.systems.access.users.membership import is_platform_operator, refused_as_member
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
+from app.systems.access.users.organization_sessions import clear_active_organization
 from app.systems.access.users.outcomes import record_outcome
 from app.systems.access.users.outcomes import record_security_event as _record_security_event
 from app.systems.access.users.schemas import UserResponse, UserUpdate
@@ -82,10 +83,14 @@ def update_user(
     )
     user = lock_user(db, user_id)
     membership = organization_member(db, user)
-    if payload.status == UserStatus.DISABLED or (
-        payload.role is not None
-        and payload.role != UserRole.ADMIN
-        and membership.role == UserRole.ADMIN.value
+    if (
+        payload.status == UserStatus.DISABLED
+        or (
+            payload.role is not None
+            and payload.role != UserRole.ADMIN
+            and membership.role == UserRole.ADMIN.value
+        )
+        or payload.expires_at is not None
     ):
         protect_owners(db, user)
     if (not cloud and shares_another_organization(db, user)
@@ -95,7 +100,7 @@ def update_user(
         if payload.status is not None:
             return _change_membership_status(db, user, membership, payload, actor_id)
     target_id = user.id
-    if user.is_deleted:
+    if not cloud and user.is_deleted:
         raise conflict("User is deleted")
     if payload.status == UserStatus.DISABLED and (
         membership.status if cloud else user.status
@@ -217,6 +222,11 @@ def _commit_membership_status(
     opening = opening_count(db, user.id) if destination_status == UserStatus.DISABLED else 0
     membership.status = destination_status
     membership.performed_by = actor_id
+    if (
+        get_settings().deployment_mode == "cloud"
+        and destination_status == UserStatus.DISABLED
+    ):
+        clear_active_organization(db, user.id, membership.org_id)
     notify_access_changes(db, before)
     revoke_stale(db)
     commit(db, "Unable to update membership")
@@ -238,6 +248,12 @@ def _remove_membership(db: Session, user: User, membership: Membership, actor_id
         destination_deleted=True,
     )
     before, opening = snapshot_access(db, (user,)), opening_count(db, user.id)
+    if get_settings().deployment_mode == "cloud":
+        membership.former_email = user.email
+        membership.former_name = (
+            user.display_name if membership.invitation_accepted_at is not None else None
+        )
+        clear_active_organization(db, user.id, membership.org_id)
     membership.is_deleted = True
     membership.deleted_at = datetime.now(UTC)
     membership.performed_by = actor_id
@@ -429,6 +445,9 @@ def restore_user(
         before = snapshot_access(db, (user,))
         membership.is_deleted, membership.deleted_at = False, None
         membership.status, membership.performed_by = UserStatus.ACTIVE.value, actor_id
+        if get_settings().deployment_mode == "cloud":
+            membership.former_email = None
+            membership.former_name = None
         notify_access_changes(db, before)
         commit(db, "Unable to restore membership")
         return membership_view(user, membership)

@@ -111,7 +111,12 @@ class PendingInvitationResponse(OrganizationMembershipResponse):
     expires_at: datetime
 
 
-DefaultOrganizationBlocked = Literal["mfa_required", "ip_not_allowed", "organization_required"]
+DefaultOrganizationBlocked = Literal[
+    "mfa_required",
+    "ip_not_allowed",
+    "organization_required",
+    "organization_sign_in_required",
+]
 
 
 class AuthenticatedSessionResponse(BaseModel):
@@ -371,7 +376,7 @@ class UserSecurityResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     user_id: UUID
-    verified_factor_count: int = Field(ge=0)
+    verified_factor_count: int | None = Field(ge=0)
     target_eligible: StrictBool
     smtp_configured: StrictBool
 

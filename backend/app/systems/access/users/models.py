@@ -160,6 +160,8 @@ class Membership(BaseModel):
     # Sheets spec D1.6: a new invitation of a removed person sets this; the person's sheets
     # created before it stay open. A restore leaves it unchanged.
     worksheets_released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    former_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    former_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
 class PlatformOperator(BaseModel):

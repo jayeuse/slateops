@@ -36,6 +36,7 @@ from app.systems.access.users.membership import (
     never_installation_account,
     organization_membership,
     organization_required,
+    organization_sign_in_required,
     remember_membership,
     require_current_membership,
 )
@@ -300,6 +301,10 @@ def resolve_membership(
     )
     if membership is None or not is_active_membership(identity.user, membership):
         raise organization_required()
+    if get_settings().deployment_mode == "cloud":
+        session = db.get(IdentitySession, identity.session_id, populate_existing=True)
+        if isinstance(session, IdentitySession) and org_id in (session.ended_org_ids or ()):
+            raise organization_sign_in_required()
     provider_id = identity.user.supabase_user_id
     if provider_id is None:
         raise _unauthorized()
@@ -353,15 +358,9 @@ def get_account_organization(
         return AccountOrganization(get_optional_membership(request, identity, db, x_org))
     except HTTPException as error:
         code = error.detail.get("code") if isinstance(error.detail, dict) else None
-        if (
-            x_org is None
-            and error.status_code == 403
-            and code
-            in (
-                "organization_required",
-                "mfa_required",
-                "ip_not_allowed",
-            )
+        if x_org is None and error.status_code == 403 and code in (
+            "organization_required", "organization_sign_in_required",
+            "mfa_required", "ip_not_allowed",
         ):
             return AccountOrganization(None, cast(DefaultOrganizationBlocked, code))
         raise

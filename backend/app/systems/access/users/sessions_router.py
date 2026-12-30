@@ -35,6 +35,12 @@ from app.systems.access.users.coordination import (
 from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_organization, is_platform_operator
 from app.systems.access.users.models import Membership, User
+from app.systems.access.users.organization_sessions import (
+    active_member_filter,
+    end_organization_sessions,
+    organization_session_filters,
+    visible_member_accounts,
+)
 from app.systems.access.users.sessions_schemas import (
     AdminSessionCollectionItem,
     AdminSessionCollectionRequest,
@@ -132,17 +138,16 @@ def _require_admin(identity: CurrentIdentity, db: Session) -> UUID:
 
 
 def _visible_accounts(db: Session) -> Select[UUID]:
-    filters = [Membership.org_id == bound_organization(db)]
-    if get_settings().deployment_mode == "cloud":
-        filters.append(Membership.is_deleted.is_(False))
-    return select(Membership.user_id).where(*filters)
+    return visible_member_accounts(
+        bound_organization(db), cloud=get_settings().deployment_mode == "cloud"
+    )
 
 
 def _session_target(db: Session, user_id: UUID, actor_id: UUID | None = None) -> User:
     target = load_user(db, user_id)
-    filters = [Membership.user_id == user_id, Membership.org_id == bound_organization(db)]
-    if get_settings().deployment_mode == "cloud":
-        filters.append(Membership.is_deleted.is_(False))
+    filters = active_member_filter(
+        user_id, bound_organization(db), cloud=get_settings().deployment_mode == "cloud"
+    )
     if db.scalar(select(Membership.id).where(*filters)) is None:
         raise not_found("User")
     if (actor_id is not None and shares_another_organization(db, target)
@@ -244,7 +249,7 @@ def list_admin_sessions(
         session_expiry_expression(policy) > utc_now(),
     ]
     if get_settings().deployment_mode == "cloud":
-        session_filters.append(IdentitySession.active_org_id == bound_organization(db))
+        session_filters.extend(organization_session_filters(bound_organization(db)))
     statement = select(IdentitySession).join(User, User.id == IdentitySession.user_id).where(
         *session_filters
     )
@@ -315,26 +320,15 @@ def revoke_admin_session_collection(
             IdentitySession.expires_at > timestamp,
             IdentitySession.id != identity.session_id,
         ]
-        if cloud:
-            filters.append(IdentitySession.active_org_id == org_id)
         if skipped_owner is not None:
             filters.append(IdentitySession.user_id != skipped_owner)
         sessions = db.scalars(
             select(IdentitySession).where(*filters).order_by(IdentitySession.id)
             .execution_options(populate_existing=True).with_for_update(of=IdentitySession)
         ).all()
-        shared = set() if cloud else set(db.scalars(
-            select(Membership.user_id).where(
-                Membership.user_id.in_({item.user_id for item in sessions}),
-                Membership.org_id != org_id, Membership.is_deleted.is_(False),
-            )
-        ))
-        affected_users = {
-            item.user_id for item in sessions
-            if item.user_id not in shared and item.user_id != skipped_owner
-            and (revoke_organization_session(db, item.id, item.user_id, org_id, now=timestamp)
-                 if cloud else revoke_session(db, item.id, item.user_id, now=timestamp))
-        }
+        affected_users, skipped_count = end_organization_sessions(
+            db, sessions, org_id, skipped_owner=skipped_owner, now=timestamp, cloud=cloud
+        )
         for user_id in sorted(affected_users):
             _record_revocation(
                 db, actor_id=actor_id, target_id=user_id,
@@ -347,7 +341,7 @@ def revoke_admin_session_collection(
         raise HTTPException(status_code=503, detail="Session revocation is unavailable") from error
     return Response(
         status_code=status.HTTP_204_NO_CONTENT,
-        headers={"X-Skipped-Shared-Accounts": str(len(shared))},
+        headers={"X-Skipped-Shared-Accounts": str(skipped_count)},
     )
 
 
@@ -411,7 +405,7 @@ def list_user_sessions(
         session_expiry_expression(policy) > utc_now(),
     ]
     if get_settings().deployment_mode == "cloud":
-        session_filters.append(IdentitySession.active_org_id == bound_organization(db))
+        session_filters.extend(organization_session_filters(bound_organization(db)))
     result = execute_standard_list(
         db, select(IdentitySession).where(*session_filters), params, SESSION_LIST_SPEC,
     )

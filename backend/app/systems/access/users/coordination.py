@@ -1,5 +1,6 @@
 """Locked user coordination used by account and invitation routes."""
 
+from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
@@ -9,9 +10,9 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
+from app.core.integrations.supabase_auth import ProviderAccessIdentity
 from app.systems.access.identity.eligibility import is_identity_eligible
-from app.systems.access.identity.models import IdentitySession
-from app.systems.access.identity.session_revocation import revoke_session
 from app.systems.access.policy.models import Group, GroupMember
 from app.systems.access.users.eligibility import established_user_clause, is_established_user
 from app.systems.access.users.membership import (
@@ -21,8 +22,26 @@ from app.systems.access.users.membership import (
     organization_membership,
 )
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
-from app.systems.access.users.schemas import UserUpdate
+from app.systems.access.users.organization_sessions import (
+    end_organization_user_sessions,
+    end_single_organization_session,
+)
+from app.systems.access.users.schemas import UserSecurityResponse, UserUpdate
 from app.systems.manage.workspace.models import WorkspaceProfile
+
+
+@dataclass(frozen=True)
+class Binding:
+    user_id: UUID
+    provider_id: UUID
+    email: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Actor:
+    user_id: UUID
+    session_id: UUID
+    claims: ProviderAccessIdentity
 
 
 class InvitationError(RuntimeError):
@@ -188,17 +207,69 @@ def shares_another_organization(db: Session, user: User) -> bool:
     administrator then acts on the membership only; account changes belong to the
     person or the installation owner (platform operator).
     """
-    return (
-        db.scalar(
-            select(Membership.id)
-            .where(
-                Membership.user_id == user.id,
-                Membership.org_id != bound_organization(db),
-                Membership.is_deleted.is_(False),
-            )
-            .limit(1)
+    filters = [
+        Membership.user_id == user.id,
+        Membership.org_id != bound_organization(db),
+        Membership.is_deleted.is_(False),
+    ]
+    statement = select(Membership.id)
+    if get_settings().deployment_mode == "cloud":
+        statement = statement.join(WorkspaceProfile, WorkspaceProfile.id == Membership.org_id)
+        filters.extend([
+            Membership.status == UserStatus.ACTIVE.value,
+            Membership.invitation_accepted_at.is_not(None),
+            or_(Membership.expires_at.is_(None), Membership.expires_at > utc_now()),
+            WorkspaceProfile.is_deleted.is_(False),
+        ])
+    return db.scalar(statement.where(*filters).limit(1)) is not None
+
+
+def shared_target_refusal() -> HTTPException:
+    if get_settings().deployment_mode == "cloud":
+        return HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "security_target_unavailable",
+                "message": "This person restores the account without an administrator.",
+            },
         )
-        is not None
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "code": "security_target_shared",
+            "message": "This person also belongs to another organization.",
+        },
+    )
+
+
+def read_cloud_security(
+    db: Session, target_id: UUID, *, smtp_configured: bool
+) -> UserSecurityResponse:
+    """Return membership-only security state in cloud mode without provider reads."""
+    membership = db.scalar(
+        select(Membership)
+        .where(
+            Membership.org_id == bound_organization(db),
+            Membership.user_id == target_id,
+            Membership.is_deleted.is_(False),
+            Membership.invitation_accepted_at.is_not(None),
+        )
+        .execution_options(populate_existing=True)
+    )
+    if membership is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "security_target_missing", "message": "This person is unavailable."},
+        )
+    eligible = (
+        membership.status == UserStatus.ACTIVE.value
+        and (membership.expires_at is None or membership.expires_at > utc_now())
+    )
+    return UserSecurityResponse(
+        user_id=target_id,
+        verified_factor_count=None,
+        target_eligible=eligible,
+        smtp_configured=smtp_configured,
     )
 
 
@@ -243,7 +314,10 @@ def revoke_session_target(db: Session, user_id: UUID, actor_id: UUID) -> User:
     """Resolve a target for cloud organization-scoped session revocation."""
     target = get_user(db, user_id)
     if db.scalar(select(Membership.id).where(
-        Membership.user_id == user_id, Membership.org_id == bound_organization(db),
+        Membership.user_id == user_id,
+        Membership.org_id == bound_organization(db),
+        Membership.status == UserStatus.ACTIVE.value,
+        Membership.is_deleted.is_(False),
     )) is None:
         raise not_found("User")
     if actor_id != target.id and target.id == organization_owner_id(db):
@@ -254,40 +328,17 @@ def revoke_session_target(db: Session, user_id: UUID, actor_id: UUID) -> User:
 def revoke_organization_session(
     db: Session, session_id: UUID, user_id: UUID, org_id: UUID, *, now: datetime | None = None
 ) -> bool:
-    """Revoke one active session only when it is active in ``org_id``."""
-    session = db.get(IdentitySession, session_id, with_for_update=True)
-    if (
-        session is None
-        or session.user_id != user_id
-        or session.active_org_id != org_id
-        or session.revoked_at is not None
-    ):
-        return False
-    return revoke_session(db, session_id, user_id, now=now)
+    """End one session active in ``org_id`` without revoking shared sessions."""
+    return end_single_organization_session(db, session_id, user_id, org_id, now=now)
 
 
 def revoke_organization_user_sessions(
     db: Session, user_id: UUID, org_id: UUID, *, except_session_id: UUID | None
 ) -> int:
-    """Revoke a person's active sessions whose active organization is ``org_id``."""
-    timestamp = utc_now()
-    db.scalar(select(User.id).where(User.id == user_id).with_for_update(of=User, read=True))
-    changed = 0
-    for session in db.scalars(
-        select(IdentitySession)
-        .where(
-            IdentitySession.user_id == user_id,
-            IdentitySession.active_org_id == org_id,
-            IdentitySession.revoked_at.is_(None),
-        )
-        .order_by(IdentitySession.id)
-        .execution_options(populate_existing=True)
-        .with_for_update(of=IdentitySession)
-    ):
-        if (session.id != except_session_id
-                and revoke_session(db, session.id, user_id, now=timestamp)):
-            changed += 1
-    return changed
+    """End ``org_id`` across every live session of ``user_id``."""
+    return end_organization_user_sessions(
+        db, user_id, org_id, except_session_id=except_session_id
+    )
 
 
 def active_admin_count(db: Session, *, durable: bool = False) -> int:

@@ -128,6 +128,29 @@ def test_membership_view_cloud_uses_membership_state_and_hides_unaccepted_accoun
     assert cloud_view.updated_at == membership.updated_at
     assert cloud_view.performed_by == membership.performed_by
 
+    accepted_user, accepted_membership = _person(accepted_at=NOW, membership_status="active")
+    accepted_view = directory.membership_view(accepted_user, accepted_membership)
+    assert accepted_view.created_at == accepted_membership.created_at
+    assert accepted_view.updated_at == accepted_membership.updated_at
+
+    removed_user, removed_membership = _person(accepted_at=NOW, membership_deleted=True)
+    removed_membership.former_email = "former@a.example.test"
+    removed_membership.former_name = "Former A Name"
+    removed_view = directory.membership_view(removed_user, removed_membership)
+    assert removed_view.email == "former@a.example.test"
+    assert removed_view.username == "former@a.example.test"
+    assert removed_view.display_name == "Former A Name"
+    assert removed_view.job_title is None
+    assert removed_view.created_at == removed_membership.created_at
+    assert removed_view.updated_at == removed_membership.updated_at
+
+    legacy_removed_user, legacy_removed = _person(accepted_at=NOW, membership_deleted=True)
+    legacy_view = directory.membership_view(legacy_removed_user, legacy_removed)
+    assert legacy_view.email == legacy_removed_user.email
+    assert legacy_view.username == legacy_removed_user.email
+    assert legacy_view.display_name is None
+    assert legacy_view.job_title is None
+
     monkeypatch.setattr(get_settings(), "deployment_mode", "on_premise")
     on_prem_view = directory.membership_view(user, membership)
     assert on_prem_view.status is UserStatus.DISABLED
@@ -212,24 +235,37 @@ def test_directory_list_and_summary_scope_queries_and_avatar_in_cloud(
     cloud_result = directory.directory_list(fake_db(), params, NOW, org_id=ORG_A)
     list_sql, name_sql, deleted_sql, metadata_sql = captured[:4]
     captured.clear()
-    directory.directory_summary(fake_db(), NOW, 30, org_id=ORG_A)
-    summary_sql = captured[0]
+    directory.directory_list(
+        fake_db(), directory.UserListRequest(status="active"), NOW, org_id=ORG_A
+    )
+    status_list_sql = captured[0]
+    captured.clear()
+    summary = directory.directory_summary(fake_db(), NOW, 30, org_id=ORG_A)
 
     assert cloud_result.items[0].avatar_url is None
+    assert cloud_result.items[0].mfa_verified_totp is None
+    assert cloud_result.items[0].mfa_observed_at is None
+    assert cloud_result.items[0].last_sign_in_at is None
+    assert cloud_result.items[0].last_active_at is None
     assert "identity_sessions.active_org_id =" in metadata_sql
-    assert "memberships_1.org_id !=" in metadata_sql
-    assert "memberships_1.is_deleted IS false" in metadata_sql
-    assert "memberships.invitation_accepted_at IS NOT NULL" in metadata_sql
-    assert "memberships.is_deleted IS false" in metadata_sql
+    assert "identity_sessions.ended_org_ids" in metadata_sql
+    assert "identity_mfa_observations" not in metadata_sql
+    assert "memberships_1" not in metadata_sql
     list_where = list_sql.split("WHERE ", 1)[1]
-    assert "users.status" not in list_where
-    assert "memberships.status" in list_where
+    assert list_where == "false"
+    status_where = status_list_sql.split("WHERE ", 1)[1]
+    assert "users.status" not in status_where
+    assert "memberships.status" in status_where
+    assert "identity_mfa_observations" not in status_where
     assert "users.is_deleted" not in deleted_sql
     assert "memberships.invitation_accepted_at IS NOT NULL" in name_sql
-    assert "memberships_1.org_id !=" in summary_sql
-    assert "memberships_1.is_deleted IS false" in summary_sql
-    assert "users.status" not in summary_sql
-    assert "users.is_deleted" not in summary_sql
+    assert "memberships.former_email" in name_sql
+    assert "memberships.former_name" in name_sql
+    assert captured == []
+    assert summary.admins_without_mfa == 0
+    assert summary.admins_mfa_unknown == 0
+    assert summary.no_recorded_sign_in == 0
+    assert summary.inactive_people == 0
 
     captured.clear()
     monkeypatch.setattr(get_settings(), "deployment_mode", "on_premise")
@@ -293,12 +329,17 @@ def test_admin_session_queries_scope_to_active_org_and_live_memberships_in_cloud
         collection_on_prem, user_on_prem = captured
 
     assert f"identity_sessions.active_org_id = '{ORG_A}'" in collection_cloud
+    assert "identity_sessions.ended_org_ids" in collection_cloud
     assert "memberships.is_deleted IS false" in collection_cloud
+    assert "memberships.status = 'active'" in collection_cloud
     assert f"identity_sessions.active_org_id = '{ORG_A}'" in user_cloud
+    assert "identity_sessions.ended_org_ids" in user_cloud
     assert "memberships.is_deleted IS false" in target_sql_cloud
+    assert "memberships.status = 'active'" in target_sql_cloud
     assert "active_org_id" not in collection_on_prem.split("WHERE ", 1)[1]
     assert "active_org_id" not in user_on_prem.split("WHERE ", 1)[1]
     assert "is_deleted" not in target_sql_on_prem
+    assert "memberships.status" not in target_sql_on_prem
 
 
 def test_security_events_and_audit_filters_drop_unscoped_arms_in_cloud(
@@ -389,6 +430,35 @@ def test_publisher_routes_account_invalidations_only_to_live_memberships() -> No
     assert all(str(ORG_A) not in item for item in notified[:2])
     assert str(ORG_B) in notified[0] and str(ORG_B) in notified[1]
     assert '"entity":"memberships"' in notified[2] and str(ORG_A) in notified[2]
+
+
+def test_publisher_cloud_routes_account_invalidations_only_to_active_accepted_live_memberships(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Break (Y7): cloud account invalidations reach pending, paused, removed, or expired orgs."""
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    user_id = uuid7()
+    calls: list[tuple[str, tuple[object, ...] | None]] = []
+
+    class Conn:
+        def execute(self, statement: str, parameters=None):
+            calls.append((statement, parameters))
+            result = Mock()
+            result.fetchall.return_value = [(user_id, ORG_B)]
+            return result
+
+    user_event = event_for_entity("users", user_id)
+    assert user_event is not None
+
+    publisher._notify(Conn(), (user_event,))
+
+    membership_query, params = calls[0]
+    assert "FROM public.memberships" in membership_query
+    assert "is_deleted IS FALSE" in membership_query
+    assert "status = 'active'" in membership_query
+    assert "invitation_accepted_at IS NOT NULL" in membership_query
+    assert "expires_at IS NULL OR expires_at >" in membership_query
+    assert params == ([user_id],)
 
 
 def test_notification_sources_hides_removed_accepted_person_in_cloud(

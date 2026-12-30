@@ -215,7 +215,9 @@ def test_cloud_admin_of_a_sees_nothing_from_b_or_account_rows_for_shared_person(
         detail = client.get(f"/api/users/{shared.id}")
         summary = client.get("/api/users/summary")
         unknown_mfa_list = client.get("/api/users?mfa=unknown&limit=100")
+        without_mfa_list = client.get("/api/users?mfa=without&limit=100")
         no_sign_in_list = client.get("/api/users?history=no-recorded-sign-in&limit=100")
+        inactive_list = client.get("/api/users?history=inactive&limit=100")
         all_sessions = client.get("/api/auth/admin-sessions?limit=100")
         person_sessions = client.get(f"/api/users/{shared.id}/sessions")
         events_list = client.get("/api/security-events?limit=100")
@@ -236,10 +238,13 @@ def test_cloud_admin_of_a_sees_nothing_from_b_or_account_rows_for_shared_person(
     assert row["last_sign_in_at"] is None
     assert row["last_active_at"] is None
     assert summary.json()["admins_without_mfa"] == 0
-    assert summary.json()["admins_mfa_unknown"] == unknown_mfa_list.json()["pagination"]["total"]
-    assert summary.json()["no_recorded_sign_in"] == no_sign_in_list.json()["pagination"]["total"]
-    assert str(shared.id) in {item["id"] for item in unknown_mfa_list.json()["items"]}
-    assert str(shared.id) in {item["id"] for item in no_sign_in_list.json()["items"]}
+    assert summary.json()["admins_mfa_unknown"] == 0
+    assert summary.json()["no_recorded_sign_in"] == 0
+    assert summary.json()["inactive_people"] == 0
+    assert unknown_mfa_list.json()["items"] == []
+    assert without_mfa_list.json()["items"] == []
+    assert no_sign_in_list.json()["items"] == []
+    assert inactive_list.json()["items"] == []
     assert all_sessions.status_code == person_sessions.status_code == 200
     assert {item["id"] for item in person_sessions.json()["items"]} == {str(session_a.id)}
     assert str(session_b.id) not in all_sessions.text and ua_b not in all_sessions.text
@@ -493,3 +498,176 @@ def test_on_premise_control_keeps_existing_read_behavior(
     assert detail.status_code == 200 and detail.json()["status"] == "disabled"
     assert events.status_code == 200 and events.json()["items"]
     assert health is not None and health.failed_sign_ins >= 1
+
+
+def test_cloud_directory_and_summary_hide_account_facts_for_solo_member_too(
+    integration_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Y4: cloud directory, filters, and summary never use account observations for anyone."""
+    db = integration_db
+    org_a = create_organization(db)
+    admin_a, admin_m = create_member(
+        db, org_a, "admin", supabase_user_id=uuid7(), invitation_accepted_at=datetime.now(UTC)
+    )
+    now = datetime.now(UTC)
+    db.add(
+        IdentityMfaObservation(
+            user_id=admin_a.id,
+            observed_provider_user_id=admin_a.supabase_user_id,
+            verified_totp=False,
+            observed_at=now,
+            last_sign_in_at=now - timedelta(days=90),
+            last_active_at=now - timedelta(days=90),
+        )
+    )
+    db.commit()
+    assert admin_m.org_id == org_a.id
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+
+    with _client(db, admin_a, org_a) as client:
+        row = client.get(f"/api/users?ids={admin_a.id}").json()["items"][0]
+        summary = client.get("/api/users/summary").json()
+        for query in (
+            "mfa=without", "mfa=unknown", "history=no-recorded-sign-in", "history=inactive"
+        ):
+            assert client.get(f"/api/users?{query}").json()["items"] == []
+
+    for key in ("mfa_verified_totp", "mfa_observed_at", "last_sign_in_at", "last_active_at"):
+        assert row[key] is None
+    assert summary["admins_without_mfa"] == 0
+    assert summary["admins_mfa_unknown"] == 0
+    assert summary["no_recorded_sign_in"] == 0
+    assert summary["inactive_people"] == 0
+
+
+def test_cloud_removed_member_shows_former_values_and_membership_timestamps(
+    integration_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Y6: removed members show stored former values and membership timestamps in cloud."""
+    db = integration_db
+    org_a, _org_b, admin_a, shared, member_a, _member_b, now = _cloud_world(db)
+    legacy_user, legacy_m = create_member(
+        db, org_a, "member", supabase_user_id=uuid7(), invitation_accepted_at=now,
+        display_name="Legacy Hidden Name", job_title="Legacy Hidden Title",
+    )
+    former_email = f"former-{uuid7().hex[:8]}@a.example.test"
+    former_name = f"Former Name {uuid7().hex[:6]}"
+    shared_email_now = f"later-{uuid7().hex[:8]}@b.example.test"
+    shared_name_now = f"Later Name {uuid7().hex[:6]}"
+    shared_title_now = f"Later Title {uuid7().hex[:6]}"
+    member_a.is_deleted = True
+    member_a.deleted_at = now
+    member_a.former_email = former_email
+    member_a.former_name = former_name
+    member_a.created_at = now - timedelta(days=5)
+    member_a.updated_at = now - timedelta(days=2)
+    shared.email = shared_email_now
+    shared.display_name = shared_name_now
+    shared.job_title = shared_title_now
+    shared.created_at = now - timedelta(days=60)
+    shared.updated_at = now
+    legacy_m.is_deleted = True
+    legacy_m.deleted_at = now
+    legacy_m.created_at = now - timedelta(days=20)
+    legacy_m.updated_at = now - timedelta(days=10)
+    db.commit()
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+
+    with _client(db, admin_a, org_a) as client:
+        detail = client.get(f"/api/users/{shared.id}").json()
+        legacy_detail = client.get(f"/api/users/{legacy_user.id}").json()
+        hit_old = client.get("/api/users", params={"deleted": "only", "search": former_name})
+        hit_new = client.get("/api/users", params={"deleted": "only", "search": shared_name_now})
+        hit_title = client.get("/api/users", params={"deleted": "only", "search": shared_title_now})
+        ordered_created = client.get(
+            "/api/users", params={"deleted": "only", "sort_by": "created_at", "sort_order": "asc"}
+        ).json()["items"]
+        ordered_updated = client.get(
+            "/api/users", params={"deleted": "only", "sort_by": "updated_at", "sort_order": "desc"}
+        ).json()["items"]
+
+    assert detail["email"] == former_email
+    assert detail["username"] == former_email
+    assert detail["display_name"] == former_name
+    assert detail["job_title"] is None
+    assert detail["created_at"].startswith((now - timedelta(days=5)).date().isoformat())
+    assert detail["updated_at"].startswith((now - timedelta(days=2)).date().isoformat())
+    assert legacy_detail["email"] == legacy_user.email
+    assert legacy_detail["username"] == legacy_user.email
+    assert legacy_detail["display_name"] is None
+    assert legacy_detail["job_title"] is None
+    assert [item["id"] for item in hit_old.json()["items"]] == [str(shared.id)]
+    assert hit_old.json()["items"][0]["avatar_url"] is None
+    assert hit_new.json()["items"] == []
+    assert hit_title.json()["items"] == []
+    assert [item["id"] for item in ordered_created] == [str(legacy_user.id), str(shared.id)]
+    assert [item["id"] for item in ordered_updated] == [str(shared.id), str(legacy_user.id)]
+
+
+def test_cloud_publisher_routes_account_events_only_to_active_accepted_live_orgs(
+    integration_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Y7: cloud account invalidations exclude pending, disabled, removed, and expired orgs."""
+    db = integration_db
+    now = datetime.now(UTC)
+    orgs = {
+        name: create_organization(db)
+        for name in ("active", "pending", "disabled", "removed", "expired")
+    }
+    user, _ = create_member(db, orgs["active"], "member", invitation_accepted_at=now)
+    _, pending_m = create_member(
+        db, orgs["pending"], "member", user=user, status="pending", invitation_accepted_at=None
+    )
+    _, disabled_m = create_member(
+        db, orgs["disabled"], "member", user=user, status="disabled", invitation_accepted_at=now
+    )
+    _, removed_m = create_member(
+        db, orgs["removed"], "member", user=user, invitation_accepted_at=now
+    )
+    removed_m.is_deleted = True
+    removed_m.deleted_at = now
+    _, expired_m = create_member(
+        db, orgs["expired"], "member", user=user,
+        invitation_accepted_at=now, expires_at=now - timedelta(minutes=5),
+    )
+    assert pending_m.status == "pending" and disabled_m.status == "disabled"
+    assert expired_m.expires_at is not None
+    db.commit()
+
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    user_event = event_for_entity("users", user.id)
+    assert user_event is not None
+    notified: list[str] = []
+
+    class Conn:
+        def execute(self, statement: str, parameters: Any = None) -> Any:
+            if "pg_notify" in statement:
+                notified.append(parameters[1])
+                return Mock()
+            rows = db.connection().exec_driver_sql(statement, parameters).fetchall()
+            return Mock(fetchall=lambda: rows)
+
+    publisher._notify(Conn(), (user_event,))
+    assert len(notified) == 1
+    assert str(orgs["active"].id) in notified[0]
+    for name in ("pending", "disabled", "removed", "expired"):
+        assert str(orgs[name].id) not in notified[0]
+
+
+def test_cloud_get_user_access_uses_membership_removal_not_account(
+    integration_db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Y8: GET /api/users/{id}/access reads membership removal rather than User.is_deleted."""
+    db = integration_db
+    org_a, _org_b, admin_a, shared, member_a, _member_b, now = _cloud_world(db)
+    shared.is_deleted = True
+    shared.deleted_at = now
+    db.commit()
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+
+    with _client(db, admin_a, org_a) as client:
+        assert client.get(f"/api/users/{shared.id}/access").status_code == 200
+        member_a.is_deleted = True
+        member_a.deleted_at = now
+        db.commit()
+        assert client.get(f"/api/users/{shared.id}/access").status_code == 404

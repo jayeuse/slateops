@@ -28,7 +28,11 @@ from app.systems.access.identity.provider_sessions import resolve_provider_sessi
 from app.systems.access.identity.provider_user_cache import recent_provider_user
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.policy.scope import allowed_module_ids
-from app.systems.access.users.membership import current_membership, is_platform_operator
+from app.systems.access.users.membership import (
+    current_membership,
+    is_platform_operator,
+    organization_sign_in_required,
+)
 from app.systems.boards.access import readable_board_ids
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.manage.workspace.security_policy import ip_allowed, load_workspace_policy
@@ -270,6 +274,11 @@ def _reauthorize_in_database(principal: EventPrincipal) -> EventViewer | None:
             membership = current_membership(db, user)
             if membership is None:
                 return None
+            if (
+                get_settings().deployment_mode == "cloud"
+                and org_id in (identity_session.ended_org_ids or ())
+            ):
+                raise organization_sign_in_required()
             # The address rule is for the organization's own people, as in every request.
             if not ip_allowed(load_workspace_policy(db, org_id=org_id), principal.client_ip):
                 raise HTTPException(
