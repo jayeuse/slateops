@@ -53,8 +53,10 @@ This spec decides who can do what on the cloud server. It is the first work of [
 | Groups and access levels | No | Yes | Yes | Members of the groups they manage | No | No |
 | End the sessions of a person in this organization | No | Yes | Yes, but not the owner | No | No | No |
 | **A person's account** | | | | | | |
-| Name, photo, password, two-step device, all sessions | No | Own account | Own account | Own account | Own account | Own account |
-| Disable an account, end all its sessions, remove a lost two-step device | Yes, after an identity check | No | No | No | No | No |
+| Name, photo, password, two-step device, all sessions | Own account | Own account | Own account | Own account | Own account | Own account |
+| Send the recovery email, remove a lost two-step device | Yes, after an identity check | Only for a person without another organization | The same, but not the owner | No | No | No |
+| Set a password for another person | No | No | No | No | No | No |
+| Disable an account, end all its sessions | Yes | No | No | No | No | No |
 | **Work** | | | | | | |
 | Departments, modules, publish | No | Yes | Yes | No | No | No |
 | Records, boards, sheets, reports, messages, files | **No** | Yes | Yes | By level | By level | Read, by level |
@@ -65,7 +67,7 @@ This spec decides who can do what on the cloud server. It is the first work of [
 **What changes from the present rules**
 
 1. The server admin loses every right inside organizations.
-2. Owners and administrators manage the **membership** of a person, and never the **account**. On-premise they can also set a temporary password, reset the two-step device and disable the account. In the cloud, an account can belong to several organizations, so these actions belong to the person or to the server admin.
+2. Owners and administrators manage the **membership** of a person, and not the **account**. For a person who belongs to two organizations, this is the present rule. The cloud extends it to each person, because each account can have its own organization and license. Removing a person never disables or deletes the account. Nobody sets a temporary password, because email recovery works for everyone there.
 
 All other lines are the present rules.
 
@@ -73,8 +75,8 @@ All other lines are the present rules.
 
 - **R1. One setting.** `DEPLOYMENT_MODE` is `on_premise` (default) or `cloud`. A missing value means `on_premise`. An unknown value stops the start. Each rule below applies only to `cloud`.
 - **R2. The server admin never enters an organization.** The server refuses to connect an organization to this account, also when a membership row exists. The check is in the one function that admits a person to an organization. The live event stream uses the same check.
-- **R3. No operator right in an organization route.** Each place that now gives this account more rights inside an organization stops doing that: owner settings, other people's files, account changes, sessions, jobs, and security events. A test finds each use of `is_platform_operator`, so a new one cannot come in unseen.
-- **R4. No new membership.** An invitation, an acceptance, a restore and the command that makes an organization refuse this account. The answer is the same as for any address (rule O6 of the accounts spec) and gives no reason.
+- **R3. No operator right in an organization route.** This role adds nothing in any organization route: owner settings, files, account changes, sessions, jobs, and security events. A test lists each use of `is_platform_operator`, so a new one cannot come in unseen.
+- **R4. No new membership.** An invitation, an acceptance, a restore and the command that makes an organization refuse this account. The answer is the present message "This person cannot be invited right now" and gives no reason.
 - **R5. Exactly one.** The install command refuses a second server admin, and no API makes one. If the count is not one, the server pages answer 404 and the server log says why.
 - **R6. Server pages have their own check.** `require_server_admin` needs: the account is the server admin, it is active, and the session passed two-step sign-in. It needs no organization. Without two-step sign-in, only its setup is open. The server admin cannot remove the last two-step device.
 - **R7. Own routes.** The server screen reads `/api/server/*`. These routes use the present services for health, use, backups, version, server rules and server events. They return no business text: counts, sizes, times, codes and kinds only. The support file for the cloud leaves out the parts for each organization.
@@ -82,7 +84,7 @@ All other lines are the present rules.
 - **R9. The owner has a floor.** An administrator cannot remove, pause or demote the owner. This is the present rule.
 - **R10. Only the owner** has the rights marked in the table. All of them use one check, `require_organization_owner`.
 - **R11. An organization sees only its own part of a person:** the role, the groups, the status in this organization, and the sessions and events of this organization. Before a person accepts an invitation, the organization sees only the email address that it typed. After a removal, it sees nothing new.
-- **R12. An organization acts only on the membership.** The routes for a temporary password, a two-step reset, recovery and account details answer 404 in the cloud. A person uses "Forgot password". The server admin can remove a lost two-step device after an identity check, but cannot set or see a password.
+- **R12. An organization acts only on the membership.** The routes for a temporary password and for the account details of another person answer 404 in the cloud. Pause, remove and restore change only the membership. The recovery email and the two-step reset keep the present rule: only for a person without another organization. For all others, the server admin removes a lost two-step device after an identity check. The person gets an email about it.
 - **R13. A lost server admin account** comes back with one command over SSH. It works without an organization, sends the password email, removes the lost two-step device, ends all sessions, and writes a security event.
 - **R14. The server admin gets the server's messages** without an organization: a failed backup, a stopped part, a new release.
 - **R15. Actions of the server admin are recorded** in the server audit list. An action on an account also sends an email to that person.
@@ -116,13 +118,13 @@ A new cloud installation makes the server admin without an organization.
 |---|---|---|
 | PC-1 | Given `cloud`, when the server admin calls each organization route with the ID of an organization, then the answer is 403 or 404 and holds no name, count or record. | A test that walks all routes of the app |
 | PC-2 | Given `cloud` and a membership row for the server admin in the database, when it opens that organization, reads the event stream or lists its organizations, then it gets nothing. | Backend tests, PostgreSQL |
-| PC-3 | Given `cloud`, when an administrator invites the email of the server admin, then no membership row exists, and the answer is the same as for an unknown address. | Backend test |
+| PC-3 | Given `cloud`, when an administrator invites the email of the server admin, then the server refuses and no membership row exists. | Backend test |
 | PC-4 | Given `cloud`, when an owner, an administrator, a member, a guest and a person who is not signed in call each `/api/server/*` route, then each gets 404 (or 401 without a session). | Backend test over the route list |
 | PC-5 | Given a server admin session without two-step sign-in, when it calls a server route, then it gets `mfa_required`. When it removes its last device, then the server refuses. | Backend tests |
 | PC-6 | Given one server admin, when the install command runs for another email, then it refuses and the count stays one. | Command test |
 | PC-7 | Given two organizations with a shared person, when an administrator of A reads people, sessions, events and audit, then nothing of B appears. | Backend tests, PostgreSQL |
 | PC-8 | Given an administrator who is not the owner, when they change the two-step rule or act on the owner, then the server refuses. | Present tests, plus one for `cloud` |
-| PC-9 | Given `cloud`, when an owner calls the routes for a temporary password, a two-step reset, recovery or account details of a member, then each answers 404 and the account does not change. Removing the member still works. | Backend tests |
+| PC-9 | Given `cloud`, when an owner sets a temporary password or changes the account details of a member, then the answer is 404 and nothing changes. When the owner removes the member, then the person can still sign in and use their other organizations and license. | Backend tests |
 | PC-10 | Given no `DEPLOYMENT_MODE`, when all present tests run, then they pass without a changed assertion. | CI |
 | PC-11 | Given `cloud`, when the server admin signs in on a desktop and on a phone, then `/server` opens, a backup can start, and no menu entry of the normal app shows. | Playwright, and a real browser |
 | PC-12 | Given `cloud`, when an owner opens Manage, then no text names the server, a license file, Windows or a backup of the server. | Playwright |
@@ -150,7 +152,7 @@ Order: P1 to P6. Nothing changes on a server until it gets the setting `cloud`, 
 | A | Can the server admin also have an organization? | **No, never.** One account with both roles is the present problem | Two accounts are less comfortable → use two browser profiles |
 | B | Can an administrator make another administrator? | **Yes, as today** | An administrator can add a friend → the owner sees it in the audit list and can remove both |
 | C | Who sees the server rules for passwords and sessions? | **Owner and administrators see them, only the server admin edits** | A customer wants a stricter rule → two-step sign-in and the network address list stay with the owner |
-| D | Who helps a person who lost the two-step device? | **The server admin, after an identity check.** An owner of one organization must not control an account that other organizations trust | You get this work for each customer → the app asks each person to register a second device |
+| D | Who helps a person who lost the two-step device? | **Their owner or administrator, when the person has no other organization. If not, the server admin.** This is the present rule, and it keeps most of this work away from you | An owner can make the sign-in of a person weaker → the password stays secret, and the person gets an email |
 
 ## Assumptions
 

@@ -74,7 +74,7 @@ Anyone gets an account, makes one organization or joins others, and has a licens
 
   These are the limits of the present editions, except the files.
 - **P4. When a license ends,** the present phases apply: 14 days of grace, 30 days of warning, then Free. The end of a license deletes nothing.
-- **P5. Above the limits of the present level,** the organization is read-only for members and guests. Administrators can still change and remove things, and the limits stop new ones. This is the present rule ED-9. In the cloud it applies after the end of a license, after a change of owner, and after a change to a lower level.
+- **P5. Above the limits of the present level,** the organization is read-only for members and guests. Administrators can still change and remove things, and the limits stop new ones. This is the present rule ED-9. In the cloud it applies after the end of a license, after a change of owner, and after a change to a lower level. The file limit counts too, from slice C7 of the plan.
 - **P6. After a change of owner,** the license of the new owner counts at once. The offer shows what goes above the new limits. The earlier owner keeps their license for a new organization.
 - **P7. The server admin gives, changes and ends a license** in the page Accounts. The person gets a notice. Each change is in the server audit list.
 - **P8. The page Plan** is in the account settings of each person: level, last day, use of their own organization, and how to get more. Limit messages for other people say "Ask the owner of this organization".
@@ -123,7 +123,7 @@ They show no record, message, file name or department name.
 | AC-16 | Given a suspended organization, when a member sends a request or has an open page, then requests stop within one minute and live messages within 5 minutes. Other organizations continue. |
 | AC-17 | Given on-premise, when the present tests run, then they pass without a changed assertion, and `/register` and `/join` do not exist. |
 
-All criteria except AC-1 and AC-9 get backend tests on PostgreSQL. AC-1, 4, 5, 9 and 13 get one browser test each, on desktop and phone width.
+Each criterion gets backend tests on PostgreSQL. AC-1, 4, 5, 9 and 13 also get one browser test each, on desktop and phone width.
 
 ## Slices
 
