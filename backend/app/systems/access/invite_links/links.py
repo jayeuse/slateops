@@ -129,11 +129,9 @@ def enforce_join_rate_limit(
 ) -> None:
     """Commit one try against the budget of the account, or of the address when signed out."""
 
-    item = (
-        (JOIN_SOURCE_POLICY, source_network(source))
-        if account is None
-        else (JOIN_ACCOUNT_POLICY, str(account))
-    )
+    item = (JOIN_SOURCE_POLICY, source_network(source))
+    if account is not None:
+        item = (JOIN_ACCOUNT_POLICY, str(account))
     retry_after = consume_budgets(db, (item,), now_value=now, enforce=enforce)
     db.commit()
     if retry_after is not None:
@@ -291,7 +289,9 @@ def active_admin_map(
     ids = list(set(user_ids))
     if not ids:
         return {}, set()
-    user_rows = db.scalars(select(User).where(User.id.in_(ids))).all()
+    # A caller reads this again under its locks, so rows of the session never answer.
+    fresh = {"populate_existing": True}
+    user_rows = db.scalars(select(User).where(User.id.in_(ids)).execution_options(**fresh)).all()
     users: dict[UUID, User] = {row.id: row for row in user_rows}
     membership_rows = db.scalars(
         select(Membership).where(
@@ -299,7 +299,7 @@ def active_admin_map(
             Membership.user_id.in_(ids),
             Membership.is_deleted.is_(False),
             never_installation_account(),
-        )
+        ).execution_options(**fresh)
     ).all()
     admin_ids: set[UUID] = set()
     for membership in membership_rows:

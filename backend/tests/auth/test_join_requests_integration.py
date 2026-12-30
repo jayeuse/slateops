@@ -588,7 +588,8 @@ def test_a5_decline_and_withdraw_free_the_link_use_and_my_requests(
 def test_a_link_never_brings_the_groups_of_an_earlier_invitation(
     request_world: RequestWorld, approval: bool
 ) -> None:
-    # Break: a cancelled invitation keeps its groups, and a link then makes them active (L9).
+    # Break: a cancelled invitation still admits the person through a link without approval, or
+    # its groups become active with the approval (L8, L9).
     rw = request_world
     rw.set_owner_limits(seats=10, guests=5)
     code, _ = rw.create_link(role="member", approval=approval, max_uses=5)
@@ -609,14 +610,14 @@ def test_a_link_never_brings_the_groups_of_an_earlier_invitation(
 
     joined = rw.client.post("/api/auth/join", json={"code": code}, headers=rw.headers(invited.id))
     assert joined.status_code == 200, joined.text
-    assert joined.json()["result"] == ("waiting" if approval else "joined")
-    if approval:
-        [item] = rw.client.get(
-            "/api/auth/join-requests", headers=rw.org_headers(rw.owner_id)
-        ).json()["items"]
-        assert rw.client.post(
-            f"/api/auth/join-requests/{item['id']}/approve", headers=rw.org_headers(rw.owner_id)
-        ).status_code == 204
+    assert joined.json() == {"result": "waiting", "organization_id": None}
+    [item] = rw.client.get(
+        "/api/auth/join-requests", headers=rw.org_headers(rw.owner_id)
+    ).json()["items"]
+    assert item["reason"] == "approval"
+    assert rw.client.post(
+        f"/api/auth/join-requests/{item['id']}/approve", headers=rw.org_headers(rw.owner_id)
+    ).status_code == 204
     with Session(rw.policy.owner) as db:
         member = db.scalars(
             select(Membership).where(
@@ -632,6 +633,38 @@ def test_a_link_never_brings_the_groups_of_an_earlier_invitation(
             ).all()
             == []
         )
+
+
+def test_a_link_stops_when_its_maker_is_demoted_while_a_join_waits_for_the_locks(
+    request_world: RequestWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Break: the join trusts the maker's role that it read before the locks (L3).
+    rw = request_world
+    rw.set_owner_limits(seats=10, guests=5)
+    code, link_id = rw.create_link(approval=False, max_uses=5)
+    person = rw.make_person(display_name="Late")
+    with Session(rw.policy.owner) as db:
+        link = db.get(OrganizationInviteLink, UUID(str(link_id)))
+        assert link is not None
+        link.maker_user_id = rw.admin_id
+        db.commit()
+    lock = joining.lock_projection
+
+    def demote_then_lock(db: Session) -> None:
+        with Session(rw.policy.owner) as other:
+            maker = other.scalars(
+                select(Membership).where(
+                    Membership.org_id == rw.org_id, Membership.user_id == rw.admin_id
+                )
+            ).one()
+            maker.role = "member"
+            other.commit()
+        lock(db)
+
+    monkeypatch.setattr(joining, "lock_projection", demote_then_lock)
+    joined = rw.client.post("/api/auth/join", json={"code": code}, headers=rw.headers(person.id))
+    assert joined.status_code == 404, joined.text
+    assert joined.json()["detail"]["code"] == "invite_link_invalid"
 
 
 def test_one_person_can_ask_one_organization_five_times_in_a_day(

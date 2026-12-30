@@ -115,6 +115,8 @@ def classify_join(
             membership.status == UserStatus.ACTIVE.value
         ):
             return JoinDecision("open", JoinRequestReason.PAUSED.value)
+        # A cancelled or expired invitation: an administrator decides again.
+        return JoinDecision("open", JoinRequestReason.APPROVAL.value)
     if membership is not None and membership.is_deleted:
         return JoinDecision("open", JoinRequestReason.REMOVED.value)
     return JoinDecision("open", JoinRequestReason.APPROVAL.value if link_approval else None)
@@ -314,7 +316,7 @@ def join_by_link(
         return JoinResponse(result="invited", organization_id=None)
     if decision.reason is not None:
         retry_after = consume_budgets(
-            db, ((JOIN_REQUEST_POLICY, f"{org.id}:{actor_id}"),), now_value=now
+            db, ((JOIN_REQUEST_POLICY, f"{org.id}:{actor_id}"),), now_value=now, cleanup=False
         )
         if retry_after is not None:
             db.rollback()
