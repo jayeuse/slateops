@@ -33,9 +33,15 @@ def _write_export(root: Path) -> None:
 
 
 def _static_client(
-    monkeypatch: pytest.MonkeyPatch, root: Path, *, environment: str = "test"
+    monkeypatch: pytest.MonkeyPatch,
+    root: Path,
+    *,
+    environment: str = "test",
+    deployment_mode: str = "on_premise",
 ) -> TestClient:
-    values = settings_values(environment=environment, web_assets_root=root)
+    values = settings_values(
+        environment=environment, web_assets_root=root, deployment_mode=deployment_mode
+    )
     if environment == "development":
         values["public_origin"] = "http://localhost:3000"
         values["auth_jwt_issuer"] = values["public_origin"]
@@ -184,3 +190,23 @@ def test_documentation_is_only_exposed_under_api_in_development_and_test(
     assert "Content-Security-Policy" not in docs.headers
     assert "https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/" in docs.text
     assert test_client.get("/openapi.json").status_code == 404
+
+
+def test_cloud_only_pages_return_404_on_premise_and_200_in_cloud(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Break: /register is served on premise or blocked in the cloud.
+    _write_export(tmp_path)
+    (tmp_path / "register.html").write_text("<html><body>Register</body></html>", encoding="utf-8")
+    (tmp_path / "server.html").write_text("<html><body>Server</body></html>", encoding="utf-8")
+
+    on_prem = _static_client(monkeypatch, tmp_path, deployment_mode="on_premise")
+    missing_register = on_prem.get("/register")
+    assert missing_register.status_code == 404 and "Missing" in missing_register.text
+    assert on_prem.post("/register").status_code == 404
+    assert on_prem.get("/server").status_code == 200
+
+    cloud = _static_client(monkeypatch, tmp_path, deployment_mode="cloud")
+    register = cloud.get("/register")
+    assert register.status_code == 200 and "Register" in register.text
+    assert cloud.post("/register").status_code == 405

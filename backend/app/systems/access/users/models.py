@@ -46,6 +46,10 @@ class User(BaseModel):
             name="ck_users_status",
         ),
         CheckConstraint(
+            "(terms_version IS NULL) = (terms_accepted_at IS NULL)",
+            name="ck_users_terms_pair",
+        ),
+        CheckConstraint(
             "theme_preference IN ('light', 'dark', 'system')", name="ck_users_theme_preference"
         ),
         CheckConstraint(
@@ -109,6 +113,10 @@ class User(BaseModel):
     password_change_required_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    terms_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     @validates("email", "username")
     def normalize_profile_field(self, key: str, value: Any) -> Any:
@@ -125,8 +133,8 @@ class Membership(BaseModel):
         UniqueConstraint("org_id", "id", name="uq_memberships_org_id_id"),
         UniqueConstraint("org_id", "user_id", name="uq_memberships_org_user"),
         Index(
-            "uq_memberships_user_pending", "user_id", unique=True,
-            postgresql_where=text("status = 'pending' AND is_deleted IS FALSE"),
+            "ix_memberships_invitation_email_due", "invitation_email_due_at",
+            postgresql_where=text("invitation_email_due_at IS NOT NULL AND is_deleted IS FALSE"),
         ),
         Index(
             "uq_memberships_owner_offer", "org_id", unique=True,
@@ -159,6 +167,7 @@ class Membership(BaseModel):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     invitation_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     invitation_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invitation_email_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     provider_invitation_operation_id: Mapped[UUID | None] = mapped_column(nullable=True)
     mfa_required_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Sheets spec D1.6: a new invitation of a removed person sets this; the person's sheets

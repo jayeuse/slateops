@@ -83,9 +83,7 @@ import {
   InvitationMessageCopy,
   useInvitingOrganizationName,
 } from "./invitation-message-copy";
-import { isEmailNotConfigured } from "@/lib/email-setup";
 import {
-  INVITATION_LINK_FALLBACK,
   INVITATION_LINK_LIFETIME,
   invitationMessage,
 } from "../helpers/invitation-message";
@@ -199,14 +197,17 @@ export function InvitePersonDialog({
   });
   const linkOnly = !cloud && emailNotSetUp(emailStatus.data);
   const [chosenDelivery, setChosenDelivery] = useState<Delivery>("email");
-  const delivery: Delivery = linkOnly ? "link" : chosenDelivery;
+  const delivery: Delivery = cloud
+    ? "email"
+    : linkOnly
+      ? "link"
+      : chosenDelivery;
   // The link the server made, shown once until the dialog closes.
   const [created, setCreated] = useState<{
     email: string;
     username: string;
     url: string;
   } | null>(null);
-  const [couldNotSendEmail, setCouldNotSendEmail] = useState(false);
   // The result replaces the long form in the same scrolling dialog; it
   // opens at its title, not at the form's scroll position.
   const resultRef = useRef<HTMLDivElement>(null);
@@ -256,7 +257,6 @@ export function InvitePersonDialog({
     setSubmitError("");
     setDiscardError("");
     setConfirmDiscard(false);
-    setCouldNotSendEmail(false);
   }, []);
   const discard = useCallback(() => {
     if (!inviteDraftJournal.discard(signedInId)) return false;
@@ -364,26 +364,11 @@ export function InvitePersonDialog({
     setSubmitError("");
     const endOwnAction = onOwnActionStart?.();
     try {
-      let response: AccessInvitationResponse;
-      let emailFailed = false;
-      try {
-        response = await inviteAccessUser(request);
-      } catch (error) {
-        if (cloud && delivery === "email" && isEmailNotConfigured(error)) {
-          emailFailed = true;
-          response = await inviteAccessUser({ ...request, delivery: "link" });
-        } else {
-          throw error;
-        }
-      }
-      if (response.invitation_url) {
+      const response: AccessInvitationResponse =
+        await inviteAccessUser(request);
+      if (!cloud && response.invitation_url) {
         inviteDraftJournal.discard(signedInId);
         reset();
-        setCouldNotSendEmail(
-          cloud &&
-            (emailFailed ||
-              (delivery === "email" && response.delivery === "link")),
-        );
         setCreated({
           email: response.user.email,
           username: response.user.username,
@@ -394,29 +379,23 @@ export function InvitePersonDialog({
         void afterAccessUserChange(client);
         return;
       }
-      if (emailFailed) {
-        // An existing account accepts in the app; there is no email or link.
-        inviteDraftJournal.discard(signedInId);
-        reset();
-        toast.add({
-          title: "Invitation sent",
-          description: `${response.user.email} can accept this invitation when signed in.`,
-          type: "success",
-        });
-        onInvited?.();
-        onOpenChange(false);
-        endOwnAction?.();
-        void afterAccessUserChange(client);
-        return;
-      }
-      toast.add({
-        title: "Invitation sent",
-        description:
-          response.delivery === "in_app"
-            ? `${response.user.email} can accept this invitation when signed in.`
-            : `An invitation email is on its way to ${response.user.email}.`,
-        type: "success",
-      });
+      toast.add(
+        cloud
+          ? {
+              title: "Invited",
+              description:
+                "A new person gets an email. A person with an account sees the invitation after signing in.",
+              type: "success",
+            }
+          : {
+              title: "Invitation sent",
+              description:
+                response.delivery === "in_app"
+                  ? `${response.user.email} can accept this invitation when signed in.`
+                  : `An invitation email is on its way to ${response.user.email}.`,
+              type: "success",
+            },
+      );
       inviteDraftJournal.discard(signedInId);
       reset();
       onOpenChange(false);
@@ -427,6 +406,15 @@ export function InvitePersonDialog({
       endOwnAction?.();
       if (isUnansweredRequest(error)) {
         setSubmitError(await findLostInvitation(request.email), error);
+        return;
+      }
+      if (
+        cloud &&
+        error instanceof ApiError &&
+        ((error.status === 429 && error.code === "invitation_email_limit") ||
+          (error.status === 409 && error.code === "link_unavailable"))
+      ) {
+        setSubmitError(error.message, error);
         return;
       }
       setSubmitError(
@@ -459,11 +447,6 @@ export function InvitePersonDialog({
           </DialogHeader>
           {created ? (
             <div ref={resultRef} className="mt-4 flex flex-col gap-5">
-              {cloud && couldNotSendEmail ? (
-                <p className="text-muted-foreground text-sm">
-                  {INVITATION_LINK_FALLBACK}
-                </p>
-              ) : null}
               <InvitationMessageCopy
                 message={invitationMessage({
                   organization: organizationName,
@@ -716,57 +699,59 @@ export function InvitePersonDialog({
                   number of days.
                 </Alert>
               ) : null}
-              <FieldSet className="gap-2">
-                <FieldLegend id={`${id}-delivery`} className="mb-0">
-                  How to send
-                </FieldLegend>
-                {linkOnly ? (
-                  <p className="text-muted-foreground text-sm">
-                    Email is not set up, so you copy an invitation link and send
-                    it to them yourself.
-                  </p>
-                ) : (
-                  <RadioGroup
-                    aria-labelledby={`${id}-delivery`}
-                    value={delivery}
-                    onValueChange={(value) => {
-                      if (value === "email" || value === "link")
-                        setChosenDelivery(value);
-                    }}
-                    disabled={pending}
-                    className="grid gap-1 sm:grid-cols-2"
-                  >
-                    {deliveryChoices.map((choice) => (
-                      // The line sits outside the label, so the choice's
-                      // label is its name alone.
-                      <div
-                        key={choice.value}
-                        className="hover:bg-tint-hover rounded-md px-2 py-1"
-                      >
-                        <label className="flex min-h-11 cursor-pointer items-center gap-3 xl:min-h-8">
-                          <RadioGroupItem
-                            value={choice.value}
-                            aria-labelledby={`${id}-delivery-${choice.value}`}
-                            aria-describedby={`${id}-delivery-${choice.value}-line`}
-                          />
-                          <span
-                            id={`${id}-delivery-${choice.value}`}
-                            className="text-sm font-medium"
-                          >
-                            {choice.label}
-                          </span>
-                        </label>
-                        <p
-                          id={`${id}-delivery-${choice.value}-line`}
-                          className="text-muted-foreground pb-1 pl-7 text-xs"
+              {cloud ? null : (
+                <FieldSet className="gap-2">
+                  <FieldLegend id={`${id}-delivery`} className="mb-0">
+                    How to send
+                  </FieldLegend>
+                  {linkOnly ? (
+                    <p className="text-muted-foreground text-sm">
+                      Email is not set up, so you copy an invitation link and
+                      send it to them yourself.
+                    </p>
+                  ) : (
+                    <RadioGroup
+                      aria-labelledby={`${id}-delivery`}
+                      value={delivery}
+                      onValueChange={(value) => {
+                        if (value === "email" || value === "link")
+                          setChosenDelivery(value);
+                      }}
+                      disabled={pending}
+                      className="grid gap-1 sm:grid-cols-2"
+                    >
+                      {deliveryChoices.map((choice) => (
+                        // The line sits outside the label, so the choice's
+                        // label is its name alone.
+                        <div
+                          key={choice.value}
+                          className="hover:bg-tint-hover rounded-md px-2 py-1"
                         >
-                          {choice.line}
-                        </p>
-                      </div>
-                    ))}
-                  </RadioGroup>
-                )}
-              </FieldSet>
+                          <label className="flex min-h-11 cursor-pointer items-center gap-3 xl:min-h-8">
+                            <RadioGroupItem
+                              value={choice.value}
+                              aria-labelledby={`${id}-delivery-${choice.value}`}
+                              aria-describedby={`${id}-delivery-${choice.value}-line`}
+                            />
+                            <span
+                              id={`${id}-delivery-${choice.value}`}
+                              className="text-sm font-medium"
+                            >
+                              {choice.label}
+                            </span>
+                          </label>
+                          <p
+                            id={`${id}-delivery-${choice.value}-line`}
+                            className="text-muted-foreground pb-1 pl-7 text-xs"
+                          >
+                            {choice.line}
+                          </p>
+                        </div>
+                      ))}
+                    </RadioGroup>
+                  )}
+                </FieldSet>
+              )}
 
               <ActionError
                 message={submitError}

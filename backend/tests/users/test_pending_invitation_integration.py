@@ -10,7 +10,6 @@ from uuid import UUID
 import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -21,6 +20,7 @@ from app.systems.access.identity.mfa_observations import initialize_observation
 from app.systems.access.identity.models import IdentityMfaObservation
 from app.systems.access.users import service
 from app.systems.access.users.coordination import InvitationConflict
+from app.systems.access.users.invitation_delivery import keep_one_waiting_invitation
 from app.systems.access.users.models import Membership, User
 from app.systems.access.users.schemas import InvitationCreate
 from app.systems.manage.audit.models import AuditLog, SecurityEvent
@@ -105,9 +105,10 @@ def test_concurrent_a_b_invitations_reserve_one_pending_membership(
         assert next(row for row in rows if row.org_id == data["c"]).status == "active"
 
 
-def test_pending_membership_unique_slot_excludes_accepted_and_deleted_rows(
+def test_only_a_live_waiting_invitation_elsewhere_blocks_another_one(
     integration_owner_db: Session,
 ) -> None:
+    # Break: an accepted or removed membership blocks a new invitation on premise.
     db = integration_owner_db
     a, b, c = create_organization(db), create_organization(db), create_organization(db)
     user, _ = create_member(db, a)
@@ -116,16 +117,9 @@ def test_pending_membership_unique_slot_excludes_accepted_and_deleted_rows(
     live = Membership(org_id=c.id, user_id=user.id, role="member", status="pending")
     db.add_all([deleted, live])
     db.flush()
-    savepoint = db.begin_nested()
-    deleted.is_deleted, deleted.deleted_at = False, None
-    with pytest.raises(IntegrityError) as conflict:
-        db.flush()
-    savepoint.rollback()
-    assert conflict.value.orig.diag.constraint_name == "uq_memberships_user_pending"
-    db.refresh(deleted)
-    assert deleted.is_deleted
+    with pytest.raises(InvitationConflict, match="cannot be invited right now"):
+        keep_one_waiting_invitation(db, user.id, b.id)
+    keep_one_waiting_invitation(db, user.id, c.id)
     live.status = "active"
     db.flush()
-    deleted.is_deleted, deleted.deleted_at = False, None
-    db.flush()
-    assert deleted.status == "pending" and live.status == "active"
+    keep_one_waiting_invitation(db, user.id, b.id)

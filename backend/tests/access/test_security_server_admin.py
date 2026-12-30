@@ -29,8 +29,8 @@ pytest_plugins = ("tests.auth.session_policy_support",)
 pytestmark = pytest.mark.integration
 
 # Routes that name no organization: a person's own account, the sign-in page, the event
-# stream, an accepted invitation and a new organization (each has its own tests), and the
-# internal ingest.
+# stream, an accepted invitation, a registration and a new organization (each has its own
+# tests), and the internal ingest.
 # A new route belongs to an organization until someone adds it here.
 WITHOUT_ORGANIZATION = {
     ("POST", "/api/auth/login"),
@@ -45,6 +45,8 @@ WITHOUT_ORGANIZATION = {
     ("POST", "/api/auth/invitations/complete"),
     ("POST", "/api/auth/invitations/{invitation_id}/accept"),
     ("POST", "/api/auth/organizations"),
+    ("GET", "/api/auth/registration"),
+    ("POST", "/api/auth/registration"),
     ("GET", "/api/auth/email-templates/{name}"),
     ("GET", "/api/users/{user_id}/preferences"),
     ("PATCH", "/api/users/{user_id}/preferences"),
@@ -169,21 +171,23 @@ def _memberships(db: Session, organization: WorkspaceProfile, user: User) -> lis
     ).execution_options(populate_existing=True)))
 
 
-@pytest.mark.parametrize("mode,status,rows", [("cloud", 409, 0), ("on_premise", 201, 1)])
-def test_only_on_premise_can_an_organization_invite_the_installation_account(
+@pytest.mark.parametrize("mode", ["cloud", "on_premise"])
+def test_the_cloud_shows_only_the_email_of_an_invited_installation_account(
     customer: tuple[TestClient, Session, WorkspaceProfile, User],
-    monkeypatch: pytest.MonkeyPatch, mode: str, status: int, rows: int,
+    monkeypatch: pytest.MonkeyPatch, mode: str,
 ) -> None:
     client, db, organization, account = customer
     monkeypatch.setattr(get_settings(), "deployment_mode", mode)
     response = client.post("/api/auth/invitations", json={
         "email": account.email, "username": "proposed_label",
     })
-    assert response.status_code == status, response.text
-    if mode == "cloud":
-        # The one answer of this route for every refused person, so it names no reason.
-        assert response.json()["detail"] == "Email or username is already in use"
-    assert len(_memberships(db, organization, account)) == rows
+    # The cloud gives the answer of any other address, and the account cannot accept it
+    # (tests/auth/test_cloud_invitation_answers_integration.py, C1 and C3).
+    assert response.status_code == 201, response.text
+    shown = response.json()["user"]["username"]
+    assert shown == (account.email if mode == "cloud" else account.username)
+    [row] = _memberships(db, organization, account)
+    assert row.status == "pending"
 
 
 @pytest.mark.parametrize("mode,status", [("cloud", 404), ("on_premise", 200)])

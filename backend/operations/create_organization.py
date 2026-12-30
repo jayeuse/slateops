@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.base_model import utc_now
 from app.core.config import get_settings
 from app.core.config.environment import environment_inputs
 from app.core.config.provider_instance import assert_provider_instance
@@ -133,7 +134,10 @@ def provision(
     try:
         org = add_organization(db, name=name, slug=slug, timezone=timezone)
         if user is not None:
-            db.add(Membership(org_id=org.id, user_id=user.id, role="admin", status="active"))
+            db.add(Membership(
+                org_id=org.id, user_id=user.id, role="admin", status="active",
+                invitation_accepted_at=utc_now(),
+            ))
             org.owner_user_id = user.id
             db.commit()
         else:

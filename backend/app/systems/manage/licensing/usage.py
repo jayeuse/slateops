@@ -7,10 +7,11 @@ the installation. In the cloud each organization has its own counts.
 from collections.abc import Callable
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.systems.access.users.membership import bound_membership_join
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.manage.licensing.editions import Limit
@@ -24,6 +25,10 @@ def people(db: Session, *, guests: bool) -> int:
     """Admins and members (or guests), active or invited, not disabled, removed or expired."""
 
     roles = [UserRole.GUEST.value] if guests else [UserRole.ADMIN.value, UserRole.MEMBER.value]
+    user_live = and_(User.is_deleted.is_(False), User.status != UserStatus.DISABLED.value)
+    if get_settings().deployment_mode == "cloud":
+        # Pending invitations count the same for every address, including disabled accounts.
+        user_live = or_(Membership.status == UserStatus.PENDING.value, user_live)
     statement = (
         select(func.count(func.distinct(Membership.user_id)))
         .join(User, bound_membership_join())
@@ -31,8 +36,7 @@ def people(db: Session, *, guests: bool) -> int:
             Membership.is_deleted.is_(False),
             Membership.role.in_(roles),
             Membership.status.in_([UserStatus.ACTIVE.value, UserStatus.PENDING.value]),
-            User.is_deleted.is_(False),
-            User.status != UserStatus.DISABLED.value,
+            user_live,
             or_(Membership.expires_at.is_(None), Membership.expires_at > utc_now()),
         )
     )
@@ -104,4 +108,10 @@ def all_usage(db: Session, only: set[Limit] | None = None) -> dict[Limit, int]:
         Limit.SHEETS: lambda: sheets(db),
         Limit.SHEET_ROWS: lambda: most_sheet_rows(db),
     }
-    return {limit: count() for limit, count in counters.items() if only is None or limit in only}
+    result = {
+        limit: count() for limit, count in counters.items() if only is None or limit in only
+    }
+    if only is not None and Limit.INVITATION_EMAILS in only:
+        # Daily email budgets are enforced separately and never trigger read-only or plan-above.
+        result[Limit.INVITATION_EMAILS] = 0
+    return result

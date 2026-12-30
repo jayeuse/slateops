@@ -9,7 +9,7 @@ from datetime import datetime
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import and_, exists, select, true
+from sqlalchemy import and_, exists, or_, select, true
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -54,6 +54,19 @@ def never_installation_account() -> ColumnElement[bool]:
     if get_settings().deployment_mode != "cloud":
         return true()
     return ~exists().where(PlatformOperator.user_id == Membership.user_id)
+
+
+def shown_to_organization() -> ColumnElement[bool]:
+    """``never_installation_account``, but a waiting invitation looks like each other one.
+
+    The organization must not learn that an address belongs to the server admin
+    (docs/specs/cloud-accounts.md O6). A waiting row grants nothing and is never accepted.
+    """
+
+    return or_(
+        never_installation_account(),
+        and_(Membership.status == "pending", Membership.invitation_accepted_at.is_(None)),
+    )
 
 
 def transaction_organization(db: Session) -> UUID | None:

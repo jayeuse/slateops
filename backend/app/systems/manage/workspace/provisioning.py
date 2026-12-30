@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.core.base_model import utc_now
 from app.core.database.organization_scope import lock_transaction, scope_session
 from app.systems.access.users.models import Membership, UserRole, UserStatus
 from app.systems.boards.models import Board
@@ -90,7 +91,8 @@ def create_own_organization(
     org = add_organization(db, name=name, slug=free_short_name(db, name), timezone=timezone)
     org.owner_user_id = user_id
     membership = Membership(
-        org_id=org.id, user_id=user_id, role=UserRole.ADMIN.value, status=UserStatus.ACTIVE.value
+        org_id=org.id, user_id=user_id, role=UserRole.ADMIN.value, status=UserStatus.ACTIVE.value,
+        invitation_accepted_at=utc_now(),
     )
     db.add(membership)
     db.flush()

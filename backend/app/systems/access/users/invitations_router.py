@@ -15,7 +15,11 @@ from app.systems.access.users.coordination import (
     InvitationNotFound,
 )
 from app.systems.access.users.email_setup import EmailNotConfigured, email_not_configured
-from app.systems.access.users.invitation_links import new_invitation_link
+from app.systems.access.users.invitation_limits import (
+    InvitationEmailLimit,
+    invitation_email_limit_error,
+)
+from app.systems.access.users.invitation_links import LinkUnavailable, new_invitation_link
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import Membership, User
 from app.systems.access.users.schemas import (
@@ -61,6 +65,8 @@ def reconcile_invite(
 ) -> UserResponse:
     try:
         profile = reconcile_invitation(db, user_id, actor_id=admin.id)
+    except InvitationEmailLimit as error:
+        raise invitation_email_limit_error(error) from error
     except EmailNotConfigured as error:
         raise email_not_configured() from error
     except InvitationError as error:
@@ -87,6 +93,11 @@ def new_invite_link(
 
     try:
         profile, link = new_invitation_link(db, user_id, actor_id=admin.id)
+    except LinkUnavailable as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "link_unavailable", "message": "Use an email invitation."},
+        ) from error
     except InvitationNotFound as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found"

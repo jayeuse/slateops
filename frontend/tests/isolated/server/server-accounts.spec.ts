@@ -11,6 +11,7 @@ import {
   type LicenseLevel,
 } from "../../../src/components/systems/server/adapters/server-accounts-api";
 import {
+  LIMIT_NAMES,
   addMonths,
   changedNumbers,
   licenseDatesError,
@@ -122,6 +123,7 @@ test("typed numbers follow the bounds of each limit, and an empty field is left 
 });
 
 test("only numbers that differ from the starting numbers are saved", () => {
+  expect(LIMIT_NAMES.invitation_emails).toBe("Invitation emails in a day");
   expect(changedNumbers({ seats: 2, guests: 10 }, free)).toEqual({
     guests: 10,
   });

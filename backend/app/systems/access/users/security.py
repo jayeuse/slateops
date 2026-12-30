@@ -35,12 +35,8 @@ from app.systems.access.identity.mfa_observations import (
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.identity.session_revocation import revoke_user_sessions
 from app.systems.access.users import email_setup
-from app.systems.access.users.coordination import (
-    Actor as Actor,
-)
-from app.systems.access.users.coordination import (
-    Binding as Binding,
-)
+from app.systems.access.users.coordination import Actor as Actor
+from app.systems.access.users.coordination import Binding as Binding
 from app.systems.access.users.coordination import (
     advance_token_cutoff,
     organization_owner_id,
@@ -52,6 +48,7 @@ from app.systems.access.users.membership import (
     bound_organization,
     current_membership,
     is_platform_operator,
+    never_installation_account,
     require_current_membership,
 )
 from app.systems.access.users.models import Membership, User
@@ -199,10 +196,17 @@ def checkpoint(
 
 
 def require_visible_target(db: Session, target_id: UUID) -> None:
-    if db.scalar(select(Membership.id).join(User, User.id == Membership.user_id).where(
-        Membership.org_id == bound_organization(db), Membership.user_id == target_id,
-        Membership.is_deleted.is_(False), User.is_deleted.is_(False),
-    )) is None:
+    conditions = [Membership.org_id == bound_organization(db),
+                  Membership.user_id == target_id, Membership.is_deleted.is_(False)]
+    if get_settings().deployment_mode == "cloud":
+        conditions.extend((Membership.invitation_accepted_at.is_not(None),
+                           never_installation_account()))
+        stmt = select(Membership.id).where(*conditions)
+    else:
+        conditions.append(User.is_deleted.is_(False))
+        stmt = select(Membership.id).join(User, (User.id == Membership.user_id) & (
+            Membership.org_id == bound_organization(db))).where(*conditions)
+    if db.scalar(stmt) is None:
         raise refusal(404, "security_target_missing", "This person is unavailable.")
 
 

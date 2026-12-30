@@ -217,7 +217,7 @@ def test_upgrade_renames_the_queue_and_keeps_its_rows_and_security(
                 text("SELECT key FROM public.system_health_signals ORDER BY key")
             ).all()
             assert [row[0] for row in keys] == [
-                "automations", "comms_jobs", "email_accepted", "email_failed",
+                "account_emails", "automations", "comms_jobs", "email_accepted", "email_failed",
                 "provider_signout", "report_scheduling",
             ]
             kind_check = connection.execute(

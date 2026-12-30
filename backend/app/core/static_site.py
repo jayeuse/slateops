@@ -13,6 +13,7 @@ from starlette.responses import FileResponse, Response
 
 from app.core.config.environment import ConfigurationError
 
+CLOUD_ONLY_PAGES: Final = frozenset({"/register"})
 _INLINE_TAG: Final = re.compile(
     rb"<(?P<tag>script|style)\b(?P<attributes>[^>]*)>(?P<body>.*?)</(?P=tag)\s*>",
     re.IGNORECASE | re.DOTALL,
@@ -41,7 +42,7 @@ class StaticSite:
     not_found: StaticDocument
 
     @classmethod
-    def load(cls, configured_root: Path) -> StaticSite:
+    def load(cls, configured_root: Path, *, cloud: bool = True) -> StaticSite:
         try:
             root = configured_root.resolve(strict=True)
         except OSError as error:
@@ -62,7 +63,10 @@ class StaticSite:
                 continue
             if any(part.startswith("_") for part in relative.parts):
                 continue
-            pages[_route_for_export(relative)] = document
+            route = _route_for_export(relative)
+            if not cloud and route.rstrip("/") in CLOUD_ONLY_PAGES:
+                continue
+            pages[route] = document
         if "/" not in pages or not_found is None:
             raise ConfigurationError("Static site assets require index.html and 404.html")
         return cls(root=root, pages=pages, not_found=not_found)

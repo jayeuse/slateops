@@ -53,7 +53,6 @@ import {
   type OpenRefusalKind,
 } from "@/lib/last-organization";
 import { subscribeIdentityChanges } from "@/lib/session-broadcast";
-import { OrganizationGate } from "@/components/organization-gate";
 import { toast } from "@/components/ui/toast";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -95,6 +94,13 @@ type GateCheck =
 const ServerShell = lazy(() =>
   import("@/components/systems/server/server-shell").then((module) => ({
     default: module.ServerShell,
+  })),
+);
+// Most sessions open an organization directly, so the gate stays out of the
+// cold JS budget.
+const OrganizationGate = lazy(() =>
+  import("@/components/organization-gate").then((module) => ({
+    default: module.OrganizationGate,
   })),
 );
 
@@ -1204,22 +1210,24 @@ export function AppPage({ children }: AppPageProps) {
   }
 
   const verification = organizationChoice ? (
-    <OrganizationGate
-      memberships={organizationChoice.memberships}
-      invitations={organizationChoice.invitations}
-      canCreateOrganization={organizationChoice.canCreateOrganization}
-      onChoose={chooseOrganization}
-      onJoin={joinOrganization}
-      onCreated={(created) =>
-        handleOrganizationCreated(created, organizationChoice.accountId)
-      }
-      onAlreadyOwned={retrySessionCheck}
-      curtain={curtain}
-      onCheckAgain={retrySessionCheck}
-      onSignOut={() => void signOutFromGate()}
-      signOutError={signOutError}
-      refusal={organizationChoice.refusal}
-    />
+    <Suspense fallback={null}>
+      <OrganizationGate
+        memberships={organizationChoice.memberships}
+        invitations={organizationChoice.invitations}
+        canCreateOrganization={organizationChoice.canCreateOrganization}
+        onChoose={chooseOrganization}
+        onJoin={joinOrganization}
+        onCreated={(created) =>
+          handleOrganizationCreated(created, organizationChoice.accountId)
+        }
+        onAlreadyOwned={retrySessionCheck}
+        curtain={curtain}
+        onCheckAgain={retrySessionCheck}
+        onSignOut={() => void signOutFromGate()}
+        signOutError={signOutError}
+        refusal={organizationChoice.refusal}
+      />
+    </Suspense>
   ) : mfaRequired && mfa.mode === "gate" ? (
     <section
       className="w-full max-w-lg px-6 py-8"

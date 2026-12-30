@@ -21,6 +21,7 @@ export const levelLimitSchema = z.enum([
   "records",
   "sheets",
   "sheet_rows",
+  "invitation_emails",
 ]);
 const ownNumbersSchema = z.partialRecord(levelLimitSchema, count);
 

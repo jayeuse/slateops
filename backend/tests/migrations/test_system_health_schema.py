@@ -28,14 +28,14 @@ pytestmark = pytest.mark.integration
 FUNCTION = "public.retain_system_health()"
 
 
-def test_s5_c6_the_migration_seeds_the_six_signals(integration_owner_db):
+def test_s5_c6_the_migration_seeds_the_seven_signals(integration_owner_db):
     keys = integration_owner_db.connection().scalars(
         text("SELECT key FROM public.system_health_signals ORDER BY key")
     ).all()
 
     assert keys == [
-        "automations", "comms_jobs", "email_accepted", "email_failed", "provider_signout",
-        "report_scheduling",
+        "account_emails", "automations", "comms_jobs", "email_accepted", "email_failed",
+        "provider_signout", "report_scheduling",
     ]
 
 

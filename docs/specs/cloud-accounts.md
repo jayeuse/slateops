@@ -1,6 +1,6 @@
 # Cloud accounts: registration, organizations, plans and licenses
 
-> **Status: in progress (2026-12-30).** Built: S1 (licenses on accounts, the editable levels, and the Accounts, Licenses and Plan pages), S2 (making an organization, and the Organizations page with pause and resume), S3 (change of owner, and leaving) and S7 (the local page for license files). S4 to S6 are open.
+> **Status: in progress (2026-12-30).** Built: S1 (licenses on accounts, the editable levels, and the Accounts, Licenses and Plan pages), S2 (making an organization, and the Organizations page with pause and resume), S3 (change of owner, and leaving), S4 (registration with its page for the server admin, and the new invitation answers) and S7 (the local page for license files). S5 and S6 are open.
 
 Anyone gets an account, makes one organization or joins others, and has a license on their own account. This spec needs [cloud-permissions.md](cloud-permissions.md) first. The wider plan is [cloud-service.md](../plans/cloud-service.md) (slices C3 and C4).
 
@@ -107,7 +107,7 @@ They show no record, message, file name or department name.
 | `licensing/limits.py` | `require_first_organization` applies only to on-premise. The cloud checks "one own organization". `require_person` locks the count. The words "Desk" and "Manage → Updates & licensing" become "Free" and "Plan". |
 | `operations/create_organization.py` | `provision()` moves into the app, for a signed-in account. The command keeps working. |
 | `access/users/service.py` | Invitations follow O6. |
-| New tables | `account_licenses`, `license_levels`, `identity_recovery_codes`, `identity_recovery_waits`, `registration_codes`, `organization_invite_links`, `organization_join_requests`, two columns for the accepted terms, and one column on `memberships` for the end of an offer to become the owner (at most one open offer for each organization). The organization tables have `org_id` and row-level security. |
+| New tables | `account_licenses`, `license_levels`, `identity_recovery_codes`, `identity_recovery_waits`, `account_registrations`, `registration_codes`, `organization_invite_links`, `organization_join_requests`, two columns for the accepted terms, and one column on `memberships` for the end of an offer to become the owner (at most one open offer for each organization). The organization tables have `org_id` and row-level security. |
 | New pages | `/register`, `/join`, "Create an organization", account settings → Plan, Access → Invite links |
 
 ## Acceptance criteria
@@ -169,6 +169,5 @@ Decided by the owner on 2026-12-30, except 8.
 
 ## Assumptions
 
-- The support address does not exist yet. Until it does, the screen of a paused organization says "Contact Slate Operations support." without an address. S4 adds it.
-- The invitation email of the sign-in service can show other words for a registration. S4 checks this first. If not, the email says "Finish your Slate Operations account" for both.
+- The server admin sets the support address on the page Registration. Until then, the screen of a paused organization says "Contact Slate Operations support." without an address.
 - The sign-in service has a low limit for emails in an hour. It is enough for the mode `code`, not for `open`.

@@ -731,7 +731,11 @@ def test_a_bound_invitation_sets_the_password_on_the_invited_provider_user(
 
     client.update_password.assert_called_once_with("temporary-action", "New secure password")
     accept.assert_called_once_with(
-        db, user.id, verified_email=user.email, verified_identity=user.id
+        db,
+        user.id,
+        verified_email=user.email,
+        verified_identity=user.id,
+        invitation_operation_id=membership.provider_invitation_operation_id,
     )
     client.sign_out.assert_called_once_with("temporary-action", scope="global")
 

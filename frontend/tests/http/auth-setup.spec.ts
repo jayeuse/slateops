@@ -26,10 +26,10 @@ for (const entry of ["/auth/setup", "/auth/setup?temporary=1"] as const) {
     await expect(page).toHaveURL(/\/auth\/setup$/);
     const alert = page
       .getByRole("alert")
-      .filter({ hasText: "This invitation link is invalid or incomplete." });
+      .filter({ hasText: "This link is invalid or incomplete." });
     await expect(alert).toBeVisible();
     await expect(alert).toHaveText(
-      "This invitation link is invalid or incomplete. Request a new invitation.",
+      "This link is invalid or incomplete. Start again or ask for a new invitation.",
     );
     await expect(
       page.getByRole("link", { name: "Return to sign in" }),
@@ -56,12 +56,15 @@ test("invitation setup clears the fragment and waits for explicit submission", a
   // AC-I1: the line under the headline says what the password is for; the
   // link alone cannot name the person before it is used.
   await expect(
-    page.getByRole("heading", { name: "Set your password" }),
+    page.getByRole("heading", { name: "Choose your password" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Choose your password to join Slate Operations.", {
-      exact: true,
-    }),
+    page.getByText(
+      "Enter a password to finish setting up your Slate Operations account.",
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
 
   await page
@@ -72,7 +75,7 @@ test("invitation setup clears the fragment and waits for explicit submission", a
   // D1 (REQ-0024 addition 5): the sign-in page says which names to use.
   await expect(page).toHaveURL(/\/login\?completed=invitation$/);
   await expect(page.getByRole("status")).toHaveText(
-    "Your password is set. Sign in with the email or username from your invitation message.",
+    "Your password is set. Sign in with your email or username.",
   );
   expect(requests).toEqual([
     { token_hash: "invite-proof", password: "a long invited password" },
@@ -95,7 +98,7 @@ test("a new invitation link clears an expired-link failure before retry", async 
   await page.getByLabel("Confirm password").fill("first password choice");
   await page.getByRole("button", { name: "Set password" }).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "Your invitation session" }),
+    page.getByRole("alert").filter({ hasText: "This link has expired." }),
   ).toContainText("expired");
   await expect(
     page.getByRole("button", { name: "Set password" }),
@@ -104,7 +107,7 @@ test("a new invitation link clears an expired-link failure before retry", async 
   await page.goto("/auth/setup#token_hash=fresh&type=invite");
   await expect(page).toHaveURL(/\/auth\/setup$/);
   await expect(
-    page.getByRole("alert").filter({ hasText: "Your invitation session" }),
+    page.getByRole("alert").filter({ hasText: "This link has expired." }),
   ).toHaveCount(0);
   await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
   await expect(

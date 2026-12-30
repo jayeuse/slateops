@@ -16,9 +16,14 @@ from app.core.database import get_db
 from app.systems.access.auth import plan_router
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.manage.licensing import router as licensing_router
+from app.systems.manage.licensing import usage as licensing_usage
 from app.systems.manage.licensing.editions import (
     CLOUD_TERMS,
+    DESK,
+    DEVELOPMENT,
+    HEADQUARTERS,
     HIGHEST_NUMBERS,
+    OFFICE,
     Edition,
     Feature,
     Level,
@@ -26,6 +31,7 @@ from app.systems.manage.licensing.editions import (
     cloud_terms,
     lowest_number,
 )
+from app.systems.manage.licensing.schemas import LimitUse
 from app.systems.manage.licensing.state import AccountPlan, Phase, evaluate_plan, plan_level
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.server.account_records import add_years
@@ -261,3 +267,35 @@ def test_get_my_plan_returns_account_plan_shape_with_or_without_own_org(
             "guests": 200,
         },
     ]
+
+
+def test_invitation_emails_limit_is_cloud_only_with_defaults_and_bounds() -> None:
+    # Break: invitation_emails leaks into on-premise answers or loses cloud defaults/bounds (O7).
+    assert Limit.INVITATION_EMAILS.value == "invitation_emails"
+    for on_prem in (DESK, OFFICE, HEADQUARTERS, DEVELOPMENT):
+        assert Limit.INVITATION_EMAILS not in on_prem.limits
+    assert CLOUD_TERMS[Level.FREE].limits[Limit.INVITATION_EMAILS] == 10
+    assert CLOUD_TERMS[Level.OFFICE].limits[Limit.INVITATION_EMAILS] == 100
+    assert CLOUD_TERMS[Level.HEADQUARTERS].limits[Limit.INVITATION_EMAILS] == 100
+    assert lowest_number(Limit.INVITATION_EMAILS) == 0
+    assert HIGHEST_NUMBERS[Limit.INVITATION_EMAILS] == 1_000
+    # A stored level row without invitation_emails keeps the code default; own_limits wins.
+    assert cloud_terms(Level.FREE, {"seats": 4}).limits[Limit.INVITATION_EMAILS] == 10
+    assert cloud_terms(Level.OFFICE, {"seats": 30}, {"invitation_emails": 250}).limits[
+        Limit.INVITATION_EMAILS
+    ] == 250
+    assert cloud_terms(Level.FREE, {"invitation_emails": 1_001}).limits[
+        Limit.INVITATION_EMAILS
+    ] == 10
+    assert cloud_terms(Level.FREE, {"invitation_emails": -1}).limits[
+        Limit.INVITATION_EMAILS
+    ] == 10
+    # all_usage omits invitation_emails on premise and returns 0 when requested so read-only skips
+    # it; LimitUse exposes None instead of a misleading zero.
+    db = Mock(spec=Session)
+    db.scalar.return_value = 0
+    assert Limit.INVITATION_EMAILS not in licensing_usage.all_usage(db)
+    assert licensing_usage.all_usage(db, {Limit.INVITATION_EMAILS}) == {
+        Limit.INVITATION_EMAILS: 0
+    }
+    assert LimitUse(limit=Limit.INVITATION_EMAILS, allowed=10, used=0).used is None

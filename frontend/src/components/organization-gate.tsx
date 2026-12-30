@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useState, type RefObject } from "react";
 import Link from "next/link";
 import { Building2, ChevronRight, MailOpen } from "lucide-react";
 
@@ -14,6 +14,7 @@ import {
   type OpenRefusalKind,
 } from "@/lib/last-organization";
 import {
+  getRegistration,
   membershipRoleLabels,
   type AuthMe,
   type OrganizationMembership,
@@ -26,6 +27,23 @@ const CreateOrganizationDialog = lazy(() =>
     default: module.CreateOrganizationDialog,
   })),
 );
+
+/** The support address, read only while a text about a paused organization shows. */
+function useSupportEmail(wanted: boolean): string | null {
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    if (!wanted) return;
+    const controller = new AbortController();
+    getRegistration(controller.signal)
+      .then((config) => {
+        if (!controller.signal.aborted) setEmail(config.support_email);
+      })
+      // The text stays complete without the address.
+      .catch(() => {});
+    return () => controller.abort();
+  }, [wanted]);
+  return email;
+}
 
 const expiryFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -168,7 +186,11 @@ export function OrganizationGate({
   const [createOpen, setCreateOpen] = useState(false);
   const hasOrganizations = memberships.length > 0;
   const allowCreate = canCreateOrganization && onCreated !== undefined;
-  const copy = organizationGateCopy(memberships, allowCreate);
+  const supportEmail = useSupportEmail(
+    refusal?.kind === "paused" ||
+      (hasOrganizations && memberships.every(({ paused }) => paused)),
+  );
+  const copy = organizationGateCopy(memberships, allowCreate, supportEmail);
 
   async function choose(organization: OrganizationMembership) {
     if (opening || organization.paused) return;
@@ -207,7 +229,7 @@ export function OrganizationGate({
           className="mt-4"
           reference={refusal.kind === "other" ? refusal.reference : null}
         >
-          {openRefusalMessage(refusal.organization, refusal.kind)}
+          {openRefusalMessage(refusal.organization, refusal.kind, supportEmail)}
         </Alert>
       ) : null}
       {allowCreate ? (

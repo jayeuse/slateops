@@ -4,6 +4,7 @@ import {
   lastOrganizationToOpen,
   openRefusalKind,
   openRefusalMessage,
+  supportMailtoHref,
 } from "../../../src/lib/last-organization";
 
 // docs/specs/ux-friction-pass.md item 13: the browser's last organization
@@ -82,6 +83,17 @@ test("UF-C13.3 a refused automatic open names its reason", () => {
   expect(openRefusalMessage(harbor.name, "paused")).toBe(
     "Harbor Operations Group cannot be opened right now. Nothing was deleted. Contact Slate Operations support.",
   );
+  expect(openRefusalMessage(harbor.name, "paused", "help@example.com")).toBe(
+    "Harbor Operations Group cannot be opened right now. Nothing was deleted. Contact Slate Operations support: help@example.com.",
+  );
+  expect(
+    openRefusalMessage(harbor.name, "paused", "help@example.com?x=1"),
+  ).toBe(
+    "Harbor Operations Group cannot be opened right now. Nothing was deleted. Contact Slate Operations support.",
+  );
+  expect(supportMailtoHref("help@example.com")).toBe("mailto:help@example.com");
+  expect(supportMailtoHref("help@example.com?subject=bad")).toBeNull();
+  expect(supportMailtoHref("   ")).toBeNull();
   expect(openRefusalMessage(harbor.name, "other")).toBe(
     "Harbor Operations Group could not be opened.",
   );

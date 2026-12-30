@@ -36,8 +36,10 @@ _REVISION_COMMANDS = {"upgrade": command.upgrade, "downgrade": command.downgrade
 # adds them first and drops them before an upgrade adds them.
 _LATER_COLUMNS = (
     ("users", "password_change_required_at"),
+    ("users", "terms_accepted_at"),
     ("memberships", "worksheets_released_at"),
     ("memberships", "owner_offer_expires_at"),
+    ("memberships", "invitation_email_due_at"),
 )
 # `BoardCard` maps its event and tab columns from b4d98e6f9fc5 on.
 _LATER_CARD_COLUMNS = (
@@ -50,6 +52,7 @@ _LATER_CARD_COLUMNS = (
 # c28d2ddb1bd8. The stub table stays empty, so reads see no calculated values.
 _LATER_FIELD_COLUMN = ("fields", "added_by_department_id", "uuid")
 _LATER_ORGANIZATION_COLUMNS = (
+    ("users", "terms_version", "varchar(50)"),
     ("memberships", "former_email", "varchar(320)"),
     ("memberships", "former_name", "varchar(200)"),
     ("identity_sessions", "ended_org_ids", "uuid[] NOT NULL DEFAULT '{}'"),

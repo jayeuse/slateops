@@ -143,6 +143,28 @@ def test_list_update_and_preview_license_levels(
                 entry for entry in office["limits"] if entry["limit"] == "departments"
             )
             assert departments_entry["can_be_unlimited"] is True
+            # Level rows without invitation_emails keep the code default (10 Free, 100 Office/HQ).
+            free = next(item for item in listed.json()["items"] if item["level"] == "free")
+            hq = next(item for item in listed.json()["items"] if item["level"] == "headquarters")
+            free_emails = next(
+                entry for entry in free["limits"] if entry["limit"] == "invitation_emails"
+            )
+            office_emails = next(
+                entry for entry in office["limits"] if entry["limit"] == "invitation_emails"
+            )
+            hq_emails = next(
+                entry for entry in hq["limits"] if entry["limit"] == "invitation_emails"
+            )
+            assert free_emails == {
+                "limit": "invitation_emails",
+                "value": 10,
+                "default_value": 10,
+                "min_value": 0,
+                "max_value": 1000,
+                "can_be_unlimited": False,
+            }
+            assert office_emails["value"] == 100
+            assert hq_emails["value"] == 100
 
             preview = policy_world.client.get(
                 "/api/server/license-levels/office/preview?seats=2", headers=headers
@@ -154,12 +176,17 @@ def test_list_update_and_preview_license_levels(
             assert preview.json()["more"] is False
             # owner_custom has own_limits seats=10, so only org_default exceeds seats=2
             assert preview.json()["organizations_above"] == 1
+            email_preview = policy_world.client.get(
+                "/api/server/license-levels/office/preview?invitation_emails=0", headers=headers
+            )
+            assert email_preview.status_code == 200, email_preview.text
+            assert email_preview.json()["organizations_above"] == 0
 
             updated = policy_world.client.put(
                 "/api/server/license-levels/office",
                 headers=headers,
                 json={
-                    "limits": {"seats": 30},
+                    "limits": {"seats": 30, "invitation_emails": 40},
                     "revision": 0,
                     "password": policy_world.password,
                 },
@@ -170,6 +197,10 @@ def test_list_update_and_preview_license_levels(
                 entry for entry in updated.json()["limits"] if entry["limit"] == "seats"
             )
             assert seats_after["value"] == 30
+            emails_after = next(
+                entry for entry in updated.json()["limits"] if entry["limit"] == "invitation_emails"
+            )
+            assert emails_after["value"] == 40
 
             stale = policy_world.client.put(
                 "/api/server/license-levels/office",

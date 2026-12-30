@@ -137,16 +137,16 @@ export default function AuthSetupPage() {
   const setupFailure = missingInvitationLink ? "session" : failure;
   // Rule 6 (TASK-0061): a blocked Set password says why.
   const setupBlockedReason = !ready
-    ? "Wait for the invitation link check to finish."
+    ? "Wait for the link check to finish."
     : missingInvitationLink
-      ? "Open the full link from your invitation email."
+      ? "Open the full link from your email."
       : setupFailure === "session"
         ? "Return to sign in and start again."
         : setupFailure === "uncertain"
           ? "Return to sign in to check your password."
           : null;
   const setupError = missingInvitationLink
-    ? "This invitation link is invalid or incomplete. Request a new invitation."
+    ? "This link is invalid or incomplete. Start again or ask for a new invitation."
     : error;
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -156,7 +156,7 @@ export default function AuthSetupPage() {
     if (!invitationToken) {
       setFailure("session");
       setError(
-        "This invitation link is invalid or incomplete. Request a new invitation.",
+        "This link is invalid or incomplete. Start again or ask for a new invitation.",
       );
       return;
     }
@@ -189,7 +189,7 @@ export default function AuthSetupPage() {
       setFailure(kind);
       if (kind === "session")
         setError(
-          "Your invitation session has expired. Return to sign in and start again.",
+          "This link has expired. Return to sign in and start again.",
           error,
         );
       else if (kind === "uncertain")
@@ -223,12 +223,12 @@ export default function AuthSetupPage() {
             <h1 className="text-2xl font-semibold">
               {account.status === "signed-in"
                 ? "Join an organization"
-                : "Set your password"}
+                : "Choose your password"}
             </h1>
             <p className="text-muted-foreground mt-2 text-sm">
               {account.status === "signed-in"
                 ? "You are signed in. Join an organization that invited this account."
-                : "Choose your password to join Slate Operations."}
+                : "Enter a password to finish setting up your Slate Operations account."}
             </p>
           </div>
           {account.status === "signed-in" ? (

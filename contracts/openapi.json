@@ -14179,6 +14179,7 @@
                 "report_scheduling",
                 "comms_jobs",
                 "provider_signout",
+                "account_emails",
                 "backup_runner"
               ],
               "type": "string"
@@ -14245,6 +14246,7 @@
               "report_scheduling",
               "comms_jobs",
               "provider_signout",
+              "account_emails",
               "backup_runner"
             ],
             "title": "Key",
@@ -15802,7 +15804,8 @@
           "modules",
           "records",
           "sheets",
-          "sheet_rows"
+          "sheet_rows",
+          "invitation_emails"
         ],
         "title": "Limit",
         "type": "string"
@@ -20234,6 +20237,48 @@
         "title": "ProcessUsage",
         "type": "object"
       },
+      "PublicRegistrationSettingsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "closed",
+              "code",
+              "open"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "support_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Email"
+          },
+          "terms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegistrationTerms"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "terms",
+          "support_email"
+        ],
+        "title": "PublicRegistrationSettingsResponse",
+        "type": "object"
+      },
       "PublicationBlocker": {
         "additionalProperties": false,
         "properties": {
@@ -22526,6 +22571,220 @@
           "refresh_token"
         ],
         "title": "RefreshTokenRequest",
+        "type": "object"
+      },
+      "RegistrationAcceptedResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "accepted",
+            "default": "accepted",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "RegistrationAcceptedResponse",
+        "type": "object"
+      },
+      "RegistrationCodeCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "max_uses": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Uses",
+            "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ends_at",
+          "max_uses"
+        ],
+        "title": "RegistrationCodeCreateRequest",
+        "type": "object"
+      },
+      "RegistrationCodeCreatedResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/RegistrationCodeItem"
+          }
+        },
+        "required": [
+          "code",
+          "item"
+        ],
+        "title": "RegistrationCodeCreatedResponse",
+        "type": "object"
+      },
+      "RegistrationCodeItem": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_uses": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Uses",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "ended",
+              "expired",
+              "used_up"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "uses": {
+            "minimum": 0.0,
+            "title": "Uses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "note",
+          "ends_at",
+          "max_uses",
+          "uses",
+          "status",
+          "created_at"
+        ],
+        "title": "RegistrationCodeItem",
+        "type": "object"
+      },
+      "RegistrationCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          }
+        },
+        "required": [
+          "email",
+          "name"
+        ],
+        "title": "RegistrationCreateRequest",
+        "type": "object"
+      },
+      "RegistrationDayCount": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "finished": {
+            "minimum": 0.0,
+            "title": "Finished",
+            "type": "integer"
+          },
+          "refused": {
+            "minimum": 0.0,
+            "title": "Refused",
+            "type": "integer"
+          },
+          "started": {
+            "minimum": 0.0,
+            "title": "Started",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "started",
+          "finished",
+          "refused"
+        ],
+        "title": "RegistrationDayCount",
+        "type": "object"
+      },
+      "RegistrationTerms": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "version"
+        ],
+        "title": "RegistrationTerms",
         "type": "object"
       },
       "RelationshipAssignment": {
@@ -25994,6 +26253,158 @@
           "people"
         ],
         "title": "ServerOwnOrganizationResponse",
+        "type": "object"
+      },
+      "ServerRegistrationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "codes": {
+            "items": {
+              "$ref": "#/components/schemas/RegistrationCodeItem"
+            },
+            "title": "Codes",
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/RegistrationDayCount"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "email_ready": {
+            "title": "Email Ready",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "closed",
+              "code",
+              "open"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "support_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Email"
+          },
+          "terms_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Url"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          }
+        },
+        "required": [
+          "mode",
+          "support_email",
+          "terms_url",
+          "terms_version",
+          "revision",
+          "email_ready",
+          "codes",
+          "days"
+        ],
+        "title": "ServerRegistrationResponse",
+        "type": "object"
+      },
+      "ServerRegistrationUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "closed",
+              "code",
+              "open"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "support_email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Email"
+          },
+          "terms_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Url"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          }
+        },
+        "required": [
+          "mode",
+          "revision",
+          "password"
+        ],
+        "title": "ServerRegistrationUpdate",
         "type": "object"
       },
       "ServerSecurityEventResponse": {
@@ -37648,6 +38059,66 @@
           }
         },
         "summary": "Refresh",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/registration": {
+      "get": {
+        "operationId": "auth_get_registration",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicRegistrationSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Registration",
+        "tags": [
+          "auth"
+        ]
+      },
+      "post": {
+        "operationId": "auth_create_registration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationAcceptedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Registration",
         "tags": [
           "auth"
         ]
@@ -74157,6 +74628,22 @@
               ],
               "title": "Sheet Rows"
             }
+          },
+          {
+            "in": "query",
+            "name": "invitation_emails",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invitation Emails"
+            }
           }
         ],
         "responses": {
@@ -74678,6 +75165,163 @@
           }
         ],
         "summary": "Resume Organization",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/registration": {
+      "get": {
+        "operationId": "server_get_registration",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerRegistrationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Registration",
+        "tags": [
+          "server"
+        ]
+      },
+      "put": {
+        "operationId": "server_update_registration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServerRegistrationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerRegistrationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Registration",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/registration/codes": {
+      "post": {
+        "operationId": "server_create_registration_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationCodeCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationCodeCreatedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Registration Code",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/registration/codes/{code_id}/end": {
+      "post": {
+        "operationId": "server_end_registration_code",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Code Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "End Registration Code",
         "tags": [
           "server"
         ]

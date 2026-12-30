@@ -6,6 +6,7 @@ export type ServerView =
   | "errors"
   | "jobs"
   | "accounts"
+  | "registration"
   | "organizations"
   | "licenses"
   | "backups"
@@ -29,6 +30,11 @@ export const SERVER_NAV_ITEMS: readonly ServerNavItem[] = [
     view: "accounts",
     label: "Accounts",
     href: "/server?view=accounts" as Route,
+  },
+  {
+    view: "registration",
+    label: "Registration",
+    href: "/server?view=registration" as Route,
   },
   {
     view: "organizations",

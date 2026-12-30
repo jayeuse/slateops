@@ -13,6 +13,7 @@ const LIMIT_LABELS: Record<EditionLimit, string> = {
   records: "Records in a module",
   sheets: "Sheets",
   sheet_rows: "Rows in a sheet",
+  invitation_emails: "Invitation emails in a day",
 };
 
 const NUMBER = new Intl.NumberFormat("en-US");

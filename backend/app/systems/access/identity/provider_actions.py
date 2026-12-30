@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.common.normalization import parse_uuid
 from app.core.base_model import utc_now
 from app.core.config import get_settings
 from app.core.config.development import is_relaxed_development
@@ -26,6 +27,7 @@ from app.systems.access.identity.contracts import (
 from app.systems.access.identity.eligibility import is_identity_eligible
 from app.systems.access.identity.provider_signout import best_effort_sign_out
 from app.systems.access.identity.session_revocation import revoke_user_sessions
+from app.systems.access.registration.completion import complete_registration
 from app.systems.access.users.acceptance import accept_verified_invitation
 from app.systems.access.users.coordination import InvitationError
 from app.systems.access.users.eligibility import is_active_account
@@ -250,7 +252,7 @@ def complete_recovery(
 def complete_invitation(
     db: Session, token_hash: str, password: str, client: SupabaseAuthClient
 ) -> None:
-    """Activate only the local pending profile explicitly bound to this invite."""
+    """Activate the pending invitation or registration explicitly bound to this invite."""
 
     validate_password(load_platform_policy(db), password)
     try:
@@ -258,20 +260,48 @@ def complete_invitation(
     except ActionTokenInvalid as error:
         raise InvitationError("Invitation token is invalid") from error
     try:
+        operation_id = parse_uuid(
+            provider_user.app_metadata.get("slateops_invitation_operation_id")
+        )
         local = db.scalar(
             select(User).where(User.supabase_user_id == provider_user.id).with_for_update(of=User)
         )
-        invitations = db.scalars(select(Membership).where(
-            Membership.user_id == local.id,
-            Membership.status == UserStatus.PENDING.value,
-            Membership.is_deleted.is_(False),
-        ).with_for_update()).all() if local is not None else []
-        membership = invitations[0] if len(invitations) == 1 else None
+        invitations = (
+            db.scalars(
+                select(Membership)
+                .where(
+                    Membership.user_id == local.id,
+                    Membership.status == UserStatus.PENDING.value,
+                    Membership.is_deleted.is_(False),
+                )
+                .with_for_update()
+            ).all()
+            if local is not None
+            else []
+        )
+        membership = (
+            next(
+                (
+                    row
+                    for row in invitations
+                    if row.provider_invitation_operation_id is not None
+                    and row.provider_invitation_operation_id == operation_id
+                ),
+                None,
+            )
+            if operation_id is not None
+            else None
+        )
+        if membership is None:
+            if (local is None or local.status == UserStatus.PENDING.value) and (
+                complete_registration(db, tokens, provider_user, password, client)
+            ):
+                return
+            raise InvitationError("Invitation token is invalid")
         if (
             local is None
             or local.email != provider_user.email
             or local.status != UserStatus.PENDING.value
-            or membership is None
             or membership.invitation_sent_at is None
             or membership.invitation_sent_at <= utc_now() - INVITATION_LIFETIME
             or membership.provider_invitation_operation_id is None
@@ -290,6 +320,7 @@ def complete_invitation(
             local.id,
             verified_email=provider_user.email,
             verified_identity=local.id,
+            invitation_operation_id=membership.provider_invitation_operation_id,
         )
     finally:
         best_effort_sign_out(client, tokens.access_token, scope="global")

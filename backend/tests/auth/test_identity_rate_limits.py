@@ -146,3 +146,59 @@ def test_recovery_budget_resets_expired_recipient_and_source_windows(
     assert all(
         bucket.attempt_count == 1 and bucket.blocked_until is None for bucket in buckets.values()
     )
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("2001:db8:abcd:0012:1::1", "2001:db8:abcd:12::/64"),
+        ("2001:db8:abcd:12:ffff::9", "2001:db8:abcd:12::/64"),
+        ("2001:db8:abcd:13::1", "2001:db8:abcd:13::/64"),
+        ("198.18.0.1", "198.18.0.1"),
+        ("::ffff:198.18.0.1", "198.18.0.1"),
+        (None, ""),
+        ("", ""),
+        ("unknown", "unknown"),
+    ],
+)
+def test_source_network_groups_ipv6_by_64_and_keeps_ipv4(
+    source: str | None, expected: str
+) -> None:
+    # Break: IPv6 addresses in one /64 get separate buckets or IPv4 addresses change.
+    from app.systems.access.identity.rate_limits import source_network
+
+    assert source_network(source) == expected
+
+
+def test_registration_source_budget_shares_one_bucket_within_ipv6_64(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Break: two IPv6 addresses in the same /64 do not share one registration source budget.
+    from app.systems.access.identity import rate_limits
+
+    seen_keys: list[str] = []
+
+    def fake_consume(
+        _db: Session,
+        items: object,
+        *,
+        now_value: datetime | None = None,
+        enforce: bool = True,
+    ) -> int | None:
+        del now_value, enforce
+        assert isinstance(items, tuple)
+        seen_keys.append(items[0][1])
+        return None
+
+    monkeypatch.setattr(rate_limits, "consume_budgets", fake_consume)
+    db = Mock(spec=Session)
+
+    rate_limits.registration_source_retry_after(db, source="2001:db8:abcd:0012:1::1")
+    rate_limits.registration_source_retry_after(db, source="2001:db8:abcd:12:ffff::9")
+    rate_limits.registration_source_retry_after(db, source="198.18.0.1")
+
+    assert seen_keys == [
+        "2001:db8:abcd:12::/64",
+        "2001:db8:abcd:12::/64",
+        "198.18.0.1",
+    ]

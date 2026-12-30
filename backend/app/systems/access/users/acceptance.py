@@ -80,6 +80,7 @@ def accept_verified_invitation(
     *,
     verified_email: str,
     verified_identity: UUID,
+    invitation_operation_id: UUID | None = None,
 ) -> User:
     """Finalize a pending invitation after local identity verification."""
 
@@ -97,10 +98,15 @@ def accept_verified_invitation(
         record_invitation_acceptance_failure(operation_id, user_id, "verified email is invalid")
         raise InvitationError("Verified email does not match invitation") from error
     # Lock the invited organization's administrator changes before the profile row.
-    invited_org = db.scalar(select(Membership.org_id).where(
+    pending_query = select(Membership.org_id).where(
         Membership.user_id == user_id, Membership.status == "pending",
         Membership.is_deleted.is_(False),
-    ).limit(1))
+    )
+    if invitation_operation_id is not None:
+        pending_query = pending_query.where(
+            Membership.provider_invitation_operation_id == invitation_operation_id
+        )
+    invited_org = db.scalar(pending_query.limit(1))
     try:
         if invited_org is not None:
             _lock_administrator_changes(db, invited_org)
@@ -121,16 +127,26 @@ def accept_verified_invitation(
         db.rollback()
         record_invitation_acceptance_failure(operation_id, user_id, "account cannot be a member")
         raise InvitationError("This person cannot be invited right now")
-    pending = db.scalars(select(Membership).where(
+    locked_pending_query = select(Membership).where(
         Membership.user_id == user_id, Membership.status == "pending",
         Membership.is_deleted.is_(False),
-    ).with_for_update()).all()
+    )
+    if invitation_operation_id is not None:
+        locked_pending_query = locked_pending_query.where(
+            Membership.provider_invitation_operation_id == invitation_operation_id
+        )
+    pending = db.scalars(locked_pending_query.with_for_update()).all()
     if not pending and profile.status == UserStatus.ACTIVE.value:
         # A replayed acceptance succeeds without effect once an invitation was accepted.
-        accepted = db.scalar(select(Membership.id).where(
+        accepted_query = select(Membership.id).where(
             Membership.user_id == user_id, Membership.status == "active",
             Membership.is_deleted.is_(False), Membership.invitation_accepted_at.is_not(None),
-        ).limit(1))
+        )
+        if invitation_operation_id is not None:
+            accepted_query = accepted_query.where(
+                Membership.provider_invitation_operation_id == invitation_operation_id
+            )
+        accepted = db.scalar(accepted_query.limit(1))
         if accepted is not None:
             db.rollback()
             _security_event(
@@ -141,7 +157,6 @@ def accept_verified_invitation(
                 subject_id=user_id,
             )
             return profile
-    # One pending invitation at a time; choosing among several waits for S13.
     if len(pending) != 1:
         db.rollback()
         raise InvitationError("Invitation is not pending")

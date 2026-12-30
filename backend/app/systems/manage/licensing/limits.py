@@ -38,6 +38,7 @@ _LIMIT_WORDS = {
     Limit.RECORDS: "{n} records in a module",
     Limit.SHEETS: "{n} sheets",
     Limit.SHEET_ROWS: "{n} rows in a sheet",
+    Limit.INVITATION_EMAILS: "{n} invitation emails a day",
 }
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 _ORGANIZATION_LOCK = 0x5A7E_0001  # one installation-wide advisory lock key
@@ -74,13 +75,13 @@ def edition_required(feature: Feature) -> HTTPException:
 
 def require_room(db: Session, limit: Limit, *, used: int, adding: int = 1) -> None:
     terms = current_state(db).terms
-    allowed = terms.limits[limit]
+    allowed = terms.limits.get(limit)
     if allowed is not None and adding > 0 and used + adding > allowed:
         raise edition_limit(limit, allowed, terms.name)
 
 
 def limited(db: Session, limit: Limit) -> bool:
-    return current_state(db).terms.limits[limit] is not None
+    return current_state(db).terms.limits.get(limit) is not None
 
 
 def require_person(db: Session, role: str) -> None:

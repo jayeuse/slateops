@@ -220,6 +220,25 @@ class PlatformSettings(BaseModel):
             "login_cooldown_minutes BETWEEN 1 AND 1440",
             name="ck_platform_settings_login_cooldown_minutes_range",
         ),
+        CheckConstraint(
+            "registration_mode IN ('closed', 'code', 'open')",
+            name="ck_platform_settings_registration_mode",
+        ),
+        CheckConstraint(
+            "(registration_terms_url IS NULL) = (registration_terms_version IS NULL)",
+            name="ck_platform_settings_registration_terms_pair",
+        ),
+        CheckConstraint(
+            "registration_terms_url IS NULL OR "
+            "(registration_terms_url LIKE 'https://%' "
+            "AND char_length(btrim(registration_terms_version)) > 0)",
+            name="ck_platform_settings_registration_terms_url",
+        ),
+        CheckConstraint(
+            "registration_mode <> 'open' OR "
+            "(registration_terms_url IS NOT NULL AND registration_terms_version IS NOT NULL)",
+            name="ck_platform_settings_registration_open_terms",
+        ),
     )
 
     singleton_key: Mapped[bool] = mapped_column(
@@ -254,6 +273,12 @@ class PlatformSettings(BaseModel):
     login_cooldown_minutes: Mapped[int] = mapped_column(
         Integer, default=15, server_default=text("15"), nullable=False
     )
+    registration_mode: Mapped[str] = mapped_column(
+        String(10), default="closed", server_default=text("'closed'"), nullable=False
+    )
+    registration_support_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    registration_terms_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    registration_terms_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
     revision: Mapped[int] = mapped_column(
         Integer, default=1, server_default=text("1"), nullable=False
     )

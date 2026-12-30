@@ -1,5 +1,6 @@
 import { ApiContractError, ApiError } from "./api";
 import { isIanaTimezone } from "./date-time-display";
+import { pausedSupportSentence } from "./last-organization";
 import type { AuthMe, OrganizationMembership } from "./auth-api";
 
 export const ORGANIZATION_NAME_MAX = 200;
@@ -48,6 +49,7 @@ export function canOfferCreateOrganization(
 export function organizationGateCopy(
   memberships: readonly Pick<OrganizationMembership, "name" | "paused">[],
   canCreate: boolean,
+  supportEmail?: string | null,
 ): OrganizationGateCopy {
   if (memberships.length === 0) {
     return {
@@ -68,7 +70,7 @@ export function organizationGateCopy(
         names.length === 1
           ? "This organization is paused"
           : "Your organizations are paused",
-      description: `${subject} cannot be opened right now. Nothing was deleted. Contact Slate Operations support.`,
+      description: `${subject} cannot be opened right now. Nothing was deleted. ${pausedSupportSentence(supportEmail)}`,
     };
   }
   return {

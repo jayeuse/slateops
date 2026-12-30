@@ -14,6 +14,7 @@ AUDIT_METADATA_FIELDS = frozenset(
         "performed_by",
         "invitation_sent_at",
         "invitation_accepted_at",
+        "invitation_email_due_at",
         "tokens_valid_after",
     }
 )

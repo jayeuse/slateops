@@ -14,6 +14,7 @@ import {
 import { AdvancedSection } from "@/components/ui/advanced-section";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { ApiError } from "@/lib/api";
 import { reportDone, reportError, reportUndoable } from "@/lib/feedback";
 import { apiErrorReference } from "@/lib/api-errors";
 
@@ -23,7 +24,6 @@ import {
   accountActionCopy,
   type AccountAction,
 } from "../helpers/person-actions";
-import { isEmailNotConfigured } from "@/lib/email-setup";
 import {
   deleteAccessUser,
   getWorksheetImpact,
@@ -44,7 +44,6 @@ import {
   useInvitingOrganizationName,
 } from "./invitation-message-copy";
 import {
-  INVITATION_LINK_FALLBACK,
   INVITATION_LINK_LIFETIME,
   invitationMessage,
 } from "../helpers/invitation-message";
@@ -71,12 +70,18 @@ function run(action: AccountAction, person: AccessUser): Promise<unknown> {
 }
 
 /** The account actions the backend accepts for a person in this state. */
-function availableActions(person: AccessUser, self: boolean): AccountAction[] {
+function availableActions(
+  person: AccessUser,
+  self: boolean,
+  cloud: boolean,
+): AccountAction[] {
   if (person.is_deleted) return person.status === "pending" ? [] : ["restore"];
   if (person.status === "pending")
     return person.invitation_sent_at === null
       ? ["reconcile"]
-      : ["resend", "link", "revoke"];
+      : cloud
+        ? ["resend", "revoke"]
+        : ["resend", "link", "revoke"];
   if (self) return [];
   return person.status === "disabled"
     ? ["enable", "delete"]
@@ -174,7 +179,6 @@ export function PersonAccount({
   const [now] = useState(() => Date.now());
   // The new invitation link, shown once in the dialog until it closes.
   const [link, setLink] = useState<string | null>(null);
-  const [couldNotSendEmail, setCouldNotSendEmail] = useState(false);
   const organizationName = useInvitingOrganizationName();
   const mounted = useRef(false);
   const pendingRef = useRef(false);
@@ -183,7 +187,7 @@ export function PersonAccount({
   // Set when an action has run; the effect below moves focus to the
   // control that replaced the one that started it.
   const focusTarget = useRef<FocusTarget | null>(null);
-  const actions = availableActions(person, self);
+  const actions = availableActions(person, self, cloud);
   const copy = action ? accountActionCopy(action, person, cloud) : null;
   const [opening, setOpening] = useState(0);
   const openingSheets = useOpeningSheets(person.id, action, opening);
@@ -258,25 +262,10 @@ export function PersonAccount({
     setError("");
     const endOwnAction = onOwnActionStart?.();
     try {
-      let result: unknown;
-      let linkFallback = false;
-      try {
-        result = await run(selected, person);
-      } catch (caught) {
-        // In the cloud no email was sent: a personal link can still invite them.
-        if (
-          cloud &&
-          (selected === "reconcile" || selected === "resend") &&
-          isEmailNotConfigured(caught)
-        ) {
-          linkFallback = true;
-          result = await newAccessInvitationLink(person.id);
-        } else {
-          throw caught;
-        }
-      }
+      const result: unknown = await run(selected, person);
       if (
-        (selected === "link" || linkFallback) &&
+        !cloud &&
+        selected === "link" &&
         typeof result === "object" &&
         result !== null &&
         "invitation_url" in result &&
@@ -288,13 +277,9 @@ export function PersonAccount({
         await afterAccessUserChange(client);
         if (!mounted.current) return;
         // The dialog stays open on the link; Done puts focus back here.
-        setCouldNotSendEmail(linkFallback);
         setLink(result.invitation_url);
         focusTarget.current = focusAfter[selected];
         return;
-      }
-      if (linkFallback) {
-        throw new Error("Invitation link unavailable");
       }
       if (selected === "delete") {
         // The person leaves the directory, so the sheet closes and the
@@ -338,11 +323,17 @@ export function PersonAccount({
       endOwnAction?.();
       if (!mounted.current) return;
       setError(
-        peopleErrorMessage(
-          caught,
-          "The change could not be made. Try again.",
-          cloud,
-        ),
+        cloud &&
+          caught instanceof ApiError &&
+          ((caught.status === 429 &&
+            caught.code === "invitation_email_limit") ||
+            (caught.status === 409 && caught.code === "link_unavailable"))
+          ? caught.message
+          : peopleErrorMessage(
+              caught,
+              "The change could not be made. Try again.",
+              cloud,
+            ),
         caught,
       );
       // A refused change may mean this person changed elsewhere.
@@ -359,13 +350,11 @@ export function PersonAccount({
     focusTarget.current = null;
     setError("");
     setLink(null);
-    setCouldNotSendEmail(false);
     setAction(item);
   }
 
   function closeDialog() {
     setLink(null);
-    setCouldNotSendEmail(false);
     setAction(null);
   }
 
@@ -482,11 +471,6 @@ export function PersonAccount({
                   The earlier link or invitation email no longer works.
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              {cloud && couldNotSendEmail ? (
-                <p className="text-muted-foreground text-sm">
-                  {INVITATION_LINK_FALLBACK}
-                </p>
-              ) : null}
               <InvitationMessageCopy
                 message={invitationMessage({
                   organization: organizationName,

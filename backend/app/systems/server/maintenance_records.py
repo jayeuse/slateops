@@ -57,6 +57,7 @@ INSTALLATION_AUDIT_ENTITY_TYPES = (
     "installation_licenses",
     "account_licenses",
     "license_levels",
+    "registration_codes",
 )
 
 

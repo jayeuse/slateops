@@ -408,13 +408,19 @@ test("several paused organizations show the plural paused title", async ({
     }),
   );
 
+  await page.route("**/api/auth/registration", (route) =>
+    route.fulfill({
+      json: { mode: "closed", terms: null, support_email: "help@example.com" },
+    }),
+  );
+
   await page.goto("/platform?section=notifications");
   await expect(
     page.getByRole("heading", { name: "Your organizations are paused" }),
   ).toBeVisible();
   await expect(
     page.getByText(
-      "Harbor Ops and Riverside School cannot be opened right now. Nothing was deleted. Contact Slate Operations support.",
+      "Harbor Ops and Riverside School cannot be opened right now. Nothing was deleted. Contact Slate Operations support: help@example.com.",
       { exact: true },
     ),
   ).toBeVisible();
