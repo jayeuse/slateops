@@ -45,7 +45,10 @@ Run each command on the server.
    sudo slateops-cloud install
    ```
 
-   The command asks for the address, the business name, the time zone and the first administrator. It then starts the system and takes the first backup. If it stops, run it again. It continues at the step that did not complete.
+   The command asks for the address, the server admin email, the user name and the password. It
+   writes `DEPLOYMENT_MODE=cloud`, creates the server admin without an organization, starts the
+   system and takes the first backup. If it stops, run it again. It continues at the step that did
+   not complete.
 
 5. Save the backup recovery key in a password manager. The command shows it only once. If you lose it, `sudo slateops-cloud recovery-key` makes a new one.
 6. Set up email. For Gmail, make an app password first:
@@ -61,6 +64,8 @@ Run each command on the server.
 | Need | Command or place |
 | --- | --- |
 | Is the system healthy? How much memory is free? | `sudo slateops-cloud status` |
+| Separate the earlier pilot server before cloud mode | `sudo slateops-cloud separate` |
+| Recover a lost server admin password or two-step device | `sudo slateops-cloud recover-admin` |
 | Back up now, or change the schedule | In the app: Manage, Backups. The server looks for work every 4 minutes. |
 | Why did a command fail? | The command prints its log folder, in `/var/log/slateops` |
 | Restart after system updates | `sudo reboot` when `/run/reboot-required` exists. The system starts by itself. |

@@ -10,7 +10,8 @@ of ``packaging/engine`` and changes only what a cloud server needs:
 - the backup repository is a folder on the server's disk, not a Windows drive.
 
 Commands: ``install`` (run it again to continue after a stop), ``email``, ``recovery-key``,
-``status`` and ``tick`` (the backup runner; systemd starts it every 4 minutes).
+``separate``, ``recover-admin``, ``status`` and ``tick`` (the backup runner; systemd starts it
+every 4 minutes).
 
 Secrets come only from a hidden prompt or the generator. They never become an argument, and every
 log line passes the engine's redactor.
@@ -27,6 +28,7 @@ import re
 import secrets
 import shutil
 import socket
+import stat
 import subprocess
 import traceback
 import urllib.error
@@ -101,6 +103,7 @@ MEMORY_PROFILES: tuple[tuple[float, dict[str, str], dict[str, str]], ...] = (
     ),
 )
 
+DEFAULT_SENDER_NAME = "Slate Operations"
 HINTS = {
     "image_pull_failed": "Sign in to the registry, then run the command again: "
     "sudo docker login ghcr.io -u <your GitHub user name>",
@@ -112,8 +115,19 @@ HINTS = {
     "smtp_auth_refused": "Check the email address and the app password.",
     "version_mismatch": "This installation started with another release. Check out that release.",
     "not_installed": "Run this first: sudo slateops-cloud install",
+    "server_admin_count": "Expected exactly one server admin account.",
+    "new_owner_not_found": "Check that the new owner account exists and is active.",
+    "new_owner_not_administrator": "Make the new owner an active administrator in each owned "
+    "organization first.",
+    "new_owner_is_server_admin": "Use an email address that belongs to another account.",
+    "cloud_start_failed": "Check the log folder and fix the error before running separate again.",
+    "cancelled": "No changes were made.",
+    "recover_failed": "Check the log folder and email setup, then run recover-admin again.",
 }
-USAGE = "Usage: sudo slateops-cloud install | email | recovery-key | status | tick"
+USAGE = (
+    "Usage: sudo slateops-cloud install | email | recovery-key | separate | "
+    "recover-admin | status | tick"
+)
 
 
 @dataclass(frozen=True)
@@ -221,21 +235,11 @@ def _ask_answers(terminal: Terminal) -> dict[str, str]:
         )
     }  # fmt: skip
     _check_address(given["public_host"], terminal)
-    name = given["business_name"] = _question(
-        terminal, "business_name", "Business name", "Use 1 to 200 characters."
-    )
-    given["slug"] = _question(
-        terminal, "slug", "Short name for links", "Use lowercase letters, digits and hyphens.",
-        re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"),
-    )  # fmt: skip
-    given["time_zone"] = _question(
-        terminal, "time_zone", "Time zone, for example Asia/Manila", "This time zone is unknown."
-    )
     given["admin_email"] = _question(
-        terminal, "admin_email", "Administrator email", "This is not an email address."
+        terminal, "admin_email", "Server admin email", "This is not an email address."
     )
     given["admin_username"] = _question(
-        terminal, "admin_username", "Administrator user name",
+        terminal, "admin_username", "Server admin user name",
         "Use 3 to 100 letters, digits, hyphens or underscores.",
     )  # fmt: skip
     return given
@@ -243,7 +247,7 @@ def _ask_answers(terminal: Terminal) -> dict[str, str]:
 
 def _ask_password(terminal: Terminal) -> str:
     while True:
-        password = terminal.secret("Administrator password (hidden): ")
+        password = terminal.secret("Server admin password (hidden): ")
         if not invitation.valid_password(password):
             terminal.show("Use at least 12 characters (72 bytes at most).")
         elif terminal.secret("The same password again: ") != password:
@@ -292,7 +296,11 @@ def _step_env(ctx: Context, step: str, state: dict[str, Any], given: dict[str, A
     for name in install.ENV_FILES:
         (etc / name).unlink(missing_ok=True)
     install.step_env(ctx, step, state, given, {})
-    for name, values in zip(("provider.env", "app.env"), memory_profile(ctx.paths), strict=True):
+    provider_profile, app_profile = memory_profile(ctx.paths)
+    for name, values in (
+        ("provider.env", provider_profile),
+        ("app.env", {"DEPLOYMENT_MODE": "cloud", **app_profile}),
+    ):
         if values:
             lines = "".join(f"{key}={value}\n" for key, value in values.items())
             write_private(etc / name, (etc / name).read_bytes() + lines.encode())
@@ -381,6 +389,20 @@ def _show_recovery_key(ctx: Context, step: str, terminal: Terminal) -> None:
     )
 
 
+def _step_admin(
+    ctx: Context, step: str, state: dict[str, Any], given: dict[str, Any], password: str
+) -> None:
+    state["admin"] = invitation.create_admin(
+        ctx,
+        step,
+        str(state["project"]),
+        str(state["server_image"]),
+        given,
+        password,
+        include_organization=False,
+    )
+
+
 def _engine(step: install.Step) -> Callable[..., None]:
     return lambda ctx, name, state, given: step(ctx, name, state, given, {})
 
@@ -396,7 +418,7 @@ STEPS: dict[int, Callable[..., None]] = {
     8: _engine(install.step_provision),
     9: _engine(install.step_api),
     10: _engine(install.step_caddy),
-    11: install.step_admin,
+    11: _step_admin,
     12: _step_backup,
     13: _engine(install.step_finish),
 }
@@ -509,7 +531,7 @@ def _email(deps: Dependencies, terminal: Terminal) -> int:
     host = terminal.ask("Mail server [smtp.gmail.com]: ").strip() or "smtp.gmail.com"
     port = terminal.ask("Port [587]: ").strip() or "587"
     user = terminal.ask("Email address that sends the messages: ").strip()
-    sender = terminal.ask(f"Sender name [{given['business_name']}]: ").strip()
+    sender = terminal.ask(f"Sender name [{DEFAULT_SENDER_NAME}]: ").strip()
     password = terminal.secret("App password (hidden): ")
     if host == "smtp.gmail.com":
         password = "".join(password.split())  # Google shows it in four groups
@@ -519,7 +541,7 @@ def _email(deps: Dependencies, terminal: Terminal) -> int:
         "user": user,
         "password": password,
         "sender_email": user,
-        "sender_name": sender or given["business_name"],
+        "sender_name": sender or DEFAULT_SENDER_NAME,
         "admin_email": given["admin_email"],
     }
     if not all(smtp.KEYS[key](value) for key, value in request.items()):
@@ -604,10 +626,212 @@ def _status(deps: Dependencies, terminal: Terminal) -> int:
     return 0 if ready else FAILED
 
 
+def _installed_state(paths: Paths) -> tuple[str, str]:
+    state = journal.load(paths)
+    project = str((state or {}).get("project") or "")
+    image = str((state or {}).get("server_image") or "")
+    if state is None or not journal.done(state, 13) or not project or not image:
+        raise refused("not_installed")
+    if not (paths.etc / "app.env").is_file():
+        raise refused("not_installed")
+    return project, image
+
+
+def _safe_code(value: Any, fallback: str) -> str:
+    return value if isinstance(value, str) and re.fullmatch(r"[a-z0-9_]{1,64}", value) else fallback
+
+
+def _container_argv(
+    ctx: Context, project: str, image: str, *tail: str, root: bool = False
+) -> list[str]:
+    profile = install.ONE_SHOT_ROOT if root else invitation.ONE_SHOT
+    return [
+        "docker", "run", "--rm", "--pull", "never",
+        "--network", f"{project}_provider",
+        "--env-file", str(ctx.paths.etc / "app.env"),
+        "--env", f"SLATEOPS_RUN_ID={ctx.run_id}",
+        *profile,
+        "--entrypoint", "python", image, *tail,
+    ]  # fmt: skip
+
+
+def _has_deployment_mode(path: Path, mode: str) -> bool:
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("DEPLOYMENT_MODE="):
+            return line.partition("=")[2] == mode
+    return False
+
+
+def _with_deployment_mode(data: bytes, mode: str) -> bytes:
+    lines = data.decode("utf-8").splitlines()
+    out: list[str] = []
+    replaced = False
+    for line in lines:
+        if line.startswith("DEPLOYMENT_MODE="):
+            if not replaced:
+                out.append(f"DEPLOYMENT_MODE={mode}")
+                replaced = True
+        else:
+            out.append(line)
+    if not replaced:
+        out.append(f"DEPLOYMENT_MODE={mode}")
+    return ("\n".join(out) + "\n").encode("utf-8")
+
+
+def _write_preserving(
+    ctx: Context, path: Path, data: bytes, *, meta: os.stat_result | None = None
+) -> None:
+    if path.is_symlink():
+        raise failed("unsafe_path")
+    target_meta = meta if meta is not None else path.lstat()
+    if not stat.S_ISREG(target_meta.st_mode):
+        raise failed("unsafe_path")
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    temporary.unlink(missing_ok=True)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(descriptor, "wb") as file:
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+        os.chmod(temporary, stat.S_IMODE(target_meta.st_mode))
+        ctx.deps.chown(temporary, target_meta.st_uid, target_meta.st_gid)
+        os.replace(temporary, path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+    directory = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+def _restart_api(ctx: Context, step: str, project: str) -> None:
+    compose.up(ctx, step, project, ("api",), deps=False, recreate=True)
+    compose.wait_healthy(ctx, step, project, ("api",))
+    compose.wait_api_ready(ctx, step, project)
+
+
+def _separate(deps: Dependencies, terminal: Terminal) -> int:
+    project, image = _installed_state(deps.paths)
+    email = terminal.ask("New owner email: ").strip()
+    if not _valid("admin_email", email):
+        raise refused("invalid_input")
+    app_env = deps.paths.etc / "app.env"
+    backup = app_env.with_name("app.env.before-cloud")
+
+    def run_backend(
+        ctx: Context, step: str, mode_flag: str
+    ) -> tuple[bool, int | None, dict[str, Any]]:
+        argv = _container_argv(
+            ctx,
+            project,
+            image,
+            "operations/separate_server_admin.py",
+            f"--new-owner-email={email}",
+            mode_flag,
+            "--json",
+        )
+        result = ctx.runner.run(step, argv, timeout=invitation.TIMEOUT_SECONDS)
+        return result.ok, result.returncode, json_tail(result.text())
+
+    def work(ctx: Context) -> None:
+        ok, returncode, output = run_backend(ctx, ctx.step(1, "check"), "--check")
+        if returncode == REFUSED:
+            raise refused(_safe_code(output.get("code"), "separation_refused"))
+        if not ok:
+            raise failed(_safe_code(output.get("code"), "separation_failed"))
+        status = output.get("result")
+        if status == "already_separated":
+            if _has_deployment_mode(app_env, "cloud") and not backup.exists():
+                terminal.show("Already separated and in cloud mode.")
+                return
+            if not _has_deployment_mode(app_env, "cloud"):
+                terminal.show("Already separated.")
+                if terminal.ask("Type yes to switch to cloud mode: ").strip() != "yes":
+                    raise refused("cancelled")
+            else:
+                terminal.show("Already separated. Finishing the cloud mode restart.")
+        elif status == "ready":
+            orgs = output.get("organizations")
+            org_text = (
+                ", ".join(str(item) for item in orgs)
+                if isinstance(orgs, list) and orgs
+                else "none"
+            )
+            terminal.show(f"Server admin: {output.get('server_admin_username', '')}")
+            terminal.show(f"New owner: {output.get('new_owner_username', '')}")
+            terminal.show(f"Organizations: {org_text}")
+            terminal.show(
+                f"Transfers: {output.get('transferred_organizations', 0)}, "
+                f"memberships removed: {output.get('removed_memberships', 0)}, "
+                f"active sessions ended: {output.get('active_sessions', 0)}"
+            )
+            if terminal.ask("Type yes to separate and switch to cloud mode: ").strip() != "yes":
+                raise refused("cancelled")
+            ok, returncode, confirmed = run_backend(ctx, ctx.step(2, "separate"), "--confirm")
+            if returncode == REFUSED:
+                raise refused(_safe_code(confirmed.get("code"), "separation_refused"))
+            if not ok or confirmed.get("result") not in ("separated", "already_separated"):
+                raise failed(_safe_code(confirmed.get("code"), "separation_failed"))
+            terminal.show("Separated.")
+        else:
+            raise failed("separation_failed")
+
+        original: bytes | None = None
+        if not _has_deployment_mode(app_env, "cloud"):
+            meta = app_env.lstat()
+            if app_env.is_symlink() or not stat.S_ISREG(meta.st_mode):
+                raise failed("unsafe_path")
+            original = app_env.read_bytes()
+            _write_preserving(ctx, backup, original, meta=meta)
+            _write_preserving(ctx, app_env, _with_deployment_mode(original, "cloud"), meta=meta)
+        elif backup.exists():
+            original = backup.read_bytes()
+
+        try:
+            _restart_api(ctx, ctx.step(3, "api"), project)
+        except JobError:
+            if original is not None:
+                _write_preserving(ctx, app_env, original)
+                backup.unlink(missing_ok=True)
+                terminal.show("API did not become ready. Restored the previous app.env.")
+                try:
+                    _restart_api(ctx, ctx.step(4, "rollback"), project)
+                except JobError:
+                    terminal.show("Warning: API did not become ready after restoring app.env.")
+            raise failed("cloud_start_failed") from None
+        backup.unlink(missing_ok=True)
+        terminal.show("Switched to cloud mode. API is ready.")
+
+    return _run(deps, terminal, "maintenance", "separate", work, held=[email])
+
+
+def _recover_admin(deps: Dependencies, terminal: Terminal) -> int:
+    project, image = _installed_state(deps.paths)
+
+    def work(ctx: Context) -> None:
+        argv = _container_argv(
+            ctx, project, image, "operations/recover_server_admin.py", root=True
+        )
+        result = ctx.runner.run(ctx.step(1, "recover"), argv, timeout=invitation.TIMEOUT_SECONDS)
+        if not result.ok:
+            raise failed("recover_failed")
+        terminal.show(
+            "Recovery email requested. All sessions were ended and two-step devices were removed.\n"
+            "Open the recovery email, choose a new password, then turn on two-step sign-in."
+        )
+
+    return _run(deps, terminal, "maintenance", "recover-admin", work)
+
+
 COMMANDS: dict[str, Callable[[Dependencies, Terminal], int]] = {
     "install": _install,
     "email": _email,
     "recovery-key": _recovery_key,
+    "separate": _separate,
+    "recover-admin": _recover_admin,
     "status": _status,
     "tick": _tick,
 }

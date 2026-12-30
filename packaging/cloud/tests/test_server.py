@@ -23,7 +23,15 @@ from cloud import server
 HOST = "pilot.example.com"
 EMAIL = "owner" + "@example.com"
 PASSWORD = "Pilot owner " + 'pa$$ "q" #x'
-ANSWERS = [HOST, "Pilot Company", "", "Asia/Singapore", EMAIL, "pilotowner"]
+ANSWERS = [HOST, EMAIL, "pilotowner"]
+LEGACY_ANSWERS = {
+    "public_host": HOST,
+    "business_name": "Pilot Company",
+    "slug": "pilot-company",
+    "time_zone": "Asia/Singapore",
+    "admin_email": EMAIL,
+    "admin_username": "pilotowner",
+}
 GIB = 1024**2  # /proc/meminfo counts in KiB
 
 
@@ -219,7 +227,6 @@ def test_install_refuses_an_address_that_does_not_point_here(machine: Server) ->
 def test_install_asks_again_after_a_wrong_answer(machine: Server) -> None:
     answers = [
         "", f"https://{HOST}", "Pilot.Example.com", "frontdesk.local", HOST,
-        "Pilot Company", "", "Nowhere", "Asia/Singapore",
         "not-an-email", EMAIL, "no spaces", "pilotowner",
     ]  # fmt: skip
 
@@ -415,3 +422,213 @@ def test_the_address_check_is_skipped_outside_ec2(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(server, "METADATA", "http://127.0.0.1:9/latest")
 
     assert server.address_problem("unknown.example.com") is None
+
+
+def test_cloud_install_writes_cloud_mode_and_omits_org_arguments(machine: Server) -> None:
+    # Catches installing a new cloud server in on-premise mode or passing org bootstrap flags.
+    code, terminal = machine.install()
+
+    assert code == 0, terminal.printed
+    assert machine.env("app.env")["DEPLOYMENT_MODE"] == "cloud"
+    stored = json.loads(machine.paths.answers.read_text())
+    assert set(stored) == {"public_host", "admin_email", "admin_username"}
+    [bootstrap_call] = [
+        argv for argv in machine.world.calls if "operations/bootstrap_admin.py" in argv
+    ]
+    assert not any(arg.startswith(("--name", "--slug", "--time-zone")) for arg in bootstrap_call)
+
+
+def test_email_defaults_sender_name_to_slate_operations_and_keeps_legacy_answers_working(
+    machine: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Catches failing on old pilot answers or defaulting sender name to a business name (R18).
+    machine.install()
+    machine.paths.answers.write_text(json.dumps(LEGACY_ANSWERS))
+    sent: list[dict[str, Any]] = []
+    monkeypatch.setattr(smtp, "_send", lambda ctx, request: sent.append(request))
+
+    code, terminal = machine.run(
+        "email", Terminal(["", "", "slateops" + "@example.com", ""], ["abcd efgh ijkl mnop"])
+    )
+
+    assert code == 0, terminal.printed
+    assert sent[0]["sender_name"] == "Slate Operations"
+    assert sent[0]["admin_email"] == EMAIL
+
+
+def test_separate_checks_confirms_rewrites_mode_and_restarts_api(
+    machine: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Catches skipping confirmation, failing to preserve mode, or failing to recreate api.
+    machine.install()
+    app_env = machine.paths.etc / "app.env"
+    original_text = app_env.read_text().replace("DEPLOYMENT_MODE=cloud\n", "")
+    app_env.write_text(original_text)
+    app_env.chmod(0o600)
+    new_owner = "owner2" + "@example.com"
+    seen: list[list[str]] = []
+    real_answer = machine.world.answer
+
+    def answer(argv: list[str], *rest: Any) -> Any:
+        if "operations/separate_server_admin.py" in argv:
+            seen.append(argv)
+            if "--check" in argv:
+                payload = {
+                    "result": "ready",
+                    "server_admin_username": "pilotowner",
+                    "new_owner_username": "alice",
+                    "organizations": ["Pilot Company"],
+                    "transferred_organizations": 1,
+                    "removed_memberships": 1,
+                    "active_sessions": 2,
+                }
+                return Result(0, (json.dumps(payload) + "\n").encode(), b"")
+            return Result(0, b'{"result":"separated"}\n', b"")
+        return real_answer(argv, *rest)
+
+    monkeypatch.setattr(machine.world, "answer", answer)
+
+    code, terminal = machine.run("separate", Terminal([new_owner, "yes"], []))
+
+    assert code == 0, terminal.printed
+    assert any("--check" in argv for argv in seen)
+    assert any("--confirm" in argv for argv in seen)
+    assert "pilotowner" in terminal.printed
+    assert "alice" in terminal.printed
+    assert "Pilot Company" in terminal.printed
+    assert new_owner not in log_text(machine.paths)
+    assert machine.env("app.env")["DEPLOYMENT_MODE"] == "cloud"
+    assert (app_env.stat().st_mode & 0o777) == 0o600
+    assert not app_env.with_name("app.env.before-cloud").exists()
+    recreates = [
+        argv for argv in machine.world.calls
+        if "--force-recreate" in argv and argv[-1] == "api"
+    ]
+    assert recreates
+
+
+def test_separate_rolls_back_app_env_when_api_does_not_become_ready(
+    machine: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Catches leaving DEPLOYMENT_MODE=cloud in app.env after a failed api restart (S-5).
+    machine.install()
+    app_env = machine.paths.etc / "app.env"
+    original_bytes = app_env.read_text().replace("DEPLOYMENT_MODE=cloud\n", "").encode()
+    app_env.write_bytes(original_bytes)
+    new_owner = "owner2" + "@example.com"
+    real_answer = machine.world.answer
+    first_recreate = True
+    failed_recreates: list[list[str]] = []
+
+    def answer(argv: list[str], *rest: Any) -> Any:
+        nonlocal first_recreate
+        if "operations/separate_server_admin.py" in argv:
+            if "--check" in argv:
+                payload = {
+                    "result": "ready",
+                    "server_admin_username": "pilotowner",
+                    "new_owner_username": "alice",
+                    "organizations": ["Pilot Company"],
+                    "transferred_organizations": 1,
+                    "removed_memberships": 1,
+                    "active_sessions": 0,
+                }
+                return Result(0, (json.dumps(payload) + "\n").encode(), b"")
+            return Result(0, b'{"result":"separated"}\n', b"")
+        if "--force-recreate" in argv and argv[-1] == "api" and first_recreate:
+            first_recreate = False
+            failed_recreates.append(argv)
+            return Result(1, b"", b"boom")
+        return real_answer(argv, *rest)
+
+    monkeypatch.setattr(machine.world, "answer", answer)
+
+    code, terminal = machine.run("separate", Terminal([new_owner, "yes"], []))
+
+    assert code == 3
+    assert app_env.read_bytes() == original_bytes
+    assert not app_env.with_name("app.env.before-cloud").exists()
+    assert "Restored the previous app.env" in terminal.printed
+    recreates = [
+        argv for argv in machine.world.calls
+        if "--force-recreate" in argv and argv[-1] == "api"
+    ]
+    assert len(failed_recreates) == 1
+    assert len(recreates) == 1
+
+
+def test_separate_cancelled_changes_nothing(
+    machine: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Catches mutating the database or app.env when the operator does not type yes.
+    machine.install()
+    app_env = machine.paths.etc / "app.env"
+    original_bytes = app_env.read_text().replace("DEPLOYMENT_MODE=cloud\n", "").encode()
+    app_env.write_bytes(original_bytes)
+    real_answer = machine.world.answer
+
+    def answer(argv: list[str], *rest: Any) -> Any:
+        if "operations/separate_server_admin.py" in argv:
+            assert "--confirm" not in argv
+            payload = {
+                "result": "ready",
+                "server_admin_username": "pilotowner",
+                "new_owner_username": "alice",
+                "organizations": ["Pilot Company"],
+                "transferred_organizations": 1,
+                "removed_memberships": 1,
+                "active_sessions": 0,
+            }
+            return Result(0, (json.dumps(payload) + "\n").encode(), b"")
+        return real_answer(argv, *rest)
+
+    monkeypatch.setattr(machine.world, "answer", answer)
+
+    code, _ = machine.run("separate", Terminal(["owner2" + "@example.com", "no"], []))
+
+    assert code == 2
+    assert app_env.read_bytes() == original_bytes
+
+
+def test_recover_admin_runs_as_root_in_container_and_prints_next_steps(machine: Server) -> None:
+    # Catches running recover_server_admin.py non-root (refused by is_elevated()).
+    machine.install()
+
+    code, terminal = machine.run("recover-admin")
+
+    assert code == 0, terminal.printed
+    [recover_call] = [
+        argv for argv in machine.world.calls if "operations/recover_server_admin.py" in argv
+    ]
+    assert recover_call[recover_call.index("--user") + 1] == "0:0"
+    assert recover_call[recover_call.index("--env-file") + 1] == str(machine.paths.etc / "app.env")
+    assert "two-step sign-in" in terminal.printed
+    assert "recovery email" in terminal.printed.lower()
+
+
+def test_separate_resumes_after_db_separated_and_no_ops_when_already_cloud(
+    machine: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Catches failing to finish app.env switch after a stopped run, or restarting unnecessarily.
+    machine.install()
+    app_env = machine.paths.etc / "app.env"
+    new_owner = "owner2" + "@example.com"
+    real_answer = machine.world.answer
+
+    def answer(argv: list[str], *rest: Any) -> Any:
+        if "operations/separate_server_admin.py" in argv:
+            return Result(0, b'{"result":"already_separated"}\n', b"")
+        return real_answer(argv, *rest)
+
+    monkeypatch.setattr(machine.world, "answer", answer)
+
+    code, terminal = machine.run("separate", Terminal([new_owner], []))
+    assert code == 0, terminal.printed
+    assert "Already separated and in cloud mode." in terminal.printed
+    assert not any("--force-recreate" in argv for argv in machine.world.calls)
+
+    app_env.write_text(app_env.read_text().replace("DEPLOYMENT_MODE=cloud\n", ""))
+    code, terminal = machine.run("separate", Terminal([new_owner, "yes"], []))
+    assert code == 0, terminal.printed
+    assert machine.env("app.env")["DEPLOYMENT_MODE"] == "cloud"
+    assert any("--force-recreate" in argv and argv[-1] == "api" for argv in machine.world.calls)

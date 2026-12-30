@@ -128,6 +128,7 @@ from app.systems.sandbox.records.router import router as records_router
 from app.systems.sandbox.relationships.router import router as relationships_router
 from app.systems.server.access import only_on_premise
 from app.systems.server.router import router as server_router
+from app.systems.server.startup import require_separated_server_admin
 
 
 @asynccontextmanager
@@ -144,6 +145,7 @@ async def application_lifespan(app: FastAPI) -> AsyncIterator[None]:
             database_url=settings.database_url,
             expected_user="slateops_runtime",
         )
+    require_separated_server_admin(get_engine())
     app.state.events_listener.start()
     invalidation_publisher = getattr(app.state, "invalidation_publisher", None)
     if invalidation_publisher is not None:

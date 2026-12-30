@@ -40,6 +40,7 @@ from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
     get_supabase_auth_client,
 )
+from app.systems.access.identity.mfa_observations import initialize_observation
 from app.systems.access.users.coordination import InvitationError
 from app.systems.access.users.models import Membership, PlatformOperator, User, UserRole, UserStatus
 from app.systems.access.users.schemas import InvitationCreate
@@ -68,8 +69,12 @@ class BootstrapResult:
     email: str
     username: str
     status: str
-    org_id: UUID
-    slug: str
+    org_id: UUID | None = None
+    slug: str | None = None
+
+
+def _is_cloud(settings: Settings) -> bool:
+    return getattr(settings, "deployment_mode", "on_premise") == "cloud"
 
 
 def _parser() -> RefusalParser:
@@ -169,10 +174,119 @@ def _is_exact_admin_reservation(db: AuditSession, user: User, invitation: Invita
     )
 
 
+def _has_active_membership(db: AuditSession, user_id: UUID) -> bool:
+    return (
+        db.scalar(
+            select(Membership.id)
+            .where(Membership.user_id == user_id, Membership.is_deleted.is_(False))
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def _check_cloud_state(
+    db: AuditSession, invitation: InvitationCreate, *, provider_user_id: UUID | None = None,
+) -> tuple[list[PlatformOperator], User | None]:
+    operators = list(
+        db.scalars(select(PlatformOperator).order_by(PlatformOperator.id).limit(2)).all()
+    )
+    if len(operators) > 1:
+        raise BootstrapError("Multiple server admin accounts exist")
+    existing = _matching_profile(db, invitation)
+    identity_matches = (
+        existing is not None
+        and existing.email == invitation.email
+        and existing.username == invitation.username
+    )
+    if operators and (
+        not identity_matches or existing is None or existing.id != operators[0].user_id
+    ):
+        raise BootstrapError("A server admin already exists")
+    if existing is not None:
+        bound_ok = (
+            existing.supabase_user_id is not None
+            and (provider_user_id is None or existing.supabase_user_id == provider_user_id)
+            if operators
+            else (provider_user_id is None or existing.supabase_user_id in {None, provider_user_id})
+        )
+        if (
+            not identity_matches
+            or existing.is_deleted
+            or existing.status != UserStatus.ACTIVE.value
+            or not bound_ok
+        ):
+            raise BootstrapError("Server admin bootstrap identity is unavailable")
+        if _has_active_membership(db, existing.id):
+            raise BootstrapError("The email belongs to a member of an organization")
+    return operators, existing
+
+
+def _cloud_precheck(invitation: InvitationCreate) -> None:
+    """Refuse conflicting cloud server admin requests before touching Auth."""
+    with AuditSession(get_engine()) as db:
+        db.info[AUDIT_CONTEXT_KEY] = AuditContext()
+        _validate_schema(db)
+        _check_cloud_state(db, invitation)
+
+
+def _provision_cloud(
+    invitation: InvitationCreate, *, provider_user_id: UUID | None = None,
+    check_provider: bool = True,
+) -> BootstrapResult:
+    if provider_user_id is None:
+        raise BootstrapError("Cloud server admin requires a provider account")
+    if check_provider:
+        try:
+            confirmed = get_supabase_auth_client().get_admin_user(provider_user_id)
+        except InvalidProviderCredentials:
+            raise BootstrapError("Provider account does not match the server admin") from None
+        if (confirmed.id != provider_user_id or confirmed.email != invitation.email
+                or confirmed.email_confirmed_at is None or not confirmed.is_eligible()):
+            raise BootstrapError("Provider account does not match the server admin")
+    with AuditSession(get_engine()) as db:
+        db.info[AUDIT_CONTEXT_KEY] = AuditContext()
+        _validate_schema(db)
+        # The installation singleton orders concurrent first-operator bootstraps.
+        db.scalar(select(PlatformSettings).with_for_update())
+        try:
+            operators, existing = _check_cloud_state(
+                db, invitation, provider_user_id=provider_user_id
+            )
+            if operators:
+                assert existing is not None
+                return BootstrapResult(
+                    existing.id, existing.email, existing.username, existing.status
+                )
+            if existing is not None:
+                user = existing
+                user.supabase_user_id = provider_user_id
+            else:
+                user = User(email=invitation.email, username=invitation.username,
+                            status=UserStatus.ACTIVE.value, supabase_user_id=provider_user_id)
+                db.add(user)
+                db.flush()
+            initialize_observation(db, user.id)
+            db.add(PlatformOperator(user_id=user.id))
+            db.commit()
+            return BootstrapResult(user.id, user.email, user.username, user.status)
+        except BootstrapError:
+            db.rollback()
+            raise
+        except (SQLAlchemyError, ValueError) as error:
+            db.rollback()
+            raise BootstrapFailure("Unable to finalize server admin profile") from error
+
+
 def _provision(
     settings: Settings, invitation: InvitationCreate, *, provider_user_id: UUID | None = None,
     name: str = "Slate Operations", slug: str = "slateops", time_zone: str = "UTC",
+    check_provider: bool = True,
 ) -> BootstrapResult:
+    if _is_cloud(settings):
+        return _provision_cloud(
+            invitation, provider_user_id=provider_user_id, check_provider=check_provider
+        )
     # Provider I/O precedes the short serialized installation transaction.
     confirmed_provider = (
         get_supabase_auth_client().get_admin_user(provider_user_id) if provider_user_id else None
@@ -299,12 +413,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.password_stdin and args.provider_user_id is not None:
             raise BootstrapError("--password-stdin creates the account; it takes no provider ID")
         password = _read_password(sys.stdin) if args.password_stdin else None
-        time_zone = _time_zone(args.time_zone)
-        try:
-            validate_identity(args.name, args.slug)
-        except ValueError:
-            raise BootstrapError("Organization name or slug is invalid") from None
         settings = get_settings()
+        cloud = _is_cloud(settings)
+        if cloud:
+            if password is None:
+                raise BootstrapError("--password-stdin is required in cloud mode")
+            time_zone = "UTC"
+        else:
+            time_zone = _time_zone(args.time_zone)
+            try:
+                validate_identity(args.name, args.slug)
+            except ValueError:
+                raise BootstrapError("Organization name or slug is invalid") from None
         admin = get_admin_settings()
         target = instance_target_for_process(settings.database_url, "slateops_runtime")
         if target is not None:
@@ -318,10 +438,21 @@ def main(argv: Sequence[str] | None = None) -> None:
             expected_user="slateops_runtime",
         )
         provider_user_id, created = args.provider_user_id, False
-        if password is not None:
+        if cloud:
+            assert password is not None
+            _cloud_precheck(invitation)
             provider_user_id, created = _password_account(invitation, password)
-        result = _provision(settings, invitation, provider_user_id=provider_user_id,
-                            name=args.name, slug=args.slug, time_zone=time_zone)
+            result = _provision(
+                settings,
+                invitation,
+                provider_user_id=provider_user_id,
+                check_provider=created,
+            )
+        else:
+            if password is not None:
+                provider_user_id, created = _password_account(invitation, password)
+            result = _provision(settings, invitation, provider_user_id=provider_user_id,
+                                name=args.name, slug=args.slug, time_zone=time_zone)
     except SystemExit:
         raise
     except Exception as error:
@@ -342,6 +473,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             return
         sent = result.status == UserStatus.PENDING.value
         _engine_output("info", {"result": "sent" if sent else "already_active"})
+        return
+    if result.org_id is None:
+        print(
+            f"user_id={result.user_id} email={result.email} "
+            f"username={result.username} status={result.status}"
+        )
         return
     print(
         f"user_id={result.user_id} email={result.email} "
