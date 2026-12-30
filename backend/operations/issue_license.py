@@ -12,24 +12,24 @@ The private key is read from `--key-file` (default: the owner's production key i
 """
 
 import argparse
-import os
 import sys
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import load_pem_private_key
-
-from app.systems.manage.licensing import license_file
-from app.systems.manage.licensing.editions import DESK, PAID_SEATS, Edition, Limit
-from app.systems.manage.licensing.license_file import LicenseFile, LicenseInvalid, sign, verify
-
-DEFAULT_KEY_FILE = Path.home() / ".config" / "slateops-license" / "production-signing-key.pem"
-FILE_EDITIONS = (Edition.DESK.value, Edition.OFFICE.value, Edition.HEADQUARTERS.value)
-# The edition sets the seats (DEC-0029); guests are twice the seats.
-EDITION_SEATS = {**PAID_SEATS, Edition.DESK: DESK.limits[Limit.SEATS] or 2}
+from app.systems.manage.licensing.editions import Edition
+from app.systems.manage.licensing.license_file import LicenseFile, LicenseInvalid
+from operations.licenses.files import (
+    DEFAULT_KEY_FILE,
+    EDITION_SEATS,
+    FILE_EDITIONS,
+    KeyUnavailable,
+    is_production,
+    load_key,
+    signed_text,
+    write_new,
+)
 
 
 def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -45,40 +45,30 @@ def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _arguments(argv)
-    key = load_pem_private_key(args.key_file.read_bytes(), password=None)
-    if not isinstance(key, Ed25519PrivateKey):
-        print("The key file is not an Ed25519 private key.", file=sys.stderr)
+    try:
+        key = load_key(args.key_file)
+    except KeyUnavailable as error:
+        print(error, file=sys.stderr)
         return 2
     found = LicenseFile(
         id=uuid4(), customer=args.customer.strip(), edition=Edition(args.edition),
         seats=EDITION_SEATS[Edition(args.edition)], starts=args.starts, ends=args.ends,
         issued=date.today(),
     )
-    text = sign(found, key)
-    try:  # the file must pass the same check as the application's import
-        verify(text, license_file.accepted_keys("development"))
+    try:
+        text = signed_text(found, key)
     except LicenseInvalid as error:
         print(f"Refused: {error}", file=sys.stderr)
         return 2
     try:
-        descriptor = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        write_new(args.output, text)
     except FileExistsError:
         print(f"Refused: {args.output} already exists.", file=sys.stderr)
         return 2
-    with os.fdopen(descriptor, "w") as output:
-        output.write(text + "\n")
-    kind = "production" if _production(text) else "development (development and test only)"
+    kind = "production" if is_production(text) else "development (development and test only)"
     print(f"Wrote {args.output}: {found.edition.value}, {found.seats} seats, "
           f"{found.starts} to {found.ends}, {kind} key.")
     return 0
-
-
-def _production(text: str) -> bool:
-    try:
-        verify(text, license_file.accepted_keys("production"))
-    except LicenseInvalid:
-        return False
-    return True
 
 
 if __name__ == "__main__":

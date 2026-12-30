@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>License files | Slate Operations</title>
+    <link rel="icon" href="data:," />
+    <style nonce="{{nonce}}">
+      :root {
+        color-scheme: light dark;
+        --page: light-dark(#f5f5f7, #161617);
+        --card: light-dark(#ffffff, #232325);
+        --text: light-dark(#1d1d1f, #f5f5f7);
+        --quiet: light-dark(#5c5c61, #a8a8ad);
+        --line: light-dark(#d9d9de, #3d3d41);
+        --action: light-dark(#0066cc, #0a84ff);
+        --bad: light-dark(#b3261e, #ff8a80);
+        --good: light-dark(#1b6e3c, #7ddc9f);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100dvh; display: flex; flex-direction: column;
+        background: var(--page); color: var(--text);
+        font: 14px/1.45 system-ui, sans-serif;
+      }
+      header { padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--card); }
+      h1 { margin: 0; font-size: 18px; }
+      h2 { margin: 0 0 12px; font-size: 15px; }
+      p { margin: 0; }
+      .quiet { color: var(--quiet); }
+      main { flex: 1; display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; padding: 16px 24px; align-items: start; }
+      section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+      form { display: grid; gap: 14px; }
+      label { display: grid; gap: 4px; font-weight: 600; }
+      .days { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      input, select, button { font: inherit; min-height: 40px; border-radius: 8px; }
+      input, select {
+        width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line);
+        background: var(--page); color: var(--text); font-weight: 400;
+      }
+      input:disabled { color: var(--quiet); }
+      button { padding: 8px 14px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+      button.main { border-color: transparent; background: light-dark(#0066cc, #0a6fd8); color: #ffffff; font-weight: 600; }
+      :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+      #answer:empty { display: none; }
+      #answer.bad { color: var(--bad); }
+      #answer.good { color: var(--good); }
+      .scroll { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; }
+      th { text-align: left; font-weight: 600; color: var(--quiet); white-space: nowrap; }
+      th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+      td { overflow-wrap: anywhere; }
+      td.fixed, button { white-space: nowrap; font-variant-numeric: tabular-nums; }
+      tbody tr:last-child, tbody tr:last-child td { border-bottom: 0; }
+      td:last-child { text-align: right; padding-right: 0; }
+      @media (max-width: 1023px) { main { grid-template-columns: minmax(0, 1fr); padding: 16px; } header { padding: 16px; } }
+      @media (max-width: 639px) {
+        input, select, button { font-size: 16px; min-height: 44px; }
+        thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+        tr { display: grid; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+        td, td:last-child { display: flex; gap: 8px; padding: 0; border: 0; text-align: left; }
+        td[data-name]::before { content: attr(data-name); flex: 0 0 88px; color: var(--quiet); }
+        td:last-child { margin-top: 8px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>License files</h1>
+      <p class="quiet">For customers who run Slate Operations on their own computer.</p>
+    </header>
+    <main>
+      <section aria-labelledby="make">
+        <h2 id="make">Make a license file</h2>
+        <form id="form" novalidate>
+          <label>Customer<input name="customer" maxlength="200" autocomplete="off" required /></label>
+          <label>Edition
+            <select name="edition">
+              <option value="office" data-people="25">Office</option>
+              <option value="headquarters" data-people="100">Headquarters</option>
+              <option value="desk" data-people="2">Desk</option>
+            </select>
+          </label>
+          <label>People<input name="people" type="number" min="1" max="10000" inputmode="numeric" required /></label>
+          <div class="days">
+            <label>First day<input name="starts" type="date" required /></label>
+            <label>Last day<input name="ends" type="date" required /></label>
+          </div>
+          <p id="answer" role="status"></p>
+          <button class="main" type="submit">Make the file</button>
+        </form>
+      </section>
+      <section aria-labelledby="made">
+        <h2 id="made">Files made</h2>
+        <p id="empty" class="quiet" hidden>No files yet.</p>
+        <p id="unreadable" class="quiet" hidden></p>
+        <div class="scroll" id="table" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Customer</th><th scope="col">Edition</th><th scope="col">People</th>
+                <th scope="col">First day</th><th scope="col">Last day</th><th scope="col">Made</th>
+                <th scope="col">State</th><th scope="col"><span class="quiet">File</span></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <script nonce="{{nonce}}">
+      const token = location.hash.slice(1);
+      const form = document.getElementById("form");
+      const answer = document.getElementById("answer");
+      const names = { desk: "Desk", office: "Office", headquarters: "Headquarters" };
+      const stopped = "The page has no connection. Start the command again.";
+
+      const day = (date) =>
+        [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+          .map((part) => String(part).padStart(2, "0")).join("-");
+      const shown = (text) =>
+        new Date(text + "T00:00:00").toLocaleDateString("en-US", {
+          year: "numeric", month: "short", day: "numeric",
+        });
+
+      async function ask(path, options = {}) {
+        let reply;
+        try {
+          reply = await fetch(path, { ...options, headers: { "X-License-Page": token } });
+        } catch {
+          throw new Error(stopped);
+        }
+        if (reply.ok) return reply;
+        const { message } = await reply.json().catch(() => ({ message: "Try again." }));
+        throw new Error(message);
+      }
+
+      function say(text, kind) {
+        answer.textContent = text;
+        answer.className = kind;
+      }
+
+      async function download(item) {
+        try {
+          const text = await (await ask(`/api/files/${item.id}`)).blob();
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(text);
+          link.download = item.file;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        } catch (error) {
+          say(error.message, "bad");
+        }
+      }
+
+      function state(item) {
+        const today = day(new Date());
+        const word = item.ends < today ? "Ended" : item.starts > today ? "Starts later" : "Runs";
+        return item.test_only ? `${word}, test only` : word;
+      }
+
+      function row(item) {
+        const line = document.createElement("tr");
+        const cells = [
+          ["Customer", item.customer], ["Edition", names[item.edition], true],
+          ["People", String(item.people), true], ["First day", shown(item.starts), true],
+          ["Last day", shown(item.ends), true], ["Made", shown(item.issued), true],
+          ["State", state(item), true],
+        ];
+        for (const [name, text, fixed] of cells) {
+          const cell = line.insertCell();
+          cell.dataset.name = name;
+          cell.append(Object.assign(document.createElement("span"), { textContent: text }));
+          if (fixed) cell.className = "fixed";
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Download";
+        button.setAttribute("aria-label", `Download the file of ${item.customer}`);
+        button.addEventListener("click", () => download(item));
+        const last = line.insertCell();
+        last.className = "fixed";
+        last.append(button);
+        return line;
+      }
+
+      async function list() {
+        try {
+          const { items, unreadable } = await (await ask("/api/files")).json();
+          document.getElementById("rows").replaceChildren(...items.map(row));
+          document.getElementById("table").hidden = items.length === 0;
+          document.getElementById("empty").hidden = items.length > 0;
+          const other = document.getElementById("unreadable");
+          other.hidden = unreadable.length === 0;
+          other.textContent = `Not a license file: ${unreadable.join(", ")}`;
+        } catch (error) {
+          say(error.message, "bad");
+        }
+      }
+
+      function setPeople() {
+        const edition = form.edition.selectedOptions[0];
+        form.people.value = edition.dataset.people;
+        form.people.disabled = edition.value === "desk";
+      }
+
+      form.edition.addEventListener("change", setPeople);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = form.querySelector("button");
+        if (button.disabled) return;
+        button.disabled = true;
+        say("", "");
+        try {
+          const made = await (
+            await ask("/api/files", {
+              method: "POST",
+              body: JSON.stringify({
+                customer: form.customer.value, edition: form.edition.value,
+                people: Number(form.people.value), starts: form.starts.value, ends: form.ends.value,
+              }),
+            })
+          ).json();
+          say(`The file for ${made.customer} is ready.`, "good");
+          form.customer.value = "";
+          await list();
+          await download(made);
+        } catch (error) {
+          say(error.message, "bad");
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      const today = new Date();
+      form.starts.value = day(today);
+      form.ends.value = day(
+        new Date(today.getFullYear() + 1, today.getMonth(), today.getDate() - 1),
+      );
+      setPeople();
+      list();
+    </script>
+  </body>
+</html>
