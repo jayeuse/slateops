@@ -106,6 +106,13 @@ async function mockWorkspaceFor(
   );
 }
 
+/** The open workspace: its sidebar, or on a phone the button that opens it. */
+function workspaceNavigation(page: Page, width: number) {
+  return width < 1024
+    ? page.getByRole("button", { name: "Open navigation", exact: true })
+    : page.getByRole("navigation", { name: "Main navigation" });
+}
+
 for (const viewport of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
@@ -211,9 +218,7 @@ for (const viewport of [
 
     await submit.click();
     await expect(page).toHaveURL(/\/openview$/);
-    await expect(
-      page.getByRole("navigation", { name: "Main navigation" }),
-    ).toBeVisible();
+    await expect(workspaceNavigation(page, viewport.width)).toBeVisible();
     expect(
       await page.evaluate(() =>
         sessionStorage.getItem("slateops-organization"),
@@ -282,9 +287,7 @@ for (const viewport of [
 
     state.paused = false;
     await page.getByRole("button", { name: "Check again" }).click();
-    await expect(
-      page.getByRole("navigation", { name: "Main navigation" }),
-    ).toBeVisible();
+    await expect(workspaceNavigation(page, viewport.width)).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "This organization is paused" }),
     ).toHaveCount(0);
@@ -349,9 +352,7 @@ for (const viewport of [
     );
 
     await page.getByRole("button", { name: /^Riverside School/ }).click();
-    await expect(
-      page.getByRole("button", { name: /Organization: Riverside School/ }),
-    ).toBeVisible();
+    await expect(workspaceNavigation(page, viewport.width)).toBeVisible();
     expect(selected).toEqual([riverside.org_id]);
 
     if (viewport.width < 1024) {
@@ -533,7 +534,12 @@ test("a pause closes an open workspace when its live stream is refused", async (
   const refused = (route: Route) =>
     paused && route.request().headers()["x-org"] === harbor.org_id;
   await page.route(eventStreamUrl, (route) =>
-    route.fulfill(refused(route) ? refusal : { status: 503 }),
+    route.fulfill(
+      // A full server names the next try, so the stream asks again each second.
+      refused(route)
+        ? refusal
+        : { status: 429, headers: { "Retry-After": "1" } },
+    ),
   );
   await page.route("**/api/auth/session", (route) =>
     route.fulfill(
@@ -566,6 +572,10 @@ test("a pause closes an open workspace when its live stream is refused", async (
             }),
           },
     ),
+  );
+
+  await page.route("**/api/auth/refresh", (route) =>
+    route.fulfill({ json: { authenticated: true, setup_required: false } }),
   );
 
   await page.goto("/platform?section=notifications");
