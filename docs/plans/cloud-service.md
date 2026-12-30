@@ -49,10 +49,10 @@ This plan turns the one-server pilot into a service that anyone can join. [cloud
 | Screen | The [server admin screen](#server-admin-screen) | The normal app, with all of Manage and Access for their own organization | The normal app, with the access they got |
 | Server: health, logs, whole backups, updates, registration | Everything | Nothing | Nothing |
 | Business data | **Nothing, in no organization** | Everything in their own organization | What the owner or an administrator gave |
-| Backups | The whole server | Their own organization only | None |
+| Backups | The whole server. One organization: make and restore, but not open or download | Their own organization only | None. Administrators: as the owner, without the restore |
 | Plan | None needed | The license of their account | The license of their account, for an organization they make |
 
-**Administrator** stays a role inside one organization: it helps the owner with people and settings. Backups, the plan, the change of owner and the end of the organization belong to the owner only.
+**Administrator** stays a role inside one organization: it helps the owner with people and settings. They also make and download its backups. The restore, the change of owner and the end of the organization belong to the owner only.
 
 **On-premise does not change.** The Windows installer makes one account that is server admin and also administrator of the one organization. In the code, the server admin is the row in `platform_operators`. New text uses the words "server admin" in place of "installation owner".
 
@@ -94,10 +94,10 @@ One setting, `DEPLOYMENT_MODE`, has the values `on_premise` (default) and `cloud
 | Public health address (`/api/ready`) | Only "ready" or "not ready", without the parts | The parts are in the server screen |
 | Failed jobs, storage use and sign-in problems of an organization | Its administrators, own organization only | Counts only |
 | Whole-server backups: state, schedule, history, download | Never | Yes |
-| Backups of one organization | Its owner only | That a backup exists, its date and size. No download |
+| Backups of one organization | Its owner and administrators | Date, size and state. Can make and restore one, but not open or download it |
 | Updates, license file, self-hosted prices | Never. The owner sees **Plan**: plan, use, end date | Updates: yes. The license file is not used on the cloud |
 | Email page, email server state and the "set up email" notice | Never | Yes |
-| Rules for passwords, sessions, lockout, and how long sessions and events are kept | Shown as facts | Edits them |
+| Password and session rules | Everyone can read them: passwords on the registration page, sessions in account settings | Edits them |
 | Two-step rule and network address list of an organization | Its owner edits them | Never |
 | Active sessions of people | Administrators, own organization only | Can end all sessions of an account; sees no activity inside any organization |
 | Audit and security events | Own organization only | Server events only |
@@ -125,8 +125,9 @@ A separate screen at `/server`, in the same app. The server admin lands there af
 | **Errors** | New page: server errors with code and time, grouped by kind. No business text. Today they are only in the support file | Download the support file |
 | **Jobs** | Waiting, running and failed jobs by kind and by organization, as counts | Try a server job again |
 | **Backups** | Whole-server backups, and from C10 the copies in other places | Back up now, change the schedule |
-| **Organizations** | Name, owner, plan, people, storage, last activity, status | Suspend, lift, delete after the waiting time |
-| **Accounts** | Email, name, plan, own organization, last sign-in, status | Give or change a license, disable, end sessions, remove a lost two-step device after an identity check |
+| **Organizations** | Name, owner, plan, people, storage, last activity, status | Suspend, lift, make or restore a backup without opening it, delete after the waiting time |
+| **Accounts** | Email, name, plan, own organization, last sign-in, status | Give or change a license, disable, end sessions |
+| **Licenses** | The numbers of each level: people, files, records, emails, backup days | Change a number |
 | **Registration** | Mode, registrations for each day, refused tries, codes | Set the mode: closed, with a code, or open |
 | **Security** | Failed sign-ins, lockouts, server events | Edit the server rules |
 | **Email** | State and failures. Returned emails come with C11 | None at first. The page shows the SSH command that changes the mail server and sends a test |
@@ -148,7 +149,7 @@ The exact rules are in [cloud-accounts.md](../specs/cloud-accounts.md). In short
 
 **Counterargument to a license on the account:** a company pays, and then the person who owns the account leaves with the license and the organization. **Solution:** the change of owner, advice to register the owner with a company address, and a written rule for a company that proves its ownership. **What this removes:** one plan that covers a group of companies.
 
-**Counterargument to a Free level for always:** each free organization uses a small server and brings no money. **Solution:** the Desk limits, 200 MB of files, an end for unused ones (decision D15), and a maximum number of accounts.
+**Counterargument to a Free level for always:** each free organization uses a small server and brings no money. **Solution:** the Desk limits, 200 MB of files, an end for unused ones (6 months without a sign-in, two emails, then deletion 30 days later), and a maximum number of accounts.
 
 **Status of an organization:** `active`, `suspended` (by the server admin), `closing` (its owner asked for deletion, 30 days to change their mind). Each place that checks for a deleted organization also checks the status: requests, live events, live messages, invitations and background jobs. A suspension stops requests within one minute and open chats within 5 minutes.
 
@@ -183,7 +184,7 @@ The rules for registration, invite links, approval and limits are in [cloud-acco
 
 ## Backups of one organization
 
-The owner of an organization finds **Backups** in Manage. This is a new feature. It is not the whole-server backup.
+The owner and the administrators of an organization find **Backups** in Manage. This is a new feature. It is not the whole-server backup.
 
 | Part | Rule |
 |---|---|
@@ -191,11 +192,11 @@ The owner of an organization finds **Backups** in Manage. This is a new feature.
 | Never in it | Another organization, passwords, sessions, two-step secrets, licenses, server tables, or the other organizations of its people |
 | How it is made | A background job with the normal database role, bound to that one organization. It exports a fixed list of tables, and takes only rows and files that carry this organization's ID. Rows without an organization stay out. The database rules are the second check. One job at a time. |
 | People in it | Name, email, role and groups, from a fixed list of columns |
-| Schedule | Free: by hand, once a day, kept 7 days. Office: each day, kept 14 days. Headquarters: each day, kept 30 days |
-| Download | The owner only, with the password again and two-step sign-in. The file passes through the app, never through an open link. The audit list and a notice to the owner record each download. C12 adds an email. |
+| Schedule | Free: by hand, once a day, kept 7 days. Office: each day, kept 14 days. Headquarters: each day, kept 30 days. The page Licenses can change these numbers |
+| Download | The owner and administrators, with the password again and two-step sign-in. The file passes through the app, never through an open link. The audit list and a notice to the owner record each download. C12 adds an email. |
 | Restore | Into a new organization of the same owner. The owner has two organizations for that short time, and the old one closes when the owner confirms. Never over live data, because people share accounts between organizations and the audit history only adds new entries. |
 
-**Should the server admin have backups of one organization? Recommendation: no** (decision D1). The file is the customer's data in your hands, and this is the access that you do not want. The whole-server backup covers a lost server. **What this removes:** you cannot repair one organization alone. **Solution:** a command takes the organization out of a whole backup and puts the file into the owner's list. You see only "done".
+**The server admin and the backup of one organization (D1).** The server admin can start such a backup and can restore one into the owner's list, for example after a mistake of the customer. The screen shows only date, size and state. The app gives this account no download and no look inside, so rule AC-2 stays true. The owner gets a notice each time.
 
 ## Suspend and delete
 
@@ -222,9 +223,8 @@ The website (separate repository, static pages) becomes the landing page. It alr
 | Main button | "Create account" links to `/register` in the app. "Sign in" links to the app. | C18 |
 | Pricing page | Add a Cloud tab next to the self-hosted editions. | C18 |
 | Search engines | Remove the block when the pages above are final. | C18 |
-| Home page text | It invites schools and clinics. That conflicts with decision D9. | C18 |
 
-**Hosting.** The free Vercel plan is for non-commercial use only. Before the website sells anything, move it to Cloudflare Pages (free), or pay for Vercel Pro ($20 a month). Cloudflare Pages needs the site as plain files. One file, `_headers`, holds the browser safety rules.
+**Hosting.** The free Vercel plan is for non-commercial use only. Before the website sells anything, it moves to Cloudflare Pages (free). Cloudflare Pages needs the site as plain files. One file, `_headers`, holds the browser safety rules.
 
 **Moving the system to the new address.** Point the new name at the server, change the address setting, get the certificate, and update the sign-in service address and the email links. People sign in again. C11 adds one server command for this, because no command changes the address today.
 
@@ -251,8 +251,8 @@ Both need your domain and three settings (SPF, DKIM, DMARC). They prove that an 
 | Stage | Method | Data you can lose | Stop for users |
 |---|---|---|---|
 | Pilot, now | The nightly backup on the same disk | All of it, if the server is lost | Some minutes at 02:00 |
-| C10: before the first outside organization | The same backup, copied to S3, and a second copy at Backblaze B2 | Up to 24 hours | Some minutes at 02:00 |
-| C15: before open registration | Online database backup that follows each change, and a file copy every 15 minutes | Database: some minutes. Files: 15 minutes | None |
+| C10 | The same backup, copied to S3, and a second copy on the owner's computer | Up to 24 hours | Some minutes at 02:00 |
+| C15: before the first outside organization | A background job: an online database backup that follows each change, and a file copy every 15 minutes | Database: some minutes. Files: 15 minutes | **None. The system stays open** |
 
 **Tool for C15: Barman, in its own container.** It copies the running database over the normal database connection, and it follows each change. The database image, its Compose file and the on-premise edition do not change. The container has no way to the internet. A job on the server encrypts its output and copies it out.
 
@@ -329,11 +329,12 @@ Only web traffic is open to everyone. SSH is open only to the server admin's add
 This part is preparation, not legal advice. A Philippine lawyer checks it before the first outside customer.
 
 - **Roles.** The customer decides about its data (personal information controller). The service processes it (personal information processor). For account and billing data, the service is a controller.
-- **Data in Singapore** is allowed. The contract names the place and the companies that help (AWS, Backblaze, the email service, Cloudflare for incoming support mail, later Paddle).
+- **Data in Singapore** is allowed. The contract names the place and the companies that help (AWS, the email service, Cloudflare for the website and incoming support mail, later a payment company).
 - **A data leak:** the customer must tell the National Privacy Commission and the people within 72 hours. The service promises to tell the customer within 24 hours.
 - **Registration with the Commission** depends on size and kind of data. Below the limits, a sworn statement of exemption can apply. The lawyer confirms this.
 - **The server admin** works on customer data only on request of the customer. This is a duty from the role of processor, and the [technical separation](#the-three-kinds-of-account) supports it.
-- **Refused in year 1:** health records, government ID numbers, data about children, and card numbers. The service is also not offered to organizations in the EU, EEA or UK.
+- **All kinds of organizations can join,** also schools and clinics (decided). Their data about health and children is sensitive personal information, with stronger duties. Therefore the lawyer's check, the registration question and the agreement on data processing come before the first school or clinic enters real data. The on-premise edition stays the other choice.
+- **Still refused:** card numbers. The service is also not offered to organizations in the EU, EEA or UK, because other laws apply there.
 
 | Page or paper | Before |
 |---|---|
@@ -355,8 +356,8 @@ All prices are proposals. No customer interview supports them yet.
 
 - The cloud costs more than the self-hosted edition ($39 and $89), because the price includes the server, the backups and the care.
 - One price for the account, not for each person.
-- The file limits are starting values. The load test (C16) confirms them before the prices are public.
-- **Payment.** First customers pay by invoice, and the server admin sets the plan of the account. Later, Paddle sells and handles tax: 5% + $0.50 for each payment. It accepts sellers in the Philippines. Its list of payment methods does not show GCash. It needs a live website with prices, terms, privacy and refund pages. Its customer page lets people change a card, get invoices and cancel.
+- All limits are starting values. The server admin changes them on the page Licenses. The load test (C16) confirms the file limits before the prices are public.
+- **Payment** is decided later. Until then, the server admin gives each license by hand. The present proposal is Paddle, which sells and handles tax: 5% + $0.50 for each payment. It accepts sellers in the Philippines. Its list of payment methods does not show GCash. It needs a live website with prices, terms, privacy and refund pages. Its customer page lets people change a card, get invoices and cancel.
 
 **Monthly cost** (Singapore, estimates with prices of 2026-12-30)
 
@@ -383,13 +384,14 @@ The owner decided to build the parts inside the app first. Work outside the app 
 |---|---|---|---|
 | **C1** | [Permissions](../specs/cloud-permissions.md), slices P1 to P3, P5 and P6: `DEPLOYMENT_MODE`, the server admin without an organization, the `/server` screen, customer screens and texts, the separation command (G6) | L | AC-2, AC-3, AC-4 |
 | **C2** | Slice P4 of the same spec: rights on the membership only, the private isolation review and its fixes (G7) | M | AC-1 |
-| **C3** | [Accounts](../specs/cloud-accounts.md), slices S1 to S3: licenses, many organizations, change of owner, suspend, the pages Accounts and Organizations (G1, G2) | L | AC-6 without the file limit |
-| **C4** | Slices S4 and S5 of that spec: registration, invite links, approval, the page Registration | L | AC-5 with a code, on phone and desktop |
-| **C5** | Backup of one organization: make, schedule, download, restore (G5) | L | AC-7: each row and file has the right organization |
+| **C3** | [Accounts](../specs/cloud-accounts.md), slices S1 to S3: licenses, many organizations, change of owner, suspend, the pages Accounts, Licenses and Organizations (G1, G2) | L | AC-6 without the file limit |
+| **C4** | Slices S4 to S6 of that spec: registration, invite links, approval, the page Registration, and recovery without a helper | L | AC-5 with a code, on phone and desktop |
+| **C5** | Backup of one organization: make, schedule, download, restore (G5). Its spec decides about private conversations, because administrators cannot read those today | L | AC-7: each row and file has the right organization |
 | **C6** | Delete organizations and accounts, with the backups of C5 (G3) | L | AC-9, with a count of rows and files |
 | **C7** | File limits, a maximum number of accounts, and background work that takes turns | M | AC-6; one busy organization does not delay another |
 | **C8** | Rate limits: the five slices of [their plan](api-rate-limits.md) (G8) | L | The checks in that plan |
-| **C9** | Second isolation pass over C3 to C8 | S | AC-1, AC-2, AC-3, AC-7 and AC-9 again |
+| **C15** | Whole-server backup as a background job, while people work (G4), and the command that takes one organization out of it | L | AC-8; people work during a backup and see no stop |
+| **C9** | Second isolation pass over C3 to C8 and C15 | S | AC-1, AC-2, AC-3, AC-7 and AC-9 again |
 
 C2 can start with C1, and must be complete before C3 is used on a server.
 
@@ -397,13 +399,12 @@ C2 can start with C1, and must be complete before C3 is used on a server.
 
 | Slice | Content | Size | Proof |
 |---|---|---|---|
-| **C10** | Finish the pilot: slice S4 (copy to S3, disk alert), the second copy, and the open checks of [Stage 2](cloud-one-server.md#stage-2-launch-the-pilot). Change the AWS account to the Paid plan. | S | AC-3 to AC-9 of the server plan |
+| **C10** | Finish the pilot: slice S4 (copy to S3, disk alert), the second copy on the owner's computer, and the open checks of [Stage 2](cloud-one-server.md#stage-2-launch-the-pilot). Change the AWS account to the Paid plan. | S | AC-3 to AC-9 of the server plan |
 | **C11** | Domain, SES, support mailbox, address change (G10). `slateops-cloud email` also asks for the sender address, because SES has a separate sign-in name | M | An email passes SPF, DKIM and DMARC; a reply from support arrives |
 | **C12** | Message sender: a job on the server timer sends waiting emails. The API stays closed. | M | A sent message; the API still has no way out |
 | **C13** | Alerts, status page, maintenance page, update and resize commands | M | AC-10; one update on a temporary server |
 | **C14** | Legal pages and contracts. The app stores the agreement from C4 on. | S + lawyer | The lawyer's answer |
 | | **Gate 1** | | |
-| **C15** | Whole-server backup while people work (G4), and the command that takes one organization out of it | L | AC-8 |
 | **C16** | Load test (G9) | S | AC-11 |
 | **C17** | Bot check. It goes through a small relay with a fixed list of addresses. | M | A script cannot register; AC-5 in full |
 | **C18** | Website: Cloud tab, buttons, new hosting, open to search engines | M | All links work; the prices match the app |
@@ -417,11 +418,13 @@ C2 can start with C1, and must be complete before C3 is used on a server.
 
 | Gate | Then |
 |---|---|
-| **Gate 1: closed test.** C1 to C14 are done. | Registration with a code, for up to 3 outside organizations that you know, with a written notice about the 24-hour backup |
-| **Gate 2: open registration.** C15 to C18 are done, with a security check of the new parts. For paid levels, also the business papers and the refund policy. | Anyone registers on Free. Paid levels by invoice |
+| **Gate 1: closed test.** C1 to C15 are done. | Registration with a code, for up to 3 outside organizations that you know |
+| **Gate 2: open registration.** C16 to C18 are done, with a security check of the new parts. For paid levels, also the business papers and the refund policy. | Anyone registers on Free. The server admin gives paid licenses by hand |
 | **Gate 3: online payment.** C19 is done, with a security check of the payment messages. Paddle approved the account. The papers of Gate 2 are done. | Public launch |
 
 **Counterargument to this order:** it is much work before one customer pays. **Solution:** show the pilot to two or three businesses now with invented data, and ask what they would pay. If nobody wants it, stop after C2. If they want it but not on a shared server, sell the on-premise edition.
+
+**If the service closes:** customers get 60 days of notice, and can download their backups in this time. The terms say this.
 
 ## Decisions
 
@@ -433,28 +436,38 @@ C2 can start with C1, and must be complete before C3 is used on a server.
 | Organization owners have full access to their own organization, and make backups of it | DEC-0022, item 3: only the operator handles backups |
 | Open registration; people make an organization or join with a link | Invitation only |
 | The license belongs to the account, and a Free level exists | DEC-0021 and DEC-0029: no free cloud plan. DEC-0022: one plan for one customer server |
+| D1: the server admin can make and restore a backup of one organization, but cannot open or download it | |
 | D2: Free has the present Desk limits, with 2 people | |
 | D3: one own organization for each account, at each level | |
+| D4: $59 for Cloud Office and $129 for Cloud Headquarters | DEC-0022: $125 and $250 |
+| D5: owners and administrators make and download backups of their organization | |
+| D6: an administrator approves each person from an invite link; the maker can switch this off | |
+| D7: the closed test waits for backups that do not stop the system | |
+| D8: the cloud and the self-hosted edition are independent. Neither waits for the other | DEC-0027: self-hosted first |
+| D9: all kinds of organizations can use the cloud and the self-hosted edition | |
+| D11: the website moves to Cloudflare | |
+| D13: the second backup copy is on the owner's computer for now | |
+| D15: an unused Free organization ends after 6 months, two emails and 30 more days. An account that had a license is never deleted this way | |
+| The numbers of each level are on a page of the server admin screen | Limits only in the code |
 | The owner runs each command on the live server over SSH. Tools and helpers only write the commands | |
 | Work inside the app comes first, and work outside it later | The earlier order of slices |
 
-**Open**
+**Later**
 
-| ID | Question | Options | Default and reason | Counterargument → solution |
-|---|---|---|---|---|
-| D1 | Does the server admin get backups of one organization? | A: no. B: yes | **A.** The file is the customer's data | You cannot help fast → the owner has own backups; a command returns lost data to the owner |
-| D4 | Which prices? | A: $59 and $129. B: $125 and $250 (DEC-0022) | **A.** The old prices assumed one server for each customer | Low prices are hard to raise → call them launch prices |
-| D5 | Can administrators also make and download backups of their organization? | A: only the owner. B: also administrators | **A.** The file holds everything | The owner is on holiday → the daily backup runs anyway; change the owner for a long absence |
-| D6 | Does an administrator approve each person who uses an invite link? | A: yes, can be switched off. B: no | **A.** Work data needs a check | It is slower than Discord → one tap from the notice |
-| D7 | Does the closed test start before the whole backup runs without a stop? | A: yes, 3 organizations at most, with a written notice. B: no | **A.** You learn early. This softens a condition of the server plan | They can lose one day of work → two copies off the server and one proven restore first |
-| D8 | Does cloud wait for self-hosted sales (DEC-0027)? | A: both, cloud in small steps. B: self-hosted first | **A.** The Windows release goes first when both need work | Split attention → one active slice at a time |
-| D9 | May schools and clinics use the cloud in year 1? | A: no, on-premise only. B: yes | **A.** Data about children and health needs stronger rules | You lose customers → offer them the on-premise edition, and look again after the legal check |
-| D10 | Buy a domain now? | A: yes, about $11 a year. B: later | **A.** Email, payment and trust all need it | The name can change → check first that no other company uses it |
-| D11 | Where does the website live when it sells? | A: Cloudflare Pages. B: Vercel Pro | **A.** Free for this use | Moving costs work → try the plain-file build first; if it fails, pay Vercel |
-| D12 | Which server after the credits end? | A: AWS Lightsail in Singapore. B: DigitalOcean in Singapore | **A.** Same bill, same email service, about the same price | Moving takes one evening → Stage 4 of the server plan, tried once before |
-| D13 | Where is the second backup copy? | A: Backblaze B2. B: only the owner's computer | **A.** Free to 10 GB, and it runs without you | One more company holds data → the copy is encrypted, and the company is on the list |
-| D14 | Which money for the first invoices? | A: pesos by bank or GCash, by hand. B: US dollars | **A.** The first customers are near you | Prices and tax need care → the accountant sets the invoice and the tax first |
-| D15 | Does an unused Free organization end? | A: after 6 months without a sign-in, two emails, then deletion 30 days later. B: never | **A**, only for accounts that never had a license. It keeps the server free | A person returns after a year → the two emails, and a backup that they can download |
+| ID | Question | Proposal | What it depends on |
+|---|---|---|---|
+| D10 | Which domain? | Buy one, about $11 a year | The product name |
+| D12 | Which server after the credits end? | With sales: stay on EC2. Without sales: DigitalOcean, or close the service | Sales |
+| D14 | How do customers pay? | Paddle, or invoices in pesos | The owner decides with all other payment work |
+| D16 | Which email service with the domain? | Amazon SES, with Resend as the second choice | The domain |
+| D17 | What do we promise customers? | See [Promise to customers](#promise-to-customers) | The closed test |
+
+**Counterarguments to four decisions**
+
+- **D1:** you can restore an organization but not check its content. The owner checks it.
+- **D9:** a mistake with health or school data is more serious. The legal check comes first, and the agreement names the duties.
+- **D13:** your computer can be off, lost or full. The S3 copy is the main one, and C10 adds an alert for a second copy that is older than 8 days.
+- **D8:** one person works on two products. Each slice works for both editions, and only one slice is active at a time.
 
 ## Assumptions and unverified points
 

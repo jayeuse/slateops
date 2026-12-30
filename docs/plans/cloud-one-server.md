@@ -129,7 +129,7 @@ If the gate fails, stop the server, change its type to a 4 GB type, and start it
 | Certificate | Let's Encrypt through Caddy | The same |
 | Email | A Gmail account with an app password, port 587 | Amazon SES with the owned domain |
 | Server access | SSH with a key, port 22 open only to the owner's address. AWS Session Manager is the second way in | The same |
-| Backup copy | An S3 bucket, and a weekly copy on the owner's computer | The same, plus a copy at another provider |
+| Backup copy | An S3 bucket, and a weekly copy on the owner's computer | The same |
 | Uptime alert | A free external monitor on `/api/ready` | The same, with a second contact |
 | Images | GitHub packages with a read-only token | The same |
 | License | A Headquarters license that the owner issues | A license for each account |
@@ -238,7 +238,7 @@ An update stops the system for some minutes. The nightly backup also stops it fo
 | G9 | Capacity on this server is unknown | A load test, then a decision on server size and API processes | C16 |
 | G10 | Free address and personal email account | An owned domain, SES, terms, and a privacy notice | C11, C14 |
 
-**Counterargument to one shared server:** one failure stops all customers, and one bad restore affects all of them. **Solution:** G4, G5 and G7 are conditions for the first real customer, not later improvements. `SECURITY.md` also advises separate installations for organizations that must not share an installation owner. Offer the on-premise edition to those customers. Decision D7 of the new plan proposes a softer rule for the first invited organizations; the condition here stays until the owner decides.
+**Counterargument to one shared server:** one failure stops all customers, and one bad restore affects all of them. **Solution:** G4, G5 and G7 are conditions for the first real customer, not later improvements. `SECURITY.md` also advises separate installations for organizations that must not share an installation owner. Offer the on-premise edition to those customers. The new plan keeps this condition (its decision D7).
 
 ## Stage 4: leave EC2 when the credits end
 
