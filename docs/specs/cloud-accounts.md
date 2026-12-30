@@ -1,6 +1,6 @@
 # Cloud accounts: registration, organizations, plans and licenses
 
-> **Status: in progress (2026-12-30).** Slice S1 is built: licenses on accounts, the editable levels, and the Accounts, Licenses and Plan pages. S2 to S7 are open.
+> **Status: in progress (2026-12-30).** Built: S1 (licenses on accounts, the editable levels, and the Accounts, Licenses and Plan pages) and S2 (making an organization, and the Organizations page with pause and resume). S3 to S7 are open.
 
 Anyone gets an account, makes one organization or joins others, and has a license on their own account. This spec needs [cloud-permissions.md](cloud-permissions.md) first. The wider plan is [cloud-service.md](../plans/cloud-service.md) (slices C3 and C4).
 
@@ -41,12 +41,12 @@ Anyone gets an account, makes one organization or joins others, and has a licens
 
 - **O1. Making one.** The person gives a name and a time zone. The person becomes owner and administrator. The short name comes from the name; it gets a number when it is taken, and the page does not say so.
 - **O2. One own organization** for each account, at each level. Joining others has no limit.
-- **O3. An organization always has an owner.** The app refuses each action that takes the last owner away. The server admin can disable the account of an owner only after a change of owner, or together with a suspension of the organization.
+- **O3. An organization always has an owner.** The app refuses each action that takes the last owner away. The server admin can disable the account of an owner only after a change of owner, or while the organization is paused. A paused organization with a disabled owner cannot resume before the account is enabled.
 - **O4. Change of owner.** The owner offers the organization to an active member who is not a guest and who owns no organization. The owner gives the password again. The member accepts within 7 days. The offer ends when the membership changes. The earlier owner stays an administrator.
 - **O5. Leaving.** A person can leave an organization alone. The owner cannot leave before a change of owner.
 - **O6. Email invitations.** The answer is the same for each address that is not in the organization yet, also when an account exists. The organization sees only the typed email until the person accepts. A person can have waiting invitations from several organizations.
 - **O7. Email limit.** An organization of an owner on Free sends 10 invitation emails a day, and with a license 100. A repeated email counts. The server also has one limit for all organizations together. The page Licenses holds these numbers.
-- **O8. Suspended.** The server admin can suspend an organization or disable an account, with a reason. People then see "This organization is paused" and the support address. All requests, live events and background work of the organization stop. No data changes.
+- **O8. Paused.** The server admin can pause an organization or disable an account, with a reason that only the server admin sees. People then see "This organization is paused" and the support address. All requests, live events and background work of the organization stop. No data changes.
 
 ## Rules: invite links
 
@@ -94,7 +94,7 @@ Anyone gets an account, makes one organization or joins others, and has a licens
 |---|---|---|
 | Accounts | Email, name, level, last day of the license, own organization, last sign-in, status | Give or change a license, with own numbers if needed; disable; end sessions |
 | Licenses | The levels and their numbers, and how many accounts have each | Change a number |
-| Organizations | Name, owner, level, people, last activity, status | Suspend, lift |
+| Organizations | Name, owner, level, people, last activity, status | Pause, resume |
 | Registration | Mode, codes, registrations and refused tries for each day | Change the mode, make or end a code |
 
 They show no record, message, file name or department name.
@@ -129,7 +129,7 @@ They show no record, message, file name or department name.
 | AC-13 | Given an offer to a member, when that person accepts, then the owner, the rights and the limits change together, and the earlier owner is an administrator. An offer to a guest, or to a person who owns an organization, is refused. |
 | AC-14 | Given 20 people and an owner with Office, when a member on Free becomes the owner, then members can read and not write until 2 people stay or a license comes. |
 | AC-15 | Given an owner on Free, when the 11th invitation email of a day is sent, also as a repeated one, then the server refuses. |
-| AC-16 | Given a suspended organization, when a member sends a request or has an open page, then requests stop within one minute and live messages within 5 minutes. Other organizations continue. |
+| AC-16 | Given a paused organization, when a member sends a request or has an open page, then requests stop within one minute and live messages within 5 minutes. Other organizations continue. |
 | AC-17 | Given on-premise, when the present tests run, then they pass without a changed assertion, and `/register` and `/join` do not exist. |
 | AC-18 | Given Office with 25 people, when the server admin changes the level to 30, then an Office organization with 25 people can add a person within one minute, and an account with its own number does not change. |
 | AC-19 | Given a person with a lost device, when they give the password and an unused recovery code, then the old device is gone and a new one works. The same code a second time fails. |
@@ -143,7 +143,7 @@ Each criterion gets backend tests on PostgreSQL. AC-1, 4, 5, 9, 13, 19 and 21 al
 | Slice | Content | Criteria |
 |---|---|---|
 | **S1** | `account_licenses`, `license_levels`, `current_state` for the cloud, the pages Accounts, Licenses and Plan | AC-6, AC-7, AC-8, AC-18 |
-| **S2** | Make an organization, the "no organization" screen, the page Organizations, suspend | AC-5, AC-16 |
+| **S2** | Make an organization, the "no organization" screen, the page Organizations, pause | AC-5, AC-16 |
 | **S3** | Change of owner, leaving | AC-13, AC-14 |
 | **S4** | Registration with the modes, the page Registration, the new invitation answers | AC-1 to AC-4, AC-15, AC-21 |
 | **S5** | Invite links and requests | AC-9 to AC-12 |
@@ -169,5 +169,6 @@ Decided by the owner on 2026-12-30, except 8.
 
 ## Assumptions
 
+- The support address does not exist yet. Until it does, the screen of a paused organization says "Contact Slate Operations support." without an address. S4 adds it.
 - The invitation email of the sign-in service can show other words for a registration. S4 checks this first. If not, the email says "Finish your Slate Operations account" for both.
 - The sign-in service has a low limit for emails in an hour. It is enough for the mode `code`, not for `open`.

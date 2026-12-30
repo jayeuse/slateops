@@ -125,7 +125,7 @@ A separate screen at `/server`, in the same app. The server admin lands there af
 | **Errors** | New page: server errors with code and time, grouped by kind. No business text. Today they are only in the support file | Download the support file |
 | **Jobs** | Waiting, running and failed jobs by kind and by organization, as counts | Try a server job again |
 | **Backups** | Whole-server backups, and from C10 the copies in other places | Back up now, change the schedule |
-| **Organizations** | Name, owner, plan, people, storage, last activity, status | Suspend, lift, make or restore a backup without opening it, delete after the waiting time |
+| **Organizations** | Name, owner, plan, people, storage, last activity, status | Pause, resume, make or restore a backup without opening it, delete after the waiting time |
 | **Accounts** | Email, name, plan, own organization, last sign-in, status | Give or change a license, disable, end sessions |
 | **Licenses** | The numbers of each level: people, files, records, emails, backup days | Change a number |
 | **Registration** | Mode, registrations for each day, refused tries, codes | Set the mode: closed, with a code, or open |
@@ -151,7 +151,7 @@ The exact rules are in [cloud-accounts.md](../specs/cloud-accounts.md). In short
 
 **Counterargument to a Free level for always:** each free organization uses a small server and brings no money. **Solution:** the Desk limits, 200 MB of files, an end for unused ones (6 months without a sign-in, two emails, then deletion 30 days later), and a maximum number of accounts.
 
-**Status of an organization:** `active`, `suspended` (by the server admin), `closing` (its owner asked for deletion, 30 days to change their mind). Each place that checks for a deleted organization also checks the status: requests, live events, live messages, invitations and background jobs. A suspension stops requests within one minute and open chats within 5 minutes.
+**Status of an organization:** `active`, `paused` (by the server admin), `closing` (its owner asked for deletion, 30 days to change their mind). Each place that checks for a deleted organization also checks the status: requests, live events, live messages, invitations and background jobs. A pause stops requests within one minute and open chats within 5 minutes.
 
 **Isolation (G7).** The review looks at each route group, background job, live message, file path, audit row and shared account with two real organizations. Findings go to the owner in private (SEC-R1). All of them are fixed before a second organization joins. A second, shorter pass (C9) covers the new code of C3 to C8.
 
@@ -198,11 +198,11 @@ The owner and the administrators of an organization find **Backups** in Manage. 
 
 **The server admin and the backup of one organization (D1).** The server admin can start such a backup and can restore one into the owner's list, for example after a mistake of the customer. The screen shows only date, size and state. The app gives this account no download and no look inside, so rule AC-2 stays true. The owner gets a notice each time.
 
-## Suspend and delete
+## Pause and delete
 
 | Action | Who | What happens |
 |---|---|---|
-| Suspend, lift | Server admin | All work in the organization stops; a message names the support address. The owner can still download a backup, unless the law forbids it. |
+| Pause, resume | Server admin | All work in the organization stops; a message names the support address. The owner can still download a backup, unless the law forbids it. |
 | Delete an organization | Its owner | 30 days of waiting, then a job removes the rows, the files, the backups and the memberships. |
 | Delete an account | The person | Refused while the account owns an organization. Personal audit and security rows go too. |
 | Delete for a serious breach of the terms | Server admin | The same waiting time and the same job. |
@@ -384,7 +384,7 @@ The owner decided to build the parts inside the app first. Work outside the app 
 |---|---|---|---|
 | **C1** | [Permissions](../specs/cloud-permissions.md), slices P1 to P3, P5 and P6: `DEPLOYMENT_MODE`, the server admin without an organization, the `/server` screen, customer screens and texts, the separation command (G6) | L | AC-2, AC-3, AC-4 |
 | **C2** | Slice P4 of the same spec: rights on the membership only, the private isolation review and its fixes (G7) | M | AC-1 |
-| **C3** | [Accounts](../specs/cloud-accounts.md), slices S1 to S3: licenses, many organizations, change of owner, suspend, the pages Accounts, Licenses and Organizations (G1, G2) | L | AC-6 without the file limit |
+| **C3** | [Accounts](../specs/cloud-accounts.md), slices S1 to S3: licenses, many organizations, change of owner, pause, the pages Accounts, Licenses and Organizations (G1, G2) | L | AC-6 without the file limit |
 | **C4** | Slices S4 to S6 of that spec: registration, invite links, approval, the page Registration, and recovery without a helper | L | AC-5 with a code, on phone and desktop |
 | **C5** | Backup of one organization: make, schedule, download, restore (G5). Its spec decides about private conversations, because administrators cannot read those today | L | AC-7: each row and file has the right organization |
 | **C6** | Delete organizations and accounts, with the backups of C5 (G3) | L | AC-9, with a count of rows and files |
