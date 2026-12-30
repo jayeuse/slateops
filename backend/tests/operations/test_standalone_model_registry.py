@@ -12,6 +12,7 @@ import pytest
         pytest.param("import operations.bootstrap_admin; ", id="bootstrap_admin"),
         pytest.param("import operations.recover_local_admin; ", id="recover_local_admin"),
         pytest.param("import operations.recover_server_admin; ", id="recover_server_admin"),
+        pytest.param("import operations.separate_server_admin; ", id="separate_server_admin"),
         pytest.param(
             "import tests.fullstack_runner; "
             "from app.core.integrations.supabase_auth import SupabaseAuthClient; "

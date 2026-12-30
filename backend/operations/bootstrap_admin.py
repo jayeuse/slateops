@@ -204,11 +204,10 @@ def _check_cloud_state(
     ):
         raise BootstrapError("A server admin already exists")
     if existing is not None:
-        bound_ok = (
-            existing.supabase_user_id is not None
-            and (provider_user_id is None or existing.supabase_user_id == provider_user_id)
-            if operators
-            else (provider_user_id is None or existing.supabase_user_id in {None, provider_user_id})
+        if not operators:
+            raise BootstrapError("Server admin bootstrap identity is unavailable")
+        bound_ok = existing.supabase_user_id is not None and (
+            provider_user_id is None or existing.supabase_user_id == provider_user_id
         )
         if (
             not identity_matches
@@ -258,14 +257,10 @@ def _provision_cloud(
                 return BootstrapResult(
                     existing.id, existing.email, existing.username, existing.status
                 )
-            if existing is not None:
-                user = existing
-                user.supabase_user_id = provider_user_id
-            else:
-                user = User(email=invitation.email, username=invitation.username,
-                            status=UserStatus.ACTIVE.value, supabase_user_id=provider_user_id)
-                db.add(user)
-                db.flush()
+            user = User(email=invitation.email, username=invitation.username,
+                        status=UserStatus.ACTIVE.value, supabase_user_id=provider_user_id)
+            db.add(user)
+            db.flush()
             initialize_observation(db, user.id)
             db.add(PlatformOperator(user_id=user.id))
             db.commit()

@@ -1,6 +1,7 @@
 """Separate the single server admin account from all organizations."""
 
 import json
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -21,12 +22,12 @@ from app.core.config.settings import DOTENV_PATH
 from app.core.database import model_registry  # noqa: F401
 from app.core.database.session import AuditSession, get_engine
 from app.systems.server.separation import SeparationError, SeparationResult, separate_server_admin
-from operations.install.joblog import RefusalParser, log_line
+from operations.install.joblog import RefusalParser, escape_controls, log_line
 
 
 def _parser() -> RefusalParser:
     parser = RefusalParser(description=__doc__)
-    parser.add_argument("--new-owner-email", required=True)
+    parser.add_argument("--new-owner-email")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true", help="show what will happen; change nothing")
     mode.add_argument("--confirm", action="store_true", help="apply the separation")
@@ -44,6 +45,13 @@ def _json_output(level: str, payload: dict[str, object], log_code: str) -> None:
 
 
 def _print_result(result: SeparationResult, *, as_json: bool) -> None:
+    admin_name = escape_controls(result.server_admin_username)
+    owner_name = (
+        escape_controls(result.new_owner_username)
+        if result.new_owner_username is not None
+        else None
+    )
+    safe_orgs = [escape_controls(name) for name in result.organizations]
     if as_json:
         if result.status == "already_separated":
             _json_output("info", {"result": "already_separated"}, "already_separated")
@@ -51,9 +59,9 @@ def _print_result(result: SeparationResult, *, as_json: bool) -> None:
         count_key = "active_sessions" if result.status == "ready" else "revoked_sessions"
         payload: dict[str, object] = {
             "result": result.status,
-            "server_admin_username": result.server_admin_username,
-            "new_owner_username": result.new_owner_username,
-            "organizations": list(result.organizations),
+            "server_admin_username": admin_name,
+            "new_owner_username": owner_name,
+            "organizations": safe_orgs,
             "transferred_organizations": result.transferred_organizations,
             "removed_memberships": result.removed_memberships,
             count_key: result.revoked_sessions,
@@ -61,12 +69,12 @@ def _print_result(result: SeparationResult, *, as_json: bool) -> None:
         _json_output("info", payload, result.status)
         return
     if result.status == "already_separated":
-        print(f"Already separated. Server admin: {result.server_admin_username}.")
+        print(f"Already separated. Server admin: {admin_name}.")
         return
-    orgs = ", ".join(result.organizations) if result.organizations else "none"
+    orgs = ", ".join(safe_orgs) if safe_orgs else "none"
     if result.status == "ready":
-        print(f"Server admin: {result.server_admin_username}")
-        print(f"New owner: {result.new_owner_username}")
+        print(f"Server admin: {admin_name}")
+        print(f"New owner: {owner_name}")
         print(f"Organizations: {orgs}")
         print(
             f"Transfers: {result.transferred_organizations}, "
@@ -76,8 +84,8 @@ def _print_result(result: SeparationResult, *, as_json: bool) -> None:
         print("Check only: no changes were made.")
         return
     print("Separated server admin.")
-    print(f"Server admin: {result.server_admin_username}")
-    print(f"New owner: {result.new_owner_username}")
+    print(f"Server admin: {admin_name}")
+    print(f"New owner: {owner_name}")
     print(f"Organizations: {orgs}")
     print(
         f"Transfers: {result.transferred_organizations}, "
@@ -92,7 +100,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.refuse = "--json" in arguments
     try:
         args = parser.parse_args(arguments)
-        new_owner_email = normalize_email(args.new_owner_email)
+        raw_email = (
+            args.new_owner_email
+            if args.new_owner_email is not None
+            else os.environ.get("NEW_OWNER_EMAIL")
+        )
+        if raw_email is None:
+            raise ValueError("missing new owner email")
+        new_owner_email = normalize_email(raw_email)
     except ValueError:
         if "--json" in arguments:
             _json_output("error", {"code": "invalid_input"}, "invalid_input")

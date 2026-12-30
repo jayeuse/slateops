@@ -129,6 +129,9 @@ def test_refuses_when_new_owner_is_the_server_admin() -> None:
         pytest.param({"accepted_at": None}, id="unaccepted"),
         pytest.param({"deleted": True}, id="removed"),
         pytest.param({"expires_at": datetime(2020, 1, 1, tzinfo=UTC)}, id="expired"),
+        pytest.param(
+            {"expires_at": datetime.now(UTC) + timedelta(days=5)}, id="has-end-date"
+        ),
     ],
 )
 def test_refuses_when_new_owner_is_not_an_eligible_administrator(
@@ -187,9 +190,7 @@ def test_check_changes_nothing_and_returns_safe_summary() -> None:
     new_owner = _user(OWNER_EMAIL, "alice_owner")
     org = _org(operator.id, "Harbor Clinic")
     op_membership = _membership(org.id, operator.id)
-    owner_membership = _membership(
-        org.id, new_owner.id, expires_at=datetime.now(UTC) + timedelta(days=5)
-    )
+    owner_membership = _membership(org.id, new_owner.id)
     db = MagicMock()
     db.scalars.side_effect = [
         MagicMock(all=lambda: [operator.id]),
@@ -322,3 +323,153 @@ def test_cli_exits_two_with_refusal_code(
 
     assert exited.value.code == 2
     assert capsys.readouterr().out.splitlines() == ['{"code":"new_owner_not_administrator"}']
+
+
+@pytest.mark.parametrize(
+    ("mode", "durable_count", "check"),
+    [
+        pytest.param("on_premise", 1, True, id="on-premise-check"),
+        pytest.param("on_premise", 1, False, id="on-premise-confirm"),
+        pytest.param("cloud", 0, True, id="cloud-check"),
+        pytest.param("cloud", 0, False, id="cloud-confirm"),
+    ],
+)
+def test_refuses_when_server_admin_is_last_durable_admin_in_other_org(
+    monkeypatch: pytest.MonkeyPatch, mode: str, durable_count: int, check: bool
+) -> None:
+    # Break: non-transferred org loses its only active admin without an end date (X5).
+    operator = _user(OPERATOR_EMAIL, "pilot_ops")
+    new_owner = _user(OWNER_EMAIL, "alice_owner")
+    other_owner = _user("other-owner@example.test", "other_owner")
+    other_org = _org(other_owner.id, "Other Org")
+    op_membership = _membership(other_org.id, operator.id)
+    db = MagicMock()
+    db.info = {}
+    db.in_transaction.return_value = False
+    if check:
+        db.scalars.side_effect = [
+            MagicMock(all=lambda: [operator.id]),
+            MagicMock(all=lambda: []),  # no owned orgs
+            MagicMock(all=lambda: [op_membership]),
+        ]
+        db.scalar.side_effect = [new_owner, durable_count]
+    else:
+        db.scalars.side_effect = [
+            MagicMock(all=lambda: [operator.id]),  # initial operator ids
+            MagicMock(all=lambda: []),  # initial owned orgs
+            MagicMock(all=lambda: [op_membership]),  # initial operator memberships
+            MagicMock(all=lambda: []),  # group ids for org
+            MagicMock(all=lambda: [operator, new_owner]),  # locked users
+            MagicMock(all=lambda: [operator.id]),  # locked operator ids
+            MagicMock(all=lambda: []),  # locked owned orgs
+            MagicMock(all=lambda: [op_membership]),  # locked operator memberships
+        ]
+        db.scalar.side_effect = [
+            new_owner,
+            durable_count + 1,  # passes initial check; races down before lock
+            durable_count,  # fails under locks
+        ]
+    db.get.return_value = operator
+    monkeypatch.setattr(separation, "lock_projection", lambda _db: None)
+    monkeypatch.setattr(separation, "lock_administrator_changes", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        "app.systems.access.users.membership.get_settings",
+        lambda: SimpleNamespace(deployment_mode=mode),
+    )
+    monkeypatch.setattr(
+        separation,
+        "get_settings",
+        lambda: SimpleNamespace(deployment_mode=mode),
+        raising=False,
+    )
+
+    with pytest.raises(separation.SeparationError) as raised:
+        separation.separate_server_admin(db, new_owner_email=OWNER_EMAIL, check=check)
+
+    assert raised.value.code == "last_administrator"
+    assert db.info.get("slateops.org_id") is None
+    db.commit.assert_not_called()
+
+
+def test_cli_escapes_control_characters_in_database_names(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Break: control characters from database names reach the terminal unescaped (X6).
+    monkeypatch.setenv("SLATEOPS_ENV_SOURCE", "process")
+    monkeypatch.setenv("SLATEOPS_RUN_ID", "maintenance-20261230T000000Z-a1b2c3")
+    monkeypatch.setattr(command, "get_settings", lambda: SimpleNamespace(
+        environment="production",
+        deployment_mode="on_premise",
+        database_url="postgresql+psycopg://slateops_runtime@db/x",
+    ))
+    monkeypatch.setattr(command, "instance_target_for_process", lambda *_args: None)
+    monkeypatch.setattr(command, "assert_provider_instance", lambda *_args, **_kwargs: None)
+    db = MagicMock()
+    db.__enter__.return_value = db
+    monkeypatch.setattr(command, "AuditSession", lambda _engine: db)
+    monkeypatch.setattr(command, "get_engine", lambda: object())
+    summary = separation.SeparationResult(
+        status="ready",
+        server_admin_username="ops\x1b[31m",
+        new_owner_username="alice\r\n",
+        organizations=("Bad\nOrg\x7f",),
+        transferred_organizations=1,
+        removed_memberships=1,
+        revoked_sessions=1,
+    )
+    monkeypatch.setattr(command, "separate_server_admin", Mock(return_value=summary))
+
+    command.main(["--new-owner-email", OWNER_EMAIL, "--check"])
+    human = capsys.readouterr().out
+    assert "\x1b" not in human
+    assert "\x7f" not in human
+    assert "\r" not in human
+    assert r"ops\x1b[31m" in human
+    assert r"alice\x0d\x0a" in human
+    assert r"Bad\x0aOrg\x7f" in human
+
+
+def test_cli_reads_new_owner_email_from_env_and_requires_one_source(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Break: command fails without argv email or accepts missing email sources (X7).
+    monkeypatch.setenv("SLATEOPS_ENV_SOURCE", "process")
+    monkeypatch.setenv("SLATEOPS_RUN_ID", "maintenance-20261230T000000Z-a1b2c3")
+    monkeypatch.setattr(command, "get_settings", lambda: SimpleNamespace(
+        environment="production",
+        deployment_mode="on_premise",
+        database_url="postgresql+psycopg://slateops_runtime@db/x",
+    ))
+    monkeypatch.setattr(command, "instance_target_for_process", lambda *_args: None)
+    monkeypatch.setattr(command, "assert_provider_instance", lambda *_args, **_kwargs: None)
+    db = MagicMock()
+    db.__enter__.return_value = db
+    monkeypatch.setattr(command, "AuditSession", lambda _engine: db)
+    monkeypatch.setattr(command, "get_engine", lambda: object())
+    summary = separation.SeparationResult(
+        status="already_separated",
+        server_admin_username="pilot_ops",
+        new_owner_username=None,
+        organizations=(),
+        transferred_organizations=0,
+        removed_memberships=0,
+        revoked_sessions=0,
+    )
+    separate_mock = Mock(return_value=summary)
+    monkeypatch.setattr(command, "separate_server_admin", separate_mock)
+
+    monkeypatch.delenv("NEW_OWNER_EMAIL", raising=False)
+    with pytest.raises(SystemExit) as exited:
+        command.main(["--check", "--json"])
+    assert exited.value.code == 2
+    assert capsys.readouterr().out.splitlines() == ['{"code":"invalid_input"}']
+
+    monkeypatch.setenv("NEW_OWNER_EMAIL", OWNER_EMAIL)
+    command.main(["--check", "--json"])
+    assert separate_mock.call_args.kwargs["new_owner_email"] == OWNER_EMAIL
+    assert capsys.readouterr().out.splitlines() == ['{"result":"already_separated"}']
+
+    with pytest.raises(SystemExit) as empty_flag:
+        command.main(["--new-owner-email", "", "--check", "--json"])
+    assert empty_flag.value.code == 2
+    assert capsys.readouterr().out.splitlines() == ['{"code":"invalid_input"}']

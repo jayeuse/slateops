@@ -424,3 +424,69 @@ def test_locked_identity_server_admin_path_rechecks_authority(
         with pytest.raises(HTTPException) as refused:
             downloads.locked_identity(db, request, server_admin=True)  # type: ignore[arg-type]
         assert refused.value.status_code == expected_status
+
+
+@pytest.mark.parametrize("has_totp", [False, True])
+def test_locked_identity_checks_verified_totp_without_extra_provider_call(
+    monkeypatch: pytest.MonkeyPatch, has_totp: bool
+) -> None:
+    # Break: backup export download accepts aal2 without verified TOTP or refetches cache (X2).
+    from app.core.integrations.supabase_auth import ProviderFactor, ProviderUser
+    from app.systems.server import access as server_access
+
+    identity = _identity(cookie=True)
+    actor = identity.user
+    now = datetime.now(UTC)
+    provider_session_id = uuid4()
+    factors = (ProviderFactor(uuid4(), "totp", "verified"),) if has_totp else ()
+    cached_user = ProviderUser(
+        actor.supabase_user_id, None, actor.email, factors=factors  # type: ignore[arg-type]
+    )
+    session = SimpleNamespace(
+        id=identity.session_id,
+        user_id=actor.id,
+        provider_user_id=actor.supabase_user_id,
+        provider_session_id=provider_session_id,
+        revoked_at=None,
+        created_at=now - timedelta(minutes=10),
+        refreshed_at=now - timedelta(minutes=1),
+        expires_at=now + timedelta(minutes=30),
+    )
+    claims = SimpleNamespace(
+        user_id=actor.supabase_user_id,
+        session_id=provider_session_id,
+        assurance_level="aal2",
+        issued_at=now - timedelta(minutes=5),
+        expires_at=now + timedelta(minutes=10),
+    )
+    db = Mock()
+    db.scalars.return_value.all.return_value = [actor.id]
+    db.scalar.side_effect = [actor, session, now]
+    client = Mock()
+    client.verify_access_token.return_value = claims
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    monkeypatch.setattr(server_access, "get_mfa_identity", lambda *_a: identity)
+    monkeypatch.setattr(
+        server_access, "recent_provider_user", lambda _pid: cached_user, raising=False
+    )
+    monkeypatch.setattr(server_access, "get_supabase_auth_client", lambda: client, raising=False)
+    monkeypatch.setattr(downloads, "get_supabase_auth_client", lambda: client)
+    monkeypatch.setattr(
+        downloads,
+        "load_platform_policy",
+        lambda _db: SimpleNamespace(
+            session_timeout_minutes=60, session_absolute_lifetime_minutes=None
+        ),
+    )
+    request = SimpleNamespace(cookies={"slateops_access": "tok"})
+
+    if has_totp:
+        fresh, expiry = downloads.locked_identity(db, request, server_admin=True)  # type: ignore[arg-type]
+        assert fresh is identity
+        assert expiry > now
+    else:
+        with pytest.raises(HTTPException) as refused:
+            downloads.locked_identity(db, request, server_admin=True)  # type: ignore[arg-type]
+        assert refused.value.status_code == 403
+        assert refused.value.detail["code"] == "mfa_required"  # type: ignore[index]
+    client.get_admin_user.assert_not_called()

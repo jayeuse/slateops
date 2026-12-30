@@ -67,7 +67,7 @@ from engine.core import (
     write_private,
 )
 from engine.held import load_held
-from engine.logs import NullLog, RunLog
+from engine.logs import NullLog, RunLog, escape_controls
 from engine.redaction import Redactor
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -120,6 +120,8 @@ HINTS = {
     "new_owner_not_administrator": "Make the new owner an active administrator in each owned "
     "organization first.",
     "new_owner_is_server_admin": "Use an email address that belongs to another account.",
+    "last_administrator": "Add another active administrator without an end date to each "
+    "organization that is not transferred first.",
     "cloud_start_failed": "Check the log folder and fix the error before running separate again.",
     "cancelled": "No changes were made.",
     "recover_failed": "Check the log folder and email setup, then run recover-admin again.",
@@ -642,13 +644,20 @@ def _safe_code(value: Any, fallback: str) -> str:
 
 
 def _container_argv(
-    ctx: Context, project: str, image: str, *tail: str, root: bool = False
+    ctx: Context,
+    project: str,
+    image: str,
+    *tail: str,
+    root: bool = False,
+    env_names: Sequence[str] = (),
 ) -> list[str]:
     profile = install.ONE_SHOT_ROOT if root else invitation.ONE_SHOT
+    forwarded = [item for name in env_names for item in ("--env", name)]
     return [
         "docker", "run", "--rm", "--pull", "never",
         "--network", f"{project}_provider",
         "--env-file", str(ctx.paths.etc / "app.env"),
+        *forwarded,
         "--env", f"SLATEOPS_RUN_ID={ctx.run_id}",
         *profile,
         "--entrypoint", "python", image, *tail,
@@ -656,10 +665,7 @@ def _container_argv(
 
 
 def _has_deployment_mode(path: Path, mode: str) -> bool:
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.startswith("DEPLOYMENT_MODE="):
-            return line.partition("=")[2] == mode
-    return False
+    return install.literal_lines(path).get("DEPLOYMENT_MODE") == mode
 
 
 def _with_deployment_mode(data: bytes, mode: str) -> bytes:
@@ -707,6 +713,13 @@ def _write_preserving(
         os.close(directory)
 
 
+def _api_ready(ctx: Context, step: str, project: str) -> bool:
+    found = compose.states(ctx, step, project) or {}
+    return compose._ready(found.get("api", ("", "", 0))) and (
+        compose.api_read(ctx, step, project, "/api/ready")[0] == 200
+    )
+
+
 def _restart_api(ctx: Context, step: str, project: str) -> None:
     compose.up(ctx, step, project, ("api",), deps=False, recreate=True)
     compose.wait_healthy(ctx, step, project, ("api",))
@@ -729,11 +742,16 @@ def _separate(deps: Dependencies, terminal: Terminal) -> int:
             project,
             image,
             "operations/separate_server_admin.py",
-            f"--new-owner-email={email}",
             mode_flag,
             "--json",
+            env_names=("NEW_OWNER_EMAIL",),
         )
-        result = ctx.runner.run(step, argv, timeout=invitation.TIMEOUT_SECONDS)
+        result = ctx.runner.run(
+            step,
+            argv,
+            timeout=invitation.TIMEOUT_SECONDS,
+            extra_env={"NEW_OWNER_EMAIL": email},
+        )
         return result.ok, result.returncode, json_tail(result.text())
 
     def work(ctx: Context) -> None:
@@ -745,9 +763,11 @@ def _separate(deps: Dependencies, terminal: Terminal) -> int:
         status = output.get("result")
         if status == "already_separated":
             if _has_deployment_mode(app_env, "cloud") and not backup.exists():
-                terminal.show("Already separated and in cloud mode.")
-                return
-            if not _has_deployment_mode(app_env, "cloud"):
+                if _api_ready(ctx, ctx.step(1, "check"), project):
+                    terminal.show("Already separated and in cloud mode.")
+                    return
+                terminal.show("Already separated. Finishing the cloud mode restart.")
+            elif not _has_deployment_mode(app_env, "cloud"):
                 terminal.show("Already separated.")
                 if terminal.ask("Type yes to switch to cloud mode: ").strip() != "yes":
                     raise refused("cancelled")
@@ -756,12 +776,14 @@ def _separate(deps: Dependencies, terminal: Terminal) -> int:
         elif status == "ready":
             orgs = output.get("organizations")
             org_text = (
-                ", ".join(str(item) for item in orgs)
+                ", ".join(escape_controls(str(item)) for item in orgs)
                 if isinstance(orgs, list) and orgs
                 else "none"
             )
-            terminal.show(f"Server admin: {output.get('server_admin_username', '')}")
-            terminal.show(f"New owner: {output.get('new_owner_username', '')}")
+            admin_name = escape_controls(str(output.get("server_admin_username", "")))
+            owner_name = escape_controls(str(output.get("new_owner_username", "")))
+            terminal.show(f"Server admin: {admin_name}")
+            terminal.show(f"New owner: {owner_name}")
             terminal.show(f"Organizations: {org_text}")
             terminal.show(
                 f"Transfers: {output.get('transferred_organizations', 0)}, "
@@ -770,40 +792,45 @@ def _separate(deps: Dependencies, terminal: Terminal) -> int:
             )
             if terminal.ask("Type yes to separate and switch to cloud mode: ").strip() != "yes":
                 raise refused("cancelled")
-            ok, returncode, confirmed = run_backend(ctx, ctx.step(2, "separate"), "--confirm")
-            if returncode == REFUSED:
-                raise refused(_safe_code(confirmed.get("code"), "separation_refused"))
-            if not ok or confirmed.get("result") not in ("separated", "already_separated"):
-                raise failed(_safe_code(confirmed.get("code"), "separation_failed"))
-            terminal.show("Separated.")
         else:
             raise failed("separation_failed")
 
-        original: bytes | None = None
-        if not _has_deployment_mode(app_env, "cloud"):
-            meta = app_env.lstat()
-            if app_env.is_symlink() or not stat.S_ISREG(meta.st_mode):
-                raise failed("unsafe_path")
-            original = app_env.read_bytes()
-            _write_preserving(ctx, backup, original, meta=meta)
-            _write_preserving(ctx, app_env, _with_deployment_mode(original, "cloud"), meta=meta)
-        elif backup.exists():
-            original = backup.read_bytes()
+        with backups.runner_idle(ctx, ctx.step(2, "runner"), project):
+            if status == "ready":
+                ok, returncode, confirmed = run_backend(ctx, ctx.step(2, "separate"), "--confirm")
+                if returncode == REFUSED:
+                    raise refused(_safe_code(confirmed.get("code"), "separation_refused"))
+                if not ok or confirmed.get("result") not in ("separated", "already_separated"):
+                    raise failed(_safe_code(confirmed.get("code"), "separation_failed"))
+                terminal.show("Separated.")
 
-        try:
-            _restart_api(ctx, ctx.step(3, "api"), project)
-        except JobError:
-            if original is not None:
-                _write_preserving(ctx, app_env, original)
-                backup.unlink(missing_ok=True)
-                terminal.show("API did not become ready. Restored the previous app.env.")
-                try:
-                    _restart_api(ctx, ctx.step(4, "rollback"), project)
-                except JobError:
-                    terminal.show("Warning: API did not become ready after restoring app.env.")
-            raise failed("cloud_start_failed") from None
-        backup.unlink(missing_ok=True)
-        terminal.show("Switched to cloud mode. API is ready.")
+            original: bytes | None = None
+            if not _has_deployment_mode(app_env, "cloud"):
+                meta = app_env.lstat()
+                if app_env.is_symlink() or not stat.S_ISREG(meta.st_mode):
+                    raise failed("unsafe_path")
+                original = app_env.read_bytes()
+                _write_preserving(ctx, backup, original, meta=meta)
+                _write_preserving(
+                    ctx, app_env, _with_deployment_mode(original, "cloud"), meta=meta
+                )
+            elif backup.exists():
+                original = backup.read_bytes()
+
+            try:
+                _restart_api(ctx, ctx.step(3, "api"), project)
+            except JobError:
+                if original is not None:
+                    _write_preserving(ctx, app_env, original)
+                    backup.unlink(missing_ok=True)
+                    terminal.show("API did not become ready. Restored the previous app.env.")
+                    try:
+                        _restart_api(ctx, ctx.step(4, "rollback"), project)
+                    except JobError:
+                        terminal.show("Warning: API did not become ready after restoring app.env.")
+                raise failed("cloud_start_failed") from None
+            backup.unlink(missing_ok=True)
+            terminal.show("Switched to cloud mode. API is ready.")
 
     return _run(deps, terminal, "maintenance", "separate", work, held=[email])
 

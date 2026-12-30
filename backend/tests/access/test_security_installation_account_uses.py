@@ -74,4 +74,6 @@ def test_every_use_of_the_installation_account_right_is_known() -> None:
         "systems/platform/scheduling/notification_creation.py:_installation_admin_ids",
         "systems/platform/scheduling/notification_creation.py:_server_admin_ids",
         "systems/server/access.py:get_server_identity",
+        "systems/server/separation.py:_operator_ids",
+        "systems/server/startup.py:require_separated_server_admin",
     }

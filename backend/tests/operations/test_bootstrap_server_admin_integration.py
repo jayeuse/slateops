@@ -280,7 +280,9 @@ def test_cloud_bootstrap_refuses_member_email(
     }
     monkeypatch.setattr(bootstrap, "get_supabase_auth_client", lambda: _provider(identities))
 
-    with pytest.raises(bootstrap.BootstrapError, match="member"):
+    with pytest.raises(
+        bootstrap.BootstrapError, match="Server admin bootstrap identity is unavailable"
+    ):
         bootstrap._provision(
             _cloud_settings(),
             InvitationCreate(email=email, username=username),

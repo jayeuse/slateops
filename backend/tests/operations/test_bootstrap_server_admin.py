@@ -177,9 +177,53 @@ def test_cloud_bootstrap_refuses_email_that_belongs_to_a_member(
     monkeypatch.setattr(bootstrap, "AuditSession", lambda _: database)
     monkeypatch.setattr(bootstrap, "get_engine", lambda: object())
 
-    with pytest.raises(bootstrap.BootstrapError, match="member"):
+    with pytest.raises(
+        bootstrap.BootstrapError, match="Server admin bootstrap identity is unavailable"
+    ):
         bootstrap._provision(_cloud_settings(), invitation, provider_user_id=provider_id)
 
+    database.add.assert_not_called()
+    database.commit.assert_not_called()
+
+
+@pytest.mark.parametrize("bound_to_provider", [False, True])
+def test_cloud_bootstrap_refuses_and_never_adopts_existing_user_without_operator(
+    monkeypatch: pytest.MonkeyPatch, bound_to_provider: bool
+) -> None:
+    # Break: cloud bootstrap adopts an existing User when no server admin exists (X4).
+    provider_id = uuid7()
+    existing = SimpleNamespace(
+        id=uuid7(),
+        email=ADMIN_EMAIL,
+        username=ADMIN_USERNAME,
+        status=UserStatus.ACTIVE.value,
+        is_deleted=False,
+        supabase_user_id=provider_id if bound_to_provider else None,
+    )
+    invitation = InvitationCreate(email=ADMIN_EMAIL, username=ADMIN_USERNAME)
+    client = Mock()
+    client.get_admin_user.return_value = _confirmed_provider(provider_id)
+    monkeypatch.setattr(bootstrap, "get_supabase_auth_client", lambda: client)
+
+    database = MagicMock()
+    database.__enter__.return_value = database
+    database.scalar.side_effect = [
+        None,  # _validate_schema
+        PlatformSettings(),  # lock PlatformSettings
+        existing,  # matching email
+        existing,  # matching username
+        None,  # no membership row
+    ]
+    database.scalars.return_value.all.return_value = []
+    monkeypatch.setattr(bootstrap, "AuditSession", lambda _: database)
+    monkeypatch.setattr(bootstrap, "get_engine", lambda: object())
+
+    with pytest.raises(
+        bootstrap.BootstrapError, match="Server admin bootstrap identity is unavailable"
+    ):
+        bootstrap._provision(_cloud_settings(), invitation, provider_user_id=provider_id)
+
+    assert existing.supabase_user_id == (provider_id if bound_to_provider else None)
     database.add.assert_not_called()
     database.commit.assert_not_called()
 

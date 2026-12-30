@@ -82,6 +82,11 @@ def context(monkeypatch: pytest.MonkeyPatch):
     client.admin_delete_factor.side_effect = lambda *_a: steps.append("delete_factor")
     client.request_recovery.side_effect = lambda _email: steps.append("request_recovery")
     monkeypatch.setattr(
+        recovery,
+        "set_password_by_administrator",
+        lambda *_a: steps.append("set_password"),
+    )
+    monkeypatch.setattr(
         recovery, "get_settings", lambda: SimpleNamespace(deployment_mode="cloud")
     )
     monkeypatch.setattr(recovery, "get_supabase_auth_client", lambda: client)
@@ -185,6 +190,7 @@ def test_recovers_in_order_without_organization_and_revokes_late_sessions(contex
     assert context.steps == [
         "event:attempt",
         "commit",
+        "set_password",
         "delete_factor",
         "commit",
         "commit",
@@ -360,6 +366,12 @@ def test_server_admin_recovery_works_without_any_membership_on_postgres(
         request_recovery=Mock(side_effect=lambda target: assert_not_in_tx(db, target, email)),
     )
     monkeypatch.setattr(recovery, "get_supabase_auth_client", lambda: client)
+    monkeypatch.setattr(
+        recovery,
+        "set_password_by_administrator",
+        lambda _client, uid, password: assert_not_in_tx(db, str(uid), str(provider_id))
+        or assert_password_policy(password),
+    )
 
     result = recover_server_admin(db, local_invocation=True, elevated=True)
 
@@ -367,6 +379,8 @@ def test_server_admin_recovery_works_without_any_membership_on_postgres(
     assert factor_ids == []
     client.request_recovery.assert_called_once_with(email)
     db.expire_all()
+    recovered_user = db.get(User, user_id)
+    assert recovered_user is not None and recovered_user.tokens_valid_after is not None
     assert db.get(IdentitySession, old_session_id).revoked_at is not None
     assert db.get(IdentitySession, late_session_id).revoked_at is not None
     observation = db.get(IdentityMfaObservation, user_id)
@@ -387,3 +401,85 @@ def test_server_admin_recovery_works_without_any_membership_on_postgres(
 def assert_not_in_tx(db: Session, target: str, expected: str) -> None:
     assert not db.in_transaction()
     assert target == expected
+
+
+def assert_password_policy(password: str) -> None:
+    assert 12 <= len(password.encode("utf-8")) <= 72
+    assert any(ch.isupper() for ch in password)
+    assert any(ch.islower() for ch in password)
+    assert any(ch.isdigit() for ch in password)
+    assert any(not ch.isalnum() for ch in password)
+
+
+def test_recovery_replaces_password_and_sets_cutoff_before_factor_delete(
+    context, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Break: old provider password or pre-recovery JWT stays valid during recovery (X1).
+    passwords: list[str] = []
+    commit_cutoffs: list[datetime | None] = []
+    context.db.commit.side_effect = lambda: (
+        context.steps.append("commit"),
+        commit_cutoffs.append(context.user.tokens_valid_after),
+    )
+
+    def fake_set_password(provider, provider_id, password: str) -> None:
+        assert provider is context.client
+        assert provider_id == context.user.supabase_user_id
+        passwords.append(password)
+        context.steps.append("set_password")
+
+    monkeypatch.setattr(recovery, "set_password_by_administrator", fake_set_password, raising=False)
+    before = datetime.now(UTC)
+
+    result = recover_server_admin(context.db, local_invocation=True, elevated=True)
+
+    assert result.user_id == context.user.id
+    assert len(passwords) == 1
+    secret = passwords[0]
+    assert 12 <= len(secret.encode("utf-8")) <= 72
+    assert any(ch.isupper() for ch in secret)
+    assert any(ch.islower() for ch in secret)
+    assert any(ch.isdigit() for ch in secret)
+    assert any(not ch.isalnum() for ch in secret)
+    assert secret not in repr(result)
+    assert secret not in repr(context.events)
+    assert commit_cutoffs[0] is not None and commit_cutoffs[0] >= before
+    assert context.steps.index("set_password") < context.steps.index("delete_factor")
+    assert context.steps.index("commit") < context.steps.index("set_password")
+
+
+def test_recovery_password_failure_stops_before_factors_and_rerun_succeeds(
+    context, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Break: factor deletion proceeds after password replacement fails, or rerun cannot finish (X1).
+    seen: list[str] = []
+
+    def fail_then_succeed(_provider, _provider_id, password: str) -> None:
+        seen.append(password)
+        context.steps.append("set_password")
+        if len(seen) == 1:
+            raise SupabaseAuthUnavailable("private password error")
+
+    monkeypatch.setattr(recovery, "set_password_by_administrator", fail_then_succeed, raising=False)
+
+    with pytest.raises(ServerAdminRecoveryError) as caught:
+        recover_server_admin(context.db, local_invocation=True, elevated=True)
+
+    assert caught.value.sessions_revoked is True
+    assert caught.value.provider_factors_cleared is False
+    assert caught.value.recovery_email_requested is False
+    assert "rerun recovery" in str(caught.value)
+    assert "private" not in str(caught.value)
+    assert seen and seen[0] not in str(caught.value)
+    assert seen[0] not in repr(context.events)
+    assert context.events[-1][0].outcome == SecurityEventOutcome.PARTIAL
+    context.client.admin_list_factors.assert_not_called()
+    context.client.admin_delete_factor.assert_not_called()
+    context.client.request_recovery.assert_not_called()
+
+    context.client.admin_list_factors.side_effect = [[uuid7()], []]
+    result = recover_server_admin(context.db, local_invocation=True, elevated=True)
+
+    assert result.user_id == context.user.id
+    assert len(seen) == 2 and seen[0] != seen[1]
+    assert context.events[-1][0].outcome == SecurityEventOutcome.SUCCESS

@@ -295,3 +295,75 @@ def test_separation_check_and_confirm_transfer_owner_and_preserve_records(
     # Cloud startup now passes.
     monkeypatch.setattr(startup, "get_settings", lambda: SimpleNamespace(deployment_mode="cloud"))
     startup.require_separated_server_admin(runtime)
+
+
+def test_separation_refuses_expiring_new_owner_and_last_admin_in_other_org(
+    pilot_world: dict[str, object],
+) -> None:
+    owner: Engine = pilot_world["owner"]  # type: ignore[assignment]
+    runtime: Engine = pilot_world["runtime"]  # type: ignore[assignment]
+    operator_id: UUID = pilot_world["operator_id"]  # type: ignore[assignment]
+    second_id: UUID = pilot_world["second_id"]  # type: ignore[assignment]
+    second_email: str = pilot_world["second_email"]  # type: ignore[assignment]
+    org_id: UUID = pilot_world["org_id"]  # type: ignore[assignment]
+    other_org_id = uuid7()
+    now = datetime.now(UTC)
+
+    with Session(owner) as db:
+        second_membership = db.scalars(
+            select(Membership).where(Membership.org_id == org_id, Membership.user_id == second_id)
+        ).one()
+        second_membership.expires_at = now + timedelta(days=5)
+        db.commit()
+    try:
+        with AuditSession(runtime) as db:
+            with pytest.raises(separation.SeparationError) as expiring:
+                separation.separate_server_admin(db, new_owner_email=second_email, check=True)
+            db.rollback()
+        assert expiring.value.code == "new_owner_not_administrator"
+    finally:
+        with Session(owner) as db:
+            second_membership = db.scalars(
+                select(Membership).where(
+                    Membership.org_id == org_id, Membership.user_id == second_id
+                )
+            ).one()
+            second_membership.expires_at = None
+            db.commit()
+
+    try:
+        with Session(owner) as db:
+            db.add(
+                WorkspaceProfile(
+                    id=other_org_id,
+                    slug=f"other-{other_org_id.hex[-10:]}",
+                    display_name="Other Org",
+                    owner_user_id=second_id,
+                    timezone="UTC",
+                    locale="en-US",
+                )
+            )
+            db.flush()
+            db.add(
+                Membership(
+                    org_id=other_org_id,
+                    user_id=operator_id,
+                    role=UserRole.ADMIN.value,
+                    status=UserStatus.ACTIVE.value,
+                    invitation_sent_at=now - timedelta(days=2),
+                    invitation_accepted_at=now - timedelta(days=1),
+                )
+            )
+            db.commit()
+
+        for check in (True, False):
+            with AuditSession(runtime) as db:
+                with pytest.raises(separation.SeparationError) as last_admin:
+                    separation.separate_server_admin(db, new_owner_email=second_email, check=check)
+                db.rollback()
+            assert last_admin.value.code == "last_administrator"
+    finally:
+        with Session(owner) as db:
+            db.execute(delete(Membership).where(Membership.org_id == other_org_id))
+            db.execute(delete(WorkspaceProfile).where(WorkspaceProfile.id == other_org_id))
+            db.commit()

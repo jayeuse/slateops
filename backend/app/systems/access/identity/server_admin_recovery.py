@@ -1,5 +1,7 @@
 """Elevated-console recovery for the cloud server admin account."""
 
+import secrets
+import string
 from dataclasses import dataclass
 from typing import NoReturn
 from uuid import UUID
@@ -11,6 +13,7 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.core.config import get_settings
+from app.core.integrations.supabase_admin_accounts import set_password_by_administrator
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
     SupabaseAuthUnavailable,
@@ -56,6 +59,25 @@ class RecoveredServerAdmin:
     user_id: UUID
 
 
+_PASSWORD_SYMBOLS = "!@#$%^&*()-_=+"
+
+
+def _random_password() -> str:
+    """Build a random ASCII secret (<= 72 bytes) with upper, lower, digit, and symbol."""
+    chars = [
+        secrets.choice(string.ascii_uppercase),
+        secrets.choice(string.ascii_lowercase),
+        secrets.choice(string.digits),
+        secrets.choice(_PASSWORD_SYMBOLS),
+        *(
+            secrets.choice(string.ascii_letters + string.digits + _PASSWORD_SYMBOLS)
+            for _ in range(44)
+        ),
+    ]
+    secrets.SystemRandom().shuffle(chars)
+    return "".join(chars)
+
+
 def recover_server_admin(
     db: Session,
     *,
@@ -91,6 +113,9 @@ def recover_server_admin(
             raise ServerAdminRecoveryError("Server admin account changed during recovery")
         _same_binding(user, provider_id, email)
         revoke_user_sessions(db, user_id, except_session_id=None)
+        cutoff = utc_now()
+        if user.tokens_valid_after is None or user.tokens_valid_after < cutoff:
+            user.tokens_valid_after = cutoff
         append_security_event(
             db,
             _event(user_id, operation_id, SecurityEventOutcome.ATTEMPT, "local elevated recovery"),
@@ -115,9 +140,12 @@ def recover_server_admin(
             email_requested=False,
         )
 
-    factors_cleared: bool | None = None
+    factors_cleared: bool | None = False
     email_requested: bool | None = False
     try:
+        # Rotate the provider password before deleting factors so the old secret stops working.
+        set_password_by_administrator(provider, provider_id, _random_password())
+        factors_cleared = None
         for factor_id in provider.admin_list_factors(provider_id):
             provider.admin_delete_factor(provider_id, factor_id)
         started_at = observation_started_at()

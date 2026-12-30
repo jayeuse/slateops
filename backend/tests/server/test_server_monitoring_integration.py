@@ -392,6 +392,7 @@ def test_server_monitoring_routes_return_aggregated_data_without_org_details(
 ) -> None:
     """M-1, M-2, M-3, M-4: all seven routes return 200 with summed data and no org leaks."""
     monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    policy_world.factor_status = "verified"
     headers = policy_world.headers("aal2")
     with Session(policy_world.owner) as db:
         world_org = db.get(WorkspaceProfile, policy_world.org_id)

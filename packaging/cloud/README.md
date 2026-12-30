@@ -64,7 +64,7 @@ Run each command on the server.
 | Need | Command or place |
 | --- | --- |
 | Is the system healthy? How much memory is free? | `sudo slateops-cloud status` |
-| Separate the earlier pilot server before cloud mode | `sudo slateops-cloud separate` |
+| Separate the earlier pilot server before cloud mode | `sudo slateops-cloud separate` (needs a new owner and one administrator without an end date in each other organization, and no running backup; passes the email through the environment, not arguments) |
 | Recover a lost server admin password or two-step device | `sudo slateops-cloud recover-admin` |
 | Back up now, or change the schedule | In the app: Manage, Backups. The server looks for work every 4 minutes. |
 | Why did a command fail? | The command prints its log folder, in `/var/log/slateops` |

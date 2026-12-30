@@ -11,7 +11,14 @@ from sqlalchemy.orm import Session
 from app.common.dependencies.auth import CurrentIdentity, get_mfa_identity, mfa_required_error
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.integrations.supabase_auth import (
+    InvalidProviderCredentials,
+    SupabaseAuthUnavailable,
+    get_supabase_auth_client,
+    has_verified_totp,
+)
 from app.core.observability import log_event
+from app.systems.access.identity.provider_user_cache import recent_provider_user
 from app.systems.access.users.models import PlatformOperator, User
 
 _bearer = HTTPBearer(auto_error=False)
@@ -60,6 +67,27 @@ def get_server_identity(
     if identity.user.id != operators[0]:
         raise _hidden()
     if identity.assurance_level != "aal2":
+        raise mfa_required_error()
+    provider_id = identity.user.supabase_user_id
+    if provider_id is None:
+        raise HTTPException(
+            401,
+            detail="Invalid authentication credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    provider_user = recent_provider_user(provider_id)
+    if provider_user is None:
+        try:
+            provider_user = get_supabase_auth_client().get_admin_user(provider_id)
+        except InvalidProviderCredentials as error:
+            raise HTTPException(
+                401,
+                detail="Invalid authentication credentials",
+                headers={"WWW-Authenticate": "Bearer"},
+            ) from error
+        except SupabaseAuthUnavailable as error:
+            raise HTTPException(503, detail="Authentication service unavailable") from error
+    if not has_verified_totp(provider_user):
         raise mfa_required_error()
     return identity
 

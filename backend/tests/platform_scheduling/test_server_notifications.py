@@ -355,3 +355,51 @@ def test_health_worker_write_calls_notify_stopped_parts_before_commit(monkeypatc
 
     assert instance._write(pending) is True
     assert events == [("notify", 1), ("commit", 0)]
+
+
+def test_notification_sources_hides_backup_failures_from_org_members_in_cloud(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Break: cloud organization admin still matches whole-server backup notifications (X3).
+    from sqlalchemy.dialects import postgresql
+
+    from app.core.config import get_settings
+    from app.systems.access.users.models import Membership
+    from app.systems.platform.scheduling import notification_sources
+
+    user = _active_user()
+    org_id = uuid7()
+    db = Mock(spec=Session)
+    db.info = {"slateops.org_id": org_id}
+    monkeypatch.setattr(
+        notification_sources,
+        "require_current_membership",
+        lambda *_a: Membership(org_id=org_id, user_id=user.id, role="admin", status="active"),
+    )
+    monkeypatch.setattr(notification_sources, "module_filter", lambda *_a: True)
+    monkeypatch.setattr(notification_sources, "visible_notification_ids", lambda *_a: [])
+
+    def compiled() -> str:
+        return str(
+            notification_sources.additional_notification_ids(db, user).compile(
+                dialect=postgresql.dialect(),
+                compile_kwargs={"literal_binds": True},
+            )
+        )
+
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    cloud_sql = compiled()
+    backup_clause = (
+        cloud_sql.split("JOIN backup_runs", 1)[1].split("UNION", 1)[0].split("OR ", 1)[0]
+    )
+    assert "WHERE false)" in backup_clause
+    # An administrator keeps the notices of the organization itself.
+    assert cloud_sql.count("WHERE false") == 1
+
+    monkeypatch.setattr(get_settings(), "deployment_mode", "on_premise")
+    on_prem_sql = compiled()
+    on_prem_clause = (
+        on_prem_sql.split("JOIN backup_runs", 1)[1].split("UNION", 1)[0].split("OR ", 1)[0]
+    )
+    assert "WHERE false" not in on_prem_clause
+    assert "backup_runs.state IN ('failed', 'interrupted')" in on_prem_clause
