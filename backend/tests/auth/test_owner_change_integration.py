@@ -40,7 +40,11 @@ from app.systems.manage.workspace.provisioning import create_own_organization
 from app.systems.platform.scheduling.models import InAppNotification, NotificationKind
 from app.systems.sandbox.departments.models import Department
 from app.systems.sandbox.fields.models import Field, FieldType
-from app.systems.sandbox.lifecycle.exceptions import LifecycleInvalidCredentials
+from app.systems.sandbox.lifecycle.exceptions import (
+    LifecycleInvalidCredentials,
+    LifecyclePasswordRateLimited,
+    LifecyclePasswordServiceUnavailable,
+)
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
 from tests.auth.session_policy_support import PolicyWorld
@@ -595,6 +599,64 @@ def test_offer_checks_owner_and_password_and_hides_bad_password_input(
             )
             == 0
         )
+
+
+@pytest.mark.parametrize(
+    ("event", "status", "code"),
+    [
+        ("too-many-tries", 429, "password_rate_limited"),
+        ("no-answer", 503, "password_unavailable"),
+        ("another-account", 503, "password_identity_conflict"),
+        ("organization-paused", 403, "organization_paused"),
+        ("owner-changed", 403, "owner_required"),
+    ],
+)
+def test_what_happens_during_the_password_check_stops_the_offer(
+    owner_world: OwnerWorld, monkeypatch: pytest.MonkeyPatch, event: str, status: int, code: str
+) -> None:
+    ow = owner_world
+
+    def change_organization(**values: Any) -> None:
+        with Session(ow.policy.owner) as db:
+            org = db.get(WorkspaceProfile, ow.org_id)
+            assert org is not None
+            for name, value in values.items():
+                setattr(org, name, value)
+            db.commit()
+
+    class _PasswordCheck:
+        def __init__(self, _db: Session) -> None:
+            pass
+
+        def verify_password(self, _email: str, _password: str) -> UUID:
+            if event == "too-many-tries":
+                raise LifecyclePasswordRateLimited("limited")
+            if event == "no-answer":
+                raise LifecyclePasswordServiceUnavailable("unavailable")
+            if event == "organization-paused":
+                change_organization(paused_at=utc_now(), pause_reason="Test")
+            if event == "owner-changed":
+                change_organization(owner_user_id=ow.other_id)
+            return ow.member_id if event == "another-account" else ow.owner_id
+
+    monkeypatch.setattr(ownership, "ProviderPasswordGrantClient", _PasswordCheck)
+    try:
+        response = ow.policy.client.post(
+            "/api/auth/owner-offer",
+            headers=ow.owner_headers(),
+            json={"user_id": str(ow.member_id), "password": ow.policy.password},
+        )
+    finally:
+        change_organization(
+            paused_at=None, pause_reason=None, owner_user_id=ow.owner_id
+        )
+    assert (response.status_code, response.json()["detail"]["code"]) == (status, code)
+    with Session(ow.policy.owner) as db:
+        assert db.scalars(
+            select(Membership.user_id).where(
+                Membership.org_id == ow.org_id, Membership.owner_offer_expires_at.is_not(None)
+            )
+        ).all() == []
 
 
 def test_offer_ends_on_expiry_membership_changes_cancel_decline_and_replace(
