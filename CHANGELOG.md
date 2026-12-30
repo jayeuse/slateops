@@ -12,6 +12,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Added
 
+- Cloud accounts get ten recovery codes when adding their first two-step device, can start a 24-hour email-confirmed lost-device recovery wait, and receive notices for recovery requests and license changes. (#414)
 - Right-click an event, an empty day or a post to open its menu, and undo an event that you archived. (#228)
 - Right-click a board card to open its menu, on Kanban and Gantt. (#225)
 - Right-click a record in OpenView to open its menu and change, filter, copy or delete it. (#223)
