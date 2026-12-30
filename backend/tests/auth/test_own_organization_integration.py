@@ -129,6 +129,14 @@ def test_ac5_a_new_organization_belongs_to_its_maker_and_a_second_one_is_refused
         assert {row.performed_by for row in db.scalars(
             select(AuditLog).where(AuditLog.org_id == org_id)
         )} == {person.actor_id}
+        username = db.get_one(User, person.actor_id).username
+
+    # The maker is a joined member, so People and the live events know them by name.
+    people = person.client.get("/api/users", headers=person.headers())
+    assert people.status_code == 200, people.text
+    assert [(row["id"], row["username"]) for row in people.json()["items"]] == [
+        (str(person.actor_id), username)
+    ]
 
     refused = person.client.post(
         "/api/auth/organizations", headers=person.headers(),
