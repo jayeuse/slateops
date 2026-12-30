@@ -5,11 +5,10 @@ base command and adds the six settings, and development keeps PostgreSQL's defau
 memory settings are Compose variables, so a small server can lower them (cloud-one-server S1).
 """
 
-import re
 from collections.abc import Mapping
 from typing import Any
 
-from tests.compose_support import load_compose
+from tests.compose_support import filled_command, load_compose
 from tests.repository import REPOSITORY_ROOT
 
 SUPABASE = REPOSITORY_ROOT / "infra/supabase"
@@ -24,19 +23,10 @@ PRODUCTION_SETTINGS = [
 
 
 def _db(name: str, environment: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """The ``db`` service with Compose's ``${NAME:-default}`` filled in from ``environment``;
-    ``${NAME:?message}`` stays as written."""
     document = load_compose(SUPABASE / name)
     service: dict[str, Any] = document["services"]["db"]
     if "command" in service:
-        service["command"] = [
-            re.sub(
-                r"\$\{([A-Z_]+):-([^}]*)\}",
-                lambda found: (environment or {}).get(found[1]) or found[2],
-                argument,
-            )
-            for argument in service["command"]
-        ]
+        service["command"] = filled_command(service["command"], environment)
     return service
 
 
