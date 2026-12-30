@@ -104,6 +104,7 @@ import {
   membershipRoleLabels,
   requestSessionRecheck,
   signOut,
+  type AuthMe,
 } from "@/lib/auth-api";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
@@ -118,17 +119,26 @@ import {
   type SidebarResizeState,
 } from "@/components/shell-sidebar-resize";
 
+// Loaded only when the person opens "Create an organization" in the cloud.
+const CreateOrganizationDialog = lazy(() =>
+  import("@/components/create-organization-dialog").then((module) => ({
+    default: module.CreateOrganizationDialog,
+  })),
+);
+
 export function AppShell({
   children,
   verifiedUserId,
   organizationId,
   onSwitchOrganization,
+  onCreatedOrganization,
   onSignOutAccepted,
 }: {
   children: ReactNode;
   verifiedUserId: string | null;
   organizationId: string | null;
   onSwitchOrganization: (orgId: string) => Promise<void>;
+  onCreatedOrganization?: (created: AuthMe) => Promise<void>;
   onSignOutAccepted: () => void;
 }) {
   const { device } = useUserPreferences();
@@ -263,6 +273,8 @@ export function AppShell({
   const resizeStart = useRef<SidebarResizeState>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [createUsed, setCreateUsed] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [signOutCleanup, setSignOutCleanup] = useState<
     "active" | "clearing" | "failed"
   >("active");
@@ -412,6 +424,13 @@ export function AppShell({
       </main>
     );
 
+  const openCreateOrganization = onCreatedOrganization
+    ? () => {
+        setCreateUsed(true);
+        setCreateOpen(true);
+      }
+    : undefined;
+
   return (
     <WorkspaceNavigationGuardProvider
       onAcceptedNavigation={closeMobileNavigation}
@@ -452,6 +471,7 @@ export function AppShell({
               collapsed={sidebarCollapsed}
               organizationId={organizationId}
               onSwitchOrganization={onSwitchOrganization}
+              onCreateOrganization={openCreateOrganization}
               brand={brand}
               brandPending={brandQuery.isPending}
               blob={logoBlob}
@@ -514,6 +534,7 @@ export function AppShell({
                   namePending={brandQuery.isPending}
                   organizationId={organizationId}
                   onSwitchOrganization={onSwitchOrganization}
+                  onCreateOrganization={openCreateOrganization}
                   onAccepted={closeMobileNavigation}
                   compact
                 />
@@ -615,6 +636,20 @@ export function AppShell({
               {children}
             </main>
           </div>
+          {createUsed && onCreatedOrganization ? (
+            <Suspense fallback={null}>
+              <CreateOrganizationDialog
+                open={createOpen}
+                onOpenChange={setCreateOpen}
+                onCreated={onCreatedOrganization}
+                onAlreadyOwned={() => {
+                  void queryClient.invalidateQueries({
+                    queryKey: authMeOptions().queryKey,
+                  });
+                }}
+              />
+            </Suspense>
+          ) : null}
         </SidebarProvider>
       </WorkspaceSignOutProvider>
     </WorkspaceNavigationGuardProvider>
@@ -625,6 +660,7 @@ function AppSidebarHeader({
   collapsed,
   organizationId,
   onSwitchOrganization,
+  onCreateOrganization,
   brand,
   brandPending,
   blob,
@@ -635,6 +671,7 @@ function AppSidebarHeader({
   collapsed: boolean;
   organizationId: string | null;
   onSwitchOrganization: (orgId: string) => Promise<void>;
+  onCreateOrganization?: () => void;
   brand: WorkspaceBrand | undefined;
   /** While the brand reads, the name and mark hold skeleton slots. */
   brandPending: boolean;
@@ -674,6 +711,7 @@ function AppSidebarHeader({
             namePending={brandPending}
             organizationId={organizationId}
             onSwitchOrganization={onSwitchOrganization}
+            onCreateOrganization={onCreateOrganization}
             mark={logo}
           />
         ) : (
@@ -690,6 +728,7 @@ function AppSidebarHeader({
               namePending={brandPending}
               organizationId={organizationId}
               onSwitchOrganization={onSwitchOrganization}
+              onCreateOrganization={onCreateOrganization}
             />
           </>
         )}

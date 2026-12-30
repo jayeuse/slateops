@@ -251,15 +251,18 @@ test("sign-in and Profile both accept a complete reply", async () => {
     Response.json(
       self({
         deployment_mode: "cloud",
+        can_create_organization: true,
+        default_organization_blocked: "organization_paused",
         access: [accessReply],
-        memberships: [membershipReply],
+        memberships: [{ ...membershipReply, paused: true }],
         pending_invitations: [
-          { ...membershipReply, id: userB, expires_at: stamp },
+          { ...membershipReply, id: userB, expires_at: stamp, paused: false },
         ],
         current_organization: {
           ...membershipReply,
           access: [{ ...accessReply, module_id: avatarFileId }],
           owner: true,
+          paused: true,
         },
       }),
     ),
@@ -267,11 +270,30 @@ test("sign-in and Profile both accept a complete reply", async () => {
   try {
     expect(await getAuthMe()).toMatchObject({
       organizationOwner: true,
+      canCreateOrganization: true,
+      defaultOrganizationBlocked: "organization_paused",
+      memberships: [{ paused: true }],
+      pendingInvitations: [{ paused: false }],
+      currentOrganization: { paused: true },
       access: [{ departmentId: userB, moduleId: avatarFileId, level: "read" }],
     });
-    expect((await readProfileSelf(userA)).current_organization?.owner).toBe(
-      true,
-    );
+    const profile = await readProfileSelf(userA);
+    expect(profile.current_organization?.owner).toBe(true);
+    expect(profile.current_organization?.paused).toBe(true);
+    expect(profile.can_create_organization).toBe(true);
+    expect(profile.default_organization_blocked).toBe("organization_paused");
+  } finally {
+    mock.restore();
+  }
+});
+
+test("Profile defaults paused and can_create_organization to false when older replies omit them", async () => {
+  const mock = installFetch(() => Response.json(self()));
+  try {
+    const profile = await readProfileSelf(userA);
+    expect(profile.can_create_organization).toBe(false);
+    expect(profile.memberships[0]?.paused).toBe(false);
+    expect(profile.current_organization?.paused).toBe(false);
   } finally {
     mock.restore();
   }

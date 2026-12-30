@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import Link from "next/link";
 import { Building2, ChevronRight, MailOpen } from "lucide-react";
 
@@ -8,15 +8,24 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
 import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
+import { organizationGateCopy } from "@/lib/create-organization";
 import {
   openRefusalMessage,
   type OpenRefusalKind,
 } from "@/lib/last-organization";
 import {
   membershipRoleLabels,
+  type AuthMe,
   type OrganizationMembership,
   type PendingInvitation,
 } from "@/lib/auth-api";
+
+// Loaded on first open so the gate and shell stay inside the cold JS budget.
+const CreateOrganizationDialog = lazy(() =>
+  import("@/components/create-organization-dialog").then((module) => ({
+    default: module.CreateOrganizationDialog,
+  })),
+);
 
 const expiryFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -115,8 +124,13 @@ export function PendingInvitationList({
 type OrganizationGateProps = {
   memberships: readonly OrganizationMembership[];
   invitations: readonly PendingInvitation[];
+  /** Cloud account that owns no organization and is not the server admin. */
+  canCreateOrganization?: boolean;
   onChoose: (organization: OrganizationMembership) => Promise<void>;
   onJoin: (invitation: PendingInvitation) => Promise<void>;
+  onCreated?: (created: AuthMe) => Promise<void>;
+  onAlreadyOwned?: () => void;
+  onCreateOpenChange?: (open: boolean) => void;
   onCheckAgain: () => void;
   onSignOut: () => void;
   /** A failed sign-out and its request's reference (D1.4). */
@@ -127,14 +141,19 @@ type OrganizationGateProps = {
 
 /**
  * Shown when the session has no organization to open: the account belongs to
- * several and none is chosen, or it belongs to none yet. It offers only the
- * account's own organizations, its pending invitations, and sign-out.
+ * several and none is chosen, all of them are paused, or it belongs to none
+ * yet. It offers only the account's own organizations, its pending
+ * invitations, optional organization creation in the cloud, and sign-out.
  */
 export function OrganizationGate({
   memberships,
   invitations,
+  canCreateOrganization = false,
   onChoose,
   onJoin,
+  onCreated,
+  onAlreadyOwned,
+  onCreateOpenChange,
   onCheckAgain,
   onSignOut,
   signOutError,
@@ -144,10 +163,19 @@ export function OrganizationGate({
   const [openFailed, setOpenFailed] = useState<{
     reference: string | undefined;
   } | null>(null);
+  const [createUsed, setCreateUsed] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const hasOrganizations = memberships.length > 0;
+  const allowCreate = canCreateOrganization && onCreated !== undefined;
+  const copy = organizationGateCopy(memberships, allowCreate);
+
+  function setDialogOpen(next: boolean) {
+    setCreateOpen(next);
+    onCreateOpenChange?.(next);
+  }
 
   async function choose(organization: OrganizationMembership) {
-    if (opening) return;
+    if (opening || organization.paused) return;
     setOpening(organization.orgId);
     setOpenFailed(null);
     try {
@@ -172,14 +200,10 @@ export function OrganizationGate({
         data-slot="page-title"
         className="text-xl font-semibold"
       >
-        {hasOrganizations ? "Choose an organization" : "No organization yet"}
+        {copy.title}
       </h1>
-      <p className="text-muted-foreground mt-2 text-sm">
-        {hasOrganizations
-          ? "Your account belongs to more than one organization. Choose the one to open in this tab."
-          : "Your account is ready, but it is not part of an organization yet. Join one from an invitation, or ask an administrator to invite you."}
-      </p>
-      {refusal && hasOrganizations ? (
+      <p className="text-muted-foreground mt-2 text-sm">{copy.description}</p>
+      {refusal && hasOrganizations && copy.kind !== "paused" ? (
         // Two-step and network rules are a policy the person meets, not a
         // failure (DR-13.3); only "could not be opened" is, with its reference.
         <Alert
@@ -190,6 +214,19 @@ export function OrganizationGate({
           {openRefusalMessage(refusal.organization, refusal.kind)}
         </Alert>
       ) : null}
+      {allowCreate ? (
+        <div className="mt-5">
+          <Button
+            type="button"
+            onClick={() => {
+              setCreateUsed(true);
+              setDialogOpen(true);
+            }}
+          >
+            Create an organization
+          </Button>
+        </div>
+      ) : null}
 
       {hasOrganizations ? (
         <div className="mt-6 space-y-3">
@@ -199,27 +236,40 @@ export function OrganizationGate({
           <ul className="divide-border border-card-edge bg-card rounded-container shadow-card divide-y border">
             {memberships.map((organization) => (
               <li key={organization.orgId}>
-                <button
-                  type="button"
-                  disabled={opening !== null}
-                  onClick={() => void choose(organization)}
-                  className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:opacity-50"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium wrap-anywhere">
-                      {organization.name}
+                {organization.paused ? (
+                  <div className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium wrap-anywhere">
+                        {organization.name}
+                      </span>
+                      <span className="text-muted-foreground block text-xs">
+                        Paused
+                      </span>
                     </span>
-                    <span className="text-muted-foreground block text-xs">
-                      {opening === organization.orgId
-                        ? "Opening…"
-                        : membershipRoleLabels[organization.role]}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={opening !== null}
+                    onClick={() => void choose(organization)}
+                    className="hover:bg-tint-hover focus-visible:outline-ring flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:opacity-50"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium wrap-anywhere">
+                        {organization.name}
+                      </span>
+                      <span className="text-muted-foreground block text-xs">
+                        {opening === organization.orgId
+                          ? "Opening…"
+                          : membershipRoleLabels[organization.role]}
+                      </span>
                     </span>
-                  </span>
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="text-muted-foreground size-4 shrink-0"
-                  />
-                </button>
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="text-muted-foreground size-4 shrink-0"
+                    />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -274,6 +324,16 @@ export function OrganizationGate({
         >
           Sign-out could not finish. Try again.
         </Alert>
+      ) : null}
+      {createUsed && onCreated ? (
+        <Suspense fallback={null}>
+          <CreateOrganizationDialog
+            open={createOpen}
+            onOpenChange={setDialogOpen}
+            onCreated={onCreated}
+            onAlreadyOwned={() => onAlreadyOwned?.()}
+          />
+        </Suspense>
       ) : null}
     </section>
   );
