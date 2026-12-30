@@ -336,6 +336,7 @@ export function OrganizationGate({
               deviceRecoveryAt={recoveryStopped ? null : deviceRecoveryAt}
               stopped={recoveryStopped}
               guardedLink={false}
+              container={curtain}
               onStopped={() => setRecoveryStopped(true)}
             />
           </Suspense>

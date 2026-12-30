@@ -53,6 +53,8 @@ type ConfirmDialogProps = {
   initialFocus?: ContentProps["initialFocus"];
   /** The default, and a missing element, is the control that opened it. */
   finalFocus?: () => HTMLElement | boolean | null | undefined;
+  /** Mount the portal inside a modal top-layer host such as the session curtain. */
+  container?: ContentProps["container"];
   onOpenChangeComplete?: (open: boolean) => void;
   /** What the answer needs, for example a checkbox. */
   children?: ReactNode;
@@ -81,6 +83,7 @@ export function ConfirmDialog({
   errorReference,
   initialFocus,
   finalFocus,
+  container,
   onOpenChangeComplete,
   children,
 }: ConfirmDialogProps) {
@@ -99,6 +102,7 @@ export function ConfirmDialog({
     >
       <AlertDialogContent
         className="slim-ui"
+        container={container}
         initialFocus={
           initialFocus ??
           (Children.toArray(children).length > 0 ? undefined : cancel)

@@ -385,6 +385,11 @@ def recover_person(
             mutation=True,
             self_continuation=revoke and operation.actor.user_id == target_id,
         )
+        if get_settings().deployment_mode == "cloud":
+            from app.systems.access.identity.mfa_observations import (
+                record_password_recovery_requested,
+            )
+            record_password_recovery_requested(db, target_id, utc_now())
         commit_event(db, operation, SecurityEventOutcome.SUCCESS)
     except (SQLAlchemyError, SupabaseAuthUnavailable, HTTPException) as error:
         db.rollback()

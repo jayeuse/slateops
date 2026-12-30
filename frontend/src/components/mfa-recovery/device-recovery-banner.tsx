@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
@@ -30,12 +30,14 @@ export function DeviceRecoveryBannerView({
   onStopped,
   displayRegion,
   guardedLink = true,
+  container,
 }: {
   deviceRecoveryAt: string | null;
   stopped: boolean;
   onStopped: () => void;
   displayRegion?: WorkspaceRegion;
   guardedLink?: boolean;
+  container?: RefObject<HTMLElement | null>;
 }) {
   const opener = useRef<HTMLButtonElement>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -108,6 +110,7 @@ export function DeviceRecoveryBannerView({
       </Alert>
       <ConfirmDialog
         open={confirmOpen}
+        container={container}
         title="Stop device removal?"
         description="Your current two-step device stays on this account."
         confirmLabel="Stop removal"

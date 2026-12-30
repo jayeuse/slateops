@@ -121,8 +121,6 @@ def request_recovery(
     )
     stage = "provider_request_unconfirmed"
     try:
-        from app.systems.access.device_recovery import waits
-        waits.mark_password_recovery_requested(db, email, now=utc_now())
         try:
             client.request_recovery(email)
         except SupabaseAuthUnavailable as error:
@@ -133,6 +131,8 @@ def request_recovery(
             if error.kind is not None and error.kind.startswith("http_5"):
                 signals.record_signal("email_failed")
             raise
+        from app.systems.access.device_recovery import waits
+        waits.mark_password_recovery_requested(db, email, now=utc_now())
         stage = "event_commit"
         security_events.append_committed_security_event(
             _action_event(

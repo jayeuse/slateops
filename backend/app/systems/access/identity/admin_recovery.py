@@ -170,6 +170,9 @@ def recover_local_admin(
         raise
     try:
         provider.request_recovery(user.email)
+        from app.systems.access.device_recovery import waits
+
+        waits.mark_password_recovery_requested(db, user.email, now=utc_now())
         append_committed_security_event(
             SecurityEventIngestRequest(
                 event_type="identity.local_admin_recovery",

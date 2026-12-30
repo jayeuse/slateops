@@ -167,6 +167,9 @@ def recover_server_admin(
         email_requested = None
         provider.request_recovery(email)
         email_requested = True
+        from app.systems.access.device_recovery import waits
+
+        waits.mark_password_recovery_requested(db, email, now=utc_now())
         append_committed_security_event(
             _event(
                 user_id,

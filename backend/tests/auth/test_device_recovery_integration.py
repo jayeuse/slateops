@@ -52,6 +52,7 @@ class WaitWorld:
     sign_outs: list[str] = field(default_factory=list)
     fail_delete: bool = False
     fail_otp: bool = False
+    fail_recover: bool = False
     verify_slot: int = 0
     other_provider_id: UUID = field(default_factory=uuid7)
     used_tokens: set[str] = field(default_factory=set)
@@ -134,6 +135,8 @@ def wait_world(policy_world: PolicyWorld, monkeypatch: pytest.MonkeyPatch) -> An
         if request.method == "POST" and path == "/auth/v1/recover":
             body = json.loads(request.content or b"{}")
             ww.recover_calls.append(body)
+            if ww.fail_recover:
+                return httpx.Response(429, json={"error_code": "over_email_send_rate_limit"})
             return httpx.Response(200, json={})
         if request.method == "PUT" and path == "/auth/v1/user":
             body = json.loads(request.content or b"{}")
@@ -636,6 +639,21 @@ def test_cross_type_token_replay_between_password_recovery_and_device_confirmati
         json={"token_hash": _VALID_TOKEN, "password": "Attacker-Password!99"},
     )
     assert replayed_to_pw.status_code == 400, replayed_to_pw.text
+    assert ww.password_updates == []
+
+    # Case A2: a rejected /recovery/request (e.g. GoTrue 429) must not authorize replaying M.
+    world.clock += timedelta(seconds=5)
+    ww.used_tokens.clear()
+    ww.fail_recover = True
+    assert world.client.post(
+        "/api/auth/recovery/request", json={"email": world.email}
+    ).status_code == 503
+    ww.fail_recover = False
+    replayed_after_429 = world.client.post(
+        "/api/auth/recovery/complete",
+        json={"token_hash": _VALID_TOKEN, "password": "Attacker-Password!99"},
+    )
+    assert replayed_after_429.status_code == 400, replayed_after_429.text
     assert ww.password_updates == []
 
     # Case B: password recovery requested AFTER device confirmation; replay to device confirm.
