@@ -1,10 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { LogOut } from "lucide-react";
 import { PasswordRulesList } from "@/components/password-rules";
 import type { PasswordRules } from "@/lib/auth-api";
-import { passwordRuleFailure } from "@/lib/password-rules";
 import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -45,10 +43,7 @@ export function PasswordDialog({
 }) {
   const password = security.password;
   const busy = security.busy;
-  const [ruleError, setRuleError] = useState("");
-  const visibleError = rules
-    ? ruleError || password.newPasswordError
-    : password.newPasswordError;
+  const visibleError = password.newPasswordError;
   const describedBy = rules
     ? visibleError
       ? "new-password-guidance new-password-error"
@@ -59,23 +54,6 @@ export function PasswordDialog({
         ? "new-password-guidance new-password-error"
         : "new-password-guidance";
 
-  function setOpen(open: boolean) {
-    setRuleError("");
-    password.setOpen(open);
-  }
-
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    if (rules) {
-      const failure = passwordRuleFailure(rules, password.newPassword);
-      setRuleError(failure ?? "");
-      if (failure) {
-        event.preventDefault();
-        document.getElementById("new-password")?.focus();
-        return;
-      }
-    }
-    password.submit(event);
-  }
   // Rule 6 (TASK-0061): its own change is busy (rule 4); anything else that
   // blocks it says why.
   const blockedReason = password.pending
@@ -91,7 +69,7 @@ export function PasswordDialog({
     <Dialog
       open={password.open}
       dismissible={!password.pending}
-      onOpenChange={setOpen}
+      onOpenChange={password.setOpen}
     >
       <DialogContent
         className={`${dialogFrameContentClass} max-w-lg`}
@@ -103,13 +81,13 @@ export function PasswordDialog({
           title={<DialogTitle>Change password</DialogTitle>}
           closeLabel="Close password"
           closeDisabled={password.pending}
-          onClose={() => setOpen(false)}
+          onClose={() => password.setOpen(false)}
         />
         <form
           id="password-change-form"
           className="flex min-w-0 flex-col gap-4"
           noValidate
-          onSubmit={submit}
+          onSubmit={(event) => password.submit(event, rules)}
         >
           <DialogRows
             rows={[
@@ -155,10 +133,9 @@ export function PasswordDialog({
                       id="new-password"
                       maxLength={rules ? undefined : 128}
                       minLength={rules ? undefined : 12}
-                      onChange={(event) => {
-                        setRuleError("");
-                        password.setNewPassword(event.target.value);
-                      }}
+                      onChange={(event) =>
+                        password.setNewPassword(event.target.value)
+                      }
                       required
                       type="password"
                       value={password.newPassword}
@@ -224,7 +201,7 @@ export function PasswordDialog({
               type="button"
               variant="ghost"
               disabled={password.pending}
-              onClick={() => setOpen(false)}
+              onClick={() => password.setOpen(false)}
             >
               Cancel
             </Button>

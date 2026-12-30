@@ -211,6 +211,72 @@ test("recovery requests email and confirms a fragment only on submission", async
   ]);
 });
 
+test("cloud recovery lists the rules at the new password and refuses a breaking one", async ({
+  page,
+}) => {
+  let ruleReads = 0;
+  await page.route("**/api/auth/password-rules", (route) => {
+    ruleReads += 1;
+    return route.fulfill({
+      json: { min_length: 12, max_length: 128, mixed_case: true, number: true },
+    });
+  });
+  const completions: unknown[] = [];
+  await page.route("**/api/auth/recovery/complete", async (route) => {
+    completions.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto("/auth/recovery");
+  await expect(
+    page.getByRole("button", { name: "Request recovery" }),
+  ).toBeEnabled();
+  // No password field yet, so nothing asks for its rules.
+  expect(ruleReads).toBe(0);
+
+  await page.goto("/auth/recovery#token_hash=recovery-cloud&type=recovery");
+  const password = page.getByLabel("New password", { exact: true });
+  const confirmation = page.getByLabel("Confirm new password");
+  await expect(
+    page.locator("#password-requirements").getByRole("listitem"),
+  ).toHaveText([
+    "12 characters or more: Not met yet",
+    "A capital and a small letter: Not met yet",
+    "A number: Not met yet",
+  ]);
+  await password.fill("a long lowercase password");
+  await confirmation.fill("a long lowercase password");
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(
+    page.getByText("Use a capital and a small letter, and a number.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(password).toBeFocused();
+  expect(completions).toEqual([]);
+
+  await password.fill("A capital pass word 1");
+  await confirmation.fill("A capital pass word 1");
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(page).toHaveURL(/\/login\?completed=password$/);
+  expect(completions).toEqual([
+    { token_hash: "recovery-cloud", password: "A capital pass word 1" },
+  ]);
+});
+
+test("recovery without the cloud's rules keeps the length limits of the field", async ({
+  page,
+}) => {
+  await page.goto("/auth/recovery#token_hash=recovery-pc&type=recovery");
+  const password = page.getByLabel("New password", { exact: true });
+  await expect(password).toHaveAttribute("minlength", "12");
+  await expect(password).toHaveAttribute("maxlength", "128");
+  await expect(
+    page.getByText("Use 12 to 128 characters and avoid a common password.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
 // Keep the original member/no-access tuple separate from administrator landings.
 test("login accepts email and does not send a username field", async ({
   page,

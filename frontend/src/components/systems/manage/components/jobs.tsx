@@ -77,7 +77,14 @@ import { JobsToolbar } from "./jobs-toolbar";
  */
 const DESKTOP_QUERY = "(min-width: 80rem)";
 
-export default function ManageJobs({ admitted }: { admitted: boolean }) {
+export default function ManageJobs({
+  admitted,
+  cloud,
+}: {
+  admitted: boolean;
+  /** Backups belong to the server admin in the cloud, so no backup kind. */
+  cloud: boolean;
+}) {
   const client = useQueryClient();
   const [kind, setKind] = useState("");
   const [state, setState] = useState("");
@@ -511,6 +518,7 @@ export default function ManageJobs({ admitted }: { admitted: boolean }) {
         <JobsToolbar
           kind={kind}
           state={state}
+          backups={!cloud}
           onKindChange={(value) => changeFilters({ kind: value })}
           onStateChange={(value) => changeFilters({ state: value })}
           onClearAll={() => changeFilters({ kind: "", state: "" })}

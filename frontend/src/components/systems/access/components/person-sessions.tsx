@@ -402,7 +402,9 @@ export function PersonSessions({
         description={
           revoke?.kind === "one"
             ? cloud
-              ? "They are signed out of this organization."
+              ? self
+                ? `${deviceLabel(revoke.session)} is signed out of this organization.`
+                : "They are signed out of this organization."
               : `${deviceLabel(revoke.session)} will need to sign in again.`
             : endCopy.description
         }

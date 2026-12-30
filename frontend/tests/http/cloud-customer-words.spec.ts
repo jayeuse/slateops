@@ -260,8 +260,8 @@ async function expectHiddenAddresses(
 ) {
   const before = requestPaths.forbidden.length;
   const statusBefore = requestPaths.status.length;
-  for (const view of ["backup", "email", "updates"]) {
-    await page.goto(`/manage?view=${view}`);
+  for (const view of ["backup", "email", "updates", "Updates & licensing"]) {
+    await page.goto(`/manage?view=${encodeURIComponent(view)}`);
     await expect(
       page.getByRole("heading", {
         level: 1,
@@ -373,6 +373,16 @@ test("a cloud owner reads no server words in Manage, System health, Help or a re
     await expectCustomerWords(page, `Owner ${title}`);
     await expectNoHorizontalScroll(page);
   }
+
+  // Backup jobs belong to the server admin, so Jobs offers no such kind.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/manage?view=jobs");
+  await page.getByRole("button", { name: "Kind: any", exact: true }).click();
+  const kinds = page.getByRole("dialog", { name: "Kind filter", exact: true });
+  await expect(kinds.getByText("Report run", { exact: true })).toBeVisible();
+  await expect(kinds.getByText("Backup", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // System health: one line, Check again, last check, and the admin's
   // organization card without backup or server rows.

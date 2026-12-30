@@ -7,6 +7,7 @@ import type { Route } from "next";
 import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import {
   accessNavigationFor,
+  cloudHiddenManageView,
   getWorkspaceLocation,
   isSheetPage,
 } from "@/components/workspace-navigation";
@@ -92,16 +93,22 @@ export function AppBreadcrumbs() {
     return () => window.removeEventListener("hashchange", syncHash);
   }, [pathname, searchParams]);
   const identity = useQuery(authMeOptions());
-  const cloudBreadcrumb =
-    isCloud(identity.data) ||
-    (identity.data === undefined && !identity.isError);
-  const location = getWorkspaceLocation(
-    pathname,
-    new URLSearchParams(searchParams.toString()),
-    hash,
-    accessNavigationFor(identity.data),
-    cloudBreadcrumb,
-  );
+  // Which section an address of the server's own opens depends on the
+  // deployment mode: until it is known, the crumb names only Manage.
+  const awaitsMode =
+    pathname === "/manage" &&
+    identity.data === undefined &&
+    !identity.isError &&
+    cloudHiddenManageView(searchParams.get("view"));
+  const location = awaitsMode
+    ? { workspace: null, section: "Manage" }
+    : getWorkspaceLocation(
+        pathname,
+        new URLSearchParams(searchParams.toString()),
+        hash,
+        accessNavigationFor(identity.data),
+        isCloud(identity.data),
+      );
   // OpenView has no sidebar group now: without a module or department its
   // page is the records landing, or the dashboard landing.
   const openViewLabel =

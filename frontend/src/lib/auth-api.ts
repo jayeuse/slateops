@@ -272,7 +272,6 @@ export async function getSessionRules(
   const rules = await apiFetch("/auth/session-rules", sessionRulesResponse, {
     cache: "no-store",
     signal,
-    refreshOnUnauthorized: false,
   });
   return {
     quietMinutes: rules.quiet_minutes,

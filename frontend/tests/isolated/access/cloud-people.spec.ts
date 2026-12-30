@@ -471,9 +471,14 @@ test("cloud ending sign-ins says they are signed out of this organization", () =
       button: "Sign out other sessions",
       title: "Sign out other sessions?",
       description:
-        "Your other devices will need to sign in again. This session stays signed in.",
+        "Your other devices are signed out of this organization. This session stays signed in.",
       confirm: "Sign out other sessions",
     },
+  );
+  expect(
+    endSignInsCopy({ cloud: false, self: true, name: "Ben Cruz" }).description,
+  ).toBe(
+    "Your other devices will need to sign in again. This session stays signed in.",
   );
 });
 

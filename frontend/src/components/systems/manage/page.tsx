@@ -26,7 +26,7 @@ import {
 import {
   accessNavigationFor,
   auditDepartmentsFor,
-  cloudHiddenManageItem,
+  cloudHiddenManageView,
   getWorkspaceNavigation,
   installationOwnerFor,
 } from "@/components/workspace-navigation";
@@ -212,12 +212,11 @@ function healthViewFromQuery(value: string | null): HealthView {
 }
 
 function manageTabFromQuery(value: string | null, cloud = false): ViewTab {
+  if (cloud && cloudHiddenManageView(value)) return "Organization";
   const normalized = value?.toLowerCase();
   if (normalized === "updates" || normalized === "licensing")
-    return cloud ? "Organization" : "Updates & licensing";
+    return "Updates & licensing";
   if (normalized === "health") return "System health";
-  if (cloud && normalized && cloudHiddenManageItem(normalized))
-    return "Organization";
   return (
     manageTabs.find((tab) => tab.toLowerCase() === normalized) ?? "Organization"
   );
@@ -336,20 +335,16 @@ function ManageContent() {
     identity.isSuccess && identity.data.id === userId
       ? identity.data
       : undefined;
-  const modeKnown = knownIdentity !== undefined || identity.isError;
-  const cloud = isCloud(knownIdentity);
-  const rawViewName = rawView?.toLowerCase();
+  // The deployment mode is the same for every account of this server.
+  const modeKnown = identity.data !== undefined || identity.isError;
+  const cloud = isCloud(identity.data);
   // Until the deployment mode is known, a hidden cloud address holds the
   // default section without showing a section that would then vanish, and
   // System health does not read what only an on-premise page shows.
   const awaitsMode =
     !modeKnown &&
-    (rawViewName === "health" ||
-      rawViewName === "system health" ||
-      rawViewName === "backup" ||
-      rawViewName === "email" ||
-      rawViewName === "updates" ||
-      rawViewName === "licensing");
+    (cloudHiddenManageView(rawView) ||
+      manageTabFromQuery(rawView) === "System health");
   // R18: cloud customers have no Email, Backup or Updates & licensing; a
   // direct address opens the default section and sends no hidden request.
   const requestedTab = manageTabFromQuery(rawView, cloud || !modeKnown);
@@ -548,7 +543,8 @@ function ManageContent() {
       : undefined;
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const recoveryView = tab === "Backup";
-  const pageTitle = tab;
+  // A hidden address names no section until the deployment mode is known.
+  const pageTitle = awaitsMode && tab === "Organization" ? "Manage" : tab;
   // One meta line under the title (MD2): what the section is for, or the one
   // fact a reader needs. Where data comes from is not repeated.
   const pageDescription =
@@ -1609,7 +1605,10 @@ function ManageContent() {
 
           {sectionShown && tab === "Jobs" ? (
             <div className="manage-fill min-w-0">
-              <ManageJobs admitted={verifiedOrganizationRole === "admin"} />
+              <ManageJobs
+                admitted={verifiedOrganizationRole === "admin"}
+                cloud={cloud}
+              />
             </div>
           ) : null}
 

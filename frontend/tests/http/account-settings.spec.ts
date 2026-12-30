@@ -1555,9 +1555,17 @@ test("cloud account settings shows the server's session and password rules, read
     "aria-describedby",
     "new-password-guidance",
   );
+  // Both fields are checked together; focus goes to the first problem.
+  const currentPassword = dialog.getByLabel("Current password", {
+    exact: true,
+  });
   await dialog
-    .getByLabel("Current password", { exact: true })
-    .fill("current password value");
+    .getByRole("button", { name: "Change password", exact: true })
+    .click();
+  await expect(currentPassword).toBeFocused();
+  await expect(currentPassword).toHaveAttribute("aria-invalid", "true");
+  await expect(newPassword).toHaveAttribute("aria-invalid", "true");
+  await currentPassword.fill("current password value");
   await newPassword.fill("lowercase password only");
   await dialog
     .getByRole("button", { name: "Change password", exact: true })

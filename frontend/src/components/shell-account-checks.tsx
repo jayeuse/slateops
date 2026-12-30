@@ -12,7 +12,6 @@ import {
 } from "@/components/systems/shared/runtime/workspace-identity";
 import { isCloud } from "@/lib/auth-api";
 import { PASSWORD_CHANGE_ROUTE } from "@/lib/password-change-signal";
-import { referenceViewerFor, setReferenceViewer } from "@/lib/reference-viewer";
 
 // The line loads only when it shows, so no cold page carries it.
 const EmailSetupNoticeLine = lazy(
@@ -47,12 +46,6 @@ export function ShellAccountChecks() {
   useEffect(() => {
     if (changeRequired) router.replace(PASSWORD_CHANGE_ROUTE);
   }, [changeRequired, router]);
-  // Keep the reference store's cloud flag with the signed-in viewer; code
-  // outside React reads the same store for neutral cloud refusals.
-  useEffect(() => {
-    setReferenceViewer(referenceViewerFor(self), { cloud });
-  }, [self, cloud]);
-  useEffect(() => () => setReferenceViewer("member", { cloud: false }), []);
 
   // R18: the cloud customer never sees the email setup notice or the status
   // read that exists only for it.

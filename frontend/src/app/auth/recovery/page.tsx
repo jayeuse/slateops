@@ -41,7 +41,7 @@ export default function RecoveryPage() {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [passwordLengthInvalid, setPasswordLengthInvalid] = useState(false);
-  const rules = usePasswordRules(true);
+  const rules = usePasswordRules(recoveryToken !== null);
   const [passwordRuleError, setPasswordRuleError] = useState("");
   const [mismatch, setMismatch] = useState(false);
   const [requested, setRequested] = useState(false);
@@ -204,6 +204,7 @@ export default function RecoveryPage() {
                       autoComplete="new-password"
                       type="password"
                       minLength={rules ? undefined : 12}
+                      maxLength={rules ? undefined : 128}
                       required
                       disabled={pending}
                       value={password}

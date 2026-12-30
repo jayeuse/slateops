@@ -176,8 +176,9 @@ export function endSignInsCopy({
     return {
       button: "Sign out other sessions",
       title: "Sign out other sessions?",
-      description:
-        "Your other devices will need to sign in again. This session stays signed in.",
+      description: cloud
+        ? "Your other devices are signed out of this organization. This session stays signed in."
+        : "Your other devices will need to sign in again. This session stays signed in.",
       confirm: "Sign out other sessions",
     };
   if (cloud)

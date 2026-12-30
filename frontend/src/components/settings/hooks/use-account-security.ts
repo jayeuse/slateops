@@ -17,6 +17,8 @@ import {
   accountSessionsOptions,
   platformKeys,
 } from "@/components/systems/platform/adapters/platform-queries";
+import type { PasswordRules } from "@/lib/auth-api";
+import { passwordRuleFailure } from "@/lib/password-rules";
 import { useErrorText } from "@/lib/use-error-text";
 import {
   hasValidPasswordLength,
@@ -118,19 +120,32 @@ export function useAccountSecurity() {
     setPasswordSessionNote("");
   }
 
-  async function submitPassword(event: FormEvent<HTMLFormElement>) {
+  async function submitPassword(
+    event: FormEvent<HTMLFormElement>,
+    rules: PasswordRules | null,
+  ) {
     event.preventDefault();
     if (!accountId || securityMutationPending) return;
     const missingCurrentPassword = !currentPassword;
-    const invalidNewPassword = !hasValidPasswordLength(newPassword);
+    const newPasswordFailure = rules
+      ? passwordRuleFailure(rules, newPassword)
+      : hasValidPasswordLength(newPassword)
+        ? null
+        : PASSWORD_LENGTH_MESSAGE;
     setPasswordFeedback("");
     setPasswordSessionNote("");
     setCurrentPasswordError(
       missingCurrentPassword ? "Enter your current password." : "",
     );
-    setNewPasswordError(invalidNewPassword ? PASSWORD_LENGTH_MESSAGE : "");
+    setNewPasswordError(newPasswordFailure ?? "");
     setPasswordFormError("");
-    if (missingCurrentPassword || invalidNewPassword) {
+    if (missingCurrentPassword || newPasswordFailure) {
+      if (rules)
+        document
+          .getElementById(
+            missingCurrentPassword ? "current-password" : "new-password",
+          )
+          ?.focus();
       return;
     }
 
@@ -262,7 +277,11 @@ export function useAccountSecurity() {
       formReference: passwordFormFailure?.reference,
       feedback: passwordFeedback,
       sessionNote: passwordSessionNote,
-      submit: (event: FormEvent<HTMLFormElement>) => void submitPassword(event),
+      /** `rules` are the cloud's own; null keeps the length rule alone. */
+      submit: (
+        event: FormEvent<HTMLFormElement>,
+        rules: PasswordRules | null,
+      ) => void submitPassword(event, rules),
     },
     sessions: {
       list: activeSessions,

@@ -1,6 +1,7 @@
 import { Alert } from "@/components/ui/alert";
 import type { LifecyclePurgePreview } from "@/lib/lifecycle";
 import { formatWorkspaceDateTime, type WorkspaceRegion } from "@/lib/date-time";
+import { referenceViewerIsCloud } from "@/lib/reference-viewer";
 
 const entityLabels: Record<string, readonly [string, string]> = {
   boards: ["Board", "Boards"],
@@ -85,12 +86,15 @@ export function LifecyclePurgeReview({
             : `${impact.worksheet_count} sheets will be removed.`}
         </p>
       ) : null}
-      <p className="text-muted-foreground text-sm break-words">
-        Last successful backup:{" "}
-        {last_successful_backup_at === null
-          ? "No successful backup recorded."
-          : `${formatWorkspaceDateTime(last_successful_backup_at, region)} · ${region.timezone}`}
-      </p>
+      {/* The backup is of the whole server: no cloud customer can use it. */}
+      {referenceViewerIsCloud() ? null : (
+        <p className="text-muted-foreground text-sm break-words">
+          Last successful backup:{" "}
+          {last_successful_backup_at === null
+            ? "No successful backup recorded."
+            : `${formatWorkspaceDateTime(last_successful_backup_at, region)} · ${region.timezone}`}
+        </p>
+      )}
       {impact.external_impacts.length > 0 ? (
         <div className="space-y-2 text-sm">
           <p className="font-medium">Links to other records</p>

@@ -174,6 +174,19 @@ export function cloudHiddenManageItem(id: string): boolean {
   return id === "email" || id === "backup" || id === "updates";
 }
 
+/** An address of one of those sections: `view=` with any name it answers to. */
+export function cloudHiddenManageView(
+  view: string | null | undefined,
+): boolean {
+  const name = view?.toLowerCase();
+  return (
+    name !== undefined &&
+    (cloudHiddenManageItem(name) ||
+      name === "licensing" ||
+      name === "updates & licensing")
+  );
+}
+
 /**
  * The departments whose audit a person may read when Audit is scoped (MD12).
  * The audit list admits an administrator for the whole organization (null),
@@ -273,16 +286,8 @@ function sectionFor(
       ? (sandboxLegacySections[requested.toLowerCase()] ??
         requested.toLowerCase())
       : requested;
-  if (definition.id === "manage" && cloud) {
-    const normalized = requested?.toLowerCase();
-    if (
-      normalized === "backup" ||
-      normalized === "email" ||
-      normalized === "updates" ||
-      normalized === "licensing"
-    )
-      return definition.defaultItem;
-  }
+  if (definition.id === "manage" && cloud && cloudHiddenManageView(requested))
+    return definition.defaultItem;
   if (definition.id === "manage" && requested?.toLowerCase() === "backup")
     return "backup";
   if (definition.id === "manage" && requested?.toLowerCase() === "licensing")
