@@ -1,6 +1,6 @@
 # Cloud accounts: registration, organizations, plans and licenses
 
-> **Status: in progress (2026-12-30).** Built: S1 (licenses on accounts, the editable levels, and the Accounts, Licenses and Plan pages) and S2 (making an organization, and the Organizations page with pause and resume). S3 to S7 are open.
+> **Status: in progress (2026-12-30).** Built: S1 (licenses on accounts, the editable levels, and the Accounts, Licenses and Plan pages), S2 (making an organization, and the Organizations page with pause and resume) and S3 (change of owner, and leaving). S4 to S7 are open.
 
 Anyone gets an account, makes one organization or joins others, and has a license on their own account. This spec needs [cloud-permissions.md](cloud-permissions.md) first. The wider plan is [cloud-service.md](../plans/cloud-service.md) (slices C3 and C4).
 
@@ -43,7 +43,7 @@ Anyone gets an account, makes one organization or joins others, and has a licens
 - **O2. One own organization** for each account, at each level. Joining others has no limit.
 - **O3. An organization always has an owner.** The app refuses each action that takes the last owner away. The server admin can disable the account of an owner only after a change of owner, or while the organization is paused. A paused organization with a disabled owner cannot resume before the account is enabled.
 - **O4. Change of owner.** The owner offers the organization to an active member who is not a guest and who owns no organization. The owner gives the password again. The member accepts within 7 days. The offer ends when the membership changes. The earlier owner stays an administrator.
-- **O5. Leaving.** A person can leave an organization alone. The owner cannot leave before a change of owner.
+- **O5. Leaving.** A person can leave an organization alone, also while it is read-only. The owner cannot leave before a change of owner. An administrator cannot bring back a person who left; the person needs a new invitation and accepts it.
 - **O6. Email invitations.** The answer is the same for each address that is not in the organization yet, also when an account exists. The organization sees only the typed email until the person accepts. A person can have waiting invitations from several organizations.
 - **O7. Email limit.** An organization of an owner on Free sends 10 invitation emails a day, and with a license 100. A repeated email counts. The server also has one limit for all organizations together. The page Licenses holds these numbers.
 - **O8. Paused.** The server admin can pause an organization or disable an account, with a reason that only the server admin sees. People then see "This organization is paused" and the support address. All requests, live events and background work of the organization stop. No data changes. Two things go on: old security events still end after their set time, and the owner still sees their own plan with its use.
@@ -107,7 +107,7 @@ They show no record, message, file name or department name.
 | `licensing/limits.py` | `require_first_organization` applies only to on-premise. The cloud checks "one own organization". `require_person` locks the count. The words "Desk" and "Manage → Updates & licensing" become "Free" and "Plan". |
 | `operations/create_organization.py` | `provision()` moves into the app, for a signed-in account. The command keeps working. |
 | `access/users/service.py` | Invitations follow O6. |
-| New tables | `account_licenses`, `license_levels`, `identity_recovery_codes`, `identity_recovery_waits`, `registration_codes`, `organization_invite_links`, `organization_join_requests`, `organization_owner_offers`, and two columns for the accepted terms. The organization tables have `org_id` and row-level security. |
+| New tables | `account_licenses`, `license_levels`, `identity_recovery_codes`, `identity_recovery_waits`, `registration_codes`, `organization_invite_links`, `organization_join_requests`, two columns for the accepted terms, and one column on `memberships` for the end of an offer to become the owner (at most one open offer for each organization). The organization tables have `org_id` and row-level security. |
 | New pages | `/register`, `/join`, "Create an organization", account settings → Plan, Access → Invite links |
 
 ## Acceptance criteria

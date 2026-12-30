@@ -16,7 +16,9 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
     <div
       className={cn(
         "flex min-w-0 flex-col gap-4 xl:min-h-0 xl:overflow-hidden",
-        inShell ? "xl:-my-7 xl:flex-1 xl:py-3" : "xl:h-[calc(100dvh-7.25rem)]",
+        inShell
+          ? "xl:-mb-7 xl:flex-1 xl:py-3 xl:first:-mt-7"
+          : "xl:h-[calc(100dvh-7.25rem)]",
       )}
     >
       {children}

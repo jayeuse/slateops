@@ -122,6 +122,20 @@ const notices = {
     subjectType: "user",
     scheduledFor: null,
   },
+  ownerOffer: {
+    ...common,
+    subjectId: ids.user,
+    kind: "owner-offer",
+    subjectType: "user",
+    scheduledFor: null,
+  },
+  ownerChanged: {
+    ...common,
+    subjectId: ids.otherUser,
+    kind: "owner-changed",
+    subjectType: "user",
+    scheduledFor: null,
+  },
 } satisfies Record<string, Notification>;
 
 const report = {
@@ -284,6 +298,18 @@ const titles: {
     name: "an access change reads no person",
     item: notices.accessChanged,
     title: "Your access changed",
+    reads: [],
+  },
+  {
+    name: "an ownership offer reads no person",
+    item: notices.ownerOffer,
+    title: "Ownership offer",
+    reads: [],
+  },
+  {
+    name: "a new owner notice reads no person",
+    item: notices.ownerChanged,
+    title: "New owner",
     reads: [],
   },
 ];

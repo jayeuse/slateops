@@ -142,6 +142,18 @@ class AccessChangedNotificationResponse(NotificationResponse):
     scheduled_for: None
 
 
+class OwnerOfferNotificationResponse(NotificationResponse):
+    kind: Literal["owner-offer"]
+    subject_type: Literal["user"]
+    scheduled_for: None
+
+
+class OwnerChangedNotificationResponse(NotificationResponse):
+    kind: Literal["owner-changed"]
+    subject_type: Literal["user"]
+    scheduled_for: None
+
+
 NotificationItem = Annotated[
     ReportNotificationResponse
     | FailedReportNotificationResponse
@@ -152,6 +164,8 @@ NotificationItem = Annotated[
     | InvitationAcceptedNotificationResponse
     | SandboxPublishedNotificationResponse
     | AccessChangedNotificationResponse
+    | OwnerOfferNotificationResponse
+    | OwnerChangedNotificationResponse
     | AutomationNoticeNotificationResponse
     | CommsNotificationResponse,
     Field(discriminator="kind"),
@@ -223,20 +237,23 @@ def _response(
             **common, "kind": notification.kind, "org_id": notification.org_id,
             "conversation_id": refs[notification.id], "message_id": notification.subject_id,
         })
+    if notification.kind == NotificationKind.OWNER_OFFER:
+        if (work is not None or notification.subject_type != "user"
+                or notification.subject_id != notification.recipient_id):
+            raise _not_found()
+        return OwnerOfferNotificationResponse(**common, kind="owner-offer")
+    if notification.kind == NotificationKind.OWNER_CHANGED:
+        if work is not None or notification.subject_type != "user":
+            raise _not_found()
+        return OwnerChangedNotificationResponse(**common, kind="owner-changed")
     if notification.kind == NotificationKind.ACCESS_CHANGED:
-        if (
-            work is not None
-            or notification.subject_type != "user"
-            or notification.subject_id != notification.recipient_id
-        ):
+        if (work is not None or notification.subject_type != "user"
+                or notification.subject_id != notification.recipient_id):
             raise _not_found()
         return AccessChangedNotificationResponse(**common, kind="access-changed")
     if notification.kind == NotificationKind.SANDBOX_PUBLISHED:
-        sequences = (
-            sandbox_sequences
-            if sandbox_sequences is not None
-            else version_sequences(db, {notification.subject_id})
-        )
+        sequences = (sandbox_sequences if sandbox_sequences is not None
+                     else version_sequences(db, {notification.subject_id}))
         sequence = sequences.get(notification.subject_id)
         if work is not None or notification.subject_type != "sandbox_version" or sequence is None:
             raise _not_found()
@@ -248,11 +265,8 @@ def _response(
             raise _not_found()
         return InvitationAcceptedNotificationResponse(**common, kind="invitation-accepted")
     if notification.kind == NotificationKind.RECORD_ASSIGNED:
-        modules = (
-            record_modules
-            if record_modules is not None
-            else record_module_ids(db, {notification.subject_id})
-        )
+        modules = (record_modules if record_modules is not None
+                   else record_module_ids(db, {notification.subject_id}))
         module_id = modules.get(notification.subject_id)
         if work is not None or notification.subject_type != "record" or module_id is None:
             raise _not_found()
@@ -379,41 +393,26 @@ def list_notifications(
         )
 
     post_ids = {
-        work.post_id
-        for _, work in page_entries
+        work.post_id for _, work in page_entries
         if work is not None and work.kind == WorkKind.POST_PUBLISH and work.post_id is not None
     }
-    post_board_ids = (
-        {
-            post_id: board_id
-            for post_id, board_id in db.execute(
-                select(BoardPost.id, BoardPost.board_id).where(BoardPost.id.in_(post_ids))
-            )
-        }
-        if post_ids
-        else {}
-    )
+    post_board_ids = {
+        post_id: board_id for post_id, board_id in db.execute(
+            select(BoardPost.id, BoardPost.board_id).where(BoardPost.id.in_(post_ids)))
+    } if post_ids else {}
     reminder_events = _reminder_events(
         db,
         {
-            work.reminder_id
-            for _, work in page_entries
-            if work is not None
-            and work.kind == WorkKind.EVENT_REMINDER
+            work.reminder_id for _, work in page_entries
+            if work is not None and work.kind == WorkKind.EVENT_REMINDER
             and work.reminder_id is not None
         },
     )
     record_modules = record_module_ids(
-        db,
-        {item.subject_id for item in result.items if item.kind == NotificationKind.RECORD_ASSIGNED},
+        db, {i.subject_id for i in result.items if i.kind == NotificationKind.RECORD_ASSIGNED}
     )
     sandbox_sequences = version_sequences(
-        db,
-        {
-            item.subject_id
-            for item in result.items
-            if item.kind == NotificationKind.SANDBOX_PUBLISHED
-        },
+        db, {i.subject_id for i in result.items if i.kind == NotificationKind.SANDBOX_PUBLISHED}
     )
     comms_refs = current_references(
         db, user, [i.id for i in result.items if i.kind in COMMS_KINDS]

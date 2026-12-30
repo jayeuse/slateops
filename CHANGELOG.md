@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: in the coming cloud service, the owner can give an organization to another member, and a person can leave an organization. Installations at a customer do not change. (#410)
 - Internal: in the coming cloud service, each person can make one own organization, and the server administrator can see all organizations and pause one. Installations at a customer do not change. (#409)
 - Internal: in the coming cloud service, a license belongs to an account. The server administrator gives licenses and sets the numbers of each level, and each person sees their own plan. Installations at a customer do not change. (#408)
 - Internal: in the coming cloud service, the pages of an organization speak only of that organization, and everyone can read the password and sign-in rules. Installations at a customer do not change. (#407)
@@ -255,6 +256,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- The license notice no longer touches the title of Account settings and Preferences. (#410)
 - The access of an organization owner has no end date. (#406)
 - An installation that stopped right after its first backup can now continue. (#403)
 - A data reset waits a moment for busy tables, so it no longer stops halfway. (#349)

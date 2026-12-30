@@ -28,6 +28,7 @@ import {
   isServerAdmin,
   requestSessionRecheck,
   selectOrganization,
+  organizationLeftEvent,
   serverMfaRequiredEvent,
   sessionRecheckEvent,
   signOut,
@@ -335,6 +336,8 @@ export function AppPage({ children }: AppPageProps) {
   const mounted = useRef(false);
   const identityReload = useRef(false);
   const coverOrganizationSwitch = useRef<(() => void) | null>(null);
+  // The person left the mounted organization; the next check clears it.
+  const organizationLeft = useRef(false);
   const curtain = useRef<HTMLDialogElement | null>(null);
   const protectedWorkspace = useRef<HTMLDivElement | null>(null);
   const queue = useRef<CheckQueue>({
@@ -489,6 +492,12 @@ export function AppPage({ children }: AppPageProps) {
       setRetryVersion((version) => version + 1);
     };
 
+    function onOrganizationLeft() {
+      if (signOutAccepted.current) return;
+      organizationLeft.current = true;
+      coverOrganizationSwitch.current?.();
+    }
+
     function onServerMfaRequired() {
       if (signOutAccepted.current) return;
       forceServerMfa.current = true;
@@ -503,6 +512,7 @@ export function AppPage({ children }: AppPageProps) {
     window.addEventListener("blur", concealCredentials);
     window.addEventListener("focus", recheckInBackground);
     window.addEventListener(sessionRecheckEvent, recheckInBackground);
+    window.addEventListener(organizationLeftEvent, onOrganizationLeft);
     window.addEventListener(serverMfaRequiredEvent, onServerMfaRequired);
     document.addEventListener("visibilitychange", onVisibilityChange);
     const stopIdentityChanges = subscribeIdentityChanges(
@@ -512,6 +522,7 @@ export function AppPage({ children }: AppPageProps) {
       window.removeEventListener("blur", concealCredentials);
       window.removeEventListener("focus", recheckInBackground);
       window.removeEventListener(sessionRecheckEvent, recheckInBackground);
+      window.removeEventListener(organizationLeftEvent, onOrganizationLeft);
       window.removeEventListener(serverMfaRequiredEvent, onServerMfaRequired);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       stopIdentityChanges();
@@ -944,6 +955,7 @@ export function AppPage({ children }: AppPageProps) {
           // Another organization's drafts and notices never carry over.
           const contextChanged =
             accountChanged ||
+            (organizationLeft.current && previousUserId !== null) ||
             ((result === "valid" || isAccountRoute(requested.pathname)) &&
               previousUserId !== null &&
               organizationIdRef.current !== null &&
@@ -965,6 +977,9 @@ export function AppPage({ children }: AppPageProps) {
           if (contextChanged) {
             const cleanup =
               clearVerifiedWorkspaceSessionSnapshot(previousUserId);
+            // Before the wait: a newer check may take over, and the next
+            // organization keeps its own drafts.
+            organizationLeft.current = false;
             verifiedUserIdRef.current = null;
             setVerifiedUserId(null);
             setChecking(true);
@@ -989,7 +1004,7 @@ export function AppPage({ children }: AppPageProps) {
               } catch {
                 setForceFallback(true);
               }
-              if (accountChanged) {
+              if (contextChanged) {
                 organizationIdRef.current = null;
                 setOrganizationId(null);
               }

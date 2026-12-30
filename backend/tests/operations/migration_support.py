@@ -37,6 +37,7 @@ _REVISION_COMMANDS = {"upgrade": command.upgrade, "downgrade": command.downgrade
 _LATER_COLUMNS = (
     ("users", "password_change_required_at"),
     ("memberships", "worksheets_released_at"),
+    ("memberships", "owner_offer_expires_at"),
 )
 # `BoardCard` maps its event and tab columns from b4d98e6f9fc5 on.
 _LATER_CARD_COLUMNS = (

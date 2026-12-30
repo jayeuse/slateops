@@ -30,6 +30,36 @@
     "path": "/api/users/{param}/avatar"
   },
   {
+    "adapter": "frontend/src/components/systems/platform/adapters/owner-api.ts",
+    "function": "acceptOwnerOffer",
+    "method": "POST",
+    "path": "/api/auth/owner-offer/accept"
+  },
+  {
+    "adapter": "frontend/src/components/systems/platform/adapters/owner-api.ts",
+    "function": "cancelOwnerOffer",
+    "method": "DELETE",
+    "path": "/api/auth/owner-offer"
+  },
+  {
+    "adapter": "frontend/src/components/systems/platform/adapters/owner-api.ts",
+    "function": "createOwnerOffer",
+    "method": "POST",
+    "path": "/api/auth/owner-offer"
+  },
+  {
+    "adapter": "frontend/src/components/systems/platform/adapters/owner-api.ts",
+    "function": "getOwnerOffer",
+    "method": "GET",
+    "path": "/api/auth/owner-offer"
+  },
+  {
+    "adapter": "frontend/src/components/systems/platform/adapters/owner-api.ts",
+    "function": "leaveOrganization",
+    "method": "POST",
+    "path": "/api/auth/leave-organization"
+  },
+  {
     "adapter": "frontend/src/components/systems/platform/adapters/plan-api.ts",
     "function": "getMyPlan",
     "method": "GET",

@@ -504,3 +504,18 @@ test("a cloud refusal to restore an account says who can, and names no other org
   );
   expect(words).not.toContain("another organization");
 });
+
+test("a restore refusal for a person who left says to invite them again", () => {
+  const refusal = new ApiError(
+    409,
+    "This person left the organization. Invite them again.",
+    {
+      code: "person_left",
+      message: "This person left the organization. Invite them again.",
+    },
+    "person_left",
+  );
+  expect(
+    peopleErrorMessage(refusal, "Could not restore this person.", true),
+  ).toBe("This person left the organization. Invite them again.");
+});

@@ -19,6 +19,7 @@ import { SaveFooter } from "@/components/ui/save-footer";
 import { SettingsRow } from "@/components/ui/settings-row";
 import EmailChange from "./components/email-change";
 import { IdentitySection } from "./components/identity";
+import { MembershipSection } from "./components/membership-section";
 import { PasswordDialog } from "./components/password-dialog";
 import { PlanSection } from "./components/plan-section";
 import { FactValue, focusReturn, SettingsFrame } from "./components/rows";
@@ -160,12 +161,16 @@ export default function AccountSettings() {
             />
           )}
         </section>
-        <div className="flex min-w-0 flex-col gap-4 xl:min-h-0">
+        {/* The cloud has more cards here, so the column scrolls and Sign-in keeps
+            a useful height on a low screen. */}
+        <div
+          className={`flex min-w-0 flex-col gap-4 xl:min-h-0 ${cloud ? "xl:-m-1 xl:overflow-y-auto xl:overscroll-contain xl:p-1" : ""}`}
+        >
           <section
             id="security"
             aria-labelledby={securityTitleId}
             data-slot="card"
-            className="slim-ui bg-card shadow-card border-border rounded-container flex min-w-0 scroll-mt-2 flex-col border [--row-label:6.5rem] xl:min-h-0 xl:flex-1 xl:overflow-hidden"
+            className={`slim-ui bg-card shadow-card border-border rounded-container flex min-w-0 scroll-mt-2 flex-col border [--row-label:6.5rem] xl:flex-1 xl:overflow-hidden ${cloud ? "xl:min-h-80" : "xl:min-h-0"}`}
           >
             <div className="flex min-h-11 shrink-0 items-center px-4">
               <h2
@@ -219,7 +224,16 @@ export default function AccountSettings() {
               />
             </div>
           </section>
-          {/* The server admin owns no organization, so no plan counts for them. */}
+          {/* The server admin owns no organization, so no membership or plan counts for them. */}
+          {cloud &&
+          !isServerAdmin(identity.data) &&
+          identity.data?.currentOrganization ? (
+            <MembershipSection
+              userId={identity.data.id}
+              organization={identity.data.currentOrganization}
+              region={region.display}
+            />
+          ) : null}
           {cloud && !isServerAdmin(identity.data) ? (
             <PlanSection region={region.display} />
           ) : null}

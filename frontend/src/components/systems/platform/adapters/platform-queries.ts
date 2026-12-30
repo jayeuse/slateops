@@ -471,6 +471,12 @@ export function notificationTitleOptions(item: Notification, userId?: string) {
           case "access-changed":
             title = "Your access changed";
             break;
+          case "owner-offer":
+            title = "Ownership offer";
+            break;
+          case "owner-changed":
+            title = "New owner";
+            break;
           case "automation-notice":
             title =
               item.message && item.message.trim()

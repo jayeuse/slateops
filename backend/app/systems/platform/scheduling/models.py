@@ -253,6 +253,8 @@ class NotificationKind(StrEnum):
     COMMS_THREAD_REPLY = "comms-thread-reply"
     COMMS_KEYWORD = "comms-keyword"
     AUTOMATION_NOTICE = "automation-notice"
+    OWNER_OFFER = "owner-offer"
+    OWNER_CHANGED = "owner-changed"
 
 
 class InAppNotification(BaseModel):
@@ -301,7 +303,10 @@ class InAppNotification(BaseModel):
             "(kind = 'part-stopped' AND subject_type = 'system_health_sample' "
             "AND work_id IS NULL AND org_id IS NULL) OR "
             "(kind = 'new-release' AND subject_type = 'update_status' "
-            "AND work_id IS NULL AND org_id IS NULL)",
+            "AND work_id IS NULL AND org_id IS NULL) OR "
+            "(kind = 'owner-offer' AND subject_type = 'user' AND work_id IS NULL "
+            "AND subject_id = recipient_id) OR "
+            "(kind = 'owner-changed' AND subject_type = 'user' AND work_id IS NULL)",
             name="ck_in_app_notifications_reference",
         ),
         UniqueConstraint("work_id", "recipient_id", name="uq_in_app_notifications_work_recipient"),

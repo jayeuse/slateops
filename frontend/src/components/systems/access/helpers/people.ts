@@ -876,6 +876,8 @@ export function peopleErrorMessage(
       return "Only administrators can change people. Reload the page to check your access.";
     if (error.status === 404)
       return "This person no longer exists. Close the panel to refresh the list.";
+    if (error.status === 409 && error.code === "person_left")
+      return "This person left the organization. Invite them again.";
     if (error.status === 409 && typeof error.details === "string")
       return error.details.endsWith(".") ? error.details : `${error.details}.`;
   }

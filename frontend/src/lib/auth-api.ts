@@ -124,6 +124,11 @@ export const sessionRecheckEvent = "slateops:session-recheck";
 export function requestSessionRecheck() {
   window.dispatchEvent(new Event(sessionRecheckEvent));
 }
+export const organizationLeftEvent = "slateops:organization-left";
+/** The person ended their own membership: nothing of that organization stays. */
+export function announceOrganizationLeft() {
+  window.dispatchEvent(new Event(organizationLeftEvent));
+}
 export const serverMfaRequiredEvent = "slateops:server-mfa-required";
 export function requestServerMfaGate() {
   window.dispatchEvent(new Event(serverMfaRequiredEvent));

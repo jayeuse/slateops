@@ -90,6 +90,7 @@ def _cleanup(
                 delete(IdentityMfaObservation).where(IdentityMfaObservation.user_id.in_(user_ids))
             )
         if org_ids:
+            db.execute(delete(AuditLog).where(AuditLog.org_id.in_(org_ids)))
             db.execute(delete(Membership).where(Membership.org_id.in_(org_ids)))
             db.execute(delete(WorkspaceProfile).where(WorkspaceProfile.id.in_(org_ids)))
         if user_ids:
@@ -536,6 +537,46 @@ def test_disable_enable_and_end_sessions_and_owner_and_admin_refusals(
                     )
                     is not None
                 )
+    finally:
+        _cleanup(policy_world, user_ids=user_ids, org_ids=org_ids)
+
+
+def test_disabling_an_account_ends_the_ownership_offers_it_has(
+    policy_world: PolicyWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Break: an offer outlives a disabled account and works again after enable.
+    headers = _cloud_headers(policy_world, monkeypatch)
+    expires_at = utc_now() + timedelta(days=5)
+    user_ids: list[UUID] = []
+    org_ids: list[UUID] = []
+    with Session(policy_world.owner) as db:
+        first = create_organization(db, display_name="Offered Org")
+        second = create_organization(db, display_name="Other Offered Org")
+        candidate, offered = create_member(db, first, "member")
+        create_member(db, second, "member", user=candidate)
+        other, other_offer = create_member(db, second, "member")
+        offered.owner_offer_expires_at = expires_at
+        other_offer.owner_offer_expires_at = expires_at
+        user_ids.extend([candidate.id, other.id])
+        org_ids.extend([first.id, second.id])
+        db.commit()
+        candidate_id, offered_id, other_offer_id = candidate.id, offered.id, other_offer.id
+
+    try:
+        with _without_membership(policy_world):
+            for action, body in (
+                ("disable", {"password": policy_world.password, "reason": "Security review"}),
+                ("enable", {"password": policy_world.password}),
+            ):
+                answer = policy_world.client.post(
+                    f"/api/server/accounts/{candidate_id}/{action}", headers=headers, json=body
+                )
+                assert answer.status_code == 200, answer.text
+                with Session(policy_world.owner) as db:
+                    ended = db.get(Membership, offered_id)
+                    kept = db.get(Membership, other_offer_id)
+                    assert ended is not None and ended.owner_offer_expires_at is None
+                    assert kept is not None and kept.owner_offer_expires_at == expires_at
     finally:
         _cleanup(policy_world, user_ids=user_ids, org_ids=org_ids)
 

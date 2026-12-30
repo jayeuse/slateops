@@ -128,6 +128,10 @@ class Membership(BaseModel):
             "uq_memberships_user_pending", "user_id", unique=True,
             postgresql_where=text("status = 'pending' AND is_deleted IS FALSE"),
         ),
+        Index(
+            "uq_memberships_owner_offer", "org_id", unique=True,
+            postgresql_where=text("owner_offer_expires_at IS NOT NULL"),
+        ),
         CheckConstraint("role IN ('admin', 'member', 'guest')", name="ck_memberships_role"),
         CheckConstraint(
             "status IN ('pending', 'active', 'disabled')", name="ck_memberships_status"
@@ -162,6 +166,8 @@ class Membership(BaseModel):
     worksheets_released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     former_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     former_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Set only on the one open ownership transfer offer of the organization.
+    owner_offer_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PlatformOperator(BaseModel):

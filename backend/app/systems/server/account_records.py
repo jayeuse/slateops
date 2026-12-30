@@ -16,8 +16,8 @@ from app.common.dependencies.auth import CurrentIdentity
 from app.core.base_model import utc_now
 from app.core.integrations.supabase_auth import SupabaseAuthUnavailable
 from app.systems.access.identity.session_revocation import revoke_user_sessions
-from app.systems.access.users.coordination import advance_token_cutoff
-from app.systems.access.users.models import PlatformOperator, User, UserStatus
+from app.systems.access.users.coordination import advance_token_cutoff, end_owner_offer
+from app.systems.access.users.models import Membership, PlatformOperator, User, UserStatus
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import append_security_event
@@ -354,6 +354,17 @@ def disable_account(
         target.status = UserStatus.DISABLED.value
         target.performed_by = actor_id
         advance_token_cutoff(target)
+        for offered in db.scalars(
+            select(Membership)
+            .where(
+                Membership.user_id == target.id,
+                Membership.owner_offer_expires_at.is_not(None),
+            )
+            .order_by(Membership.id)
+            .execution_options(populate_existing=True)
+            .with_for_update(of=Membership)
+        ):
+            end_owner_offer(offered)
         revoked = revoke_user_sessions(db, target.id, except_session_id=None)
         record_event(
             db,
