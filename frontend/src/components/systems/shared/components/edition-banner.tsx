@@ -73,8 +73,8 @@ export function editionBannerCopy(
 /**
  * The edition banner (spec editions.md ED-12). Everyone sees the warning and
  * the read-only state; administrators also see the grace period and a limit
- * at 80% or more. On premise it links to Updates & licensing; the cloud names
- * the plan and waits for the Plan page in a later slice.
+ * at 80% or more. On premise it links to Updates & licensing; in the cloud it
+ * links the owner to their Plan page.
  */
 export function EditionBanner() {
   const license = useLicense();
