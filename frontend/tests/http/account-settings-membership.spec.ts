@@ -3,6 +3,10 @@ import { wireWorkspace } from "../helpers/wire";
 import { deskLicense } from "./helpers/license";
 import { mockMfa } from "./helpers/mfa";
 import {
+  installOpenViewEventSource,
+  sendOpenViewEvent,
+} from "./helpers/openview-event-source";
+import {
   installProfileApi,
   profileSelf,
   profileUserA,
@@ -577,6 +581,50 @@ test("leaving covers the page at once and clears the organization's drafts", asy
   ).toBeNull();
   // Nothing of the workspace stays mounted behind the choice.
   await expect(page.getByLabel("Slate Operations workspace")).toHaveCount(0);
+});
+
+test("the open page of the old owner changes when the person accepts", async ({
+  page,
+}) => {
+  let accepted = false;
+  await installOpenViewEventSource(page);
+  await setupCloudSettings(page, {
+    role: "admin",
+    owner: true,
+    currentOwner: () => !accepted,
+  });
+  await page.route("**/api/auth/owner-offer", (route) =>
+    route.fulfill({
+      json: accepted
+        ? { owner: false, offer: null }
+        : {
+            owner: true,
+            offer: {
+              person: { id: benId, name: "Ben Cruz" },
+              for_you: false,
+              expires_at: expiresAt,
+              plan: null,
+            },
+          },
+    }),
+  );
+  await page.goto("/settings");
+  const section = membershipSection(page);
+  await expect(
+    section.getByRole("button", { name: "Cancel offer" }),
+  ).toBeVisible();
+
+  accepted = true;
+  await sendOpenViewEvent(page, "invalidate", {
+    entity: "in_app_notifications",
+  });
+  await expect(section).toContainText("Administrator");
+  await expect(
+    section.getByRole("button", { name: "Cancel offer" }),
+  ).toHaveCount(0);
+  await expect(
+    section.getByRole("button", { name: "Leave organization…" }),
+  ).toBeEnabled();
 });
 
 test("the plan notice stays clear of the page title", async ({ page }) => {

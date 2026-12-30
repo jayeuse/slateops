@@ -13,6 +13,7 @@ import {
   type OwnerOfferResponse,
 } from "@/components/systems/platform/adapters/owner-api";
 import { myPlanOptions } from "@/components/systems/platform/adapters/plan-api";
+import { subscribeWorkspaceUpdates } from "@/components/systems/shared/adapters/invalidation-events";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { LoadingRegion } from "@/components/ui/loading-region";
@@ -28,6 +29,7 @@ import {
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 import { reportDone } from "@/lib/feedback";
 import { setCurrentOrganizationId } from "@/lib/organization-context";
+import { refreshQueriesAfterEvent } from "@/lib/query-refresh";
 import { useErrorText } from "@/lib/use-error-text";
 
 import {
@@ -96,6 +98,28 @@ export function MembershipSection({
     title.current?.scrollIntoView({ block: "start" });
     title.current?.focus({ preventScroll: true });
   }, []);
+
+  // Another person accepts, declines or cancels while this page is open.
+  useEffect(() => {
+    if (hasLeft) return;
+    const refresh = () => {
+      for (const queryKey of [
+        ownerOfferKeys.current(organization.orgId),
+        openViewKeys.authMe(),
+        myPlanOptions().queryKey,
+      ])
+        void refreshQueriesAfterEvent(queryClient, queryKey);
+    };
+    return subscribeWorkspaceUpdates((event) => {
+      if (
+        event.type === "resync" ||
+        event.entity === "in_app_notifications" ||
+        event.entity === "users" ||
+        event.entity === "workspace_profiles"
+      )
+        refresh();
+    }, refresh);
+  }, [hasLeft, organization.orgId, queryClient]);
 
   const day = (value: string) => formatWorkspaceDate(value, region);
 
