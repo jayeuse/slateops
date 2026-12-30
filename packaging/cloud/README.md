@@ -13,7 +13,7 @@ These commands put Slate Operations on one Ubuntu server: the database, file sto
 ## Before you start
 
 - A new Ubuntu 24.04 or 26.04 server (Intel or AMD) with 2 GB of memory and a 30 GB disk or more.
-- A web address that points to the server. Let's Encrypt must reach ports 80 and 443 from the internet. Open no other port.
+- A web address that points to the server. Let's Encrypt must reach ports 80 and 443 from the internet. For SSH, open port 22 only to your own network address. Open no other port.
 - A GitHub token with only the `read:packages` permission, because the images are private.
 - A release tag, for example `v1.2.3` or a test tag such as `v1.2.3-rc.1`.
 

@@ -63,6 +63,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |
 | [cloud-one-server](plans/cloud-one-server.md) | in progress | #403 |
 | [cloud-pilot](plans/cloud-pilot.md) | proposed | — |
+| [cloud-service](plans/cloud-service.md) | proposed | — |
 | [codebase-consolidation](plans/codebase-consolidation.md) | done | #241 to #342 |
 | [codebase-consolidation-part-2](plans/codebase-consolidation-part-2.md) | done | #276 to #289 |
 | [codebase-consolidation-part-3](plans/codebase-consolidation-part-3.md) | done | #290 to #296 |

@@ -1,6 +1,6 @@
 # Cloud on one server
 
-> **Status: in progress (2026-12-30), PR #403.** Stage 1 slices S1 to S3 are built. No server runs yet. Each later stage needs the owner's approval.
+> **Status: in progress (2026-12-30), PR #403.** Stage 1 slices S1 to S3 and S5 are built. The pilot server runs a test release; the Stage 2 checks and slice S4 are open. Each later stage needs the owner's approval.
 
 This plan puts Slate Operations on one EC2 server with one database. Later, all customer organizations live in that one installation.
 
@@ -21,7 +21,7 @@ This plan puts Slate Operations on one EC2 server with one database. Later, all 
 | Item | Reason |
 |---|---|
 | Hosted Supabase (database, Auth, Storage, Realtime) | See [Where the database lives](#where-the-database-lives) |
-| Self-serve sign-up and online payment | Invitation only until customers ask for more |
+| Registration and online payment | See [cloud-service.md](cloud-service.md) |
 | A second server, Kubernetes, or a load balancer | One server is enough for the pilot |
 | Arm servers | The release workflow builds `linux/amd64` images only |
 | Real personal data in the pilot | Stage 3 must finish first |
@@ -128,7 +128,7 @@ If the gate fails, stop the server, change its type to a 4 GB type, and start it
 | Address | A free DuckDNS name | An owned domain |
 | Certificate | Let's Encrypt through Caddy | The same |
 | Email | A Gmail account with an app password, port 587 | Amazon SES with the owned domain |
-| Server access | AWS Session Manager, no open SSH port | The same |
+| Server access | SSH with a key, port 22 open only to the owner's address. AWS Session Manager is the second way in | The same |
 | Backup copy | An S3 bucket, and a weekly copy on the owner's computer | The same, plus a copy at another provider |
 | Uptime alert | A free external monitor on `/api/ready` | The same, with a second contact |
 | Images | GitHub packages with a read-only token | The same |
@@ -171,7 +171,7 @@ If the gate fails, stop the server, change its type to a 4 GB type, and start it
 | S4 | Add the backup copy to S3, a "last good backup" signal to the external monitor, and a disk alert at 80%. | A stopped copy job raises an alert |
 | S5 | After the owner's go-ahead, push the next test tag from the approved commit, as [the release process](../release-process.md) says. | Green CI, and both images in the package registry |
 
-S1 to S3 are built. S4 and a command for updates are not built.
+S1 to S3 are built, and S5 is done. S4 and a command for updates are not built.
 
 S3 covers:
 
@@ -194,7 +194,7 @@ Notes for the builder:
 
 1. Create the budget alerts, the server role (Session Manager and the backup bucket only), and the backup bucket with versioning. The server role must not delete versions.
 2. Launch the server: `t3.small`, Ubuntu 24.04 or 26.04 LTS (x86), 30 GB encrypted gp3, instance metadata version 2 only.
-3. Set the firewall: allow 80 and 443 from everywhere. Allow nothing else.
+3. Set the firewall: allow 80 and 443 from everywhere, and 22 only from the owner's address. Allow nothing else.
 4. Attach a fixed public address. Point the DuckDNS name at it.
 5. Follow [the server runbook](../../packaging/cloud/README.md): clone the release tag, prepare the host, and install. The install starts the services in order, gets the certificate, creates the first administrator, and takes the first backup.
 6. Check AC-1 and AC-2 from another network.
@@ -223,22 +223,22 @@ An update stops the system for some minutes. The nightly backup also stops it fo
 
 ## Stage 3: before the first real customer
 
-Each row needs its own spec and approval.
+[cloud-service.md](cloud-service.md) holds the full plan for this stage: its slices, order, gates and decisions. Each row needs its own spec and approval.
 
-| ID | Gap today | Needed |
-|---|---|---|
-| G1 | Production admits one organization (`require_first_organization`, DEC-0050) | A cloud mode that admits many organizations |
-| G2 | One license row sets the limits for the whole installation | A plan and limits for each organization |
-| G3 | No way to suspend, export or remove one organization | The three operator commands |
-| G4 | A backup stops the system | Online backups with point-in-time recovery |
-| G5 | A restore returns the whole installation | A way to recover the data of one organization |
-| G6 | Password and session rules are installation-wide | Accept one rule set for all, or make the rules organization-level |
-| G7 | Isolation has tests but no independent review for this use | A security review of organization isolation, with private results |
-| G8 | The API rate limit plan is proposed | A decision on [api-rate-limits.md](api-rate-limits.md) |
-| G9 | Capacity on this server is unknown | A load test, then a decision on server size and API processes |
-| G10 | Free address and personal email account | An owned domain, SES, terms, and a privacy notice |
+| ID | Gap today | Needed | Slice |
+|---|---|---|---|
+| G1 | Production admits one organization (`require_first_organization`, DEC-0050) | A cloud mode that admits many organizations | C5 |
+| G2 | One license row sets the limits for the whole installation | A plan and limits for each organization | C5 |
+| G3 | No way to suspend, export or remove one organization | The three operator commands | C6 |
+| G4 | A backup stops the system | Online backups with point-in-time recovery | C14 |
+| G5 | A restore returns the whole installation | A way to recover the data of one organization | C7, C14 |
+| G6 | Password and session rules are installation-wide | Accept one rule set for all, or make the rules organization-level | C5 |
+| G7 | Isolation has tests but no independent review for this use | A security review of organization isolation, with private results | C3, C13 |
+| G8 | The API rate limit plan is proposed | A decision on [api-rate-limits.md](api-rate-limits.md) | C15 |
+| G9 | Capacity on this server is unknown | A load test, then a decision on server size and API processes | C16 |
+| G10 | Free address and personal email account | An owned domain, SES, terms, and a privacy notice | C2, C11 |
 
-**Counterargument to one shared server:** one failure stops all customers, and one bad restore affects all of them. **Solution:** G4, G5 and G7 are conditions for the first real customer, not later improvements. `SECURITY.md` also advises separate installations for organizations that must not share an installation owner. Offer the on-premise edition to those customers.
+**Counterargument to one shared server:** one failure stops all customers, and one bad restore affects all of them. **Solution:** G4, G5 and G7 are conditions for the first real customer, not later improvements. `SECURITY.md` also advises separate installations for organizations that must not share an installation owner. Offer the on-premise edition to those customers. Decision D7 of the new plan proposes a softer rule for the first invited organizations; the condition here stays until the owner decides.
 
 ## Stage 4: leave EC2 when the credits end
 
