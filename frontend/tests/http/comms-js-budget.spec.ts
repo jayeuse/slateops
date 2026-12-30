@@ -66,9 +66,14 @@ const gzip = {
 // Raised to 575,000 on 2026-12-13 for the data-shaped skeleton rewrite: the
 // shell and Comms loading states now draw their real layout. Measured 571,606
 // locally (about 572,800 in CI). The owner approved the new target.
+// Raised to 578,000 on 2026-12-30 for the approved cloud service (PR #407,
+// docs/specs/cloud-permissions.md PC-12): the navigation, breadcrumbs, limit
+// banner, Office preview, help and error references say what a cloud customer
+// can use. 991 bytes in CI: 574,776 before, with 224 bytes of headroom left,
+// and 575,767 with the pull request. Revert if the owner prefers trimming.
 // Growth is reported against the last recorded measurement.
 const s04BaselineColdGzipBytes = 546_979;
-const coldTargetGzipBytes = 575_000;
+const coldTargetGzipBytes = 578_000;
 // docs/plans/ci-stability.md D3: a cold load within this many bytes of the
 // target warns, so the pull request that adds approved shell code records a new
 // target in the same commit instead of after a red run.
