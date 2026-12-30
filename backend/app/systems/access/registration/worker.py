@@ -1,0 +1,318 @@
+"""Cloud-only single worker that sends organization invitations and registrations."""
+
+import threading
+from collections.abc import Callable
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, func, select
+
+from app.core.base_model import utc_now
+from app.core.config import Settings
+from app.core.config.environment import environment_inputs
+from app.core.config.instance import assert_instance_target, instance_target_for_process
+from app.core.config.provider_instance import assert_provider_instance
+from app.core.config.settings import DOTENV_PATH
+from app.core.database.session import AuditSession, get_engine
+from app.core.integrations.supabase_admin_accounts import (
+    create_registration_user,
+)
+from app.core.integrations.supabase_auth import (
+    InvalidProviderCredentials,
+    SupabaseAuthClient,
+    SupabaseAuthUnavailable,
+    get_supabase_auth_client,
+)
+from app.core.observability import log_event
+from app.systems.access.registration.models import AccountRegistration
+from app.systems.access.registration.unfinished_accounts import (
+    AddressInUse,
+    CompletionRunning,
+    clear_unfinished_accounts,
+)
+from app.systems.access.users.invitation_provider import (
+    INVITATION_LIFETIME,
+    send_invitation_email,
+)
+from app.systems.access.users.models import User, UserStatus
+from app.systems.manage.health import signals
+
+_POLL_SECONDS = 15
+_SHUTDOWN_SECONDS = 5.0
+_BATCH_LIMIT = 50
+MAX_REGISTRATION_ATTEMPTS = 8
+
+_WAKE_LOCK = threading.Lock()
+_WAKE_TARGETS: list[Callable[[], None]] = []
+
+DbFactory = Callable[[], AuditSession]
+Stopping = Callable[[], bool]
+
+
+def wake_account_emails() -> None:
+    """Ask the running cloud account-email worker to start another round now."""
+
+    with _WAKE_LOCK:
+        targets = list(_WAKE_TARGETS)
+    for notify in targets:
+        notify()
+
+
+def _attention(reason: str) -> None:
+    log_event("operational_attention", reason_code=reason, upstream="supabase-auth")
+
+
+def _finish_sending(
+    db_factory: DbFactory, reg_id: UUID, operation_id: UUID, supabase_user_id: UUID | None
+) -> bool:
+    """Mark the row as done; without an account id, the address gets no email."""
+
+    with db_factory() as db:
+        row = db.scalar(
+            select(AccountRegistration)
+            .where(
+                AccountRegistration.id == reg_id,
+                AccountRegistration.provider_operation_id == operation_id,
+            )
+            .execution_options(populate_existing=True)
+            .with_for_update()
+        )
+        if row is None:
+            db.rollback()
+            return False
+        row.supabase_user_id = supabase_user_id
+        row.sent_at = utc_now()
+        db.commit()
+        return True
+
+
+def _next_registration(
+    db: AuditSession, seen: set[UUID], *conditions: ColumnElement[bool]
+) -> AccountRegistration | None:
+    row = db.scalar(
+        select(AccountRegistration)
+        .where(AccountRegistration.id.not_in(seen), *conditions)
+        .order_by(AccountRegistration.created_at, AccountRegistration.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    if row is not None:
+        seen.add(row.id)
+    return row
+
+
+def _due_for_sending() -> tuple[ColumnElement[bool], ...]:
+    # The tries wait longer each time: at once, then 1, 4, 9, 16, 25, 36 and 49 minutes
+    # after the request.
+    tries = AccountRegistration.attempts
+    waited = func.make_interval(0, 0, 0, 0, 0, tries * tries)
+    return (
+        AccountRegistration.sent_at.is_(None),
+        tries < MAX_REGISTRATION_ATTEMPTS,
+        AccountRegistration.created_at + waited <= utc_now(),
+        AccountRegistration.created_at > utc_now() - INVITATION_LIFETIME,
+    )
+
+
+def process_account_registrations(
+    db_factory: DbFactory,
+    provider: SupabaseAuthClient,
+    stopping: Stopping,
+) -> int:
+    """Send the email of each waiting registration, without a lock during a provider call."""
+
+    handled = 0
+    seen: set[UUID] = set()
+    for _ in range(_BATCH_LIMIT):
+        if stopping():
+            break
+        with db_factory() as db:
+            row = _next_registration(db, seen, *_due_for_sending())
+            if row is None:
+                db.rollback()
+                break
+            existing = db.scalar(select(User).where(User.email == row.email))
+            if existing is not None and (
+                existing.is_deleted or existing.status != UserStatus.PENDING.value
+            ):
+                row.sent_at = utc_now()
+                db.commit()
+                handled += 1
+                continue
+            target_user_id = existing.id if existing is not None else row.id
+            row.attempts += 1
+            reg_id, email, operation_id = row.id, row.email, row.provider_operation_id
+            db.commit()
+
+        try:
+            clear_unfinished_accounts(db_factory, provider, email)
+            created = create_registration_user(provider, email, target_user_id, operation_id)
+            send_invitation_email(provider, email)
+        except AddressInUse:
+            _finish_sending(db_factory, reg_id, operation_id, None)
+            handled += 1
+            continue
+        except CompletionRunning:
+            continue
+        except (SupabaseAuthUnavailable, InvalidProviderCredentials):
+            _attention("registration_send_failed")
+            continue
+
+        if _finish_sending(db_factory, reg_id, operation_id, created.id):
+            handled += 1
+            continue
+        try:  # a newer request replaced this one during the call
+            provider.admin_delete_user(created.id)
+        except (SupabaseAuthUnavailable, InvalidProviderCredentials):
+            _attention("registration_orphan_cleanup_failed")
+    return handled
+
+
+def cleanup_expired_registrations(
+    db_factory: DbFactory,
+    provider: SupabaseAuthClient,
+    stopping: Stopping,
+) -> int:
+    """Remove each registration whose link ended, with its sign-in account.
+
+    A completion checks the same 24 hours under the lock of the row, so no completion can
+    still finish after a row is found here.
+    """
+
+    removed = 0
+    seen: set[UUID] = set()
+    started = func.coalesce(AccountRegistration.sent_at, AccountRegistration.created_at)
+    for _ in range(_BATCH_LIMIT):
+        if stopping():
+            break
+        with db_factory() as db:
+            row = _next_registration(db, seen, started <= utc_now() - INVITATION_LIFETIME)
+            if row is None:
+                db.rollback()
+                break
+            reg_id, email, operation_id = row.id, row.email, row.provider_operation_id
+            db.rollback()
+
+        try:
+            clear_unfinished_accounts(db_factory, provider, email, operation_id=operation_id)
+        except AddressInUse:
+            pass
+        except CompletionRunning:
+            continue
+        except (SupabaseAuthUnavailable, InvalidProviderCredentials):
+            _attention("registration_cleanup_failed")
+            continue
+
+        with db_factory() as db:
+            current = db.scalar(
+                select(AccountRegistration)
+                .where(
+                    AccountRegistration.id == reg_id,
+                    AccountRegistration.provider_operation_id == operation_id,
+                )
+                .execution_options(populate_existing=True)
+                .with_for_update()
+            )
+            if current is None:
+                db.rollback()
+                continue
+            db.delete(current)
+            db.commit()
+            removed += 1
+    return removed
+
+
+def run_round(
+    db_factory: DbFactory,
+    provider: SupabaseAuthClient,
+    stopping: Stopping,
+) -> int:
+    """One round: due organization invitations first, then registrations and cleanup."""
+
+    from app.systems.access.users.invitation_delivery import send_due_invitation_emails
+
+    handled = 0
+    for part, reason in (
+        (send_due_invitation_emails, "invitation_delivery_poll_failed"),
+        (process_account_registrations, "registration_delivery_poll_failed"),
+        (cleanup_expired_registrations, "registration_cleanup_failed"),
+    ):
+        if stopping():
+            break
+        try:
+            handled += part(db_factory, provider, stopping)
+        except Exception:
+            _attention(reason)
+    return handled
+
+
+class AccountEmailsWorker:
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+        self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    @property
+    def running(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def wake(self) -> None:
+        self._wake.set()
+
+    def _open_session(self) -> AuditSession:
+        return AuditSession(bind=get_engine())
+
+    def run_once(self) -> int:
+        if self._settings.deployment_mode != "cloud":
+            return 0
+        values = environment_inputs(DOTENV_PATH)
+        url = self._settings.database_url
+        assert_provider_instance(values, database_url=url, expected_user="slateops_runtime")
+        target = instance_target_for_process(url, "slateops_runtime", process=values)
+        if target is not None:
+            with self._open_session() as db:
+                assert_instance_target(db.connection(), target, expected_user="slateops_runtime")
+                db.rollback()
+        return run_round(self._open_session, get_supabase_auth_client(), self._stop.is_set)
+
+    def start(self) -> None:
+        if self._settings.deployment_mode != "cloud" or self._thread is not None:
+            return
+        self._stop.clear()
+        self._wake.clear()
+        thread = threading.Thread(target=self._run, name="slateops-account-emails", daemon=True)
+        thread.start()
+        self._thread = thread
+
+    def stop(self) -> bool:
+        self._stop.set()
+        self._wake.set()
+        if self._thread is not None:
+            self._thread.join(timeout=_SHUTDOWN_SECONDS)
+            if self._thread.is_alive():
+                return False
+        self._thread = None
+        return True
+
+    def _run(self) -> None:
+        with _WAKE_LOCK:
+            _WAKE_TARGETS.append(self.wake)
+        try:
+            while not self._stop.is_set():
+                self._wake.clear()
+                try:
+                    self.run_once()
+                except Exception:
+                    log_event(
+                        "operational_attention",
+                        reason_code="account_emails_poll_failed",
+                        upstream="supabase-auth",
+                    )
+                signals.beat("account_emails")
+                if self._stop.is_set():
+                    break
+                self._wake.wait(_POLL_SECONDS)
+        finally:
+            with _WAKE_LOCK:
+                if self.wake in _WAKE_TARGETS:
+                    _WAKE_TARGETS.remove(self.wake)

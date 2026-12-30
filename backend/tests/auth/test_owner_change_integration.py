@@ -1103,7 +1103,7 @@ def test_owner_offer_migration_upgrade_constraints_and_downgrade() -> None:
         "subject_id, created_at, updated_at, is_deleted) VALUES (:id, :org_id, :recipient_id, "
         ":kind, 'user', :subject_id, now(), now(), false)"
     )
-    with migrated_database("c7e3a9d1f5b2") as (environment, engine):
+    with migrated_database() as (environment, engine):
         with Session(engine, expire_on_commit=False) as db:
             org = create_organization(db, display_name="Migration Org")
             first, _ = create_member(db, org, "admin")

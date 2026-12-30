@@ -22,6 +22,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.integrations.supabase_admin_accounts import create_registration_user
+from app.core.integrations.supabase_auth import SupabaseAuthClient
 from app.main import create_app
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.users.models import Membership, User
@@ -111,6 +113,37 @@ def _email_action(mail, recipient, kind, *, exclude=frozenset()):
                         return token
         time.sleep(0.1)
     pytest.fail("Expected provider action email was not captured")
+
+
+def test_an_invitation_and_a_registration_have_their_own_subject_and_words(provider_mail):
+    # Break: a person who registers reads that somebody invited them, or the other way round.
+    provider = SupabaseAuthClient(get_settings())
+    invited, registered = (f"{kind}-{uuid4().hex}@example.test" for kind in ("inv", "reg"))
+    accounts = [
+        provider.admin_create_invitation_user(invited, uuid4(), uuid4()),
+        create_registration_user(provider, registered, uuid4(), uuid4()),
+    ]
+    try:
+        for email, subject, words in (
+            (
+                invited, "You have been invited to Slate Operations",
+                "You have been invited to Slate Operations.",
+            ),
+            (
+                registered, "Finish your Slate Operations account",
+                "Finish your Slate Operations account.",
+            ),
+        ):
+            provider.admin_send_invitation(email)
+            _email_action(provider_mail, email, "invite")
+            [message] = provider_mail.get(
+                "/api/v1/search", params={"query": f"to:{email}"}
+            ).json()["messages"]
+            assert message["Subject"] == subject
+            assert message["Snippet"].startswith(words)
+    finally:
+        for account in accounts:
+            provider.admin_delete_user(account.id)
 
 
 def test_invitation_and_recovery_use_provider_emails_and_backend_admission(

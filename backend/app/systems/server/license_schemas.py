@@ -292,6 +292,7 @@ class LicenseLevelPreviewQuery(BaseModel):
     records: int | None = None
     sheets: int | None = None
     sheet_rows: int | None = None
+    invitation_emails: int | None = None
 
     @model_validator(mode="after")
     def check_bounds(self) -> "LicenseLevelPreviewQuery":

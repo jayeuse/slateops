@@ -2,10 +2,10 @@
 
 from datetime import timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
@@ -23,7 +23,7 @@ from app.core.integrations.supabase_auth import (
 from app.systems.access.identity.mfa_observations import initialize_observation
 from app.systems.access.identity.session_revocation import revoke_user_sessions
 from app.systems.access.policy.models import Group, GroupMember
-from app.systems.access.users import email_setup, invitation_provider
+from app.systems.access.users import invitation_delivery, invitation_provider
 from app.systems.access.users.coordination import (
     InvitationConflict,
     InvitationError,
@@ -33,12 +33,13 @@ from app.systems.access.users.coordination import (
     token_cutoff,
     validate_identity_profile,
 )
-from app.systems.access.users.membership import bound_organization, refused_as_member
-from app.systems.access.users.models import Membership, User, UserRole, UserStatus
-from app.systems.access.users.outcomes import (
-    invitation_security_event,
-    record_invitation_failure,
+from app.systems.access.users.invitation_limits import (
+    InvitationEmailLimit,
+    consume_invitation_email,
 )
+from app.systems.access.users.membership import bound_organization
+from app.systems.access.users.models import Membership, User, UserRole, UserStatus
+from app.systems.access.users.outcomes import invitation_security_event, record_invitation_failure
 from app.systems.access.users.schemas import InvitationCreate, pending_invitation_user
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
@@ -62,7 +63,6 @@ def _record_invitation_failure(*args: Any, **values: Any) -> None:
 
 def _lock_administrator_changes(db: Session, org_id: UUID | None = None) -> None:
     """Order this change after any administrator change in flight in the organization."""
-
     try:
         lock_administrator_changes(db, exclusive=True, org_id=org_id)
     except SQLAlchemyError as error:
@@ -70,28 +70,29 @@ def _lock_administrator_changes(db: Session, org_id: UUID | None = None) -> None
 
 
 def _lock_profile(db: Session, user_id: UUID) -> User | None:
-    profile = db.scalar(
-        select(User)
-        .where(User.id == user_id)
-        .execution_options(populate_existing=True)
-        .with_for_update(of=User)
+    return db.scalar(
+        select(User).where(User.id == user_id)
+        .execution_options(populate_existing=True).with_for_update(of=User)
     )
-    return profile
 
 
-def _other_administrator_exists(
-    db: Session, excluded_user_id: UUID, org_id: UUID
-) -> bool:
+def _lock_pending_membership(db: Session, user_id: UUID, org_id: UUID) -> Membership | None:
+    return db.scalars(
+        select(Membership).where(
+            Membership.user_id == user_id, Membership.org_id == org_id,
+            Membership.status == "pending", Membership.is_deleted.is_(False),
+        ).with_for_update()
+    ).one_or_none()
+
+
+def _other_administrator_exists(db: Session, excluded_user_id: UUID, org_id: UUID) -> bool:
     return bool(
         db.scalar(
-            select(func.count())
-            .select_from(User)
+            select(func.count()).select_from(User)
             .join(Membership, Membership.user_id == User.id)
             .where(
-                Membership.role == UserRole.ADMIN.value,
-                Membership.org_id == org_id,
-                User.id != excluded_user_id,
-                User.is_deleted.is_(False),
+                Membership.role == UserRole.ADMIN.value, Membership.org_id == org_id,
+                User.id != excluded_user_id, User.is_deleted.is_(False),
             )
         )
     )
@@ -122,13 +123,42 @@ def _lock_active_groups(db: Session, group_ids: list[UUID]) -> tuple[UUID, ...]:
         db.scalars(
             select(Group.id)
             .where(Group.id.in_(unique_ids), Group.is_deleted.is_(False))
-            .order_by(Group.id)
-            .with_for_update()
+            .order_by(Group.id).with_for_update()
         ).all()
     )
     if found != set(unique_ids):
         raise ProfileValidationError("Group is not active")
     return unique_ids
+
+
+def _append_event(
+    db: Session, event_type: str, operation_id: UUID, actor_id: UUID | None,
+    subject_id: UUID, org_id: UUID,
+) -> None:
+    append_security_event(
+        db,
+        SecurityEventIngestRequest(
+            event_type=event_type, outcome=SecurityEventOutcome.SUCCESS,
+            source="users.service", operation_id=operation_id,
+            actor_id=actor_id, subject_id=subject_id,
+        ),
+        org_id=org_id,
+    )
+
+
+def _send_and_bind_resend(
+    db: Session, provider: SupabaseAuthClient, profile: User, membership: Membership,
+    *, actor_id: UUID | None, org_id: UUID, operation_id: UUID,
+) -> User:
+    provider_user = invitation_provider.prepare_invitation_user(provider, profile, membership)
+    sent = invitation_provider.send_invitation_email(provider, profile.email)
+    if sent.id != provider_user.id:
+        raise InvitationError("Provider invitation does not match")
+    profile.supabase_user_id = provider_user.id
+    membership.invitation_sent_at = utc_now()
+    _append_event(db, "user.invitation_resend", operation_id, actor_id, profile.id, org_id)
+    db.commit()
+    return _returned_invitation_user(db, profile.id, org_id)
 
 
 def invite_user(
@@ -146,7 +176,8 @@ def invite_user(
 
     if (actor_id is None) != bootstrap:
         raise InvitationError("Invitation actor is required outside bootstrap")
-    operation_id = uuid7()
+    cloud = get_settings().deployment_mode == "cloud" and not bootstrap
+    operation_id = uuid4() if cloud else uuid7()
     provider = client or get_supabase_auth_client()
     try:
         if actor_id is not None:
@@ -163,10 +194,7 @@ def invite_user(
         if role is UserRole.GUEST and expires_at is None:
             expires_at = utc_now() + timedelta(days=_guest_duration_days(db, org_id))
         validate_identity_profile(
-            db,
-            role=role,
-            sponsor_user_id=payload.sponsor_user_id,
-            expires_at=expires_at,
+            db, role=role, sponsor_user_id=payload.sponsor_user_id, expires_at=expires_at
         )
         require_person(db, role.value)  # edition limit (spec editions.md ED-3)
         if role is UserRole.ADMIN and payload.group_ids:
@@ -174,43 +202,26 @@ def invite_user(
                 "Administrators have access everywhere and are not group members"
             )
         group_ids = _lock_active_groups(db, payload.group_ids)
-        # Email identifies an existing account; proposed profile fields apply only
-        # to new accounts. Unique indexes still refuse concurrent account creation.
-        existing = db.scalar(select(User).where(
-            or_(User.email == payload.email, User.username == payload.username)
-        ).order_by((User.email == payload.email).desc()))
-        removed = None if existing is None else db.scalar(select(Membership).where(
-            Membership.org_id == org_id, Membership.user_id == existing.id,
-        ).with_for_update())
-        if existing is not None and (
-            existing.email != payload.email or existing.is_deleted or existing.status != "active"
-            or existing.supabase_user_id is None
-            or (removed is not None and not removed.is_deleted)
-        ):
-            raise InvitationConflict("Email or username is already in use")
-        if existing is not None and (refused_as_member(db, existing.id) or db.scalar(
-            select(Membership.id).where(
-                Membership.user_id == existing.id, Membership.status == UserStatus.PENDING.value,
-                Membership.is_deleted.is_(False),
-            ).limit(1)
-        ) is not None):
-            # One pending invitation per person; the message does not reveal the reason.
-            raise InvitationConflict("This person cannot be invited right now")
-        if existing is None and send is None:
-            email_setup.require_email_configured()  # a new account gets an email (DEC-0041)
+        if cloud:
+            consume_invitation_email(db, org_id)
+        existing, removed = invitation_delivery.lookup_existing_for_invite(
+            db, payload, org_id, cloud=cloud, send=send
+        )
         if bootstrap:
             _lock_administrator_changes(db, org_id)
             if role is UserRole.ADMIN and _other_administrator_exists(db, UUID(int=0), org_id):
                 raise InvitationError("An administrator reservation already exists")
-        user = existing or User(
-            email=payload.email,
-            username=payload.username,
-            display_name=payload.display_name,
-            job_title=payload.job_title,
-            status=UserStatus.PENDING.value,
-        )
-        db.add(user)
-        db.flush()
+        if existing is not None:
+            user = existing
+        elif cloud:
+            user = invitation_delivery.create_cloud_user(db, payload)
+        else:
+            user = User(
+                email=payload.email, username=payload.username, display_name=payload.display_name,
+                job_title=payload.job_title, status=UserStatus.PENDING.value,
+            )
+            db.add(user)
+            db.flush()
         membership = removed or Membership(org_id=org_id, user_id=user.id)
         membership.role, membership.status = role.value, UserStatus.PENDING.value
         membership.sponsor_user_id, membership.expires_at = payload.sponsor_user_id, expires_at
@@ -221,6 +232,11 @@ def invite_user(
         membership.former_email, membership.former_name = None, None
         membership.performed_by = actor_id
         membership.worksheets_released_at = utc_now() if removed is not None else None
+        if cloud and actor_id is not None:
+            invitation_delivery.queue_invitation_email(
+                db, profile=user, membership=membership, actor_id=actor_id, org_id=org_id,
+                operation_id=operation_id, event_type="user.invitation",
+            )
         db.add(membership)
         if owner_organization is not None:
             owner_organization.owner_user_id = user.id
@@ -231,14 +247,20 @@ def invite_user(
                 db.delete(previous)
             db.flush()
         initialize_observation(db, user.id)
+        if existing is not None and not cloud:
+            invitation_delivery.keep_one_waiting_invitation(db, user.id, org_id)
         for group_id in group_ids:
             db.add(GroupMember(org_id=org_id, group_id=group_id, user_id=user.id,
                                performed_by=actor_id))
         db.commit()
-        if existing is not None:
-            # An invitation is organization authority, not a new account or a
-            # provider action. Only this signed-in account can accept it.
+        if cloud:
+            invitation_delivery.wake_account_emails()
             return _returned_invitation_user(db, user.id, org_id)
+        if existing is not None:
+            return _returned_invitation_user(db, user.id, org_id)
+    except InvitationEmailLimit:
+        db.rollback()
+        raise
     except InvitationError:
         db.rollback()
         _record_invitation_failure(operation_id, actor_id, org_id=session_organization(db))
@@ -271,26 +293,14 @@ def invite_user(
         db.refresh(user, with_for_update=True)
         db.refresh(membership, with_for_update=True)
         if (
-            user.is_deleted
-            or user.status != UserStatus.PENDING.value
+            user.is_deleted or user.status != UserStatus.PENDING.value
             or membership.status != UserStatus.PENDING.value
             or membership.provider_invitation_operation_id != operation_id
         ):
             raise InvitationError("Invitation is no longer pending")
         user.supabase_user_id = provider_user.id
         membership.invitation_sent_at = utc_now()
-        append_security_event(
-            db,
-            SecurityEventIngestRequest(
-                event_type="user.invitation",
-                outcome=SecurityEventOutcome.SUCCESS,
-                source="users.service",
-                operation_id=operation_id,
-                actor_id=actor_id,
-                subject_id=user.id,
-            ),
-            org_id=org_id,
-        )
+        _append_event(db, "user.invitation", operation_id, actor_id, user.id, org_id)
         db.commit()
         return _returned_invitation_user(db, user.id, org_id)
     except (InvalidProviderCredentials, SupabaseAuthUnavailable, SQLAlchemyError) as error:
@@ -306,36 +316,24 @@ def invite_user(
 def revoke_invitation(db: Session, user_id: UUID, *, actor_id: UUID) -> None:
     """Remove local invitation authority even if a provider email already exists."""
 
+    cloud = get_settings().deployment_mode == "cloud"
     try:
         require_fresh_exact_admin(db, actor_id)
         profile = _lock_profile(db, user_id)
-        membership = db.scalars(select(Membership).where(
-            Membership.user_id == user_id, Membership.status == "pending",
-            Membership.org_id == bound_organization(db),
-            Membership.is_deleted.is_(False),
-        ).with_for_update()).one_or_none()
-        if profile is None or profile.is_deleted:
+        membership = _lock_pending_membership(db, user_id, bound_organization(db))
+        if profile is None or (not cloud and profile.is_deleted):
             raise InvitationNotFound("Invitation does not exist")
-        if (membership is None
-                or membership.invitation_sent_at is None):
+        if membership is None or membership.invitation_sent_at is None:
             raise InvitationConflict("Invitation is no longer pending")
         timestamp = utc_now()
         membership.invitation_sent_at = None
+        if cloud:
+            membership.invitation_email_due_at = None
         if profile.status == UserStatus.PENDING.value:
             profile.tokens_valid_after = token_cutoff(timestamp)
             revoke_user_sessions(db, profile.id, except_session_id=None, now=timestamp)
-        append_security_event(
-            db,
-            SecurityEventIngestRequest(
-                event_type="user.invitation_revocation",
-                outcome=SecurityEventOutcome.SUCCESS,
-                source="users.service",
-                operation_id=uuid7(),
-                actor_id=actor_id,
-                subject_id=profile.id,
-            ),
-            org_id=membership.org_id,
-        )
+        _append_event(db, "user.invitation_revocation", uuid7(), actor_id,
+                      profile.id, membership.org_id)
         db.commit()
     except (InvitationError, HTTPException):
         db.rollback()
@@ -346,67 +344,53 @@ def revoke_invitation(db: Session, user_id: UUID, *, actor_id: UUID) -> None:
 
 
 def resend_invitation(
-    db: Session,
-    user_id: UUID,
-    *,
-    actor_id: UUID,
-    client: SupabaseAuthClient | None = None,
+    db: Session, user_id: UUID, *, actor_id: UUID, client: SupabaseAuthClient | None = None
 ) -> User:
     """Resend only to the provider identity bound by the local pending operation."""
 
-    operation_id = uuid7()
+    cloud = get_settings().deployment_mode == "cloud"
+    operation_id = uuid4() if cloud else uuid7()
     _security_event(
-        event_type="user.invitation_resend",
-        outcome=SecurityEventOutcome.ATTEMPT,
-        operation_id=operation_id,
-        actor_id=actor_id,
-        subject_id=user_id,
+        event_type="user.invitation_resend", outcome=SecurityEventOutcome.ATTEMPT,
+        operation_id=operation_id, actor_id=actor_id, subject_id=user_id,
         org_id=session_organization(db),
     )
     provider = client or get_supabase_auth_client()
     try:
         require_fresh_exact_admin(db, actor_id)
         org_id = bound_organization(db)
+        if cloud:
+            consume_invitation_email(db, org_id)
         profile = _lock_profile(db, user_id)
-        membership = db.scalars(select(Membership).where(
-            Membership.user_id == user_id, Membership.status == "pending",
-            Membership.org_id == org_id, Membership.is_deleted.is_(False),
-        ).with_for_update()).one_or_none()
+        membership = _lock_pending_membership(db, user_id, org_id)
         if (
-            profile is None
-            or profile.is_deleted
-            or membership is None
+            profile is None or membership is None
             or membership.invitation_accepted_at is not None
-            or profile.supabase_user_id is None
             or membership.provider_invitation_operation_id is None
+            or (not cloud and (profile.is_deleted or profile.supabase_user_id is None))
         ):
             raise InvitationError("Invitation is not pending")
+        if cloud:
+            invitation_delivery.queue_invitation_email(
+                db, profile=profile, membership=membership, actor_id=actor_id, org_id=org_id,
+                operation_id=operation_id, event_type="user.invitation_resend",
+            )
+            db.commit()
+            invitation_delivery.wake_account_emails()
+            return _returned_invitation_user(db, profile.id, org_id)
         if profile.status == UserStatus.ACTIVE.value:
             membership.invitation_sent_at = utc_now()
             db.commit()
             return _returned_invitation_user(db, profile.id, org_id)
         if profile.status != UserStatus.PENDING.value:
             raise InvitationError("Invitation is not pending")
-        provider_user = invitation_provider.prepare_invitation_user(provider, profile, membership)
-        sent = invitation_provider.send_invitation_email(provider, profile.email)
-        if sent.id != provider_user.id:
-            raise InvitationError("Provider invitation does not match")
-        profile.supabase_user_id = provider_user.id
-        membership.invitation_sent_at = utc_now()
-        append_security_event(
-            db,
-            SecurityEventIngestRequest(
-                event_type="user.invitation_resend",
-                outcome=SecurityEventOutcome.SUCCESS,
-                source="users.service",
-                operation_id=operation_id,
-                actor_id=actor_id,
-                subject_id=profile.id,
-            ),
-            org_id=org_id,
+        return _send_and_bind_resend(
+            db, provider, profile, membership,
+            actor_id=actor_id, org_id=org_id, operation_id=operation_id,
         )
-        db.commit()
-        return _returned_invitation_user(db, profile.id, org_id)
+    except InvitationEmailLimit:
+        db.rollback()
+        raise
     except (InvalidProviderCredentials, SupabaseAuthUnavailable, SQLAlchemyError) as error:
         db.rollback()
         _record_invitation_failure(
@@ -424,65 +408,53 @@ def resend_invitation(
 
 
 def reconcile_invitation(
-    db: Session,
-    user_id: UUID,
-    *,
-    actor_id: UUID | None,
-    bootstrap: bool = False,
-    client: SupabaseAuthClient | None = None,
-    org_id: UUID | None = None,
+    db: Session, user_id: UUID, *, actor_id: UUID | None, bootstrap: bool = False,
+    client: SupabaseAuthClient | None = None, org_id: UUID | None = None,
 ) -> User:
     """Explicitly recover a provider invite after a local commit failure."""
 
+    cloud = get_settings().deployment_mode == "cloud" and not bootstrap
     provider = client or get_supabase_auth_client()
     try:
         if (actor_id is None) != bootstrap:
             raise InvitationError("Invitation actor is required outside bootstrap")
         if actor_id is not None:
             require_fresh_exact_admin(db, actor_id)
-        profile = _lock_profile(db, user_id)
         org_id = (bound_organization(db) if actor_id is not None
                   else org_id or bound_organization(db))
-        membership = db.scalars(select(Membership).where(
-            Membership.user_id == user_id, Membership.org_id == org_id,
-            Membership.status == "pending", Membership.is_deleted.is_(False),
-        ).with_for_update()).one_or_none()
+        if cloud:
+            consume_invitation_email(db, org_id)
+        profile = _lock_profile(db, user_id)
+        membership = _lock_pending_membership(db, user_id, org_id)
         if (
-            profile is None
-            or profile.is_deleted
-            or profile.status != UserStatus.PENDING.value
-            or membership is None
+            profile is None or membership is None
             or membership.invitation_accepted_at is not None
             or membership.provider_invitation_operation_id is None
+            or (not cloud and (profile.is_deleted or profile.status != UserStatus.PENDING.value))
         ):
             raise InvitationError("Invitation is not pending")
+        if cloud and actor_id is not None:
+            invitation_delivery.queue_invitation_email(
+                db, profile=profile, membership=membership, actor_id=actor_id, org_id=org_id,
+                operation_id=uuid4(), event_type="user.invitation_resend",
+            )
+            db.commit()
+            invitation_delivery.wake_account_emails()
+            return _returned_invitation_user(db, profile.id, org_id)
         if bootstrap:
             _lock_administrator_changes(db, org_id)
             if membership.role != UserRole.ADMIN.value or _other_administrator_exists(
                 db, profile.id, org_id
             ):
                 raise InvitationError("Bootstrap reservation is unavailable")
-        operation_id = membership.provider_invitation_operation_id
-        provider_user = invitation_provider.prepare_invitation_user(provider, profile, membership)
-        sent = invitation_provider.send_invitation_email(provider, profile.email)
-        if sent.id != provider_user.id:
-            raise InvitationError("Provider invitation does not match")
-        profile.supabase_user_id = provider_user.id
-        membership.invitation_sent_at = utc_now()
-        append_security_event(
-            db,
-            SecurityEventIngestRequest(
-                event_type="user.invitation_resend",
-                outcome=SecurityEventOutcome.SUCCESS,
-                source="users.service",
-                operation_id=operation_id,
-                actor_id=actor_id,
-                subject_id=profile.id,
-            ),
-            org_id=org_id,
+        return _send_and_bind_resend(
+            db, provider, profile, membership,
+            actor_id=actor_id, org_id=org_id,
+            operation_id=membership.provider_invitation_operation_id,
         )
-        db.commit()
-        return _returned_invitation_user(db, profile.id, org_id)
+    except InvitationEmailLimit:
+        db.rollback()
+        raise
     except (InvalidProviderCredentials, SupabaseAuthUnavailable, SQLAlchemyError) as error:
         db.rollback()
         raise InvitationError("Unable to reconcile invitation") from error

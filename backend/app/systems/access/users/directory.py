@@ -25,10 +25,7 @@ from app.systems.access.policy.readers import (
     departments_without_manager_statement,
 )
 from app.systems.access.users.display_names import avatar_url, user_display_name_sql
-from app.systems.access.users.membership import (
-    bound_organization,
-    never_installation_account,
-)
+from app.systems.access.users.membership import bound_organization, shown_to_organization
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.access.users.schemas import (
     DirectoryRowResponse,
@@ -112,7 +109,7 @@ def directory_membership(db: Session, user_id: UUID) -> Membership | None:
     """People includes removed memberships so their organization can restore them."""
     return db.scalar(select(Membership).where(
         Membership.org_id == bound_organization(db), Membership.user_id == user_id,
-        never_installation_account(),
+        shown_to_organization(),
     ).execution_options(populate_existing=True))
 
 
@@ -201,7 +198,7 @@ def _filtered_users(
     status_column = cast(ColumnElement[str], Membership.status) if cloud else _STATUS
     deleted_column = cast(ColumnElement[bool], Membership.is_deleted) if cloud else _DELETED
     statement = select(User).join(Membership, Membership.user_id == User.id).where(
-        Membership.org_id == org_id, never_installation_account()
+        Membership.org_id == org_id, shown_to_organization()
     )
     if params.ids is not None:
         statement = statement.where(User.id.in_(params.ids))

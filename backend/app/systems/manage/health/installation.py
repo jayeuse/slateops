@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.users.membership import is_platform_operator
 from app.systems.access.users.models import User
@@ -61,10 +62,15 @@ def installation_status(
         .order_by(SystemHealthSample.sampled_at.desc())
         .limit(1)
     ).first()
+    worker_keys: tuple[WorkerKey, ...] = (
+        (*SIGNAL_WORKERS, "account_emails")
+        if get_settings().deployment_mode == "cloud"
+        else SIGNAL_WORKERS
+    )
     seen = dict(
         db.execute(
             select(SystemHealthSignal.key, SystemHealthSignal.last_seen_at).where(
-                SystemHealthSignal.key.in_(SIGNAL_WORKERS)
+                SystemHealthSignal.key.in_(worker_keys)
             )
         )
         .tuples()
@@ -76,7 +82,7 @@ def installation_status(
         database_measured_at=sample[1] if sample is not None else None,
         workers=[
             *(_worker(key, seen.get(key), current, RUNNING_WITHIN)
-              for key in SIGNAL_WORKERS),
+              for key in worker_keys),
             _worker("backup_runner", runner_seen, current, BACKUP_RUNNER_WITHIN),
         ],
     )

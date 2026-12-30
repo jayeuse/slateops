@@ -1,5 +1,7 @@
-"""Durable, HMAC-keyed login and recovery request budgets."""
+"""Durable, HMAC-keyed login, recovery and registration request budgets."""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from hmac import digest as hmac_digest
@@ -374,3 +376,102 @@ def invitation_completion_permitted(
         return False
     record_attempt(db, fingerprint, bucket, timestamp)
     return True
+
+
+@dataclass(frozen=True, slots=True)
+class BudgetPolicy:
+    """One fixed-window request limit backed by ``identity_rate_limit_buckets``."""
+
+    namespace: str
+    limit: int
+    window: timedelta
+
+
+REGISTRATION_SOURCE_POLICY = BudgetPolicy("registration-source", 20, timedelta(hours=1))
+REGISTRATION_EMAIL_SHORT_POLICY = BudgetPolicy(
+    "registration-email-short", 1, timedelta(minutes=10)
+)
+REGISTRATION_EMAIL_DAILY_POLICY = BudgetPolicy("registration-email-daily", 3, timedelta(hours=24))
+REGISTRATION_SERVER_POLICY = BudgetPolicy("registration-server", 200, timedelta(hours=1))
+
+
+def consume_budgets(
+    db: Session,
+    items: Sequence[tuple[BudgetPolicy, str]],
+    *,
+    now_value: datetime | None = None,
+    enforce: bool = True,
+) -> int | None:
+    """Consume one slot across all policies atomically; return Retry-After seconds when full."""
+
+    if not enforce:
+        return None
+    timestamp = now(now_value)
+    cleanup_expired_buckets(now_value=timestamp)
+    keyed = sorted(
+        ((rate_limit_fingerprint(policy.namespace, key, None), policy) for policy, key in items),
+        key=lambda entry: entry[0],
+    )
+    locked = [(fp, policy, lock_bucket(db, fp)) for fp, policy in keyed]
+    retry_after = 0
+    for _fp, policy, bucket in locked:
+        if (
+            bucket is not None
+            and bucket.window_started_at + policy.window > timestamp
+            and bucket.attempt_count >= policy.limit
+        ):
+            remaining = (bucket.window_started_at + policy.window - timestamp).total_seconds()
+            retry_after = max(retry_after, max(1, ceil(remaining)))
+    if retry_after > 0:
+        return retry_after
+    for fp, policy, bucket in locked:
+        if bucket is None:
+            bucket = IdentityRateLimitBucket(
+                fingerprint=fp,
+                attempt_count=1,
+                window_started_at=timestamp,
+                blocked_until=timestamp + policy.window if policy.limit <= 1 else None,
+            )
+            db.add(bucket)
+        elif bucket.window_started_at + policy.window <= timestamp:
+            bucket.attempt_count = 1
+            bucket.window_started_at = timestamp
+            bucket.blocked_until = timestamp + policy.window if policy.limit <= 1 else None
+        else:
+            bucket.attempt_count += 1
+            if bucket.attempt_count >= policy.limit:
+                bucket.blocked_until = bucket.window_started_at + policy.window
+    return None
+
+
+def registration_source_retry_after(
+    db: Session,
+    *,
+    source: str | None,
+    now_value: datetime | None = None,
+    enforce: bool = True,
+) -> int | None:
+    key = canonical_source(source) or source or ""
+    return consume_budgets(
+        db, ((REGISTRATION_SOURCE_POLICY, key),), now_value=now_value, enforce=enforce
+    )
+
+
+def registration_request_retry_after(
+    db: Session,
+    email: str,
+    *,
+    now_value: datetime | None = None,
+    enforce: bool = True,
+) -> int | None:
+    normalized = normalize_identifier(email)
+    return consume_budgets(
+        db,
+        (
+            (REGISTRATION_EMAIL_SHORT_POLICY, normalized),
+            (REGISTRATION_EMAIL_DAILY_POLICY, normalized),
+            (REGISTRATION_SERVER_POLICY, "all"),
+        ),
+        now_value=now_value,
+        enforce=enforce,
+    )

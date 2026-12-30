@@ -40,6 +40,10 @@ from app.systems.access.users.coordination import (
     get_user,
 )
 from app.systems.access.users.email_setup import EmailNotConfigured, email_not_configured
+from app.systems.access.users.invitation_limits import (
+    InvitationEmailLimit,
+    invitation_email_limit_error,
+)
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import Membership, User, UserStatus
 from app.systems.access.users.schemas import (
@@ -68,12 +72,28 @@ def created_invitation_response(result: InvitationResponse) -> InvitationRespons
     )
 
 
+class LinkUnavailable(InvitationError):
+    """Link delivery is disabled in cloud mode; use an email invitation instead."""
+
+
+def _require_link_delivery_enabled() -> None:
+    if get_settings().deployment_mode == "cloud":
+        raise LinkUnavailable("Use an email invitation.")
+
+
 @contextmanager
 def invitation_refusals() -> Iterator[None]:
     """The HTTP answers of a refused new invitation, the same on both routes that create one."""
 
     try:
         yield
+    except LinkUnavailable as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "link_unavailable", "message": "Use an email invitation."},
+        ) from error
+    except InvitationEmailLimit as error:
+        raise invitation_email_limit_error(error) from error
     except InvitationConflict as error:
         raise conflict("Email or username is already in use") from error
     except ProfileValidationError as error:
@@ -106,6 +126,7 @@ def invite_with_link(
     A person who already has an account accepts in the app, so they get no link.
     """
 
+    _require_link_delivery_enabled()
     sender = _LinkSender()
     user = service.invite_user(db, payload, actor_id=actor_id, send=sender)
     return user, sender.url if user.status == UserStatus.PENDING.value else None
@@ -116,6 +137,7 @@ def new_invitation_link(
 ) -> tuple[User, str]:
     """Replace the person's invitation with a new link; it also reopens a cancelled one."""
 
+    _require_link_delivery_enabled()
     operation_id = uuid7()
     provider = client or get_supabase_auth_client()
     try:

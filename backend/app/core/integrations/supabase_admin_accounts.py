@@ -82,6 +82,60 @@ def find_first_administrator(client: SupabaseAuthClient, email: str) -> Provider
     raise SupabaseAuthUnavailable("Supabase user search is incomplete")
 
 
+def find_users_by_email(client: SupabaseAuthClient, email: str) -> list[ProviderUser]:
+    """Every provider account whose email matches ``email`` exactly (case-insensitive)."""
+
+    target = email.strip().lower()
+    matched: list[ProviderUser] = []
+    for page in range(1, _PAGES + 1):
+        response = client._request(
+            "GET",
+            "admin/users",
+            admin=True,
+            params={"filter": target, "page": str(page), "per_page": str(_PAGE)},
+        )
+        users = _json_response(response).get("users")
+        if not isinstance(users, list) or len(users) > _PAGE:
+            raise SupabaseAuthUnavailable("Invalid Supabase user list")
+        for raw_user in users:
+            if not isinstance(raw_user, dict):
+                raise SupabaseAuthUnavailable("Invalid Supabase user list")
+            user = _provider_user(raw_user)
+            if user.email is not None and user.email.strip().lower() == target:
+                matched.append(user)
+        if len(users) < _PAGE:
+            return matched
+    raise SupabaseAuthUnavailable("Supabase user search is incomplete")
+
+
+def create_registration_user(
+    client: SupabaseAuthClient,
+    email: str,
+    local_user_id: UUID,
+    operation_id: UUID,
+) -> ProviderUser:
+    """An unconfirmed account marked for registration email copy; no email is sent."""
+
+    response = client._request(
+        "POST",
+        "admin/users",
+        admin=True,
+        json={
+            "email": email,
+            "app_metadata": {
+                "slateops_user_id": str(local_user_id),
+                "slateops_invitation_operation_id": str(operation_id),
+            },
+            "user_metadata": {"slateops_purpose": "registration"},
+        },
+    )
+    if response.status_code in {400, 409, 422}:
+        raise InvalidProviderCredentials(
+            "Provider email is unavailable", error_code=_error_code(response)
+        )
+    return _provider_user(_json_response(response))
+
+
 def set_password(client: SupabaseAuthClient, user: ProviderUser, password: str) -> ProviderUser:
     """Give the marked account the password of this run (and keep it confirmed)."""
 

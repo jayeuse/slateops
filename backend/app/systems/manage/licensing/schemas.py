@@ -1,6 +1,6 @@
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.systems.manage.licensing.editions import Edition, Feature, Limit
 from app.systems.manage.licensing.state import Phase
@@ -16,6 +16,14 @@ class LimitUse(BaseModel):
     limit: Limit
     allowed: int | None  # None: no limit
     used: int | None  # None: not counted for this reader or this limit
+
+    @model_validator(mode="after")
+    def _daily_email_not_counted(self) -> "LimitUse":
+        # usage.all_usage returns 0 for invitation_emails so read-only checks skip it;
+        # expose None rather than a misleading zero.
+        if self.limit is Limit.INVITATION_EMAILS:
+            self.used = None
+        return self
 
 
 class EditionPrice(BaseModel):

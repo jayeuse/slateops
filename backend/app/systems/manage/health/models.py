@@ -30,6 +30,7 @@ SIGNAL_KEYS = (
     "report_scheduling",
     "comms_jobs",
     "provider_signout",
+    "account_emails",
     "email_accepted",
     "email_failed",
 )

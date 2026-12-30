@@ -20,6 +20,7 @@ from app.systems.access.users.membership import (
     is_platform_operator,
     never_installation_account,
     organization_membership,
+    shown_to_organization,
 )
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.access.users.organization_sessions import (
@@ -77,7 +78,9 @@ def protect_owners(db: Session, user: User) -> None:
     """Keep organization and installation owners able to sign in and act."""
     if user.id == organization_owner_id(db):
         raise conflict("The organization owner cannot be removed, disabled, or demoted")
-    if is_platform_operator(db, user.id):
+    # In the cloud the server admin has no membership, and an equal answer hides whose
+    # address a waiting invitation has (docs/specs/cloud-accounts.md O6).
+    if get_settings().deployment_mode != "cloud" and is_platform_operator(db, user.id):
         raise conflict("An installation owner cannot be removed, disabled, or demoted here")
 
 
@@ -290,7 +293,14 @@ def refuse_account_details(db: Session) -> None:
 
 def organization_member(db: Session, user: User) -> Membership:
     """The person's membership in the bound organization; others are not found here."""
-    membership = organization_membership(db, user.id, fresh=True)
+    membership = organization_membership(db, user.id, fresh=True) or db.scalar(
+        select(Membership).where(
+            Membership.org_id == bound_organization(db),
+            Membership.user_id == user.id,
+            Membership.is_deleted.is_(False),
+            shown_to_organization(),
+        )
+    )
     if membership is None:
         db.rollback()
         raise not_found("User")

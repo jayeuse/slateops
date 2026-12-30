@@ -10,6 +10,7 @@ EXPECTED_DATABASE_USER = "slateops_owner"
 
 APPLICATION_TABLES = (
     "account_licenses",
+    "account_registrations",
     "audit_logs",
     "audit_seals",
     "automation_approvals",
@@ -96,6 +97,7 @@ APPLICATION_TABLES = (
     "platform_settings",
     "record_events",
     "records",
+    "registration_codes",
     "report_run_eligible_users",
     "report_run_rows",
     "report_runs",
@@ -137,6 +139,8 @@ NON_PRESERVED_TABLES = tuple(
         # The cloud plans belong to the accounts, which survive too.
         "account_licenses",
         "license_levels",
+        # Server registration codes survive a reset; waiting registrations are cleared.
+        "registration_codes",
         # Installation health history and worker signals survive an application reset.
         "system_health_samples",
         "system_health_signals",
@@ -240,6 +244,7 @@ DELETE_ORDER = (
     "audit_logs",
     "security_events",
     "server_errors",
+    "account_registrations",
     # Both references cascade from records and fields; deleting first keeps the count
     # statements exact without waiting on the cascades.
     "calculated_values",

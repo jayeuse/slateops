@@ -30,6 +30,7 @@ class Limit(StrEnum):
     RECORDS = "records"
     SHEETS = "sheets"
     SHEET_ROWS = "sheet_rows"
+    INVITATION_EMAILS = "invitation_emails"
 
 
 @dataclass(frozen=True)
@@ -44,7 +45,10 @@ class EditionTerms:
 
 
 ALL_FEATURES = frozenset(Feature)
-_NO_LIMITS: dict[Limit, int | None] = dict.fromkeys(Limit)
+# On-premise editions omit invitation_emails so it never appears in on-premise answers.
+_NO_LIMITS: dict[Limit, int | None] = dict.fromkeys(
+    limit for limit in Limit if limit is not Limit.INVITATION_EMAILS
+)
 
 DESK = EditionTerms(
     Edition.DESK, "Desk", 0, 0, frozenset(),
@@ -83,14 +87,28 @@ class Level(StrEnum):
     HEADQUARTERS = "headquarters"
 
 
-CLOUD_FREE = EditionTerms(Edition.DESK, "Free", 0, 0, DESK.features, DESK.limits)
+CLOUD_FREE = EditionTerms(
+    Edition.DESK, "Free", 0, 0, DESK.features, {**DESK.limits, Limit.INVITATION_EMAILS: 10}
+)
 CLOUD_OFFICE = EditionTerms(
     Edition.OFFICE, "Office", 59, 590, ALL_FEATURES,
-    {**_NO_LIMITS, Limit.SEATS: 25, Limit.GUESTS: 50, Limit.SHEET_ROWS: 10_000},
+    {
+        **_NO_LIMITS,
+        Limit.SEATS: 25,
+        Limit.GUESTS: 50,
+        Limit.SHEET_ROWS: 10_000,
+        Limit.INVITATION_EMAILS: 100,
+    },
 )
 CLOUD_HEADQUARTERS = EditionTerms(
     Edition.HEADQUARTERS, "Headquarters", 129, 1_290, ALL_FEATURES,
-    {**_NO_LIMITS, Limit.SEATS: 100, Limit.GUESTS: 200, Limit.SHEET_ROWS: 10_000},
+    {
+        **_NO_LIMITS,
+        Limit.SEATS: 100,
+        Limit.GUESTS: 200,
+        Limit.SHEET_ROWS: 10_000,
+        Limit.INVITATION_EMAILS: 100,
+    },
 )
 CLOUD_TERMS = {
     Level.FREE: CLOUD_FREE,
@@ -101,6 +119,7 @@ CLOUD_TERMS = {
 HIGHEST_NUMBERS: dict[Limit, int] = {
     Limit.SEATS: 1_000, Limit.GUESTS: 2_000, Limit.DEPARTMENTS: 200, Limit.MODULES: 100,
     Limit.RECORDS: 1_000_000, Limit.SHEETS: 1_000, Limit.SHEET_ROWS: 10_000,
+    Limit.INVITATION_EMAILS: 1_000,
 }
 
 

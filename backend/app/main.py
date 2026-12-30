@@ -37,6 +37,7 @@ from app.systems.access.auth.aggregate_router import router as auth_router
 from app.systems.access.auth.mfa_router import router as mfa_router
 from app.systems.access.identity.provider_signout_worker import ProviderSignoutWorker
 from app.systems.access.policy.configuration_router import router as access_policy_router
+from app.systems.access.registration.worker import AccountEmailsWorker
 from app.systems.boards.attachments.router import router as board_attachments_router
 from app.systems.boards.calendar.cross_board_router import (
     router as board_occurrences_router,
@@ -155,10 +156,13 @@ async def application_lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.comms_publisher.start()
     report_worker = getattr(app.state, "report_scheduling_worker", None)
     signout_worker = getattr(app.state, "provider_signout_worker", None)
+    account_emails_worker = getattr(app.state, "account_emails_worker", None)
     health_worker = getattr(app.state, "health_worker", None)
     try:
         if signout_worker is not None:
             signout_worker.start()
+        if account_emails_worker is not None:
+            account_emails_worker.start()
         if report_worker is not None:
             report_worker.start()
         if health_worker is not None:
@@ -167,6 +171,9 @@ async def application_lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         # The sampler stops first; it uses the readiness probe disposed below.
         health_stopped = health_worker.stop() if health_worker is not None else True
+        account_emails_stopped = (
+            account_emails_worker.stop() if account_emails_worker is not None else True
+        )
         signout_stopped = signout_worker.stop() if signout_worker is not None else True
         report_stopped = report_worker.stop() if report_worker is not None else True
         comms_stopped = app.state.comms_publisher.stop() if report_stopped else False
@@ -178,12 +185,19 @@ async def application_lifespan(app: FastAPI) -> AsyncIterator[None]:
             automation_stopped
             and report_stopped
             and signout_stopped
+            and account_emails_stopped
             and comms_stopped
             and health_stopped
         ):
             dispose_readiness_resources()
             dispose_database_resources()
         else:
+            if not account_emails_stopped:
+                log_event(
+                    "operational_attention",
+                    reason_code="account_emails_shutdown_incomplete",
+                    upstream="supabase-auth",
+                )
             if not signout_stopped:
                 log_event(
                     "operational_attention",
@@ -230,6 +244,7 @@ def create_app() -> FastAPI:
     app.state.invalidation_publisher = InvalidationPublisher()
     app.state.automation_worker = AutomationWorker(settings, work_signals=app.state.work_signals)
     app.state.provider_signout_worker = ProviderSignoutWorker(settings)
+    app.state.account_emails_worker = AccountEmailsWorker(settings)
     app.state.health_worker = SystemHealthWorker(settings)
     relaxed_development = is_relaxed_development(settings)
     if not relaxed_development:

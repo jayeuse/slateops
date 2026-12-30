@@ -1,8 +1,16 @@
 <!doctype html>
 <html lang="en">
   <body>
+    {{- $registration := false -}}
+    {{- with .Data }}{{ if eq (index . "slateops_purpose") "registration" }}{{ $registration = true }}{{ end }}{{ end -}}
+    {{- if $registration }}
+    <p>Finish your Slate Operations account.</p>
+    <p><a href="{{ .SiteURL }}/auth/setup#token_hash={{ .TokenHash }}&amp;type=invite">Finish your account</a></p>
+    <p>If you did not ask for this account, you can ignore this email.</p>
+    {{- else }}
     <p>You have been invited to Slate Operations.</p>
     <p><a href="{{ .SiteURL }}/auth/setup#token_hash={{ .TokenHash }}&amp;type=invite">Accept your invitation</a></p>
     <p>If you were not expecting this invitation, you can ignore this email.</p>
+    {{- end }}
   </body>
 </html>

@@ -248,8 +248,9 @@ def test_ac_b3_an_existing_account_is_invited_while_email_is_not_set_up(
     admin, membership = local_user(UserRole.ADMIN)
     db = Mock(spec=Session)
     # The fresh administrator check, the email-or-username lookup, no earlier membership in
-    # this organization, and no pending invitation elsewhere.
-    reads: list[User | None] = [admin, existing, None, None]
+    # this organization, no pending invitation elsewhere, and the same check again under the
+    # lock of the account.
+    reads: list[User | None] = [admin, existing, None, None, existing, None]
     db.scalar.side_effect = lambda _statement: reads.pop(0)
     db.dirty = set()
     db.scalars.return_value.all.side_effect = [[membership], []]

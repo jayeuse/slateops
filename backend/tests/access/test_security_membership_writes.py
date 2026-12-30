@@ -24,9 +24,8 @@ from app.common.dependencies.auth import (
 )
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.integrations.supabase_auth import ProviderUser
 from app.systems.access.identity.models import IdentitySession
-from app.systems.access.users import coordination
+from app.systems.access.users import coordination, invitation_delivery
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.access.users.router import router as users_router
 from app.systems.access.users.schemas import (
@@ -580,9 +579,20 @@ def test_cloud_invitation_response_matches_for_known_and_unknown_email(
     assert link_reply.invitation_url == "https://example.test/link"
 
 
-def test_cloud_reconcile_and_link_return_projected_user(monkeypatch: pytest.MonkeyPatch) -> None:
-    """In the cloud, reconcile and new link return only the email and membership fields."""
+def _queued_invitations(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The email worker sends each cloud invitation, so a request only queues it."""
+
+    monkeypatch.setattr(user_service, "consume_invitation_email", lambda _db, _org: None)
+    monkeypatch.setattr(invitation_delivery, "append_security_event", Mock())
+    monkeypatch.setattr(invitation_delivery, "wake_account_emails", lambda: None)
+
+
+def test_cloud_reconcile_returns_projected_user_and_links_are_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In the cloud, reconcile returns only the email and membership fields."""
     _cloud(monkeypatch)
+    _queued_invitations(monkeypatch)
     org_id = uuid7()
     admin, admin_membership = _membership_user(UserRole.ADMIN, org_id=org_id)
     pending, membership = _membership_user(
@@ -594,18 +604,8 @@ def test_cloud_reconcile_and_link_return_projected_user(monkeypatch: pytest.Monk
     membership.provider_invitation_operation_id = uuid7()
 
     provider = Mock()
-    provider_user = ProviderUser(pending.supabase_user_id, None, pending.email)
     monkeypatch.setattr(user_service, "require_fresh_exact_admin", lambda _db, _id: admin)
     monkeypatch.setattr(user_service, "bound_organization", lambda _db: org_id)
-    monkeypatch.setattr(user_service, "append_security_event", Mock())
-    monkeypatch.setattr(
-        user_service.invitation_provider,
-        "prepare_invitation_user",
-        lambda *_a, **_kw: provider_user,
-    )
-    monkeypatch.setattr(
-        user_service.invitation_provider, "send_invitation_email", lambda *_a: provider_user
-    )
     monkeypatch.setattr(user_service, "get_user", lambda _db, _id: pending)
 
     db = Mock(spec=Session)
@@ -625,28 +625,18 @@ def test_cloud_reconcile_and_link_return_projected_user(monkeypatch: pytest.Monk
     assert reconciled.updated_at == membership.updated_at
     assert reconciled.performed_by == membership.performed_by
 
-    monkeypatch.setattr(invitation_links, "require_fresh_exact_admin", lambda _db, _id: admin)
-    monkeypatch.setattr(invitation_links, "bound_organization", lambda _db: org_id)
-    monkeypatch.setattr(invitation_links, "append_security_event", Mock())
-    monkeypatch.setattr(
-        invitation_links,
-        "generate_invitation_link",
-        lambda *_a: SimpleNamespace(user=provider_user, hashed_token="h" * 56),
-    )
-    monkeypatch.setattr(invitation_links, "get_user", lambda _db, _id: pending)
-    linked, url = invitation_links.new_invitation_link(
-        db, pending.id, actor_id=admin.id, client=provider
-    )
-    assert url.endswith("#token_hash=" + "h" * 56 + "&type=invite")
-    assert linked.username == pending.email
-    assert linked.display_name is None
-    assert linked.job_title is None
-    assert linked.created_at == membership.created_at
+    assert provider.mock_calls == []
+
+    db.reset_mock()
+    with pytest.raises(invitation_links.LinkUnavailable):
+        invitation_links.new_invitation_link(db, pending.id, actor_id=admin.id, client=provider)
+    assert db.mock_calls == [] and provider.mock_calls == []
 
 
 def test_cloud_invite_user_returns_projected_user(monkeypatch: pytest.MonkeyPatch) -> None:
     """In the cloud, invite_user returns the projected user for an existing account."""
     _cloud(monkeypatch)
+    _queued_invitations(monkeypatch)
     org_id = uuid7()
     admin, _ = _membership_user(UserRole.ADMIN, org_id=org_id)
     existing, existing_membership = _membership_user(
@@ -660,13 +650,12 @@ def test_cloud_invite_user_returns_projected_user(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(user_service, "require_fresh_exact_admin", lambda _db, _id: admin)
     monkeypatch.setattr(user_service, "bound_organization", lambda _db: org_id)
     monkeypatch.setattr(user_service, "require_person", lambda _db, _role: None)
-    monkeypatch.setattr(user_service, "refused_as_member", lambda _db, _id: False)
     monkeypatch.setattr(user_service, "initialize_observation", lambda _db, _id: None)
     monkeypatch.setattr(user_service, "get_user", lambda _db, _id: existing)
 
     db = Mock(spec=Session)
     db.dirty = set()
-    db.scalar.side_effect = [existing, existing_membership, None]
+    db.scalar.side_effect = [existing, existing_membership]
     db.scalars.return_value = MagicMock()
     db.scalars.return_value.one.return_value = existing_membership
 

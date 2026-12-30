@@ -83,6 +83,10 @@ from app.systems.access.users.acceptance import (
 from app.systems.access.users.account_operations import router as account_operations_router
 from app.systems.access.users.coordination import InvitationError
 from app.systems.access.users.email_setup import EmailNotConfigured, email_not_configured
+from app.systems.access.users.invitation_limits import (
+    InvitationEmailLimit,
+    invitation_email_limit_error,
+)
 from app.systems.access.users.invitation_links import (
     created_invitation_response,
     invitation_refusals,
@@ -310,6 +314,8 @@ def resend_invite(
 ) -> InvitationResponse:
     try:
         user = resend_invitation(db, user_id, actor_id=admin.id)
+    except InvitationEmailLimit as error:
+        raise invitation_email_limit_error(error) from error
     except EmailNotConfigured as error:
         raise email_not_configured() from error
     except InvitationError as error:
