@@ -994,6 +994,19 @@ def test_c6_delivery_worker_sends_newest_skips_ineligible_handles_races_and_retr
             ))
             assert paused_row is not None and paused_row.invitation_email_due_at is not None
 
+        # An older invitation whose turn comes later never replaces the link of the newer one.
+        with Session(owner) as db:
+            older = db.get(Membership, ids["m_old"])
+            assert older is not None
+            older.invitation_email_due_at = utc_now() - timedelta(seconds=1)
+            newest_provider_id = db.get(User, ids["u_new"]).supabase_user_id
+            db.commit()
+        invitation_delivery.send_due_invitation_emails(db_factory, provider, lambda: False)
+        assert sent == [f"new-{tag}@example.test"]
+        with Session(owner) as db:
+            assert db.get(Membership, ids["m_old"]).invitation_email_due_at is None
+            assert db.get(User, ids["u_new"]).supabase_user_id == newest_provider_id is not None
+
         # Replacing an unconfirmed provider user invited by another organization swaps the user.
         with Session(owner) as db:
             first_user = db.get(User, ids["u_new"])

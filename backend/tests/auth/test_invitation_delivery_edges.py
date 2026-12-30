@@ -184,25 +184,28 @@ def test_deliver_one_deletes_orphan_when_org_paused_and_logs_delete_failure(
     ]
 
 
-def test_deliver_one_keeps_a_later_registration_when_the_invitation_was_withdrawn(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("end", ["withdrawn", "removed"])
+def test_deliver_one_keeps_a_later_registration_when_the_invitation_ended(
+    monkeypatch: pytest.MonkeyPatch, end: str
 ) -> None:
-    # Break: a withdrawn invitation still ends the registration that the person made later.
+    # Break: an invitation that ended still ends the registration that the person made later.
     claimed = _claim(datetime(2026, 12, 30, 12, 0, tzinfo=UTC))
-    ended, cleared, provider = Mock(), Mock(), Mock()
-    monkeypatch.setattr(delivery, "end_waiting_registration", ended)
+    cleared, provider = Mock(), Mock()
+    monkeypatch.setattr(delivery, "end_waiting_registration", Mock())
     monkeypatch.setattr(delivery, "clear_unfinished_accounts", cleared)
     db = Mock(spec=Session)
     db.scalar.return_value = Membership(
         id=claimed.membership_id,
         user_id=claimed.user_id,
+        status=UserStatus.PENDING.value,
+        is_deleted=end == "removed",
         provider_invitation_operation_id=claimed.operation_id,
-        invitation_email_due_at=None,
+        invitation_email_due_at=claimed.lease_until if end == "removed" else None,
     )
 
     assert delivery._deliver_one(_db_factory([db]), provider, uuid7(), claimed) == 1
 
-    ended.assert_not_called()
+    db.rollback.assert_called_once()
     cleared.assert_not_called()
     db.commit.assert_not_called()
     assert provider.mock_calls == []

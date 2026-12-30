@@ -233,6 +233,8 @@ def _lock_pair(
 
 
 def _superseded_by_newer(db: Session, user_id: UUID, membership: Membership) -> bool:
+    """A newer waiting invitation of the person has, or gets, the one link that works."""
+
     if membership.invitation_sent_at is None:
         return False
     newer = db.scalar(
@@ -245,7 +247,6 @@ def _superseded_by_newer(db: Session, user_id: UUID, membership: Membership) -> 
             Membership.is_deleted.is_(False),
             Membership.invitation_accepted_at.is_(None),
             Membership.invitation_sent_at.is_not(None),
-            Membership.invitation_email_due_at.is_not(None),
             WorkspaceProfile.is_deleted.is_(False),
             WorkspaceProfile.paused_at.is_(None),
             tuple_(Membership.invitation_sent_at, Membership.id)
@@ -386,10 +387,17 @@ def _deliver_one(
 ) -> int:
     try:
         with db_factory() as db:
-            if _lock_claimed(db, org_id, claimed) is None:
+            # The registration row comes first, as in a completion, which then locks the account.
+            end_waiting_registration(db, claimed.email)
+            invited = _lock_claimed(db, org_id, claimed)
+            if (
+                invited is None
+                or invited.is_deleted
+                or invited.status != UserStatus.PENDING.value
+                or invited.invitation_accepted_at is not None
+            ):
                 db.rollback()
                 return 1
-            end_waiting_registration(db, claimed.email)
             db.commit()
         if not claimed.send:
             _clear_claim(db_factory, org_id, claimed)

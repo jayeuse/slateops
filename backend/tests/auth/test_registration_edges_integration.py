@@ -8,7 +8,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
@@ -263,3 +263,24 @@ def test_two_processes_never_remove_the_sign_in_account_of_a_newer_link(
         row = db.scalar(select(AccountRegistration).where(AccountRegistration.email == email))
         assert row is not None and row.sent_at is not None
         assert row.supabase_user_id == account.id
+
+
+def test_a_round_ends_when_its_sender_lock_is_lost(
+    reg_env: RegEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Break: a round goes on beside the round of another process after its connection ended.
+    monkeypatch.setattr(worker, "get_engine", lambda: reg_env.runtime)
+    stop = threading.Event()
+    with worker.only_sender(stop) as held:
+        assert held()
+        with reg_env.runtime.connect() as other:
+            assert other.scalar(
+                text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_locks "
+                    "WHERE locktype = 'advisory' AND granted AND pid <> pg_backend_pid()"
+                )
+            )
+        assert not held()
+        with worker.only_sender(stop) as next_held:
+            assert next_held()
+        assert not held()

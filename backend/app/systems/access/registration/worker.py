@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import InstrumentedAttribute
 
 from app.core.base_model import utc_now
@@ -298,33 +299,46 @@ def run_round(
 
 
 @contextmanager
-def only_sender(stop: threading.Event) -> Iterator[bool]:
+def only_sender(stop: threading.Event) -> Iterator[Callable[[], bool]]:
     """Let one API process at a time send the emails of the installation.
 
     Two rounds at once could replace the sign-in account that the other round just made. The
     lock belongs to the connection, not to a transaction: no transaction stays open during a
     provider call, and the lock ends when the process ends. A second process waits for the
-    current round, so an email that it was woken for still leaves in time.
+    current round, so an email that it was woken for still leaves in time. Yields a check that
+    is true while this process holds the lock; a round asks it before each email.
     """
 
     key = func.hashtextextended(_SENDER_LOCK, 0)
     with get_engine().connect() as connection:
-        held = False
-        for _ in range(_POLL_SECONDS):
-            held = bool(connection.scalar(select(func.pg_try_advisory_lock(key))))
-            connection.commit()
-            if held or stop.wait(1):
-                break
+        holder: int | None = None
+
+        def still_held() -> bool:
+            if holder is None:
+                return False
+            try:
+                current = connection.scalar(select(func.pg_backend_pid()))
+                connection.commit()
+            except SQLAlchemyError:
+                return False
+            return current == holder
+
         try:
-            yield held
-        finally:
-            if held:
-                try:
-                    connection.execute(select(func.pg_advisory_unlock(key)))
-                    connection.commit()
-                except Exception:
-                    connection.invalidate()  # ends the connection, and the lock with it
-                    raise
+            for _ in range(_POLL_SECONDS):
+                if connection.scalar(select(func.pg_try_advisory_lock(key))):
+                    holder = connection.scalar(select(func.pg_backend_pid()))
+                connection.commit()
+                if holder is not None or stop.wait(1):
+                    break
+            yield still_held
+            if still_held():
+                connection.execute(select(func.pg_advisory_unlock(key)))
+                connection.commit()
+            elif holder is not None:
+                connection.invalidate()
+        except BaseException:
+            connection.invalidate()  # ends the database session, and the lock with it
+            raise
 
 
 class AccountEmailsWorker:
@@ -356,9 +370,13 @@ class AccountEmailsWorker:
                 assert_instance_target(db.connection(), target, expected_user="slateops_runtime")
                 db.rollback()
         with only_sender(self._stop) as held:
-            if not held:
+            if not held():
                 return 0
-            return run_round(self._open_session, get_supabase_auth_client(), self._stop.is_set)
+            return run_round(
+                self._open_session,
+                get_supabase_auth_client(),
+                lambda: self._stop.is_set() or not held(),
+            )
 
     def start(self) -> None:
         if self._settings.deployment_mode != "cloud" or self._thread is not None:
