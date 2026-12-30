@@ -588,6 +588,61 @@ test("a pause closes an open workspace when its live stream is refused", async (
   ).toBeVisible();
 });
 
+test("the create dialog opens inside the cover of a paused open workspace and gives the focus back", async ({
+  page,
+}) => {
+  let paused = false;
+  await mockWorkspaceFor(page, harbor);
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({
+      json: {
+        authenticated: true,
+        user_id: userId,
+        organization_id: harbor.org_id,
+        default_organization_blocked: paused ? "organization_paused" : null,
+        setup_required: false,
+      },
+    }),
+  );
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({
+      json: meReply({
+        canCreate: true,
+        blocked: paused ? "organization_paused" : null,
+        memberships: [{ ...harbor, role: "member", paused }],
+        ...(paused
+          ? {}
+          : { current: { ...harbor, role: "member", access: [] } }),
+      }),
+    }),
+  );
+  await page.goto("/platform?section=notifications");
+  await expect(workspaceNavigation(page, 1440)).toBeVisible();
+  paused = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+  // The workspace stays behind the cover, so the cover must stay modal.
+  const cover = page.locator('dialog[aria-label="Session verification"]');
+  const isModal = () => cover.evaluate((node) => node.matches(":modal"));
+  const create = page.getByRole("button", { name: "Create an organization" });
+  await create.click();
+  const dialog = page.getByRole("dialog", { name: "Create an organization" });
+  await expect(dialog.getByLabel("Name")).toBeVisible();
+  expect(await isModal()).toBe(true);
+
+  await dialog.getByRole("combobox", { name: "Time zone" }).click();
+  await page.getByPlaceholder("Search timezones").fill("Manila");
+  await page.getByRole("option", { name: /Manila/ }).click();
+  await expect(
+    dialog.getByRole("combobox", { name: "Time zone" }),
+  ).toContainText("Manila");
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(create).toBeFocused();
+  expect(await isModal()).toBe(true);
+});
+
 test("on premise shows no create button and keeps the existing empty-gate copy", async ({
   page,
 }) => {

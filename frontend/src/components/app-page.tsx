@@ -319,7 +319,6 @@ export function AppPage({ children }: AppPageProps) {
   const organizationIdRef = useRef<string | null>(null);
   const [organizationChoice, setOrganizationChoice] =
     useState<OrganizationChoice | null>(null);
-  const [gateCreateOpen, setGateCreateOpen] = useState(false);
   const signOutAccepted = useRef(false);
   // The account whose sign-in already tried the last organization: one try,
   // so a refusal or a later chooser never retries by itself.
@@ -525,21 +524,6 @@ export function AppPage({ children }: AppPageProps) {
     // old account's privacy curtain is dismissed.
     if (!checking && curtain.current?.open) curtain.current.close();
   }, [checking, verifiedUserId]);
-
-  useEffect(() => {
-    // The gate's create-organization dialog and its SearchSelect portal into
-    // document.body, which is inert behind a modal <dialog>. Drop the curtain
-    // to non-modal only while that dialog is open, then restore modal coverage.
-    const dialog = curtain.current;
-    if (!checking || !dialog || !dialog.open) return;
-    if (gateCreateOpen && dialog.matches(":modal")) {
-      dialog.close();
-      dialog.show();
-    } else if (!gateCreateOpen && !dialog.matches(":modal")) {
-      dialog.close();
-      dialog.showModal();
-    }
-  }, [checking, gateCreateOpen]);
 
   useEffect(() => {
     // Modal cleanup may remove attributes it added before revalidation.
@@ -1026,7 +1010,6 @@ export function AppPage({ children }: AppPageProps) {
           setAccountOnly(responseAccountOnly);
           setServerAdmin(responseServerAdmin);
           setOrganizationChoice(null);
-          setGateCreateOpen(false);
           verifiedUserIdRef.current = responseUserId;
           bindMfa(responseUserId, "workspace");
           setMfaRequired(false);
@@ -1169,7 +1152,6 @@ export function AppPage({ children }: AppPageProps) {
     if (!nextOrgId) throw new Error("The new organization could not be opened");
     lastOrganizationRefusal.current = null;
     setCurrentOrganizationId(nextOrgId);
-    setGateCreateOpen(false);
     router.push("/openview");
     if (
       verifiedUserIdRef.current !== null &&
@@ -1217,7 +1199,7 @@ export function AppPage({ children }: AppPageProps) {
         handleOrganizationCreated(created, organizationChoice.accountId)
       }
       onAlreadyOwned={retrySessionCheck}
-      onCreateOpenChange={setGateCreateOpen}
+      curtain={curtain}
       onCheckAgain={retrySessionCheck}
       onSignOut={() => void signOutFromGate()}
       signOutError={signOutError}
@@ -1423,7 +1405,7 @@ export function AppPage({ children }: AppPageProps) {
       </div>
       <dialog
         aria-label="Session verification"
-        className="bg-background text-foreground backdrop:bg-background fixed inset-0 z-40 m-0 h-screen max-h-none w-screen max-w-none overflow-y-auto border-0 p-0"
+        className="bg-background text-foreground backdrop:bg-background fixed inset-0 m-0 h-screen max-h-none w-screen max-w-none overflow-y-auto border-0 p-0"
         onCancel={(event) => event.preventDefault()}
         ref={curtain}
       >

@@ -73,15 +73,20 @@ export function DialogCloseButton({
 export type DialogContentProps = Omit<
   ComponentProps<typeof DialogPrimitive.Popup>,
   "className"
-> & { className?: string };
+> & {
+  className?: string;
+  /** Where the dialog is drawn; a dialog above a native modal needs this. */
+  container?: ComponentProps<typeof DialogPrimitive.Portal>["container"];
+};
 export function DialogContent({
   className,
   children,
+  container,
   ...props
 }: DialogContentProps) {
   const modal = useModalSurface();
   return (
-    <DialogPrimitive.Portal>
+    <DialogPrimitive.Portal container={container}>
       <DialogPrimitive.Backdrop
         data-testid="dialog-backdrop"
         className="bg-scrim fixed inset-0 z-50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"

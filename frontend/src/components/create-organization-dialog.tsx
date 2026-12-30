@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,8 @@ type CreateOrganizationDialogProps = {
   onCreated: (created: AuthMe) => Promise<void>;
   /** Runs on 409 organization_owned so the caller refreshes /auth/me. */
   onAlreadyOwned: () => void;
+  /** The session curtain that holds the gate, when there is one. */
+  container?: RefObject<HTMLElement | null>;
 };
 
 /**
@@ -51,6 +53,7 @@ export function CreateOrganizationDialog({
   onOpenChange,
   onCreated,
   onAlreadyOwned,
+  container,
 }: CreateOrganizationDialogProps) {
   const nameId = useId();
   const nameErrorId = useId();
@@ -135,7 +138,7 @@ export function CreateOrganizationDialog({
       onOpenChange={handleOpenChange}
       dismissible={!submitting}
     >
-      <DialogContent>
+      <DialogContent container={container}>
         <DialogHeader>
           <DialogTitle>Create an organization</DialogTitle>
           <DialogDescription>

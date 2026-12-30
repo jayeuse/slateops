@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, type RefObject } from "react";
 import Link from "next/link";
 import { Building2, ChevronRight, MailOpen } from "lucide-react";
 
@@ -130,7 +130,8 @@ type OrganizationGateProps = {
   onJoin: (invitation: PendingInvitation) => Promise<void>;
   onCreated?: (created: AuthMe) => Promise<void>;
   onAlreadyOwned?: () => void;
-  onCreateOpenChange?: (open: boolean) => void;
+  /** The session curtain, so the dialog opens in it and it stays modal. */
+  curtain?: RefObject<HTMLElement | null>;
   onCheckAgain: () => void;
   onSignOut: () => void;
   /** A failed sign-out and its request's reference (D1.4). */
@@ -153,7 +154,7 @@ export function OrganizationGate({
   onJoin,
   onCreated,
   onAlreadyOwned,
-  onCreateOpenChange,
+  curtain,
   onCheckAgain,
   onSignOut,
   signOutError,
@@ -168,11 +169,6 @@ export function OrganizationGate({
   const hasOrganizations = memberships.length > 0;
   const allowCreate = canCreateOrganization && onCreated !== undefined;
   const copy = organizationGateCopy(memberships, allowCreate);
-
-  function setDialogOpen(next: boolean) {
-    setCreateOpen(next);
-    onCreateOpenChange?.(next);
-  }
 
   async function choose(organization: OrganizationMembership) {
     if (opening || organization.paused) return;
@@ -220,7 +216,7 @@ export function OrganizationGate({
             type="button"
             onClick={() => {
               setCreateUsed(true);
-              setDialogOpen(true);
+              setCreateOpen(true);
             }}
           >
             Create an organization
@@ -329,7 +325,8 @@ export function OrganizationGate({
         <Suspense fallback={null}>
           <CreateOrganizationDialog
             open={createOpen}
-            onOpenChange={setDialogOpen}
+            onOpenChange={setCreateOpen}
+            container={curtain}
             onCreated={onCreated}
             onAlreadyOwned={() => onAlreadyOwned?.()}
           />
