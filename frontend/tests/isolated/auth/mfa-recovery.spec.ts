@@ -215,7 +215,9 @@ test("recovery error helpers map expected server codes to plain text", () => {
     lostDeviceErrorMessage(
       new ApiError(409, "server", undefined, "recovery_command_only"),
     ),
-  ).toBe("This account is recovered on the server.");
+  ).toBe(
+    "This account needs a recovery code, or the recovery command on the server.",
+  );
   expect(
     lostDeviceErrorMessage(
       new ApiError(503, "no mail", undefined, "email_not_configured"),

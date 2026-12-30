@@ -2,7 +2,8 @@
 
 import { lazy, Suspense, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MfaPresentation, useMfaFlow } from "@/components/mfa-flow";
+import { useMfaFlow } from "@/components/mfa-flow";
+import { MfaPresentation } from "@/components/mfa-presentation";
 import { recoveryCodesLeftCopy } from "@/components/mfa-recovery/recovery-rules";
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
 import { Button } from "@/components/ui/button";

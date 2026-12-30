@@ -140,7 +140,7 @@ test("first device in the gate shows ten recovery codes once on desktop and phon
     exact: true,
   });
   await expect(continueButton).toHaveAttribute("aria-disabled", "true");
-  await gate.getByLabel("I saved these codes", { exact: true }).check();
+  await gate.getByRole("checkbox", { name: "I saved these codes" }).check();
   await expect(continueButton).not.toHaveAttribute("aria-disabled", "true");
   await leaks.expectClean(recoveryCodes);
 
@@ -244,7 +244,7 @@ test("Account settings shows low recovery codes warning and replaces codes after
     }),
   ).toBeVisible();
   await expect(dialog.locator('input[type="password"]')).toHaveCount(0);
-  await dialog.getByLabel("I saved these codes", { exact: true }).check();
+  await dialog.getByRole("checkbox", { name: "I saved these codes" }).check();
   await dialog.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
@@ -382,23 +382,10 @@ test("lost device gate supports recovery code, email wait, ready sign-out, and s
   expect(signOutCalls).toBe(1);
 });
 
-test("server admin at the gate sees only the recovery code option", async ({
+test("the server admin without a code learns that only the server helps", async ({
   page,
 }) => {
   await mockMfa(page, { required: true, verified: true });
-  await page.unroute("**/api/auth/me");
-  await page.route("**/api/auth/me", (route) =>
-    route.fulfill({
-      json: authMeBody({
-        id: mfaUserA,
-        role: null,
-        operator: true,
-        deployment_mode: "cloud",
-        current_organization: null,
-        memberships: [],
-      }),
-    }),
-  );
   await page.unroute("**/api/auth/mfa");
   await page.route("**/api/auth/mfa", (route) =>
     route.fulfill({
@@ -421,6 +408,17 @@ test("server admin at the gate sees only the recovery code option", async ({
       },
     }),
   );
+  await page.route("**/api/auth/mfa/lost-device", (route) =>
+    route.fulfill({
+      status: 409,
+      json: {
+        detail: {
+          code: "recovery_command_only",
+          message: "This account is recovered on the server.",
+        },
+      },
+    }),
+  );
   await page.goto("/server");
   const gate = page.getByRole("region", {
     name: "Two-step verification",
@@ -429,14 +427,15 @@ test("server admin at the gate sees only the recovery code option", async ({
   await gate
     .getByRole("button", { name: "Lost your device?", exact: true })
     .click();
-  await expect(
-    gate.getByRole("button", { name: "Use a recovery code", exact: true }),
-  ).toBeVisible();
-  await expect(
-    gate.getByRole("button", { name: "I have no code", exact: true }),
-  ).toHaveCount(0);
-  await expect(gate).toContainText(
-    "Without a code, use the recovery command on the server.",
+  await gate
+    .getByRole("button", { name: "I have no code", exact: true })
+    .click();
+  await gate.getByLabel("Password", { exact: true }).fill("my-secret-pw");
+  await gate
+    .getByRole("button", { name: "Send confirmation email", exact: true })
+    .click();
+  await expect(alert(page)).toHaveText(
+    "This account needs a recovery code, or the recovery command on the server.",
   );
 });
 

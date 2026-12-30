@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode, RefObject } from "react";
-import { MfaPresentation, useMfaFlow } from "@/components/mfa-flow";
+import { useMfaFlow } from "@/components/mfa-flow";
+import { MfaPresentation } from "@/components/mfa-presentation";
 import { useQuery } from "@tanstack/react-query";
 import { workspaceCalendarQueryOptions } from "../../manage/adapters/workspace-api";
 import { useDisplayRegion } from "@/components/use-display-region";

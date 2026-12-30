@@ -75,7 +75,6 @@ import {
 } from "@/lib/password-change-signal";
 import {
   MfaFlowContext,
-  MfaPresentation,
   MfaCleanupNotice,
   useMfaController,
 } from "@/components/mfa-flow";
@@ -101,6 +100,12 @@ const ServerShell = lazy(() =>
 const OrganizationGate = lazy(() =>
   import("@/components/organization-gate").then((module) => ({
     default: module.OrganizationGate,
+  })),
+);
+// Loaded only when a sign-in needs the second step.
+const MfaPresentation = lazy(() =>
+  import("@/components/mfa-presentation").then((module) => ({
+    default: module.MfaPresentation,
   })),
 );
 // Loaded only when a cloud account uses lost-device recovery at the MFA gate.
@@ -315,7 +320,7 @@ export function AppPage({ children }: AppPageProps) {
   const serverUnreachable = useServerUnreachable();
   const [mfaRequired, setMfaRequired] = useState(false);
   const [mfaGateView, setMfaGateView] = useState<
-    "default" | "recovery" | "code"
+    "default" | "recovery" | "code" | "code-ready"
   >("default");
   const [networkDenied, setNetworkDenied] = useState(false);
   const [accountProfileAvailable, setAccountProfileAvailable] = useState(false);
@@ -1255,7 +1260,10 @@ export function AppPage({ children }: AppPageProps) {
     gateCloud &&
     mfa.status !== null &&
     (mfaGateView === "recovery" ||
-      (gateRecoveryWaiting && mfaGateView === "default"));
+      (gateRecoveryWaiting &&
+        (mfaGateView === "default" ||
+          // A person who went back to the code sees when the wait is over.
+          (mfaGateView === "code" && mfa.status.recovery?.state === "ready"))));
 
   const verification = organizationChoice ? (
     <Suspense fallback={null}>
@@ -1289,22 +1297,29 @@ export function AppPage({ children }: AppPageProps) {
         <Suspense fallback={null}>
           <MfaRecoveryGate
             status={mfa.status}
-            serverAdmin={serverAdmin}
             onRecovered={() => {
               setMfaGateView("default");
               retrySessionCheck();
             }}
-            onBack={() => setMfaGateView("code")}
+            onBack={() =>
+              setMfaGateView(
+                mfa.status?.recovery?.state === "ready" ? "code-ready" : "code",
+              )
+            }
             onSignOut={() => void signOutFromGate()}
           />
         </Suspense>
       ) : (
-        <MfaPresentation
-          flow={mfa}
-          gate
-          cloud={gateCloud}
-          onLostDevice={() => setMfaGateView("recovery")}
-        />
+        <Suspense
+          fallback={<p role="status">Loading two-step verification…</p>}
+        >
+          <MfaPresentation
+            flow={mfa}
+            gate
+            cloud={gateCloud}
+            onLostDevice={() => setMfaGateView("recovery")}
+          />
+        </Suspense>
       )}
       <div className="mt-2 flex flex-wrap gap-3">
         {accountProfileAvailable && (

@@ -37,14 +37,12 @@ type GateView =
  */
 export function MfaRecoveryGate({
   status,
-  serverAdmin,
   region,
   onRecovered,
   onBack,
   onSignOut,
 }: {
   status: MfaStatus;
-  serverAdmin: boolean;
   region?: WorkspaceRegion;
   onRecovered: () => void;
   onBack: () => void;
@@ -78,8 +76,10 @@ export function MfaRecoveryGate({
     setFailure("");
   }
 
+  // A running wait replaces the menu; a recovery code still works meanwhile.
   const effectiveView: GateView =
-    status.recovery?.state === "waiting" || status.recovery?.state === "ready"
+    view.step !== "code" &&
+    (status.recovery?.state === "waiting" || status.recovery?.state === "ready")
       ? {
           step: "wait",
           state: status.recovery.state,
@@ -176,6 +176,16 @@ export function MfaRecoveryGate({
               Sign in again
             </Button>
           ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              clearSecrets();
+              setView({ step: "code" });
+            }}
+          >
+            Use a recovery code
+          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -405,22 +415,16 @@ export function MfaRecoveryGate({
         >
           Use a recovery code
         </Button>
-        {serverAdmin ? (
-          <p className="text-muted-foreground text-sm">
-            Without a code, use the recovery command on the server.
-          </p>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              clearSecrets();
-              setView({ step: "email" });
-            }}
-          >
-            I have no code
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            clearSecrets();
+            setView({ step: "email" });
+          }}
+        >
+          I have no code
+        </Button>
       </div>
       <div>
         <Button
