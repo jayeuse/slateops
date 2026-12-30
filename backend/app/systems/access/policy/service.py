@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.systems.access.policy.access_notifications import (
     lock_access_recipients,
     notify_access_changes,
@@ -190,17 +191,21 @@ def _pending_users(db: Session, user_ids: set[UUID]) -> set[UUID]:
 
     if not user_ids:
         return set()
+    conditions = [
+        User.id.in_(user_ids),
+        Membership.status == UserStatus.PENDING.value,
+        Membership.is_deleted.is_(False),
+        or_(Membership.expires_at.is_(None), Membership.expires_at > datetime.now(UTC)),
+    ]
+    if get_settings().deployment_mode != "cloud":
+        conditions.extend((
+            User.is_deleted.is_(False),
+            User.status.in_((UserStatus.PENDING.value, UserStatus.ACTIVE.value)),
+        ))
     rows = db.scalars(
         select(User)
         .join(Membership, bound_membership_join())
-        .where(
-            User.id.in_(user_ids),
-            User.is_deleted.is_(False),
-            User.status.in_((UserStatus.PENDING.value, UserStatus.ACTIVE.value)),
-            Membership.status == UserStatus.PENDING.value,
-            Membership.is_deleted.is_(False),
-            or_(Membership.expires_at.is_(None), Membership.expires_at > datetime.now(UTC)),
-        )
+        .where(*conditions)
         .order_by(User.id)
         .with_for_update()
     ).all()

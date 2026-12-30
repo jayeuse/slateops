@@ -250,6 +250,7 @@ def request_registration(
                 code_id=target_code_id if requires_code else None,
                 terms_version=policy.registration_terms_version if has_terms else None,
                 created_at=timestamp,
+                next_attempt_at=timestamp,
                 sent_at=None,
                 attempts=0,
             )
@@ -271,4 +272,6 @@ def request_registration(
             db.rollback()
             if _constraint_name(error) != "uq_account_registrations_email":
                 raise
-    raise RegistrationRefusal(429, "registration_limited", "Too many tries. Wait, then try again.")
+    raise RegistrationRefusal(
+        429, "registration_limited", "Too many tries. Wait, then try again.", retry_after=5
+    )

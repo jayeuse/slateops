@@ -67,7 +67,7 @@ class AccountRegistration(Base):
         CheckConstraint("attempts >= 0", name="ck_account_registrations_attempts"),
         Index(
             "ix_account_registrations_pending",
-            "created_at",
+            "next_attempt_at",
             postgresql_where=text("sent_at IS NULL"),
         ),
         Index("ix_account_registrations_created_at", "created_at"),
@@ -89,6 +89,9 @@ class AccountRegistration(Base):
     terms_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, server_default=text("now()"), nullable=False
     )
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     attempts: Mapped[int] = mapped_column(

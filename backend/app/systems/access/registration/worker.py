@@ -2,9 +2,11 @@
 
 import threading
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, func, select
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.core.base_model import utc_now
 from app.core.config import Settings
@@ -39,6 +41,7 @@ from app.systems.manage.health import signals
 _POLL_SECONDS = 15
 _SHUTDOWN_SECONDS = 5.0
 _BATCH_LIMIT = 50
+LEASE_DURATION = timedelta(minutes=5)
 MAX_REGISTRATION_ATTEMPTS = 8
 
 _WAKE_LOCK = threading.Lock()
@@ -62,9 +65,13 @@ def _attention(reason: str) -> None:
 
 
 def _finish_sending(
-    db_factory: DbFactory, reg_id: UUID, operation_id: UUID, supabase_user_id: UUID | None
+    db_factory: DbFactory,
+    reg_id: UUID,
+    operation_id: UUID,
+    lease_until: datetime,
+    supabase_user_id: UUID | None,
 ) -> bool:
-    """Mark the row as done; without an account id, the address gets no email."""
+    """Mark the row as done only while this worker still holds its claim."""
 
     with db_factory() as db:
         row = db.scalar(
@@ -72,6 +79,8 @@ def _finish_sending(
             .where(
                 AccountRegistration.id == reg_id,
                 AccountRegistration.provider_operation_id == operation_id,
+                AccountRegistration.next_attempt_at == lease_until,
+                AccountRegistration.sent_at.is_(None),
             )
             .execution_options(populate_existing=True)
             .with_for_update()
@@ -85,13 +94,47 @@ def _finish_sending(
         return True
 
 
+def _defer_registration(
+    db_factory: DbFactory,
+    reg_id: UUID,
+    operation_id: UUID,
+    lease_until: datetime,
+    attempts: int,
+) -> None:
+    """Schedule the next try from now with the existing quadratic backoff."""
+
+    with db_factory() as db:
+        row = db.scalar(
+            select(AccountRegistration)
+            .where(
+                AccountRegistration.id == reg_id,
+                AccountRegistration.provider_operation_id == operation_id,
+                AccountRegistration.next_attempt_at == lease_until,
+                AccountRegistration.sent_at.is_(None),
+            )
+            .execution_options(populate_existing=True)
+            .with_for_update()
+        )
+        if row is None:
+            db.rollback()
+            return
+        row.next_attempt_at = utc_now() + timedelta(minutes=attempts * attempts)
+        db.commit()
+
+
 def _next_registration(
-    db: AuditSession, seen: set[UUID], *conditions: ColumnElement[bool]
+    db: AuditSession,
+    seen: set[UUID],
+    *conditions: ColumnElement[bool],
+    order_by: tuple[InstrumentedAttribute[datetime], InstrumentedAttribute[UUID]] = (
+        AccountRegistration.created_at,
+        AccountRegistration.id,
+    ),
 ) -> AccountRegistration | None:
     row = db.scalar(
         select(AccountRegistration)
         .where(AccountRegistration.id.not_in(seen), *conditions)
-        .order_by(AccountRegistration.created_at, AccountRegistration.id)
+        .order_by(*order_by)
         .limit(1)
         .with_for_update(skip_locked=True)
     )
@@ -100,16 +143,12 @@ def _next_registration(
     return row
 
 
-def _due_for_sending() -> tuple[ColumnElement[bool], ...]:
-    # The tries wait longer each time: at once, then 1, 4, 9, 16, 25, 36 and 49 minutes
-    # after the request.
-    tries = AccountRegistration.attempts
-    waited = func.make_interval(0, 0, 0, 0, 0, tries * tries)
+def _due_for_sending(now: datetime) -> tuple[ColumnElement[bool], ...]:
     return (
         AccountRegistration.sent_at.is_(None),
-        tries < MAX_REGISTRATION_ATTEMPTS,
-        AccountRegistration.created_at + waited <= utc_now(),
-        AccountRegistration.created_at > utc_now() - INVITATION_LIFETIME,
+        AccountRegistration.attempts < MAX_REGISTRATION_ATTEMPTS,
+        AccountRegistration.next_attempt_at <= now,
+        AccountRegistration.created_at > now - INVITATION_LIFETIME,
     )
 
 
@@ -126,7 +165,13 @@ def process_account_registrations(
         if stopping():
             break
         with db_factory() as db:
-            row = _next_registration(db, seen, *_due_for_sending())
+            now = utc_now()
+            row = _next_registration(
+                db,
+                seen,
+                *_due_for_sending(now),
+                order_by=(AccountRegistration.next_attempt_at, AccountRegistration.id),
+            )
             if row is None:
                 db.rollback()
                 break
@@ -139,7 +184,10 @@ def process_account_registrations(
                 handled += 1
                 continue
             target_user_id = existing.id if existing is not None else row.id
+            lease_until = now + LEASE_DURATION
             row.attempts += 1
+            row.next_attempt_at = lease_until
+            attempts = row.attempts
             reg_id, email, operation_id = row.id, row.email, row.provider_operation_id
             db.commit()
 
@@ -148,16 +196,18 @@ def process_account_registrations(
             created = create_registration_user(provider, email, target_user_id, operation_id)
             send_invitation_email(provider, email)
         except AddressInUse:
-            _finish_sending(db_factory, reg_id, operation_id, None)
+            _finish_sending(db_factory, reg_id, operation_id, lease_until, None)
             handled += 1
             continue
         except CompletionRunning:
+            _defer_registration(db_factory, reg_id, operation_id, lease_until, attempts)
             continue
         except (SupabaseAuthUnavailable, InvalidProviderCredentials):
             _attention("registration_send_failed")
+            _defer_registration(db_factory, reg_id, operation_id, lease_until, attempts)
             continue
 
-        if _finish_sending(db_factory, reg_id, operation_id, created.id):
+        if _finish_sending(db_factory, reg_id, operation_id, lease_until, created.id):
             handled += 1
             continue
         try:  # a newer request replaced this one during the call
