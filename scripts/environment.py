@@ -130,6 +130,8 @@ ROOT_ENVIRONMENT_KEYS = frozenset(
         "WEB_ASSETS_ROOT",
         "BACKUP_EXPORT_ROOT",
         "SLATEOPS_BACKUP_EXPORT_ROOT",
+        # Optional: on_premise (default) or cloud.
+        "DEPLOYMENT_MODE",
         # Optional: API worker processes (default 1).
         "API_WORKERS",
         # Optional: automation worker threads (default 4).
@@ -781,6 +783,7 @@ def validate(values: dict[str, str], *, operations: bool = True) -> None:
     for name in (
         "WEB_ASSETS_ROOT",
         "BACKUP_EXPORT_ROOT",
+        "DEPLOYMENT_MODE",
         "API_WORKERS",
         "AUTOMATION_WORKERS",
         "FILE_MEMORY_BUDGET_MIB",
