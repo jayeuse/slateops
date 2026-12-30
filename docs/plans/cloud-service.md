@@ -252,11 +252,11 @@ Both need your domain and three settings (SPF, DKIM, DMARC). They prove that an 
 |---|---|---|---|
 | Pilot, now | The nightly backup on the same disk | All of it, if the server is lost | Some minutes at 02:00 |
 | C10 | The same backup, copied to S3, and a second copy on the owner's computer | Up to 24 hours | Some minutes at 02:00 |
-| C15: before the first outside organization | A background job: an online database backup that follows each change, and a file copy every 15 minutes | Database: some minutes. Files: 15 minutes | **None. The system stays open** |
+| C15: before the first outside organization | A background job each hour: one consistent copy of the database and its files | Up to about 1 hour | **None. The system stays open** |
 
-**Tool for C15: Barman, in its own container.** It copies the running database over the normal database connection, and it follows each change. The database image, its Compose file and the on-premise edition do not change. The container has no way to the internet. A job on the server encrypts its output and copies it out.
+**Tool for C15: the present tools, without a new container.** The server exports one snapshot of the database, copies the files of that snapshot, and puts both in the encrypted store that exists today. [Its spec](../specs/cloud-online-backup.md) has the rules.
 
-**Counterargument:** if Barman stops, the database keeps its change files for it, and the disk can fill. **Solution:** the image already limits those files to 512 MB, and an alert shows a stopped Barman. After that limit, the tool needs a new full backup. pgBackRest is the second choice, but it needs our own version of the database image.
+**Counterargument:** a tool that follows each change (Barman) loses only some minutes, not up to an hour. **Solution:** start with the hourly job, because the 2 GB server has no room for one more service, and stalled change files can fill its disk. Add such a tool when the server is larger or a customer needs it.
 
 **Rules**
 
@@ -279,7 +279,7 @@ The checks run outside the server, so a dead server still sends an alert. Alerts
 | Background workers (the app stores when each one last ran) | The same check | No run for 15 minutes |
 | Email failures and server errors | The same check, from the app's stored data | Any email failure, 5 errors in 5 minutes |
 | CPU credits of the small server | AWS CloudWatch alarm | Below 20% of the maximum |
-| Barman follows the database (from C15) | The same check | More than 15 minutes behind |
+| The hourly backup (from C15) | The same check | No finished backup for 3 hours |
 | Cost | AWS Budgets | 50%, 80%, 100% |
 
 The check must be small, because the 2 GB server earns only 24 seconds of processor time each minute.
@@ -386,11 +386,11 @@ The owner decided to build the parts inside the app first. Work outside the app 
 | **C2** | Slice P4 of the same spec: rights on the membership only, the private isolation review and its fixes (G7) | M | AC-1 |
 | **C3** | [Accounts](../specs/cloud-accounts.md), slices S1 to S3: licenses, many organizations, change of owner, pause, the pages Accounts, Licenses and Organizations (G1, G2) | L | AC-6 without the file limit |
 | **C4** | Slices S4 to S6 of that spec: registration, invite links, approval, the page Registration, and recovery without a helper | L | AC-5 with a code, on phone and desktop |
-| **C5** | Backup of one organization: make, schedule, download, restore (G5). Its spec decides about private conversations, because administrators cannot read those today | L | AC-7: each row and file has the right organization |
+| **C5** | [Backup of one organization](../specs/cloud-organization-backup.md): make, schedule, download, restore (G5). Its spec decides about private conversations, because administrators cannot read those today | L | AC-7: each row and file has the right organization |
 | **C6** | Delete organizations and accounts, with the backups of C5 (G3) | L | AC-9, with a count of rows and files |
 | **C7** | File limits, a maximum number of accounts, and background work that takes turns | M | AC-6; one busy organization does not delay another |
 | **C8** | Rate limits: the five slices of [their plan](api-rate-limits.md) (G8) | L | The checks in that plan |
-| **C15** | Whole-server backup as a background job, while people work (G4), and the command that takes one organization out of it | L | AC-8; people work during a backup and see no stop |
+| **C15** | [Whole-server backup as a background job](../specs/cloud-online-backup.md), while people work (G4), and the command that takes one organization out of it | L | AC-8; people work during a backup and see no stop |
 | **C9** | Second isolation pass over C3 to C8 and C15 | S | AC-1, AC-2, AC-3, AC-7 and AC-9 again |
 
 C2 can start with C1, and must be complete before C3 is used on a server.
@@ -473,7 +473,6 @@ C2 can start with C1, and must be complete before C3 is used on a server.
 
 - Sizes are estimates. No slice has a spec yet.
 - The competitor prices behind the price table come from public pages. No customer confirmed a price.
-- Barman with this database image is not tried. C15 starts with a short trial on the development stack.
 - The Lightsail firewall, snapshots, email rules and SSH access need a check before the move. Session Manager does not work there by default.
 - All legal and tax statements need a lawyer and an accountant.
 - The free plan limits of outside services can change. Check them again when a slice starts.
