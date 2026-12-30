@@ -371,7 +371,7 @@ def test_account_emails_worker_thread_starts_once_survives_error_and_checks_iden
     )
     monkeypatch.setattr(worker, "get_supabase_auth_client", lambda: Mock())
     monkeypatch.setattr(worker, "run_round", lambda *_a: (order.append("round"), 0)[1])
-    monkeypatch.setattr(worker, "only_sender", lambda _stop: nullcontext(True))
+    monkeypatch.setattr(worker, "only_sender", lambda _stop: nullcontext(lambda: True))
     check_instance.run_once()
     assert order == ["provider", "target", "round"]
 
