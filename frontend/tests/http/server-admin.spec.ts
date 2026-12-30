@@ -481,7 +481,7 @@ test("a server admin without an authenticator sets one up before /server opens",
   await expect(page.getByText("Step 1 of 3")).toBeVisible();
 });
 
-test("a server page that needs two-step verification again shows a step with a way out", async ({
+test("a server page refused for two-step verification keeps its own retry when the two steps are complete", async ({
   page,
 }) => {
   await signedInAsServerAdmin(page);
@@ -502,14 +502,26 @@ test("a server page that needs two-step verification again shows a step with a w
       : route.fulfill({ json: statusPayload() }),
   );
 
+  let mfaChecks = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/auth/mfa") mfaChecks += 1;
+  });
+
   // The server refuses, but its two-step answer names nothing to complete.
   await page.goto("/server");
   await expect(
-    page.getByText("We can’t verify your session right now."),
+    page.getByText(
+      "The status could not be loaded. Try Check again in a minute.",
+    ),
+  ).toBeVisible();
+  // One check opened the page and one followed the refusal.
+  await expect.poll(() => mfaChecks).toBe(2);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Status" }),
   ).toBeVisible();
   await expect(page.getByText("Authenticator verified")).toHaveCount(0);
   refused = false;
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("button", { name: "Check again" }).click();
   await expect(page.getByText("1.4.0")).toBeVisible();
 });
 

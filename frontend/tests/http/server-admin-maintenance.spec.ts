@@ -87,7 +87,9 @@ test("server admin backs up, updates schedule, retries a failed backup, and down
 
   // Change the schedule.
   await page.getByRole("button", { name: "Edit schedule" }).click();
-  await page.getByLabel("Backup schedule").selectOption("daily");
+  await page
+    .getByRole("combobox", { name: "Backup schedule" })
+    .selectOption("daily");
   await page.getByRole("button", { name: "Save schedule" }).click();
   await expect(page.getByText("Backup schedule saved.")).toBeVisible();
   expect(exports.backups.patches).toEqual([{ revision: 1, schedule: "daily" }]);
