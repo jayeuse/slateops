@@ -254,7 +254,7 @@ def upgrade() -> None:
         "organization_join_requests",
         ["org_id", "link_id"],
         unique=False,
-        postgresql_where=sa.text("status IN ('waiting', 'approved') AND is_deleted IS FALSE"),
+        postgresql_where=sa.text("is_deleted IS FALSE"),
     )
     op.create_index(
         "ix_organization_join_requests_waiting_order",
@@ -268,9 +268,7 @@ def upgrade() -> None:
         "organization_join_requests",
         ["user_id", "org_id"],
         unique=False,
-        postgresql_where=sa.text(
-            "status IN ('waiting', 'declined') AND hidden_at IS NULL AND is_deleted IS FALSE"
-        ),
+        postgresql_where=sa.text("hidden_at IS NULL AND is_deleted IS FALSE"),
     )
     _enable_org_rls("organization_join_requests")
 

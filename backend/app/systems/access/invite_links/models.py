@@ -138,7 +138,7 @@ class OrganizationJoinRequest(BaseModel):
             "ix_organization_join_requests_link_used",
             "org_id",
             "link_id",
-            postgresql_where=text("status IN ('waiting', 'approved') AND is_deleted IS FALSE"),
+            postgresql_where=text("is_deleted IS FALSE"),
         ),
         Index(
             "ix_organization_join_requests_waiting_order",
@@ -151,9 +151,7 @@ class OrganizationJoinRequest(BaseModel):
             "ix_organization_join_requests_user",
             "user_id",
             "org_id",
-            postgresql_where=text(
-                "status IN ('waiting', 'declined') AND hidden_at IS NULL AND is_deleted IS FALSE"
-            ),
+            postgresql_where=text("hidden_at IS NULL AND is_deleted IS FALSE"),
         ),
     )
 

@@ -20,7 +20,11 @@ from app.common.dependencies.auth import (
 )
 from app.core.base_model import utc_now
 from app.core.config import get_settings
-from app.systems.access.identity.rate_limits import BudgetPolicy, consume_budgets
+from app.systems.access.identity.rate_limits import (
+    BudgetPolicy,
+    consume_budgets,
+    source_network,
+)
 from app.systems.access.invite_links.models import (
     JoinRequestStatus,
     OrganizationInviteLink,
@@ -51,7 +55,6 @@ from app.systems.comms.realtime.grants import lock_projection
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import append_security_event
-from app.systems.manage.audit.security_failures import canonical_source
 from app.systems.manage.workspace.models import WorkspaceProfile
 
 MAX_WORKING_LINKS = 50
@@ -115,9 +118,8 @@ def enforce_join_rate_limit(
 ) -> None:
     """Commit one source try against the join budget of its address before checking the code."""
 
-    key = canonical_source(source) or source or ""
     retry_after = consume_budgets(
-        db, ((JOIN_SOURCE_POLICY, key),), now_value=now, enforce=enforce
+        db, ((JOIN_SOURCE_POLICY, source_network(source)),), now_value=now, enforce=enforce
     )
     db.commit()
     if retry_after is not None:

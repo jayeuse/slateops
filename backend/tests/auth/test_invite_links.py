@@ -5,8 +5,10 @@ import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
+from fastapi import HTTPException
 from pydantic import SecretStr, ValidationError
 from uuid6 import uuid7
 
@@ -298,3 +300,24 @@ def test_invite_links_migration_reference_check_matches_model() -> None:
         if constraint.name == "ck_in_app_notifications_reference"
     }
     assert constraints["ck_in_app_notifications_reference"] == module._NEW_REFERENCE_CHECK
+
+
+def test_join_limit_counts_one_ipv6_network_together_and_names_the_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Break: each address of one IPv6 network gets its own limit, or the answer names no wait.
+    keys: list[str] = []
+
+    def full(_db: object, items: tuple[tuple[object, str], ...], **_options: object) -> int:
+        keys.append(items[0][1])
+        return 45
+
+    monkeypatch.setattr(links, "consume_budgets", full)
+    for source in ("2001:db8:1:2::1", "2001:db8:1:2:ffff::9", "198.18.0.1"):
+        db = Mock()
+        with pytest.raises(HTTPException) as refused:
+            links.enforce_join_rate_limit(db, source=source, now=NOW, enforce=True)
+        assert refused.value.status_code == 429
+        assert refused.value.headers == {"Cache-Control": "no-store", "Retry-After": "45"}
+        db.commit.assert_called_once()
+    assert keys == ["2001:db8:1:2::/64", "2001:db8:1:2::/64", "198.18.0.1"]
