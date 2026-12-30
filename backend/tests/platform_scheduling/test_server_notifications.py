@@ -311,7 +311,7 @@ def test_migration_constraints_match_in_app_notification_model() -> None:
     org_module = load(
         "migration_server_notifications", "e7b9c2d4a8f1_server_notification_kinds.py"
     )
-    ref_module = load("migration_owner_offer", "c7e3a9d1f5b2_owner_offer.py")
+    ref_module = load("migration_invite_links", "e2b6c9a4d7f1_invite_links.py")
 
     constraints = {
         constraint.name: str(constraint.sqltext)

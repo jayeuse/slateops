@@ -82,6 +82,7 @@ def test_failed_report_reference_is_visible_without_a_run_and_lost_access_hides_
         ("access-changed", "user"),
         ("owner-offer", "user"),
         ("owner-changed", "user"),
+        ("join-request", "join_request"),
     ],
 )
 def test_invalid_current_source_or_archived_notice_is_hidden_before_all_read_boundaries(

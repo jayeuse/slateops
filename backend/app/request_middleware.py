@@ -201,7 +201,7 @@ def install_request_middleware(
         try:
             if request.url.path.startswith("/api"):
                 response.headers.setdefault("Cache-Control", "no-store")
-            if request.url.path.rstrip("/") in {"/auth/setup", "/auth/recovery"}:
+            if request.url.path.rstrip("/") in {"/auth/setup", "/auth/recovery", "/join"}:
                 response.headers["Cache-Control"] = "no-store"
                 response.headers["Referrer-Policy"] = "no-referrer"
             if not relaxed_development:

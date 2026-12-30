@@ -255,6 +255,7 @@ class NotificationKind(StrEnum):
     AUTOMATION_NOTICE = "automation-notice"
     OWNER_OFFER = "owner-offer"
     OWNER_CHANGED = "owner-changed"
+    JOIN_REQUEST = "join-request"
 
 
 class InAppNotification(BaseModel):
@@ -306,7 +307,9 @@ class InAppNotification(BaseModel):
             "AND work_id IS NULL AND org_id IS NULL) OR "
             "(kind = 'owner-offer' AND subject_type = 'user' AND work_id IS NULL "
             "AND subject_id = recipient_id) OR "
-            "(kind = 'owner-changed' AND subject_type = 'user' AND work_id IS NULL)",
+            "(kind = 'owner-changed' AND subject_type = 'user' AND work_id IS NULL) OR "
+            "(kind = 'join-request' AND subject_type = 'join_request' AND work_id IS NULL "
+            "AND org_id IS NOT NULL)",
             name="ck_in_app_notifications_reference",
         ),
         UniqueConstraint("work_id", "recipient_id", name="uq_in_app_notifications_work_recipient"),

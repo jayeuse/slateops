@@ -120,6 +120,7 @@ def test_reference_tuple_rejects_a_work_backed_backup_notice(integration_owner_d
         ("access-changed", "user", "user", None),
         ("owner-offer", "user", "user", None),
         ("owner-changed", "user", "user", None),
+        ("join-request", "join_request", "run", None),
     ),
 )
 def test_accepted_reference_tuples_and_non_work_repeatability(
@@ -188,6 +189,7 @@ def test_accepted_reference_tuples_and_non_work_repeatability(
         {"kind": "report-run-failed", "subject_type": "scheduled_work"},
         {"kind": "access-changed", "subject_type": "user", "work_id": None},
         {"kind": "owner-offer", "subject_type": "user", "work_id": None},
+        {"kind": "join-request", "subject_type": "user", "work_id": None},
     ),
 )
 def test_invalid_reference_combinations_are_rejected_by_named_check(integration_owner_db, changes):

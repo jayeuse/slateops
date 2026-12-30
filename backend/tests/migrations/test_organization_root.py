@@ -66,6 +66,8 @@ ORGANIZATION_TABLES = (
         "automation_posts",
         "automation_date_marks",
         "automation_approvals",
+        "organization_invite_links",
+        "organization_join_requests",
     }
 )
 MIXED_TABLES = frozenset(

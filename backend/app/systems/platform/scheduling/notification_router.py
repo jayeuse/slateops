@@ -154,6 +154,12 @@ class OwnerChangedNotificationResponse(NotificationResponse):
     scheduled_for: None
 
 
+class JoinRequestNotificationResponse(NotificationResponse):
+    kind: Literal["join-request"]
+    subject_type: Literal["join_request"]
+    scheduled_for: None
+
+
 NotificationItem = Annotated[
     ReportNotificationResponse
     | FailedReportNotificationResponse
@@ -166,6 +172,7 @@ NotificationItem = Annotated[
     | AccessChangedNotificationResponse
     | OwnerOfferNotificationResponse
     | OwnerChangedNotificationResponse
+    | JoinRequestNotificationResponse
     | AutomationNoticeNotificationResponse
     | CommsNotificationResponse,
     Field(discriminator="kind"),
@@ -238,14 +245,19 @@ def _response(
             "conversation_id": refs[notification.id], "message_id": notification.subject_id,
         })
     if notification.kind == NotificationKind.OWNER_OFFER:
-        if (work is not None or notification.subject_type != "user"
-                or notification.subject_id != notification.recipient_id):
+        if work is not None or notification.subject_type != "user" or (
+            notification.subject_id != notification.recipient_id
+        ):
             raise _not_found()
         return OwnerOfferNotificationResponse(**common, kind="owner-offer")
     if notification.kind == NotificationKind.OWNER_CHANGED:
         if work is not None or notification.subject_type != "user":
             raise _not_found()
         return OwnerChangedNotificationResponse(**common, kind="owner-changed")
+    if notification.kind == NotificationKind.JOIN_REQUEST:
+        if work is not None or notification.subject_type != "join_request":
+            raise _not_found()
+        return JoinRequestNotificationResponse(**common, kind="join-request")
     if notification.kind == NotificationKind.ACCESS_CHANGED:
         if (work is not None or notification.subject_type != "user"
                 or notification.subject_id != notification.recipient_id):
@@ -393,33 +405,26 @@ def list_notifications(
         )
 
     post_ids = {
-        work.post_id for _, work in page_entries
-        if work is not None and work.kind == WorkKind.POST_PUBLISH and work.post_id is not None
+        w.post_id for _, w in page_entries
+        if w is not None and w.kind == WorkKind.POST_PUBLISH and w.post_id is not None
     }
-    post_board_ids = {
-        post_id: board_id for post_id, board_id in db.execute(
-            select(BoardPost.id, BoardPost.board_id).where(BoardPost.id.in_(post_ids)))
-    } if post_ids else {}
-    reminder_events = _reminder_events(
-        db,
-        {
-            work.reminder_id for _, work in page_entries
-            if work is not None and work.kind == WorkKind.EVENT_REMINDER
-            and work.reminder_id is not None
-        },
+    post_board_ids = (
+        {pid: bid for pid, bid in db.execute(
+            select(BoardPost.id, BoardPost.board_id).where(BoardPost.id.in_(post_ids)))}
+        if post_ids else {}
     )
+    reminder_events = _reminder_events(db, {
+        w.reminder_id for _, w in page_entries
+        if w is not None and w.kind == WorkKind.EVENT_REMINDER and w.reminder_id is not None
+    })
     record_modules = record_module_ids(
-        db, {i.subject_id for i in result.items if i.kind == NotificationKind.RECORD_ASSIGNED}
-    )
+        db, {i.subject_id for i in result.items if i.kind == NotificationKind.RECORD_ASSIGNED})
     sandbox_sequences = version_sequences(
-        db, {i.subject_id for i in result.items if i.kind == NotificationKind.SANDBOX_PUBLISHED}
-    )
+        db, {i.subject_id for i in result.items if i.kind == NotificationKind.SANDBOX_PUBLISHED})
     comms_refs = current_references(
-        db, user, [i.id for i in result.items if i.kind in COMMS_KINDS]
-    )
+        db, user, [i.id for i in result.items if i.kind in COMMS_KINDS])
     auto_notices = automation_notice_details(
-        db, {i.subject_id for i in result.items if i.kind == NotificationKind.AUTOMATION_NOTICE}
-    )
+        db, {i.subject_id for i in result.items if i.kind == NotificationKind.AUTOMATION_NOTICE})
     items = [
         _response(
             db, item, work, user=user, comms_references=comms_refs,
