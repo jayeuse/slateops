@@ -46,7 +46,7 @@ Anyone gets an account, makes one organization or joins others, and has a licens
 - **O5. Leaving.** A person can leave an organization alone. The owner cannot leave before a change of owner.
 - **O6. Email invitations.** The answer is the same for each address that is not in the organization yet, also when an account exists. The organization sees only the typed email until the person accepts. A person can have waiting invitations from several organizations.
 - **O7. Email limit.** An organization of an owner on Free sends 10 invitation emails a day, and with a license 100. A repeated email counts. The server also has one limit for all organizations together. The page Licenses holds these numbers.
-- **O8. Paused.** The server admin can pause an organization or disable an account, with a reason that only the server admin sees. People then see "This organization is paused" and the support address. All requests, live events and background work of the organization stop. No data changes.
+- **O8. Paused.** The server admin can pause an organization or disable an account, with a reason that only the server admin sees. People then see "This organization is paused" and the support address. All requests, live events and background work of the organization stop. No data changes. Two things go on: old security events still end after their set time, and the owner still sees their own plan with its use.
 
 ## Rules: invite links
 
