@@ -48,6 +48,11 @@ _LATER_CARD_COLUMNS = (
 # `Field` maps `added_by_department_id` and record reads join `calculated_values`, both from
 # c28d2ddb1bd8. The stub table stays empty, so reads see no calculated values.
 _LATER_FIELD_COLUMN = ("fields", "added_by_department_id", "uuid")
+_LATER_ORGANIZATION_COLUMNS = (
+    ("memberships", "former_email", "varchar(320)"),
+    ("memberships", "former_name", "varchar(200)"),
+    ("identity_sessions", "ended_org_ids", "uuid[] NOT NULL DEFAULT '{}'"),
+)
 _LATER_CALCULATED_TABLE = """
 CREATE TABLE IF NOT EXISTS public.calculated_values (
     org_id uuid NOT NULL, record_id uuid NOT NULL, field_id uuid NOT NULL, value jsonb,
@@ -121,8 +126,8 @@ def add_later_user_column(owner: Engine) -> None:
                 text(f"ALTER TABLE public.{table} ADD COLUMN {column} timestamptz")
             )
         connection.execute(text(_LATER_LICENSE_TABLE))
-        table, column, kind = _LATER_FIELD_COLUMN
-        connection.execute(text(f"ALTER TABLE public.{table} ADD COLUMN {column} {kind}"))
+        for table, column, kind in (_LATER_FIELD_COLUMN, *_LATER_ORGANIZATION_COLUMNS):
+            connection.execute(text(f"ALTER TABLE public.{table} ADD COLUMN {column} {kind}"))
         for column, kind in _LATER_CARD_COLUMNS:
             connection.execute(text(f"ALTER TABLE public.board_cards ADD COLUMN {column} {kind}"))
         connection.execute(text(_LATER_CALCULATED_TABLE))
@@ -141,8 +146,10 @@ def drop_later_user_column(owner: Engine) -> None:
         connection.execute(text("DROP TABLE IF EXISTS public.automations"))
         connection.execute(text("DROP TABLE IF EXISTS public.module_guards"))
         connection.execute(text("DROP TABLE IF EXISTS public.calculated_values"))
-        table, column, _kind = _LATER_FIELD_COLUMN
-        connection.execute(text(f"ALTER TABLE public.{table} DROP COLUMN IF EXISTS {column}"))
+        for table, column, _kind in (_LATER_FIELD_COLUMN, *_LATER_ORGANIZATION_COLUMNS):
+            connection.execute(
+                text(f"ALTER TABLE public.{table} DROP COLUMN IF EXISTS {column}")
+            )
         for column, _kind in _LATER_CARD_COLUMNS:
             connection.execute(
                 text(f"ALTER TABLE public.board_cards DROP COLUMN IF EXISTS {column}")

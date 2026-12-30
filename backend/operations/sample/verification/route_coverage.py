@@ -374,6 +374,9 @@ INTERACTIVE_ACCEPTANCE_ROUTES: dict[Route, str] = {}
 # A sample run holds no license file signing key, so it cannot import a valid license
 # file; tests/licensing owns the import (spec docs/specs/editions.md).
 DEFERRED_ROUTES: dict[Route, str] = {("PUT", "/api/license"): "license_signing_key"}
+# A sample run uses an installation at a customer (`on_premise`), where these routes answer
+# 404; tests/server owns them (docs/specs/cloud-permissions.md).
+CLOUD_ONLY_PREFIX = "/api/server/"
 
 
 @lru_cache(maxsize=1)
