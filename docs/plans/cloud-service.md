@@ -1,6 +1,6 @@
 # Cloud service for many organizations
 
-> **Status: in progress (2026-12-30).** The owner approved the plan. The state of each slice is in its spec.
+> **Status: in progress (2026-12-30).** C1, C2, C3, S7, and C4 (S4–S5) are merged on `main`; C4 slice S6 is open in PR #414. Specs for C5 ([cloud-organization-backup.md](../specs/cloud-organization-backup.md)) and C15 ([cloud-online-backup.md](../specs/cloud-online-backup.md)) are approved and not started. **Next slice to build: C5** (starting with single-organization backup creation and download).
 
 This plan turns the one-server pilot into a service that anyone can join. [cloud-one-server.md](cloud-one-server.md) covers the server itself. This plan replaces its Stage 3 list and keeps the gap IDs G1 to G10.
 
@@ -380,18 +380,18 @@ The owner decided to build the parts inside the app first. Work outside the app 
 
 **Inside the app (now, in this order)**
 
-| Slice | Content | Size | Proof |
-|---|---|---|---|
-| **C1** | [Permissions](../specs/cloud-permissions.md), slices P1 to P3, P5 and P6: `DEPLOYMENT_MODE`, the server admin without an organization, the `/server` screen, customer screens and texts, the separation command (G6) | L | AC-2, AC-3, AC-4 |
-| **C2** | Slice P4 of the same spec: rights on the membership only, the private isolation review and its fixes (G7) | M | AC-1 |
-| **C3** | [Accounts](../specs/cloud-accounts.md), slices S1 to S3: licenses, many organizations, change of owner, pause, the pages Accounts, Licenses and Organizations (G1, G2) | L | AC-6 without the file limit |
-| **C4** | Slices S4 to S6 of that spec: registration, invite links, approval, the page Registration, and recovery without a helper | L | AC-5 with a code, on phone and desktop |
-| **C5** | [Backup of one organization](../specs/cloud-organization-backup.md): make, schedule, download, restore (G5). Its spec decides about private conversations, because administrators cannot read those today | L | AC-7: each row and file has the right organization |
-| **C6** | Delete organizations and accounts, with the backups of C5 (G3) | L | AC-9, with a count of rows and files |
-| **C7** | File limits, a maximum number of accounts, and background work that takes turns | M | AC-6; one busy organization does not delay another |
-| **C8** | Rate limits: the five slices of [their plan](api-rate-limits.md) (G8) | L | The checks in that plan |
-| **C15** | [Whole-server backup as a background job](../specs/cloud-online-backup.md), while people work (G4), and the command that takes one organization out of it | L | AC-8; people work during a backup and see no stop |
-| **C9** | Second isolation pass over C3 to C8 and C15 | S | AC-1, AC-2, AC-3, AC-7 and AC-9 again |
+| Slice | Content | Size | Proof | Status |
+|---|---|---|---|---|
+| **C1** | [Permissions](../specs/cloud-permissions.md), slices P1 to P3, P5 and P6: `DEPLOYMENT_MODE`, the server admin without an organization, the `/server` screen, customer screens and texts, the separation command (G6) | L | AC-2, AC-3, AC-4 | Merged |
+| **C2** | Slice P4 of the same spec: rights on the membership only, the private isolation review and its fixes (G7) | M | AC-1 | Merged |
+| **C3** | [Accounts](../specs/cloud-accounts.md), slices S1 to S3: licenses, many organizations, change of owner, pause, the pages Accounts, Licenses and Organizations (G1, G2) | L | AC-6 without the file limit | Merged (S3: #410; S7 local license page: #411) |
+| **C4** | Slices S4 to S6 of that spec: registration, invite links, approval, the page Registration, and recovery without a helper | L | AC-5 with a code, on phone and desktop | S4 (#412) & S5 (#413) merged; S6 open in PR #414 |
+| **C5** | [Backup of one organization](../specs/cloud-organization-backup.md): make, schedule, download, restore (G5). Its spec decides about private conversations, because administrators cannot read those today | L | AC-7: each row and file has the right organization | **Next** (spec approved, not started) |
+| **C6** | Delete organizations and accounts, with the backups of C5 (G3) | L | AC-9, with a count of rows and files | Not started |
+| **C7** | File limits, a maximum number of accounts, and background work that takes turns | M | AC-6; one busy organization does not delay another | Not started |
+| **C8** | Rate limits: the five slices of [their plan](api-rate-limits.md) (G8) | L | The checks in that plan | Not started |
+| **C15** | [Whole-server backup as a background job](../specs/cloud-online-backup.md), while people work (G4), and the command that takes one organization out of it | L | AC-8; people work during a backup and see no stop | Spec approved, not started |
+| **C9** | Second isolation pass over C3 to C8 and C15 | S | AC-1, AC-2, AC-3, AC-7 and AC-9 again | Not started |
 
 C2 can start with C1, and must be complete before C3 is used on a server.
 

@@ -105,3 +105,48 @@ def record_activity(
         observation.last_active_at = timestamp
     if sign_in and (observation.last_sign_in_at is None or timestamp > observation.last_sign_in_at):
         observation.last_sign_in_at = timestamp
+
+
+def record_password_recovery_requested(
+    db: Session, user_id: UUID, timestamp: datetime
+) -> None:
+    """Record when a password-recovery email was requested (caller holds User lock)."""
+    initialize_observation(db, user_id)
+    observation = db.scalar(
+        select(IdentityMfaObservation)
+        .where(IdentityMfaObservation.user_id == user_id)
+        .execution_options(populate_existing=True)
+        .with_for_update(of=IdentityMfaObservation)
+    )
+    if observation is None:
+        return
+    if (
+        observation.recovery_requested_at is None
+        or timestamp > observation.recovery_requested_at
+    ):
+        observation.recovery_requested_at = timestamp
+
+
+def record_password_recovered(db: Session, user_id: UUID, timestamp: datetime) -> None:
+    """Mark that the password was reset through email recovery (caller holds User lock)."""
+    initialize_observation(db, user_id)
+    observation = db.scalar(
+        select(IdentityMfaObservation)
+        .where(IdentityMfaObservation.user_id == user_id)
+        .execution_options(populate_existing=True)
+        .with_for_update(of=IdentityMfaObservation)
+    )
+    if observation is not None:
+        observation.password_recovered_at = timestamp
+
+
+def clear_password_recovered(db: Session, user_id: UUID) -> None:
+    """Clear the email-recovery flag once the device or a recovery code is proven."""
+    observation = db.scalar(
+        select(IdentityMfaObservation)
+        .where(IdentityMfaObservation.user_id == user_id)
+        .execution_options(populate_existing=True)
+        .with_for_update(of=IdentityMfaObservation)
+    )
+    if observation is not None:
+        observation.password_recovered_at = None

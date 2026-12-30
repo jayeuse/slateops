@@ -31,6 +31,11 @@ class FactorResponse(BaseModel):
     status: Literal["unverified", "verified"]
 
 
+class DeviceRecoverySummary(BaseModel):
+    state: Literal["sent", "waiting", "ready"]
+    ready_at: datetime | None
+
+
 class MfaStatus(BaseModel):
     user_id: UUID
     assurance_level: Literal["aal1", "aal2"]
@@ -39,6 +44,8 @@ class MfaStatus(BaseModel):
     required_since: datetime | None
     enrollment_deadline: datetime | None
     factors: list[FactorResponse]
+    recovery_codes_left: int | None = None
+    recovery: DeviceRecoverySummary | None = None
 
 
 class EnrollRequest(BaseModel):
@@ -65,6 +72,7 @@ class VerifyRequest(BaseModel):
 class VerifyResponse(BaseModel):
     verified: Literal[True] = True
     access_token: str | None = Field(default=None, repr=False)
+    recovery_codes: list[str] | None = Field(default=None, min_length=10, max_length=10, repr=False)
 
 
 _ERRORS: tuple[type[Exception], ...] = (
@@ -190,7 +198,7 @@ def verify(
 ) -> dict[str, object]:
     response.headers["Cache-Control"] = "no-store"
     try:
-        access = mfa.verify_factor(
+        access, recovery_codes = mfa.verify_factor_with_codes(
             db,
             identity.user.id,
             identity.session_id,
@@ -205,7 +213,11 @@ def verify(
         raise _error(error, verification=True) from error
     if identity.cookie_authenticated:
         set_browser_access(response, access)
-    return {"verified": True, "access_token": None if identity.cookie_authenticated else access}
+    return {
+        "verified": True,
+        "access_token": None if identity.cookie_authenticated else access,
+        "recovery_codes": recovery_codes,
+    }
 
 
 @router.delete("/factors/{factor_id}", status_code=204)

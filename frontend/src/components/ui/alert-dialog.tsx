@@ -59,15 +59,18 @@ export function AlertDialogContent({
   className,
   children,
   closeButton = true,
+  container,
   ...props
 }: Omit<ComponentProps<typeof AlertDialogPrimitive.Popup>, "className"> & {
   className?: string;
   /** False when the content brings its own X (`DialogFrameHeader`). */
   closeButton?: boolean;
+  /** Mount the portal inside a modal top-layer host such as the session curtain. */
+  container?: ComponentProps<typeof AlertDialogPrimitive.Portal>["container"];
 }) {
   const dismissible = useContext(Dismissible);
   return (
-    <AlertDialogPrimitive.Portal>
+    <AlertDialogPrimitive.Portal container={container}>
       <AlertDialogPrimitive.Backdrop className="bg-scrim fixed inset-0 z-50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
       <AlertDialogPrimitive.Viewport className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
         <AlertDialogPrimitive.Popup

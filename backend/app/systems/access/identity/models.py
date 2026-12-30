@@ -98,6 +98,8 @@ class IdentityMfaObservation(Base):
     observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    recovery_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    password_recovered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class IdentityRateLimitBucket(Base):

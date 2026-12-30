@@ -106,6 +106,7 @@ const authMeResponse = z.object({
   // DEC-0042: a temporary password is set; every other call answers 403.
   password_change_required: z.boolean().default(false),
   can_create_organization: z.boolean().default(false),
+  device_recovery_at: z.iso.datetime({ offset: true }).nullable().default(null),
 });
 
 /** The server's new-password rules (R16). The routes answer 404 on premise. */
@@ -195,6 +196,8 @@ export type AuthMe = {
   passwordChangeRequired: boolean;
   /** True only in the cloud when the account may create its own organization. */
   canCreateOrganization?: boolean;
+  /** Scheduled removal time of a confirmed lost-device wait, or null. */
+  deviceRecoveryAt?: string | null;
 };
 
 /** The installation is the cloud service, not a server at a customer. */
@@ -251,6 +254,7 @@ function authMe(current: z.output<typeof authMeResponse>): AuthMe {
     deploymentMode: current.deployment_mode,
     passwordChangeRequired: current.password_change_required,
     canCreateOrganization: current.can_create_organization,
+    deviceRecoveryAt: current.device_recovery_at,
   };
 }
 

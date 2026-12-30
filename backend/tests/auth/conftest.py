@@ -114,15 +114,25 @@ def mfa_context(monkeypatch):
         refreshed_at=datetime.now(UTC),
         expires_at=datetime.now(UTC) + timedelta(hours=1),
     )
+    from app.systems.access.device_recovery.models import (
+        IdentityRecoveryCode,
+        IdentityRecoveryWait,
+    )
+
     db = Mock(spec=Session)
     db.dirty = set()
     db.scalar.side_effect = lambda query: (
-        None if query.column_descriptions[0]["entity"] is IdentityMfaObservation else user
+        None
+        if query.column_descriptions[0]["entity"] in (IdentityMfaObservation, IdentityRecoveryWait)
+        else user
     )
     db.get.return_value = session
     db.scalars.side_effect = lambda query: (
         Mock(all=lambda: [membership])
-        if query.column_descriptions[0]["entity"] is Membership else [session]
+        if query.column_descriptions[0]["entity"] is Membership
+        else Mock(all=lambda: [])
+        if query.column_descriptions[0]["entity"] is IdentityRecoveryCode
+        else [session]
     )
     auth, mfa_client = Mock(), Mock()
     auth.get_user.return_value = ProviderUser(

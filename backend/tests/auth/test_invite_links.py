@@ -284,16 +284,16 @@ def test_join_classification_rules(
     assert decision.reason == expected_reason
 
 
-def test_invite_links_migration_reference_check_matches_model() -> None:
+def test_newest_migration_reference_check_matches_model() -> None:
     # Break: migration check constraint drifts from InAppNotification or wrong down_revision.
     versions = Path(__file__).resolve().parents[2] / "migrations" / "versions"
-    matches = sorted(versions.glob("*_invite_links.py"))
+    matches = sorted(versions.glob("*_device_recovery_and_notice_kinds.py"))
     assert len(matches) == 1
-    spec = importlib.util.spec_from_file_location("migration_invite_links", matches[0])
+    spec = importlib.util.spec_from_file_location("migration_device_recovery", matches[0])
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert module.down_revision == "d1f4b8e2c6a9"
+    assert module.down_revision == "e2b6c9a4d7f1"
     constraints = {
         constraint.name: str(constraint.sqltext)
         for constraint in InAppNotification.__table__.constraints

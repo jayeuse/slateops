@@ -266,3 +266,35 @@ def notify_join_request(db: Session, *, org_id: UUID, request_id: UUID) -> None:
                 subject_id=request_id,
             )
         )
+
+
+def notify_device_recovery_organization(
+    db: Session, *, org_id: UUID, user_id: UUID, notify_admins: bool
+) -> None:
+    recipients = [user_id]
+    if notify_admins:
+        recipients.extend(
+            admin_id for admin_id in _organization_admin_ids(db) if admin_id != user_id
+        )
+    for recipient_id in recipients:
+        db.add(
+            InAppNotification(
+                org_id=org_id,
+                recipient_id=recipient_id,
+                kind=NotificationKind.DEVICE_RECOVERY,
+                subject_type="user",
+                subject_id=user_id,
+            )
+        )
+
+
+def notify_license_changed(db: Session, *, org_id: UUID, owner_id: UUID) -> None:
+    db.add(
+        InAppNotification(
+            org_id=org_id,
+            recipient_id=owner_id,
+            kind=NotificationKind.LICENSE_CHANGED,
+            subject_type="user",
+            subject_id=owner_id,
+        )
+    )

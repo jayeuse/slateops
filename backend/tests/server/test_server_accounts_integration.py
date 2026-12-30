@@ -17,6 +17,7 @@ from app.common.dependencies.auth import CurrentIdentity
 from app.core.base_model import utc_now
 from app.core.config import get_settings
 from app.core.database.session import AuditSession, get_engine
+from app.systems.access.device_recovery.models import IdentityRecoveryWait
 from app.systems.access.identity.models import IdentityMfaObservation, IdentitySession
 from app.systems.access.users.models import Membership, PlatformOperator, User, UserStatus
 from app.systems.manage.audit.models import AuditLog, SecurityEvent
@@ -456,8 +457,10 @@ def test_disable_enable_and_end_sessions_and_owner_and_admin_refusals(
             expires_at=now + timedelta(hours=4),
         )
         db.add(session_row)
+        wait = IdentityRecoveryWait(user_id=member.id, state="sent")
+        db.add(wait)
         db.commit()
-        session_id = session_row.id
+        session_id, wait_id = session_row.id, wait.id
 
     try:
         with _without_membership(policy_world):
@@ -495,6 +498,9 @@ def test_disable_enable_and_end_sessions_and_owner_and_admin_refusals(
                 assert reloaded_session.provider_signout_pending_at is not None
                 reloaded_member = db.get(User, user_ids[1])
                 assert reloaded_member is not None and reloaded_member.status == "disabled"
+                stopped = db.get(IdentityRecoveryWait, wait_id)
+                assert stopped is not None
+                assert (stopped.state, stopped.end_reason) == ("stopped", "account_disabled")
 
             enabled = policy_world.client.post(
                 f"/api/server/accounts/{user_ids[1]}/enable",

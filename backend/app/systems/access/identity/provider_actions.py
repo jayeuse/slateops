@@ -131,6 +131,8 @@ def request_recovery(
             if error.kind is not None and error.kind.startswith("http_5"):
                 signals.record_signal("email_failed")
             raise
+        from app.systems.access.device_recovery import waits
+        waits.mark_password_recovery_requested(db, email, now=utc_now())
         stage = "event_commit"
         security_events.append_committed_security_event(
             _action_event(
@@ -185,6 +187,8 @@ def complete_recovery(
             or not is_active_account(db, local)
         ):
             raise ActionTokenInvalid("Recovery token is invalid")
+        from app.systems.access.device_recovery import waits
+        waits.enforce_password_recovery_purpose(db, local.id)
         person_id, operation_id = local.id, uuid7()
         security_events.append_committed_security_event(
             _action_event(
@@ -204,6 +208,7 @@ def complete_recovery(
         stage = "local_commit"
         revoke_user_sessions(db, local.id, except_session_id=None)
         local.password_change_required_at = None  # a password of their own (DEC-0042)
+        waits.on_password_recovered(db, local.id, now=utc_now())
         security_events.append_security_event(
             db,
             _action_event(

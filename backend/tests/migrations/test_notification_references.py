@@ -121,6 +121,8 @@ def test_reference_tuple_rejects_a_work_backed_backup_notice(integration_owner_d
         ("owner-offer", "user", "user", None),
         ("owner-changed", "user", "user", None),
         ("join-request", "join_request", "run", None),
+        ("device-recovery", "user", "user", None),
+        ("license-changed", "user", "user", None),
     ),
 )
 def test_accepted_reference_tuples_and_non_work_repeatability(
@@ -190,6 +192,8 @@ def test_accepted_reference_tuples_and_non_work_repeatability(
         {"kind": "access-changed", "subject_type": "user", "work_id": None},
         {"kind": "owner-offer", "subject_type": "user", "work_id": None},
         {"kind": "join-request", "subject_type": "user", "work_id": None},
+        {"kind": "device-recovery", "subject_type": "record", "work_id": None},
+        {"kind": "license-changed", "subject_type": "user", "work_id": None},
     ),
 )
 def test_invalid_reference_combinations_are_rejected_by_named_check(integration_owner_db, changes):

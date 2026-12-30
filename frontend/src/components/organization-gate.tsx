@@ -42,20 +42,37 @@ const JoinWithLinkDialog = lazy(() =>
     default: module.JoinWithLinkDialog,
   })),
 );
+const DeviceRecoveryBannerView = lazy(() =>
+  import("@/components/mfa-recovery/device-recovery-banner").then((module) => ({
+    default: module.DeviceRecoveryBannerView,
+  })),
+);
 
-/** Cloud mode check for the gate; on premise stays false with zero join requests. */
-function useGateCloudMode(): boolean {
-  const [cloud, setCloud] = useState(false);
+/** Cloud mode and device-recovery wait check for the gate. */
+function useGateCloudState(): {
+  cloud: boolean;
+  deviceRecoveryAt: string | null;
+} {
+  const [state, setState] = useState<{
+    cloud: boolean;
+    deviceRecoveryAt: string | null;
+  }>({ cloud: false, deviceRecoveryAt: null });
   useEffect(() => {
     const controller = new AbortController();
     getAuthMe(controller.signal)
       .then((me) => {
-        if (!controller.signal.aborted) setCloud(isCloud(me));
+        if (!controller.signal.aborted) {
+          const cloud = isCloud(me);
+          setState({
+            cloud,
+            deviceRecoveryAt: cloud ? (me.deviceRecoveryAt ?? null) : null,
+          });
+        }
       })
       .catch(() => {});
     return () => controller.abort();
   }, []);
-  return cloud;
+  return state;
 }
 
 type GateJoinRequestsState =
@@ -285,7 +302,8 @@ export function OrganizationGate({
   const [joinOpen, setJoinOpen] = useState(false);
   const hasOrganizations = memberships.length > 0;
   const allowCreate = canCreateOrganization && onCreated !== undefined;
-  const cloud = useGateCloudMode();
+  const { cloud, deviceRecoveryAt } = useGateCloudState();
+  const [recoveryStopped, setRecoveryStopped] = useState(false);
   const joinRequests = useGateJoinRequests(cloud);
   const supportEmail = useSupportEmail(
     refusal?.kind === "paused" ||
@@ -311,6 +329,19 @@ export function OrganizationGate({
       className="w-full max-w-lg px-6 py-8"
       aria-labelledby="organization-gate-title"
     >
+      {cloud && (deviceRecoveryAt || recoveryStopped) ? (
+        <div className="mb-4">
+          <Suspense fallback={null}>
+            <DeviceRecoveryBannerView
+              deviceRecoveryAt={recoveryStopped ? null : deviceRecoveryAt}
+              stopped={recoveryStopped}
+              guardedLink={false}
+              container={curtain}
+              onStopped={() => setRecoveryStopped(true)}
+            />
+          </Suspense>
+        </div>
+      ) : null}
       <div className="bg-accent text-accent-foreground mb-5 grid size-11 place-items-center rounded-full">
         <Building2 aria-hidden="true" className="size-5" />
       </div>

@@ -1879,6 +1879,18 @@
             "title": "Deployment Mode",
             "type": "string"
           },
+          "device_recovery_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Recovery At"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -9806,6 +9818,102 @@
         "title": "DesignField",
         "type": "object"
       },
+      "DeviceRecoveryNotificationResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "device-recovery",
+            "title": "Kind",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "scheduled_for": {
+            "title": "Scheduled For",
+            "type": "null"
+          },
+          "status": {
+            "enum": [
+              "unread",
+              "read"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_type": {
+            "const": "user",
+            "title": "Subject Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "scheduled_for",
+          "created_at",
+          "read_at",
+          "subject_type",
+          "subject_id",
+          "kind"
+        ],
+        "title": "DeviceRecoveryNotificationResponse",
+        "type": "object"
+      },
+      "DeviceRecoverySummary": {
+        "properties": {
+          "ready_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready At"
+          },
+          "state": {
+            "enum": [
+              "sent",
+              "waiting",
+              "ready"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "ready_at"
+        ],
+        "title": "DeviceRecoverySummary",
+        "type": "object"
+      },
       "DirectBlockResponse": {
         "additionalProperties": false,
         "properties": {
@@ -15362,6 +15470,71 @@
         "title": "LibraryFileSortField",
         "type": "string"
       },
+      "LicenseChangedNotificationResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "license-changed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "scheduled_for": {
+            "title": "Scheduled For",
+            "type": "null"
+          },
+          "status": {
+            "enum": [
+              "unread",
+              "read"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_type": {
+            "const": "user",
+            "title": "Subject Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "scheduled_for",
+          "created_at",
+          "read_at",
+          "subject_type",
+          "subject_id",
+          "kind"
+        ],
+        "title": "LicenseChangedNotificationResponse",
+        "type": "object"
+      },
       "LicenseImport": {
         "additionalProperties": false,
         "properties": {
@@ -16595,6 +16768,76 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "LostDeviceConfirmRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "token_hash": {
+            "format": "password",
+            "maxLength": 56,
+            "minLength": 56,
+            "title": "Token Hash",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "token_hash"
+        ],
+        "title": "LostDeviceConfirmRequest",
+        "type": "object"
+      },
+      "LostDeviceConfirmResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "ready_at": {
+            "format": "date-time",
+            "title": "Ready At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ready_at"
+        ],
+        "title": "LostDeviceConfirmResponse",
+        "type": "object"
+      },
+      "LostDeviceRunningResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "ready_at": {
+            "format": "date-time",
+            "title": "Ready At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "ready"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "ready_at"
+        ],
+        "title": "LostDeviceRunningResponse",
+        "type": "object"
+      },
+      "LostDeviceSentResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "const": "sent",
+            "default": "sent",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "title": "LostDeviceSentResponse",
+        "type": "object"
+      },
       "MachineHistoryPoint": {
         "description": "One 5-second machine sample; 180 points cover the last 15 minutes.",
         "properties": {
@@ -17027,6 +17270,27 @@
             "title": "Policy Required",
             "type": "boolean"
           },
+          "recovery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceRecoverySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recovery_codes_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Codes Left"
+          },
           "required": {
             "title": "Required",
             "type": "boolean"
@@ -17348,9 +17612,11 @@
                   "comms-keyword": "#/components/schemas/CommsNotificationResponse",
                   "comms-mention": "#/components/schemas/CommsNotificationResponse",
                   "comms-thread-reply": "#/components/schemas/CommsNotificationResponse",
+                  "device-recovery": "#/components/schemas/DeviceRecoveryNotificationResponse",
                   "event-reminder": "#/components/schemas/EventReminderNotificationResponse",
                   "invitation-accepted": "#/components/schemas/InvitationAcceptedNotificationResponse",
                   "join-request": "#/components/schemas/JoinRequestNotificationResponse",
+                  "license-changed": "#/components/schemas/LicenseChangedNotificationResponse",
                   "owner-changed": "#/components/schemas/OwnerChangedNotificationResponse",
                   "owner-offer": "#/components/schemas/OwnerOfferNotificationResponse",
                   "post-publish": "#/components/schemas/PostNotificationResponse",
@@ -17397,6 +17663,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/JoinRequestNotificationResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/DeviceRecoveryNotificationResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/LicenseChangedNotificationResponse"
                 },
                 {
                   "$ref": "#/components/schemas/AutomationNoticeNotificationResponse"
@@ -18871,6 +19143,24 @@
           "password"
         ],
         "title": "PasswordChangeRequest",
+        "type": "object"
+      },
+      "PasswordOnlyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "PasswordOnlyRequest",
         "type": "object"
       },
       "PasswordRules": {
@@ -23030,6 +23320,38 @@
           }
         },
         "title": "RecordUpdate",
+        "type": "object"
+      },
+      "RecoveryCodeRemovedResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "const": true,
+            "default": true,
+            "title": "Removed",
+            "type": "boolean"
+          }
+        },
+        "title": "RecoveryCodeRemovedResponse",
+        "type": "object"
+      },
+      "RecoveryCodesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "recovery_codes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "title": "Recovery Codes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recovery_codes"
+        ],
+        "title": "RecoveryCodesResponse",
         "type": "object"
       },
       "RecoveryRequest": {
@@ -32069,6 +32391,33 @@
         "title": "UsageJobs",
         "type": "object"
       },
+      "UseRecoveryCodeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "format": "password",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string",
+            "writeOnly": true
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "password",
+          "code"
+        ],
+        "title": "UseRecoveryCodeRequest",
+        "type": "object"
+      },
       "UserAccessEntryResponse": {
         "properties": {
           "department_id": {
@@ -32883,6 +33232,22 @@
               }
             ],
             "title": "Access Token"
+          },
+          "recovery_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Codes"
           },
           "verified": {
             "const": true,
@@ -38573,6 +38938,212 @@
           }
         ],
         "summary": "Verify",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/mfa/lost-device": {
+      "post": {
+        "operationId": "start_lost_device_recovery_api_auth_mfa_lost_device_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordOnlyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LostDeviceSentResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LostDeviceRunningResponse"
+                    }
+                  ],
+                  "title": "Response Start Lost Device Recovery Api Auth Mfa Lost Device Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Lost Device Recovery",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/mfa/lost-device/confirm": {
+      "post": {
+        "operationId": "confirm_lost_device_api_auth_mfa_lost_device_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LostDeviceConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LostDeviceConfirmResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Lost Device",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/mfa/lost-device/stop": {
+      "post": {
+        "operationId": "stop_lost_device_recovery_api_auth_mfa_lost_device_stop_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stop Lost Device Recovery",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/mfa/recovery-code": {
+      "post": {
+        "operationId": "redeem_recovery_code_api_auth_mfa_recovery_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseRecoveryCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodeRemovedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Redeem Recovery Code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/mfa/recovery-codes": {
+      "post": {
+        "operationId": "replace_recovery_codes_api_auth_mfa_recovery_codes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordOnlyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replace Recovery Codes",
         "tags": [
           "auth"
         ]
@@ -68726,9 +69297,11 @@
                       "comms-keyword": "#/components/schemas/CommsNotificationResponse",
                       "comms-mention": "#/components/schemas/CommsNotificationResponse",
                       "comms-thread-reply": "#/components/schemas/CommsNotificationResponse",
+                      "device-recovery": "#/components/schemas/DeviceRecoveryNotificationResponse",
                       "event-reminder": "#/components/schemas/EventReminderNotificationResponse",
                       "invitation-accepted": "#/components/schemas/InvitationAcceptedNotificationResponse",
                       "join-request": "#/components/schemas/JoinRequestNotificationResponse",
+                      "license-changed": "#/components/schemas/LicenseChangedNotificationResponse",
                       "owner-changed": "#/components/schemas/OwnerChangedNotificationResponse",
                       "owner-offer": "#/components/schemas/OwnerOfferNotificationResponse",
                       "post-publish": "#/components/schemas/PostNotificationResponse",
@@ -68775,6 +69348,12 @@
                     },
                     {
                       "$ref": "#/components/schemas/JoinRequestNotificationResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DeviceRecoveryNotificationResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LicenseChangedNotificationResponse"
                     },
                     {
                       "$ref": "#/components/schemas/AutomationNoticeNotificationResponse"

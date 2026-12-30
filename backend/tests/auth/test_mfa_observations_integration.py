@@ -8,12 +8,13 @@ from uuid import uuid4
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.systems.access.device_recovery.models import IdentityRecoveryWait
 from app.systems.access.identity.models import IdentityMfaObservation
-from app.systems.access.users.models import Membership, User
+from app.systems.access.users.models import Membership, PlatformOperator, User
 from app.systems.manage.audit.models import AuditLog
 from tests.access.user_security_support import open_security_world
 
@@ -299,6 +300,43 @@ def test_admin_status_and_complete_reset_record_current_bound_observation(securi
         assert (
             row.verified_totp is False and row.observed_provider_user_id == world.target_provider_id
         )
+
+
+def test_cloud_reset_by_an_administrator_ends_a_running_device_recovery(
+    security_world, monkeypatch
+):
+    # Break: a reset leaves the 24-hour wait, so it later removes the person's new device.
+    world = security_world
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    with Session(world.owner) as db:
+        for row in db.scalars(select(Membership).where(Membership.user_id == world.target_id)):
+            row.invitation_accepted_at = row.created_at
+        # The server admin has no organization in the cloud, so an ordinary administrator acts.
+        operators = list(db.scalars(select(PlatformOperator.user_id)))
+        db.execute(delete(PlatformOperator))
+        db.add(IdentityRecoveryWait(user_id=world.target_id, state="sent"))
+        db.commit()
+    try:
+        response = world.client.post(
+            f"/api/users/{world.target_id}/mfa/reset", headers=world.headers("aal2"), json={}
+        )
+        assert response.status_code == 200, response.text
+        with Session(world.owner) as db:
+            wait = db.scalars(
+                select(IdentityRecoveryWait).where(
+                    IdentityRecoveryWait.user_id == world.target_id
+                )
+            ).one()
+            assert (wait.state, wait.end_reason) == ("stopped", "admin_reset")
+    finally:
+        with Session(world.owner) as db:
+            db.execute(
+                delete(IdentityRecoveryWait).where(
+                    IdentityRecoveryWait.user_id == world.target_id
+                )
+            )
+            db.add_all(PlatformOperator(user_id=user_id) for user_id in operators)
+            db.commit()
 
 
 def test_projection_fault_after_reset_cannot_prevent_captured_cleanup(security_world, monkeypatch):

@@ -258,6 +258,7 @@ def create_app() -> FastAPI:
                     "/api/auth/email-templates/invite.html",
                     "/api/auth/email-templates/recovery.html",
                     "/api/auth/email-templates/email-change.html",
+                    "/api/auth/email-templates/device.html",
                 )
                 for host in ("api", "host.docker.internal")
             },

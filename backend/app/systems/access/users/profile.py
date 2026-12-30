@@ -70,6 +70,11 @@ def self_profile_response(
             pending.append({**summary(row), "id": row.id, "expires_at": deadline})
     operator = is_platform_operator(db, user.id)
     mode = get_settings().deployment_mode
+    device_recovery_at = None
+    if mode == "cloud":
+        from app.systems.access.device_recovery.waits import running_recovery_ready_at
+
+        device_recovery_at = running_recovery_ready_at(db, user.id)
     return AuthMeResponse.model_validate(
         {
             **account, "account": account,
@@ -93,6 +98,7 @@ def self_profile_response(
             "expires_at": membership.expires_at if membership else None,
             "invitation_sent_at": membership.invitation_sent_at if membership else None,
             "password_change_required": user.password_change_required_at is not None,
+            "device_recovery_at": device_recovery_at,
             "access": entries,
         }
     )

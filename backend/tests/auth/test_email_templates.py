@@ -13,6 +13,7 @@ def test_supabase_can_fetch_raw_templates_without_consuming_email_actions() -> N
             ("invite", "setup"),
             ("recovery", "recovery"),
             ("email-change", "email-change"),
+            ("device", "device"),
         ):
             response = client.get(f"/api/auth/email-templates/{name}.html")
             assert response.status_code == 200
@@ -35,7 +36,7 @@ def test_internal_provider_host_can_only_fetch_public_templates(host: str) -> No
 
     client = TestClient(create_app(), base_url=f"http://{host}:8000")
     try:
-        for name in ("invite", "recovery", "email-change"):
+        for name in ("invite", "recovery", "email-change", "device"):
             response = client.get(f"/api/auth/email-templates/{name}.html")
             assert response.status_code == 200
             assert "{{ .TokenHash }}" in response.text

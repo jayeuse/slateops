@@ -101,11 +101,13 @@ import {
 import { cn } from "@/lib/utils";
 import { SkeletonMark, SkeletonAvatar } from "@/components/ui/skeleton-parts";
 import {
+  isCloud,
   membershipRoleLabels,
   requestSessionRecheck,
   signOut,
   type AuthMe,
 } from "@/lib/auth-api";
+import { subscribeWorkspaceUpdates } from "@/components/systems/shared/adapters/invalidation-events";
 import { ApiError } from "@/lib/api";
 import { apiErrorReference } from "@/lib/api-errors";
 import { isSearchWorkspaceKey } from "@/lib/shortcuts";
@@ -125,6 +127,68 @@ const CreateOrganizationDialog = lazy(() =>
     default: module.CreateOrganizationDialog,
   })),
 );
+// Loaded only while a cloud lost-device wait runs or was stopped here.
+const DeviceRecoveryBanner = lazy(() =>
+  import("@/components/mfa-recovery/device-recovery-banner").then((module) => ({
+    default: module.DeviceRecoveryBanner,
+  })),
+);
+
+export function ShellDeviceRecoveryBanner({
+  verifiedUserId,
+  subscribe = true,
+}: {
+  verifiedUserId: string | null;
+  subscribe?: boolean;
+}) {
+  const suspended = useWorkspaceInteractionSuspended();
+  const queryClient = useQueryClient();
+  const identity = useQuery({ ...authMeOptions(), enabled: !suspended });
+  const self =
+    !suspended && identity.data?.id === verifiedUserId
+      ? identity.data
+      : undefined;
+  const cloud = isCloud(self);
+  const deviceRecoveryAt = cloud ? (self?.deviceRecoveryAt ?? null) : null;
+  const [stoppedFor, setStoppedFor] = useState<string | null>(null);
+  const stopped =
+    stoppedFor !== null &&
+    (deviceRecoveryAt === null || deviceRecoveryAt === stoppedFor);
+
+  useEffect(() => {
+    if (!cloud || suspended || !subscribe) return;
+    const refresh = () => {
+      void queryClient.invalidateQueries({
+        queryKey: authMeOptions().queryKey,
+      });
+    };
+    return subscribeWorkspaceUpdates((event) => {
+      if (
+        event.type === "resync" ||
+        event.entity === "in_app_notifications" ||
+        event.entity === "users"
+      )
+        refresh();
+    }, refresh);
+  }, [cloud, suspended, subscribe, queryClient]);
+
+  if (!cloud || (!deviceRecoveryAt && !stopped)) return null;
+  return (
+    <Suspense fallback={null}>
+      <DeviceRecoveryBanner
+        deviceRecoveryAt={deviceRecoveryAt}
+        stopped={stopped}
+        hasWorkspace={subscribe}
+        onStopped={() => {
+          setStoppedFor(deviceRecoveryAt);
+          void queryClient.invalidateQueries({
+            queryKey: authMeOptions().queryKey,
+          });
+        }}
+      />
+    </Suspense>
+  );
+}
 
 export function AppShell({
   children,
@@ -615,6 +679,7 @@ export function AppShell({
                 />
               </header>
               <ServerConnectionBanner />
+              <ShellDeviceRecoveryBanner verifiedUserId={verifiedUserId} />
               <ShellAccountChecks />
             </div>
             <main

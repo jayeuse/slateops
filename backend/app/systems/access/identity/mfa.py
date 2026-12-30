@@ -114,6 +114,14 @@ def mfa_status(
     )
     policy_required = bool(policy and membership and mfa_role_required(policy, membership.role))
     since = membership.mfa_required_since if policy_required and membership else None
+    recovery_codes_left: int | None = None
+    recovery: dict[str, object] | None = None
+    if get_settings().deployment_mode == "cloud":
+        from app.systems.access.device_recovery.codes import codes_left
+        from app.systems.access.device_recovery.waits import current_wait_summary
+
+        recovery_codes_left = codes_left(db, user.id)
+        recovery = current_wait_summary(db, user.id, now=timestamp)
     result = {
         "user_id": user.id,
         "assurance_level": claims.assurance_level,
@@ -125,6 +133,8 @@ def mfa_status(
             {"id": factor.id, "factor_type": factor.factor_type, "status": factor.status}
             for factor in provider_user.factors
         ],
+        "recovery_codes_left": recovery_codes_left,
+        "recovery": recovery,
     }
     try:
         record_provider_observation(db, user.id, provider_user, started_at)
@@ -182,11 +192,30 @@ def verify_factor(
     *,
     source: str | None = None,
 ) -> str:
+    access, _ = verify_factor_with_codes(
+        db, user_id, session_id, factor_id, code, presented_access, client, source=source
+    )
+    return access
+
+
+def verify_factor_with_codes(
+    db: Session,
+    user_id: UUID,
+    session_id: UUID,
+    factor_id: UUID,
+    code: str,
+    presented_access: str,
+    client: SupabaseAuthClient,
+    *,
+    source: str | None = None,
+) -> tuple[str, list[str] | None]:
     user, session, current_access, _ = _locked_context(
         db, user_id, session_id, presented_access, client
     )
     before_provider = _provider_actor(client, current_access, user)
-    _factor(before_provider, factor_id)
+    target_factor = _factor(before_provider, factor_id)
+    was_first_device = not has_verified_totp(before_provider)
+    factor_was_unverified = target_factor.status != "verified"
     retry_after = rate_limits.mfa_verification_retry_after(user_id, source=source)
     if retry_after is not None:
         raise IdentityRateLimited("Too many attempts", retry_after=retry_after)
@@ -230,6 +259,7 @@ def verify_factor(
     if effective_session_expiry(session, policy) <= timestamp:
         _invalidate_after_rotation(db, user_id, session_id, client, tokens.access_token)
         raise InvalidCredentials("Invalid credentials")
+    recovery_codes: list[str] | None = None
     try:
         cipher = session_cipher()
         session.provider_access_token_encrypted = cipher.encrypt(
@@ -250,11 +280,23 @@ def verify_factor(
         _record(db, user_id, "verified")
         record_provider_observation(db, user_id, after_provider, started_at)
         record_activity(db, user_id, after_provider.id, timestamp)
+        if get_settings().deployment_mode == "cloud":
+            from app.systems.access.device_recovery.codes import replace_codes
+            from app.systems.access.device_recovery.waits import stop_open_wait
+            from app.systems.access.identity.mfa_observations import clear_password_recovered
+
+            clear_password_recovered(db, user_id)
+            stop_open_wait(
+                db, user_id, reason="new_device" if factor_was_unverified else "device_used",
+                actor_id=user_id, now=timestamp,
+            )
+            if was_first_device:
+                recovery_codes = replace_codes(db, user_id, now=timestamp)
         db.commit()
     except (SQLAlchemyError, SupabaseAuthUnavailable) as error:
         _invalidate_after_rotation(db, user_id, session_id, client, tokens.access_token)
         raise SupabaseAuthUnavailable("Unable to persist MFA verification") from error
-    return tokens.access_token
+    return tokens.access_token, recovery_codes
 
 
 def _session_requirement(
@@ -307,6 +349,15 @@ def unenroll_factor(
     started_at = observation_started_at()
     if verified:
         revoke_user_sessions(db, user_id, except_session_id=None)
+        remaining_verified = sum(
+            1
+            for item in provider_user.factors
+            if item.factor_type == "totp" and item.status == "verified" and item.id != factor_id
+        )
+        if remaining_verified == 0 and get_settings().deployment_mode == "cloud":
+            from app.systems.access.device_recovery.waits import clear_recovery_state
+
+            clear_recovery_state(db, user_id, reason="device_removed", actor_id=user_id)
     try:
         _record(db, user_id, "removed" if verified else "cancelled")
         db.commit()

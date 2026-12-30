@@ -158,11 +158,18 @@ def recover_server_admin(
             raise ServerAdminRecoveryError("Server admin account changed during recovery")
         _same_binding(user, provider_id, email)
         revoke_user_sessions(db, user_id, except_session_id=None)
+        if get_settings().deployment_mode == "cloud":
+            from app.systems.access.device_recovery.waits import clear_recovery_state
+
+            clear_recovery_state(db, user_id, reason="admin_reset", actor_id=user_id)
         db.commit()
         commit_bound_observation(db, user_id, provider_id, False, started_at)
         email_requested = None
         provider.request_recovery(email)
         email_requested = True
+        from app.systems.access.device_recovery import waits
+
+        waits.mark_password_recovery_requested(db, email, now=utc_now())
         append_committed_security_event(
             _event(
                 user_id,

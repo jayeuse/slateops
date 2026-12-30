@@ -41,7 +41,9 @@ def test_password_grant_admits_bound_application_session_without_request_context
         )
         is issued
     )
-    admit.assert_called_once_with(db, tokens, client, user_agent=None, ip_address=None)
+    admit.assert_called_once_with(
+        db, tokens, client, user_agent=None, ip_address=None, complete_device_recovery=True
+    )
 
 
 def test_password_grant_admits_only_the_bound_application_session(
@@ -80,7 +82,12 @@ def test_password_grant_admits_only_the_bound_application_session(
     client.password_grant.assert_called_once_with("person@example.test", "password")
     # The session list shows the device and address of each session.
     admit.assert_called_once_with(
-        db, tokens, client, user_agent="Browser/1", ip_address="203.0.113.7"
+        db,
+        tokens,
+        client,
+        user_agent="Browser/1",
+        ip_address="203.0.113.7",
+        complete_device_recovery=True,
     )
     # Without a login budget there is no bucket to clear.
     db.delete.assert_not_called()

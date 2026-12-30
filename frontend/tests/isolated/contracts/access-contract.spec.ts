@@ -30,6 +30,7 @@ import {
   getAccessSecurityEvent,
   listAccessSecurityEvents,
 } from "../../../src/components/systems/access/adapters/security-events-api";
+import { readProfileSelf } from "../../../src/components/profile/adapters/profile-api";
 import {
   cancelMfaEnrollment,
   enrollMfa,
@@ -103,6 +104,13 @@ const securityPolicy = {
 };
 
 describeContracts("Access", [
+  {
+    // The Profile format refuses a field that it does not know, so a new field
+    // of the account answer must reach it too.
+    name: "readProfileSelf",
+    run: () => readProfileSelf(ids.admin),
+    responses: { "GET /api/auth/me": { id: ids.admin } },
+  },
   {
     name: "getAccessCallerIp",
     run: () => getAccessCallerIp(),

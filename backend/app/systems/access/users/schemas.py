@@ -154,6 +154,8 @@ class AuthMeResponse(AccountResponse):
     invitation_sent_at: datetime | None = None
     # A temporary password: only identity, password change and sign-out work (DEC-0042).
     password_change_required: bool = False
+    # Cloud only: ready time of a confirmed 24-hour device recovery wait.
+    device_recovery_at: datetime | None = None
 
 
 class OrganizationSelectionRequest(BaseModel):

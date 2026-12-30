@@ -143,6 +143,20 @@ const notices = {
     subjectType: "user",
     scheduledFor: null,
   },
+  deviceRecovery: {
+    ...common,
+    subjectId: ids.user,
+    kind: "device-recovery",
+    subjectType: "user",
+    scheduledFor: null,
+  },
+  licenseChanged: {
+    ...common,
+    subjectId: ids.user,
+    kind: "license-changed",
+    subjectType: "user",
+    scheduledFor: null,
+  },
 } satisfies Record<string, Notification>;
 
 const report = {
@@ -323,6 +337,12 @@ const titles: {
     name: "a new owner notice reads no person",
     item: notices.ownerChanged,
     title: "New owner",
+    reads: [],
+  },
+  {
+    name: "a license changed notice reads no source",
+    item: notices.licenseChanged,
+    title: "Your plan changed",
     reads: [],
   },
 ];

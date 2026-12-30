@@ -223,7 +223,7 @@ class SupabaseAuthClient:
         return _provider_user(_json_response(response))
 
     def verify_email_action(self, token_hash: str, kind: str) -> ProviderTokens:
-        if kind not in {"invite", "recovery"}:
+        if kind not in {"invite", "recovery", "magiclink"}:
             raise ValueError("Unsupported email action")
         response = self._request("POST", "verify", json={"token_hash": token_hash, "type": kind})
         if response.status_code in {400, 401, 403, 422}:
@@ -235,6 +235,14 @@ class SupabaseAuthClient:
         if response.status_code != 200:
             raise SupabaseAuthUnavailable(
                 "Supabase recovery is unavailable", kind=f"http_{response.status_code}"
+            )
+
+    def request_device_confirmation(self, email: str) -> None:
+        response = self._request("POST", "otp", json={"email": email, "create_user": False})
+        if response.status_code != 200:
+            raise SupabaseAuthUnavailable(
+                "Supabase device confirmation is unavailable",
+                kind=f"http_{response.status_code}",
             )
 
     def request_email_change(self, access_token: str, email: str) -> ProviderUser:

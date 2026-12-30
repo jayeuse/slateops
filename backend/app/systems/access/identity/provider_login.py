@@ -129,7 +129,12 @@ def login_with_provider(
         raise InvalidCredentials("Invalid credentials") from error
     try:
         issued = admit_provider_session(
-            db, tokens, client, user_agent=user_agent, ip_address=canonical_source(source)
+            db,
+            tokens,
+            client,
+            user_agent=user_agent,
+            ip_address=canonical_source(source),
+            complete_device_recovery=True,
         )
     except InvalidCredentials:
         if fingerprint is not None:

@@ -378,6 +378,20 @@ test("accepts six new reference variants while retaining strict dates and metada
       subject_id: otherNotificationId,
       scheduled_for: null,
     },
+    {
+      ...base,
+      kind: "device-recovery",
+      subject_type: "user",
+      subject_id: otherNotificationId,
+      scheduled_for: null,
+    },
+    {
+      ...base,
+      kind: "license-changed",
+      subject_type: "user",
+      subject_id: otherNotificationId,
+      scheduled_for: null,
+    },
   ];
   let body: unknown;
   const mock = installFetch(() => jsonResponse(body));

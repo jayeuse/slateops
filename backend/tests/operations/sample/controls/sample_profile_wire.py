@@ -84,7 +84,8 @@ class ProfileWire:
         result.update(account=account, memberships=[org], pending_invitations=[],
                       current_organization={**org, "access": [], "owner": False},
                       default_organization_blocked=None, operator=False,
-                      deployment_mode="on_premise", can_create_organization=False)
+                      deployment_mode="on_premise", can_create_organization=False,
+                      device_recovery_at=None)
         return result
 
     def handle(self, request):

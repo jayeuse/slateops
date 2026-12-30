@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
     InvalidProviderToken,
@@ -94,6 +95,7 @@ def admit_provider_session(
     user_agent: str | None = None,
     ip_address: str | None = None,
     now: datetime | None = None,
+    complete_device_recovery: bool = False,
 ) -> IssuedSession:
     """Admit a verified provider session only for an explicitly bound active profile.
 
@@ -129,6 +131,10 @@ def admit_provider_session(
     from app.systems.access.identity.email_changes import synchronize_confirmed_email
 
     synchronize_confirmed_email(db, user, provider_user, timestamp)
+    if complete_device_recovery and get_settings().deployment_mode == "cloud":
+        from app.systems.access.device_recovery.waits import complete_ready_wait
+
+        provider_user = complete_ready_wait(db, user, provider_user, client, now=timestamp)
     initialize_observation(db, user.id)
     memberships = eligible_memberships(db, user.id)
     # A sole membership is a default selection, not admission to organization data.

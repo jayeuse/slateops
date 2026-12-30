@@ -322,6 +322,13 @@ def create_audit_logs(session: AuditSession, flush_context: Any) -> None:
         )
         if invalidation is not None:
             invalidations.append(invalidation)
+        if (
+            entity_type == "in_app_notifications"
+            and getattr(change.instance, "kind", None) == "device-recovery"
+            and getattr(change.instance, "recipient_id", None)
+            == getattr(change.instance, "subject_id", None)
+        ):
+            continue
         audit_log = AuditLog(
             org_id=org_id,
             action=change.action,

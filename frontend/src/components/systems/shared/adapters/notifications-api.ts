@@ -137,6 +137,22 @@ const wireNotificationSchema = z
     z
       .object({
         ...commonNotification,
+        kind: z.literal("device-recovery"),
+        subject_type: z.literal("user"),
+        scheduled_for: z.null(),
+      })
+      .strict(),
+    z
+      .object({
+        ...commonNotification,
+        kind: z.literal("license-changed"),
+        subject_type: z.literal("user"),
+        scheduled_for: z.null(),
+      })
+      .strict(),
+    z
+      .object({
+        ...commonNotification,
         kind: z.literal("post-publish"),
         subject_type: z.literal("board_post"),
         board_id: uuidSchema,
@@ -253,6 +269,20 @@ const wireNotificationSchema = z
         scheduledFor: null,
       };
     if (notification.kind === "owner-changed")
+      return {
+        ...common,
+        kind: notification.kind,
+        subjectType: notification.subject_type,
+        scheduledFor: null,
+      };
+    if (notification.kind === "device-recovery")
+      return {
+        ...common,
+        kind: notification.kind,
+        subjectType: notification.subject_type,
+        scheduledFor: null,
+      };
+    if (notification.kind === "license-changed")
       return {
         ...common,
         kind: notification.kind,

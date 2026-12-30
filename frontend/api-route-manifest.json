@@ -3091,6 +3091,18 @@
   },
   {
     "adapter": "frontend/src/lib/mfa-api.ts",
+    "function": "confirmLostDevice",
+    "method": "POST",
+    "path": "/api/auth/mfa/lost-device/confirm"
+  },
+  {
+    "adapter": "frontend/src/lib/mfa-api.ts",
+    "function": "createRecoveryCodes",
+    "method": "POST",
+    "path": "/api/auth/mfa/recovery-codes"
+  },
+  {
+    "adapter": "frontend/src/lib/mfa-api.ts",
     "function": "enrollMfa",
     "method": "POST",
     "path": "/api/auth/mfa/factors"
@@ -3103,9 +3115,27 @@
   },
   {
     "adapter": "frontend/src/lib/mfa-api.ts",
+    "function": "redeemRecoveryCode",
+    "method": "POST",
+    "path": "/api/auth/mfa/recovery-code"
+  },
+  {
+    "adapter": "frontend/src/lib/mfa-api.ts",
     "function": "removeMfa",
     "method": "DELETE",
     "path": "/api/auth/mfa/factors/{param}"
+  },
+  {
+    "adapter": "frontend/src/lib/mfa-api.ts",
+    "function": "requestLostDevice",
+    "method": "POST",
+    "path": "/api/auth/mfa/lost-device"
+  },
+  {
+    "adapter": "frontend/src/lib/mfa-api.ts",
+    "function": "stopLostDevice",
+    "method": "POST",
+    "path": "/api/auth/mfa/lost-device/stop"
   },
   {
     "adapter": "frontend/src/lib/mfa-api.ts",

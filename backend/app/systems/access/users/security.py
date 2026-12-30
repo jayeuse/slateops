@@ -385,6 +385,11 @@ def recover_person(
             mutation=True,
             self_continuation=revoke and operation.actor.user_id == target_id,
         )
+        if get_settings().deployment_mode == "cloud":
+            from app.systems.access.identity.mfa_observations import (
+                record_password_recovery_requested,
+            )
+            record_password_recovery_requested(db, target_id, utc_now())
         commit_event(db, operation, SecurityEventOutcome.SUCCESS)
     except (SQLAlchemyError, SupabaseAuthUnavailable, HTTPException) as error:
         db.rollback()
@@ -418,6 +423,9 @@ def revoke_captured(db: Session, operation: Operation, *, attempt: bool = False)
                       "This person's sign-in identity changed. Reload before continuing.")
     changed = revoke_user_sessions(db, target.id, except_session_id=None)
     advance_token_cutoff(target)
+    if operation.factors_cleared and get_settings().deployment_mode == "cloud":
+        from app.systems.access.device_recovery.waits import clear_recovery_state
+        clear_recovery_state(db, target.id, reason="admin_reset", actor_id=operation.actor.user_id)
     operation.local_revocation = "unconfirmed"
     if attempt:
         commit_event(db, operation, SecurityEventOutcome.ATTEMPT)

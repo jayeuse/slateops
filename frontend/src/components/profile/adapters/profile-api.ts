@@ -63,6 +63,7 @@ const profileSchema = selfSchema.extend({
   default_organization_blocked: defaultOrganizationBlockedSchema,
   password_change_required: z.boolean(),
   can_create_organization: z.boolean().default(false),
+  device_recovery_at: timestamp.nullable().default(null),
   account: accountSchema,
   memberships: z.array(strictMembershipSchema),
   pending_invitations: z.array(

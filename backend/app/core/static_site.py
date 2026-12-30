@@ -13,7 +13,7 @@ from starlette.responses import FileResponse, Response
 
 from app.core.config.environment import ConfigurationError
 
-CLOUD_ONLY_PAGES: Final = frozenset({"/join", "/register"})
+CLOUD_ONLY_PAGES: Final = frozenset({"/join", "/register", "/auth/device"})
 _INLINE_TAG: Final = re.compile(
     rb"<(?P<tag>script|style)\b(?P<attributes>[^>]*)>(?P<body>.*?)</(?P=tag)\s*>",
     re.IGNORECASE | re.DOTALL,

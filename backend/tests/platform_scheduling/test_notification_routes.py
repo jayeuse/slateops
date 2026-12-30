@@ -241,6 +241,42 @@ def test_mixed_notification_list_hydrates_references_with_page_bounded_queries(
         expected_items.append(
             (scheduled_for, str(notification.id), reference_fields, expected_keys)
         )
+    account_notice_ids: list[str] = []
+    for offset, kind in ((4, "device-recovery"), (5, "license-changed")):
+        created_at = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(minutes=offset)
+        notification = InAppNotification(
+            org_id=board.org_id,
+            work_id=None,
+            kind=kind,
+            subject_type="user",
+            subject_id=owner.id,
+            recipient_id=owner.id,
+            created_at=created_at,
+        )
+        db.add(notification)
+        db.flush()
+        account_notice_ids.append(str(notification.id))
+        expected_items.append(
+            (
+                created_at,
+                str(notification.id),
+                {
+                    "kind": kind,
+                    "subject_type": "user",
+                    "subject_id": str(owner.id),
+                },
+                {
+                    "id",
+                    "kind",
+                    "subject_type",
+                    "subject_id",
+                    "status",
+                    "scheduled_for",
+                    "created_at",
+                    "read_at",
+                },
+            )
+        )
     db.commit()
     # Keep the detached principal usable by the route dependency while forcing
     # each request to hydrate its page references from PostgreSQL again.
@@ -259,7 +295,7 @@ def test_mixed_notification_list_hydrates_references_with_page_bounded_queries(
     try:
         page_counts = []
         ordered_expected = sorted(expected_items, key=lambda item: item[0], reverse=True)
-        for limit in (2, 4):
+        for limit in (4, 6):
             db.expunge_all()
             select_counts.append(0)
             response = client.get(f"/api/notifications?limit={limit}")
@@ -270,9 +306,9 @@ def test_mixed_notification_list_hydrates_references_with_page_bounded_queries(
                 "limit": limit,
                 "offset": 0,
                 "count": limit,
-                "total": 4,
+                "total": 6,
                 "total_is_capped": False,
-                "has_more": limit < 4,
+                "has_more": limit < 6,
             }
             expected_page = ordered_expected[:limit]
             assert len(page["items"]) == limit
@@ -282,6 +318,8 @@ def test_mixed_notification_list_hydrates_references_with_page_bounded_queries(
             assert {item["kind"] for item in page["items"]} == {
                 "post-publish",
                 "event-reminder",
+                "device-recovery",
+                "license-changed",
             }
             for item, expected in zip(page["items"], expected_page, strict=True):
                 _, expected_id, reference_fields, expected_keys = expected
@@ -297,6 +335,12 @@ def test_mixed_notification_list_hydrates_references_with_page_bounded_queries(
 
     assert page_counts[0] > 0
     assert page_counts[0] == page_counts[1]
+    assert client.get("/api/notifications/unread-count").json() == {"unread_count": 6}
+    for notice_id in account_notice_ids:
+        marked = client.post(f"/api/notifications/{notice_id}/read")
+        assert marked.status_code == 200, marked.text
+        assert marked.json()["status"] == "read"
+    assert client.get("/api/notifications/unread-count").json() == {"unread_count": 4}
 
 
 def test_mark_read_is_audited_idempotent_and_rechecks_current_module_read(

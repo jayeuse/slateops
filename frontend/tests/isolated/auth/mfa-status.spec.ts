@@ -69,6 +69,41 @@ for (const row of [
   },
 ]) {
   test(`MFA status accepts ${row.name}`, async () => {
+    await expect(read(row.body)).resolves.toEqual({
+      ...row.body,
+      recovery_codes_left: null,
+      recovery: null,
+    });
+  });
+}
+
+for (const row of [
+  {
+    name: "recovery code count and waiting state",
+    body: {
+      ...status,
+      recovery_codes_left: 7,
+      recovery: { state: "waiting", ready_at: "2026-10-02T08:30:00Z" },
+    },
+  },
+  {
+    name: "zero codes left and sent state without ready time",
+    body: {
+      ...status,
+      recovery_codes_left: 0,
+      recovery: { state: "sent", ready_at: null },
+    },
+  },
+  {
+    name: "ready state with offset timestamp",
+    body: {
+      ...status,
+      recovery_codes_left: 2,
+      recovery: { state: "ready", ready_at: "2026-10-02T16:30:00+08:00" },
+    },
+  },
+]) {
+  test(`MFA status accepts ${row.name}`, async () => {
     await expect(read(row.body)).resolves.toEqual(row.body);
   });
 }
@@ -109,6 +144,32 @@ for (const row of [
           status: "pending",
         },
       ],
+    },
+  },
+  {
+    name: "a negative recovery code count",
+    body: { ...status, recovery_codes_left: -1 },
+  },
+  {
+    name: "a fractional recovery code count",
+    body: { ...status, recovery_codes_left: 1.5 },
+  },
+  {
+    name: "an unknown recovery state",
+    body: { ...status, recovery: { state: "expired", ready_at: null } },
+  },
+  {
+    name: "a recovery ready time without an offset",
+    body: {
+      ...status,
+      recovery: { state: "waiting", ready_at: "2026-10-02T08:30:00" },
+    },
+  },
+  {
+    name: "an extra field in recovery",
+    body: {
+      ...status,
+      recovery: { state: "waiting", ready_at: null, secret: "hidden" },
     },
   },
 ]) {
