@@ -25,8 +25,6 @@ import { openedSheet } from "./helpers/settled";
 const forbiddenText = /installation|server PC|the server|temporary password/i;
 const cloudPolicyLine =
   "Password and session rules are the same for everyone. You find them in Account settings.";
-const invitationFallback =
-  "We could not send the email. Copy the link and send it yourself.";
 
 const policyBody = {
   revision: 1,
@@ -415,72 +413,71 @@ test("cloud overview hides Who's here and the two-step counts and reads no hidde
   await expectNoHorizontalScroll(page);
 });
 
-test("cloud invitations never mention email setup and offer the personal link when email is not sent", async ({
+test("cloud invitations use email only, show the neutral answer, and show the daily limit words", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { api } = await setupCloudOwner(page);
   const statusReads = await countStatusReads(page);
-  const link =
-    "https://slateops.example/auth/setup#token_hash=abc123&type=invite";
   const bodies: unknown[] = [];
+  let limitNext = true;
   api.on("POST", "/api/auth/invitations", (route, call) => {
     bodies.push(call.body);
-    if ((call.body as { delivery?: string }).delivery === "link")
+    if (limitNext) {
+      limitNext = false;
       return route.fulfill({
-        status: 201,
+        status: 429,
+        headers: { "Retry-After": "3600" },
         json: {
-          user: {
-            ...api.users.get(ids.cy)!,
-            id: fixtureId(199),
-            email: "eve.stone@example.com",
-            username: "eve_stone",
-            display_name: null,
-            job_title: null,
-            status: "pending",
-            invitation_sent_at: null,
+          detail: {
+            code: "invitation_email_limit",
+            message:
+              "This organization can send 10 invitation emails a day. Try again tomorrow, or ask the owner of this organization for a higher plan.",
           },
-          delivery: "link",
-          invitation_url: link,
         },
       });
+    }
     return route.fulfill({
-      status: 503,
+      status: 201,
       json: {
-        detail: {
-          code: "email_not_configured",
-          message:
-            "Email is not set up yet. Set it up in Slate Operations settings on the server PC.",
+        user: {
+          ...api.users.get(ids.cy)!,
+          id: fixtureId(199),
+          email: "eve.stone@example.com",
+          username: "eve_stone",
+          display_name: null,
+          job_title: null,
+          status: "pending",
+          invitation_sent_at: null,
         },
+        delivery: "email",
       },
     });
   });
   await page.goto("/access?view=people");
   await page.getByRole("button", { name: "Invite person" }).click();
   const dialog = page.getByRole("dialog", { name: "Invite a person" });
+  await expect(dialog.getByText("How to send")).toHaveCount(0);
   await expect(
-    dialog.getByRole("radio", { name: "Send from Slate Operations" }),
-  ).toBeVisible();
+    dialog.getByRole("radio", { name: "Copy a link to send yourself" }),
+  ).toHaveCount(0);
   await expect(dialog).not.toContainText(/email is not set up/i);
   expect(statusReads).toEqual([]);
   await dialog.getByLabel("Email").fill("eve.stone@example.com");
   await dialog.getByRole("button", { name: "Send invitation" }).click();
-  const result = page.getByRole("dialog", {
-    name: "Send this invitation link",
-  });
-  await expect(result).toContainText(invitationFallback);
+  await expect(dialog.getByRole("alert")).toContainText(
+    "This organization can send 10 invitation emails a day. Try again tomorrow, or ask the owner of this organization for a higher plan.",
+  );
+  await dialog.getByRole("button", { name: "Send invitation" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Invited" })).toBeVisible();
   await expect(
-    result.getByRole("textbox", {
-      name: "Invitation link for eve.stone@example.com",
-    }),
-  ).toHaveValue(link);
+    page.getByText(
+      "A new person gets an email. A person with an account sees the invitation after signing in.",
+    ),
+  ).toBeVisible();
   expect(bodies).toHaveLength(2);
-  expect(bodies[1]).toMatchObject({
-    email: "eve.stone@example.com",
-    username: "eve_stone",
-    delivery: "link",
-  });
-  await expect(result).not.toContainText(forbiddenText);
+  expect(bodies[1]).not.toHaveProperty("delivery");
   expect(statusReads).toEqual([]);
   await expectNoHorizontalScroll(page);
 });

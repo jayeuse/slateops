@@ -95,6 +95,35 @@ test("organizationGateCopy preserves on-premise text and switches copy for cloud
 
   expect(
     organizationGateCopy(
+      [{ name: "Harbor Ops", paused: true }],
+      false,
+      "help@example.com",
+    ),
+  ).toEqual({
+    kind: "paused",
+    title: "This organization is paused",
+    description:
+      "Harbor Ops cannot be opened right now. Nothing was deleted. Contact Slate Operations support: help@example.com.",
+  });
+
+  expect(
+    organizationGateCopy(
+      [
+        { name: "Harbor Ops", paused: true },
+        { name: "Riverside School", paused: true },
+      ],
+      true,
+      "help@example.com",
+    ),
+  ).toEqual({
+    kind: "paused",
+    title: "Your organizations are paused",
+    description:
+      "Harbor Ops and Riverside School cannot be opened right now. Nothing was deleted. Contact Slate Operations support: help@example.com.",
+  });
+
+  expect(
+    organizationGateCopy(
       [
         { name: "Harbor Ops", paused: true },
         { name: "Riverside School", paused: true },

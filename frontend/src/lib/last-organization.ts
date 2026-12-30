@@ -46,10 +46,32 @@ export function openRefusalKind(
   return "other";
 }
 
+const SUPPORT_EMAIL_PATTERN = /^[^\s@<>?#&]+@[^\s@<>?#&]+\.[^\s@<>?#&]+$/;
+
+function cleanSupportEmail(value: string | null | undefined): string | null {
+  const email = value?.trim();
+  return email && SUPPORT_EMAIL_PATTERN.test(email) ? email : null;
+}
+
+/** Contact sentence for a paused organization, naming support_email when valid. */
+export function pausedSupportSentence(supportEmail?: string | null): string {
+  const email = cleanSupportEmail(supportEmail);
+  return email
+    ? `Contact Slate Operations support: ${email}.`
+    : "Contact Slate Operations support.";
+}
+
+/** Safe mailto href for a valid support email address, or null. */
+export function supportMailtoHref(supportEmail?: string | null): string | null {
+  const email = cleanSupportEmail(supportEmail);
+  return email ? `mailto:${email}` : null;
+}
+
 /** The chooser's alert after a refused automatic open (Words, item 13). */
 export function openRefusalMessage(
   organization: string,
   kind: OpenRefusalKind,
+  supportEmail?: string | null,
 ): string {
   if (kind === "mfa")
     return `${organization} asks for two-step verification. Choose it to continue.`;
@@ -58,6 +80,6 @@ export function openRefusalMessage(
   if (kind === "sign-in")
     return `Sign out, then sign in again to open ${organization}.`;
   if (kind === "paused")
-    return `${organization} cannot be opened right now. Nothing was deleted. Contact Slate Operations support.`;
+    return `${organization} cannot be opened right now. Nothing was deleted. ${pausedSupportSentence(supportEmail)}`;
   return `${organization} could not be opened.`;
 }

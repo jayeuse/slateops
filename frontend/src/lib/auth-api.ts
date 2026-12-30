@@ -471,3 +471,58 @@ export async function completeRecovery(tokenHash: string, password: string) {
     refreshOnUnauthorized: false,
   });
 }
+
+export type RegistrationMode = "closed" | "code" | "open";
+export type RegistrationTerms = { url: string; version: string };
+export type RegistrationConfig = {
+  mode: RegistrationMode;
+  terms: RegistrationTerms | null;
+  support_email: string | null;
+};
+export type RegistrationRequest = {
+  email: string;
+  name: string;
+  code: string | null;
+  terms_version: string | null;
+};
+export type RegistrationAccepted = { status: "accepted" };
+
+/** Public registration settings (cloud only; 404 on premise). */
+export async function getRegistration(
+  signal?: AbortSignal,
+): Promise<RegistrationConfig> {
+  // Built inside the call so bundlers drop these schemas from routes that omit it.
+  const schema = z.strictObject({
+    mode: z.enum(["closed", "code", "open"]),
+    terms: z
+      .strictObject({
+        url: z
+          .string()
+          .url()
+          .refine((url) => url.startsWith("https://")),
+        version: z.string().min(1),
+      })
+      .nullable(),
+    support_email: z.string().min(1).nullable(),
+  });
+  return apiFetch("/auth/registration", schema, {
+    cache: "no-store",
+    signal,
+    refreshOnUnauthorized: false,
+  });
+}
+
+/** Submits a registration request; the server always answers 202 when accepted. */
+export async function submitRegistration(
+  request: RegistrationRequest,
+  signal?: AbortSignal,
+): Promise<RegistrationAccepted> {
+  const schema = z.strictObject({ status: z.literal("accepted") });
+  return apiFetch("/auth/registration", schema, {
+    method: "POST",
+    body: JSON.stringify(request),
+    cache: "no-store",
+    signal,
+    refreshOnUnauthorized: false,
+  });
+}

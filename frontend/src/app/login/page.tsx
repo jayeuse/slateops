@@ -14,17 +14,14 @@ import {
   FieldControl,
   FieldLabel,
 } from "@/components/ui/field";
-import { getSessionStatus, signIn } from "@/lib/auth-api";
+import { getRegistration, getSessionStatus, signIn } from "@/lib/auth-api";
 import { loginFailureCause, loginFailureMessage } from "@/lib/login-failure";
 import { useErrorText } from "@/lib/use-error-text";
 
 /** After a recovery ("password") or an accepted invitation ("invitation"). */
 const completedNotices = new Map([
   ["password", "Password set. Sign in."],
-  [
-    "invitation",
-    "Your password is set. Sign in with the email or username from your invitation message.",
-  ],
+  ["invitation", "Your password is set. Sign in with your email or username."],
 ]);
 
 function PasswordSetNotice() {
@@ -42,6 +39,7 @@ export default function LoginPage() {
   const error = errorFailure?.message ?? "";
   const [pending, setPending] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [showRegisterLink, setShowRegisterLink] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     async function checkSession() {
@@ -58,6 +56,15 @@ export default function LoginPage() {
       }
     }
     void checkSession();
+    void getRegistration(controller.signal)
+      .then((config) => {
+        if (
+          !controller.signal.aborted &&
+          (config.mode === "code" || config.mode === "open")
+        )
+          setShowRegisterLink(true);
+      })
+      .catch(() => {});
     return () => controller.abort();
   }, [router]);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -85,12 +92,14 @@ export default function LoginPage() {
         contentHidden={checkingSession}
         footer={
           <>
-            First deployment?{" "}
+            {showRegisterLink
+              ? "New to Slate Operations?"
+              : "First deployment?"}{" "}
             <a
               className="text-action-text rounded-sm font-medium underline-offset-4 hover:underline"
-              href="/setup"
+              href={showRegisterLink ? "/register" : "/setup"}
             >
-              Read the setup guide
+              {showRegisterLink ? "Create an account" : "Read the setup guide"}
             </a>
           </>
         }

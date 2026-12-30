@@ -13,6 +13,7 @@ import { ServerJobs } from "./server-jobs";
 import { ServerLicenses } from "./server-licenses";
 import { ServerLive } from "./server-live";
 import { ServerOrganizations } from "./server-organizations";
+import { ServerRegistration } from "./server-registration";
 import { ServerSecurity } from "./server-security";
 import { ServerStatus } from "./server-status";
 import { ServerUpdates } from "./server-updates";
@@ -49,6 +50,8 @@ function ServerConsoleContent() {
       return <ServerJobs />;
     case "accounts":
       return <ServerAccounts />;
+    case "registration":
+      return <ServerRegistration />;
     case "organizations":
       return <ServerOrganizations />;
     case "licenses":

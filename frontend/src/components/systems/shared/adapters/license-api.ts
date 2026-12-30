@@ -23,6 +23,7 @@ const limitSchema = z.enum([
   "records",
   "sheets",
   "sheet_rows",
+  "invitation_emails",
 ]);
 const editionSchema = z.enum(["desk", "office", "headquarters", "development"]);
 const dateSchema = z.iso.date();
