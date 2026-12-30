@@ -21,6 +21,7 @@ from app.systems.access.users.membership import current_membership
 from app.systems.access.users.models import Membership, PlatformOperator, User
 from app.systems.access.users.organization_sessions import end_single_organization_session
 from app.systems.manage.workspace.models import WorkspaceProfile
+from tests.access.cloud_plan_support import give_office, remove_licenses
 from tests.access.user_security_support import SecurityWorld, open_security_world
 from tests.conftest import create_member, create_organization, membership_of
 
@@ -87,11 +88,14 @@ def orgs(world: SecurityWorld) -> Iterator[tuple[UUID, UUID, UUID]]:
         org_b = create_organization(db).id
         db.get(WorkspaceProfile, org_a).owner_user_id = owner.id
         owner_id = owner.id
+        # Some tests make the actor the owner: the plan of the owner decides (P2).
+        give_office(db, owner_id, world.actor_id)
         db.commit()
     try:
         yield org_a, org_b, owner_id
     finally:
         with Session(world.owner) as db:
+            remove_licenses(db, owner_id, world.actor_id)
             workspace_a = db.get(WorkspaceProfile, org_a)
             if workspace_a is not None:
                 workspace_a.owner_user_id = None

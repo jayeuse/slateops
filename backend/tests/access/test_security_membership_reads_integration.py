@@ -41,6 +41,7 @@ from app.systems.sandbox.designs.service import canonical_document
 from app.systems.sandbox.lifecycle.execution import purge_lifecycle
 from app.systems.sandbox.modules.models import Module
 from app.systems.sandbox.records.models import Record
+from tests.access.cloud_plan_support import give_office
 from tests.conftest import create_member, create_organization
 from tests.organization_scope_support import scoped_override
 from tests.route_app_support import route_app
@@ -114,6 +115,11 @@ def _cloud_world(
     _, member_b = create_member(
         db, org_b, "member", user=shared, invitation_accepted_at=now
     )
+    # The owner is another account, so the plan has room and the audit viewer, and the
+    # administrator of these tests stays an administrator who is not the owner.
+    owner_a, _ = create_member(db, org_b, "member", invitation_accepted_at=now)
+    org_a.owner_user_id = owner_a.id
+    give_office(db, owner_a.id)
     db.commit()
     return org_a, org_b, admin_a, shared, member_a, member_b, now
 
