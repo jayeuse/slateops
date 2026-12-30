@@ -186,6 +186,7 @@ class CaddyGatewayTests(unittest.TestCase):
             {"cert_file": Path("/srv/tls/a.pem"), "key_file": Path("/srv/tls/b.pem")},
             {"trust_root": Path("/srv/slateops-trust")},
             {"https_port": 8443},
+            {"http_port": 8080},
         ):
             with (
                 self.subTest(overrides=overrides),

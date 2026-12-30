@@ -272,6 +272,8 @@ def render_config(
             raise ConfigurationError("the trust routes are for a local authority, not public TLS")
         if https_port != 443:
             raise ConfigurationError("public TLS needs HTTPS_PORT 443")
+        if http_port != 80:
+            raise ConfigurationError("public TLS needs HTTP_PORT 80")
         if not _is_public_name(_public_host(public_host)):
             raise ConfigurationError("public TLS needs a public domain name")
         tls_directive = _PUBLIC_TLS
