@@ -5,10 +5,12 @@ import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 
+import { ServerAccounts } from "./server-accounts";
 import { ServerBackups } from "./server-backups";
 import { ServerEmail } from "./server-email";
 import { ServerErrors } from "./server-errors";
 import { ServerJobs } from "./server-jobs";
+import { ServerLicenses } from "./server-licenses";
 import { ServerLive } from "./server-live";
 import { ServerSecurity } from "./server-security";
 import { ServerStatus } from "./server-status";
@@ -44,6 +46,10 @@ function ServerConsoleContent() {
       return <ServerErrors />;
     case "jobs":
       return <ServerJobs />;
+    case "accounts":
+      return <ServerAccounts />;
+    case "licenses":
+      return <ServerLicenses />;
     case "backups":
       return <ServerBackups />;
     case "security":
