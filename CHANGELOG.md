@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: the system can be set up on one Ubuntu server for a pilot. (#403)
 - Internal: the automated database checks run two at a time on each machine, so they finish sooner. (#354)
 - Internal: database checks start at once, and one final check reads all their results. (#355)
 - Internal: a merged change is not tested a second time when its pull request already tested the same files. (#358)
@@ -248,6 +249,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- An installation that stopped right after its first backup can now continue. (#403)
 - A data reset waits a moment for busy tables, so it no longer stops halfway. (#349)
 - In Comms, a channel that you opened no longer stays unread when you leave it quickly. (#345)
 - In the Sandbox, text that you type in a field's settings now stays when a save ends. (#344)
