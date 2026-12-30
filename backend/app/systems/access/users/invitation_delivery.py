@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import Engine, or_, select, tuple_
@@ -17,6 +17,7 @@ from app.core.integrations.supabase_auth import (
     SupabaseAuthClient,
     SupabaseAuthUnavailable,
 )
+from app.core.observability import log_event
 from app.systems.access.registration.completion import end_waiting_registration
 from app.systems.access.registration.unfinished_accounts import (
     AddressInUse,
@@ -38,6 +39,7 @@ from app.systems.manage.workspace.organizations import (
 )
 
 BATCH_SIZE = 50
+LEASE_DURATION = timedelta(minutes=5)
 RETRY_DELAY = timedelta(minutes=1)
 RETRY_WINDOW = timedelta(hours=1)
 _MAX_USERNAME_ATTEMPTS = 5
@@ -197,9 +199,12 @@ def queue_invitation_email(
 
 @dataclass(frozen=True)
 class _DeliveryClaim:
+    membership_id: UUID
     user_id: UUID
     operation_id: UUID
     email: str
+    lease_until: datetime
+    send: bool = True
 
 
 def _lock_pair(
@@ -227,14 +232,14 @@ def _lock_pair(
     return profile, membership
 
 
-def _superseded_by_newer(db: Session, profile: User, membership: Membership) -> bool:
+def _superseded_by_newer(db: Session, user_id: UUID, membership: Membership) -> bool:
     if membership.invitation_sent_at is None:
         return False
     newer = db.scalar(
         select(Membership.id)
         .join(WorkspaceProfile, WorkspaceProfile.id == Membership.org_id)
         .where(
-            Membership.user_id == profile.id,
+            Membership.user_id == user_id,
             Membership.id != membership.id,
             Membership.status == UserStatus.PENDING.value,
             Membership.is_deleted.is_(False),
@@ -251,64 +256,88 @@ def _superseded_by_newer(db: Session, profile: User, membership: Membership) -> 
     return newer is not None
 
 
-def _claim_delivery(
-    db_factory: Callable[[], AuditSession], org_id: UUID, membership_id: UUID
-) -> _DeliveryClaim | int:
+def _claim_next_delivery(
+    db_factory: Callable[[], AuditSession], org_id: UUID, seen: set[UUID]
+) -> _DeliveryClaim | int | None:
     with db_factory() as db:
-        profile, membership = _lock_pair(db, org_id, membership_id)
-        if membership is None or not organization_is_open(db, org_id):
+        if not organization_is_open(db, org_id):
             db.rollback()
-            return 0
+            return None
         now = utc_now()
-        due_at = membership.invitation_email_due_at
-        if due_at is None or due_at > now:
+        filters = [
+            Membership.org_id == org_id,
+            Membership.invitation_email_due_at.is_not(None),
+            Membership.invitation_email_due_at <= now,
+        ]
+        if seen:
+            filters.append(Membership.id.not_in(seen))
+        row = db.execute(
+            select(Membership, User)
+            .join(User, (User.id == Membership.user_id) & (Membership.org_id == org_id))
+            .where(*filters)
+            .order_by(Membership.invitation_email_due_at, Membership.id)
+            .limit(1)
+            .execution_options(populate_existing=True)
+            .with_for_update(of=Membership, skip_locked=True)
+        ).first()
+        if row is None:
             db.rollback()
-            return 0
+            return None
+        membership, profile = row
+        seen.add(membership.id)
         if (
-            profile is None
-            or profile.is_deleted
-            or profile.status != UserStatus.PENDING.value
-            or refused_as_member(db, profile.id)
-            or membership.is_deleted
+            membership.is_deleted
             or membership.status != UserStatus.PENDING.value
             or membership.invitation_accepted_at is not None
             or membership.invitation_sent_at is None
             or membership.provider_invitation_operation_id is None
             or membership.invitation_sent_at + RETRY_WINDOW <= now
-            or _superseded_by_newer(db, profile, membership)
+            or _superseded_by_newer(db, membership.user_id, membership)
         ):
             membership.invitation_email_due_at = None
             db.commit()
             return 1
+        lease_until = now + LEASE_DURATION
+        membership.invitation_email_due_at = lease_until
+        send = not (
+            profile.is_deleted
+            or profile.status != UserStatus.PENDING.value
+            or refused_as_member(db, profile.id)
+        )
         claim = _DeliveryClaim(
+            membership_id=membership.id,
             user_id=profile.id,
             operation_id=membership.provider_invitation_operation_id,
             email=profile.email,
+            lease_until=lease_until,
+            send=send,
         )
         db.commit()
         return claim
 
 
+def _owns_claim(membership: Membership | None, claim: _DeliveryClaim) -> bool:
+    return (
+        membership is not None
+        and membership.provider_invitation_operation_id == claim.operation_id
+        and membership.invitation_email_due_at == claim.lease_until
+    )
+
+
 def _defer_or_stop(
-    db_factory: Callable[[], AuditSession],
-    org_id: UUID,
-    membership_id: UUID,
-    operation_id: UUID,
+    db_factory: Callable[[], AuditSession], org_id: UUID, claim: _DeliveryClaim
 ) -> None:
     with db_factory() as db:
         membership = db.scalar(
             select(Membership)
-            .where(Membership.id == membership_id, Membership.org_id == org_id)
+            .where(Membership.id == claim.membership_id, Membership.org_id == org_id)
             .execution_options(populate_existing=True)
             .with_for_update(of=Membership)
         )
-        if (
-            membership is None
-            or membership.provider_invitation_operation_id != operation_id
-            or membership.invitation_email_due_at is None
-        ):
+        if not _owns_claim(membership, claim):
             db.rollback()
             return
+        assert membership is not None
         now = utc_now()
         if (
             membership.invitation_sent_at is None
@@ -320,19 +349,48 @@ def _defer_or_stop(
         db.commit()
 
 
+def _clear_claim(
+    db_factory: Callable[[], AuditSession], org_id: UUID, claim: _DeliveryClaim
+) -> None:
+    with db_factory() as db:
+        membership = db.scalar(
+            select(Membership)
+            .where(Membership.id == claim.membership_id, Membership.org_id == org_id)
+            .execution_options(populate_existing=True)
+            .with_for_update(of=Membership)
+        )
+        if not _owns_claim(membership, claim):
+            db.rollback()
+            return
+        assert membership is not None
+        membership.invitation_email_due_at = None
+        db.commit()
+
+
+def _delete_orphan(provider: SupabaseAuthClient, provider_user_id: UUID) -> None:
+    try:
+        provider.admin_delete_user(provider_user_id)
+    except (SupabaseAuthUnavailable, InvalidProviderCredentials):
+        log_event(
+            "operational_attention",
+            reason_code="invitation_orphan_cleanup_failed",
+            upstream="supabase-auth",
+        )
+
+
 def _deliver_one(
     db_factory: Callable[[], AuditSession],
     provider: SupabaseAuthClient,
     org_id: UUID,
-    membership_id: UUID,
+    claimed: _DeliveryClaim,
 ) -> int:
-    claimed = _claim_delivery(db_factory, org_id, membership_id)
-    if not isinstance(claimed, _DeliveryClaim):
-        return claimed
     try:
         with db_factory() as db:
             end_waiting_registration(db, claimed.email)
             db.commit()
+        if not claimed.send:
+            _clear_claim(db_factory, org_id, claimed)
+            return 1
         clear_unfinished_accounts(db_factory, provider, claimed.email)
         provider_user = provider.admin_create_invitation_user(
             claimed.email, claimed.user_id, claimed.operation_id
@@ -349,43 +407,40 @@ def _deliver_one(
         SQLAlchemyError,
     ):
         # An address in use has an active account at the next try, which ends the delivery.
-        _defer_or_stop(db_factory, org_id, membership_id, claimed.operation_id)
+        _defer_or_stop(db_factory, org_id, claimed)
         return 1
 
     with db_factory() as db:
-        profile, membership = _lock_pair(db, org_id, membership_id)
+        profile, membership = _lock_pair(db, org_id, claimed.membership_id)
         if not organization_is_open(db, org_id):
             db.rollback()
+            _delete_orphan(provider, provider_user.id)
             return 0
+        if not _owns_claim(membership, claimed):
+            db.rollback()
+            _delete_orphan(provider, provider_user.id)
+            return 1
+        assert membership is not None
         still_current = (
             profile is not None
             and not profile.is_deleted
             and profile.status == UserStatus.PENDING.value
             and not refused_as_member(db, profile.id)
-            and membership is not None
             and not membership.is_deleted
             and membership.status == UserStatus.PENDING.value
             and membership.invitation_accepted_at is None
             and membership.invitation_sent_at is not None
-            and membership.invitation_email_due_at is not None
-            and membership.provider_invitation_operation_id == claimed.operation_id
         )
         if still_current:
-            assert profile is not None and membership is not None
+            assert profile is not None
             profile.supabase_user_id = provider_user.id
             membership.invitation_email_due_at = None
             db.commit()
             return 1
-        if (
-            membership is not None
-            and membership.provider_invitation_operation_id == claimed.operation_id
-            and membership.invitation_email_due_at is not None
-        ):
-            membership.invitation_email_due_at = None
-            db.commit()
-            return 1
-        db.rollback()
-        return 1
+        membership.invitation_email_due_at = None
+        db.commit()
+    _delete_orphan(provider, provider_user.id)
+    return 1
 
 
 def _process_organization(
@@ -394,25 +449,18 @@ def _process_organization(
     org_id: UUID,
     stopping: Callable[[], bool],
 ) -> int:
-    with db_factory() as db:
-        now = utc_now()
-        due_ids = list(
-            db.scalars(
-                select(Membership.id)
-                .where(
-                    Membership.org_id == org_id,
-                    Membership.invitation_email_due_at.is_not(None),
-                    Membership.invitation_email_due_at <= now,
-                )
-                .order_by(Membership.invitation_email_due_at, Membership.id)
-                .limit(BATCH_SIZE)
-            )
-        )
     processed = 0
-    for membership_id in due_ids:
+    seen: set[UUID] = set()
+    for _ in range(BATCH_SIZE):
         if stopping():
             break
-        processed += _deliver_one(db_factory, provider, org_id, membership_id)
+        claimed = _claim_next_delivery(db_factory, org_id, seen)
+        if claimed is None:
+            break
+        if isinstance(claimed, _DeliveryClaim):
+            processed += _deliver_one(db_factory, provider, org_id, claimed)
+        else:
+            processed += claimed
     return processed
 
 

@@ -74,29 +74,36 @@ export function RegistrationScreen() {
   const focusAfterSubmitRef = useRef<string | null>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
 
-  const loadConfig = useCallback(async (isRetry = false) => {
-    activeRequestRef.current?.abort();
-    const controller = new AbortController();
-    activeRequestRef.current = controller;
-    if (isRetry) setRetrying(true);
-    try {
-      const config = await getRegistration(controller.signal);
-      if (controller.signal.aborted) return;
-      setLoad({ status: "ready", config });
-      if (config.mode === "closed") setClosedBySubmit(true);
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      if (isRegistrationUnavailable(error)) {
-        setLoad({ status: "not_found" });
-      } else {
-        setLoad((current) =>
-          current.status === "ready" ? current : { status: "error", error },
-        );
+  const loadConfig = useCallback(
+    async (isRetry = false, replaceOnError = false): Promise<boolean> => {
+      activeRequestRef.current?.abort();
+      const controller = new AbortController();
+      activeRequestRef.current = controller;
+      if (isRetry) setRetrying(true);
+      try {
+        const config = await getRegistration(controller.signal);
+        if (controller.signal.aborted) return false;
+        setLoad({ status: "ready", config });
+        if (config.mode === "closed") setClosedBySubmit(true);
+        return true;
+      } catch (error) {
+        if (controller.signal.aborted) return false;
+        if (isRegistrationUnavailable(error)) {
+          setLoad({ status: "not_found" });
+        } else {
+          setLoad((current) =>
+            current.status === "ready" && !replaceOnError
+              ? current
+              : { status: "error", error },
+          );
+        }
+        return false;
+      } finally {
+        if (!controller.signal.aborted) setRetrying(false);
       }
-    } finally {
-      if (!controller.signal.aborted) setRetrying(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     void loadConfig();
@@ -312,8 +319,8 @@ export function RegistrationScreen() {
       );
       if (failure.kind === "terms_changed") {
         setDraft((current) => ({ ...current, acceptedTerms: false }));
-        await loadConfig();
-        focusAfterSubmitRef.current = "register-terms";
+        const reloaded = await loadConfig(false, true);
+        if (reloaded) focusAfterSubmitRef.current = "register-terms";
       }
     } finally {
       setPending(false);

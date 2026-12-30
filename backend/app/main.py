@@ -231,7 +231,9 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json" if development else None,
     )
     static_site = (
-        StaticSite.load(settings.web_assets_root) if settings.web_assets_root is not None else None
+        StaticSite.load(settings.web_assets_root, cloud=settings.deployment_mode == "cloud")
+        if settings.web_assets_root is not None
+        else None
     )
     app.state.static_site = static_site
     events_hub = EventHub(max_subscribers=subscriber_capacity(settings.server_max_concurrency))

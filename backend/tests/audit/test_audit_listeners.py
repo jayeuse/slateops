@@ -89,6 +89,8 @@ def test_create_listener_stages_and_writes_create_log() -> None:
         "bio": None,
         "avatar_file_id": None,
         "status": "active",
+        "terms_version": None,
+        "terms_accepted_at": None,
         # A password-named field is redacted even when it is empty.
         "password_change_required_at": "[REDACTED]",
     }

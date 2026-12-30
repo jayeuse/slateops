@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
 from app.core.config import get_settings
-from app.core.database.organization_scope import scope_session
+from app.core.database.organization_scope import scope_session, worker_organization
 from app.core.database.session import AuditSession
 from app.core.integrations.supabase_auth import (
     ProviderUser,
@@ -26,6 +26,7 @@ from app.core.integrations.supabase_auth import (
 )
 from app.systems.access.identity.models import IdentityMfaObservation, IdentityRateLimitBucket
 from app.systems.access.identity.rate_limits import rate_limit_fingerprint
+from app.systems.access.policy.models import Group, GroupMember
 from app.systems.access.registration import unfinished_accounts
 from app.systems.access.registration.models import AccountRegistration
 from app.systems.access.users import email_setup, invitation_delivery, service
@@ -221,10 +222,11 @@ def _check_equal_answers(policy_world: PolicyWorld, monkeypatch: pytest.MonkeyPa
     owner = policy_world.owner
     tag = uuid4().hex[:8]
     emails = {kind: f"{kind}-{tag}@example.test" for kind in (
-        "new", "waiting", "active", "disabled", "admin"
+        "new", "waiting", "active", "disabled", "deleted", "admin"
     )}
     org_ids: list[UUID] = []
     user_ids: list[UUID] = []
+    group_ids: list[UUID] = []
     with Session(owner) as db:
         other_org = create_organization(db, display_name="Other Org")
         org_ids.append(other_org.id)
@@ -255,14 +257,22 @@ def _check_equal_answers(policy_world: PolicyWorld, monkeypatch: pytest.MonkeyPa
             id=uuid4(), email=emails["disabled"], username=f"disabled_{tag}",
             display_name="Hidden Disabled", status=UserStatus.DISABLED.value,
         )
+        deleted_user = User(
+            id=uuid4(), email=emails["deleted"], username=f"deleted_{tag}",
+            display_name="Hidden Deleted", job_title="Former VP",
+            status=UserStatus.ACTIVE.value, is_deleted=True, deleted_at=utc_now(),
+            supabase_user_id=uuid4(),
+        )
         admin_user = User(
             id=uuid4(), email=emails["admin"], username=f"sysadmin_{tag}",
             display_name="Hidden Admin", status=UserStatus.ACTIVE.value,
             supabase_user_id=uuid4(),
         )
-        db.add_all([waiting_user, active_user, disabled_user, admin_user])
+        db.add_all([waiting_user, active_user, disabled_user, deleted_user, admin_user])
         db.flush()
-        user_ids.extend([waiting_user.id, active_user.id, disabled_user.id, admin_user.id])
+        user_ids.extend([
+            waiting_user.id, active_user.id, disabled_user.id, deleted_user.id, admin_user.id,
+        ])
         create_member(db, other_org, "member", user=waiting_user, status="pending",
                       invitation_sent_at=utc_now(), provider_invitation_operation_id=uuid4())
         create_member(db, other_org, "member", user=active_user, status="active",
@@ -343,6 +353,8 @@ def _check_equal_answers(policy_world: PolicyWorld, monkeypatch: pytest.MonkeyPa
         for method, path, options, expected in (
             ("GET", "/api/users/{}/access", {}, 200),
             ("GET", "/api/users/{}/security", {}, 404),
+            ("POST", "/api/users/{}/recovery", {"json": {}}, 404),
+            ("POST", "/api/users/{}/mfa/reset", {"json": {}}, 404),
             ("GET", "/api/users/{}/card", {}, 404),
             ("GET", "/api/users/{}/profile", {}, 404),
             ("PATCH", "/api/users/{}", {"json": {"role": "admin"}}, 200),
@@ -354,6 +366,100 @@ def _check_equal_answers(policy_world: PolicyWorld, monkeypatch: pytest.MonkeyPa
             found = answers(method, path, **options)
             assert found == [found[0]] * len(emails), (method, path, options, found)
             assert found[0][0] == expected, (method, path, options, found[0])
+            if path in {"/api/users/{}/recovery", "/api/users/{}/mfa/reset"}:
+                assert found[0][1]["detail"]["code"] == "security_target_missing"
+
+        # Member candidates project, search, and sort without exposing hidden account fields.
+        target_ids = [responses[kind].json()["user"]["id"] for kind in emails]
+        id_params = [("ids", uid) for uid in target_ids]
+        candidates = policy_world.client.get(
+            "/api/access/member-candidates",
+            headers=headers,
+            params=[*id_params, ("sort_by", "username"), ("sort_order", "asc")],
+        )
+        assert candidates.status_code == 200, candidates.text
+        cand_items = candidates.json()["items"]
+        assert [row["email"] for row in cand_items] == sorted(emails.values())
+        for row in cand_items:
+            assert row["display_name"] is None
+            assert row["username"] == row["email"]
+            assert row["status"] == "pending"
+            assert row["role"] == "member"
+            assert row["access_ends_at"] is None
+        by_display = policy_world.client.get(
+            "/api/access/member-candidates",
+            headers=headers,
+            params=[*id_params, ("sort_by", "display_name"), ("sort_order", "asc")],
+        )
+        assert by_display.status_code == 200, by_display.text
+        assert [row["id"] for row in by_display.json()["items"]] == sorted(target_ids, key=UUID)
+        for term in (
+            "Hidden",
+            "Typed",
+            f"shared_{tag}",
+            f"active_{tag}",
+            f"disabled_{tag}",
+            f"deleted_{tag}",
+            f"sysadmin_{tag}",
+        ):
+            searched = policy_world.client.get(
+                "/api/access/member-candidates",
+                headers=headers,
+                params=[*id_params, ("search", term)],
+            )
+            assert searched.status_code == 200, searched.text
+            assert searched.json()["items"] == [], term
+        by_email_cand = policy_world.client.get(
+            "/api/access/member-candidates",
+            headers=headers,
+            params=[*id_params, ("search", emails["admin"])],
+        )
+        assert by_email_cand.status_code == 200, by_email_cand.text
+        assert [row["email"] for row in by_email_cand.json()["items"]] == [emails["admin"]]
+
+        # Group create and member replace treat every pending membership identically.
+        def _normalized_group(body: dict[str, Any]) -> dict[str, Any]:
+            ignored = {"id", "name", "member_ids", "created_at", "updated_at", "performed_by"}
+            return {k: v for k, v in body.items() if k not in ignored}
+
+        created_groups = []
+        for kind in emails:
+            uid = responses[kind].json()["user"]["id"]
+            grp = policy_world.client.post(
+                "/api/access/groups",
+                headers=headers,
+                json={"name": f"Cand {kind} {tag}", "member_ids": [uid]},
+            )
+            assert grp.status_code == 201, f"{kind}: {grp.text}"
+            group_ids.append(UUID(grp.json()["id"]))
+            assert grp.json()["member_ids"] == [uid]
+            created_groups.append(_normalized_group(grp.json()))
+        assert created_groups == [created_groups[0]] * len(emails)
+
+        shared_grp = policy_world.client.post(
+            "/api/access/groups",
+            headers=headers,
+            json={"name": f"Shared {tag}", "member_ids": []},
+        )
+        assert shared_grp.status_code == 201, shared_grp.text
+        shared_id = UUID(shared_grp.json()["id"])
+        group_ids.append(shared_id)
+        etag = shared_grp.headers["ETag"]
+        replaced_groups = []
+        for kind in emails:
+            uid = responses[kind].json()["user"]["id"]
+            put_resp = policy_world.client.put(
+                f"/api/access/groups/{shared_id}/members",
+                headers={**headers, "If-Match": etag},
+                json={"member_ids": [uid]},
+            )
+            assert put_resp.status_code == 200, f"{kind}: {put_resp.text}"
+            etag = put_resp.headers["ETag"]
+            assert put_resp.json()["member_ids"] == [uid]
+            replaced_groups.append(
+                {k: v for k, v in _normalized_group(put_resp.json()).items() if k != "revision"}
+            )
+        assert replaced_groups == [replaced_groups[0]] * len(emails)
 
         # Resend, reconcile, and revoke all answer identically across the five kinds.
         resends = [
@@ -438,6 +544,22 @@ def _check_equal_answers(policy_world: PolicyWorld, monkeypatch: pytest.MonkeyPa
         assert all(_normalized_user(answer.json()["user"]) == first for answer in again)
     finally:
         with Session(owner) as db:
+            if group_ids:
+                db.execute(delete(GroupMember).where(GroupMember.group_id.in_(group_ids)))
+                db.execute(
+                    delete(AuditLog).where(
+                        AuditLog.org_id == policy_world.org_id,
+                        AuditLog.entity_type == "groups",
+                        AuditLog.entity_id.in_(group_ids),
+                    )
+                )
+                db.execute(
+                    delete(AuditLog).where(
+                        AuditLog.org_id == policy_world.org_id,
+                        AuditLog.entity_type == "group_members",
+                    )
+                )
+                db.execute(delete(Group).where(Group.id.in_(group_ids)))
             host_org = db.get(WorkspaceProfile, policy_world.org_id)
             if host_org is not None:
                 host_org.owner_user_id = None
@@ -851,7 +973,13 @@ def test_c6_delivery_worker_sends_newest_skips_ineligible_handles_races_and_retr
         invitation_delivery.send_due_invitation_emails(db_factory, provider, lambda: False)
 
         assert sent == [f"new-{tag}@example.test"]
-        assert sorted(ended_regs) == [f"fail-{tag}@example.test", f"new-{tag}@example.test"]
+        assert sorted(ended_regs) == [
+            f"active-{tag}@example.test",
+            f"admin-{tag}@example.test",
+            f"disabled-{tag}@example.test",
+            f"fail-{tag}@example.test",
+            f"new-{tag}@example.test",
+        ]
         assert [(e, op) for e, _uid, op in created if e == f"new-{tag}@example.test"] == [
             (f"new-{tag}@example.test", ids["op_new"])
         ]
@@ -925,6 +1053,7 @@ def test_c6_delivery_worker_sends_newest_skips_ineligible_handles_races_and_retr
         invitation_delivery.send_due_invitation_emails(db_factory, provider, lambda: False)
         with Session(owner) as db:
             assert db.get(User, race_user_id).supabase_user_id is None
+        assert unfinished_accounts.find_users_by_email(provider, f"race-{tag}@example.test") == []
 
         # Replacing the operation id during the provider call also stores nothing old.
         newest_op = uuid4()
@@ -955,7 +1084,118 @@ def test_c6_delivery_worker_sends_newest_skips_ineligible_handles_races_and_retr
             assert refreshed is not None
             assert refreshed.provider_invitation_operation_id == newest_op
             assert refreshed.invitation_email_due_at is not None
+        assert unfinished_accounts.find_users_by_email(provider, f"race-{tag}@example.test") == []
     finally:
         _cleanup(owner, org_ids=org_ids, user_ids=user_ids, emails=emails)
+        runtime.dispose()
+        owner.dispose()
+
+
+def test_invitation_delivery_lease_prevents_double_claim_and_skips_audit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Break: two workers claim one due invitation, stale finish writes or leaves an orphan,
+    # or moving invitation_email_due_at writes a memberships audit row.
+    _cloud_env(monkeypatch)
+    owner = guarded_create_engine(os.environ["MIGRATION_DATABASE_URL"])
+    runtime = guarded_create_engine(os.environ["TEST_DATABASE_URL"], pool_size=3)
+    provider, _created, _sent = _fake_provider(monkeypatch)
+    monkeypatch.setattr(invitation_delivery, "end_waiting_registration", lambda *_a: False)
+    tag = uuid4().hex[:8]
+    email = f"lease-{tag}@example.test"
+    org_ids: list[UUID] = []
+    user_ids: list[UUID] = []
+    try:
+        with Session(owner) as db:
+            org = create_organization(db, display_name="Lease Org")
+            org_ids.append(org.id)
+            user = User(id=uuid4(), email=email, username=f"lease_{tag}", status="pending")
+            db.add(user)
+            db.flush()
+            user_ids.append(user.id)
+            op_id = uuid4()
+            now = utc_now()
+            membership = Membership(
+                org_id=org.id,
+                user_id=user.id,
+                role="member",
+                status="pending",
+                invitation_sent_at=now,
+                invitation_email_due_at=now - timedelta(seconds=1),
+                provider_invitation_operation_id=op_id,
+            )
+            db.add(membership)
+            db.commit()
+            org_id, user_id, membership_id = org.id, user.id, membership.id
+
+        def db_factory() -> AuditSession:
+            return AuditSession(runtime)
+
+        with worker_organization(org_id):
+            with db_factory() as held:
+                locked = held.scalar(
+                    select(Membership)
+                    .where(
+                        Membership.id == membership_id,
+                        Membership.invitation_email_due_at.is_not(None),
+                        Membership.invitation_email_due_at <= utc_now(),
+                    )
+                    .with_for_update(of=Membership, skip_locked=True)
+                )
+                assert locked is not None
+                assert invitation_delivery._claim_next_delivery(db_factory, org_id, set()) is None
+                held.rollback()
+
+            claimed = invitation_delivery._claim_next_delivery(db_factory, org_id, set())
+            assert isinstance(claimed, invitation_delivery._DeliveryClaim)
+            assert claimed.lease_until > utc_now() + timedelta(minutes=4)
+            assert invitation_delivery._claim_next_delivery(db_factory, org_id, set()) is None
+
+            # A deferred failure moves due time to about one minute from now without auditing.
+            invitation_delivery._defer_or_stop(db_factory, org_id, claimed)
+            with Session(owner) as db:
+                deferred = db.get(Membership, membership_id)
+                assert deferred is not None and deferred.invitation_email_due_at is not None
+                assert utc_now() < deferred.invitation_email_due_at < utc_now() + timedelta(
+                    minutes=2
+                )
+                deferred.invitation_email_due_at = utc_now() - timedelta(seconds=1)
+                db.commit()
+
+            # A stale claim after another worker took over writes nothing and deletes its user.
+            stale = invitation_delivery._claim_next_delivery(db_factory, org_id, set())
+            assert isinstance(stale, invitation_delivery._DeliveryClaim)
+            other_lease = utc_now() + timedelta(minutes=5)
+            orig_send = provider.admin_send_invitation.side_effect
+
+            def replace_lease(address: str) -> ProviderUser:
+                with Session(owner) as inner:
+                    row = inner.get(Membership, membership_id)
+                    assert row is not None
+                    row.invitation_email_due_at = other_lease
+                    inner.commit()
+                return orig_send(address)
+
+            provider.admin_send_invitation.side_effect = replace_lease
+            invitation_delivery._deliver_one(db_factory, provider, org_id, stale)
+
+        with Session(owner) as db:
+            user_row = db.get(User, user_id)
+            assert user_row is not None and user_row.supabase_user_id is None
+            mem_row = db.get(Membership, membership_id)
+            assert mem_row is not None and mem_row.invitation_email_due_at == other_lease
+            audits = list(
+                db.scalars(
+                    select(AuditLog).where(
+                        AuditLog.org_id == org_id,
+                        AuditLog.entity_type == "memberships",
+                        AuditLog.entity_id == membership_id,
+                    )
+                )
+            )
+            assert audits == []
+        assert unfinished_accounts.find_users_by_email(provider, email) == []
+    finally:
+        _cleanup(owner, org_ids=org_ids, user_ids=user_ids, emails=[email])
         runtime.dispose()
         owner.dispose()

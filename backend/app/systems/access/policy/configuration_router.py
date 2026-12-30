@@ -8,7 +8,7 @@ from typing import Annotated, Any, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
-from sqlalchemy import func, select, true
+from sqlalchemy import case, func, select, true
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
@@ -16,6 +16,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.common.dependencies import get_current_user, require_admin, require_fresh_exact_admin
 from app.common.dependencies.headers import private_no_store
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.systems.access.policy.checks import forbidden
 from app.systems.access.policy.delegation import replace_members
@@ -52,6 +53,7 @@ from app.systems.access.policy.service import (
 from app.systems.access.users.membership import (
     bound_organization,
     require_current_membership,
+    shown_to_organization,
 )
 from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.sandbox.departments.models import Department
@@ -339,6 +341,39 @@ def replace_group_members_route(
     return _single_group_response(db, row)
 
 
+def _member_candidate_list_spec(*, cloud: bool) -> ListQuerySpec[MemberCandidateSortField]:
+    if not cloud:
+        return MEMBER_CANDIDATE_LIST_SPEC
+    accepted = Membership.invitation_accepted_at.is_not(None)
+    email_sql = cast(ColumnElement[str], User.email)
+    username_sql = cast(ColumnElement[str], case((accepted, User.username), else_=User.email))
+    display_name_sql = cast(ColumnElement[str], case((accepted, User.display_name), else_=None))
+    return ListQuerySpec(
+        sort_fields={
+            MemberCandidateSortField.USERNAME: cast(ColumnElement[Any], username_sql),
+            MemberCandidateSortField.EMAIL: cast(ColumnElement[Any], email_sql),
+            MemberCandidateSortField.DISPLAY_NAME: cast(ColumnElement[Any], display_name_sql),
+        },
+        default_sort=MemberCandidateSortField.USERNAME,
+        tie_breaker=cast(ColumnElement[Any], User.id),
+        search_fields=(username_sql, email_sql, display_name_sql),
+        deleted_field=cast(ColumnElement[bool], Membership.is_deleted),
+    )
+
+
+def _candidate_item(item: User, member: Membership, *, cloud: bool) -> dict[str, Any]:
+    unaccepted = cloud and member.invitation_accepted_at is None
+    return {
+        "id": item.id,
+        "display_name": None if unaccepted else item.display_name,
+        "username": item.email if unaccepted else item.username,
+        "email": item.email,
+        "status": member.status if cloud else item.status,
+        "role": member.role,
+        "expires_at": member.expires_at,
+    }
+
+
 @router.get("/member-candidates", response_model=MemberCandidateListResponse)
 def list_member_candidates(
     user: CurrentUser,
@@ -348,6 +383,7 @@ def list_member_candidates(
 ) -> MemberCandidateListResponse:
     """Non-administrator accounts that a group member can be chosen from."""
 
+    cloud = get_settings().deployment_mode == "cloud"
     visible = _visible_groups(db, user)
     private_no_store(response)
     try:
@@ -363,6 +399,7 @@ def list_member_candidates(
             .where(
                 Membership.role != UserRole.ADMIN.value,
                 Membership.org_id == bound_organization(db),
+                shown_to_organization(),
             )
         )
         if params.ids is not None:
@@ -371,7 +408,7 @@ def list_member_candidates(
             db,
             statement,
             params,
-            MEMBER_CANDIDATE_LIST_SPEC,
+            _member_candidate_list_spec(cloud=cloud),
         )
         memberships = {
             member.user_id: member
@@ -387,14 +424,7 @@ def list_member_candidates(
     return MemberCandidateListResponse.model_validate(
         {
             "items": [
-                {
-                    **{
-                        key: getattr(item, key)
-                        for key in ("id", "display_name", "username", "email", "status")
-                    },
-                    "role": memberships[item.id].role,
-                    "expires_at": memberships[item.id].expires_at,
-                }
+                _candidate_item(item, memberships[item.id], cloud=cloud)
                 for item in result.items
             ],
             "pagination": result.pagination,

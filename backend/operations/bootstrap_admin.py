@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
-from uuid import UUID
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import func, select
@@ -257,7 +257,8 @@ def _provision_cloud(
                 return BootstrapResult(
                     existing.id, existing.email, existing.username, existing.status
                 )
-            user = User(email=invitation.email, username=invitation.username,
+            # Random uuid4 so account identifiers do not expose creation time.
+            user = User(id=uuid4(), email=invitation.email, username=invitation.username,
                         status=UserStatus.ACTIVE.value, supabase_user_id=provider_user_id)
             db.add(user)
             db.flush()

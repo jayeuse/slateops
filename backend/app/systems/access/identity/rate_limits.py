@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from hmac import digest as hmac_digest
+from ipaddress import IPv6Address, ip_address, ip_network
 from math import ceil
 from uuid import UUID
 
@@ -444,6 +445,18 @@ def consume_budgets(
     return None
 
 
+def source_network(source: str | None) -> str:
+    """Keep IPv4 addresses exact and group IPv6 addresses by their /64 network."""
+
+    canonical = canonical_source(source)
+    if canonical is None:
+        return source or ""
+    address = ip_address(canonical)
+    if isinstance(address, IPv6Address):
+        return str(ip_network(f"{address}/64", strict=False))
+    return canonical
+
+
 def registration_source_retry_after(
     db: Session,
     *,
@@ -451,9 +464,9 @@ def registration_source_retry_after(
     now_value: datetime | None = None,
     enforce: bool = True,
 ) -> int | None:
-    key = canonical_source(source) or source or ""
     return consume_budgets(
-        db, ((REGISTRATION_SOURCE_POLICY, key),), now_value=now_value, enforce=enforce
+        db, ((REGISTRATION_SOURCE_POLICY, source_network(source)),), now_value=now_value,
+        enforce=enforce,
     )
 
 

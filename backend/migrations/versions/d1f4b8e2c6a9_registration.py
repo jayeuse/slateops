@@ -174,6 +174,12 @@ def upgrade() -> None:
         sa.Column("code_id", sa.UUID(), nullable=True),
         sa.Column("terms_version", sa.String(length=50), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column(
+            "next_attempt_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.Column("sent_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("attempts", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.CheckConstraint(
@@ -212,7 +218,7 @@ def upgrade() -> None:
     op.create_index(
         "ix_account_registrations_pending",
         "account_registrations",
-        ["created_at"],
+        ["next_attempt_at"],
         unique=False,
         postgresql_where=sa.text("sent_at IS NULL"),
     )

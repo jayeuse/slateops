@@ -738,7 +738,12 @@ def test_a_completion_that_stopped_halfway_does_not_block_the_address(reg_env: R
     assert row is not None and row.sent_at is None and row.attempts == 1
 
     half.email_confirmed_at = (datetime.now(UTC) - timedelta(minutes=6)).isoformat()
-    _age(reg_env, email, created_at=utc_now() - timedelta(minutes=6))
+    _age(
+        reg_env,
+        email,
+        created_at=utc_now() - timedelta(minutes=6),
+        next_attempt_at=utc_now() - timedelta(minutes=1),
+    )
     worker.process_account_registrations(reg_env.db_factory, reg_env.provider_client, lambda: False)
     assert half.id not in reg_env.provider.users
     assert len(reg_env.provider.sent_emails) == sent_before + 1
@@ -773,7 +778,12 @@ def test_a_failed_email_is_tried_again_later_and_leaves_no_trace(
         outage.setattr(worker, "send_invitation_email", refuse)
         assert round_().attempts == 1
         assert round_().attempts == 1  # the second try waits one minute
-        _age(reg_env, email, created_at=utc_now() - timedelta(minutes=2))
+        _age(
+            reg_env,
+            email,
+            created_at=utc_now() - timedelta(minutes=2),
+            next_attempt_at=utc_now() - timedelta(minutes=1),
+        )
         assert round_().attempts == 2
         left = [user.id for user in reg_env.provider.users.values() if user.email == email]
         assert len(left) == 1
@@ -801,6 +811,112 @@ def test_a_link_lives_24_hours_after_its_email(reg_env: RegEnv) -> None:
         "/api/auth/invitations/complete", json={"token_hash": token, "password": PASSWORD}
     )
     assert done.status_code == 204
+
+
+def test_registration_worker_lease_prevents_double_claim_and_old_row_waits_for_backoff(
+    reg_env: RegEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Break: two workers claim one due registration, stale finish writes or leaves an orphan,
+    # or an old row burns all attempts without waiting for its backoff from now.
+    reg_env.set_policy(mode="open")
+    email = _new_email(reg_env, "lease")
+    _register(reg_env, email)
+    seeded = _waiting_row(reg_env, email)
+    assert seeded is not None
+    reg_id, op_id = seeded.id, seeded.provider_operation_id
+    _age(reg_env, email, next_attempt_at=utc_now() - timedelta(seconds=1))
+
+    order_by = (AccountRegistration.next_attempt_at, AccountRegistration.id)
+    with reg_env.db_factory() as s1, reg_env.db_factory() as s2:
+        row1 = worker._next_registration(
+            s1, set(), *worker._due_for_sending(utc_now()), AccountRegistration.id == reg_id,
+            order_by=order_by,
+        )
+        assert row1 is not None and row1.id == reg_id
+        row2 = worker._next_registration(
+            s2, set(), *worker._due_for_sending(utc_now()), AccountRegistration.id == reg_id,
+            order_by=order_by,
+        )
+        assert row2 is None
+        s2.rollback()
+        lease_until = utc_now() + worker.LEASE_DURATION
+        row1.attempts += 1
+        row1.next_attempt_at = lease_until
+        s1.commit()
+        row2_after = worker._next_registration(
+            s2, set(), *worker._due_for_sending(utc_now()), AccountRegistration.id == reg_id,
+            order_by=order_by,
+        )
+        assert row2_after is None
+        s2.rollback()
+
+    other_lease = lease_until + timedelta(minutes=5)
+    _age(reg_env, email, next_attempt_at=other_lease)
+    assert worker._finish_sending(reg_env.db_factory, reg_id, op_id, lease_until, uuid4()) is False
+    current = _waiting_row(reg_env, email)
+    assert current is not None and current.sent_at is None and current.supabase_user_id is None
+    assert current.next_attempt_at == other_lease
+
+    sent_now = utc_now()
+    _age(reg_env, email, sent_at=sent_now)
+    assert worker._finish_sending(reg_env.db_factory, reg_id, op_id, other_lease, uuid4()) is False
+
+    # A stale lease during sending deletes the provider user created by that try.
+    with Session(reg_env.owner) as db:
+        row = db.get(AccountRegistration, reg_id)
+        assert row is not None
+        row.sent_at = None
+        row.attempts = 0
+        row.next_attempt_at = utc_now() - timedelta(seconds=1)
+        db.commit()
+    real_send = worker.send_invitation_email
+
+    def steal_lease(provider: SupabaseAuthClient, address: str) -> None:
+        if address == email:
+            _age(reg_env, email, next_attempt_at=utc_now() + timedelta(minutes=10))
+        real_send(provider, address)
+
+    with monkeypatch.context() as race:
+        race.setattr(worker, "send_invitation_email", steal_lease)
+        worker.process_account_registrations(
+            reg_env.db_factory, reg_env.provider_client, lambda: False
+        )
+    assert [u for u in reg_env.provider.users.values() if u.email == email] == []
+    after_race = _waiting_row(reg_env, email)
+    assert after_race is not None and after_race.sent_at is None
+    assert after_race.supabase_user_id is None
+
+    # An old row waits for its backoff from now instead of burning all tries at once.
+    old_email = _new_email(reg_env, "old-backoff")
+    _register(reg_env, old_email)
+    _age(
+        reg_env,
+        old_email,
+        created_at=utc_now() - timedelta(hours=2),
+        next_attempt_at=utc_now() - timedelta(seconds=1),
+    )
+
+    def refuse(_provider: SupabaseAuthClient, _email: str) -> None:
+        raise SupabaseAuthUnavailable("down", kind="http_503")
+
+    with monkeypatch.context() as outage:
+        outage.setattr(worker, "send_invitation_email", refuse)
+        worker.process_account_registrations(
+            reg_env.db_factory, reg_env.provider_client, lambda: False
+        )
+        worker.process_account_registrations(
+            reg_env.db_factory, reg_env.provider_client, lambda: False
+        )
+        first = _waiting_row(reg_env, old_email)
+        assert first is not None and first.attempts == 1
+        assert first.next_attempt_at > utc_now() + timedelta(seconds=30)
+        _age(reg_env, old_email, next_attempt_at=utc_now() - timedelta(seconds=1))
+        worker.process_account_registrations(
+            reg_env.db_factory, reg_env.provider_client, lambda: False
+        )
+        second = _waiting_row(reg_env, old_email)
+        assert second is not None and second.attempts == 2
+        assert second.next_attempt_at > utc_now() + timedelta(minutes=3)
 
 
 def test_a6_completion_activates_account_once_even_when_mode_closed_and_raced(

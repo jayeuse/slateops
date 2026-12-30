@@ -113,6 +113,8 @@ def test_cloud_bootstrap_creates_active_operator_without_organization(
     users = [obj for obj in added if isinstance(obj, User)]
     operators = [obj for obj in added if isinstance(obj, PlatformOperator)]
     assert len(users) == 1 and len(operators) == 1
+    assert users[0].id.version == 4
+    assert result.user_id == users[0].id
     assert users[0].status == UserStatus.ACTIVE.value
     assert users[0].supabase_user_id == provider_id
     assert operators[0].user_id == users[0].id

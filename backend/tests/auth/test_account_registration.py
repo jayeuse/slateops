@@ -393,3 +393,42 @@ def test_invite_template_branches_safely_on_empty_or_registration_data() -> None
     assert (
         text.count('{{ .SiteURL }}/auth/setup#token_hash={{ .TokenHash }}&amp;type=invite') == 2
     )
+
+
+def test_registration_lock_retries_exhausted_returns_retry_after_five(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Break: exhausted lock retries return 429 without Retry-After: 5.
+    from app.systems.access.registration import service
+
+    monkeypatch.setattr(
+        service.rate_limits, "registration_source_retry_after", lambda *_a, **_kw: None
+    )
+    monkeypatch.setattr(
+        service.rate_limits, "registration_request_retry_after", lambda *_a, **_kw: None
+    )
+    monkeypatch.setattr(service.email_setup, "email_configured", lambda: True)
+    monkeypatch.setattr(
+        service,
+        "load_platform_policy",
+        lambda _db: SimpleNamespace(
+            registration_mode="open",
+            registration_terms_url=None,
+            registration_terms_version=None,
+        ),
+    )
+    db = Mock(spec=Session)
+    existing = SimpleNamespace(code_id=uuid4())
+    db.scalar.side_effect = [None, existing] * 3
+
+    with pytest.raises(service.RegistrationRefusal) as exc_info:
+        service.request_registration(
+            db,
+            RegistrationCreateRequest(email="alice@example.test", name="Alice"),
+            source="198.18.0.1",
+            enforce_rate_limit=True,
+        )
+
+    assert exc_info.value.status_code == 429
+    assert exc_info.value.code == "registration_limited"
+    assert exc_info.value.retry_after == 5
