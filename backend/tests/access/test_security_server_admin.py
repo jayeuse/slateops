@@ -197,3 +197,18 @@ def test_only_on_premise_can_an_organization_restore_the_installation_account(
         assert response.json()["detail"] == "This person cannot be invited right now"
     [row] = _memberships(db, organization, account)
     assert row.is_deleted is (mode == "cloud")
+
+
+@pytest.mark.parametrize("mode,status", [("cloud", 404), ("on_premise", 200)])
+def test_only_on_premise_can_an_organization_activate_the_installation_account_again(
+    customer: tuple[TestClient, Session, WorkspaceProfile, User],
+    monkeypatch: pytest.MonkeyPatch, mode: str, status: int,
+) -> None:
+    client, db, organization, account = customer
+    create_member(db, organization, user=account, status="disabled")
+    db.commit()
+    monkeypatch.setattr(get_settings(), "deployment_mode", mode)
+    response = client.patch(f"/api/users/{account.id}", json={"status": "active"})
+    assert response.status_code == status, response.text
+    [row] = _memberships(db, organization, account)
+    assert row.status == ("disabled" if mode == "cloud" else "active")

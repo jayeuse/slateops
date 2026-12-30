@@ -241,6 +241,7 @@ def download(
                 outcome=SecurityEventOutcome.SUCCESS,
                 metadata={"format": format, "byte_count": size},
             ),
+            org_id=job.org_id,
         )
     return Response(
         content=content,

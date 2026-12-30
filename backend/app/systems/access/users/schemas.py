@@ -14,6 +14,7 @@ from pydantic import (
 
 from app.common.listing import StandardListResponse
 from app.common.normalization import normalize_email, normalize_username
+from app.core.config import get_settings
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 
@@ -302,9 +303,35 @@ class InvitationResponse(BaseModel):
     invitation_url: str | None = None
 
 
+def pending_invitation_user(user: User, membership: Membership) -> User:
+    """Return a detached account view containing only the typed email and membership fields."""
+    return User(
+        id=user.id,
+        email=user.email,
+        username=user.email,
+        display_name=None,
+        job_title=None,
+        status=membership.status,
+        created_at=membership.created_at,
+        updated_at=membership.updated_at,
+        deleted_at=membership.deleted_at,
+        is_deleted=membership.is_deleted,
+        performed_by=membership.performed_by,
+    )
+
+
 def invitation_response(
     user: User, membership: Membership, *, link: str | None = None
 ) -> InvitationResponse:
+    if get_settings().deployment_mode == "cloud":
+        projected = pending_invitation_user(user, membership)
+        return InvitationResponse(
+            user=UserResponse(**{key: getattr(
+                projected if key in User.__table__.columns else membership, key
+            ) for key in UserResponse.model_fields}),
+            delivery="link" if link else "email",
+            invitation_url=link,
+        )
     return InvitationResponse(
         user=UserResponse(**{key: getattr(
             membership if key == "status" or key not in User.__table__.columns else user, key

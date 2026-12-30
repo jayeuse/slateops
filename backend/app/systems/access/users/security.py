@@ -14,6 +14,7 @@ from app.common.dependencies.auth import (
     require_fresh_exact_admin,
 )
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.database.organization_scope import session_organization
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
@@ -37,6 +38,7 @@ from app.systems.access.identity.session_revocation import revoke_user_sessions
 from app.systems.access.users import email_setup
 from app.systems.access.users.coordination import (
     advance_token_cutoff,
+    organization_owner_id,
     shares_another_organization,
 )
 from app.systems.access.users.membership import (
@@ -177,6 +179,11 @@ def checkpoint(
         if mutation and not eligible:
             raise refusal(409, "security_target_ineligible",
                           "This person is not eligible for this action.")
+        if (mutation and get_settings().deployment_mode == "cloud"
+                and target_id != admin.id and target_id == organization_owner_id(db)):
+            raise refusal(
+                409, "security_target_owner", "An owner's security cannot be changed here."
+            )
         if (
             mutation and shares_another_organization(db, target)
             and not is_platform_operator(db, admin.id)
@@ -294,7 +301,7 @@ class Operation:
 
 
 def commit_event(db: Session, operation: Operation, outcome: SecurityEventOutcome) -> None:
-    append_security_event(db, operation.payload(outcome))
+    append_security_event(db, operation.payload(outcome), org_id=session_organization(db))
     db.commit()
 
 

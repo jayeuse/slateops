@@ -10,11 +10,14 @@ from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
 from app.systems.access.identity.eligibility import is_identity_eligible
+from app.systems.access.identity.models import IdentitySession
+from app.systems.access.identity.session_revocation import revoke_session
 from app.systems.access.policy.models import Group, GroupMember
 from app.systems.access.users.eligibility import established_user_clause, is_established_user
 from app.systems.access.users.membership import (
     bound_organization,
     is_platform_operator,
+    never_installation_account,
     organization_membership,
 )
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
@@ -38,12 +41,16 @@ class ProfileValidationError(InvitationError):
     """An identity profile cannot be assigned safely."""
 
 
-def protect_owners(db: Session, user: User) -> None:
-    """Keep organization and installation owners able to sign in and act."""
-    owner_id = db.scalar(
+def organization_owner_id(db: Session) -> UUID | None:
+    """Return the bound organization's owner user ID, if one is assigned."""
+    return db.scalar(
         select(WorkspaceProfile.owner_user_id).where(WorkspaceProfile.id == bound_organization(db))
     )
-    if user.id == owner_id:
+
+
+def protect_owners(db: Session, user: User) -> None:
+    """Keep organization and installation owners able to sign in and act."""
+    if user.id == organization_owner_id(db):
         raise conflict("The organization owner cannot be removed, disabled, or demoted")
     if is_platform_operator(db, user.id):
         raise conflict("An installation owner cannot be removed, disabled, or demoted here")
@@ -232,6 +239,57 @@ def lock_user(db: Session, user_id: UUID) -> User:
     return user
 
 
+def revoke_session_target(db: Session, user_id: UUID, actor_id: UUID) -> User:
+    """Resolve a target for cloud organization-scoped session revocation."""
+    target = get_user(db, user_id)
+    if db.scalar(select(Membership.id).where(
+        Membership.user_id == user_id, Membership.org_id == bound_organization(db),
+    )) is None:
+        raise not_found("User")
+    if actor_id != target.id and target.id == organization_owner_id(db):
+        raise conflict("The organization owner's sessions cannot be ended here")
+    return target
+
+
+def revoke_organization_session(
+    db: Session, session_id: UUID, user_id: UUID, org_id: UUID, *, now: datetime | None = None
+) -> bool:
+    """Revoke one active session only when it is active in ``org_id``."""
+    session = db.get(IdentitySession, session_id, with_for_update=True)
+    if (
+        session is None
+        or session.user_id != user_id
+        or session.active_org_id != org_id
+        or session.revoked_at is not None
+    ):
+        return False
+    return revoke_session(db, session_id, user_id, now=now)
+
+
+def revoke_organization_user_sessions(
+    db: Session, user_id: UUID, org_id: UUID, *, except_session_id: UUID | None
+) -> int:
+    """Revoke a person's active sessions whose active organization is ``org_id``."""
+    timestamp = utc_now()
+    db.scalar(select(User.id).where(User.id == user_id).with_for_update(of=User, read=True))
+    changed = 0
+    for session in db.scalars(
+        select(IdentitySession)
+        .where(
+            IdentitySession.user_id == user_id,
+            IdentitySession.active_org_id == org_id,
+            IdentitySession.revoked_at.is_(None),
+        )
+        .order_by(IdentitySession.id)
+        .execution_options(populate_existing=True)
+        .with_for_update(of=IdentitySession)
+    ):
+        if (session.id != except_session_id
+                and revoke_session(db, session.id, user_id, now=timestamp)):
+            changed += 1
+    return changed
+
+
 def active_admin_count(db: Session, *, durable: bool = False) -> int:
     try:
         expiry_condition = (
@@ -252,6 +310,7 @@ def active_admin_count(db: Session, *, durable: bool = False) -> int:
                     Membership.role == UserRole.ADMIN.value,
                     Membership.status == UserStatus.ACTIVE.value,
                     Membership.is_deleted.is_(False),
+                    never_installation_account(),
                     established_user_clause(),
                     expiry_condition,
                 )

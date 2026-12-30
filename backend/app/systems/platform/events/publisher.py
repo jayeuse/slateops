@@ -64,7 +64,8 @@ def _notify(connection: Any, events: tuple[InvalidationEvent, ...]) -> None:
     organizations: dict[UUID, list[UUID]] = {}
     if account_ids:
         for account_id, org_id in connection.execute(
-            "SELECT user_id, org_id FROM public.memberships WHERE user_id = ANY(%s)",
+            "SELECT user_id, org_id FROM public.memberships "
+            "WHERE user_id = ANY(%s) AND is_deleted IS FALSE",
             (list(account_ids),),
         ).fetchall():
             organizations.setdefault(account_id, []).append(org_id)

@@ -6,8 +6,8 @@ from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
-from sqlalchemy import Select, and_, case, func, or_, select, tuple_
-from sqlalchemy.orm import Session
+from sqlalchemy import Select, and_, case, exists, func, or_, select, true, tuple_
+from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.listing import (
@@ -16,6 +16,8 @@ from app.common.listing import (
     StandardListRequest,
     execute_standard_list,
 )
+from app.core.config import get_settings
+from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.identity.models import IdentityMfaObservation, IdentitySession
 from app.systems.access.policy.models import Group, GroupAccess, GroupMember
 from app.systems.access.policy.readers import (
@@ -24,7 +26,7 @@ from app.systems.access.policy.readers import (
 )
 from app.systems.access.users.display_names import avatar_url, user_display_name_sql
 from app.systems.access.users.membership import bound_organization
-from app.systems.access.users.models import Membership, User, UserRole
+from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.access.users.schemas import (
     DirectoryRowResponse,
     UserListResponse,
@@ -87,6 +89,40 @@ _SORT_FIELDS = {
 }
 
 
+def _is_cloud() -> bool:
+    return get_settings().deployment_mode == "cloud"
+
+
+def _active_clause(now: datetime, *, cloud: bool) -> ColumnElement[bool]:
+    if not cloud:
+        return active_account_clause(now)
+    return and_(
+        Membership.org_id == bound_organization_column(),
+        Membership.status == UserStatus.ACTIVE.value,
+        Membership.is_deleted.is_(False),
+        or_(Membership.expires_at.is_(None), Membership.expires_at > now),
+        Membership.invitation_accepted_at.is_not(None),
+    )
+
+
+def _account_facts_visible(org_id: UUID) -> ColumnElement[bool]:
+    # Matches coordination.shares_another_organization so shared accounts show unknown facts.
+    other = aliased(Membership)
+    return and_(
+        Membership.invitation_accepted_at.is_not(None),
+        Membership.is_deleted.is_(False),
+        ~exists(
+            select(1)
+            .select_from(other)
+            .where(
+                other.user_id == User.id,
+                other.org_id != org_id,
+                other.is_deleted.is_(False),
+            )
+        ),
+    )
+
+
 def directory_membership(db: Session, user_id: UUID) -> Membership | None:
     """People includes removed memberships so their organization can restore them."""
     return db.scalar(select(Membership).where(
@@ -97,11 +133,27 @@ def directory_membership(db: Session, user_id: UUID) -> Membership | None:
 def membership_view(user: User, membership: Membership) -> UserResponse:
     values = {key: getattr(user if key in User.__table__.columns else membership, key)
               for key in UserResponse.model_fields}
-    values.update(
-        status=user.status if user.status != "active" else membership.status,
-        is_deleted=user.is_deleted or membership.is_deleted,
-        deleted_at=user.deleted_at if user.is_deleted else membership.deleted_at,
-    )
+    if _is_cloud():
+        values.update(
+            status=membership.status,
+            is_deleted=membership.is_deleted,
+            deleted_at=membership.deleted_at,
+            performed_by=membership.performed_by,
+        )
+        if membership.invitation_accepted_at is None:
+            values.update(
+                username=user.email,
+                display_name=None,
+                job_title=None,
+                created_at=membership.created_at,
+                updated_at=membership.updated_at,
+            )
+    else:
+        values.update(
+            status=user.status if user.status != "active" else membership.status,
+            is_deleted=user.is_deleted or membership.is_deleted,
+            deleted_at=user.deleted_at if user.is_deleted else membership.deleted_at,
+        )
     return UserResponse.model_validate(values)
 
 
@@ -113,35 +165,50 @@ def _known_observation() -> ColumnElement[bool]:
     )
 
 
-def _mfa_predicate(kind: str, now: datetime) -> ColumnElement[bool]:
-    known = (
+def _mfa_predicate(kind: str, now: datetime, *, org_id: UUID, cloud: bool) -> ColumnElement[bool]:
+    visible = _account_facts_visible(org_id) if cloud else true()
+    known = and_(
+        visible,
         select(1)
         .where(_known_observation(), IdentityMfaObservation.verified_totp.is_not(None))
-        .exists()
+        .exists(),
     )
     evidence = (
-        select(1)
-        .where(_known_observation(), IdentityMfaObservation.verified_totp.is_(False))
-        .exists()
+        and_(
+            visible,
+            select(1)
+            .where(_known_observation(), IdentityMfaObservation.verified_totp.is_(False))
+            .exists(),
+        )
         if kind == "without"
         else ~known
     )
-    return and_(Membership.role == "admin", active_account_clause(now), evidence)
+    return and_(Membership.role == "admin", _active_clause(now, cloud=cloud), evidence)
 
 
-def _history_predicate(kind: str, now: datetime, inactive_days: int) -> ColumnElement[bool]:
+def _history_predicate(
+    kind: str, now: datetime, inactive_days: int, *, org_id: UUID, cloud: bool
+) -> ColumnElement[bool]:
+    visible = _account_facts_visible(org_id) if cloud else true()
     evidence = select(1).where(IdentityMfaObservation.user_id == User.id)
     condition = (
-        ~evidence.where(IdentityMfaObservation.last_sign_in_at.is_not(None)).exists()
+        ~and_(visible, evidence.where(IdentityMfaObservation.last_sign_in_at.is_not(None)).exists())
         if kind == "no-recorded-sign-in"
-        else evidence.where(
-            IdentityMfaObservation.last_active_at < now - timedelta(days=inactive_days)
-        ).exists()
+        else and_(
+            visible,
+            evidence.where(
+                IdentityMfaObservation.last_active_at < now - timedelta(days=inactive_days)
+            ).exists(),
+        )
     )
-    return and_(active_account_clause(now), condition)
+    return and_(_active_clause(now, cloud=cloud), condition)
 
 
-def _filtered_users(params: UserListRequest, now: datetime, org_id: UUID) -> Select[User]:
+def _filtered_users(
+    params: UserListRequest, now: datetime, org_id: UUID, *, cloud: bool
+) -> Select[User]:
+    status_column = cast(ColumnElement[str], Membership.status) if cloud else _STATUS
+    deleted_column = cast(ColumnElement[bool], Membership.is_deleted) if cloud else _DELETED
     statement = select(User).join(Membership, Membership.user_id == User.id).where(
         Membership.org_id == org_id
     )
@@ -154,16 +221,16 @@ def _filtered_users(params: UserListRequest, now: datetime, org_id: UUID) -> Sel
             condition = Membership.expires_at <= now
         elif params.status == "ending":
             condition = and_(
-                _STATUS.in_(("active", "pending")),
+                status_column.in_(("active", "pending")),
                 Membership.expires_at > now,
                 Membership.expires_at <= now + timedelta(days=14),
             )
         else:
             condition = and_(
-                _STATUS == params.status,
+                status_column == params.status,
                 or_(Membership.expires_at.is_(None), Membership.expires_at > now)
             )
-        statement = statement.where(~_DELETED, condition)
+        statement = statement.where(~deleted_column, condition)
     membership = (
         select(1)
         .select_from(GroupMember)
@@ -194,9 +261,13 @@ def _filtered_users(params: UserListRequest, now: datetime, org_id: UUID) -> Sel
         )
         statement = statement.where(Membership.role != "admin", granted)
     if params.mfa is not None:
-        statement = statement.where(_mfa_predicate(params.mfa, now))
+        statement = statement.where(_mfa_predicate(params.mfa, now, org_id=org_id, cloud=cloud))
     if params.history is not None:
-        statement = statement.where(_history_predicate(params.history, now, params.inactive_days))
+        statement = statement.where(
+            _history_predicate(
+                params.history, now, params.inactive_days, org_id=org_id, cloud=cloud
+            )
+        )
     return statement
 
 
@@ -206,24 +277,58 @@ def directory_list(
     # An explicit ID lookup resolves archived selections as well as live people.
     if params.ids is not None and params.deleted is DeletedFilter.EXCLUDE:
         params = params.model_copy(update={"deleted": DeletedFilter.INCLUDE})
+    cloud = _is_cloud()
+    accepted = Membership.invitation_accepted_at.is_not(None)
+    username_sql = (
+        cast(ColumnElement[str], case((accepted, User.username), else_=User.email))
+        if cloud
+        else cast(ColumnElement[str], User.username)
+    )
+    name_sql = (
+        func.lower(case((accepted, user_display_name_sql()), else_=User.email))
+        if cloud
+        else _NAME
+    )
+    job_title_sql = (
+        cast(ColumnElement[str], case((accepted, User.job_title), else_=None))
+        if cloud
+        else cast(ColumnElement[str], User.job_title)
+    )
+    sort_fields = (
+        {
+            **_SORT_FIELDS,
+            UserSortField.USERNAME: cast(ColumnElement[Any], username_sql),
+            UserSortField.CREATED_AT: cast(
+                ColumnElement[Any], case((accepted, User.created_at), else_=Membership.created_at)
+            ),
+            UserSortField.UPDATED_AT: cast(
+                ColumnElement[Any], case((accepted, User.updated_at), else_=Membership.updated_at)
+            ),
+            UserSortField.NAME: name_sql,
+        }
+        if cloud
+        else _SORT_FIELDS
+    )
     tie_breaker: ColumnElement[Any] = cast(ColumnElement[Any], User.id)
     if params.sort_by == UserSortField.NAME:
-        tie_breaker = tuple_(User.username, User.id)
+        tie_breaker = tuple_(username_sql, User.id)
     elif params.sort_by == UserSortField.EXPIRES_AT:
-        tie_breaker = tuple_(_NAME, User.username, User.id)
+        tie_breaker = tuple_(name_sql, username_sql, User.id)
     spec = ListQuerySpec(
-        sort_fields=_SORT_FIELDS,
+        sort_fields=sort_fields,
         default_sort=UserSortField.USERNAME,
         tie_breaker=tie_breaker,
         search_fields=(
-            cast(ColumnElement[str], _NAME),
+            cast(ColumnElement[str], name_sql),
             cast(ColumnElement[str], User.email),
-            cast(ColumnElement[str], User.username),
-            cast(ColumnElement[str], User.job_title),
+            username_sql,
+            job_title_sql,
         ),
-        deleted_field=_DELETED,
+        deleted_field=cast(ColumnElement[bool], Membership.is_deleted) if cloud else _DELETED,
     )
-    result = execute_standard_list(db, _filtered_users(params, now, org_id), params, spec)
+    result = execute_standard_list(
+        db, _filtered_users(params, now, org_id, cloud=cloud), params, spec
+    )
     policy = load_platform_policy(db)
     memberships = {
         member.user_id: member for member in db.scalars(
@@ -231,32 +336,38 @@ def directory_list(
                                      Membership.user_id.in_([item.id for item in result.items]))
         )
     }
-    count = (
-        select(func.count())
-        .where(
-            IdentitySession.user_id == User.id,
-            IdentitySession.provider_user_id == User.supabase_user_id,
-            IdentitySession.provider_session_id.is_not(None),
-            IdentitySession.revoked_at.is_(None),
-            session_expiry_expression(policy) > now,
-        )
-        .correlate(User)
-        .scalar_subquery()
+    session_filters = (
+        IdentitySession.user_id == User.id,
+        IdentitySession.provider_user_id == User.supabase_user_id,
+        IdentitySession.provider_session_id.is_not(None),
+        IdentitySession.revoked_at.is_(None),
+        session_expiry_expression(policy) > now,
+        *((IdentitySession.active_org_id == org_id,) if cloud else ()),
     )
+    count = select(func.count()).where(*session_filters).correlate(User).scalar_subquery()
+    visible = _account_facts_visible(org_id) if cloud else true()
     metadata = {
         row["user_id"]: row
         for row in db.execute(
             select(
                 User.id.label("user_id"),
-                case((active_account_clause(now), count), else_=0).label("active_session_count"),
-                case(
-                    (_known_observation(), IdentityMfaObservation.verified_totp), else_=None
-                ).label("mfa_verified_totp"),
-                case((_known_observation(), IdentityMfaObservation.observed_at), else_=None).label(
-                    "mfa_observed_at"
+                case((_active_clause(now, cloud=cloud), count), else_=0).label(
+                    "active_session_count"
                 ),
-                IdentityMfaObservation.last_sign_in_at,
-                IdentityMfaObservation.last_active_at,
+                case(
+                    (and_(visible, _known_observation()), IdentityMfaObservation.verified_totp),
+                    else_=None,
+                ).label("mfa_verified_totp"),
+                case(
+                    (and_(visible, _known_observation()), IdentityMfaObservation.observed_at),
+                    else_=None,
+                ).label("mfa_observed_at"),
+                case((visible, IdentityMfaObservation.last_sign_in_at), else_=None).label(
+                    "last_sign_in_at"
+                ),
+                case((visible, IdentityMfaObservation.last_active_at), else_=None).label(
+                    "last_active_at"
+                ),
             )
             .join(Membership, Membership.user_id == User.id)
             .outerjoin(IdentityMfaObservation, IdentityMfaObservation.user_id == User.id)
@@ -273,7 +384,11 @@ def directory_list(
                     "mfa_observed_at": metadata[item.id]["mfa_observed_at"],
                     "last_sign_in_at": metadata[item.id]["last_sign_in_at"],
                     "last_active_at": metadata[item.id]["last_active_at"],
-                    "avatar_url": avatar_url(item.id, item.avatar_file_id),
+                    "avatar_url": (
+                        None
+                        if cloud and memberships[item.id].invitation_accepted_at is None
+                        else avatar_url(item.id, item.avatar_file_id)
+                    ),
                 }
             )
             for item in result.items
@@ -285,12 +400,19 @@ def directory_list(
 def directory_summary(
     db: Session, now: datetime, inactive_days: int = 30, *, org_id: UUID
 ) -> UserSummaryResponse:
+    cloud = _is_cloud()
     counts = db.execute(
         select(
-            func.count().filter(_mfa_predicate("without", now)),
-            func.count().filter(_mfa_predicate("unknown", now)),
-            func.count().filter(_history_predicate("no-recorded-sign-in", now, inactive_days)),
-            func.count().filter(_history_predicate("inactive", now, inactive_days)),
+            func.count().filter(_mfa_predicate("without", now, org_id=org_id, cloud=cloud)),
+            func.count().filter(_mfa_predicate("unknown", now, org_id=org_id, cloud=cloud)),
+            func.count().filter(
+                _history_predicate(
+                    "no-recorded-sign-in", now, inactive_days, org_id=org_id, cloud=cloud
+                )
+            ),
+            func.count().filter(
+                _history_predicate("inactive", now, inactive_days, org_id=org_id, cloud=cloud)
+            ),
         ).select_from(User).join(Membership, Membership.user_id == User.id)
         .where(Membership.org_id == org_id)
     ).one()

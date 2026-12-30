@@ -78,7 +78,8 @@ def _action(monkeypatch, db, *, pending=False):
         acceptance, "_security_event", lambda **kw: events.append(kw["outcome"].value)
     )
     monkeypatch.setattr(
-        acceptance, "append_security_event", lambda _db, event: events.append(event.outcome.value)
+        acceptance, "append_security_event",
+        lambda _db, event, **_org: events.append(event.outcome.value),
     )
     return user, membership, client, events
 

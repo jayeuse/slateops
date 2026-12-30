@@ -266,6 +266,11 @@ def _reauthorize_in_database(principal: EventPrincipal) -> EventViewer | None:
             organization = db.get(WorkspaceProfile, org_id)
             if organization is None or organization.is_deleted:
                 return None
+            scope_session(db, org_id)
+            membership = current_membership(db, user)
+            if membership is None:
+                return None
+            # The address rule is for the organization's own people, as in every request.
             if not ip_allowed(load_workspace_policy(db, org_id=org_id), principal.client_ip):
                 raise HTTPException(
                     status_code=403,
@@ -274,10 +279,6 @@ def _reauthorize_in_database(principal: EventPrincipal) -> EventViewer | None:
                         "message": "Access from this address is not allowed",
                     },
                 )
-            scope_session(db, org_id)
-            membership = current_membership(db, user)
-            if membership is None:
-                return None
             provider_id = user.supabase_user_id
             provider_user = (
                 (recent_provider_user(provider_id) or client.get_admin_user(provider_id))

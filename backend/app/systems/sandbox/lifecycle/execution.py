@@ -10,6 +10,7 @@ from uuid6 import uuid7
 
 from app.core.base_model import utc_now
 from app.systems.access.policy.models import GroupAccess
+from app.systems.access.users.membership import bound_organization
 from app.systems.boards.attachments.models import BoardAttachment, BoardPostRevisionAttachment
 from app.systems.boards.calendar.source_models import BoardCalendarSource
 from app.systems.boards.items.card_models import BoardLabel, BoardStage
@@ -247,6 +248,7 @@ def _record_purge_security_event(db: Session, plan: LifecyclePlan) -> None:
                 "record_event_rows_removed": event_count,
             },
         ),
+        org_id=bound_organization(db),
     )
 
 
