@@ -61,6 +61,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [boards-openview-functionality-plan](plans/boards-openview-functionality-plan.md) | reference (current contracts) | — |
 | [ci-speed](plans/ci-speed.md) | done | #92, #93 |
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |
+| [cloud-one-server](plans/cloud-one-server.md) | in progress | #403 |
 | [cloud-pilot](plans/cloud-pilot.md) | proposed | — |
 | [codebase-consolidation](plans/codebase-consolidation.md) | done | #241 to #342 |
 | [codebase-consolidation-part-2](plans/codebase-consolidation-part-2.md) | done | #276 to #289 |

@@ -158,6 +158,42 @@ class CaddyGatewayTests(unittest.TestCase):
         self.assertNotIn("-----BEGIN", internal + custom)
         self.assertNotIn("password", internal.lower() + custom.lower())
 
+    def test_public_tls_gets_a_lets_encrypt_certificate_and_redirects_port_80(self) -> None:
+        rendered = self.render(tls_mode="public")
+
+        self.assertIn(
+            "    tls {\n        issuer acme https://acme-v02.api.letsencrypt.org/directory\n"
+            "    }\n",
+            rendered,
+        )
+        # Port 80 only redirects to the fixed name; no page of the local certificate setup.
+        self.assertIn(
+            "http://:80 {\n    bind 0.0.0.0\n\n    handle {\n"
+            "        redir https://portal.example.invalid{uri} 308\n    }\n}\n",
+            rendered,
+        )
+        self.assertNotIn("/trust", rendered)
+        self.assertNotIn("tls internal", rendered)
+
+    def test_public_tls_refuses_what_a_public_authority_cannot_certify(self) -> None:
+        for host in ("203.0.113.7", "::1", "localhost", "frontdesk-pc.local"):
+            with (
+                self.subTest(host=host),
+                self.assertRaisesRegex(generate_config.ConfigurationError, "public domain name"),
+            ):
+                self.render(tls_mode="public", public_host=host)
+        for overrides in (
+            {"cert_file": Path("/srv/tls/a.pem"), "key_file": Path("/srv/tls/b.pem")},
+            {"trust_root": Path("/srv/slateops-trust")},
+            {"https_port": 8443},
+            {"http_port": 8080},
+        ):
+            with (
+                self.subTest(overrides=overrides),
+                self.assertRaises(generate_config.ConfigurationError),
+            ):
+                self.render(tls_mode="public", **overrides)
+
     def test_custom_tls_paths_are_quoted_as_single_caddy_tokens(self) -> None:
         rendered = self.render(
             tls_mode="custom",

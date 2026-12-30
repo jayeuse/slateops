@@ -8,7 +8,7 @@ plan's shape, so it stays out.
 
 from typing import Any
 
-from tests.compose_support import load_compose
+from tests.compose_support import filled_command, load_compose
 from tests.repository import REPOSITORY_ROOT
 
 PROFILES = ("development", "production")
@@ -19,7 +19,7 @@ def production_planner_values() -> dict[str, str]:
     """The planner values of the production overlay's `db` command (`-c name=value`)."""
 
     overlay = load_compose(REPOSITORY_ROOT / "infra/supabase/compose.production.yaml")
-    command = overlay["services"]["db"].get("command", [])
+    command = filled_command(overlay["services"]["db"].get("command", []))
     values = dict(
         argument.split("=", 1)
         for flag, argument in zip(command, command[1:], strict=False)

@@ -58,6 +58,12 @@ python3 infra/caddy/generate_config.py \
   --key-file <PRIVATE_KEY_FILE>
 ```
 
+A cloud server with a public domain name uses `--tls-mode public`. Caddy gets the
+certificate from Let's Encrypt and renews it, so ports 80 and 443 must be open to the
+internet. This mode also renders a port 80 site that only redirects to HTTPS. It
+refuses an IP address, a local name such as `.local`, certificate paths, `--trust-root`
+and an HTTPS port other than 443.
+
 The Windows installer adds `--trust-root <folder>` (and `--http-port`, default 80).
 It renders a port 80 site that serves, for the public host only, the trust page
 (`/trust`, rendered with Caddy `templates` from the page in the Caddy image) and the
