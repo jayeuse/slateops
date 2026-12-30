@@ -18,6 +18,7 @@ log line passes the engine's redactor.
 
 from __future__ import annotations
 
+import argparse
 import getpass
 import importlib.util
 import json
@@ -198,9 +199,9 @@ def _valid(name: str, value: str) -> bool:
     if name == "public_host":
         try:
             _caddyfile(value)
-        except ValueError:
+        except (ValueError, argparse.ArgumentTypeError):
             return False
-        return True
+        return value == value.lower()
     return answers.parse({**_STAND_INS, name: value}) is not None
 
 
@@ -490,7 +491,8 @@ def _install(deps: Dependencies, terminal: Terminal) -> int:
             if number in (4, 5):
                 install.hold_new_values(ctx)
             journal.mark(paths, current, number, name, deps.clock().isoformat())
-        install.cleanup_generator_output(ctx)
+            if number >= 5:  # the env files hold the new secrets now
+                install.cleanup_generator_output(ctx)
 
     code = _run(deps, terminal, "install", "install", work, held=[password] if password else [])
     if code == 0:

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from engine import smtp
+from engine import install, journal, smtp
 from engine.core import Paths
 from engine.runner import ENVIRONMENT, Result
 from engine.tests.helpers import deps, log_text, make_paths
@@ -190,6 +190,9 @@ def test_an_install_stopped_at_any_command_completes_on_the_next_run(
         machine.world.kill_at, machine.world.kill_after = number, after
         with pytest.raises(Killed):
             machine.install()
+        if journal.done(journal.load(machine.paths) or {}, 5):  # the secrets are in the env files
+            for name in (install.GENERATED, install.RESTIC):
+                assert not (machine.paths.new / name).exists(), number
 
         # A resumed run asks only for the password, and only before the account exists.
         code, terminal = machine.run("install", Terminal([], [PASSWORD, PASSWORD]))
@@ -215,15 +218,17 @@ def test_install_refuses_an_address_that_does_not_point_here(machine: Server) ->
 
 def test_install_asks_again_after_a_wrong_answer(machine: Server) -> None:
     answers = [
-        "frontdesk.local", HOST, "Pilot Company", "", "Nowhere", "Asia/Singapore",
+        "", f"https://{HOST}", "Pilot.Example.com", "frontdesk.local", HOST,
+        "Pilot Company", "", "Nowhere", "Asia/Singapore",
         "not-an-email", EMAIL, "no spaces", "pilotowner",
     ]  # fmt: skip
 
     passwords = ["short", "x", PASSWORD, "different", PASSWORD, PASSWORD]
 
-    code, _ = machine.run("install", Terminal(answers, passwords))
+    code, terminal = machine.run("install", Terminal(answers, passwords))
 
     assert code == 0
+    assert terminal.printed.count("Use a public name in lowercase, without https://.") == 4
 
 
 def test_a_resumed_install_refuses_another_release(machine: Server) -> None:
