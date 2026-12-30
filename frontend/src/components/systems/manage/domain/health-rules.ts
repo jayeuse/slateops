@@ -132,11 +132,29 @@ function partsSentence(keys: readonly PartKey[], word: string): string {
  * shows and a part works or is set up; a Slow part does not count as working.
  * An unknown word does not count.
  */
-export function systemHeadline(parts: readonly SystemPart[]): {
+export function systemHeadline(
+  parts: readonly SystemPart[],
+  cloud = false,
+): {
   sentence: string;
   tone: HeadlineTone;
 } {
   const statuses = statusesInOrder(parts);
+  if (cloud) {
+    const works = statuses.every(
+      ({ key, status }) =>
+        status === "working" ||
+        status === "set_up" ||
+        // R18: customers do not hear of the server's email setup.
+        (key === "email" && status === "not_set_up"),
+    );
+    return works
+      ? { sentence: "Slate Operations works.", tone: "working" }
+      : {
+          sentence: "Something does not work. We know about it.",
+          tone: "not_working",
+        };
+  }
   const keysWith = (status: PartStatus) =>
     statuses.filter((part) => part.status === status).map(({ key }) => key);
   const down = keysWith("not_working");
@@ -300,16 +318,20 @@ export function checkAnnouncement({
   next,
   source,
   time,
+  cloud = false,
 }: {
   previous: StatusCheck | null;
   next: StatusCheck;
   source: CheckSource;
   time: string;
+  cloud?: boolean;
 }): string {
   if (!previous) return "";
-  const headline = systemHeadline(next.parts).sentence;
+  const headline = systemHeadline(next.parts, cloud).sentence;
   if (source === "background")
-    return headline === systemHeadline(previous.parts).sentence ? "" : headline;
+    return headline === systemHeadline(previous.parts, cloud).sentence
+      ? ""
+      : headline;
   if (previous.checked_at === next.checked_at)
     return `This is the latest check, from ${time}. ${headline}`;
   if (sameParts(previous, next))

@@ -912,3 +912,73 @@ test("each Boards place has its own navigation key", () => {
   expect(key("section=all")).toBe("boards:all");
   expect(key("section=my-calendar")).toBe("boards:my-calendar");
 });
+
+test("cloud Manage hides Email, Backup and Updates & licensing for every role", () => {
+  const identities = [
+    {
+      name: "administrator owner",
+      role: "admin" as const,
+      access: [],
+      operator: false,
+    },
+    {
+      name: "administrator who owns the installation",
+      role: "admin" as const,
+      access: [],
+      operator: true,
+    },
+    {
+      name: "member manager",
+      role: "member" as const,
+      access: [{ departmentId, moduleId: null, level: "manage" as const }],
+      operator: false,
+    },
+    { name: "member", role: "member" as const, access: [], operator: false },
+    { name: "guest", role: "guest" as const, access: [], operator: false },
+  ];
+  for (const identity of identities) {
+    const manage = getWorkspaceNavigation(
+      "/manage",
+      new URLSearchParams(),
+      accessNavigationFor(identity),
+      true,
+      installationOwnerFor(identity),
+      (auditDepartmentsFor(identity)?.length ?? 0) > 0,
+      true,
+    ).find((group) => group.id === "manage");
+    const ids = manage?.items.map((entry) => entry.id) ?? [];
+    expect(ids, identity.name).toEqual(
+      expect.arrayContaining(["organization", "health"]),
+    );
+    for (const hidden of ["email", "backup", "updates"])
+      expect(ids, `${identity.name} hides ${hidden}`).not.toContain(hidden);
+    expect(manage?.href, identity.name).toBe("/manage?view=organization");
+  }
+});
+
+test("in cloud a hidden Manage address opens the default section and breadcrumb", () => {
+  for (const view of ["backup", "email", "updates", "licensing"]) {
+    expect(
+      getWorkspaceLocation(
+        "/manage",
+        new URLSearchParams(`view=${view}`),
+        "",
+        "all",
+        true,
+      ),
+      view,
+    ).toEqual({
+      workspace: { label: "Manage", href: "/manage?view=organization" },
+      section: "Organization",
+    });
+    expect(
+      currentNavigationKey(
+        "/manage",
+        new URLSearchParams(`view=${view}`),
+        "",
+        true,
+      ),
+      view,
+    ).toBe("manage:organization");
+  }
+});

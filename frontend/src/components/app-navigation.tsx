@@ -43,6 +43,7 @@ import {
   authMeOptions,
   prefetchOpenViewSection,
 } from "@/components/systems/openview/adapters/openview-queries";
+import { isCloud } from "@/lib/auth-api";
 import {
   prefetchManageJobs,
   prefetchManageWorkspace,
@@ -299,6 +300,9 @@ export function AppNavigation({
   // Roles belong to memberships: the current organization's role decides.
   const access = accessNavigationFor(identity.data);
   const managedDepartments = auditDepartmentsFor(identity.data);
+  const cloudNavigation =
+    isCloud(identity.data) ||
+    (identity.data === undefined && !identity.isError);
   const groups = getWorkspaceNavigation(
     pathname,
     searchParams,
@@ -306,6 +310,7 @@ export function AppNavigation({
     jobsAdmitted,
     installationOwnerFor(identity.data),
     (managedDepartments?.length ?? 0) > 0,
+    cloudNavigation,
   );
   const tools = getWorkspaceTools(groups, access);
   const { departments, pending: departmentsPending } = useDepartmentNavigation(

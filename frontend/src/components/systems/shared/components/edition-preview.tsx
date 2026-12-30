@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
+import { isCloud } from "@/lib/auth-api";
 import {
   LICENSING_PAGE,
   useLicense,
@@ -45,6 +48,46 @@ const FEATURE_WORDS: Record<EditionFeature, { name: string; does: string }> = {
   },
 };
 
+export type EditionPreviewCopy = {
+  title: string;
+  description: string;
+  action: { kind: "link"; label: string } | { kind: "note"; text: string };
+};
+
+/** The preview's words for the feature, edition, viewer and deployment mode. */
+export function editionPreviewCopy(
+  feature: EditionFeature,
+  {
+    editionName,
+    canImport,
+    admin,
+    cloud,
+  }: {
+    editionName: string;
+    canImport: boolean;
+    admin: boolean;
+    cloud: boolean;
+  },
+): EditionPreviewCopy {
+  const words = FEATURE_WORDS[feature];
+  return {
+    title: `${words.name}: available in Office`,
+    description: cloud
+      ? `${words.does} This organization is on ${editionName}.`
+      : `${words.does} Your installation runs the ${editionName} edition.`,
+    action: cloud
+      ? { kind: "note", text: "Ask the owner of this organization." }
+      : canImport
+        ? { kind: "link", label: "See editions and prices" }
+        : {
+            kind: "note",
+            text: admin
+              ? "Ask the installation owner to upgrade to Office."
+              : "Ask your administrator to upgrade to Office.",
+          },
+  };
+}
+
 /**
  * What a Desk installation shows in place of an Office feature (spec
  * editions.md ED-11): the feature, what it does, and the way to get it.
@@ -57,7 +100,15 @@ export function EditionPreview({
   className?: string;
 }) {
   const license = useLicense();
-  const words = FEATURE_WORDS[feature];
+  const identity = useQuery(authMeOptions());
+  if (identity.data === undefined && !identity.isError) return null;
+  const cloud = isCloud(identity.data);
+  const copy = editionPreviewCopy(feature, {
+    editionName: license?.edition_name ?? (cloud ? "Free" : "Desk"),
+    canImport: license?.can_import ?? false,
+    admin: license?.limits.some((item) => item.used !== null) ?? false,
+    cloud,
+  });
   return (
     <Empty className={className}>
       <EmptyHeader>
@@ -65,24 +116,17 @@ export function EditionPreview({
           <Lock aria-hidden="true" />
         </EmptyMedia>
         <EmptyTitle role="heading" aria-level={2}>
-          {words.name}: available in Office
+          {copy.title}
         </EmptyTitle>
-        <EmptyDescription>
-          {words.does} Your installation runs the{" "}
-          {license?.edition_name ?? "Desk"} edition.
-        </EmptyDescription>
+        <EmptyDescription>{copy.description}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        {license?.can_import ? (
+        {copy.action.kind === "link" ? (
           <Button asChild>
-            <Link href={LICENSING_PAGE}>See editions and prices</Link>
+            <Link href={LICENSING_PAGE}>{copy.action.label}</Link>
           </Button>
         ) : (
-          <p className="text-muted-foreground text-sm">
-            {license?.limits.some((item) => item.used !== null)
-              ? "Ask the installation owner to upgrade to Office."
-              : "Ask your administrator to upgrade to Office."}
-          </p>
+          <p className="text-muted-foreground text-sm">{copy.action.text}</p>
         )}
       </EmptyContent>
     </Empty>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, apiContractError } from "./api";
+import { referenceViewerIsCloud } from "./reference-viewer";
 import type {
   LifecycleBlockerCode,
   LifecycleErrorCode,
@@ -299,7 +300,10 @@ export function lifecycleErrorMessage(
 ): string {
   if (!(error instanceof ApiError) || !error.code) return fallback;
   const safe = safeLifecycleErrors[error.code];
-  return safe?.status === error.status ? safe.message : fallback;
+  if (safe?.status !== error.status) return fallback;
+  if (error.code === "purge_disabled" && referenceViewerIsCloud())
+    return "Delete forever is turned off.";
+  return safe.message;
 }
 
 /** Structural targets share the server-supplied confirmation name. */

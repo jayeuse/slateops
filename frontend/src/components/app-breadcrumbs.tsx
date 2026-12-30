@@ -10,6 +10,7 @@ import {
   getWorkspaceLocation,
   isSheetPage,
 } from "@/components/workspace-navigation";
+import { isCloud } from "@/lib/auth-api";
 import { cn } from "@/lib/utils";
 import {
   authMeOptions,
@@ -91,11 +92,15 @@ export function AppBreadcrumbs() {
     return () => window.removeEventListener("hashchange", syncHash);
   }, [pathname, searchParams]);
   const identity = useQuery(authMeOptions());
+  const cloudBreadcrumb =
+    isCloud(identity.data) ||
+    (identity.data === undefined && !identity.isError);
   const location = getWorkspaceLocation(
     pathname,
     new URLSearchParams(searchParams.toString()),
     hash,
     accessNavigationFor(identity.data),
+    cloudBreadcrumb,
   );
   // OpenView has no sidebar group now: without a module or department its
   // page is the records landing, or the dashboard landing.

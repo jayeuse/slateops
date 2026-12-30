@@ -26,6 +26,7 @@ import {
 import {
   accessNavigationFor,
   auditDepartmentsFor,
+  cloudHiddenManageItem,
   getWorkspaceNavigation,
   installationOwnerFor,
 } from "@/components/workspace-navigation";
@@ -43,7 +44,7 @@ import {
   apiErrorReference,
   type ApiErrorText,
 } from "@/lib/api-errors";
-import { requestSessionRecheck } from "@/lib/auth-api";
+import { isCloud, requestSessionRecheck } from "@/lib/auth-api";
 import ManageAudit from "./components/audit";
 import ManageJobs from "./components/jobs";
 import {
@@ -210,11 +211,13 @@ function healthViewFromQuery(value: string | null): HealthView {
     : "status";
 }
 
-function manageTabFromQuery(value: string | null): ViewTab {
+function manageTabFromQuery(value: string | null, cloud = false): ViewTab {
   const normalized = value?.toLowerCase();
   if (normalized === "updates" || normalized === "licensing")
-    return "Updates & licensing";
+    return cloud ? "Organization" : "Updates & licensing";
   if (normalized === "health") return "System health";
+  if (cloud && normalized && cloudHiddenManageItem(normalized))
+    return "Organization";
   return (
     manageTabs.find((tab) => tab.toLowerCase() === normalized) ?? "Organization"
   );
@@ -241,8 +244,8 @@ function ManageContent() {
   // The audit viewer is an Office feature (spec editions.md ED-11); recording continues.
   const hasAuditViewer = useHasFeature("audit_viewer");
   const router = useRouter();
-  const legacySecurity = searchParams.get("view")?.toLowerCase() === "security";
-  const requestedTab = manageTabFromQuery(searchParams.get("view"));
+  const rawView = searchParams.get("view");
+  const legacySecurity = rawView?.toLowerCase() === "security";
   const requestedHealthView = healthViewFromQuery(searchParams.get("show"));
   const requestNavigation = useWorkspaceNavigationRequest();
   const legacyRequested = useRef(false);
@@ -333,9 +336,27 @@ function ManageContent() {
     identity.isSuccess && identity.data.id === userId
       ? identity.data
       : undefined;
+  const modeKnown = knownIdentity !== undefined || identity.isError;
+  const cloud = isCloud(knownIdentity);
+  const rawViewName = rawView?.toLowerCase();
+  // Until the deployment mode is known, a hidden cloud address holds the
+  // default section without showing a section that would then vanish, and
+  // System health does not read what only an on-premise page shows.
+  const awaitsMode =
+    !modeKnown &&
+    (rawViewName === "health" ||
+      rawViewName === "system health" ||
+      rawViewName === "backup" ||
+      rawViewName === "email" ||
+      rawViewName === "updates" ||
+      rawViewName === "licensing");
+  // R18: cloud customers have no Email, Backup or Updates & licensing; a
+  // direct address opens the default section and sends no hidden request.
+  const requestedTab = manageTabFromQuery(rawView, cloud || !modeKnown);
   // Only the installation owner sees the live views (LU-C1); everyone else,
-  // and the owner until the identity is known, gets the status.
-  const installationOwner = installationOwnerFor(knownIdentity);
+  // and the owner until the identity is known, gets the status. Cloud
+  // customers never see the server's live views.
+  const installationOwner = !cloud && installationOwnerFor(knownIdentity);
   const healthView: HealthView = installationOwner
     ? requestedHealthView
     : "status";
@@ -345,16 +366,18 @@ function ManageContent() {
       new URLSearchParams(),
       accessNavigationFor(knownIdentity),
       true,
-      installationOwnerFor(knownIdentity),
+      installationOwner,
       (auditDepartmentsFor(knownIdentity)?.length ?? 0) > 0,
+      cloud,
     ).find((group) => group.id === "manage")?.items ?? [];
   // Organization and System health open for every role (S2-C5).
   const sectionDecided =
-    requestedTab === "Organization" ||
-    requestedTab === "System health" ||
-    requestedTab === "Jobs" ||
-    knownIdentity !== undefined ||
-    identity.isError;
+    !awaitsMode &&
+    (requestedTab === "Organization" ||
+      requestedTab === "System health" ||
+      requestedTab === "Jobs" ||
+      knownIdentity !== undefined ||
+      identity.isError);
   const sectionClosed =
     knownIdentity !== undefined &&
     !openSections.some((item) => item.id === manageSectionIds[requestedTab]);
@@ -403,7 +426,8 @@ function ManageContent() {
   >({});
   const workspaceQuery = useQuery({
     ...manageWorkspaceOptions(),
-    enabled: tab === "Organization" && !suspended && !legacySecurity,
+    enabled:
+      sectionOpen && tab === "Organization" && !suspended && !legacySecurity,
     // A resumed verified editor needs a current revision, including after an
     // uncertain response. Cached data stays visible during this fresh read.
     staleTime: 0,
@@ -1031,7 +1055,9 @@ function ManageContent() {
         caught.code === "purge_disabled";
       setLogoError(
         purgeDisabled
-          ? "Delete forever is turned off on this server."
+          ? cloud
+            ? "Delete forever is turned off."
+            : "Delete forever is turned off on this server."
           : apiErrorMessage(
               caught,
               "The logo could not be checked. Try again.",
@@ -1414,7 +1440,11 @@ function ManageContent() {
           <DiscardChangesDialog
             open={pendingLeave !== null}
             title="Discard unsaved Manage changes?"
-            description="Your unsaved organization or backup changes will be lost."
+            description={
+              cloud
+                ? "Your unsaved organization changes will be lost."
+                : "Your unsaved organization or backup changes will be lost."
+            }
             onKeep={() => {
               setPendingLeave(null);
               if (legacySecurity) router.replace("/manage?view=organization");
@@ -1617,7 +1647,10 @@ function ManageContent() {
           {sectionShown && tab === "System health" ? (
             <div className="manage-scroll min-w-0">
               {healthView === "status" ? (
-                <SystemHealth viewer={referenceViewerFor(knownIdentity)} />
+                <SystemHealth
+                  viewer={referenceViewerFor(knownIdentity)}
+                  cloud={cloud}
+                />
               ) : (
                 <LiveUsage view={healthView} />
               )}
