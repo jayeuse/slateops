@@ -44,7 +44,7 @@ One line of text: `<payload>.<signature>`, both base64url without padding. The p
 
 The signature is Ed25519 over the payload bytes. The application holds the public keys only. Production accepts only the production key. Development and test also accept the development key, for hands-on passes; the test suites make their own key for each run.
 
-`operations/issue_license.py` issues a file from a private key file. Both private keys live in the owner's `~/.config/slateops-license/`, outside every repository.
+`operations/issue_license.py` issues a file from a private key file, and `operations/license_page.py` does the same on a local page. Both private keys live in the owner's `~/.config/slateops-license/`, outside every repository.
 
 ## States
 

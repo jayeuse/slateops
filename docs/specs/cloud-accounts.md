@@ -1,6 +1,6 @@
 # Cloud accounts: registration, organizations, plans and licenses
 
-> **Status: in progress (2026-12-30).** Built: S1 (licenses on accounts, the editable levels, and the Accounts, Licenses and Plan pages), S2 (making an organization, and the Organizations page with pause and resume) and S3 (change of owner, and leaving). S4 to S7 are open.
+> **Status: in progress (2026-12-30).** Built: S1 (licenses on accounts, the editable levels, and the Accounts, Licenses and Plan pages), S2 (making an organization, and the Organizations page with pause and resume), S3 (change of owner, and leaving) and S7 (the local page for license files). S4 to S6 are open.
 
 Anyone gets an account, makes one organization or joins others, and has a license on their own account. This spec needs [cloud-permissions.md](cloud-permissions.md) first. The wider plan is [cloud-service.md](../plans/cloud-service.md) (slices C3 and C4).
 
@@ -86,7 +86,7 @@ Anyone gets an account, makes one organization or joins others, and has a licens
 - **P10. The page Licenses** lets the server admin change each number in P3 and O7 for a level, without a new release. A change works within one minute for all accounts on that level. Before saving, the page shows how many organizations go above the new number, and asks for the password. The code keeps the starting values and a highest value for each number, so a typing mistake cannot stop the server.
 - **P11. Own numbers for one account.** A license can have its own numbers, for example 40 people. They win over the level.
 - **P12. Features stay in the code.** Which features a level has (OpenComms, reports, automations) is not on this page, because each one needs a check in the code.
-- **P13. License files are made on the owner's own computer,** never on the cloud server. The signing key makes files for each on-premise customer, and those installations check a file without the internet. A stolen key therefore cannot be called back. The present command `operations/issue_license.py` stays. Slice S7 adds a small local page to it: customer, edition, number of people, dates, and a list of the files made.
+- **P13. License files are made on the owner's own computer,** never on the cloud server. The signing key makes files for each on-premise customer, and those installations check a file without the internet. A stolen key therefore cannot be called back. The present command `operations/issue_license.py` stays. `python -m operations.license_page` opens a small local page for the same work: customer, edition, number of people, dates, and a list of the files made.
 
 ## Server screen: four new pages
 
