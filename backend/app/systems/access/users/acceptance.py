@@ -21,6 +21,7 @@ from app.systems.access.users.service import (
 from app.systems.manage.audit.models import SecurityEvent, SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import append_security_event
+from app.systems.manage.workspace.organizations import organization_is_open
 from app.systems.manage.workspace.security_policy import accepted_mfa_episode
 from app.systems.platform.scheduling.notification_creation import notify_invitation_accepted
 
@@ -145,6 +146,10 @@ def accept_verified_invitation(
         db.rollback()
         raise InvitationError("Invitation is not pending")
     membership = pending[0]
+    if not organization_is_open(db, membership.org_id):
+        db.rollback()
+        record_invitation_acceptance_failure(operation_id, user_id, "organization is not open")
+        raise InvitationError("Invitation is not pending")
     # Acceptance is anonymous; the invited membership names the organization it writes in.
     scope_session(db, membership.org_id)
     # An existing account accepts another organization's invitation as itself.

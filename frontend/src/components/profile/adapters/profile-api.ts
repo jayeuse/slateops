@@ -62,6 +62,7 @@ const profileSchema = selfSchema.extend({
   deployment_mode: deploymentModeSchema.default("on_premise"),
   default_organization_blocked: defaultOrganizationBlockedSchema,
   password_change_required: z.boolean(),
+  can_create_organization: z.boolean().default(false),
   account: accountSchema,
   memberships: z.array(strictMembershipSchema),
   pending_invitations: z.array(

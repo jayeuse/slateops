@@ -378,6 +378,7 @@ DEFERRED_ROUTES: dict[Route, str] = {("PUT", "/api/license"): "license_signing_k
 # 404; tests/server owns them (docs/specs/cloud-permissions.md).
 CLOUD_ONLY_PREFIXES = (
     "/api/server/", "/api/auth/password-rules", "/api/auth/session-rules", "/api/auth/me/plan",
+    "/api/auth/organizations",
 )
 
 

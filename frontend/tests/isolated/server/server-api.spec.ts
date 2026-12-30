@@ -114,13 +114,14 @@ test("workspaceStartRoute keeps password change ahead of /server for a server ad
   }
 });
 
-test("parseServerView keeps the ten menu items in order and defaults unknown values to status", () => {
+test("parseServerView keeps the eleven menu items in order and defaults unknown values to status", () => {
   expect(SERVER_NAV_ITEMS.map((item) => item.label)).toEqual([
     "Status",
     "Live",
     "Errors",
     "Jobs",
     "Accounts",
+    "Organizations",
     "Licenses",
     "Backups",
     "Security",
@@ -130,7 +131,9 @@ test("parseServerView keeps the ten menu items in order and defaults unknown val
   expect(parseServerView(null)).toBe("status");
   expect(parseServerView("unknown")).toBe("status");
   expect(parseServerView("ERRORS")).toBe("errors");
+  expect(parseServerView("ORGANIZATIONS")).toBe("organizations");
   expect(serverViewLabel("jobs")).toBe("Jobs");
+  expect(serverViewLabel("organizations")).toBe("Organizations");
 });
 
 test("server status, periods, usage, and diagnostics call the /api/server routes", async () => {

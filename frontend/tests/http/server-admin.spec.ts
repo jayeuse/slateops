@@ -339,7 +339,7 @@ async function installServerApi(
   });
 }
 
-test("server admin opens /server, redirects /boards, shows only the ten menu items, and makes no organization requests", async ({
+test("server admin opens /server, redirects /boards, shows only the eleven menu items, and makes no organization requests", async ({
   page,
 }) => {
   await signedInAsServerAdmin(page);
@@ -367,6 +367,7 @@ test("server admin opens /server, redirects /boards, shows only the ten menu ite
     "Errors",
     "Jobs",
     "Accounts",
+    "Organizations",
     "Licenses",
     "Backups",
     "Security",

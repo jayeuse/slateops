@@ -31,9 +31,11 @@ import {
   serverMfaRequiredEvent,
   sessionRecheckEvent,
   signOut,
+  type AuthMe,
   type OrganizationMembership,
   type PendingInvitation,
 } from "@/lib/auth-api";
+import { canOfferCreateOrganization } from "@/lib/create-organization";
 import {
   ApiError,
   refreshBrowserSession,
@@ -97,8 +99,10 @@ const ServerShell = lazy(() =>
 
 /** The account's organizations when the session has none to open. */
 type OrganizationChoice = {
+  accountId: string;
   memberships: OrganizationMembership[];
   invitations: PendingInvitation[];
+  canCreateOrganization: boolean;
   /** The automatic open of the last organization was refused (DR-13.3). */
   refusal?: { organization: string; kind: OpenRefusalKind; reference?: string };
 };
@@ -643,31 +647,45 @@ export function AppPage({ children }: AppPageProps) {
               ? body.organization_id
               : undefined;
             // First check in this tab: open the session's organization, or
-            // let the person choose (or see that there is none yet).
-            if (responseOrganizationId === null && sessionOrganization)
+            // let the person choose (or see that there is none yet, or paused).
+            if (
+              blocked !== "organization_paused" &&
+              responseOrganizationId === null &&
+              sessionOrganization
+            )
               responseOrganizationId = sessionOrganization;
             else if (
-              responseOrganizationId === null &&
-              (sessionOrganization === null ||
-                blocked === "organization_required" ||
-                blocked === "organization_sign_in_required")
+              blocked === "organization_paused" ||
+              (responseOrganizationId === null &&
+                (sessionOrganization === null ||
+                  blocked === "organization_required" ||
+                  blocked === "organization_sign_in_required"))
             ) {
+              if (blocked === "organization_paused")
+                setCurrentOrganizationId(null);
               const me = await getAuthMe(controller.signal);
               if (me.id !== responseUserId) result = "unavailable";
               else if (isServerAdmin(me)) result = "redirect-server";
-              else if (me.currentOrganization)
+              else if (
+                me.currentOrganization &&
+                !me.currentOrganization.paused &&
+                blocked !== "organization_paused"
+              )
                 responseOrganizationId = me.currentOrganization.orgId;
               else {
                 // The organization this browser opened last opens when it is
-                // one of this account's memberships (DR-13.1); the server
+                // one of this account's open memberships (DR-13.1); the server
                 // checks it exactly as a pick. A refusal never enters the
                 // organization's two-step or network screen (DR-13.3).
                 const last =
-                  lastOrganizationTried.current === me.id
+                  lastOrganizationTried.current === me.id ||
+                  blocked === "organization_paused"
                     ? null
                     : lastOrganizationToOpen(
                         lastOrganizationId(),
-                        me.memberships,
+                        me.memberships.filter(
+                          (membership) => membership.paused !== true,
+                        ),
                       );
                 let refusal: OrganizationChoice["refusal"] =
                   lastOrganizationRefusal.current?.accountId === me.id
@@ -725,8 +743,10 @@ export function AppPage({ children }: AppPageProps) {
                 } else if (!sessionGone && result !== "unavailable") {
                   result = "organization";
                   choice = {
+                    accountId: me.id,
                     memberships: me.memberships,
                     invitations: me.pendingInvitations,
+                    canCreateOrganization: canOfferCreateOrganization(me),
                     ...(refusal ? { refusal } : {}),
                   };
                 }
@@ -750,6 +770,29 @@ export function AppPage({ children }: AppPageProps) {
               result = "mfa";
             } catch {
               result = "mfa";
+            }
+          } else if (
+            caught instanceof ApiError &&
+            caught.status === 403 &&
+            caught.code === "organization_paused"
+          ) {
+            setCurrentOrganizationId(null);
+            try {
+              const me = await getAuthMe(controller.signal);
+              if (responseUserId !== null && me.id !== responseUserId)
+                result = "unavailable";
+              else if (isServerAdmin(me)) result = "redirect-server";
+              else {
+                result = "organization";
+                choice = {
+                  accountId: me.id,
+                  memberships: me.memberships,
+                  invitations: me.pendingInvitations,
+                  canCreateOrganization: canOfferCreateOrganization(me),
+                };
+              }
+            } catch {
+              result = "unavailable";
             }
           } else
             result =
@@ -950,6 +993,7 @@ export function AppPage({ children }: AppPageProps) {
                 organizationIdRef.current = null;
                 setOrganizationId(null);
               }
+              setCurrentOrganizationId(null);
               hideMfa();
               setMfaRequired(false);
               setNetworkDenied(false);
@@ -1098,6 +1142,26 @@ export function AppPage({ children }: AppPageProps) {
     retrySessionCheck();
   }
 
+  async function handleOrganizationCreated(
+    created: AuthMe,
+    expectedUserId: string,
+  ): Promise<void> {
+    if (signOutAccepted.current || created.id !== expectedUserId)
+      throw new Error("The workspace account is no longer available");
+    const nextOrgId = created.currentOrganization?.orgId;
+    if (!nextOrgId) throw new Error("The new organization could not be opened");
+    lastOrganizationRefusal.current = null;
+    setCurrentOrganizationId(nextOrgId);
+    router.push("/openview");
+    if (
+      verifiedUserIdRef.current !== null &&
+      organizationIdRef.current !== null &&
+      organizationIdRef.current !== nextOrgId
+    )
+      coverOrganizationSwitch.current?.();
+    else retrySessionCheck();
+  }
+
   /**
    * Switches this tab to another organization of the same account. The
    * caller has already passed the navigation guard for unsaved work.
@@ -1128,8 +1192,14 @@ export function AppPage({ children }: AppPageProps) {
     <OrganizationGate
       memberships={organizationChoice.memberships}
       invitations={organizationChoice.invitations}
+      canCreateOrganization={organizationChoice.canCreateOrganization}
       onChoose={chooseOrganization}
       onJoin={joinOrganization}
+      onCreated={(created) =>
+        handleOrganizationCreated(created, organizationChoice.accountId)
+      }
+      onAlreadyOwned={retrySessionCheck}
+      curtain={curtain}
       onCheckAgain={retrySessionCheck}
       onSignOut={() => void signOutFromGate()}
       signOutError={signOutError}
@@ -1304,6 +1374,9 @@ export function AppPage({ children }: AppPageProps) {
                 verifiedUserId={verifiedUserId}
                 organizationId={organizationId}
                 onSwitchOrganization={switchOrganization}
+                onCreatedOrganization={(created) =>
+                  handleOrganizationCreated(created, verifiedUserId)
+                }
                 onSignOutAccepted={acceptSignOut}
               >
                 <MfaCleanupNotice flow={mfa} />

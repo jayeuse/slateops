@@ -175,7 +175,7 @@ test("a refused change says why in plain words", () => {
     "Too many tries. Wait a few minutes, then try again.",
   );
   expect(words(refusal(409, "account_owns_organization"))).toBe(
-    "This account owns an organization, so it cannot be disabled yet.",
+    "This account owns an open organization. Pause the organization first.",
   );
   expect(words(new ApiError(404, "Not Found"))).toBe(
     "This account does not exist any more.",

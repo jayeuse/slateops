@@ -689,10 +689,11 @@ def test_each_refused_password_change_spends_the_person_login_budget(
 
 @pytest.mark.parametrize(
     "mismatch",
-    ["email", "status", "never_sent", "no_operation", "other_profile", "other_operation"],
+    ["email", "status", "never_sent", "no_operation", "other_profile", "other_operation",
+     "organization_paused"],
 )
 def test_an_invitation_completes_only_for_the_exactly_bound_pending_profile(
-    mismatch: str,
+    mismatch: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     user, membership, _sessions, db, client = _password_update_failure_case("none")
     _bind_invitation(user, membership, client)
@@ -707,6 +708,8 @@ def test_an_invitation_completes_only_for_the_exactly_bound_pending_profile(
         membership.provider_invitation_operation_id = None
     elif mismatch == "other_profile":
         provider.app_metadata["slateops_user_id"] = str(uuid7())
+    elif mismatch == "organization_paused":
+        monkeypatch.setattr(provider_actions, "organization_is_open", lambda _db, _org: False)
     else:
         provider.app_metadata["slateops_invitation_operation_id"] = str(uuid7())
 

@@ -27,6 +27,7 @@ from app.systems.access.users.schemas import (
     SelfProfileUpdate,
 )
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.manage.workspace.provisioning import owned_organization_id
 from app.systems.platform.files.access import error, fresh_user
 from app.systems.platform.files.models import File
 from app.systems.platform.files.providers import StorageBackend, file_processing
@@ -53,7 +54,8 @@ def self_profile_response(
     ).where(Membership.user_id == user.id, WorkspaceProfile.is_deleted.is_(False)))}
     def summary(row: Membership) -> dict[str, object]:
         org = organizations[row.org_id]
-        return {"org_id": org.id, "name": org.display_name, "slug": org.slug, "role": row.role}
+        return {"org_id": org.id, "name": org.display_name, "slug": org.slug, "role": row.role,
+                "paused": org.paused_at is not None}
     pending = []
     for row in db.scalars(select(Membership).where(
         Membership.user_id == user.id, Membership.status == "pending",
@@ -61,11 +63,13 @@ def self_profile_response(
         Membership.invitation_accepted_at.is_(None), never_installation_account(),
     ).order_by(Membership.org_id)):
         org = organizations.get(row.org_id)
-        if org is None or row.invitation_sent_at is None:
+        if org is None or org.paused_at is not None or row.invitation_sent_at is None:
             continue
         deadline = row.invitation_sent_at + timedelta(days=org.invitation_expiry_days)
         if deadline > utc_now() and (row.expires_at is None or row.expires_at > utc_now()):
             pending.append({**summary(row), "id": row.id, "expires_at": deadline})
+    operator = is_platform_operator(db, user.id)
+    mode = get_settings().deployment_mode
     return AuthMeResponse.model_validate(
         {
             **account, "account": account,
@@ -80,8 +84,11 @@ def self_profile_response(
             ),
             "default_organization_blocked": default_organization_blocked,
             "role": membership.role if membership else None,
-            "operator": is_platform_operator(db, user.id),
-            "deployment_mode": get_settings().deployment_mode,
+            "operator": operator,
+            "deployment_mode": mode,
+            "can_create_organization": (
+                mode == "cloud" and not operator and owned_organization_id(db, user.id) is None
+            ),
             "sponsor_user_id": membership.sponsor_user_id if membership else None,
             "expires_at": membership.expires_at if membership else None,
             "invitation_sent_at": membership.invitation_sent_at if membership else None,

@@ -1,6 +1,6 @@
 "use client";
 import { z } from "zod";
-import { refreshBrowserSession } from "@/lib/api";
+import { ApiError, refreshBrowserSession } from "@/lib/api";
 import { getAuthMe, requestSessionRecheck } from "@/lib/auth-api";
 import { currentOrganizationId } from "@/lib/organization-context";
 import {
@@ -288,8 +288,16 @@ function createSet(context: CommsContext) {
           return;
         }
         connect();
-      } catch {
-        /* A fresh verified admission or explicit refresh may try again. */
+      } catch (error) {
+        // The server admin paused the organization: the session check says so.
+        if (
+          owned() &&
+          epoch === attemptEpoch &&
+          error instanceof ApiError &&
+          error.code === "organization_paused"
+        )
+          requestSessionRecheck();
+        /* Else a fresh verified admission or explicit refresh may try again. */
       }
       return;
     }

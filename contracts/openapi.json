@@ -1820,6 +1820,11 @@
             ],
             "title": "Bio"
           },
+          "can_create_organization": {
+            "default": false,
+            "title": "Can Create Organization",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1842,7 +1847,8 @@
                   "mfa_required",
                   "ip_not_allowed",
                   "organization_required",
-                  "organization_sign_in_required"
+                  "organization_sign_in_required",
+                  "organization_paused"
                 ],
                 "type": "string"
               },
@@ -2051,7 +2057,8 @@
                   "mfa_required",
                   "ip_not_allowed",
                   "organization_required",
-                  "organization_sign_in_required"
+                  "organization_sign_in_required",
+                  "organization_paused"
                 ],
                 "type": "string"
               },
@@ -8347,6 +8354,11 @@
           "owner": {
             "default": false,
             "title": "Owner",
+            "type": "boolean"
+          },
+          "paused": {
+            "default": false,
+            "title": "Paused",
             "type": "boolean"
           },
           "role": {
@@ -17625,6 +17637,29 @@
         "title": "OrganizationChannelRequest",
         "type": "object"
       },
+      "OrganizationCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "timezone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "timezone"
+        ],
+        "title": "OrganizationCreateRequest",
+        "type": "object"
+      },
       "OrganizationDiagnostics": {
         "properties": {
           "periods": {
@@ -17668,6 +17703,11 @@
             "title": "Org Id",
             "type": "string"
           },
+          "paused": {
+            "default": false,
+            "title": "Paused",
+            "type": "boolean"
+          },
           "role": {
             "$ref": "#/components/schemas/UserRole"
           },
@@ -17683,6 +17723,31 @@
           "role"
         ],
         "title": "OrganizationMembershipResponse",
+        "type": "object"
+      },
+      "OrganizationPauseRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "reason"
+        ],
+        "title": "OrganizationPauseRequest",
         "type": "object"
       },
       "OrganizationSelectionRequest": {
@@ -18069,6 +18134,11 @@
             "format": "uuid",
             "title": "Org Id",
             "type": "string"
+          },
+          "paused": {
+            "default": false,
+            "title": "Paused",
+            "type": "boolean"
           },
           "role": {
             "$ref": "#/components/schemas/UserRole"
@@ -25431,6 +25501,182 @@
         "title": "ServerNotificationResponse",
         "type": "object"
       },
+      "ServerOrganizationActionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "paused_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ServerOrganizationStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "paused_at"
+        ],
+        "title": "ServerOrganizationActionResponse",
+        "type": "object"
+      },
+      "ServerOrganizationOwner": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name"
+        ],
+        "title": "ServerOrganizationOwner",
+        "type": "object"
+      },
+      "ServerOrganizationRow": {
+        "additionalProperties": false,
+        "description": "What the server admin sees of an organization: never its work.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "guests": {
+            "minimum": 0.0,
+            "title": "Guests",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServerOrganizationOwner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason"
+          },
+          "paused_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused At"
+          },
+          "people": {
+            "minimum": 0.0,
+            "title": "People",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ServerOrganizationStatus"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "paused_at",
+          "pause_reason",
+          "owner",
+          "level",
+          "people",
+          "guests",
+          "last_activity_at",
+          "created_at"
+        ],
+        "title": "ServerOrganizationRow",
+        "type": "object"
+      },
+      "ServerOrganizationSortField": {
+        "enum": [
+          "name",
+          "created_at"
+        ],
+        "title": "ServerOrganizationSortField",
+        "type": "string"
+      },
+      "ServerOrganizationStatus": {
+        "enum": [
+          "active",
+          "paused"
+        ],
+        "title": "ServerOrganizationStatus",
+        "type": "string"
+      },
       "ServerOwnOrganizationResponse": {
         "additionalProperties": false,
         "properties": {
@@ -29046,6 +29292,26 @@
           "pagination"
         ],
         "title": "StandardListResponse[ServerNotificationResponse]",
+        "type": "object"
+      },
+      "StandardListResponse_ServerOrganizationRow_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ServerOrganizationRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "StandardListResponse[ServerOrganizationRow]",
         "type": "object"
       },
       "StandardListResponse_ServerSecurityEventResponse_": {
@@ -36618,6 +36884,53 @@
           }
         ],
         "summary": "Verify",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/organizations": {
+      "post": {
+        "description": "The person's one own organization (docs/specs/cloud-accounts.md O1 and O2).",
+        "operationId": "auth_create_organization",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthMeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Organization",
         "tags": [
           "auth"
         ]
@@ -73539,6 +73852,266 @@
           }
         ],
         "summary": "Mark Server Notification Read",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/organizations": {
+      "get": {
+        "operationId": "server_list_organizations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ServerOrganizationSortField"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "default": "asc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DeletedFilter",
+              "default": "exclude"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ServerOrganizationStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Level"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardListResponse_ServerOrganizationRow_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Organizations",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/organizations/{org_id}/pause": {
+      "post": {
+        "operationId": "server_pause_organization",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationPauseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerOrganizationActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Pause Organization",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/organizations/{org_id}/resume": {
+      "post": {
+        "operationId": "server_resume_organization",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerOrganizationActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resume Organization",
         "tags": [
           "server"
         ]

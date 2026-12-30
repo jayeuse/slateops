@@ -66,6 +66,7 @@ test("UF-C13.3 a refused automatic open names its reason", () => {
   expect(openRefusalKind(403, "mfa_required")).toBe("mfa");
   expect(openRefusalKind(403, "ip_not_allowed")).toBe("network");
   expect(openRefusalKind(403, "organization_sign_in_required")).toBe("sign-in");
+  expect(openRefusalKind(403, "organization_paused")).toBe("paused");
   expect(openRefusalKind(403, "organization_required")).toBe("other");
   expect(openRefusalKind(503, null)).toBe("other");
   expect(openRefusalKind(null, null)).toBe("other");
@@ -77,6 +78,9 @@ test("UF-C13.3 a refused automatic open names its reason", () => {
   );
   expect(openRefusalMessage(harbor.name, "sign-in")).toBe(
     "Sign out, then sign in again to open Harbor Operations Group.",
+  );
+  expect(openRefusalMessage(harbor.name, "paused")).toBe(
+    "Harbor Operations Group cannot be opened right now. Nothing was deleted. Contact Slate Operations support.",
   );
   expect(openRefusalMessage(harbor.name, "other")).toBe(
     "Harbor Operations Group could not be opened.",

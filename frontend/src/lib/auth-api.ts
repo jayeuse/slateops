@@ -38,6 +38,7 @@ export const defaultOrganizationBlockedSchema = z
     "ip_not_allowed",
     "organization_required",
     "organization_sign_in_required",
+    "organization_paused",
   ])
   .nullable();
 const sessionResponse = z.discriminatedUnion("authenticated", [
@@ -65,6 +66,7 @@ export const membershipSchema = z.object({
   name: z.string().min(1),
   slug: z.string(),
   role: accountRoleSchema,
+  paused: z.boolean().default(false),
 });
 const passwordRulesResponse = z.object({
   min_length: z.number().int(),
@@ -102,6 +104,7 @@ const authMeResponse = z.object({
   deployment_mode: deploymentModeSchema.default("on_premise"),
   // DEC-0042: a temporary password is set; every other call answers 403.
   password_change_required: z.boolean().default(false),
+  can_create_organization: z.boolean().default(false),
 });
 
 /** The server's new-password rules (R16). The routes answer 404 on premise. */
@@ -157,6 +160,7 @@ export type OrganizationMembership = {
   name: string;
   slug: string;
   role: AccountRole;
+  paused?: boolean;
 };
 export type PendingInvitation = OrganizationMembership & {
   id: string;
@@ -182,6 +186,8 @@ export type AuthMe = {
   deploymentMode?: DeploymentMode;
   /** The account must choose a new password before anything else (DEC-0042). */
   passwordChangeRequired: boolean;
+  /** True only in the cloud when the account may create its own organization. */
+  canCreateOrganization?: boolean;
 };
 
 /** The installation is the cloud service, not a server at a customer. */
@@ -206,6 +212,7 @@ function membership(
     name: value.name,
     slug: value.slug,
     role: value.role,
+    paused: value.paused,
   };
 }
 
@@ -235,6 +242,7 @@ function authMe(current: z.output<typeof authMeResponse>): AuthMe {
     operator: current.operator,
     deploymentMode: current.deployment_mode,
     passwordChangeRequired: current.password_change_required,
+    canCreateOrganization: current.can_create_organization,
   };
 }
 
@@ -293,6 +301,22 @@ export async function selectOrganization(
       method: "POST",
       body: JSON.stringify({ org_id: orgId }),
       headers: { "X-Org": orgId },
+      signal,
+      refreshOnUnauthorized: false,
+    }),
+  );
+}
+
+/** Creates the signed-in account's cloud organization and activates it. */
+export async function createOrganization(
+  name: string,
+  timezone: string,
+  signal?: AbortSignal,
+): Promise<AuthMe> {
+  return authMe(
+    await apiFetch("/auth/organizations", authMeResponse, {
+      method: "POST",
+      body: JSON.stringify({ name, timezone }),
       signal,
       refreshOnUnauthorized: false,
     }),
@@ -380,7 +404,8 @@ function isStaleOrganization(error: unknown): boolean {
     (error.status === 404 ||
       (error.status === 403 &&
         (error.code === "organization_required" ||
-          error.code === "organization_sign_in_required")))
+          error.code === "organization_sign_in_required" ||
+          error.code === "organization_paused")))
   );
 }
 

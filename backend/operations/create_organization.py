@@ -27,13 +27,9 @@ from app.systems.access.users.membership import refused_as_member
 from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.access.users.schemas import InvitationCreate
 from app.systems.access.users.service import invite_user, reconcile_invitation
-from app.systems.boards.models import Board
 from app.systems.manage.licensing.limits import require_first_organization
 from app.systems.manage.workspace.models import WorkspaceProfile
-from app.systems.sandbox.designs.models import SandboxDocument
-from app.systems.sandbox.designs.schemas import DesignDocument
-from app.systems.sandbox.designs.schemas import SandboxDocument as Document
-from app.systems.sandbox.designs.service import canonical_document
+from app.systems.manage.workspace.provisioning import add_organization, owned_organization_id
 
 
 def _resume_invitation(
@@ -125,20 +121,17 @@ def provision(
             raise ValueError("Administrator account is not active")
     if user is not None and refused_as_member(db, user.id):
         raise ValueError("This person cannot be invited right now")
+    if get_settings().deployment_mode == "cloud":
+        owner_id = user.id if user is not None else None
+        if invitation is not None:
+            # The lock orders this command and a try of the same person in the app.
+            owner_id = db.scalar(
+                select(User.id).where(User.email == invitation.email).with_for_update()
+            )
+        if owner_id is not None and owned_organization_id(db, owner_id) is not None:
+            raise ValueError("This account already has its own organization")
     try:
-        org = WorkspaceProfile(
-            display_name=name.strip(), slug=slug, timezone=timezone, locale="en-US"
-        )
-        db.add(org)
-        db.flush()
-        scope_session(db, org.id)
-        document, digest, size = canonical_document(Document(
-            kind="slateops-sandbox", schema_version=5, design=DesignDocument(),
-        ))
-        db.add(SandboxDocument(
-            org_id=org.id, document=document, content_hash=digest, byte_count=size
-        ))
-        db.add(Board(org_id=org.id, scope="company", name="Company Board"))
+        org = add_organization(db, name=name, slug=slug, timezone=timezone)
         if user is not None:
             db.add(Membership(org_id=org.id, user_id=user.id, role="admin", status="active"))
             org.owner_user_id = user.id

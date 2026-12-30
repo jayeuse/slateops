@@ -79,11 +79,12 @@ class ProfileWire:
             "role", "access", "sponsor_user_id", "expires_at", "invitation_sent_at",
             "password_change_required",
         }}
-        org = {"org_id": self.admin_id, "name": "Example", "slug": "example", "role": self.role}
+        org = {"org_id": self.admin_id, "name": "Example", "slug": "example", "role": self.role,
+               "paused": False}
         result.update(account=account, memberships=[org], pending_invitations=[],
                       current_organization={**org, "access": [], "owner": False},
                       default_organization_blocked=None, operator=False,
-                      deployment_mode="on_premise")
+                      deployment_mode="on_premise", can_create_organization=False)
         return result
 
     def handle(self, request):

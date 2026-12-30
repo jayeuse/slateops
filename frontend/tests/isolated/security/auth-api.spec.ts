@@ -4,6 +4,7 @@ import { ApiContractError } from "../../../src/lib/api";
 import {
   completeRecovery,
   completeInvitation,
+  createOrganization,
   getAuthMe,
   getSessionStatus,
   probeEmailConfirmationSession,
@@ -11,6 +12,10 @@ import {
   signIn,
   signOut,
 } from "../../../src/lib/auth-api";
+import {
+  currentOrganizationId,
+  setCurrentOrganizationId,
+} from "../../../src/lib/organization-context";
 
 const userId = "2cb24e31-8b78-4ec2-b33a-807a14b1f9e8";
 const departmentId = "b4f0b2e8-16da-4d91-aef2-57ff72b19f90";
@@ -113,6 +118,7 @@ test("loads the authenticated user's role and compact access levels", async () =
       name: "Harbor",
       slug: "harbor",
       role: "member",
+      paused: false,
     };
     await expect(getAuthMe()).resolves.toEqual({
       id: userId,
@@ -132,6 +138,7 @@ test("loads the authenticated user's role and compact access levels", async () =
       operator: false,
       deploymentMode: "on_premise",
       passwordChangeRequired: false,
+      canCreateOrganization: false,
     });
     expect(requests.map(({ input }) => input)).toEqual(["/api/auth/me"]);
     expect(requests[0]?.init?.cache).toBe("no-store");
@@ -370,5 +377,173 @@ test("logout rejects a server failure so the shell can retain local state", asyn
     });
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("account adapters accept organization_paused and read paused and can_create_organization flags", async () => {
+  const originalFetch = globalThis.fetch;
+  const pausedOrg = {
+    org_id: orgId,
+    name: "Harbor",
+    slug: "harbor",
+    role: "admin",
+    paused: true,
+  };
+  const inviteId = "3cb24e31-8b78-4ec2-b33a-807a14b1f9e8";
+  globalThis.fetch = async (input) =>
+    Response.json(
+      input === "/api/auth/me"
+        ? {
+            ...accountFields,
+            id: userId,
+            role: null,
+            access: [],
+            deployment_mode: "cloud",
+            default_organization_blocked: "organization_paused",
+            can_create_organization: true,
+            memberships: [pausedOrg],
+            pending_invitations: [
+              {
+                ...pausedOrg,
+                id: inviteId,
+                expires_at: "2027-01-01T00:00:00Z",
+              },
+            ],
+            current_organization: { ...pausedOrg, access: [], owner: true },
+          }
+        : {
+            authenticated: true,
+            user_id: userId,
+            setup_required: false,
+            organization_id: orgId,
+            default_organization_blocked: "organization_paused",
+          },
+    );
+  try {
+    await expect(getAuthMe()).resolves.toMatchObject({
+      deploymentMode: "cloud",
+      defaultOrganizationBlocked: "organization_paused",
+      canCreateOrganization: true,
+      memberships: [{ orgId, name: "Harbor", paused: true }],
+      pendingInvitations: [{ id: inviteId, paused: true }],
+      currentOrganization: { orgId, paused: true },
+    });
+    await expect(getSessionStatus()).resolves.toMatchObject({
+      authenticated: true,
+      default_organization_blocked: "organization_paused",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("createOrganization posts name and timezone to /api/auth/organizations and parses the new identity", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+  const createdOrg = {
+    org_id: orgId,
+    name: "North Dock",
+    slug: "north-dock",
+    role: "admin",
+    paused: false,
+  };
+  globalThis.fetch = async (input, init) => {
+    requests.push({ input, init });
+    return Response.json(
+      {
+        ...accountFields,
+        id: userId,
+        role: "admin",
+        access: [],
+        deployment_mode: "cloud",
+        default_organization_blocked: null,
+        can_create_organization: false,
+        memberships: [createdOrg],
+        current_organization: { ...createdOrg, access: [], owner: true },
+      },
+      { status: 201 },
+    );
+  };
+  try {
+    await expect(
+      createOrganization("North Dock", "Asia/Manila"),
+    ).resolves.toMatchObject({
+      id: userId,
+      role: "admin",
+      organizationOwner: true,
+      canCreateOrganization: false,
+      currentOrganization: {
+        orgId,
+        name: "North Dock",
+        slug: "north-dock",
+        role: "admin",
+        paused: false,
+      },
+    });
+    expect(requests.map(({ input }) => input)).toEqual([
+      "/api/auth/organizations",
+    ]);
+    expect(requests[0]?.init?.method).toBe("POST");
+    expect(JSON.parse(String(requests[0]?.init?.body))).toEqual({
+      name: "North Dock",
+      timezone: "Asia/Manila",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("getSessionStatus clears a paused tab organization and retries without X-Org", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const storage = new Map<string, string>();
+  const mockStorage = {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => void storage.set(key, value),
+    removeItem: (key: string) => void storage.delete(key),
+  };
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      sessionStorage: mockStorage,
+      localStorage: mockStorage,
+    },
+  });
+  const headersSent: Array<string | null> = [];
+  let calls = 0;
+  globalThis.fetch = async (_input, init) => {
+    calls += 1;
+    headersSent.push(new Headers(init?.headers).get("X-Org"));
+    if (calls === 1)
+      return Response.json(
+        {
+          detail: {
+            code: "organization_paused",
+            message: "This organization is paused.",
+          },
+        },
+        { status: 403 },
+      );
+    return Response.json({
+      authenticated: true,
+      user_id: userId,
+      setup_required: false,
+      organization_id: orgId,
+      default_organization_blocked: "organization_paused",
+    });
+  };
+  try {
+    setCurrentOrganizationId(orgId);
+    await expect(getSessionStatus()).resolves.toMatchObject({
+      authenticated: true,
+      default_organization_blocked: "organization_paused",
+    });
+    expect(headersSent).toEqual([orgId, null]);
+    expect(currentOrganizationId()).toBeNull();
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalWindow)
+      Object.defineProperty(globalThis, "window", originalWindow);
+    else Reflect.deleteProperty(globalThis, "window");
   }
 });

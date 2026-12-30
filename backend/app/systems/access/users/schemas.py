@@ -98,6 +98,8 @@ class OrganizationMembershipResponse(BaseModel):
     name: str
     slug: str
     role: UserRole
+    # The server admin paused it: nobody can open it.
+    paused: bool = False
 
 
 class CurrentOrganizationResponse(OrganizationMembershipResponse):
@@ -116,6 +118,7 @@ DefaultOrganizationBlocked = Literal[
     "ip_not_allowed",
     "organization_required",
     "organization_sign_in_required",
+    "organization_paused",
 ]
 
 
@@ -144,6 +147,8 @@ class AuthMeResponse(AccountResponse):
     operator: bool = False
     # In the cloud, an operator is the server admin: it opens /server, never an organization.
     deployment_mode: Literal["on_premise", "cloud"] = "on_premise"
+    # In the cloud, an account that owns no organization can make one.
+    can_create_organization: bool = False
     sponsor_user_id: UUID | None = None
     expires_at: datetime | None = None
     invitation_sent_at: datetime | None = None
@@ -154,6 +159,26 @@ class AuthMeResponse(AccountResponse):
 class OrganizationSelectionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     org_id: UUID
+
+
+class OrganizationCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=200)
+    timezone: str = Field(min_length=1, max_length=64)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim_name(cls, value: Any) -> Any:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("timezone")
+    @classmethod
+    def known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError, OSError) as error:
+            raise ValueError("Timezone must be an IANA timezone") from error
+        return value
 
 
 class SelfProfileUpdate(BaseModel):

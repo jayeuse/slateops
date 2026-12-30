@@ -10,6 +10,7 @@ import {
   House,
   LoaderCircle,
   MailOpen,
+  Plus,
 } from "lucide-react";
 
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
@@ -35,6 +36,7 @@ import {
 import { toast } from "@/components/ui/toast";
 import { apiErrorReference } from "@/lib/api-errors";
 import { membershipRoleLabels } from "@/lib/auth-api";
+import { canOfferCreateOrganization } from "@/lib/create-organization";
 import { cn } from "@/lib/utils";
 
 const WORKSPACE_HOME = "/openview" as Route;
@@ -46,6 +48,8 @@ type OrganizationMenuProps = {
   namePending?: boolean;
   organizationId: string | null;
   onSwitchOrganization: (orgId: string) => Promise<void>;
+  /** Opens the cloud create-organization dialog once the guard allows it. */
+  onCreateOrganization?: () => void;
   /** Runs once the switch passed the unsaved-work guard (closes a drawer). */
   onAccepted?: () => void;
   /** The phone drawer header sets the name at body size. */
@@ -104,6 +108,7 @@ export function OrganizationMenu({
   namePending = false,
   organizationId,
   onSwitchOrganization,
+  onCreateOrganization,
   onAccepted,
   compact = false,
   mark,
@@ -120,10 +125,12 @@ export function OrganizationMenu({
     !suspended && identity.data?.id === userId ? identity.data : undefined;
   const memberships = current?.memberships ?? [];
   const invitations = current?.pendingInvitations ?? [];
+  const canCreate =
+    canOfferCreateOrganization(current) && onCreateOrganization !== undefined;
 
-  function choose(orgId: string) {
+  function choose(orgId: string, paused: boolean) {
     setOpen(false);
-    if (orgId === organizationId || switching) return;
+    if (paused || orgId === organizationId || switching) return;
     const resume = () => {
       onAccepted?.();
       setSwitching(true);
@@ -138,6 +145,16 @@ export function OrganizationMenu({
           }),
         )
         .finally(() => setSwitching(false));
+    };
+    if (requestNavigation(WORKSPACE_HOME, resume, "organization")) resume();
+  }
+
+  function startCreate() {
+    setOpen(false);
+    if (switching || !onCreateOrganization) return;
+    const resume = () => {
+      onAccepted?.();
+      onCreateOrganization();
     };
     if (requestNavigation(WORKSPACE_HOME, resume, "organization")) resume();
   }
@@ -243,11 +260,15 @@ export function OrganizationMenu({
           ) : null}
           {memberships.map((organization) => {
             const selected = organization.orgId === organizationId;
+            const paused = organization.paused === true;
             return (
               <DropdownMenuItem
                 key={organization.orgId}
                 aria-current={selected ? "true" : undefined}
-                onClick={() => choose(organization.orgId)}
+                disabled={paused}
+                onClick={
+                  paused ? undefined : () => choose(organization.orgId, paused)
+                }
               >
                 <Check
                   aria-hidden="true"
@@ -256,7 +277,9 @@ export function OrganizationMenu({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{organization.name}</span>
                   <span className="text-muted-foreground block text-xs">
-                    {membershipRoleLabels[organization.role]}
+                    {paused
+                      ? "Paused"
+                      : membershipRoleLabels[organization.role]}
                     {selected ? (
                       <span className="sr-only"> (current)</span>
                     ) : null}
@@ -284,6 +307,15 @@ export function OrganizationMenu({
               {invitations.length === 1
                 ? "1 invitation"
                 : `${invitations.length} invitations`}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+        {canCreate ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={startCreate}>
+              <Plus aria-hidden="true" />
+              Create an organization
             </DropdownMenuItem>
           </>
         ) : null}
