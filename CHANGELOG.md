@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: in the coming cloud service, administrators can make invite links and approve the people who ask to join. Installations at a customer do not change. (#413)
 - Internal: in the coming cloud service, a person can create an account with a code, and an invitation gives the same answer for each address. Installations at a customer only get new words on the page for the first password. (#412)
 - Internal: the owner of Slate Operations can make license files on a page of their own computer. Installations at a customer do not change. (#411)
 - Internal: in the coming cloud service, the owner can give an organization to another member, and a person can leave an organization. Installations at a customer do not change. (#410)

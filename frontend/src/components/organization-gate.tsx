@@ -1,12 +1,17 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useState, type RefObject } from "react";
+import type { Route } from "next";
 import Link from "next/link";
-import { Building2, ChevronRight, MailOpen } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Building2, ChevronRight, Link2, MailOpen } from "lucide-react";
 
+import { joinDeclinedMessage } from "@/components/join/join-rules";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
+import { ReadError } from "@/components/ui/read-error";
+import { ApiError } from "@/lib/api";
 import { apiErrorReference, type ApiErrorText } from "@/lib/api-errors";
 import { organizationGateCopy } from "@/lib/create-organization";
 import {
@@ -14,9 +19,14 @@ import {
   type OpenRefusalKind,
 } from "@/lib/last-organization";
 import {
+  getAuthMe,
   getRegistration,
+  isCloud,
+  listMyJoinRequests,
   membershipRoleLabels,
+  removeMyJoinRequest,
   type AuthMe,
+  type MyJoinRequest,
   type OrganizationMembership,
   type PendingInvitation,
 } from "@/lib/auth-api";
@@ -27,6 +37,92 @@ const CreateOrganizationDialog = lazy(() =>
     default: module.CreateOrganizationDialog,
   })),
 );
+const JoinWithLinkDialog = lazy(() =>
+  import("@/components/join/join-with-link-dialog").then((module) => ({
+    default: module.JoinWithLinkDialog,
+  })),
+);
+
+/** Cloud mode check for the gate; on premise stays false with zero join requests. */
+function useGateCloudMode(): boolean {
+  const [cloud, setCloud] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    getAuthMe(controller.signal)
+      .then((me) => {
+        if (!controller.signal.aborted) setCloud(isCloud(me));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  return cloud;
+}
+
+type GateJoinRequestsState =
+  | { status: "idle" }
+  | { status: "ready"; items: MyJoinRequest[] }
+  | { status: "error"; reference?: string };
+
+function useGateJoinRequests(cloud: boolean) {
+  const [state, setState] = useState<GateJoinRequestsState>({ status: "idle" });
+  const [reloadCount, setReloadCount] = useState(0);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<{
+    id: string;
+    reference?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!cloud) {
+      setState({ status: "idle" });
+      return;
+    }
+    const controller = new AbortController();
+    listMyJoinRequests(controller.signal)
+      .then((response) => {
+        if (!controller.signal.aborted)
+          setState({ status: "ready", items: response.items });
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ApiError && error.status === 404) {
+          setState({ status: "ready", items: [] });
+          return;
+        }
+        setState({ status: "error", reference: apiErrorReference(error) });
+      });
+    return () => controller.abort();
+  }, [cloud, reloadCount]);
+
+  async function remove(item: MyJoinRequest) {
+    if (removingId) return;
+    setRemovingId(item.id);
+    setRemoveError(null);
+    try {
+      await removeMyJoinRequest(item.id);
+      setState((current) =>
+        current.status === "ready"
+          ? {
+              status: "ready",
+              items: current.items.filter((entry) => entry.id !== item.id),
+            }
+          : current,
+      );
+    } catch (error) {
+      setRemoveError({ id: item.id, reference: apiErrorReference(error) });
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
+  return {
+    state,
+    removingId,
+    removeError,
+    remove,
+    retry: () => setReloadCount((count) => count + 1),
+  };
+}
 
 /** The support address, read only while a text about a paused organization shows. */
 function useSupportEmail(wanted: boolean): string | null {
@@ -178,14 +274,19 @@ export function OrganizationGate({
   signOutError,
   refusal,
 }: OrganizationGateProps) {
+  const router = useRouter();
   const [opening, setOpening] = useState<string | null>(null);
   const [openFailed, setOpenFailed] = useState<{
     reference: string | undefined;
   } | null>(null);
   const [createUsed, setCreateUsed] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [joinUsed, setJoinUsed] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
   const hasOrganizations = memberships.length > 0;
   const allowCreate = canCreateOrganization && onCreated !== undefined;
+  const cloud = useGateCloudMode();
+  const joinRequests = useGateJoinRequests(cloud);
   const supportEmail = useSupportEmail(
     refusal?.kind === "paused" ||
       (hasOrganizations && memberships.every(({ paused }) => paused)),
@@ -232,17 +333,32 @@ export function OrganizationGate({
           {openRefusalMessage(refusal.organization, refusal.kind, supportEmail)}
         </Alert>
       ) : null}
-      {allowCreate ? (
-        <div className="mt-5">
-          <Button
-            type="button"
-            onClick={() => {
-              setCreateUsed(true);
-              setCreateOpen(true);
-            }}
-          >
-            Create an organization
-          </Button>
+      {allowCreate || cloud ? (
+        <div className="mt-5 flex flex-wrap gap-3">
+          {allowCreate ? (
+            <Button
+              type="button"
+              onClick={() => {
+                setCreateUsed(true);
+                setCreateOpen(true);
+              }}
+            >
+              Create an organization
+            </Button>
+          ) : null}
+          {cloud ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setJoinUsed(true);
+                setJoinOpen(true);
+              }}
+            >
+              <Link2 aria-hidden="true" />
+              Join with a link
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -299,6 +415,75 @@ export function OrganizationGate({
         </div>
       ) : null}
 
+      {cloud && joinRequests.state.status === "error" ? (
+        <div className="mt-6">
+          <ReadError
+            message="Join requests could not be loaded."
+            reference={joinRequests.state.reference}
+            onRetry={joinRequests.retry}
+          />
+        </div>
+      ) : null}
+
+      {cloud &&
+      joinRequests.state.status === "ready" &&
+      joinRequests.state.items.length > 0 ? (
+        <div className="mt-6 space-y-3">
+          <h2 data-slot="section-title" className="text-sm font-semibold">
+            Join requests
+          </h2>
+          <ul className="divide-border border-card-edge bg-card rounded-container shadow-card divide-y border">
+            {joinRequests.state.items.map((item) => {
+              const declined = item.status === "declined";
+              const busy = joinRequests.removingId === item.id;
+              return (
+                <li key={item.id} className="space-y-3 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium wrap-anywhere">
+                        {declined
+                          ? joinDeclinedMessage(item.organization_name)
+                          : item.organization_name}
+                      </p>
+                      {declined ? null : (
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          Waiting
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-label={
+                        declined
+                          ? `Hide declined request from ${item.organization_name}`
+                          : `Withdraw request to ${item.organization_name}`
+                      }
+                      disabled={joinRequests.removingId !== null && !busy}
+                      pending={busy}
+                      pendingLabel={declined ? "Hiding…" : "Withdrawing…"}
+                      onClick={() => void joinRequests.remove(item)}
+                    >
+                      {declined ? "Hide" : "Withdraw"}
+                    </Button>
+                  </div>
+                  {joinRequests.removeError?.id === item.id ? (
+                    <Alert
+                      variant="destructive"
+                      reference={joinRequests.removeError.reference}
+                    >
+                      {declined
+                        ? "We could not hide this request. Try again."
+                        : "We could not withdraw this request. Try again."}
+                    </Alert>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+
       <div className="mt-6 space-y-3">
         <h2 data-slot="section-title" className="text-sm font-semibold">
           Invitations
@@ -351,6 +536,20 @@ export function OrganizationGate({
             container={curtain}
             onCreated={onCreated}
             onAlreadyOwned={() => onAlreadyOwned?.()}
+          />
+        </Suspense>
+      ) : null}
+      {joinUsed ? (
+        <Suspense fallback={null}>
+          <JoinWithLinkDialog
+            open={joinOpen}
+            onOpenChange={setJoinOpen}
+            container={curtain}
+            onSubmitCode={(keepCode) => {
+              keepCode();
+              setJoinOpen(false);
+              router.push("/join" as Route);
+            }}
           />
         </Suspense>
       ) : null}

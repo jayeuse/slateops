@@ -253,3 +253,16 @@ def notify_owner_changed(
             subject_id=new_owner_id,
         )
     )
+
+
+def notify_join_request(db: Session, *, org_id: UUID, request_id: UUID) -> None:
+    for recipient_id in _organization_admin_ids(db):
+        db.add(
+            InAppNotification(
+                org_id=org_id,
+                recipient_id=recipient_id,
+                kind=NotificationKind.JOIN_REQUEST,
+                subject_type="join_request",
+                subject_id=request_id,
+            )
+        )

@@ -379,7 +379,8 @@ DEFERRED_ROUTES: dict[Route, str] = {("PUT", "/api/license"): "license_signing_k
 CLOUD_ONLY_PREFIXES = (
     "/api/server/", "/api/auth/password-rules", "/api/auth/session-rules", "/api/auth/me/plan",
     "/api/auth/organizations", "/api/auth/owner-offer", "/api/auth/leave-organization",
-    "/api/auth/registration",
+    "/api/auth/registration", "/api/auth/invite-links", "/api/auth/join-requests",
+    "/api/auth/join", "/api/auth/my-join-requests",
 )
 
 

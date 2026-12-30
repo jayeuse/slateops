@@ -703,6 +703,7 @@ export function AppPage({ children }: AppPageProps) {
                         me.memberships.filter(
                           (membership) => membership.paused !== true,
                         ),
+                        isCloud(me) && me.memberships.length === 1,
                       );
                 let refusal: OrganizationChoice["refusal"] =
                   lastOrganizationRefusal.current?.accountId === me.id

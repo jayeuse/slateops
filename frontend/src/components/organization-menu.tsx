@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import {
   Check,
   ChevronsUpDown,
   House,
+  Link2,
   LoaderCircle,
   MailOpen,
   Plus,
@@ -35,9 +36,22 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import { apiErrorReference } from "@/lib/api-errors";
-import { membershipRoleLabels } from "@/lib/auth-api";
+import { isCloud, membershipRoleLabels } from "@/lib/auth-api";
 import { canOfferCreateOrganization } from "@/lib/create-organization";
 import { cn } from "@/lib/utils";
+
+// Loaded only when the person opens "Join with a link" in the cloud.
+const JoinWithLinkDialog = lazy(() =>
+  import("@/components/join/join-with-link-dialog").then((module) => ({
+    default: module.JoinWithLinkDialog,
+  })),
+);
+// Only the cloud has join requests, so they stay out of the shell's cold JS.
+const MyJoinRequests = lazy(() =>
+  import("@/components/join/my-join-requests").then((module) => ({
+    default: module.MyJoinRequests,
+  })),
+);
 
 const WORKSPACE_HOME = "/openview" as Route;
 
@@ -121,12 +135,32 @@ export function OrganizationMenu({
   const identity = useQuery({ ...authMeOptions(), enabled: !suspended });
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [joinUsed, setJoinUsed] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
   const current =
     !suspended && identity.data?.id === userId ? identity.data : undefined;
   const memberships = current?.memberships ?? [];
   const invitations = current?.pendingInvitations ?? [];
+  const cloud = isCloud(current);
   const canCreate =
     canOfferCreateOrganization(current) && onCreateOrganization !== undefined;
+
+  function openJoinDialog() {
+    setOpen(false);
+    if (switching) return;
+    setJoinUsed(true);
+    setJoinOpen(true);
+  }
+
+  function submitJoinCode(keepCode: () => void) {
+    const resume = () => {
+      keepCode();
+      setJoinOpen(false);
+      onAccepted?.();
+      router.push("/join" as Route);
+    };
+    if (requestNavigation("/join", resume)) resume();
+  }
 
   function choose(orgId: string, paused: boolean) {
     setOpen(false);
@@ -160,166 +194,193 @@ export function OrganizationMenu({
   }
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger
-        render={
-          <button
-            type="button"
-            aria-label={
-              namePending
-                ? "Organization"
-                : switching
-                  ? `Switching from ${name}`
-                  : `Organization: ${name}`
-            }
-            aria-busy={switching || undefined}
-            disabled={suspended || switching}
-            title={namePending ? undefined : name}
-            className={cn(
-              "hover:bg-sidebar-accent focus-visible:outline-ring flex min-h-11 items-center gap-1 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait",
-              iconOnly
-                ? "min-w-11 shrink-0 justify-center xl:min-h-8 xl:min-w-8"
-                : "min-w-0 flex-1 px-1 xl:min-h-10",
-            )}
-          />
-        }
-      >
-        {iconOnly ? (
-          switching ? null : (
-            mark
-          )
-        ) : namePending ? (
-          <span aria-hidden="true" className="min-w-0 flex-1 py-1">
-            <SkeletonText size="label" width={112} />
-          </span>
-        ) : (
-          // The full name shows; it wraps to two lines before it truncates.
-          <span
-            className={cn(
-              "line-clamp-2 min-w-0 flex-1 font-semibold wrap-anywhere",
-              compact ? "text-base leading-5" : "text-sm leading-5",
-            )}
-          >
-            {switching ? "Switching…" : name}
-          </span>
-        )}
-        {iconOnly && !switching ? null : switching ? (
-          <LoaderCircle
-            aria-hidden="true"
-            className="text-sidebar-muted size-4 shrink-0 animate-spin motion-reduce:animate-none"
-          />
-        ) : (
-          <ChevronsUpDown
-            aria-hidden="true"
-            className="text-sidebar-muted size-4 shrink-0"
-          />
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        aria-label="Organizations"
-        className="w-72 max-w-[calc(100vw-2rem)]"
-      >
-        {iconOnly ? (
-          <>
-            <DropdownMenuItem
-              render={
-                <GuardedWorkspaceLink
-                  href={WORKSPACE_HOME}
-                  onAcceptedNavigate={() => setOpen(false)}
-                />
+    <>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger
+          render={
+            <button
+              type="button"
+              aria-label={
+                namePending
+                  ? "Organization"
+                  : switching
+                    ? `Switching from ${name}`
+                    : `Organization: ${name}`
               }
+              aria-busy={switching || undefined}
+              disabled={suspended || switching}
+              title={namePending ? undefined : name}
+              className={cn(
+                "hover:bg-sidebar-accent focus-visible:outline-ring flex min-h-11 items-center gap-1 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait",
+                iconOnly
+                  ? "min-w-11 shrink-0 justify-center xl:min-h-8 xl:min-w-8"
+                  : "min-w-0 flex-1 px-1 xl:min-h-10",
+              )}
+            />
+          }
+        >
+          {iconOnly ? (
+            switching ? null : (
+              mark
+            )
+          ) : namePending ? (
+            <span aria-hidden="true" className="min-w-0 flex-1 py-1">
+              <SkeletonText size="label" width={112} />
+            </span>
+          ) : (
+            // The full name shows; it wraps to two lines before it truncates.
+            <span
+              className={cn(
+                "line-clamp-2 min-w-0 flex-1 font-semibold wrap-anywhere",
+                compact ? "text-base leading-5" : "text-sm leading-5",
+              )}
             >
-              <House aria-hidden="true" />
-              Workspace home
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        ) : null}
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-muted-foreground px-2 py-1 text-xs font-medium">
-            Organizations
-          </DropdownMenuLabel>
-          {identity.isPending ? (
-            <OrganizationMenuSkeleton />
-          ) : memberships.length === 0 ? (
+              {switching ? "Switching…" : name}
+            </span>
+          )}
+          {iconOnly && !switching ? null : switching ? (
+            <LoaderCircle
+              aria-hidden="true"
+              className="text-sidebar-muted size-4 shrink-0 animate-spin motion-reduce:animate-none"
+            />
+          ) : (
+            <ChevronsUpDown
+              aria-hidden="true"
+              className="text-sidebar-muted size-4 shrink-0"
+            />
+          )}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          aria-label="Organizations"
+          className="w-72 max-w-[calc(100vw-2rem)]"
+        >
+          {iconOnly ? (
             <>
-              <p
-                className="text-muted-foreground px-2 py-2 text-sm"
-                role="status"
-              >
-                Organizations could not be loaded.
-              </p>
               <DropdownMenuItem
-                closeOnClick={false}
-                onClick={() => void identity.refetch()}
+                render={
+                  <GuardedWorkspaceLink
+                    href={WORKSPACE_HOME}
+                    onAcceptedNavigate={() => setOpen(false)}
+                  />
+                }
               >
-                Try again
+                <House aria-hidden="true" />
+                Workspace home
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="text-muted-foreground px-2 py-1 text-xs font-medium">
+              Organizations
+            </DropdownMenuLabel>
+            {identity.isPending ? (
+              <OrganizationMenuSkeleton />
+            ) : memberships.length === 0 ? (
+              <>
+                <p
+                  className="text-muted-foreground px-2 py-2 text-sm"
+                  role="status"
+                >
+                  Organizations could not be loaded.
+                </p>
+                <DropdownMenuItem
+                  closeOnClick={false}
+                  onClick={() => void identity.refetch()}
+                >
+                  Try again
+                </DropdownMenuItem>
+              </>
+            ) : null}
+            {memberships.map((organization) => {
+              const selected = organization.orgId === organizationId;
+              const paused = organization.paused === true;
+              return (
+                <DropdownMenuItem
+                  key={organization.orgId}
+                  aria-current={selected ? "true" : undefined}
+                  disabled={paused}
+                  onClick={
+                    paused
+                      ? undefined
+                      : () => choose(organization.orgId, paused)
+                  }
+                >
+                  <Check
+                    aria-hidden="true"
+                    className={cn("shrink-0", selected ? "" : "invisible")}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{organization.name}</span>
+                    <span className="text-muted-foreground block text-xs">
+                      {paused
+                        ? "Paused"
+                        : membershipRoleLabels[organization.role]}
+                      {selected ? (
+                        <span className="sr-only"> (current)</span>
+                      ) : null}
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuGroup>
+          {invitations.length > 0 ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                render={
+                  <GuardedWorkspaceLink
+                    href={"/auth/setup" as Route}
+                    onAcceptedNavigate={() => {
+                      setOpen(false);
+                      onAccepted?.();
+                    }}
+                  />
+                }
+              >
+                <MailOpen aria-hidden="true" />
+                {invitations.length === 1
+                  ? "1 invitation"
+                  : `${invitations.length} invitations`}
               </DropdownMenuItem>
             </>
           ) : null}
-          {memberships.map((organization) => {
-            const selected = organization.orgId === organizationId;
-            const paused = organization.paused === true;
-            return (
-              <DropdownMenuItem
-                key={organization.orgId}
-                aria-current={selected ? "true" : undefined}
-                disabled={paused}
-                onClick={
-                  paused ? undefined : () => choose(organization.orgId, paused)
-                }
-              >
-                <Check
-                  aria-hidden="true"
-                  className={cn("shrink-0", selected ? "" : "invisible")}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{organization.name}</span>
-                  <span className="text-muted-foreground block text-xs">
-                    {paused
-                      ? "Paused"
-                      : membershipRoleLabels[organization.role]}
-                    {selected ? (
-                      <span className="sr-only"> (current)</span>
-                    ) : null}
-                  </span>
-                </span>
+          {cloud ? (
+            <Suspense fallback={null}>
+              <MyJoinRequests />
+            </Suspense>
+          ) : null}
+          {cloud ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={openJoinDialog}>
+                <Link2 aria-hidden="true" />
+                Join with a link
               </DropdownMenuItem>
-            );
-          })}
-        </DropdownMenuGroup>
-        {invitations.length > 0 ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              render={
-                <GuardedWorkspaceLink
-                  href={"/auth/setup" as Route}
-                  onAcceptedNavigate={() => {
-                    setOpen(false);
-                    onAccepted?.();
-                  }}
-                />
-              }
-            >
-              <MailOpen aria-hidden="true" />
-              {invitations.length === 1
-                ? "1 invitation"
-                : `${invitations.length} invitations`}
-            </DropdownMenuItem>
-          </>
-        ) : null}
-        {canCreate ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={startCreate}>
-              <Plus aria-hidden="true" />
-              Create an organization
-            </DropdownMenuItem>
-          </>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+            </>
+          ) : null}
+          {canCreate ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={startCreate}>
+                <Plus aria-hidden="true" />
+                Create an organization
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {joinUsed ? (
+        <Suspense fallback={null}>
+          <JoinWithLinkDialog
+            open={joinOpen}
+            onOpenChange={setJoinOpen}
+            onSubmitCode={submitJoinCode}
+          />
+        </Suspense>
+      ) : null}
+    </>
   );
 }

@@ -56,11 +56,31 @@ const rows = [
     memberships: [harbor],
     opens: null,
   },
+  {
+    name: "the only organization of a cloud account opens, also when nothing is stored",
+    stored: null,
+    memberships: [harbor],
+    only: true,
+    opens: harbor.orgId,
+  },
+  {
+    name: "the paused only organization of a cloud account shows the chooser",
+    stored: harbor.orgId,
+    memberships: [],
+    only: true,
+    opens: null,
+  },
 ] as const;
 
 for (const row of rows)
   test(`UF-C13.2 ${row.name}`, () => {
-    expect(lastOrganizationToOpen(row.stored, row.memberships)).toBe(row.opens);
+    expect(
+      lastOrganizationToOpen(
+        row.stored,
+        row.memberships,
+        "only" in row && row.only,
+      ),
+    ).toBe(row.opens);
   });
 
 test("UF-C13.3 a refused automatic open names its reason", () => {

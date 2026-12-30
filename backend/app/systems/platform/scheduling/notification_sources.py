@@ -6,6 +6,7 @@ from sqlalchemy import Select, and_, false, or_, select, true
 from sqlalchemy.orm import Session, aliased
 
 from app.core.config import get_settings
+from app.systems.access.invite_links.models import OrganizationJoinRequest
 from app.systems.access.policy.checks import module_filter
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.membership import require_current_membership
@@ -166,6 +167,25 @@ def additional_notification_ids(db: Session, user: User) -> Select[UUID]:
             new_owner_membership.is_deleted.is_(False),
         )
     )
+    join_request = (
+        select(InAppNotification.id)
+        .join(
+            OrganizationJoinRequest,
+            and_(
+                OrganizationJoinRequest.id == InAppNotification.subject_id,
+                OrganizationJoinRequest.org_id == InAppNotification.org_id,
+            ),
+        )
+        .where(
+            InAppNotification.kind == NotificationKind.JOIN_REQUEST,
+            InAppNotification.subject_type == "join_request",
+            InAppNotification.work_id.is_(None),
+            OrganizationJoinRequest.is_deleted.is_(False),
+            OrganizationJoinRequest.deleted_at.is_(None),
+            OrganizationJoinRequest.status == "waiting",
+            true() if role == UserRole.ADMIN.value else false(),
+        )
+    )
     return select(InAppNotification.id).where(
         or_(
             InAppNotification.id.in_(failed_report),
@@ -176,6 +196,7 @@ def additional_notification_ids(db: Session, user: User) -> Select[UUID]:
             InAppNotification.id.in_(access),
             InAppNotification.id.in_(owner_offer),
             InAppNotification.id.in_(owner_changed),
+            InAppNotification.id.in_(join_request),
             InAppNotification.id.in_(automation),
             InAppNotification.id.in_(visible_notification_ids(db, user)),
         )

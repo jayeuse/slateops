@@ -15,12 +15,15 @@ from uuid6 import uuid7
 
 from app.common.dependencies import get_current_user
 from app.common.dependencies.auth import require_admin
+from app.core.config import get_settings
 from app.core.database.session import get_db
+from app.systems.access.auth.rules_router import only_in_the_cloud
 from app.systems.access.users.models import User
 from app.systems.manage.audit.models import AuditAction, AuditLog, SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import append_security_event
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.server.access import only_on_premise
 from tests.conftest import create_member, create_organization
 from tests.organization_scope_support import scoped_override
 from tests.route_app_support import route_app
@@ -35,14 +38,15 @@ def _depends_on(dependant: Dependant, target: Any) -> bool:
     )
 
 
-def _administrator_routes(application: FastAPI) -> list[tuple[str, str]]:
-    """Every route that requires an administrator, with placeholder path values.
+def _administrator_routes(application: FastAPI, other_mode: Any) -> dict[tuple[str, str], int]:
+    """Every route that requires an administrator, and its answer to one of another organization.
 
     Dependencies are resolved before path and body validation, so a refused
-    administrator is answered with 403 whatever the placeholders are.
+    administrator is answered with 403 whatever the placeholders are. A route that
+    exists only in the ``other_mode`` answers 404 to everyone.
     """
 
-    routes = set()
+    routes = {}
     for included in application.routes:
         # Included routers expose their routes with the full prefixed path.
         contexts = getattr(included, "effective_route_contexts", None)
@@ -50,8 +54,10 @@ def _administrator_routes(application: FastAPI) -> list[tuple[str, str]]:
             route = context.original_route
             if isinstance(route, APIRoute) and _depends_on(route.dependant, require_admin):
                 path = re.sub(r"\{[^}/]+\}", str(uuid7()), context.path)
-                routes.update((method, path) for method in route.methods - {"HEAD", "OPTIONS"})
-    return sorted(routes)
+                refusal = 404 if _depends_on(route.dependant, other_mode) else 403
+                for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
+                    routes[method, path] = refusal
+    return routes
 
 
 @pytest.fixture
@@ -81,16 +87,24 @@ def _client(db: Session, actor: User, organization: WorkspaceProfile) -> TestCli
     return TestClient(application)
 
 
+@pytest.mark.parametrize(
+    ("mode", "other_mode"),
+    [("on_premise", only_in_the_cloud), ("cloud", only_on_premise)],
+)
 def test_every_administrator_route_refuses_an_administrator_of_another_organization(
     two_organizations: tuple[Session, User, WorkspaceProfile, WorkspaceProfile],
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+    other_mode: Any,
 ) -> None:
+    monkeypatch.setattr(get_settings(), "deployment_mode", mode)
     db, actor, _home, visited = two_organizations
-    routes = _administrator_routes(route_app())
-    assert len(routes) > 20, routes
+    routes = _administrator_routes(route_app(), other_mode)
+    assert sum(refusal == 403 for refusal in routes.values()) > 20, routes
     with _client(db, actor, visited) as client:
         answered = {(method, path): client.request(method, path).status_code
                     for method, path in routes}
-    assert {route: code for route, code in answered.items() if code != 403} == {}
+    assert {route: code for route, code in answered.items() if code != routes[route]} == {}
 
 
 def test_the_same_account_still_administers_its_own_organization(

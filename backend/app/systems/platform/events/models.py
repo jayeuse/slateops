@@ -57,6 +57,8 @@ _ADMINISTRATOR_ENTITIES = frozenset(
     {
         "audit_logs",
         "files",
+        "organization_invite_links",
+        "organization_join_requests",
         "security_events",
         "users",
         "backup_policies",

@@ -465,6 +465,9 @@ export function notificationTitleOptions(item: Notification, userId?: string) {
           case "invitation-accepted":
             title = "Invitation accepted";
             break;
+          case "join-request":
+            title = "Someone wants to join";
+            break;
           case "sandbox-published":
             title = `Sandbox version ${item.versionSequence} published`;
             break;

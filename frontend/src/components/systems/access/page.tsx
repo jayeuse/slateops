@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -60,6 +61,13 @@ import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { apiErrorReference } from "@/lib/api-errors";
 import { isCloud } from "@/lib/auth-api";
 
+// Loaded only when an administrator opens Invite links in the cloud.
+const InviteLinksView = lazy(() =>
+  import("./components/invite-links-view").then((module) => ({
+    default: module.InviteLinksView,
+  })),
+);
+
 const accessViews = {
   security: {
     title: "Security",
@@ -80,6 +88,10 @@ const accessViews = {
     title: "Groups",
     description: "",
   },
+  "invite-links": {
+    title: "Invite links",
+    description: "Links and requests to join this organization.",
+  },
 } as const;
 
 type AccessView = keyof typeof accessViews;
@@ -95,10 +107,12 @@ function isAccessView(value: string | null): value is AccessView {
 function viewFor(
   access: Exclude<AccessNavigation, "none">,
   searchParams: URLSearchParams,
+  cloud: boolean,
 ): AccessView {
   if (access === "groups") return "groups";
   const requested = searchParams.get("view");
-  if (isAccessView(requested)) return requested;
+  if (isAccessView(requested) && (requested !== "invite-links" || cloud))
+    return requested;
   return searchParams.has("user") ? "people" : "overview";
 }
 
@@ -214,7 +228,7 @@ function AccessControlCenter() {
   const view =
     shownAccess === null || shownAccess === "none"
       ? null
-      : viewFor(shownAccess, searchParams);
+      : viewFor(shownAccess, searchParams, cloud);
   const copy = view === null ? null : accessViews[view];
   const overviewMeta = useOverviewMeta(view === "overview");
   const description =
@@ -267,12 +281,20 @@ function AccessControlCenter() {
         loading={shownAccess === null}
         label="Loading Access…"
         skeleton={<Skeleton className="h-40 w-full" />}
-        className={view === "security" ? undefined : "access-fill"}
+        className={
+          view === "security" || view === "invite-links"
+            ? undefined
+            : "access-fill"
+        }
       >
         <div
           inert={verifying}
           aria-busy={verifying}
-          className={view === "security" ? undefined : "access-fill"}
+          className={
+            view === "security" || view === "invite-links"
+              ? undefined
+              : "access-fill"
+          }
         >
           {view === "groups" && blocked ? (
             <Alert className="mb-3 shrink-0">{blocked.notice}</Alert>
@@ -281,6 +303,10 @@ function AccessControlCenter() {
             <PeopleView cloud={cloud} />
           ) : view === "groups" ? (
             <GroupsView mode={shownAccess === "all" ? "admin" : "manager"} />
+          ) : view === "invite-links" && cloud && shownAccess === "all" ? (
+            <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+              <InviteLinksView />
+            </Suspense>
           ) : view === "overview" ? (
             <OverviewView cloud={cloud} />
           ) : null}
@@ -291,7 +317,7 @@ function AccessControlCenter() {
     <AccessFrame
       title={copy?.title ?? "Access"}
       description={description}
-      still={view !== null}
+      still={view !== null && view !== "invite-links"}
       verifying={verifying}
     >
       <AccessVerifyingProvider verifying={verifying}>

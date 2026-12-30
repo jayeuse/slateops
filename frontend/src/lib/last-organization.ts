@@ -14,14 +14,18 @@ export type OpenRefusalKind =
 /**
  * The organization this browser opened last, when it is one of this
  * account's memberships and the account has several; otherwise null, and the
- * chooser shows. A value another account stored in the same browser is not a
+ * chooser shows. `only` marks the single organization of a cloud account, which
+ * opens without a chooser: an approved join request leaves the session without
+ * an organization. A value another account stored in the same browser is not a
  * membership, so it never opens. The membership's own id is returned, never
  * the stored text.
  */
 export function lastOrganizationToOpen(
   stored: string | null,
   memberships: readonly Membership[],
+  only = false,
 ): string | null {
+  if (only) return memberships[0]?.orgId ?? null;
   if (!stored || !isUuidShaped(stored) || memberships.length < 2) return null;
   const wanted = stored.toLowerCase();
   return (

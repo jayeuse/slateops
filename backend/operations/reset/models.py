@@ -92,6 +92,8 @@ APPLICATION_TABLES = (
     "memberships",
     "module_guards",
     "modules",
+    "organization_invite_links",
+    "organization_join_requests",
     "organizations",
     "platform_operators",
     "platform_settings",
@@ -254,6 +256,8 @@ DELETE_ORDER = (
     "fields",
     "modules",
     "departments",
+    "organization_join_requests",
+    "organization_invite_links",
     "memberships",
     "organizations",
 )

@@ -30,6 +30,7 @@ import {
   submitRegistration,
   type RegistrationConfig,
 } from "@/lib/auth-api";
+import { hasPendingJoinCode } from "@/components/join/join-rules";
 import { useErrorText } from "@/lib/use-error-text";
 
 import {
@@ -248,6 +249,11 @@ export function RegistrationScreen() {
               </a>
               .
             </p>
+            {hasPendingJoinCode() ? (
+              <p className="text-muted-foreground text-sm">
+                After you make your account, open the invite link again.
+              </p>
+            ) : null}
             <Button
               type="button"
               variant="outline"

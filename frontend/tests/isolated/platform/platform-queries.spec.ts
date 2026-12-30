@@ -107,6 +107,13 @@ const notices = {
     subjectType: "user",
     scheduledFor: null,
   },
+  joinRequest: {
+    ...common,
+    subjectId: ids.otherUser,
+    kind: "join-request",
+    subjectType: "join_request",
+    scheduledFor: null,
+  },
   sandboxPublished: {
     ...common,
     subjectId: ids.revision,
@@ -286,6 +293,12 @@ const titles: {
     name: "an accepted invitation reads no person",
     item: notices.invitationAccepted,
     title: "Invitation accepted",
+    reads: [],
+  },
+  {
+    name: "a join request reads no person",
+    item: notices.joinRequest,
+    title: "Someone wants to join",
     reads: [],
   },
   {

@@ -14481,6 +14481,203 @@
         "title": "InvitationResponse",
         "type": "object"
       },
+      "InviteLinkCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "approval": {
+            "default": true,
+            "title": "Approval",
+            "type": "boolean"
+          },
+          "days": {
+            "default": 7,
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "guest_access_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guest Access Ends At"
+          },
+          "max_uses": {
+            "default": 25,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Uses",
+            "type": "integer"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Note",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "member",
+              "guest"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "InviteLinkCreateRequest",
+        "type": "object"
+      },
+      "InviteLinkCreateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/InviteLinkItem"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "item"
+        ],
+        "title": "InviteLinkCreateResponse",
+        "type": "object"
+      },
+      "InviteLinkItem": {
+        "additionalProperties": false,
+        "properties": {
+          "approval": {
+            "title": "Approval",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "guest_access_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guest Access Ends At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "maker": {
+            "$ref": "#/components/schemas/InviteLinkMaker"
+          },
+          "max_uses": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Uses",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "member",
+              "guest"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "ended",
+              "full",
+              "off"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "uses": {
+            "minimum": 0.0,
+            "title": "Uses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "note",
+          "role",
+          "approval",
+          "ends_at",
+          "max_uses",
+          "uses",
+          "guest_access_ends_at",
+          "maker",
+          "status",
+          "created_at"
+        ],
+        "title": "InviteLinkItem",
+        "type": "object"
+      },
+      "InviteLinkListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InviteLinkItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "InviteLinkListResponse",
+        "type": "object"
+      },
+      "InviteLinkMaker": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "InviteLinkMaker",
+        "type": "object"
+      },
       "JobResponse": {
         "additionalProperties": false,
         "properties": {
@@ -14608,6 +14805,244 @@
         ],
         "title": "JobSort",
         "type": "string"
+      },
+      "JoinCodeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "JoinCodeRequest",
+        "type": "object"
+      },
+      "JoinOrganizationSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "JoinOrganizationSummary",
+        "type": "object"
+      },
+      "JoinPreviewResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "approval": {
+            "title": "Approval",
+            "type": "boolean"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/JoinOrganizationSummary"
+          },
+          "role": {
+            "enum": [
+              "member",
+              "guest"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "member",
+              "waiting",
+              "invited"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "organization",
+          "role",
+          "approval",
+          "state"
+        ],
+        "title": "JoinPreviewResponse",
+        "type": "object"
+      },
+      "JoinRequestItem": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "approval",
+              "guest",
+              "removed",
+              "paused"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "member",
+              "guest"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "note",
+          "reason",
+          "created_at"
+        ],
+        "title": "JoinRequestItem",
+        "type": "object"
+      },
+      "JoinRequestListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JoinRequestItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "JoinRequestListResponse",
+        "type": "object"
+      },
+      "JoinRequestNotificationResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "join-request",
+            "title": "Kind",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "scheduled_for": {
+            "title": "Scheduled For",
+            "type": "null"
+          },
+          "status": {
+            "enum": [
+              "unread",
+              "read"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_type": {
+            "const": "join_request",
+            "title": "Subject Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "scheduled_for",
+          "created_at",
+          "read_at",
+          "subject_type",
+          "subject_id",
+          "kind"
+        ],
+        "title": "JoinRequestNotificationResponse",
+        "type": "object"
+      },
+      "JoinResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "organization_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "result": {
+            "enum": [
+              "joined",
+              "waiting",
+              "member",
+              "invited"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "JoinResponse",
+        "type": "object"
       },
       "JsonValue": {},
       "KeysetListResponse_ServerAuditLogResponse_": {
@@ -16848,6 +17283,58 @@
         "title": "MuteUntil",
         "type": "object"
       },
+      "MyJoinRequestItem": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_name",
+          "status",
+          "created_at"
+        ],
+        "title": "MyJoinRequestItem",
+        "type": "object"
+      },
+      "MyJoinRequestListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyJoinRequestItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "MyJoinRequestListResponse",
+        "type": "object"
+      },
       "NotificationListResponse": {
         "properties": {
           "items": {
@@ -16863,6 +17350,7 @@
                   "comms-thread-reply": "#/components/schemas/CommsNotificationResponse",
                   "event-reminder": "#/components/schemas/EventReminderNotificationResponse",
                   "invitation-accepted": "#/components/schemas/InvitationAcceptedNotificationResponse",
+                  "join-request": "#/components/schemas/JoinRequestNotificationResponse",
                   "owner-changed": "#/components/schemas/OwnerChangedNotificationResponse",
                   "owner-offer": "#/components/schemas/OwnerOfferNotificationResponse",
                   "post-publish": "#/components/schemas/PostNotificationResponse",
@@ -16906,6 +17394,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/OwnerChangedNotificationResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/JoinRequestNotificationResponse"
                 },
                 {
                   "$ref": "#/components/schemas/AutomationNoticeNotificationResponse"
@@ -37110,6 +37601,451 @@
         ]
       }
     },
+    "/api/auth/invite-links": {
+      "get": {
+        "operationId": "auth_list_invite_links",
+        "parameters": [
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteLinkListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Invite Links",
+        "tags": [
+          "auth"
+        ]
+      },
+      "post": {
+        "operationId": "auth_create_invite_link",
+        "parameters": [
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteLinkCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteLinkCreateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Invite Link",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/invite-links/{link_id}/turn-off": {
+      "post": {
+        "operationId": "auth_turn_off_invite_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Turn Off Invite Link",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/join": {
+      "post": {
+        "operationId": "auth_join_by_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Join By Link",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/join-requests": {
+      "get": {
+        "operationId": "auth_list_join_requests",
+        "parameters": [
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinRequestListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Join Requests",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/join-requests/{request_id}/approve": {
+      "post": {
+        "operationId": "auth_approve_join_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Join Request",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/join-requests/{request_id}/decline": {
+      "post": {
+        "operationId": "auth_decline_join_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Join Request",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/join/preview": {
+      "post": {
+        "operationId": "auth_preview_invite_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Invite Link",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/leave-organization": {
       "post": {
         "operationId": "auth_leave_organization",
@@ -37637,6 +38573,73 @@
           }
         ],
         "summary": "Verify",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/my-join-requests": {
+      "get": {
+        "operationId": "auth_list_my_join_requests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyJoinRequestListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get My Join Requests",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/my-join-requests/{request_id}": {
+      "delete": {
+        "operationId": "auth_delete_my_join_request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete My Join Request",
         "tags": [
           "auth"
         ]
@@ -67725,6 +68728,7 @@
                       "comms-thread-reply": "#/components/schemas/CommsNotificationResponse",
                       "event-reminder": "#/components/schemas/EventReminderNotificationResponse",
                       "invitation-accepted": "#/components/schemas/InvitationAcceptedNotificationResponse",
+                      "join-request": "#/components/schemas/JoinRequestNotificationResponse",
                       "owner-changed": "#/components/schemas/OwnerChangedNotificationResponse",
                       "owner-offer": "#/components/schemas/OwnerOfferNotificationResponse",
                       "post-publish": "#/components/schemas/PostNotificationResponse",
@@ -67768,6 +68772,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/OwnerChangedNotificationResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/JoinRequestNotificationResponse"
                     },
                     {
                       "$ref": "#/components/schemas/AutomationNoticeNotificationResponse"

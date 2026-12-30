@@ -402,13 +402,18 @@ def consume_budgets(
     *,
     now_value: datetime | None = None,
     enforce: bool = True,
+    cleanup: bool = True,
 ) -> int | None:
-    """Consume one slot across all policies atomically; return Retry-After seconds when full."""
+    """Consume one slot across all policies atomically; return Retry-After seconds when full.
+
+    ``cleanup`` takes a second connection, so a caller that holds wide locks turns it off.
+    """
 
     if not enforce:
         return None
     timestamp = now(now_value)
-    cleanup_expired_buckets(now_value=timestamp)
+    if cleanup:
+        cleanup_expired_buckets(now_value=timestamp)
     keyed = sorted(
         ((rate_limit_fingerprint(policy.namespace, key, None), policy) for policy, key in items),
         key=lambda entry: entry[0],

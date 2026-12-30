@@ -5,6 +5,10 @@ from app.systems.access.identity.models import (  # noqa: F401
     IdentityRateLimitBucket,
     IdentitySession,
 )
+from app.systems.access.invite_links.models import (  # noqa: F401
+    OrganizationInviteLink,
+    OrganizationJoinRequest,
+)
 from app.systems.access.policy.models import Group, GroupAccess, GroupMember  # noqa: F401
 from app.systems.access.registration.models import (  # noqa: F401
     AccountRegistration,

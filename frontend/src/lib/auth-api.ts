@@ -81,6 +81,7 @@ const sessionRulesResponse = z.object({
 });
 const authMeResponse = z.object({
   id: z.string().uuid(),
+  email: z.string().optional(),
   username: z.string(),
   display_name: z.string().nullable(),
   avatar_file_id: z.string().uuid().nullable(),
@@ -173,6 +174,7 @@ export type PendingInvitation = OrganizationMembership & {
 };
 export type AuthMe = {
   id: string;
+  email?: string;
   username: string;
   displayName: string | null;
   avatarFileId: string | null;
@@ -225,6 +227,7 @@ function authMe(current: z.output<typeof authMeResponse>): AuthMe {
   const organization = current.current_organization;
   return {
     id: current.id,
+    email: current.email,
     username: current.username,
     displayName: current.display_name,
     avatarFileId: current.avatar_file_id,
@@ -521,6 +524,110 @@ export async function submitRegistration(
   return apiFetch("/auth/registration", schema, {
     method: "POST",
     body: JSON.stringify(request),
+    cache: "no-store",
+    signal,
+    refreshOnUnauthorized: false,
+  });
+}
+
+export type JoinPreviewState = "open" | "member" | "waiting" | "invited";
+export type JoinOrganizationPreview = {
+  organization: { name: string };
+  role: AccountRole;
+  approval: boolean;
+  state: JoinPreviewState;
+};
+export type JoinResultKind = "joined" | "waiting" | "member" | "invited";
+export type JoinResult = {
+  result: JoinResultKind;
+  organization_id: string | null;
+};
+export type MyJoinRequestStatus = "waiting" | "declined";
+export type MyJoinRequest = {
+  id: string;
+  organization_name: string;
+  status: MyJoinRequestStatus;
+  created_at: string;
+};
+export type MyJoinRequestsResponse = {
+  items: MyJoinRequest[];
+};
+
+/** Previews an invite link (cloud only; works signed out and signed in). */
+export async function previewJoin(
+  code: string,
+  signal?: AbortSignal,
+): Promise<JoinOrganizationPreview> {
+  const schema = z.strictObject({
+    organization: z.strictObject({
+      name: z.string().min(1),
+    }),
+    role: accountRoleSchema,
+    approval: z.boolean(),
+    state: z.enum(["open", "member", "waiting", "invited"]),
+  });
+  return apiFetch("/auth/join/preview", schema, {
+    method: "POST",
+    body: JSON.stringify({ code }),
+    cache: "no-store",
+    signal,
+    refreshOnUnauthorized: false,
+  });
+}
+
+/** Uses an invite link for the signed-in account (cloud only). */
+export async function joinWithCode(
+  code: string,
+  signal?: AbortSignal,
+): Promise<JoinResult> {
+  const schema = z
+    .strictObject({
+      result: z.enum(["joined", "waiting", "member", "invited"]),
+      organization_id: z.uuid().nullable(),
+    })
+    .refine((value) =>
+      value.result === "joined" || value.result === "member"
+        ? value.organization_id !== null
+        : value.organization_id === null,
+    );
+  return apiFetch("/auth/join", schema, {
+    method: "POST",
+    body: JSON.stringify({ code }),
+    cache: "no-store",
+    signal,
+    refreshOnUnauthorized: false,
+  });
+}
+
+/** Lists waiting and recent declined join requests of the signed-in person. */
+export async function listMyJoinRequests(
+  signal?: AbortSignal,
+): Promise<MyJoinRequestsResponse> {
+  const schema = z.strictObject({
+    items: z.array(
+      z.strictObject({
+        id: z.uuid(),
+        organization_name: z.string().min(1),
+        status: z.enum(["waiting", "declined"]),
+        created_at: z.iso.datetime({ offset: true }),
+      }),
+    ),
+  });
+  return apiFetch("/auth/my-join-requests", schema, {
+    cache: "no-store",
+    signal,
+    refreshOnUnauthorized: false,
+  });
+}
+
+/** Withdraws a waiting join request or hides a declined one. */
+export async function removeMyJoinRequest(
+  requestId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const id = z.uuid().parse(requestId);
+  await apiFetch(`/auth/my-join-requests/${encodeURIComponent(id)}`, z.null(), {
+    method: "DELETE",
     cache: "no-store",
     signal,
     refreshOnUnauthorized: false,

@@ -192,21 +192,22 @@ def test_documentation_is_only_exposed_under_api_in_development_and_test(
     assert test_client.get("/openapi.json").status_code == 404
 
 
+@pytest.mark.parametrize("page", ["join", "register"])
 def test_cloud_only_pages_return_404_on_premise_and_200_in_cloud(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, page: str
 ) -> None:
-    # Break: /register is served on premise or blocked in the cloud.
+    # Break: a page of the cloud is served on premise or blocked in the cloud.
     _write_export(tmp_path)
-    (tmp_path / "register.html").write_text("<html><body>Register</body></html>", encoding="utf-8")
+    (tmp_path / f"{page}.html").write_text("<html><body>Cloud page</body></html>", encoding="utf-8")
     (tmp_path / "server.html").write_text("<html><body>Server</body></html>", encoding="utf-8")
 
     on_prem = _static_client(monkeypatch, tmp_path, deployment_mode="on_premise")
-    missing_register = on_prem.get("/register")
-    assert missing_register.status_code == 404 and "Missing" in missing_register.text
-    assert on_prem.post("/register").status_code == 404
+    missing = on_prem.get(f"/{page}")
+    assert missing.status_code == 404 and "Missing" in missing.text
+    assert on_prem.post(f"/{page}").status_code == 404
     assert on_prem.get("/server").status_code == 200
 
     cloud = _static_client(monkeypatch, tmp_path, deployment_mode="cloud")
-    register = cloud.get("/register")
-    assert register.status_code == 200 and "Register" in register.text
-    assert cloud.post("/register").status_code == 405
+    shown = cloud.get(f"/{page}")
+    assert shown.status_code == 200 and "Cloud page" in shown.text
+    assert cloud.post(f"/{page}").status_code == 405

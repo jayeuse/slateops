@@ -37,6 +37,7 @@ def test_every_use_of_the_installation_account_right_is_known() -> None:
         "common/dependencies/auth.py:require_platform_operator",
         "systems/access/identity/mfa.py:unenroll_factor",
         "systems/access/identity/server_admin_recovery.py:_operator",
+        "systems/access/invite_links/requests.py:list_join_requests",
         "systems/access/users/account_operations.py:delete_user",
         "systems/access/users/account_operations.py:restore_user",
         "systems/access/users/account_operations.py:update_user",

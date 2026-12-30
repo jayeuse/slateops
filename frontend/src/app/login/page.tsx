@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -15,6 +16,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { getRegistration, getSessionStatus, signIn } from "@/lib/auth-api";
+import { hasPendingJoinCode } from "@/components/join/join-rules";
 import { loginFailureCause, loginFailureMessage } from "@/lib/login-failure";
 import { useErrorText } from "@/lib/use-error-text";
 
@@ -46,7 +48,9 @@ export default function LoginPage() {
       try {
         const session = await getSessionStatus(controller.signal);
         if (session.authenticated) {
-          const destination = await workspaceStartRoute();
+          const destination = hasPendingJoinCode()
+            ? ("/join" as Route)
+            : await workspaceStartRoute();
           if (!controller.signal.aborted) router.replace(destination);
         } else if (!controller.signal.aborted) {
           setCheckingSession(false);
@@ -77,7 +81,9 @@ export default function LoginPage() {
         setError("Finish setup using the link in your invitation email.");
         return;
       }
-      router.push(await workspaceStartRoute());
+      router.push(
+        hasPendingJoinCode() ? ("/join" as Route) : await workspaceStartRoute(),
+      );
     } catch (error) {
       setError(loginFailureMessage(error), loginFailureCause(error));
     } finally {
