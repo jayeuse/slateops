@@ -1,7 +1,9 @@
 """Remove sign-in accounts of an address that no finished local account uses (cloud only).
 
-One worker thread is the only caller, so two parts never replace the account of one address
-at the same time. A completion locks the local account until it commits; this code unbinds
+Only the account-email worker calls this, and only one process of the installation sends at a
+time (``only_sender`` in ``worker.py``), so two parts never replace the account of one address
+at the same time. The caller first ends or renews the registration of the address, so an older
+link completes nothing. A completion locks the local account until it commits; this code unbinds
 the account under the same lock before the sign-in service deletes it. So a completion either
 finishes first and keeps its account, or finds nothing to complete.
 """

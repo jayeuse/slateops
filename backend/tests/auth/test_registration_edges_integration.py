@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.systems.access.registration import service, worker
 from app.systems.access.registration.models import AccountRegistration, RegistrationCode
 from app.systems.access.users.models import Membership, User, UserStatus
@@ -202,3 +204,62 @@ def test_concurrent_requests_for_same_new_address_keep_one_row_and_both_return_2
             select(func.count(AccountRegistration.id)).where(AccountRegistration.email == email)
         )
         assert count == 1
+
+
+def test_two_processes_never_remove_the_sign_in_account_of_a_newer_link(
+    reg_env: RegEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Break: two API processes send at once, and the older round deletes the account that the
+    # newer link of the same address needs.
+    reg_env.set_policy(mode="open")
+    email = _new_email(reg_env, "two-processes")
+    assert (
+        reg_env.client.post(
+            "/api/auth/registration",
+            json={"email": email, "name": "Two Tabs", "terms_version": TERMS_VERSION},
+        ).status_code
+        == 202
+    )
+    monkeypatch.setattr(worker, "get_engine", lambda: reg_env.runtime)
+    monkeypatch.setattr(worker, "get_supabase_auth_client", lambda: reg_env.provider_client)
+    monkeypatch.setattr(worker, "assert_provider_instance", lambda *_a, **_kw: None)
+    monkeypatch.setattr(worker, "instance_target_for_process", lambda *_a, **_kw: None)
+    monkeypatch.setattr(worker, "_POLL_SECONDS", 1)
+    first_inside, release = threading.Event(), threading.Event()
+    real_clear = worker.clear_unfinished_accounts
+
+    def hold_first_round(*args: Any, **kwargs: Any) -> None:
+        if not first_inside.is_set():
+            first_inside.set()
+            assert release.wait(WAIT)
+        real_clear(*args, **kwargs)
+
+    monkeypatch.setattr(worker, "clear_unfinished_accounts", hold_first_round)
+    first, second = (worker.AccountEmailsWorker(get_settings()) for _ in range(2))
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        older_round = pool.submit(first.run_once)
+        try:
+            assert first_inside.wait(WAIT)
+            newest = uuid7()
+            with Session(reg_env.owner) as db:
+                row = db.scalar(
+                    select(AccountRegistration).where(AccountRegistration.email == email)
+                )
+                assert row is not None
+                row.provider_operation_id = newest
+                row.next_attempt_at = utc_now()
+                db.commit()
+            second.run_once()
+        finally:
+            release.set()
+        older_round.result(timeout=WAIT)
+    second.run_once()
+
+    [account] = [user for user in reg_env.provider.users.values() if user.email == email]
+    assert account.app_metadata["slateops_invitation_operation_id"] == str(newest)
+    assert account.invite_tokens
+    with Session(reg_env.owner) as db:
+        row = db.scalar(select(AccountRegistration).where(AccountRegistration.email == email))
+        assert row is not None and row.sent_at is not None
+        assert row.supabase_user_id == account.id

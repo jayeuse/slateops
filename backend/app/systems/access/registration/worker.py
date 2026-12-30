@@ -1,7 +1,8 @@
 """Cloud-only single worker that sends organization invitations and registrations."""
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -43,6 +44,7 @@ _SHUTDOWN_SECONDS = 5.0
 _BATCH_LIMIT = 50
 LEASE_DURATION = timedelta(minutes=5)
 MAX_REGISTRATION_ATTEMPTS = 8
+_SENDER_LOCK = "slateops:account-emails"
 
 _WAKE_LOCK = threading.Lock()
 _WAKE_TARGETS: list[Callable[[], None]] = []
@@ -295,6 +297,36 @@ def run_round(
     return handled
 
 
+@contextmanager
+def only_sender(stop: threading.Event) -> Iterator[bool]:
+    """Let one API process at a time send the emails of the installation.
+
+    Two rounds at once could replace the sign-in account that the other round just made. The
+    lock belongs to the connection, not to a transaction: no transaction stays open during a
+    provider call, and the lock ends when the process ends. A second process waits for the
+    current round, so an email that it was woken for still leaves in time.
+    """
+
+    key = func.hashtextextended(_SENDER_LOCK, 0)
+    with get_engine().connect() as connection:
+        held = False
+        for _ in range(_POLL_SECONDS):
+            held = bool(connection.scalar(select(func.pg_try_advisory_lock(key))))
+            connection.commit()
+            if held or stop.wait(1):
+                break
+        try:
+            yield held
+        finally:
+            if held:
+                try:
+                    connection.execute(select(func.pg_advisory_unlock(key)))
+                    connection.commit()
+                except Exception:
+                    connection.invalidate()  # ends the connection, and the lock with it
+                    raise
+
+
 class AccountEmailsWorker:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -323,7 +355,10 @@ class AccountEmailsWorker:
             with self._open_session() as db:
                 assert_instance_target(db.connection(), target, expected_user="slateops_runtime")
                 db.rollback()
-        return run_round(self._open_session, get_supabase_auth_client(), self._stop.is_set)
+        with only_sender(self._stop) as held:
+            if not held:
+                return 0
+            return run_round(self._open_session, get_supabase_auth_client(), self._stop.is_set)
 
     def start(self) -> None:
         if self._settings.deployment_mode != "cloud" or self._thread is not None:
