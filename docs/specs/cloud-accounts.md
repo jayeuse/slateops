@@ -53,12 +53,12 @@ Anyone gets an account, makes one organization or joins others, and has a licens
 - **L1. Who.** The owner and administrators make links in Access. The link gives the role member or guest, never administrator.
 - **L2. End.** The maker chooses when the link ends: 1 to 30 days, and 1 to 100 people. The page starts with 7 days and 25 people. The maker can turn a link off.
 - **L3. Guest links.** The maker is the sponsor of each guest, and chooses the end date of the guest access. The link stops when the maker is not an administrator anymore.
-- **L4. The code** has at least 128 random bits, stands after the `#` in the address, and is stored only as a hash. It shows once, when it is made. The page is never saved by the browser, sends no referrer, and has a limit of 300 tries in 10 minutes for one network address, because one office shares one address.
+- **L4. The code** has at least 128 random bits, stands after the `#` in the address, and is stored only as a hash. It shows once, when it is made. The page is never saved by the browser, sends no referrer, and has a limit of 300 tries in 10 minutes for one network address, because one office shares one address. A signed-in person has an own limit of 60 tries. One person can send one organization five join requests in 24 hours.
 - **L5. Before joining,** the page shows the name of the organization and the role. The logo comes later, because the present logo address needs a member. It says that administrators will see the person's name and email.
 - **L6. Approval.** The person waits until an administrator approves. This is the default, and the maker can switch it off for one link. A waiting person sees nothing of the organization. A request has its own table, so the person cannot accept it for themselves.
 - **L7. No place.** The people limit counts at approval, or at joining when approval is off. The server locks the count and the uses of the link. Two people for the last place: one gets it, the other gets "This organization is full".
 - **L8. Special cases.** An active member goes to the organization, and the role does not change. A guest who uses a member link, and a removed or paused person, always needs an administrator.
-- **L9. What a new person sees.** The Company Board and the list of members, but no department. The page that makes a link says this.
+- **L9. What a new person sees.** The Company Board and the list of members, but no department. Groups of an earlier invitation or membership do not come back. The page that makes a link says this.
 
 ## Rules: plans and licenses
 

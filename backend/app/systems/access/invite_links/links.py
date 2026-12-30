@@ -65,6 +65,8 @@ _MAX_CODE_LENGTH = 128
 _CODE_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 # One office shares one address: 100 people (a full link) read, sign in and join.
 JOIN_SOURCE_POLICY = BudgetPolicy("join-source", 300, timedelta(minutes=10))
+# A signed-in person has an own limit, so others at the same address cannot use it up.
+JOIN_ACCOUNT_POLICY = BudgetPolicy("join-account", 60, timedelta(minutes=10))
 
 
 def no_store_error(
@@ -113,22 +115,29 @@ def invite_link_url(code: str) -> str:
     return f"{get_settings().public_origin}/join#{code}"
 
 
-def enforce_join_rate_limit(
-    db: Session, *, source: str | None, now: datetime, enforce: bool
-) -> None:
-    """Commit one source try against the join budget of its address before checking the code."""
-
-    retry_after = consume_budgets(
-        db, ((JOIN_SOURCE_POLICY, source_network(source)),), now_value=now, enforce=enforce
+def join_limited(retry_after: int) -> HTTPException:
+    return no_store_error(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "join_limited",
+        "Too many tries. Wait, then try again.",
+        retry_after=retry_after,
     )
+
+
+def enforce_join_rate_limit(
+    db: Session, *, source: str | None, now: datetime, enforce: bool, account: UUID | None = None
+) -> None:
+    """Commit one try against the budget of the account, or of the address when signed out."""
+
+    item = (
+        (JOIN_SOURCE_POLICY, source_network(source))
+        if account is None
+        else (JOIN_ACCOUNT_POLICY, str(account))
+    )
+    retry_after = consume_budgets(db, (item,), now_value=now, enforce=enforce)
     db.commit()
     if retry_after is not None:
-        raise no_store_error(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "join_limited",
-            "Too many tries. Wait, then try again.",
-            retry_after=retry_after,
-        )
+        raise join_limited(retry_after)
 
 
 def link_status(

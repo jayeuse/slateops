@@ -13,12 +13,14 @@ from sqlalchemy.orm import Session
 from app.common.dependencies.auth import CurrentIdentity, lock_administrator_changes
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import scope_session
+from app.systems.access.identity.rate_limits import BudgetPolicy, consume_budgets
 from app.systems.access.invite_links.links import (
     active_admin_map,
     count_link_uses,
     enforce_join_rate_limit,
     hash_code,
     invite_link_invalid,
+    join_limited,
     link_is_working,
     lock_users,
     record_invite_event,
@@ -50,6 +52,8 @@ from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.platform.scheduling.notification_creation import notify_join_request
 
 DECLINED_VISIBLE_DAYS = 14
+# A withdrawn request frees the link, but each request stays stored and sends notices.
+JOIN_REQUEST_POLICY = BudgetPolicy("join-request", 5, timedelta(hours=24))
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,7 +174,13 @@ def preview_invite_link(
     enforce_rate_limit: bool,
 ) -> JoinPreviewResponse:
     now = utc_now()
-    enforce_join_rate_limit(db, source=source, now=now, enforce=enforce_rate_limit)
+    enforce_join_rate_limit(
+        db,
+        source=source,
+        now=now,
+        enforce=enforce_rate_limit,
+        account=None if identity is None else identity.user.id,
+    )
     try:
         digest = hash_code(raw_code)
     except ValueError as error:
@@ -232,7 +242,9 @@ def join_by_link(
 ) -> JoinResponse:
     now = utc_now()
     actor_id = identity.user.id
-    enforce_join_rate_limit(db, source=source, now=now, enforce=enforce_rate_limit)
+    enforce_join_rate_limit(
+        db, source=source, now=now, enforce=enforce_rate_limit, account=actor_id
+    )
     if refused_as_member(db, actor_id):
         db.rollback()
         raise invite_link_invalid()
@@ -245,16 +257,9 @@ def join_by_link(
         db.rollback()
         raise invite_link_invalid()
     scope_session(db, org_id)
-    hint_maker_id = db.scalar(
-        select(OrganizationInviteLink.maker_user_id).where(
-            OrganizationInviteLink.org_id == org_id,
-            OrganizationInviteLink.code_hash == digest,
-            OrganizationInviteLink.is_deleted.is_(False),
-        )
-    )
-    if hint_maker_id is None:
-        db.rollback()
-        raise invite_link_invalid()
+    # A link that does not work ends here, before any lock of the organization.
+    _, hint = _load_working_link(db, org_id, digest, now=now, for_update=False)
+    hint_maker_id = hint.maker_user_id
     lock_projection(db)
     lock_administrator_changes(db, exclusive=True, org_id=org_id)
     membership_groups = lock_membership_groups(db, actor_id)
@@ -308,6 +313,12 @@ def join_by_link(
         db.rollback()
         return JoinResponse(result="invited", organization_id=None)
     if decision.reason is not None:
+        retry_after = consume_budgets(
+            db, ((JOIN_REQUEST_POLICY, f"{org.id}:{actor_id}"),), now_value=now
+        )
+        if retry_after is not None:
+            db.rollback()
+            raise join_limited(retry_after)
         request_row = OrganizationJoinRequest(
             org_id=org.id,
             link_id=link.id,

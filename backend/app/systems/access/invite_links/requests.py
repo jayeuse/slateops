@@ -135,15 +135,13 @@ def activate_link_membership(
     now: datetime,
     notify_admins_joined: bool,
 ) -> Membership:
-    """Create or reactivate a membership using the accepted-invitation lifecycle rules."""
+    """Create or reactivate a membership using the accepted-invitation lifecycle rules.
+
+    A link gives its role only (L9), so groups of an earlier membership or invitation end.
+    """
 
     before = snapshot_access(db, (target,))
     membership = existing or Membership(org_id=org_id, user_id=target.id)
-    clear_groups = existing is not None and (
-        existing.is_deleted
-        or existing.status == UserStatus.DISABLED.value
-        or (existing.role == UserRole.GUEST.value and role == UserRole.MEMBER.value)
-    )
     if existing is not None and existing.is_deleted:
         membership.worksheets_released_at = now
     membership.role = role
@@ -164,7 +162,7 @@ def activate_link_membership(
     db.add(membership)
     db.flush()
     accepted_mfa_episode(db, membership, now)
-    if clear_groups:
+    if existing is not None:
         leave_groups(db, target, membership_groups, actor_id)
     initialize_observation(db, target.id)
     if notify_admins_joined:

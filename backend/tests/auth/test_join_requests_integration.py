@@ -30,6 +30,9 @@ from app.systems.access.identity.models import (
     IdentityRateLimitBucket,
     IdentitySession,
 )
+from app.systems.access.invite_links import joining
+from app.systems.access.invite_links import links as invite_links
+from app.systems.access.invite_links import requests as invite_requests
 from app.systems.access.invite_links import router as invite_links_router
 from app.systems.access.invite_links.models import (
     OrganizationInviteLink,
@@ -579,3 +582,119 @@ def test_a5_decline_and_withdraw_free_the_link_use_and_my_requests(
     assert rw.client.post(
         "/api/auth/join", json={"code": code}, headers=rw.headers(third.id)
     ).status_code == 200
+
+
+@pytest.mark.parametrize("approval", [False, True])
+def test_a_link_never_brings_the_groups_of_an_earlier_invitation(
+    request_world: RequestWorld, approval: bool
+) -> None:
+    # Break: a cancelled invitation keeps its groups, and a link then makes them active (L9).
+    rw = request_world
+    rw.set_owner_limits(seats=10, guests=5)
+    code, _ = rw.create_link(role="member", approval=approval, max_uses=5)
+    invited = rw.make_person(role="member", status="pending", display_name="Invited Before")
+    with Session(rw.policy.owner) as db:
+        group = Group(org_id=rw.org_id, name=f"Payroll {uuid7().hex[:6]}")
+        db.add(group)
+        db.flush()
+        db.add(GroupMember(org_id=rw.org_id, group_id=group.id, user_id=invited.id))
+        membership = db.scalars(
+            select(Membership).where(
+                Membership.org_id == rw.org_id, Membership.user_id == invited.id
+            )
+        ).one()
+        membership.invitation_sent_at = None
+        membership.invitation_accepted_at = None
+        db.commit()
+
+    joined = rw.client.post("/api/auth/join", json={"code": code}, headers=rw.headers(invited.id))
+    assert joined.status_code == 200, joined.text
+    assert joined.json()["result"] == ("waiting" if approval else "joined")
+    if approval:
+        [item] = rw.client.get(
+            "/api/auth/join-requests", headers=rw.org_headers(rw.owner_id)
+        ).json()["items"]
+        assert rw.client.post(
+            f"/api/auth/join-requests/{item['id']}/approve", headers=rw.org_headers(rw.owner_id)
+        ).status_code == 204
+    with Session(rw.policy.owner) as db:
+        member = db.scalars(
+            select(Membership).where(
+                Membership.org_id == rw.org_id, Membership.user_id == invited.id
+            )
+        ).one()
+        assert (member.status, member.role) == ("active", "member")
+        assert (
+            db.scalars(
+                select(GroupMember.group_id).where(
+                    GroupMember.org_id == rw.org_id, GroupMember.user_id == invited.id
+                )
+            ).all()
+            == []
+        )
+
+
+def test_one_person_can_ask_one_organization_five_times_in_a_day(
+    request_world: RequestWorld,
+) -> None:
+    # Break: ask and withdraw in a loop fills the organization with requests and notices.
+    rw = request_world
+    code, _ = rw.create_link(approval=True, max_uses=1)
+    asker = rw.make_person(display_name="Asker")
+    for _ in range(5):
+        asked = rw.client.post("/api/auth/join", json={"code": code}, headers=rw.headers(asker.id))
+        assert asked.status_code == 200, asked.text
+        [mine] = rw.client.get(
+            "/api/auth/my-join-requests", headers=rw.headers(asker.id)
+        ).json()["items"]
+        assert rw.client.delete(
+            f"/api/auth/my-join-requests/{mine['id']}", headers=rw.headers(asker.id)
+        ).status_code == 204
+    limited = rw.client.post("/api/auth/join", json={"code": code}, headers=rw.headers(asker.id))
+    assert limited.status_code == 429
+    assert limited.json()["detail"]["code"] == "join_limited"
+    assert int(limited.headers["Retry-After"]) > 3600
+    with Session(rw.policy.owner) as db:
+        asked_rows = db.scalars(
+            select(OrganizationJoinRequest.id).where(
+                OrganizationJoinRequest.org_id == rw.org_id,
+                OrganizationJoinRequest.user_id == asker.id,
+            )
+        ).all()
+        assert len(asked_rows) == 5
+    # Another person is not limited by it.
+    other = rw.make_person(display_name="Other")
+    assert rw.client.post(
+        "/api/auth/join", json={"code": code}, headers=rw.headers(other.id)
+    ).status_code == 200
+
+
+def test_a_member_is_refused_before_a_request_is_read_and_a_dead_link_takes_no_lock(
+    request_world: RequestWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Break: a member learns which requests exist, or a dead link holds up the organization.
+    rw = request_world
+    code, link_id = rw.create_link(approval=True)
+    person = rw.make_person(display_name="Holder")
+
+    def no_lock(_db: object) -> None:
+        raise AssertionError("no organization lock is allowed here")
+
+    for module in (joining, invite_requests, invite_links):
+        monkeypatch.setattr(module, "lock_projection", no_lock)
+    for path in (
+        f"join-requests/{uuid7()}/approve",
+        f"join-requests/{uuid7()}/decline",
+        f"invite-links/{link_id}/turn-off",
+    ):
+        assert rw.client.post(
+            f"/api/auth/{path}", headers=rw.org_headers(rw.member_id)
+        ).status_code == 403, path
+    with Session(rw.policy.owner) as db:
+        link = db.get(OrganizationInviteLink, UUID(str(link_id)))
+        assert link is not None
+        link.turned_off_at = utc_now()
+        db.commit()
+    dead = rw.client.post("/api/auth/join", json={"code": code}, headers=rw.headers(person.id))
+    assert dead.status_code == 404
+    assert dead.json()["detail"]["code"] == "invite_link_invalid"
