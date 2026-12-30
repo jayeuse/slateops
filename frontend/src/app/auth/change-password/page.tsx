@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 
 import { SignedOutFrame } from "@/components/signed-out/signed-out-frame";
 import { SignedOutPanel } from "@/components/signed-out/signed-out-panel";
+import {
+  PasswordRulesList,
+  usePasswordRules,
+} from "@/components/password-rules";
 import { workspaceStartRoute } from "@/components/workspace-start";
 import { changeAccountPassword } from "@/components/systems/platform/adapters/account-api";
 import { Alert } from "@/components/ui/alert";
@@ -18,11 +22,12 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
-import { getAuthMe, signOut } from "@/lib/auth-api";
+import { getAuthMe, isCloud, signOut } from "@/lib/auth-api";
 import {
   hasValidPasswordLength,
   passwordChangeErrorMessage,
 } from "@/lib/password-change";
+import { passwordRuleFailure } from "@/lib/password-rules";
 import { passwordsMatch } from "@/lib/recovery-token";
 import { useErrorText } from "@/lib/use-error-text";
 
@@ -52,6 +57,9 @@ export default function ChangePasswordPage() {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [lengthInvalid, setLengthInvalid] = useState(false);
+  const [rulesEnabled, setRulesEnabled] = useState(false);
+  const rules = usePasswordRules(rulesEnabled);
+  const [passwordRuleError, setPasswordRuleError] = useState("");
   const [mismatch, setMismatch] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useErrorText();
@@ -66,6 +74,7 @@ export default function ChangePasswordPage() {
           router.replace(await workspaceStartRoute());
           return;
         }
+        setRulesEnabled(isCloud(me));
         setChecking(false);
       } catch (caught) {
         if (controller.signal.aborted) return;
@@ -81,11 +90,21 @@ export default function ChangePasswordPage() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const validLength = hasValidPasswordLength(password);
-    setLengthInvalid(!validLength);
-    if (!validLength) {
-      document.getElementById("password")?.focus();
-      return;
+    if (rules) {
+      setLengthInvalid(false);
+      const failure = passwordRuleFailure(rules, password);
+      setPasswordRuleError(failure ?? "");
+      if (failure) {
+        document.getElementById("password")?.focus();
+        return;
+      }
+    } else {
+      const validLength = hasValidPasswordLength(password);
+      setLengthInvalid(!validLength);
+      if (!validLength) {
+        document.getElementById("password")?.focus();
+        return;
+      }
     }
     const matches = passwordsMatch(password, confirmation);
     setMismatch(!matches);
@@ -161,35 +180,52 @@ export default function ChangePasswordPage() {
               }
             />
           </Field>
-          <Field invalid={lengthInvalid}>
+          <Field invalid={rules ? Boolean(passwordRuleError) : lengthInvalid}>
             <FieldLabel htmlFor="password">New password</FieldLabel>
             <FieldControl
               render={
                 <Input
                   id="password"
-                  aria-invalid={lengthInvalid}
+                  aria-invalid={
+                    rules ? Boolean(passwordRuleError) : lengthInvalid
+                  }
                   aria-describedby={
-                    lengthInvalid
+                    (rules ? Boolean(passwordRuleError) : lengthInvalid)
                       ? "password-requirements password-error"
                       : "password-requirements"
                   }
                   autoComplete="new-password"
                   type="password"
-                  maxLength={128}
+                  maxLength={rules ? undefined : 128}
                   required
                   disabled={pending}
                   value={password}
                   onChange={(event) => {
                     setPassword(event.target.value);
+                    setPasswordRuleError("");
                     setLengthInvalid(false);
                   }}
                 />
               }
             />
-            <FieldDescription id="password-requirements">
-              Use 12 to 128 characters and avoid a common password.
-            </FieldDescription>
-            {lengthInvalid ? (
+            {rules ? (
+              <PasswordRulesList
+                id="password-requirements"
+                rules={rules}
+                password={password}
+              />
+            ) : (
+              <FieldDescription id="password-requirements">
+                Use 12 to 128 characters and avoid a common password.
+              </FieldDescription>
+            )}
+            {rules ? (
+              passwordRuleError ? (
+                <FieldError match id="password-error">
+                  {passwordRuleError}
+                </FieldError>
+              ) : null
+            ) : lengthInvalid ? (
               <FieldError match id="password-error">
                 Use a password between 12 and 128 characters.
               </FieldError>
@@ -205,7 +241,7 @@ export default function ChangePasswordPage() {
                   aria-describedby={mismatch ? "confirmation-error" : undefined}
                   autoComplete="new-password"
                   type="password"
-                  maxLength={128}
+                  maxLength={rules ? undefined : 128}
                   required
                   disabled={pending}
                   value={confirmation}

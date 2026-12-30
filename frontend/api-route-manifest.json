@@ -2911,6 +2911,18 @@
   },
   {
     "adapter": "frontend/src/lib/auth-api.ts",
+    "function": "getPasswordRules",
+    "method": "GET",
+    "path": "/api/auth/password-rules"
+  },
+  {
+    "adapter": "frontend/src/lib/auth-api.ts",
+    "function": "getSessionRules",
+    "method": "GET",
+    "path": "/api/auth/session-rules"
+  },
+  {
+    "adapter": "frontend/src/lib/auth-api.ts",
     "function": "getSessionStatus",
     "method": "GET",
     "path": "/api/auth/session"

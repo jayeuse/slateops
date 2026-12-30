@@ -1,6 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { LogOut } from "lucide-react";
+import { PasswordRulesList } from "@/components/password-rules";
+import type { PasswordRules } from "@/lib/auth-api";
+import { passwordRuleFailure } from "@/lib/password-rules";
 import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -31,13 +35,47 @@ import { ErrorReference } from "@/components/ui/error-reference";
 export function PasswordDialog({
   security,
   finalFocus,
+  rules,
 }: {
   security: AccountSecurity;
   /** Where focus returns when the dialog closes. */
   finalFocus: () => HTMLElement | false;
+  /** The cloud server's new-password rules; null keeps the present text. */
+  rules: PasswordRules | null;
 }) {
   const password = security.password;
   const busy = security.busy;
+  const [ruleError, setRuleError] = useState("");
+  const visibleError = rules
+    ? ruleError || password.newPasswordError
+    : password.newPasswordError;
+  const describedBy = rules
+    ? visibleError
+      ? "new-password-guidance new-password-error"
+      : "new-password-guidance"
+    : password.newPasswordError === PASSWORD_LENGTH_MESSAGE
+      ? "new-password-error"
+      : password.newPasswordError
+        ? "new-password-guidance new-password-error"
+        : "new-password-guidance";
+
+  function setOpen(open: boolean) {
+    setRuleError("");
+    password.setOpen(open);
+  }
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    if (rules) {
+      const failure = passwordRuleFailure(rules, password.newPassword);
+      setRuleError(failure ?? "");
+      if (failure) {
+        event.preventDefault();
+        document.getElementById("new-password")?.focus();
+        return;
+      }
+    }
+    password.submit(event);
+  }
   // Rule 6 (TASK-0061): its own change is busy (rule 4); anything else that
   // blocks it says why.
   const blockedReason = password.pending
@@ -53,7 +91,7 @@ export function PasswordDialog({
     <Dialog
       open={password.open}
       dismissible={!password.pending}
-      onOpenChange={password.setOpen}
+      onOpenChange={setOpen}
     >
       <DialogContent
         className={`${dialogFrameContentClass} max-w-lg`}
@@ -65,13 +103,13 @@ export function PasswordDialog({
           title={<DialogTitle>Change password</DialogTitle>}
           closeLabel="Close password"
           closeDisabled={password.pending}
-          onClose={() => password.setOpen(false)}
+          onClose={() => setOpen(false)}
         />
         <form
           id="password-change-form"
           className="flex min-w-0 flex-col gap-4"
           noValidate
-          onSubmit={password.submit}
+          onSubmit={submit}
         >
           <DialogRows
             rows={[
@@ -111,36 +149,39 @@ export function PasswordDialog({
                 value: (
                   <>
                     <Input
-                      aria-invalid={Boolean(password.newPasswordError)}
-                      aria-describedby={
-                        password.newPasswordError === PASSWORD_LENGTH_MESSAGE
-                          ? "new-password-error"
-                          : password.newPasswordError
-                            ? "new-password-guidance new-password-error"
-                            : "new-password-guidance"
-                      }
+                      aria-invalid={Boolean(visibleError)}
+                      aria-describedby={describedBy}
                       autoComplete="new-password"
                       id="new-password"
-                      maxLength={128}
-                      minLength={12}
-                      onChange={(event) =>
-                        password.setNewPassword(event.target.value)
-                      }
+                      maxLength={rules ? undefined : 128}
+                      minLength={rules ? undefined : 12}
+                      onChange={(event) => {
+                        setRuleError("");
+                        password.setNewPassword(event.target.value);
+                      }}
                       required
                       type="password"
                       value={password.newPassword}
                     />
-                    {password.newPasswordError !== PASSWORD_LENGTH_MESSAGE && (
-                      <p
-                        className="text-muted-foreground text-xs"
+                    {rules ? (
+                      <PasswordRulesList
                         id="new-password-guidance"
-                      >
-                        Use 12 to 128 characters.
-                      </p>
+                        rules={rules}
+                        password={password.newPassword}
+                      />
+                    ) : (
+                      password.newPasswordError !== PASSWORD_LENGTH_MESSAGE && (
+                        <p
+                          className="text-muted-foreground text-xs"
+                          id="new-password-guidance"
+                        >
+                          Use 12 to 128 characters.
+                        </p>
+                      )
                     )}
-                    {password.newPasswordError && (
+                    {visibleError && (
                       <FieldErrorText id="new-password-error">
-                        {password.newPasswordError}
+                        {visibleError}
                       </FieldErrorText>
                     )}
                   </>
@@ -183,7 +224,7 @@ export function PasswordDialog({
               type="button"
               variant="ghost"
               disabled={password.pending}
-              onClick={() => password.setOpen(false)}
+              onClick={() => setOpen(false)}
             >
               Cancel
             </Button>

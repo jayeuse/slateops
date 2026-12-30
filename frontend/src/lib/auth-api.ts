@@ -66,6 +66,17 @@ export const membershipSchema = z.object({
   slug: z.string(),
   role: accountRoleSchema,
 });
+const passwordRulesResponse = z.object({
+  min_length: z.number().int(),
+  max_length: z.number().int(),
+  mixed_case: z.boolean(),
+  number: z.boolean(),
+});
+const sessionRulesResponse = z.object({
+  quiet_minutes: z.number().int(),
+  longest_minutes: z.number().int().nullable(),
+  most_sessions: z.number().int().nullable(),
+});
 const authMeResponse = z.object({
   id: z.string().uuid(),
   username: z.string(),
@@ -93,6 +104,18 @@ const authMeResponse = z.object({
   password_change_required: z.boolean().default(false),
 });
 
+/** The server's new-password rules (R16). The routes answer 404 on premise. */
+export type PasswordRules = {
+  minLength: number;
+  maxLength: number;
+  mixedCase: boolean;
+  number: boolean;
+};
+export type SessionRules = {
+  quietMinutes: number;
+  longestMinutes: number | null;
+  mostSessions: number | null;
+};
 export type SessionStatus = z.output<typeof sessionResponse>;
 export const sessionRecheckEvent = "slateops:session-recheck";
 export function requestSessionRecheck() {
@@ -223,6 +246,39 @@ export async function getAuthMe(signal?: AbortSignal): Promise<AuthMe> {
       refreshOnUnauthorized: false,
     }),
   );
+}
+
+/** Public new-password rules (R16); 404 on premise. */
+export async function getPasswordRules(
+  signal?: AbortSignal,
+): Promise<PasswordRules> {
+  const rules = await apiFetch("/auth/password-rules", passwordRulesResponse, {
+    cache: "no-store",
+    signal,
+    refreshOnUnauthorized: false,
+  });
+  return {
+    minLength: rules.min_length,
+    maxLength: rules.max_length,
+    mixedCase: rules.mixed_case,
+    number: rules.number,
+  };
+}
+
+/** Signed-in session rules (R16); 404 on premise. */
+export async function getSessionRules(
+  signal?: AbortSignal,
+): Promise<SessionRules> {
+  const rules = await apiFetch("/auth/session-rules", sessionRulesResponse, {
+    cache: "no-store",
+    signal,
+    refreshOnUnauthorized: false,
+  });
+  return {
+    quietMinutes: rules.quiet_minutes,
+    longestMinutes: rules.longest_minutes,
+    mostSessions: rules.most_sessions,
+  };
 }
 
 /**

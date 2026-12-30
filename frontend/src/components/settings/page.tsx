@@ -11,7 +11,7 @@ import {
   useWorkspaceNavigationRequest,
 } from "@/components/workspace-navigation-guard";
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
-import { isServerAdmin } from "@/lib/auth-api";
+import { getPasswordRules, isCloud, isServerAdmin } from "@/lib/auth-api";
 import { useBeforeUnload } from "@/components/use-before-unload";
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
@@ -21,6 +21,7 @@ import EmailChange from "./components/email-change";
 import { IdentitySection } from "./components/identity";
 import { PasswordDialog } from "./components/password-dialog";
 import { FactValue, focusReturn, SettingsFrame } from "./components/rows";
+import { SessionRules } from "./components/session-rules";
 import { Sessions } from "./components/sessions";
 import { TwoStep } from "./components/two-step";
 import { useAccountSecurity } from "./hooks/use-account-security";
@@ -42,6 +43,12 @@ export default function AccountSettings() {
   const security = useAccountSecurity();
   const region = useSettingsRegion();
   const identity = useQuery(authMeOptions());
+  const cloud = isCloud(identity.data);
+  const passwordRules = useQuery({
+    queryKey: ["auth", "password-rules"],
+    queryFn: ({ signal }) => getPasswordRules(signal),
+    enabled: cloud,
+  });
   const identityTitleId = useId();
   const securityTitleId = useId();
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
@@ -194,6 +201,11 @@ export default function AccountSettings() {
               <SettingsRow label="Two-step">
                 <TwoStep region={region} />
               </SettingsRow>
+              {cloud ? (
+                <SettingsRow label="Session rules">
+                  <SessionRules />
+                </SettingsRow>
+              ) : null}
             </div>
             <Sessions security={security} region={region} />
             <PasswordDialog
@@ -201,6 +213,7 @@ export default function AccountSettings() {
               finalFocus={() =>
                 focusReturn(passwordOpener.current, "security")()
               }
+              rules={cloud ? (passwordRules.data ?? null) : null}
             />
           </div>
         </section>

@@ -403,6 +403,13 @@ export const test = base.extend({
     await context.route("**/api/auth/me", (route) =>
       route.fulfill({ json: defaultSignedInIdentity }),
     );
+    // R16: the rules routes exist only in the cloud; on premise they answer 404.
+    await context.route("**/api/auth/password-rules", (route) =>
+      route.fulfill({ status: 404, json: { detail: "Not Found" } }),
+    );
+    await context.route("**/api/auth/session-rules", (route) =>
+      route.fulfill({ status: 404, json: { detail: "Not Found" } }),
+    );
     // A signed-in tab saves its organization as the session's active one.
     await context.route("**/api/auth/session/organization", (route) => {
       const body: unknown = route.request().postDataJSON();
