@@ -3,7 +3,7 @@
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   Check,
   ChevronsUpDown,
@@ -13,12 +13,6 @@ import {
   MailOpen,
   Plus,
 } from "lucide-react";
-
-import {
-  joinDeclinedMessage,
-  writePendingJoinCode,
-} from "@/components/join/join-rules";
-import { ApiError } from "@/lib/api";
 
 import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -42,13 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import { apiErrorReference } from "@/lib/api-errors";
-import {
-  isCloud,
-  listMyJoinRequests,
-  membershipRoleLabels,
-  removeMyJoinRequest,
-  type MyJoinRequest,
-} from "@/lib/auth-api";
+import { isCloud, membershipRoleLabels } from "@/lib/auth-api";
 import { canOfferCreateOrganization } from "@/lib/create-organization";
 import { cn } from "@/lib/utils";
 
@@ -58,9 +46,14 @@ const JoinWithLinkDialog = lazy(() =>
     default: module.JoinWithLinkDialog,
   })),
 );
+// Only the cloud has join requests, so they stay out of the shell's cold JS.
+const MyJoinRequests = lazy(() =>
+  import("@/components/join/my-join-requests").then((module) => ({
+    default: module.MyJoinRequests,
+  })),
+);
 
 const WORKSPACE_HOME = "/openview" as Route;
-const myJoinRequestsKey = ["auth", "my-join-requests"] as const;
 
 type OrganizationMenuProps = {
   /** The organization name the shell shows. */
@@ -136,7 +129,6 @@ export function OrganizationMenu({
 }: OrganizationMenuProps) {
   const iconOnly = mark !== undefined;
   const router = useRouter();
-  const queryClient = useQueryClient();
   const requestNavigation = useWorkspaceNavigationRequest();
   const userId = useVerifiedWorkspaceUserId();
   const suspended = useWorkspaceInteractionSuspended();
@@ -145,7 +137,6 @@ export function OrganizationMenu({
   const [switching, setSwitching] = useState(false);
   const [joinUsed, setJoinUsed] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
-  const [removingId, setRemovingId] = useState<string | null>(null);
   const current =
     !suspended && identity.data?.id === userId ? identity.data : undefined;
   const memberships = current?.memberships ?? [];
@@ -153,20 +144,6 @@ export function OrganizationMenu({
   const cloud = isCloud(current);
   const canCreate =
     canOfferCreateOrganization(current) && onCreateOrganization !== undefined;
-  const requestsQuery = useQuery({
-    queryKey: myJoinRequestsKey,
-    queryFn: async ({ signal }) => {
-      try {
-        return await listMyJoinRequests(signal);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 404)
-          return { items: [] };
-        throw error;
-      }
-    },
-    enabled: open && cloud && !suspended,
-  });
-  const joinRequests = cloud ? (requestsQuery.data?.items ?? []) : [];
 
   function openJoinDialog() {
     setOpen(false);
@@ -175,35 +152,14 @@ export function OrganizationMenu({
     setJoinOpen(true);
   }
 
-  function submitJoinCode(code: string) {
+  function submitJoinCode(keepCode: () => void) {
     const resume = () => {
-      writePendingJoinCode(code);
+      keepCode();
       setJoinOpen(false);
       onAccepted?.();
       router.push("/join" as Route);
     };
     if (requestNavigation("/join", resume)) resume();
-  }
-
-  async function removeRequest(item: MyJoinRequest) {
-    if (removingId) return;
-    setRemovingId(item.id);
-    try {
-      await removeMyJoinRequest(item.id);
-      await queryClient.invalidateQueries({ queryKey: myJoinRequestsKey });
-    } catch (error) {
-      toast.add({
-        title:
-          item.status === "declined"
-            ? "Could not hide request"
-            : "Could not withdraw request",
-        description: "Try again.",
-        type: "error",
-        reference: apiErrorReference(error),
-      });
-    } finally {
-      setRemovingId(null);
-    }
   }
 
   function choose(orgId: string, paused: boolean) {
@@ -391,75 +347,10 @@ export function OrganizationMenu({
               </DropdownMenuItem>
             </>
           ) : null}
-          {cloud && (joinRequests.length > 0 || requestsQuery.isError) ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="text-muted-foreground px-2 py-1 text-xs font-medium">
-                  Join requests
-                </DropdownMenuLabel>
-                {requestsQuery.isError ? (
-                  <>
-                    <p
-                      className="text-muted-foreground px-2 py-2 text-sm"
-                      role="status"
-                    >
-                      Requests could not be loaded.
-                    </p>
-                    <DropdownMenuItem
-                      closeOnClick={false}
-                      onClick={() => void requestsQuery.refetch()}
-                    >
-                      Try again
-                    </DropdownMenuItem>
-                  </>
-                ) : (
-                  joinRequests.map((item) => {
-                    const declined = item.status === "declined";
-                    const busy = removingId === item.id;
-                    return (
-                      <div
-                        key={item.id}
-                        className="flex min-w-0 items-center gap-2 px-2 py-2"
-                      >
-                        <span className="min-w-0 flex-1 text-sm">
-                          <span className="block wrap-anywhere">
-                            {declined
-                              ? joinDeclinedMessage(item.organization_name)
-                              : item.organization_name}
-                          </span>
-                          {declined ? null : (
-                            <span className="text-muted-foreground block text-xs">
-                              Waiting
-                            </span>
-                          )}
-                        </span>
-                        <DropdownMenuItem
-                          closeOnClick={false}
-                          className="border-border shrink-0 border px-3"
-                          aria-label={
-                            declined
-                              ? `Hide declined request from ${item.organization_name}`
-                              : `Withdraw request to ${item.organization_name}`
-                          }
-                          aria-busy={busy || undefined}
-                          disabled={removingId !== null}
-                          onClick={() => void removeRequest(item)}
-                        >
-                          {declined
-                            ? busy
-                              ? "Hiding…"
-                              : "Hide"
-                            : busy
-                              ? "Withdrawing…"
-                              : "Withdraw"}
-                        </DropdownMenuItem>
-                      </div>
-                    );
-                  })
-                )}
-              </DropdownMenuGroup>
-            </>
+          {cloud ? (
+            <Suspense fallback={null}>
+              <MyJoinRequests />
+            </Suspense>
           ) : null}
           {cloud ? (
             <>

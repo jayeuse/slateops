@@ -148,19 +148,6 @@ export function consumePendingJoinCode(
   return readPendingJoinCode(storage);
 }
 
-/** True only for a same-origin path (not `//`) or an absolute `https://` URL. */
-export function isSafeLogoUrl(url: string | null | undefined): boolean {
-  if (!url || /\s/.test(url)) return false;
-  if (url.startsWith("/") && !url.startsWith("//")) return true;
-  if (!url.startsWith("https://")) return false;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" && Boolean(parsed.hostname);
-  } catch {
-    return false;
-  }
-}
-
 export function organizationInitials(name: string): string {
   const parts = name
     .trim()

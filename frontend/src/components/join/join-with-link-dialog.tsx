@@ -20,13 +20,13 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
-import { parseJoinCode } from "./join-rules";
+import { parseJoinCode, writePendingJoinCode } from "./join-rules";
 
 type JoinWithLinkDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Runs with the parsed code after validation succeeds. */
-  onSubmitCode: (code: string) => void;
+  /** Runs after validation; call `keepCode` once the way to `/join` is free. */
+  onSubmitCode: (keepCode: () => void) => void;
   /** The session curtain that holds the gate, when there is one. */
   container?: RefObject<HTMLElement | null>;
 };
@@ -62,7 +62,7 @@ export function JoinWithLinkDialog({
       return;
     }
     setError("");
-    onSubmitCode(code);
+    onSubmitCode(() => writePendingJoinCode(code));
   }
 
   return (

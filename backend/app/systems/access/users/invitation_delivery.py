@@ -233,6 +233,8 @@ def _lock_pair(
 
 
 def _superseded_by_newer(db: Session, user_id: UUID, membership: Membership) -> bool:
+    """A newer waiting invitation of the person has, or gets, the one link that works."""
+
     if membership.invitation_sent_at is None:
         return False
     newer = db.scalar(
@@ -245,7 +247,6 @@ def _superseded_by_newer(db: Session, user_id: UUID, membership: Membership) -> 
             Membership.is_deleted.is_(False),
             Membership.invitation_accepted_at.is_(None),
             Membership.invitation_sent_at.is_not(None),
-            Membership.invitation_email_due_at.is_not(None),
             WorkspaceProfile.is_deleted.is_(False),
             WorkspaceProfile.paused_at.is_(None),
             tuple_(Membership.invitation_sent_at, Membership.id)
@@ -324,20 +325,26 @@ def _owns_claim(membership: Membership | None, claim: _DeliveryClaim) -> bool:
     )
 
 
+def _lock_claimed(db: Session, org_id: UUID, claim: _DeliveryClaim) -> Membership | None:
+    """Lock the claimed invitation, or return None when a newer action replaced the claim."""
+
+    membership = db.scalar(
+        select(Membership)
+        .where(Membership.id == claim.membership_id, Membership.org_id == org_id)
+        .execution_options(populate_existing=True)
+        .with_for_update(of=Membership)
+    )
+    return membership if _owns_claim(membership, claim) else None
+
+
 def _defer_or_stop(
     db_factory: Callable[[], AuditSession], org_id: UUID, claim: _DeliveryClaim
 ) -> None:
     with db_factory() as db:
-        membership = db.scalar(
-            select(Membership)
-            .where(Membership.id == claim.membership_id, Membership.org_id == org_id)
-            .execution_options(populate_existing=True)
-            .with_for_update(of=Membership)
-        )
-        if not _owns_claim(membership, claim):
+        membership = _lock_claimed(db, org_id, claim)
+        if membership is None:
             db.rollback()
             return
-        assert membership is not None
         now = utc_now()
         if (
             membership.invitation_sent_at is None
@@ -353,16 +360,10 @@ def _clear_claim(
     db_factory: Callable[[], AuditSession], org_id: UUID, claim: _DeliveryClaim
 ) -> None:
     with db_factory() as db:
-        membership = db.scalar(
-            select(Membership)
-            .where(Membership.id == claim.membership_id, Membership.org_id == org_id)
-            .execution_options(populate_existing=True)
-            .with_for_update(of=Membership)
-        )
-        if not _owns_claim(membership, claim):
+        membership = _lock_claimed(db, org_id, claim)
+        if membership is None:
             db.rollback()
             return
-        assert membership is not None
         membership.invitation_email_due_at = None
         db.commit()
 
@@ -386,7 +387,17 @@ def _deliver_one(
 ) -> int:
     try:
         with db_factory() as db:
+            # The registration row comes first, as in a completion, which then locks the account.
             end_waiting_registration(db, claimed.email)
+            invited = _lock_claimed(db, org_id, claimed)
+            if (
+                invited is None
+                or invited.is_deleted
+                or invited.status != UserStatus.PENDING.value
+                or invited.invitation_accepted_at is not None
+            ):
+                db.rollback()
+                return 1
             db.commit()
         if not claimed.send:
             _clear_claim(db_factory, org_id, claimed)

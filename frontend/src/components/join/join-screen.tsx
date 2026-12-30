@@ -27,12 +27,10 @@ import {
 import { setCurrentOrganizationId } from "@/lib/organization-context";
 
 import {
-  INVALID_LINK_MESSAGE,
   INVALID_LINK_TITLE,
   classifyJoinFailure,
   clearPendingJoinCode,
   consumePendingJoinCode,
-  isSafeLogoUrl,
   joinDecisionCopy,
   joinWaitingMessage,
   organizationInitials,
@@ -56,25 +54,7 @@ type ScreenState =
   | { status: "waiting"; organizationName: string }
   | { status: "invited"; organizationName: string };
 
-function OrganizationMark({
-  name,
-  logoUrl,
-}: {
-  name: string;
-  logoUrl: string | null;
-}) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const safeUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
-  if (safeUrl && failedUrl !== safeUrl) {
-    return (
-      <img
-        src={safeUrl}
-        alt=""
-        className="border-border size-11 shrink-0 rounded-lg border object-cover"
-        onError={() => setFailedUrl(safeUrl)}
-      />
-    );
-  }
+function OrganizationMark({ name }: { name: string }) {
   return (
     <div
       aria-hidden="true"
@@ -342,7 +322,7 @@ export function JoinScreen() {
       <SignedOutFrame>
         <SignedOutPanel
           title={INVALID_LINK_TITLE}
-          description={INVALID_LINK_MESSAGE}
+          description="Ask for a new one."
         >
           <div
             ref={outcomeRef}
@@ -351,7 +331,7 @@ export function JoinScreen() {
             className="flex flex-col gap-3 outline-none"
           >
             <Button asChild className="w-full">
-              <a href="/login">Sign in</a>
+              <a href="/openview">Open Slate Operations</a>
             </Button>
           </div>
         </SignedOutPanel>
@@ -428,10 +408,7 @@ export function JoinScreen() {
       <SignedOutFrame>
         <SignedOutPanel title={preview.organization.name}>
           <div className="flex flex-col gap-4">
-            <OrganizationMark
-              name={preview.organization.name}
-              logoUrl={preview.organization.logo_url}
-            />
+            <OrganizationMark name={preview.organization.name} />
             <p className="text-sm">
               You are already in {preview.organization.name}.
             </p>
@@ -463,10 +440,7 @@ export function JoinScreen() {
     <SignedOutFrame>
       <SignedOutPanel title={copy.title}>
         <div className="flex flex-col gap-4">
-          <OrganizationMark
-            name={preview.organization.name}
-            logoUrl={preview.organization.logo_url}
-          />
+          <OrganizationMark name={preview.organization.name} />
           <div className="flex flex-col gap-2 text-sm">
             <p className="font-medium">{copy.roleLine}</p>
             <p className="text-muted-foreground">{copy.privacyLine}</p>

@@ -6,10 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, ChevronRight, Link2, MailOpen } from "lucide-react";
 
-import {
-  joinDeclinedMessage,
-  writePendingJoinCode,
-} from "@/components/join/join-rules";
+import { joinDeclinedMessage } from "@/components/join/join-rules";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -548,8 +545,8 @@ export function OrganizationGate({
             open={joinOpen}
             onOpenChange={setJoinOpen}
             container={curtain}
-            onSubmitCode={(code) => {
-              writePendingJoinCode(code);
+            onSubmitCode={(keepCode) => {
+              keepCode();
               setJoinOpen(false);
               router.push("/join" as Route);
             }}

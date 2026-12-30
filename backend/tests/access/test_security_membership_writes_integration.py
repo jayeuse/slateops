@@ -205,6 +205,7 @@ def test_cloud_non_owner_admin_cannot_act_on_owner_or_change_security_policy(
         owner_email = owner.email
         owner_session = _add_session(db, owner_id, owner_provider_id, org_a)
         owner_session_id = owner_session.id
+        membership_of(db, owner_id).invitation_accepted_at = datetime.now(UTC)
         db.commit()
 
     def owner_hook(request: httpx.Request) -> httpx.Response | None:
@@ -632,6 +633,7 @@ def test_cloud_shared_person_refusal_and_accepted_live_membership_check(
     with Session(world.owner) as db:
         target = db.get(User, world.target_id)
         assert target is not None
+        membership_of(db, world.target_id).invitation_accepted_at = datetime.now(UTC)
         _, other_m = create_member(
             db, db.get(WorkspaceProfile, org_b), user=target, invitation_accepted_at=None
         )

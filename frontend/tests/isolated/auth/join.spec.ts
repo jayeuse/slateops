@@ -5,7 +5,6 @@ import {
   classifyJoinFailure,
   consumePendingJoinCode,
   hasPendingJoinCode,
-  isSafeLogoUrl,
   joinDecisionCopy,
   joinDeclinedMessage,
   joinLimitedMessage,
@@ -137,22 +136,16 @@ test("consumePendingJoinCode removes fragment and query immediately and manages 
   expect(storage.data.get(JOIN_CODE_STORAGE_KEY)).toBe(validCode);
 });
 
-test("join copy, logo safety, initials, and retry wait words follow the contract", () => {
+test("join copy, initials, and retry wait words follow the contract", () => {
   expect(joinRoleLabel("member")).toBe("Member");
   expect(joinRoleLabel("guest")).toBe("Guest");
   expect(organizationInitials("Harbor Ops")).toBe("HO");
   expect(organizationInitials("Harbor")).toBe("HA");
   expect(organizationInitials("   ")).toBe("?");
 
-  expect(isSafeLogoUrl("/api/workspace/logo")).toBe(true);
-  expect(isSafeLogoUrl("https://cdn.example.com/logo.png")).toBe(true);
-  expect(isSafeLogoUrl("//evil.example/logo.png")).toBe(false);
-  expect(isSafeLogoUrl("http://cdn.example.com/logo.png")).toBe(false);
-  expect(isSafeLogoUrl("javascript:alert(1)")).toBe(false);
-
   expect(
     joinDecisionCopy({
-      organization: { name: "Harbor", logo_url: null },
+      organization: { name: "Harbor" },
       role: "member",
       approval: true,
     }),
@@ -165,7 +158,7 @@ test("join copy, logo safety, initials, and retry wait words follow the contract
   });
   expect(
     joinDecisionCopy({
-      organization: { name: "Harbor", logo_url: null },
+      organization: { name: "Harbor" },
       role: "guest",
       approval: false,
     }),
@@ -247,7 +240,7 @@ test("classifyJoinFailure maps invalid, not found, full, limited, signed out, an
 
 test("join adapters send exact paths and enforce strict response schemas", async () => {
   const validPreview = {
-    organization: { name: "Harbor", logo_url: null },
+    organization: { name: "Harbor" },
     role: "member",
     approval: true,
     state: "open",

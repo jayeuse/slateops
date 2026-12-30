@@ -118,7 +118,6 @@ class JoinOrganizationSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
-    logo_url: str | None = None
 
 
 class JoinPreviewResponse(BaseModel):
