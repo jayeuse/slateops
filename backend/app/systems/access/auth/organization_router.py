@@ -20,6 +20,7 @@ from app.core.base_model import utc_now
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.integrations.supabase_auth import SupabaseAuthUnavailable
+from app.systems.access.auth.rules_router import only_in_the_cloud
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.policy.checks import require_live_session
 from app.systems.access.users.eligibility import is_active_account
@@ -29,10 +30,12 @@ from app.systems.access.users.profile import self_profile_response
 from app.systems.access.users.schemas import (
     AuthenticatedSessionResponse,
     AuthMeResponse,
+    OrganizationCreateRequest,
     OrganizationSelectionRequest,
     UnauthenticatedSessionResponse,
 )
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.manage.workspace.provisioning import create_own_organization
 from app.systems.manage.workspace.security_policy import mfa_role_required
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -114,6 +117,46 @@ def select_organization(
     return result
 
 
+@router.post(
+    "/organizations",
+    response_model=AuthMeResponse,
+    status_code=201,
+    operation_id="auth_create_organization",
+    dependencies=[Depends(only_in_the_cloud)],
+)
+def create_organization(
+    payload: OrganizationCreateRequest,
+    identity: Annotated[CurrentIdentity, Depends(get_account_identity)],
+    db: Annotated[Session, Depends(get_db)],
+    response: Response,
+) -> AuthMeResponse:
+    """The person's one own organization (docs/specs/cloud-accounts.md O1 and O2)."""
+    try:
+        # The lock on the account orders two tries of one person, and a change of the account.
+        db.refresh(identity.user, with_for_update=True)
+        if not is_active_account(db, identity.user):
+            raise HTTPException(401, detail="Invalid authentication credentials")
+        if refused_as_member(db, identity.user.id):
+            raise HTTPException(404, detail="Not Found")
+        require_live_session(db, actor_id=identity.user.id, session_id=identity.session_id)
+        membership = create_own_organization(
+            db, identity.user.id, name=payload.name, timezone=payload.timezone
+        )
+        session = db.get(IdentitySession, identity.session_id)
+        assert session is not None
+        session.active_org_id = membership.org_id
+        result = self_profile_response(db, identity.user, membership)
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except SQLAlchemyError as error:
+        db.rollback()
+        raise HTTPException(503, detail="Organization creation unavailable") from error
+    response.headers["Cache-Control"] = "private, no-store"
+    return result
+
+
 @router.post("/invitations/{invitation_id}/accept", status_code=204)
 def accept_membership_invitation(
     invitation_id: UUID,
@@ -128,7 +171,7 @@ def accept_membership_invitation(
         if membership is None or membership.user_id != identity.user.id or membership.is_deleted:
             raise HTTPException(404, detail="Invitation not found")
         org = db.get(WorkspaceProfile, membership.org_id, populate_existing=True)
-        if org is None or org.is_deleted:
+        if org is None or org.is_deleted or org.paused_at is not None:
             raise HTTPException(404, detail="Organization not found")
         now = utc_now()
         if (membership.status != "pending" or membership.invitation_accepted_at is not None

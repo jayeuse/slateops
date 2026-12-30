@@ -35,6 +35,15 @@ def organization_sign_in_required() -> HTTPException:
     )
 
 
+def organization_paused() -> HTTPException:
+    """The server admin paused the organization (docs/specs/cloud-accounts.md O8)."""
+
+    return HTTPException(
+        403,
+        detail={"code": "organization_paused", "message": "This organization is paused."},
+    )
+
+
 def never_installation_account() -> ColumnElement[bool]:
     """In ``cloud``, a ``Membership`` row of the installation account grants nothing.
 

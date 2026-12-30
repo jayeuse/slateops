@@ -268,7 +268,7 @@ def _reauthorize_in_database(principal: EventPrincipal) -> EventViewer | None:
             if org_id is None:
                 return None
             organization = db.get(WorkspaceProfile, org_id)
-            if organization is None or organization.is_deleted:
+            if organization is None or organization.is_deleted or organization.paused_at:
                 return None
             scope_session(db, org_id)
             membership = current_membership(db, user)

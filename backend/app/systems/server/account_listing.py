@@ -4,14 +4,14 @@ from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.common.listing import ListQuerySpec, StandardListResponse, execute_standard_list
 from app.core.base_model import utc_now
 from app.systems.access.identity.models import IdentityMfaObservation
-from app.systems.access.users.models import Membership, User, UserRole, UserStatus
+from app.systems.access.users.models import User, UserStatus
 from app.systems.manage.licensing.models import AccountLicense
 from app.systems.manage.licensing.state import evaluate_plan, plan_level
 from app.systems.manage.workspace.models import WorkspaceProfile
@@ -27,6 +27,7 @@ from app.systems.server.license_schemas import (
     ServerAccountSortField,
     ServerOwnOrganizationResponse,
 )
+from app.systems.server.organization_listing import PeopleCount, organization_people
 
 ACCOUNT_LIST_SPEC = ListQuerySpec(
     sort_fields={
@@ -69,7 +70,7 @@ def list_server_accounts(
     licenses: dict[UUID, AccountLicense] = {}
     last_sign_ins: dict[UUID, datetime | None] = {}
     own_orgs: dict[UUID, WorkspaceProfile] = {}
-    org_people: dict[UUID, int] = {}
+    org_people: dict[UUID, PeopleCount] = {}
 
     if user_ids:
         licenses = {
@@ -101,27 +102,7 @@ def list_server_accounts(
                 own_orgs[org.owner_user_id] = org
 
         if own_orgs:
-            org_ids = [org.id for org in own_orgs.values()]
-            org_people = {
-                org_id: int(count)
-                for org_id, count in db.execute(
-                    select(
-                        Membership.org_id,
-                        func.count(func.distinct(Membership.user_id)),
-                    )
-                    .join(User, User.id == Membership.user_id)
-                    .where(
-                        Membership.org_id.in_(org_ids),
-                        Membership.is_deleted.is_(False),
-                        Membership.role.in_([UserRole.ADMIN.value, UserRole.MEMBER.value]),
-                        Membership.status.in_([UserStatus.ACTIVE.value, UserStatus.PENDING.value]),
-                        User.is_deleted.is_(False),
-                        User.status != UserStatus.DISABLED.value,
-                        or_(Membership.expires_at.is_(None), Membership.expires_at > now),
-                    )
-                    .group_by(Membership.org_id)
-                ).all()
-            }
+            org_people = organization_people(db, [org.id for org in own_orgs.values()], now)
 
     items: list[ServerAccountRow] = []
     for account in listed.items:
@@ -140,7 +121,7 @@ def list_server_accounts(
                     ServerOwnOrganizationResponse(
                         id=owned.id,
                         name=owned.display_name,
-                        people=org_people.get(owned.id, 0),
+                        people=org_people.get(owned.id, PeopleCount()).people,
                     )
                     if owned is not None
                     else None

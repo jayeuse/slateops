@@ -199,7 +199,7 @@ def record_event(
     event_type: str,
     source: str,
     actor_id: UUID,
-    subject_id: UUID,
+    subject_id: UUID | None,
     reason: str | None = None,
     metadata: dict[str, object] | None = None,
 ) -> None:
@@ -335,7 +335,11 @@ def disable_account(
         raise refusal("account_pending", "Unaccepted accounts cannot be disabled", 409)
     owns_live_org = db.scalar(
         select(WorkspaceProfile.id)
-        .where(WorkspaceProfile.owner_user_id == target.id, WorkspaceProfile.is_deleted.is_(False))
+        .where(
+            WorkspaceProfile.owner_user_id == target.id,
+            WorkspaceProfile.is_deleted.is_(False),
+            WorkspaceProfile.paused_at.is_(None),
+        )
         .with_for_update(read=True)
         .limit(1)
     )

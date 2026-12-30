@@ -1,9 +1,11 @@
+from datetime import datetime
 from typing import ClassVar
 from uuid import UUID
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     Integer,
@@ -89,9 +91,12 @@ class WorkspaceProfile(BaseModel):
         CheckConstraint(
             DEPARTMENT_SETUP_CHECK, name="ck_workspace_profiles_department_setup_defaults"
         ),
+        CheckConstraint(
+            "(paused_at IS NULL) = (pause_reason IS NULL)", name="ck_workspace_profiles_pause"
+        ),
     )
     __audit_redacted_fields__: ClassVar[frozenset[str]] = frozenset(
-        {"contact_email", "contact_phone", "postal_address", "ip_allow_list"}
+        {"contact_email", "contact_phone", "postal_address", "ip_allow_list", "pause_reason"}
     )
 
     slug: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -156,6 +161,10 @@ class WorkspaceProfile(BaseModel):
         ),
         nullable=False,
     )
+    # The server admin paused the organization (cloud-accounts.md O8). Only the server's own
+    # pages show the reason.
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    pause_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     revision: Mapped[int] = mapped_column(
         Integer,
         default=1,

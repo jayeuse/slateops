@@ -29,7 +29,8 @@ pytest_plugins = ("tests.auth.session_policy_support",)
 pytestmark = pytest.mark.integration
 
 # Routes that name no organization: a person's own account, the sign-in page, the event
-# stream and an accepted invitation (both have their own tests), and the internal ingest.
+# stream, an accepted invitation and a new organization (each has its own tests), and the
+# internal ingest.
 # A new route belongs to an organization until someone adds it here.
 WITHOUT_ORGANIZATION = {
     ("POST", "/api/auth/login"),
@@ -43,6 +44,7 @@ WITHOUT_ORGANIZATION = {
     ("POST", "/api/auth/recovery/complete"),
     ("POST", "/api/auth/invitations/complete"),
     ("POST", "/api/auth/invitations/{invitation_id}/accept"),
+    ("POST", "/api/auth/organizations"),
     ("GET", "/api/auth/email-templates/{name}"),
     ("GET", "/api/users/{user_id}/preferences"),
     ("PATCH", "/api/users/{user_id}/preferences"),

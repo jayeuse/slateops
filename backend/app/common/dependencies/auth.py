@@ -35,6 +35,7 @@ from app.systems.access.users.membership import (
     is_platform_operator,
     never_installation_account,
     organization_membership,
+    organization_paused,
     organization_required,
     organization_sign_in_required,
     remember_membership,
@@ -301,6 +302,8 @@ def resolve_membership(
     )
     if membership is None or not is_active_membership(identity.user, membership):
         raise organization_required()
+    if org.paused_at is not None:
+        raise organization_paused()
     if get_settings().deployment_mode == "cloud":
         session = db.get(IdentitySession, identity.session_id, populate_existing=True)
         if isinstance(session, IdentitySession) and org_id in (session.ended_org_ids or ()):
@@ -359,7 +362,7 @@ def get_account_organization(
     except HTTPException as error:
         code = error.detail.get("code") if isinstance(error.detail, dict) else None
         if x_org is None and error.status_code == 403 and code in (
-            "organization_required", "organization_sign_in_required",
+            "organization_required", "organization_sign_in_required", "organization_paused",
             "mfa_required", "ip_not_allowed",
         ):
             return AccountOrganization(None, cast(DefaultOrganizationBlocked, code))
