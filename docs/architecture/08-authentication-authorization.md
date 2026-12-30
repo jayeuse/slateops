@@ -34,6 +34,16 @@ Administrators set invitation eligibility and application access on the local pr
 
 Supabase Auth email templates link to `/auth/setup` or `/auth/recovery` with the one-time `token_hash` and action type in the URL fragment. The frontend captures and removes the fragment token, then submits it with the user's explicit form action to FastAPI. Page preview or GET alone does not consume the link. FastAPI exchanges the token through Supabase Auth; invitation completion sets the provider password before activating the already-authorized local profile. Recovery updates the provider password and revokes the application's existing sessions; the recovery action does not directly grant a full application session.
 
+### Recovery of a lost sign-in device (cloud)
+
+The [device recovery package](../../backend/app/systems/access/device_recovery/router.py) serves the rules A8 to A10 of [cloud accounts](../specs/cloud-accounts.md). Each route answers 404 in `on_premise`, where an administrator resets the device.
+
+- `identity_recovery_codes` holds only keyed hashes. The [codes service](../../backend/app/systems/access/device_recovery/codes.py) writes ten new rows in the commit that verifies the first device.
+- `identity_recovery_waits` holds one open wait for each person. The states are `sent`, `waiting`, `ready`, `stopped`, `done` and `lapsed`. No job changes them: the [waits service](../../backend/app/systems/access/device_recovery/waits.py) computes the change that is due from the stored times, under the user lock.
+- The email links to `/auth/device#token_hash=…`. The page sends the token to FastAPI with an explicit action. FastAPI uses the provider action `magiclink` only as proof of the mailbox, signs that provider session out at once, and makes no application session from it.
+- Only a sign-in with the password completes a ready wait. A refresh, an invitation, a password recovery or an email change does not. If the provider cannot remove the devices, the present two-step gate stays and the next sign-in tries again.
+- The server admin account gets `409 recovery_command_only` for the email path. It uses a recovery code or the operator command on the server.
+
 ## Confirmed email change
 
 Account settings' [Change email form](../../frontend/src/components/settings/components/email-change.tsx)
