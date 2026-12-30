@@ -129,7 +129,7 @@ A separate screen at `/server`, in the same app. The server admin lands there af
 | **Accounts** | Email, name, plan, own organization, last sign-in, status | Give or change a license, disable, end sessions, remove a lost two-step device after an identity check |
 | **Registration** | Mode, registrations for each day, refused tries, codes | Set the mode: closed, with a code, or open |
 | **Security** | Failed sign-ins, lockouts, server events | Edit the server rules |
-| **Email** | State and failures. Returned emails come with C11 | Send a test |
+| **Email** | State and failures. Returned emails come with C11 | None at first. The page shows the SSH command that changes the mail server and sends a test |
 | **Updates** | Version, new release | None. The update runs over SSH |
 
 Most parts exist today inside Manage. C1 moves them behind a new access check that needs no organization.
@@ -398,7 +398,7 @@ C2 can start with C1, and must be complete before C3 is used on a server.
 | Slice | Content | Size | Proof |
 |---|---|---|---|
 | **C10** | Finish the pilot: slice S4 (copy to S3, disk alert), the second copy, and the open checks of [Stage 2](cloud-one-server.md#stage-2-launch-the-pilot). Change the AWS account to the Paid plan. | S | AC-3 to AC-9 of the server plan |
-| **C11** | Domain, SES, support mailbox, address change (G10) | M | An email passes SPF, DKIM and DMARC; a reply from support arrives |
+| **C11** | Domain, SES, support mailbox, address change (G10). `slateops-cloud email` also asks for the sender address, because SES has a separate sign-in name | M | An email passes SPF, DKIM and DMARC; a reply from support arrives |
 | **C12** | Message sender: a job on the server timer sends waiting emails. The API stays closed. | M | A sent message; the API still has no way out |
 | **C13** | Alerts, status page, maintenance page, update and resize commands | M | AC-10; one update on a temporary server |
 | **C14** | Legal pages and contracts. The app stores the agreement from C4 on. | S + lawyer | The lawyer's answer |

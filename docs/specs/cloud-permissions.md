@@ -41,6 +41,7 @@ This spec decides who can do what on the cloud server. It is the first work of [
 | **Server** | | | | | | |
 | Live graphs, logs, errors, outages, version | Yes | No | No | No | No | No |
 | Whole-server backup: run, schedule, download | Yes | No | No | No | No | No |
+| Email sending: the mail server, the sender address and the sender name | Yes | No | No | No | No | No |
 | Rules for passwords, sessions, lockout and how long events are kept | Edit | See | See | No | No | No |
 | Server audit and security events | Yes | No | No | No | No | No |
 | **Their own organization** | | | | | | |
@@ -88,6 +89,7 @@ All other lines are the present rules.
 - **R13. A lost server admin account** comes back with one command over SSH. It works without an organization, sends the password email, removes the lost two-step device, ends all sessions, and writes a security event.
 - **R14. The server admin gets the server's messages** without an organization: a failed backup, a stopped part, a new release.
 - **R15. Actions of the server admin are recorded** in the server audit list. An action on an account also sends an email to that person.
+- **R16. One email setup for the server.** It sends the emails for invitations, recovery and address changes of all organizations. Only the server admin sees its state and changes it, with `slateops-cloud email` over SSH. The app never gets the email password. The sender name is the product name, not the name of one organization. Customers see no email page and no "set up email" notice.
 
 ## Screens
 
@@ -131,6 +133,7 @@ A new cloud installation makes the server admin without an organization.
 | PC-13 | Given the pilot data, when the separation command runs, then the normal account owns the organization, the server admin has no membership, and all records stay. | Command test on PostgreSQL |
 | PC-14 | Given a server admin who lost the password and the device, when the SSH command runs, then a new password and a new device work, and the old sessions do not. | Command test |
 | PC-15 | Given a server admin without an organization, when a backup fails, then this account gets the message. | Backend test |
+| PC-16 | Given `cloud`, when an owner or an administrator opens the app or calls the status route, then nothing shows the email setup. When email is not set up, then the server admin sees it on `/server`. | Backend test, Playwright |
 
 ## Slices
 
@@ -140,7 +143,7 @@ A new cloud installation makes the server admin without an organization.
 | **P2** | The server check, `/api/server/*`, the 404 rule, messages, and the lost-account command | R6 to R8, R13 to R15 | PC-4, PC-5, PC-14, PC-15 |
 | **P3** | The `/server` screen with the present panels and the page Errors | | PC-11 |
 | **P4** | Owners and administrators act only on the membership; the private isolation review and its fixes | R9 to R12 | PC-7, PC-8, PC-9 |
-| **P5** | Customer screens and texts | | PC-12 |
+| **P5** | Customer screens and texts | R16 | PC-12, PC-16 |
 | **P6** | Cloud install without an organization, and the separation command | | PC-6, PC-13 |
 
 Order: P1 to P6. Nothing changes on a server until it gets the setting `cloud`, so each slice can merge alone. The pilot changes to `cloud` after P6, with a new test release.
@@ -153,6 +156,7 @@ Order: P1 to P6. Nothing changes on a server until it gets the setting `cloud`, 
 | B | Can an administrator make another administrator? | **Yes, as today** | An administrator can add a friend → the owner sees it in the audit list and can remove both |
 | C | Who sees the server rules for passwords and sessions? | **Owner and administrators see them, only the server admin edits** | A customer wants a stricter rule → two-step sign-in and the network address list stay with the owner |
 | D | Who helps a person who lost the two-step device? | **Their owner or administrator, when the person has no other organization. If not, the server admin.** This is the present rule, and it keeps most of this work away from you | An owner can make the sign-in of a person weaker → the password stays secret, and the person gets an email |
+| E | Where does the server admin change the email setup? | **Over SSH only.** The app does not hold the email password, so a fault in the app cannot show it | A button in the app is easier → you change it rarely, and the page Email shows the command |
 
 ## Assumptions
 
