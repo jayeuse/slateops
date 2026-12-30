@@ -131,10 +131,10 @@ def _cleanup_license_world(
 
 
 def test_c1_device_recovery_notifies_person_and_only_demanding_org_admins(
-    integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch
+    integration_db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Break: person misses a notice, wrong org admins hear, or self admin duplicates.
-    db = integration_owner_db
+    db = integration_db
     monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
     org_a = create_organization(db, display_name="Demanding Org", mfa_require_member=True)
     org_b = create_organization(
@@ -156,14 +156,15 @@ def test_c1_device_recovery_notifies_person_and_only_demanding_org_admins(
     assert session_organization(db) is None
     db.commit()
 
-    rows = list(
-        db.scalars(
+    rows = []
+    for org in (org_a, org_b, org_c):
+        scope_session(db, org.id)
+        rows += db.scalars(
             select(InAppNotification).where(
                 InAppNotification.kind == NotificationKind.DEVICE_RECOVERY,
                 InAppNotification.subject_id == person.id,
             )
-        )
-    )
+        ).all()
     assert {(row.org_id, row.recipient_id, row.subject_type) for row in rows} == {
         (org_a.id, person.id, "user"),
         (org_a.id, admin_a1.id, "user"),
@@ -186,6 +187,7 @@ def test_c1_device_recovery_notifies_person_and_only_demanding_org_admins(
     assert _org_client(db, other_member_a, org_a.id).get("/api/notifications").json()["items"] == []
 
     # Even if a device-recovery row for another person is planted, a non-admin cannot read it.
+    scope_session(db, org_a.id)
     planted = InAppNotification(
         org_id=org_a.id,
         recipient_id=other_member_a.id,
@@ -292,7 +294,7 @@ def test_c3_all_org_notification_kinds_share_one_page_count_and_mark_read(
     membership_of(db, owner.id).role = "admin"
     org = db.get(WorkspaceProfile, org_id)
     assert org is not None
-    peer, _ = create_member(db, org, "member")
+    peer, _ = create_member(db, org, "member", invitation_accepted_at=now)
     scope_session(db, org_id)
 
     report_notice = report_notification(db, report, owner, minute=1)
