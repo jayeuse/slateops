@@ -26,6 +26,8 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [automations-status-paths](specs/automations-status-paths.md) | in progress (S7 built) | #149 |
 | [automations-time](specs/automations-time.md) | in progress (S6 built) | #149 |
 | [boards-relayout](specs/boards-relayout.md) | done | #69 |
+| [cloud-accounts](specs/cloud-accounts.md) | proposed | — |
+| [cloud-permissions](specs/cloud-permissions.md) | proposed | — |
 | [editions](specs/editions.md) | done | #123 |
 | [manage-relayout](specs/manage-relayout.md) | done | #62 |
 | [opencomms-department-access](specs/opencomms-department-access.md) | in progress (slice 5 open) | #56 |

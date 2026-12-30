@@ -1,0 +1,155 @@
+# Cloud accounts: registration, organizations, plans and licenses
+
+> **Status: proposed (2026-12-30).** Nothing here is built. The owner approves this spec before the first slice.
+
+Anyone gets an account, makes one organization or joins others, and has a license on their own account. This spec needs [cloud-permissions.md](cloud-permissions.md) first. The wider plan is [cloud-service.md](../plans/cloud-service.md) (slices C3 and C4).
+
+## Contract
+
+**Outcome.** A person registers, starts on Free, and makes an organization or joins one with a link. A license belongs to the person's account and counts only in the organization that this person owns.
+
+**Keep**
+
+- On-premise: no registration, one organization, the license file, and the present Updates & licensing page.
+- The invitation by email and by personal link.
+- The limits and features of Desk, Office and Headquarters, and the present checks for them.
+- A new member has no access to a department until a group gives it.
+
+**Not doing**
+
+| Item | Where |
+|---|---|
+| Online payment | Outside work. Until then, the server admin gives a license by hand |
+| The mode `open` on a real server | It needs a bot check, an email service, a domain and legal pages. The code is ready before them |
+| Backup, restore and deletion of an organization or an account | Their own specs |
+| More than one own organization, and one license for several organizations | No need is known |
+
+## Rules: accounts and registration
+
+- **A1. Modes.** The server admin sets registration to `closed` (default), `code` or `open`. A change works at once. In `code`, the page also asks for a code that the server admin made, with an end date and a number of uses.
+- **A2. The page `/register`** asks for the email, the name and the acceptance of the terms. It stores the version of the terms and the time. The app makes the user name; the person can change it later.
+- **A3. Same answer.** For each email the page says: "Check your email. If nothing arrives, you possibly have an account. Sign in or recover your password." A known address changes nothing and gets no email.
+- **A4. Proof of the email.** The account is made through the present invitation path of the sign-in service: a one-time link, then a password. Without the click, no sign-in is possible. Public sign-up in the sign-in service stays off.
+- **A5. An unfinished registration blocks nobody.** A new registration or an invitation for the same address replaces it. After 24 hours without a click, a job removes it from the app and from the sign-in service.
+- **A6. Limits.** Tries count for each network address, for each email and for the whole server, with the present durable counters. One address gets at most one email in 10 minutes and three in a day. Above a limit, the answer is 429 with a time to wait.
+- **A7. An account without an organization** sees two choices: "Create an organization" and "Join with a link", and its waiting invitations.
+
+## Rules: organizations
+
+- **O1. Making one.** The person gives a name and a time zone. The person becomes owner and administrator. The short name comes from the name; it gets a number when it is taken, and the page does not say so.
+- **O2. One own organization** for each account, at each level. Joining others has no limit.
+- **O3. An organization always has an owner.** The app refuses each action that takes the last owner away. The server admin can disable the account of an owner only after a change of owner, or together with a suspension of the organization.
+- **O4. Change of owner.** The owner offers the organization to an active member who is not a guest and who owns no organization. The owner gives the password again. The member accepts within 7 days. The offer ends when the membership changes. The earlier owner stays an administrator.
+- **O5. Leaving.** A person can leave an organization alone. The owner cannot leave before a change of owner.
+- **O6. Email invitations.** The answer is the same for each address that is not in the organization yet, also when an account exists. The organization sees only the typed email until the person accepts. A person can have waiting invitations from several organizations.
+- **O7. Email limit.** An organization of an owner on Free sends 10 invitation emails a day, and with a license 100. A repeated email counts. The server also has one limit for all organizations together. These are starting values.
+- **O8. Suspended.** The server admin can suspend an organization or disable an account, with a reason. People then see "This organization is paused" and the support address. All requests, live events and background work of the organization stop. No data changes.
+
+## Rules: invite links
+
+- **L1. Who.** The owner and administrators make links in Access. The link gives the role member or guest, never administrator.
+- **L2. End.** A link ends after 7 days or 25 people. The maker can choose 1 to 30 days and 1 to 100 people, and can turn a link off.
+- **L3. Guest links.** The maker is the sponsor of each guest, and chooses the end date of the guest access. The link stops when the maker is not an administrator anymore.
+- **L4. The code** has at least 128 random bits, stands after the `#` in the address, and is stored only as a hash. It shows once, when it is made. The page is never saved by the browser, sends no referrer, and has a limit for tries.
+- **L5. Before joining,** the page shows the name and the logo of the organization, and the role. It says that administrators will see the person's name and email.
+- **L6. Approval.** The person waits until an administrator approves. The maker can switch approval off for one link. A waiting person sees nothing of the organization. A request has its own table, so the person cannot accept it for themselves.
+- **L7. No place.** The people limit counts at approval, or at joining when approval is off. The server locks the count and the uses of the link. Two people for the last place: one gets it, the other gets "This organization is full".
+- **L8. Special cases.** An active member goes to the organization, and the role does not change. A guest who uses a member link, and a removed or paused person, always needs an administrator.
+- **L9. What a new person sees.** The Company Board and the list of members, but no department. The page that makes a link says this.
+
+## Rules: plans and licenses
+
+- **P1. The license belongs to the account.** A table `account_licenses` has at most one row for each account: level (Office or Headquarters), first day, last day, and who gave it. **No row means Free.**
+- **P2. The owner's license decides** for the whole organization. The license of a member, also of an administrator, changes nothing there.
+- **P3. The levels**
+
+  | | Free | Office | Headquarters |
+  |---|---|---|---|
+  | People (administrators and members) | 2 | 25 | 100 |
+  | Guests | 0 | 50 | 200 |
+  | Departments, modules in each, records in each module | 2, 3, 1,000 | No limit | No limit |
+  | Sheets, rows in each | 10, 1,000 | No limit, 10,000 | No limit, 10,000 |
+  | OpenComms, dashboards, reports, automations, Gantt, audit viewer | No | Yes | Yes |
+  | Files (new, slice C7 of the plan) | 200 MB | 10 GB | 25 GB |
+
+  These are the limits of the present editions, except the files.
+- **P4. When a license ends,** the present phases apply: 14 days of grace, 30 days of warning, then Free. The end of a license deletes nothing.
+- **P5. Above the limits of the present level,** the organization is read-only for members and guests. Administrators can still change and remove things, and the limits stop new ones. This is the present rule ED-9. In the cloud it applies after the end of a license, after a change of owner, and after a change to a lower level.
+- **P6. After a change of owner,** the license of the new owner counts at once. The offer shows what goes above the new limits. The earlier owner keeps their license for a new organization.
+- **P7. The server admin gives, changes and ends a license** in the page Accounts. The person gets a notice. Each change is in the server audit list.
+- **P8. The page Plan** is in the account settings of each person: level, last day, use of their own organization, and how to get more. Limit messages for other people say "Ask the owner of this organization".
+- **P9. No mix.** A license file of the on-premise edition does not work on the cloud, and the import route answers 404 there.
+
+## Server screen: three new pages
+
+| Page | Shows | Actions |
+|---|---|---|
+| Accounts | Email, name, level, last day of the license, own organization, last sign-in, status | Give or change a license, disable, end sessions, remove a lost two-step device |
+| Organizations | Name, owner, level, people, last activity, status | Suspend, lift |
+| Registration | Mode, codes, registrations and refused tries for each day | Change the mode, make or end a code |
+
+They show no record, message, file name or department name.
+
+## Where the code changes
+
+| Part | Change |
+|---|---|
+| `licensing/state.py` | `current_state` is the one place that decides level and phase. In cloud mode it reads the license of the owner of the current organization and gives the same `LicenseState`. Its two saved copies get the organization in their key. `is_read_only` follows P5. |
+| `licensing/limits.py` | `require_first_organization` applies only to on-premise. The cloud checks "one own organization". `require_person` locks the count. The words "Desk" and "Manage → Updates & licensing" become "Free" and "Plan". |
+| `operations/create_organization.py` | `provision()` moves into the app, for a signed-in account. The command keeps working. |
+| `access/users/service.py` | Invitations follow O6. |
+| New tables | `account_licenses`, `registration_codes`, `organization_invite_links`, `organization_join_requests`, `organization_owner_offers`, and two columns for the accepted terms. The organization tables have `org_id` and row-level security. |
+| New pages | `/register`, `/join`, "Create an organization", account settings → Plan, Access → Invite links |
+
+## Acceptance criteria
+
+| ID | Given, when, then |
+|---|---|
+| AC-1 | Given `closed`, when a person opens `/register`, then the page says that registration is closed and the API makes no account. |
+| AC-2 | Given `code`, when the code is wrong, ended or used up, then no account exists and the three answers are the same. |
+| AC-3 | Given a known and an unknown email, when both register, or an administrator invites both, then the two answers have the same text and status. |
+| AC-4 | Given a new account, when the person has not used the link in the email, then sign-in fails. After 24 hours, no trace of it is in the app or in the sign-in service. |
+| AC-5 | Given a new account on Free, when it makes an organization, then it is its owner, and a second one is refused. |
+| AC-6 | Given owner A on Free and member B with Office in the organization of A, when A invites a third person, then the Free limit refuses it. In B's own organization, the same action works. |
+| AC-7 | Given two organizations with different levels, when both send requests at the same time, then each gets its own limits and features. |
+| AC-8 | Given an Office license that ended 45 days ago, when a member writes in an organization above the Free limits, then the server refuses. An administrator can remove items, and no data is lost. |
+| AC-9 | Given a link with approval, when a person joins, then an administrator sees a request, and the person sees no data before the approval and cannot approve it. |
+| AC-10 | Given a link that ended, is full or is turned off, when a person opens it, then the page says that the link does not work and shows no organization name. |
+| AC-11 | Given one free place, when two people are approved at the same time, then exactly one becomes a member. |
+| AC-12 | Given a guest, a paused person and a removed person, when each uses a member link without approval, then none gets access before an administrator approves. |
+| AC-13 | Given an offer to a member, when that person accepts, then the owner, the rights and the limits change together, and the earlier owner is an administrator. An offer to a guest, or to a person who owns an organization, is refused. |
+| AC-14 | Given 20 people and an owner with Office, when a member on Free becomes the owner, then members can read and not write until 2 people stay or a license comes. |
+| AC-15 | Given an owner on Free, when the 11th invitation email of a day is sent, also as a repeated one, then the server refuses. |
+| AC-16 | Given a suspended organization, when a member sends a request or has an open page, then requests stop within one minute and live messages within 5 minutes. Other organizations continue. |
+| AC-17 | Given on-premise, when the present tests run, then they pass without a changed assertion, and `/register` and `/join` do not exist. |
+
+All criteria except AC-1 and AC-9 get backend tests on PostgreSQL. AC-1, 4, 5, 9 and 13 get one browser test each, on desktop and phone width.
+
+## Slices
+
+| Slice | Content | Criteria |
+|---|---|---|
+| **S1** | `account_licenses`, `current_state` for the cloud, the pages Accounts and Plan | AC-6, AC-7, AC-8 |
+| **S2** | Make an organization, the "no organization" screen, the page Organizations, suspend | AC-5, AC-16 |
+| **S3** | Change of owner, leaving | AC-13, AC-14 |
+| **S4** | Registration with the modes, the page Registration, the new invitation answers | AC-1 to AC-4, AC-15 |
+| **S5** | Invite links and requests | AC-9 to AC-12 |
+
+AC-17 belongs to each slice. S1 to S3 are slice C3 of the plan, and S4 and S5 are slice C4.
+
+## Decisions
+
+| ID | Question | Decision | Counterargument → solution |
+|---|---|---|---|
+| 1 | What is in Free? | The Desk limits, 2 people. Decided by the owner | Two people are few to try a team tool → the server admin can give an Office license with an end date |
+| 2 | How many own organizations? | One, at each level. Decided by the owner | A person with two businesses → a second account for the second business |
+| 3 | Where does a license belong? | To the account. Decided by the owner | A company pays, and the person leaves → change of owner, and a company address as the owner |
+| 4 | How does a person get a license before online payment? | The server admin gives it in Accounts. **Default** | Work by hand → few customers at first; online payment later writes the same row |
+| 5 | Approval for invite links? | On, can be switched off. **Default** | Slower than Discord → one tap from the notice |
+| 6 | Who can make invite links? | Owner and administrators. **Default** | Members want to invite → they ask an administrator, because each person uses a place |
+| 7 | Does an on-premise license also count in the cloud? | No, they are sold separately. **Default** | A customer who has both pays twice → the server admin can give a cloud license by hand |
+
+## Assumptions
+
+- The invitation email of the sign-in service can show other words for a registration. S4 checks this first. If not, the email says "Finish your Slate Operations account" for both.
+- The sign-in service has a low limit for emails in an hour. It is enough for the mode `code`, not for `open`.
