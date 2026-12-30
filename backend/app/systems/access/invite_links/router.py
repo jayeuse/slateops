@@ -12,6 +12,7 @@ from app.common.dependencies.auth import (
     CurrentIdentity,
     get_account_identity,
     get_current_identity,
+    require_admin,
 )
 from app.core.database import get_db
 from app.systems.access.auth.request_security import require_browser_origin, source
@@ -98,6 +99,7 @@ def _optional_identity(
     "/invite-links",
     response_model=InviteLinkListResponse,
     operation_id="auth_list_invite_links",
+    dependencies=[Depends(require_admin)],
 )
 def get_invite_links(
     identity: OrgIdentity, db: Database, response: Response
@@ -111,6 +113,7 @@ def get_invite_links(
     response_model=InviteLinkCreateResponse,
     status_code=status.HTTP_201_CREATED,
     operation_id="auth_create_invite_link",
+    dependencies=[Depends(require_admin)],
 )
 def create_invite_link(
     payload: InviteLinkCreateRequest,
@@ -126,6 +129,7 @@ def create_invite_link(
     "/invite-links/{link_id}/turn-off",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="auth_turn_off_invite_link",
+    dependencies=[Depends(require_admin)],
 )
 def turn_off_invite_link(link_id: UUID, identity: OrgIdentity, db: Database) -> Response:
     return run_turn_off_invite_link(db, identity, link_id)
@@ -135,6 +139,7 @@ def turn_off_invite_link(link_id: UUID, identity: OrgIdentity, db: Database) -> 
     "/join-requests",
     response_model=JoinRequestListResponse,
     operation_id="auth_list_join_requests",
+    dependencies=[Depends(require_admin)],
 )
 def get_join_requests(
     identity: OrgIdentity, db: Database, response: Response
@@ -147,6 +152,7 @@ def get_join_requests(
     "/join-requests/{request_id}/approve",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="auth_approve_join_request",
+    dependencies=[Depends(require_admin)],
 )
 def approve_join_request(request_id: UUID, identity: OrgIdentity, db: Database) -> Response:
     return run_approve_join_request(db, identity, request_id)
@@ -156,6 +162,7 @@ def approve_join_request(request_id: UUID, identity: OrgIdentity, db: Database) 
     "/join-requests/{request_id}/decline",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="auth_decline_join_request",
+    dependencies=[Depends(require_admin)],
 )
 def decline_join_request(request_id: UUID, identity: OrgIdentity, db: Database) -> Response:
     return run_decline_join_request(db, identity, request_id)

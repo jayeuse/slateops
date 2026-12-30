@@ -650,6 +650,10 @@ def test_a6_a8_a9_permissions_secrecy_rate_limit_on_premise_and_join_headers(
         "message": "Too many tries. Wait, then try again.",
     }
     assert int(limited.headers["Retry-After"]) >= 1
+    # Signed-in people of the same office have their own limit, so they can still join.
+    assert iw.client.post(
+        "/api/auth/join/preview", json={"code": code}, headers=iw.headers(iw.member_id)
+    ).status_code == 200
 
     # On-premise hides every new route.
     monkeypatch.setattr(get_settings(), "deployment_mode", "on_premise")
