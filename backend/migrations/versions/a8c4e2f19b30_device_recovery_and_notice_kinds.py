@@ -138,9 +138,9 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint(
             "end_reason IS NULL OR end_reason IN ("
-            "'device_used', 'new_device', 'person_stopped', 'recovery_code_used', "
-            "'admin_reset', 'account_disabled', 'email_changed', 'completed', "
-            "'confirmation_expired', 'ready_expired')",
+            "'device_used', 'new_device', 'device_removed', 'person_stopped', "
+            "'recovery_code_used', 'admin_reset', 'account_disabled', 'email_changed', "
+            "'password_recovered', 'completed', 'confirmation_expired', 'ready_expired')",
             name="ck_identity_recovery_waits_end_reason",
         ),
         sa.ForeignKeyConstraint(
@@ -169,6 +169,15 @@ def upgrade() -> None:
         "TO slateops_app"
     )
 
+    op.add_column(
+        "identity_mfa_observations",
+        sa.Column("recovery_requested_at", sa.DateTime(timezone=True), nullable=True),
+    )
+    op.add_column(
+        "identity_mfa_observations",
+        sa.Column("password_recovered_at", sa.DateTime(timezone=True), nullable=True),
+    )
+
     op.drop_constraint(
         "ck_in_app_notifications_reference", "in_app_notifications", type_="check"
     )
@@ -188,6 +197,9 @@ def downgrade() -> None:
         "in_app_notifications",
         _OLD_REFERENCE_CHECK,
     )
+
+    op.drop_column("identity_mfa_observations", "password_recovered_at")
+    op.drop_column("identity_mfa_observations", "recovery_requested_at")
 
     op.drop_index("ix_identity_recovery_waits_user_id", table_name="identity_recovery_waits")
     op.drop_index("uq_identity_recovery_waits_open_user", table_name="identity_recovery_waits")

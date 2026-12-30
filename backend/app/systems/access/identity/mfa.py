@@ -283,7 +283,9 @@ def verify_factor_with_codes(
         if get_settings().deployment_mode == "cloud":
             from app.systems.access.device_recovery.codes import replace_codes
             from app.systems.access.device_recovery.waits import stop_open_wait
+            from app.systems.access.identity.mfa_observations import clear_password_recovered
 
+            clear_password_recovered(db, user_id)
             stop_open_wait(
                 db, user_id, reason="new_device" if factor_was_unverified else "device_used",
                 actor_id=user_id, now=timestamp,
@@ -347,6 +349,15 @@ def unenroll_factor(
     started_at = observation_started_at()
     if verified:
         revoke_user_sessions(db, user_id, except_session_id=None)
+        remaining_verified = sum(
+            1
+            for item in provider_user.factors
+            if item.factor_type == "totp" and item.status == "verified" and item.id != factor_id
+        )
+        if remaining_verified == 0 and get_settings().deployment_mode == "cloud":
+            from app.systems.access.device_recovery.waits import clear_recovery_state
+
+            clear_recovery_state(db, user_id, reason="device_removed", actor_id=user_id)
     try:
         _record(db, user_id, "removed" if verified else "cancelled")
         db.commit()

@@ -116,7 +116,10 @@ def recovery_world(
             return httpx.Response(200, json=rw.provider_user())
         if request.method == "GET" and path == f"/auth/v1/admin/users/{world.provider_id}/factors":
             return httpx.Response(200, json=list(rw.factors))
-        if request.method == "DELETE" and f"/admin/users/{world.provider_id}/factors/" in path:
+        if request.method == "DELETE" and (
+            f"/admin/users/{world.provider_id}/factors/" in path
+            or path.startswith("/auth/v1/factors/")
+        ):
             if rw.fail_delete:
                 return httpx.Response(503, json={"msg": "unavailable"})
             fid = path.rsplit("/", 1)[-1]
@@ -451,3 +454,62 @@ def test_on_premise_returns_404_and_null_fields(
     ):
         res = world.client.post(path, headers=world.headers("aal2", 0), json=body)
         assert res.status_code == 404, f"{path}: {res.status_code}"
+
+
+def test_unused_codes_are_deleted_when_last_device_removed_by_code_or_unenroll(
+    recovery_world: RecoveryWorld,
+) -> None:
+    # Break: redeeming a recovery code or unenrolling the last verified factor leaves unused codes
+    # in identity_recovery_codes (and an open wait on unenroll).
+    from app.systems.access.device_recovery.models import IdentityRecoveryWait
+
+    rw = recovery_world
+    world = rw.policy
+    codes = rw.enroll_and_verify(slot=0)
+
+    # Path 1: redeem one recovery code -> all 10 rows deleted, recovery_codes_left == 0.
+    used = world.client.post(
+        "/api/auth/mfa/recovery-code",
+        headers=world.headers("aal1", 1),
+        json={"password": world.password, "code": codes[0]},
+    )
+    assert used.status_code == 200, used.text
+    status_after_code = world.client.get("/api/auth/mfa", headers=world.headers("aal1", 1))
+    assert status_after_code.status_code == 200
+    assert status_after_code.json()["recovery_codes_left"] == 0
+    with Session(world.owner) as db:
+        left = list(
+            db.scalars(
+                select(IdentityRecoveryCode).where(IdentityRecoveryCode.user_id == world.actor_id)
+            )
+        )
+        assert left == []
+
+    # Path 2: enroll a fresh device, open a wait, unenroll last factor -> codes/wait cleared.
+    rw.enroll_and_verify(slot=1)
+    factor_id = rw.factors[0]["id"]
+    with Session(world.owner) as db:
+        db.add(
+            IdentityRecoveryWait(
+                user_id=world.actor_id,
+                state="sent",
+                requested_at=world.clock,
+            )
+        )
+        db.commit()
+    removed = world.client.delete(
+        f"/api/auth/mfa/factors/{factor_id}",
+        headers=world.headers("aal2", 1),
+    )
+    assert removed.status_code == 204, removed.text
+    with Session(world.owner) as db:
+        left = list(
+            db.scalars(
+                select(IdentityRecoveryCode).where(IdentityRecoveryCode.user_id == world.actor_id)
+            )
+        )
+        assert left == []
+        wait = db.scalars(
+            select(IdentityRecoveryWait).where(IdentityRecoveryWait.user_id == world.actor_id)
+        ).one()
+        assert (wait.state, wait.end_reason) == ("stopped", "device_removed")

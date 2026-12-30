@@ -47,8 +47,11 @@ class WaitWorld:
     policy: PolicyWorld
     factors: list[dict[str, str]] = field(default_factory=list)
     otp_calls: list[dict[str, Any]] = field(default_factory=list)
+    recover_calls: list[dict[str, Any]] = field(default_factory=list)
+    password_updates: list[str] = field(default_factory=list)
     sign_outs: list[str] = field(default_factory=list)
     fail_delete: bool = False
+    fail_otp: bool = False
     verify_slot: int = 0
     other_provider_id: UUID = field(default_factory=uuid7)
     used_tokens: set[str] = field(default_factory=set)
@@ -107,6 +110,9 @@ def wait_world(policy_world: PolicyWorld, monkeypatch: pytest.MonkeyPatch) -> An
         monkeypatch.setattr(
             f"app.systems.access.device_recovery.{mod}.utc_now", lambda: world.clock
         )
+    monkeypatch.setattr(
+        "app.systems.access.identity.provider_actions.utc_now", lambda: world.clock
+    )
     ww = WaitWorld(policy=world)
     world.bucket_ids.extend(
         [
@@ -122,10 +128,23 @@ def wait_world(policy_world: PolicyWorld, monkeypatch: pytest.MonkeyPatch) -> An
         if request.method == "POST" and path == "/auth/v1/otp":
             body = json.loads(request.content or b"{}")
             ww.otp_calls.append(body)
+            if ww.fail_otp:
+                return httpx.Response(503, json={"msg": "mail down"})
             return httpx.Response(200, json={})
+        if request.method == "POST" and path == "/auth/v1/recover":
+            body = json.loads(request.content or b"{}")
+            ww.recover_calls.append(body)
+            return httpx.Response(200, json={})
+        if request.method == "PUT" and path == "/auth/v1/user":
+            body = json.loads(request.content or b"{}")
+            new_pw = body.get("password")
+            if isinstance(new_pw, str):
+                ww.password_updates.append(new_pw)
+                world.password = new_pw
+            return httpx.Response(200, json=ww.provider_user())
         if request.method == "POST" and path == "/auth/v1/verify":
             body = json.loads(request.content or b"{}")
-            if body.get("type") != "magiclink":
+            if body.get("type") not in ("magiclink", "recovery"):
                 return httpx.Response(400, json={"error_code": "otp_expired"})
             token = body.get("token_hash", "")
             if token in ww.used_tokens or token not in (_VALID_TOKEN, _OTHER_TOKEN):
@@ -527,6 +546,139 @@ def test_server_admin_cannot_start_lost_device_wait(wait_world: WaitWorld) -> No
         "message": "This account is recovered on the server.",
     }
     assert ww.otp_calls == []
+
+
+def test_password_recovery_blocks_email_device_recovery_and_stops_open_wait(
+    wait_world: WaitWorld,
+) -> None:
+    # Break: a mailbox-only attacker resets the password via email recovery, revoking the victim's
+    # sessions, and then starts or completes lost-device recovery using the mailbox-reset password.
+    ww = wait_world
+    world = ww.policy
+    ww.enroll_device()
+
+    # Start and confirm a wait first; password recovery must stop it.
+    assert world.client.post(
+        "/api/auth/mfa/lost-device",
+        headers=world.headers("aal1", 1),
+        json={"password": world.password},
+    ).status_code == 202
+    assert world.client.post(
+        "/api/auth/mfa/lost-device/confirm", json={"token_hash": _VALID_TOKEN}
+    ).status_code == 200
+
+    # Request and complete email password recovery.
+    world.clock += timedelta(minutes=1)
+    ww.used_tokens.clear()
+    req = world.client.post("/api/auth/recovery/request", json={"email": world.email})
+    assert req.status_code == 204, req.text
+    done = world.client.post(
+        "/api/auth/recovery/complete",
+        json={"token_hash": _VALID_TOKEN, "password": "New-Strong-Password!99"},
+    )
+    assert done.status_code == 204, done.text
+
+    with Session(world.owner) as db:
+        wait = db.scalars(
+            select(IdentityRecoveryWait).where(IdentityRecoveryWait.user_id == world.actor_id)
+        ).one()
+        assert (wait.state, wait.end_reason) == ("stopped", "password_recovered")
+
+    # Sign in with the newly recovered password (AAL1) and try lost-device email recovery.
+    world.login_slot = 4
+    login = world.client.post(
+        "/api/auth/token", json={"email": world.email, "password": "New-Strong-Password!99"}
+    )
+    assert login.status_code == 200, login.text
+    blocked = world.client.post(
+        "/api/auth/mfa/lost-device",
+        headers=world.headers("aal1", 4),
+        json={"password": "New-Strong-Password!99"},
+    )
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["detail"]["code"] == "password_recently_recovered"
+
+    # Proving the TOTP device clears the block so lost-device recovery can work later.
+    fid = ww.factors[0]["id"]
+    ww.verify_slot = 4
+    verified = world.client.post(
+        f"/api/auth/mfa/factors/{fid}/verification",
+        headers=world.headers("aal1", 4),
+        json={"code": "123456"},
+    )
+    assert verified.status_code == 200, verified.text
+    world.clock += timedelta(minutes=15)
+    allowed = world.client.post(
+        "/api/auth/mfa/lost-device",
+        headers=world.headers("aal2", 4),
+        json={"password": "New-Strong-Password!99"},
+    )
+    assert allowed.status_code == 202, allowed.text
+
+
+def test_cross_type_token_replay_between_password_recovery_and_device_confirmation_is_rejected(
+    wait_world: WaitWorld,
+) -> None:
+    # Break: GoTrue backs magiclink and recovery with one token; a device-confirmation token
+    # submitted to /recovery/complete or a recovery token submitted to /lost-device/confirm works.
+    ww = wait_world
+    world = ww.policy
+    ww.enroll_device()
+
+    # Case A: device confirmation requested (no password recovery requested); replay to recovery.
+    assert world.client.post(
+        "/api/auth/mfa/lost-device",
+        headers=world.headers("aal1", 1),
+        json={"password": world.password},
+    ).status_code == 202
+    replayed_to_pw = world.client.post(
+        "/api/auth/recovery/complete",
+        json={"token_hash": _VALID_TOKEN, "password": "Attacker-Password!99"},
+    )
+    assert replayed_to_pw.status_code == 400, replayed_to_pw.text
+    assert ww.password_updates == []
+
+    # Case B: password recovery requested AFTER device confirmation; replay to device confirm.
+    world.clock += timedelta(seconds=10)
+    ww.used_tokens.clear()
+    assert world.client.post(
+        "/api/auth/recovery/request", json={"email": world.email}
+    ).status_code == 204
+    replayed_to_device = world.client.post(
+        "/api/auth/mfa/lost-device/confirm", json={"token_hash": _VALID_TOKEN}
+    )
+    assert replayed_to_device.status_code == 400, replayed_to_device.text
+    assert replayed_to_device.json()["detail"]["code"] == "device_link_invalid"
+
+
+def test_failed_device_email_cleans_up_wait_and_cooldown_for_immediate_retry(
+    wait_world: WaitWorld,
+) -> None:
+    # Break: releasing locks before SMTP leaves a stale sent wait/cooldown when mail send fails.
+    ww = wait_world
+    world = ww.policy
+    ww.enroll_device()
+    ww.fail_otp = True
+    failed = world.client.post(
+        "/api/auth/mfa/lost-device",
+        headers=world.headers("aal1", 1),
+        json={"password": world.password},
+    )
+    assert failed.status_code == 503, failed.text
+    with Session(world.owner) as db:
+        waits = list(
+            db.scalars(
+                select(IdentityRecoveryWait).where(IdentityRecoveryWait.user_id == world.actor_id)
+            )
+        )
+        assert waits == []
+    ww.fail_otp = False
+    retried = world.client.post(
+        "/api/auth/mfa/lost-device",
+        headers=world.headers("aal1", 1),
+        json={"password": world.password},
+    )
+    assert retried.status_code == 202, retried.text
 
 
 def test_migration_upgrade_and_downgrade_with_rows_and_notice_guard() -> None:

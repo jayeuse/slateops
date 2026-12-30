@@ -185,6 +185,17 @@ def test_c1_device_recovery_notifies_person_and_only_demanding_org_admins(
         assert items[0]["scheduled_for"] is None
     assert _org_client(db, admin_b, org_b.id).get("/api/notifications").json()["items"] == []
     assert _org_client(db, other_member_a, org_a.id).get("/api/notifications").json()["items"] == []
+    # Org B does not require MFA for members: its admin must not see the private self notice.
+    scope_session(db, org_b.id)
+    org_b_notice_audits = list(
+        db.scalars(
+            select(AuditLog).where(
+                AuditLog.org_id == org_b.id,
+                AuditLog.entity_type == "in_app_notifications",
+            )
+        ).all()
+    )
+    assert org_b_notice_audits == []
 
     # Even if a device-recovery row for another person is planted, a non-admin cannot read it.
     scope_session(db, org_a.id)

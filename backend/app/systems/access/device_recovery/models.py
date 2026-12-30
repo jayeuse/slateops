@@ -92,9 +92,9 @@ class IdentityRecoveryWait(Base):
         ),
         CheckConstraint(
             "end_reason IS NULL OR end_reason IN ("
-            "'device_used', 'new_device', 'person_stopped', 'recovery_code_used', "
-            "'admin_reset', 'account_disabled', 'email_changed', 'completed', "
-            "'confirmation_expired', 'ready_expired')",
+            "'device_used', 'new_device', 'device_removed', 'person_stopped', "
+            "'recovery_code_used', 'admin_reset', 'account_disabled', 'email_changed', "
+            "'password_recovered', 'completed', 'confirmation_expired', 'ready_expired')",
             name="ck_identity_recovery_waits_end_reason",
         ),
         Index(

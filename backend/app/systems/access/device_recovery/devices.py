@@ -60,6 +60,10 @@ class RecoveryCommandOnly(RuntimeError):
     """The cloud server admin recovers lost devices on the server."""
 
 
+class PasswordRecentlyRecovered(RuntimeError):
+    """Email password recovery ran without a later device or recovery-code check."""
+
+
 class DeviceLinkInvalid(RuntimeError):
     """The confirmation link is invalid, expired, used or does not match an open wait."""
 

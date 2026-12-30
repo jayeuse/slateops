@@ -374,7 +374,8 @@ def test_request_and_confirm_wait_failure_and_signal_branches(
         waits.request_wait(db, user.id, uuid7(), "pw", client, source=None)
 
     monkeypatch.setattr(waits.email_setup, "email_configured", lambda: True)
-    db.get.return_value = user
+    db.get.side_effect = lambda model, *_a, **_k: user if model is User else None
+    monkeypatch.setattr(waits.rate_limits, "lock_bucket", lambda *_a, **_k: None)
     with_factor = ProviderUser(
         user.supabase_user_id,
         None,

@@ -72,7 +72,7 @@ class VerifyRequest(BaseModel):
 class VerifyResponse(BaseModel):
     verified: Literal[True] = True
     access_token: str | None = Field(default=None, repr=False)
-    recovery_codes: list[str] | None = Field(default=None, repr=False)
+    recovery_codes: list[str] | None = Field(default=None, min_length=10, max_length=10, repr=False)
 
 
 _ERRORS: tuple[type[Exception], ...] = (

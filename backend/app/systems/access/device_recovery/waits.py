@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from math import ceil
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
@@ -22,6 +22,7 @@ from app.systems.access.device_recovery.devices import (
     DeviceLinkInvalid,
     DeviceRemovalError,
     NoVerifiedDevice,
+    PasswordRecentlyRecovered,
     RecoveryCommandOnly,
     RecoveryNotAccepted,
     check_dual_budgets,
@@ -37,7 +38,17 @@ from app.systems.access.device_recovery.models import (
     RecoveryWaitState,
 )
 from app.systems.access.identity import rate_limits
-from app.systems.access.identity.contracts import IdentityRateLimited, InvalidCredentials
+from app.systems.access.identity.contracts import (
+    ActionTokenInvalid,
+    IdentityRateLimited,
+    InvalidCredentials,
+)
+from app.systems.access.identity.mfa_observations import (
+    clear_password_recovered,
+    record_password_recovered,
+    record_password_recovery_requested,
+)
+from app.systems.access.identity.models import IdentityMfaObservation
 from app.systems.access.identity.provider_signout import best_effort_sign_out
 from app.systems.access.identity.session_revocation import revoke_user_sessions
 from app.systems.access.users import email_setup
@@ -164,6 +175,99 @@ def stop_open_wait(
     return True
 
 
+def clear_recovery_state(
+    db: Session,
+    user_id: UUID,
+    *,
+    reason: str,
+    actor_id: UUID | None = None,
+    now: datetime | None = None,
+) -> None:
+    """Delete all recovery codes, stop any open wait and clear email-recovery state."""
+    delete_codes(db, user_id)
+    stop_open_wait(db, user_id, reason=reason, actor_id=actor_id, now=now)
+    clear_password_recovered(db, user_id)
+
+
+def mark_password_recovery_requested(db: Session, email: str, *, now: datetime) -> None:
+    """Record a password-recovery request before sending the provider email."""
+    if get_settings().deployment_mode != "cloud":
+        return
+    normalized = email.strip().lower()
+    if not normalized:
+        return
+    local = db.scalar(
+        select(User)
+        .where(func.lower(User.email) == normalized, User.status == UserStatus.ACTIVE.value)
+        .with_for_update(of=User)
+    )
+    if local is not None:
+        record_password_recovery_requested(db, local.id, now)
+        db.commit()
+    else:
+        db.rollback()
+
+
+def enforce_password_recovery_purpose(db: Session, user_id: UUID) -> None:
+    """Reject a device-confirmation token replayed at password recovery (caller holds User lock)."""
+    if get_settings().deployment_mode != "cloud":
+        return
+    latest_wait = db.scalar(
+        select(func.max(IdentityRecoveryWait.requested_at)).where(
+            IdentityRecoveryWait.user_id == user_id
+        )
+    )
+    if latest_wait is None:
+        return
+    obs = db.get(IdentityMfaObservation, user_id, populate_existing=True)
+    if obs is None or obs.recovery_requested_at is None or latest_wait >= obs.recovery_requested_at:
+        raise ActionTokenInvalid("Recovery token is invalid")
+
+
+def on_password_recovered(db: Session, user_id: UUID, *, now: datetime) -> None:
+    """Mark mailbox password recovery and stop any open wait (caller holds User lock)."""
+    if get_settings().deployment_mode != "cloud":
+        return
+    record_password_recovered(db, user_id, now)
+    stop_open_wait(db, user_id, reason="password_recovered", actor_id=user_id, now=now)
+
+
+def _rollback_failed_device_email(
+    db: Session,
+    user_id: UUID,
+    wait_id: UUID,
+    *,
+    was_new: bool,
+    previous_requested_at: datetime | None,
+    sent_at: datetime,
+) -> None:
+    """Undo the pre-committed sent wait and cooldown bucket when provider mail send fails."""
+    db.rollback()
+    db.scalar(select(User.id).where(User.id == user_id).with_for_update(of=User))
+    wait = db.scalar(
+        select(IdentityRecoveryWait)
+        .where(IdentityRecoveryWait.id == wait_id)
+        .execution_options(populate_existing=True)
+        .with_for_update(of=IdentityRecoveryWait)
+    )
+    if (
+        wait is not None
+        and wait.state == RecoveryWaitState.SENT.value
+        and wait.requested_at == sent_at
+    ):
+        if was_new:
+            db.delete(wait)
+        elif previous_requested_at is not None:
+            wait.requested_at = previous_requested_at
+    bucket = rate_limits.lock_bucket(
+        db,
+        rate_limits.rate_limit_fingerprint("device-recovery-request", str(user_id), None),
+    )
+    if bucket is not None:
+        db.delete(bucket)
+    db.commit()
+
+
 def request_wait(
     db: Session,
     user_id: UUID,
@@ -195,6 +299,13 @@ def request_wait(
         raise RecoveryCommandOnly("This account is recovered on the server.")
     if locked_user.email != email or locked_user.supabase_user_id != provider_id:
         raise InvalidCredentials("Invalid credentials")
+    obs = db.get(IdentityMfaObservation, user_id, populate_existing=True)
+    if obs is not None and obs.password_recovered_at is not None:
+        db.rollback()
+        raise PasswordRecentlyRecovered(
+            "You recently reset your password by email. "
+            "Use a recovery code or your sign-in device."
+        )
     existing = _open_wait(db, user_id, for_update=True)
     if existing is not None:
         changed = _advance_wait(existing, now=timestamp)
@@ -227,10 +338,13 @@ def request_wait(
         ((DEVICE_REQUEST_COOLDOWN_POLICY, str(user_id)),),
         now_value=timestamp,
         enforce=True,
+        cleanup=False,
     )
     if cooldown_retry is not None:
         db.rollback()
         raise IdentityRateLimited("Too many attempts", retry_after=cooldown_retry)
+    was_new = existing is None
+    previous_requested_at = existing.requested_at if existing is not None else None
     if existing is not None and existing.state == RecoveryWaitState.SENT.value:
         existing.requested_at = timestamp
         wait = existing
@@ -242,19 +356,29 @@ def request_wait(
         )
         db.add(wait)
         db.flush()
+    wait_id = wait.id
+    user_email = locked_user.email
+    db.commit()
     try:
-        client.request_device_confirmation(locked_user.email)
+        client.request_device_confirmation(user_email)
     except SupabaseAuthUnavailable as error:
         if error.kind is not None and error.kind.startswith("http_5"):
             signals.record_signal("email_failed")
-        db.rollback()
+        _rollback_failed_device_email(
+            db,
+            user_id,
+            wait_id,
+            was_new=was_new,
+            previous_requested_at=previous_requested_at,
+            sent_at=timestamp,
+        )
         raise
     record_recovery_event(
         db,
         "identity.device_recovery.requested",
         actor_id=user_id,
         subject_id=user_id,
-        metadata={"wait_id": str(wait.id)},
+        metadata={"wait_id": str(wait_id)},
         occurred_at=timestamp,
     )
     db.commit()
@@ -307,9 +431,21 @@ def confirm_wait(
             or refused_as_member(db, local.id)
             or not has_verified_totp(provider_user)
         ):
+            db.rollback()
             raise DeviceLinkInvalid("This link does not work. Ask for a new one.")
         wait = _open_wait(db, local.id, for_update=True)
         if wait is None:
+            db.rollback()
+            raise DeviceLinkInvalid("This link does not work. Ask for a new one.")
+        obs = db.get(IdentityMfaObservation, local.id, populate_existing=True)
+        if obs is not None and (
+            obs.password_recovered_at is not None
+            or (
+                obs.recovery_requested_at is not None
+                and obs.recovery_requested_at >= wait.requested_at
+            )
+        ):
+            db.rollback()
             raise DeviceLinkInvalid("This link does not work. Ask for a new one.")
         changed = _advance_wait(wait, now=timestamp)
         if wait.state != RecoveryWaitState.SENT.value:
@@ -360,6 +496,9 @@ def complete_ready_wait(
     current ``provider_user`` and the next password sign-in tries again.
     """
     if refused_as_member(db, user.id):
+        return provider_user
+    obs = db.get(IdentityMfaObservation, user.id, populate_existing=True)
+    if obs is not None and obs.password_recovered_at is not None:
         return provider_user
     wait = _open_wait(db, user.id, for_update=True)
     if wait is None:

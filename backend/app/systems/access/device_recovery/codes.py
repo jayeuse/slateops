@@ -202,7 +202,7 @@ def use_recovery_code(
     source: str | None,
 ) -> None:
     """Verify password and one unused code, remove all devices and end other sessions."""
-    from app.systems.access.device_recovery.waits import stop_open_wait
+    from app.systems.access.device_recovery.waits import clear_recovery_state
 
     timestamp = utc_now()
     policy = load_platform_policy(db)
@@ -273,8 +273,7 @@ def use_recovery_code(
             reason="not_accepted",
         )
         raise RecoveryNotAccepted("The password or the code is not correct.")
-    code_row.used_at = timestamp
-    stop_open_wait(db, user_id, reason="recovery_code_used", actor_id=user_id, now=timestamp)
+    clear_recovery_state(db, user_id, reason="recovery_code_used", actor_id=user_id, now=timestamp)
     revoked = revoke_user_sessions(db, user_id, except_session_id=session_id, now=timestamp)
     clear_mfa_account_budget(db, user_id)
     clear_login_budget(db, email)

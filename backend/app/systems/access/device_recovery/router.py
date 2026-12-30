@@ -25,6 +25,7 @@ from app.systems.access.device_recovery.devices import (
     DeviceLinkInvalid,
     NoVerifiedDevice,
     PasswordIncorrect,
+    PasswordRecentlyRecovered,
     RecoveryCommandOnly,
     RecoveryNotAccepted,
     no_store_error,
@@ -58,6 +59,7 @@ _HANDLED: tuple[type[Exception], ...] = (
     PasswordIncorrect,
     RecoveryNotAccepted,
     NoVerifiedDevice,
+    PasswordRecentlyRecovered,
     RecoveryCommandOnly,
     DeviceLinkInvalid,
     email_setup.EmailNotConfigured,
@@ -85,6 +87,13 @@ def _map_error(error: Exception) -> HTTPException:
     if isinstance(error, RecoveryCommandOnly):
         return no_store_error(409, "recovery_command_only",
                               "This account is recovered on the server.")
+    if isinstance(error, PasswordRecentlyRecovered):
+        return no_store_error(
+            409,
+            "password_recently_recovered",
+            "You recently reset your password by email. "
+            "Use a recovery code or your sign-in device.",
+        )
     if isinstance(error, DeviceLinkInvalid):
         return no_store_error(400, "device_link_invalid",
                               "This link does not work. Ask for a new one.")
