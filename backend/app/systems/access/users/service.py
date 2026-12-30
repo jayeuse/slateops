@@ -32,7 +32,7 @@ from app.systems.access.users.coordination import (
     token_cutoff,
     validate_identity_profile,
 )
-from app.systems.access.users.membership import bound_organization
+from app.systems.access.users.membership import bound_organization, refused_as_member
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.access.users.outcomes import (
     invitation_security_event,
@@ -179,11 +179,13 @@ def invite_user(
             or (removed is not None and not removed.is_deleted)
         ):
             raise InvitationConflict("Email or username is already in use")
-        if existing is not None and db.scalar(select(Membership.id).where(
-            Membership.user_id == existing.id, Membership.status == UserStatus.PENDING.value,
-            Membership.is_deleted.is_(False),
-        ).limit(1)) is not None:
-            # One pending invitation per person; the message does not reveal the other one.
+        if existing is not None and (refused_as_member(db, existing.id) or db.scalar(
+            select(Membership.id).where(
+                Membership.user_id == existing.id, Membership.status == UserStatus.PENDING.value,
+                Membership.is_deleted.is_(False),
+            ).limit(1)
+        ) is not None):
+            # One pending invitation per person; the message does not reveal the reason.
             raise InvitationConflict("This person cannot be invited right now")
         if existing is None and send is None:
             email_setup.require_email_configured()  # a new account gets an email (DEC-0041)

@@ -1,5 +1,6 @@
 """Organization selection uses signed identity and committed PostgreSQL authority."""
 
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Event
@@ -10,10 +11,12 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.users.models import Membership, User
 from app.systems.manage.audit.models import AuditLog
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.platform.events import router as events_router
 from tests.conftest import create_member, create_organization
 
 pytest_plugins = ("tests.auth.session_policy_support",)
@@ -353,3 +356,69 @@ def test_signed_account_accepts_only_own_live_pending_membership(organizations, 
         else:
             assert row.status == ("pending" if state == "expired" else (
                 "disabled" if state == "disabled" else "active"))
+
+
+def test_in_the_cloud_the_server_admin_opens_and_lists_no_organization(
+    organizations, monkeypatch,
+):
+    """The world's account is the installation account with an administrator membership."""
+    world, first, second, _ = organizations
+    with Session(world.owner) as db:
+        invited = db.scalar(select(Membership).where(
+            Membership.user_id == world.actor_id, Membership.org_id == second))
+        invited.status, invited.invitation_sent_at = "pending", world.clock
+        invited.provider_invitation_operation_id = uuid4()
+        invitation_id = invited.id
+        db.commit()
+    on_premise = world.client.get("/api/auth/me", headers=world.headers()).json()
+    assert [row["org_id"] for row in on_premise["memberships"]] == [str(first)]
+    assert [row["org_id"] for row in on_premise["pending_invitations"]] == [str(second)]
+
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    account = world.client.get("/api/auth/me", headers=world.headers())
+    assert account.status_code == 200
+    assert account.json()["operator"] is True
+    assert account.json()["memberships"] == [] and account.json()["pending_invitations"] == []
+    assert account.json()["current_organization"] is None
+    assert account.json()["role"] is None and account.json()["access"] == []
+    assert account.json()["default_organization_blocked"] == "organization_required"
+    # The organization saved on the session opens nothing either.
+    saved = world.client.get("/api/boards", headers=world.headers())
+    selected = world.client.post("/api/auth/session/organization", headers=world.headers(),
+                                 json={"org_id": str(first)})
+    for refused in (saved, selected):
+        assert refused.status_code == 403
+        assert refused.json()["detail"]["code"] == "organization_required"
+    accepted = world.client.post(f"/api/auth/invitations/{invitation_id}/accept",
+                                 headers=world.headers())
+    assert accepted.status_code == 409
+    assert accepted.json()["detail"] == "This person cannot be invited right now"
+    with Session(world.owner) as db:
+        assert db.get(Membership, invitation_id).status == "pending"
+
+
+def test_in_the_cloud_a_new_server_admin_session_selects_no_organization(
+    policy_world, monkeypatch,
+):
+    world = policy_world
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    world.login_slot = 4
+    login = world.client.post("/api/auth/login",
+                              json={"email": world.email, "password": world.password})
+    assert login.status_code == 200
+    with Session(world.owner) as db:
+        started = db.scalar(select(IdentitySession).where(
+            IdentitySession.provider_session_id == world.provider_sessions[4]))
+        assert started.active_org_id is None
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+def test_in_the_cloud_the_server_admin_gets_no_event_stream(policy_world, monkeypatch, explicit):
+    world = policy_world
+    principal = events_router.EventPrincipal(
+        world.access(), "127.0.0.1", world.org_id if explicit else None)
+    viewer = asyncio.run(events_router.reauthorize_event_principal(principal))
+    assert viewer is not None and viewer.org_id == world.org_id
+    # A stream that is already open ends at its next check, which is this same call.
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    assert asyncio.run(events_router.reauthorize_event_principal(principal)) is None

@@ -6,8 +6,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.systems.access.users import acceptance
-from app.systems.access.users.models import Membership, UserRole, UserStatus
+from app.systems.access.users.coordination import InvitationError
+from app.systems.access.users.models import Membership, PlatformOperator, UserRole, UserStatus
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import append_security_event
@@ -175,6 +177,31 @@ def test_an_existing_account_accepts_another_organizations_invitation(
     )
     db.expire_all()
     assert invited.invitation_accepted_at == accepted_at
+
+
+def test_in_the_cloud_the_server_admin_cannot_accept_by_email_link(
+    integration_owner_db, monkeypatch
+):
+    db = integration_owner_db
+    person = add_user(db, role=UserRole.MEMBER)
+    db.add(PlatformOperator(user_id=person.id))
+    invited = Membership(
+        id=uuid7(), org_id=create_organization(db).id, user_id=person.id,
+        role=UserRole.MEMBER.value, status=UserStatus.PENDING.value, invitation_sent_at=utc_now(),
+    )
+    db.add(invited)
+    db.commit()
+    failures = []
+    monkeypatch.setattr(acceptance, "begin_invitation_acceptance", lambda _id: uuid7())
+    monkeypatch.setattr(acceptance, "record_invitation_acceptance_failure",
+                        lambda *args: failures.append(args))
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    with pytest.raises(InvitationError, match="This person cannot be invited right now"):
+        acceptance.accept_verified_invitation(
+            db, person.id, verified_email=person.email, verified_identity=person.id
+        )
+    db.expire_all()
+    assert invited.status == UserStatus.PENDING.value and len(failures) == 1
 
 
 def test_an_invitation_notice_needs_the_acceptance_of_its_own_organization(integration_owner_db):

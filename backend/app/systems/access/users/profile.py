@@ -13,7 +13,11 @@ from app.common.dependencies.auth import CurrentIdentity
 from app.core.base_model import utc_now
 from app.systems.access.policy.checks import require_live_session
 from app.systems.access.policy.scope import effective_levels
-from app.systems.access.users.membership import eligible_memberships, is_platform_operator
+from app.systems.access.users.membership import (
+    eligible_memberships,
+    is_platform_operator,
+    never_installation_account,
+)
 from app.systems.access.users.models import Membership, User
 from app.systems.access.users.schemas import (
     AccountResponse,
@@ -53,7 +57,7 @@ def self_profile_response(
     for row in db.scalars(select(Membership).where(
         Membership.user_id == user.id, Membership.status == "pending",
         Membership.is_deleted.is_(False), Membership.invitation_sent_at.is_not(None),
-        Membership.invitation_accepted_at.is_(None),
+        Membership.invitation_accepted_at.is_(None), never_installation_account(),
     ).order_by(Membership.org_id)):
         org = organizations.get(row.org_id)
         if org is None or row.invitation_sent_at is None:

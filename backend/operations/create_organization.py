@@ -23,6 +23,7 @@ from app.core.database.organization_scope import scope_session
 from app.core.database.session import AuditSession, get_engine
 from app.core.integrations.supabase_auth import ProviderUser, get_supabase_auth_client
 from app.systems.access.identity.mfa_observations import initialize_observation
+from app.systems.access.users.membership import refused_as_member
 from app.systems.access.users.models import Membership, User, UserRole
 from app.systems.access.users.schemas import InvitationCreate
 from app.systems.access.users.service import invite_user, reconcile_invitation
@@ -122,6 +123,8 @@ def provision(
         user = db.get(User, admin_user_id, populate_existing=True, with_for_update=True)
         if user is None or user.is_deleted or user.status != "active":
             raise ValueError("Administrator account is not active")
+    if user is not None and refused_as_member(db, user.id):
+        raise ValueError("This person cannot be invited right now")
     try:
         org = WorkspaceProfile(
             display_name=name.strip(), slug=slug, timezone=timezone, locale="en-US"
