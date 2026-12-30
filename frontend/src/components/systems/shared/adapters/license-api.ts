@@ -69,6 +69,8 @@ export type EditionLimit = z.output<typeof limitSchema>;
 
 /** Where the upgrade button and every "Available in Office" link go. */
 export const LICENSING_PAGE = "/manage?view=updates";
+/** Where the owner of an organization in the cloud finds their plan. */
+export const PLAN_PAGE = "/settings#plan";
 
 export const licenseKeys = {
   status: (organizationId: string | null) =>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Route } from "next";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
@@ -17,6 +18,7 @@ import { authMeOptions } from "@/components/systems/openview/adapters/openview-q
 import { isCloud } from "@/lib/auth-api";
 import {
   LICENSING_PAGE,
+  PLAN_PAGE,
   useLicense,
   type EditionFeature,
 } from "../adapters/license-api";
@@ -51,7 +53,9 @@ const FEATURE_WORDS: Record<EditionFeature, { name: string; does: string }> = {
 export type EditionPreviewCopy = {
   title: string;
   description: string;
-  action: { kind: "link"; label: string } | { kind: "note"; text: string };
+  action:
+    | { kind: "link"; label: string; href: Route }
+    | { kind: "note"; text: string };
 };
 
 /** The preview's words for the feature, edition, viewer and deployment mode. */
@@ -62,11 +66,14 @@ export function editionPreviewCopy(
     canImport,
     admin,
     cloud,
+    owner,
   }: {
     editionName: string;
     canImport: boolean;
     admin: boolean;
     cloud: boolean;
+    /** Cloud: the plan of this organization is the viewer's own. */
+    owner: boolean;
   },
 ): EditionPreviewCopy {
   const words = FEATURE_WORDS[feature];
@@ -76,9 +83,15 @@ export function editionPreviewCopy(
       ? `${words.does} This organization is on ${editionName}.`
       : `${words.does} Your installation runs the ${editionName} edition.`,
     action: cloud
-      ? { kind: "note", text: "Ask the owner of this organization." }
+      ? owner
+        ? { kind: "link", label: "See your plan", href: PLAN_PAGE }
+        : { kind: "note", text: "Ask the owner of this organization." }
       : canImport
-        ? { kind: "link", label: "See editions and prices" }
+        ? {
+            kind: "link",
+            label: "See editions and prices",
+            href: LICENSING_PAGE,
+          }
         : {
             kind: "note",
             text: admin
@@ -108,6 +121,7 @@ export function EditionPreview({
     canImport: license?.can_import ?? false,
     admin: license?.limits.some((item) => item.used !== null) ?? false,
     cloud,
+    owner: identity.data?.organizationOwner ?? false,
   });
   return (
     <Empty className={className}>
@@ -123,7 +137,7 @@ export function EditionPreview({
       <EmptyContent>
         {copy.action.kind === "link" ? (
           <Button asChild>
-            <Link href={LICENSING_PAGE}>{copy.action.label}</Link>
+            <Link href={copy.action.href}>{copy.action.label}</Link>
           </Button>
         ) : (
           <p className="text-muted-foreground text-sm">{copy.action.text}</p>

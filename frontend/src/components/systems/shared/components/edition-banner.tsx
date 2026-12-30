@@ -9,6 +9,7 @@ import { authMeOptions } from "@/components/systems/openview/adapters/openview-q
 import { isCloud } from "@/lib/auth-api";
 import {
   LICENSING_PAGE,
+  PLAN_PAGE,
   useLicense,
   type LicenseStatus,
 } from "../adapters/license-api";
@@ -94,6 +95,14 @@ export function EditionBanner() {
       className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
     >
       <p className="min-w-0">{copy.text}</p>
+      {cloud && identity.data?.organizationOwner && pathname !== "/settings" ? (
+        <Link
+          href={PLAN_PAGE}
+          className="text-action-text inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+        >
+          See your plan
+        </Link>
+      ) : null}
       {!cloud && license.can_import && !onLicensingPage ? (
         <Link
           href={LICENSING_PAGE}

@@ -410,6 +410,10 @@ export const test = base.extend({
     await context.route("**/api/auth/session-rules", (route) =>
       route.fulfill({ status: 404, json: { detail: "Not Found" } }),
     );
+    // The plan route too (docs/specs/cloud-accounts.md, P8).
+    await context.route("**/api/auth/me/plan", (route) =>
+      route.fulfill({ status: 404, json: { detail: "Not Found" } }),
+    );
     // A signed-in tab saves its organization as the session's active one.
     await context.route("**/api/auth/session/organization", (route) => {
       const body: unknown = route.request().postDataJSON();
