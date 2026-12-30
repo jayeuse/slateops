@@ -338,9 +338,7 @@ test("invalid link shows one plain screen without an organization name", async (
   await expect(
     page.getByRole("heading", { name: "This link does not work" }),
   ).toBeVisible();
-  await expect(
-    page.getByText("This link does not work. Ask for a new one."),
-  ).toBeVisible();
+  await expect(page.getByText("Ask for a new one.")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Open Slate Operations" }),
   ).toHaveAttribute("href", "/openview");

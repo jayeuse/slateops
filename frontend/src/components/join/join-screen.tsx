@@ -27,7 +27,6 @@ import {
 import { setCurrentOrganizationId } from "@/lib/organization-context";
 
 import {
-  INVALID_LINK_MESSAGE,
   INVALID_LINK_TITLE,
   classifyJoinFailure,
   clearPendingJoinCode,
@@ -323,7 +322,7 @@ export function JoinScreen() {
       <SignedOutFrame>
         <SignedOutPanel
           title={INVALID_LINK_TITLE}
-          description={INVALID_LINK_MESSAGE}
+          description="Ask for a new one."
         >
           <div
             ref={outcomeRef}
