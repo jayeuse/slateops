@@ -24,6 +24,12 @@ TRUST_DOWNLOADS = (
 )
 _HSTS_LINE = '    header Strict-Transport-Security "max-age=31536000"\n'
 _HEALTH_COMMENT = "# This loopback listener is used only by Compose health checks."
+# Let's Encrypt only: without an issuer, Caddy also tries other public authorities.
+_PUBLIC_TLS = """{
+        issuer acme https://acme-v02.api.letsencrypt.org/directory
+    }"""
+# Names that no public authority certifies, beside single labels and IP addresses.
+_PRIVATE_SUFFIXES = (".local", ".localhost", ".internal", ".home.arpa")
 
 
 class ConfigurationError(ValueError):
@@ -175,6 +181,29 @@ def _trust_handlers(trust_root: PurePosixPath, host: str | None) -> str:
     return "".join(blocks)
 
 
+def _is_public_name(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return "." in host and not host.endswith(_PRIVATE_SUFFIXES)
+    return False
+
+
+def _add_http_site(
+    rendered: str, *, comment: str, handlers: str, listen_address: str, http_port: int, target: str
+) -> str:
+    """Add the port 80 site: the given routes, then a redirect of the rest to ``target``."""
+    http_site = (
+        f"{comment}http://:{http_port} {{\n"
+        f"    bind {listen_address}\n\n"
+        f"{handlers}"
+        "    handle {\n"
+        f"        redir {target}{{uri}} 308\n"
+        "    }\n}\n\n"
+    )
+    return rendered.replace(_HEALTH_COMMENT, http_site + _HEALTH_COMMENT)
+
+
 def _add_trust_routes(
     rendered: str,
     *,
@@ -196,17 +225,15 @@ def _add_trust_routes(
         raise ConfigurationError("the template has no single anchor for the trust routes")
     rendered = rendered.replace(_HSTS_LINE, _HSTS_LINE + "\n" + https_routes)
     target = f"https://{host}" + ("" if https_port == 443 else f":{https_port}")
-    http_site = (
-        "# Port 80 (H10): only the trust page and the two trust files for the installation's\n"
-        "# name; every other name or path is redirected to the HTTPS site.\n"
-        f"http://:{http_port} {{\n"
-        f"    bind {listen_address}\n\n"
-        + _trust_handlers(trust_root, host)
-        + "\n    handle {\n"
-        + f"        redir {target}{{uri}} 308\n"
-        + "    }\n}\n\n"
+    return _add_http_site(
+        rendered,
+        comment="# Port 80 (H10): only the trust page and the two trust files for the "
+        "installation's\n# name; every other name or path is redirected to the HTTPS site.\n",
+        handlers=_trust_handlers(trust_root, host) + "\n",
+        listen_address=listen_address,
+        http_port=http_port,
+        target=target,
     )
-    return rendered.replace(_HEALTH_COMMENT, http_site + _HEALTH_COMMENT)
 
 
 def render_config(
@@ -238,8 +265,20 @@ def render_config(
                 _caddy_string_token(str(_certificate_path(key_file))),
             )
         )
+    elif tls_mode == "public":
+        if cert_file is not None or key_file is not None:
+            raise ConfigurationError("certificate paths are only valid with custom TLS")
+        if trust_root is not None:
+            raise ConfigurationError("the trust routes are for a local authority, not public TLS")
+        if https_port != 443:
+            raise ConfigurationError("public TLS needs HTTPS_PORT 443")
+        if http_port != 80:
+            raise ConfigurationError("public TLS needs HTTP_PORT 80")
+        if not _is_public_name(_public_host(public_host)):
+            raise ConfigurationError("public TLS needs a public domain name")
+        tls_directive = _PUBLIC_TLS
     else:
-        raise ConfigurationError("TLS mode must be internal or custom")
+        raise ConfigurationError("TLS mode must be internal, custom or public")
 
     rendered_https_port = _port(str(https_port))
     rendered_health_port = _port(str(health_port))
@@ -265,13 +304,22 @@ def render_config(
     remaining = _PLACEHOLDER.search(rendered)
     if remaining:
         raise ConfigurationError(f"unreplaced template variable: {remaining.group(1)}")
-    if trust_root is None:
+    if trust_root is None and tls_mode != "public":
         return rendered
     rendered_http_port = _port(str(http_port))
     if rendered_http_port in (rendered_https_port, rendered_health_port) or (
         require_host_namespace_separation and rendered_http_port == rendered_backend_port
     ):
         raise ConfigurationError("HTTP_PORT conflicts with another listener")
+    if trust_root is None:
+        return _add_http_site(
+            rendered,
+            comment="# Port 80: every request is redirected to the HTTPS site.\n",
+            handlers="",
+            listen_address=replacements["LISTEN_ADDRESS"],
+            http_port=rendered_http_port,
+            target=f"https://{replacements['PUBLIC_HOST']}",
+        )
     folders = [
         PurePosixPath(str(path)).parent for path in (cert_file, key_file) if path is not None
     ]
@@ -294,7 +342,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--health-port", default=3449, type=_port)
     parser.add_argument("--backend-port", default=8000, type=_port)
     parser.add_argument("--upstream-host", default="127.0.0.1", type=_public_host)
-    parser.add_argument("--tls-mode", choices=("internal", "custom"), default="internal")
+    parser.add_argument("--tls-mode", choices=("internal", "custom", "public"), default="internal")
     parser.add_argument("--cert-file", type=_absolute_path)
     parser.add_argument("--key-file", type=_absolute_path)
     parser.add_argument(

@@ -1,0 +1,15 @@
+#!/usr/bin/python3 -I
+"""slateops-cloud: the commands of the one cloud server (docs/plans/cloud-one-server.md).
+
+``setup-host.sh`` links /usr/local/bin/slateops-cloud here. ``-I`` keeps the environment and
+the current folder out of the import path.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from cloud.server import main  # noqa: E402
+
+raise SystemExit(main(sys.argv[1:]))

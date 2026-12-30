@@ -157,13 +157,17 @@ class BackupHost:
         assert argv[argv.index("--name") + 1] == RUNNER
         self.container = self.now
         if any(item.endswith("backup_installation.py") for item in argv):
+            config = json.loads(Path(argv[argv.index("--config") + 1]).read_text())
+            marker = Path(config["completion_marker"])
             ok = (
                 not self.first_backup_fails
                 and self.mounted is not None
                 and (self.mount_point / "config").is_file()
+                and not marker.exists()  # the real tool refuses an earlier run's marker
             )
             if ok:
                 self.snapshots += 1
+                marker.write_text("{}")
             result = _ok("Backup complete\n") if ok else Result(1, b"", b"Backup failed\n")
         else:
             found = self.runner_result

@@ -16,6 +16,7 @@
 **/test-results
 /backend/.backup-contracts/
 /backend/.engine-tests/
+/backend/.cloud-tests/
 
 # next.js
 /.next/

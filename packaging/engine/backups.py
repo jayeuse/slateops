@@ -261,6 +261,10 @@ def _first_backup(
     paths = ctx.paths
     tool = str(paths.bundle_root / "packaging" / "backup" / "backup_installation.py")
     argv = container_argv(ctx, image, [tool, "--config", str(config_path(paths))])
+    # The tool refuses a marker that exists. An install that stopped after its first backup, but
+    # before this step was journaled, left one; its rerun backs up again.
+    marker = Path(json.loads(config_path(paths).read_text())["completion_marker"])
+    marker.unlink(missing_ok=True)
     if not ctx.runner.run(step, compose.argv(paths, project, "stop"), timeout=300).ok:
         restart()
         raise failed("first_backup_failed")

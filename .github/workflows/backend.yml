@@ -87,7 +87,7 @@ jobs:
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --locked
       - name: Run Ruff
-        run: uv run ruff check . ../scripts ../tests/tooling ../packaging/backup ../packaging/engine
+        run: uv run ruff check . ../scripts ../tests/tooling ../packaging/backup ../packaging/engine ../packaging/cloud
       - name: Run mypy
         run: >-
           uv run mypy app operations
@@ -99,7 +99,7 @@ jobs:
           ../scripts/notebook-sync/sync_notebook.py
           ../packaging/backup/backup_installation.py
           ../packaging/backup/restore_installation.py
-          ../packaging/engine
+          ../packaging/engine ../packaging/cloud
       - name: Run packaging backup contracts
         run: >-
           uv run pytest ../packaging/backup/tests
@@ -108,6 +108,10 @@ jobs:
         run: >-
           uv run pytest ../packaging/engine/tests
           --no-cov --basetemp .engine-tests
+      - name: Run the cloud server tests
+        run: >-
+          uv run pytest ../packaging/cloud/tests
+          --no-cov --basetemp .cloud-tests
       - name: Verify test selection and tooling
         run: uv run python -m unittest discover -s ../tests/tooling -t .. -p 'test_*.py'
 
