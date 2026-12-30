@@ -8,7 +8,7 @@ import { isUuidShaped } from "./value-checks";
 type Membership = { orgId: string; name: string };
 
 /** Why the server refused the automatic open. */
-export type OpenRefusalKind = "mfa" | "network" | "other";
+export type OpenRefusalKind = "mfa" | "network" | "sign-in" | "other";
 
 /**
  * The organization this browser opened last, when it is one of this
@@ -40,6 +40,7 @@ export function openRefusalKind(
   if (status !== 403) return "other";
   if (code === "mfa_required") return "mfa";
   if (code === "ip_not_allowed") return "network";
+  if (code === "organization_sign_in_required") return "sign-in";
   return "other";
 }
 
@@ -52,5 +53,7 @@ export function openRefusalMessage(
     return `${organization} asks for two-step verification. Choose it to continue.`;
   if (kind === "network")
     return `${organization} does not allow sign-in from this network.`;
+  if (kind === "sign-in")
+    return `Sign out, then sign in again to open ${organization}.`;
   return `${organization} could not be opened.`;
 }

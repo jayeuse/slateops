@@ -55,7 +55,7 @@ class AuditLog(Base):
             "AND ((entity_type = 'files' AND COALESCE(NULLIF(\"after\", 'null'::jsonb), "
             "\"before\") ->> 'purpose' = 'user_avatar') OR "
             "(entity_type = 'in_app_notifications' AND COALESCE(NULLIF(\"after\", 'null'::jsonb), "
-            "\"before\") ->> 'kind' = 'backup-failed'))), false)",
+            "\"before\") ->> 'kind' IN ('backup-failed','part-stopped','new-release')))), false)",
             name="ck_audit_logs_organization",
         ),
         # Row-level security reads this one: it is the only index that leads with org_id.

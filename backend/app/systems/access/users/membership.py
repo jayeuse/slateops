@@ -25,6 +25,16 @@ def organization_required() -> HTTPException:
                                       "message": "An active organization membership is required"})
 
 
+def organization_sign_in_required() -> HTTPException:
+    return HTTPException(
+        403,
+        detail={
+            "code": "organization_sign_in_required",
+            "message": "Sign in again to open this organization.",
+        },
+    )
+
+
 def never_installation_account() -> ColumnElement[bool]:
     """In ``cloud``, a ``Membership`` row of the installation account grants nothing.
 

@@ -159,9 +159,8 @@ class FileDispatchMiddleware:
 
 
 def backup_export_body_limit(path: str, method: str) -> int | None:
-    if method == "POST" and (
-        path == "/api/backups/exports"
-        or re.fullmatch(r"/api/backups/exports/[^/]+/download-admission", path)
+    if method == "POST" and re.fullmatch(
+        r"/api(/server)?/backups/exports(/[^/]+/download-admission)?", path
     ):
         return 1024
     return None

@@ -33,6 +33,16 @@ Audit-log list reads have a separate boundary: administrators can list all rows,
 
 The normal error shape remains route-local `HTTPException` detail. Every error JSON body also carries a top-level `request_id` equal to the `X-Request-ID` header ([Error Handling and Recovery](15-error-handling-and-recovery.md)); there is no other envelope. Authentication failures are generic; API responses and logs must not disclose passwords, tokens, raw storage paths, or internal database details.
 
+## Cloud mode
+
+`DEPLOYMENT_MODE=cloud` ([Configuration](17-configuration.md)) changes these answers. `on_premise`, the default, changes nothing.
+
+- `/api/server/*` ([`server/router.py`](../../backend/app/systems/server/router.py)) belongs to the one installation account, the server admin. It covers status, health periods, live usage, errors, job counts, the support file, email state, version, whole-server backups and their export, server rules, server security events, server audit entries, and server notifications. [`require_server_admin`](../../backend/app/systems/server/access.py) needs exactly one installation account, an active account, and a two-step session. Everyone else gets the 404 of an unknown address, and `on_premise` answers 404 to all. The responses hold counts, sizes, times, codes and kinds, never organization names or business text.
+- The server routes of an installation at a customer answer 404 to all: `/api/backups/*`, `/api/version`, `/api/system/usage`, `/api/system/diagnostics/installation`, `PUT /api/license`, and the temporary password route.
+- `/api/ready` returns only `status`, without the names of the parts.
+- An organization reads and changes only its own part of a person: the membership, its groups, and the sessions and events of this organization. Before a person accepts an invitation, the answer holds only the email address that the inviter typed.
+- `GET /api/auth/password-rules` is public and `GET /api/auth/session-rules` needs a signed-in account ([`rules_router.py`](../../backend/app/systems/access/auth/rules_router.py)). `on_premise` answers 404 to both.
+
 ## OpenComms HTTP boundary
 
 [`comms/router.py`](../../backend/app/systems/comms/router.py) registers the live

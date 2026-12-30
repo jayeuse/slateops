@@ -9,7 +9,7 @@ from uuid6 import uuid7
 
 from app.common.normalization import normalize_email
 from app.core.base_model import utc_now
-from app.core.database.organization_scope import scope_session
+from app.core.database.organization_scope import scope_session, session_organization
 from app.systems.access.users.coordination import InvitationError
 from app.systems.access.users.membership import refused_as_member
 from app.systems.access.users.models import Membership, User, UserStatus
@@ -69,6 +69,7 @@ def append_invitation_acceptance_success(
             actor_id=user_id,
             subject_id=user_id,
         ),
+        org_id=session_organization(db),
     )
 
 

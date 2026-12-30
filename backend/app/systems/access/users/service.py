@@ -12,6 +12,7 @@ from uuid6 import uuid7
 
 from app.common.dependencies import lock_administrator_changes, require_fresh_exact_admin
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.database.organization_scope import session_organization
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
@@ -38,7 +39,7 @@ from app.systems.access.users.outcomes import (
     invitation_security_event,
     record_invitation_failure,
 )
-from app.systems.access.users.schemas import InvitationCreate
+from app.systems.access.users.schemas import InvitationCreate, pending_invitation_user
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import (
@@ -94,6 +95,14 @@ def _other_administrator_exists(
             )
         )
     )
+
+
+def _returned_invitation_user(db: Session, user_id: UUID, org_id: UUID) -> User:
+    user = get_user(db, user_id)
+    if get_settings().deployment_mode != "cloud":
+        return user
+    membership = db.scalars(select(Membership).filter_by(user_id=user_id, org_id=org_id)).one()
+    return pending_invitation_user(user, membership)
 
 
 def _guest_duration_days(db: Session, org_id: UUID) -> int:
@@ -209,6 +218,7 @@ def invite_user(
         membership.invitation_sent_at = utc_now() if existing is not None else None
         membership.invitation_accepted_at, membership.mfa_required_since = None, None
         membership.is_deleted, membership.deleted_at = False, None
+        membership.former_email, membership.former_name = None, None
         membership.performed_by = actor_id
         membership.worksheets_released_at = utc_now() if removed is not None else None
         db.add(membership)
@@ -228,7 +238,7 @@ def invite_user(
         if existing is not None:
             # An invitation is organization authority, not a new account or a
             # provider action. Only this signed-in account can accept it.
-            return get_user(db, user.id)
+            return _returned_invitation_user(db, user.id, org_id)
     except InvitationError:
         db.rollback()
         _record_invitation_failure(operation_id, actor_id, org_id=session_organization(db))
@@ -279,9 +289,10 @@ def invite_user(
                 actor_id=actor_id,
                 subject_id=user.id,
             ),
+            org_id=org_id,
         )
         db.commit()
-        return get_user(db, user.id)
+        return _returned_invitation_user(db, user.id, org_id)
     except (InvalidProviderCredentials, SupabaseAuthUnavailable, SQLAlchemyError) as error:
         db.rollback()
         _record_invitation_failure(operation_id, actor_id, org_id=session_organization(db))
@@ -323,6 +334,7 @@ def revoke_invitation(db: Session, user_id: UUID, *, actor_id: UUID) -> None:
                 actor_id=actor_id,
                 subject_id=profile.id,
             ),
+            org_id=membership.org_id,
         )
         db.commit()
     except (InvitationError, HTTPException):
@@ -354,11 +366,11 @@ def resend_invitation(
     provider = client or get_supabase_auth_client()
     try:
         require_fresh_exact_admin(db, actor_id)
+        org_id = bound_organization(db)
         profile = _lock_profile(db, user_id)
         membership = db.scalars(select(Membership).where(
             Membership.user_id == user_id, Membership.status == "pending",
-            Membership.org_id == bound_organization(db),
-            Membership.is_deleted.is_(False),
+            Membership.org_id == org_id, Membership.is_deleted.is_(False),
         ).with_for_update()).one_or_none()
         if (
             profile is None
@@ -372,7 +384,7 @@ def resend_invitation(
         if profile.status == UserStatus.ACTIVE.value:
             membership.invitation_sent_at = utc_now()
             db.commit()
-            return get_user(db, profile.id)
+            return _returned_invitation_user(db, profile.id, org_id)
         if profile.status != UserStatus.PENDING.value:
             raise InvitationError("Invitation is not pending")
         provider_user = invitation_provider.prepare_invitation_user(provider, profile, membership)
@@ -391,9 +403,10 @@ def resend_invitation(
                 actor_id=actor_id,
                 subject_id=profile.id,
             ),
+            org_id=org_id,
         )
         db.commit()
-        return get_user(db, profile.id)
+        return _returned_invitation_user(db, profile.id, org_id)
     except (InvalidProviderCredentials, SupabaseAuthUnavailable, SQLAlchemyError) as error:
         db.rollback()
         _record_invitation_failure(
@@ -466,9 +479,10 @@ def reconcile_invitation(
                 actor_id=actor_id,
                 subject_id=profile.id,
             ),
+            org_id=org_id,
         )
         db.commit()
-        return get_user(db, profile.id)
+        return _returned_invitation_user(db, profile.id, org_id)
     except (InvalidProviderCredentials, SupabaseAuthUnavailable, SQLAlchemyError) as error:
         db.rollback()
         raise InvitationError("Unable to reconcile invitation") from error

@@ -2,6 +2,7 @@
 
 from ipaddress import ip_address
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
@@ -16,7 +17,6 @@ from app.common.dependencies import (
     require_platform_operator,
 )
 from app.common.dependencies.auth import CurrentIdentity, get_current_identity
-from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.core.integrations.supabase_auth import (
     InvalidProviderToken,
@@ -27,7 +27,6 @@ from app.core.integrations.supabase_auth import (
 )
 from app.core.observability import failure_cause, log_event
 from app.systems.access.auth.request_security import identity_access_token
-from app.systems.access.identity.models import IdentitySession
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import User
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
@@ -35,13 +34,18 @@ from app.systems.manage.audit.security_events import append_security_event
 from app.systems.manage.audit.security_failures import canonical_source
 from app.systems.manage.workspace.models import PlatformSettings, WorkspaceProfile
 from app.systems.manage.workspace.security_policy import (
+    DEADLINE_FIELDS as _DEADLINE_FIELDS,
+)
+from app.systems.manage.workspace.security_policy import (
     clamp_session_deadlines,
-    effective_session_expiry,
     ip_allowed,
     load_platform_policy,
     load_workspace_policy,
+    lock_identity_session,
     lock_live_sessions,
+    lock_platform_settings,
     lock_policy_users,
+    locked_session_valid,
     mfa_role_required,
     snapshot_deadlines,
 )
@@ -57,7 +61,34 @@ Database = Annotated[Session, Depends(get_db)]
 _PLATFORM_FIELDS = frozenset(PlatformSettings.__table__.columns.keys()) & (
     WorkspaceSecurityResponse.model_fields.keys() - {"revision"}
 )
-_DEADLINE_FIELDS = frozenset({"session_timeout_minutes", "session_absolute_lifetime_minutes"})
+
+
+def record_policy_change_event(
+    db: Session,
+    *,
+    actor_id: UUID,
+    fields: list[str],
+    revision: int,
+    client_host: str | None,
+    operation_id: UUID,
+    org_id: UUID | None,
+) -> None:
+    append_security_event(
+        db,
+        SecurityEventIngestRequest(
+            event_type="workspace.security_policy_change",
+            outcome="success",
+            source="workspace.security_policy",
+            operation_id=operation_id,
+            actor_id=actor_id,
+            metadata={
+                "changed_fields": fields,
+                "revision": revision,
+                "ip_address": canonical_source(client_host),
+            },
+        ),
+        org_id=org_id,
+    )
 
 
 def _unavailable(error: BaseException | None) -> HTTPException:
@@ -162,20 +193,13 @@ def update_workspace_security(
         claims = _factor_evidence(db, actor, identity, payload, request)
         actor = require_fresh_exact_admin(db, actor_id)
         # Match retention and bootstrap: installation policy before organization policy.
-        platform = db.scalar(select(PlatformSettings).where(
-            PlatformSettings.singleton_key.is_(True)
-        ).execution_options(populate_existing=True).with_for_update())
+        platform = lock_platform_settings(db)
         # Sessions before the organization row, with a normal wait. A publication, a
         # refresh, a sign-in and an MFA step hold a session row while they run, and a
         # publication or MFA step then locks the organization row: taking the organization
         # row first would deadlock with them. No path locks a session and then the
         # installation policy. NOWAIT refused every such holder at once (School, 503).
-        session = db.scalar(
-            select(IdentitySession)
-            .where(IdentitySession.id == identity.session_id)
-            .execution_options(populate_existing=True)
-            .with_for_update()
-        )
+        session = lock_identity_session(db, identity.session_id)
         if changed & _DEADLINE_FIELDS:
             lock_live_sessions(db)
         profile = db.scalar(
@@ -230,26 +254,7 @@ def update_workspace_security(
         platform.performed_by = actor.id
     try:
         lock_policy_users(db, old_roles, profile, changed)
-        if (
-            session is None
-            or session.user_id != actor_id
-            or session.revoked_at is not None
-            or effective_session_expiry(session, old_deadlines) <= utc_now()
-            or (
-                claims is not None
-                and (
-                    claims.assurance_level != "aal2"
-                    or claims.expires_at <= utc_now()
-                    or session.provider_user_id != claims.user_id
-                    or session.provider_session_id != claims.session_id
-                    or actor.supabase_user_id != claims.user_id
-                    or (
-                        actor.tokens_valid_after is not None
-                        and claims.issued_at < actor.tokens_valid_after
-                    )
-                )
-            )
-        ):
+        if not locked_session_valid(session, actor_id, old_deadlines, actor=actor, claims=claims):
             db.rollback()
             raise HTTPException(401, detail="Invalid authentication credentials")
         if changed & _DEADLINE_FIELDS:
@@ -261,22 +266,13 @@ def update_workspace_security(
                           if (field in _PLATFORM_FIELDS) == platform_change]
                 if not fields:
                     continue
-                append_security_event(
+                record_policy_change_event(
                     db,
-                    SecurityEventIngestRequest(
-                        event_type="workspace.security_policy_change",
-                        outcome="success",
-                        source="workspace.security_policy",
-                        operation_id=operation_id,
-                        actor_id=actor_id,
-                        metadata={
-                            "changed_fields": fields,
-                            "revision": profile.revision,
-                            "ip_address": canonical_source(
-                                request.client.host if request.client else None
-                            ),
-                        },
-                    ),
+                    actor_id=actor_id,
+                    fields=fields,
+                    revision=profile.revision,
+                    client_host=request.client.host if request.client else None,
+                    operation_id=operation_id,
                     org_id=None if platform_change else profile.id,
                 )
         db.commit()

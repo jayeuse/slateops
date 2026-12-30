@@ -19,6 +19,7 @@ from app.common.listing import (
     execute_standard_list,
 )
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.database.organization_scope import bound_organization_column
 from app.core.database.session import AuditSession, get_engine
 from app.core.middleware.request_context import get_current_request_context
@@ -39,8 +40,10 @@ def bound_members() -> Select[UUID]:
 
 
 def security_events_of_bound_organization(*, operator: bool = False) -> ColumnElement[bool]:
-    """Events of the bound organization, and account events about its own people."""
+    """Events of the bound organization; on premise, also account events of its people."""
 
+    if get_settings().deployment_mode == "cloud":
+        return SecurityEvent.org_id == bound_organization_column()
     return or_(
         SecurityEvent.org_id == bound_organization_column(),
         and_(

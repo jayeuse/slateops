@@ -24,7 +24,11 @@ from app.systems.access.policy.scope import (
     seed_access,
 )
 from app.systems.access.users.eligibility import is_active_account
-from app.systems.access.users.membership import organization_membership
+from app.systems.access.users.membership import (
+    organization_membership,
+    organization_sign_in_required,
+    transaction_organization,
+)
 from app.systems.access.users.models import User
 from app.systems.manage.workspace.security_policy import (
     effective_session_expiry,
@@ -136,6 +140,9 @@ def require_live_session(db: Session, *, actor_id: UUID, session_id: UUID) -> No
     ):
         db.rollback()
         raise forbidden()
+    if session.ended_org_ids and transaction_organization(db) in session.ended_org_ids:
+        db.rollback()
+        raise organization_sign_in_required()
 
 
 def _lock_authority(db: Session, actor_id: UUID) -> User | None:

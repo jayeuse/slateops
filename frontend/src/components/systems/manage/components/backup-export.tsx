@@ -24,11 +24,9 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 import { formatFileSize } from "../../shared/adapters/files-api";
-import {
-  failureLabel,
-  manageBackupExportContentUrl,
-} from "../adapters/backup-api";
+import { failureLabel } from "../adapters/backup-api";
 import type { useManageMaintenance } from "../state/controller";
+import { useBackupEnvironment } from "./backup-environment";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { apiErrorReference } from "@/lib/api-errors";
 import { ExportFactsSkeleton } from "./manage-loading-skeletons";
@@ -84,6 +82,7 @@ export function BackupExportPanel({
   downloadLink: Ref<HTMLAnchorElement>;
   onConfirmPassword: (exportId: string) => void;
 }) {
+  const env = useBackupEnvironment();
   const region = useWorkspaceRegion();
   const operation = maintenance.acceptedExport;
   return (
@@ -193,7 +192,7 @@ export function BackupExportPanel({
                     <Button asChild variant="outline" className="w-full">
                       <a
                         ref={downloadLink}
-                        href={manageBackupExportContentUrl(operation.id)}
+                        href={env.api.exportContentUrl(operation.id)}
                         onClick={maintenance.clearExportDownloadAdmission}
                       >
                         <Download data-icon="inline-start" />

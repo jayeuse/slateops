@@ -14,6 +14,7 @@ from pydantic import (
 
 from app.common.listing import StandardListResponse
 from app.common.normalization import normalize_email, normalize_username
+from app.core.config import get_settings
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 
@@ -110,7 +111,12 @@ class PendingInvitationResponse(OrganizationMembershipResponse):
     expires_at: datetime
 
 
-DefaultOrganizationBlocked = Literal["mfa_required", "ip_not_allowed", "organization_required"]
+DefaultOrganizationBlocked = Literal[
+    "mfa_required",
+    "ip_not_allowed",
+    "organization_required",
+    "organization_sign_in_required",
+]
 
 
 class AuthenticatedSessionResponse(BaseModel):
@@ -136,6 +142,8 @@ class AuthMeResponse(AccountResponse):
     access: list[AccessEntryResponse]
     # The installation owner (on-prem) changes installation-wide sign-in and session policy.
     operator: bool = False
+    # In the cloud, an operator is the server admin: it opens /server, never an organization.
+    deployment_mode: Literal["on_premise", "cloud"] = "on_premise"
     sponsor_user_id: UUID | None = None
     expires_at: datetime | None = None
     invitation_sent_at: datetime | None = None
@@ -300,9 +308,35 @@ class InvitationResponse(BaseModel):
     invitation_url: str | None = None
 
 
+def pending_invitation_user(user: User, membership: Membership) -> User:
+    """Return a detached account view containing only the typed email and membership fields."""
+    return User(
+        id=user.id,
+        email=user.email,
+        username=user.email,
+        display_name=None,
+        job_title=None,
+        status=membership.status,
+        created_at=membership.created_at,
+        updated_at=membership.updated_at,
+        deleted_at=membership.deleted_at,
+        is_deleted=membership.is_deleted,
+        performed_by=membership.performed_by,
+    )
+
+
 def invitation_response(
     user: User, membership: Membership, *, link: str | None = None
 ) -> InvitationResponse:
+    if get_settings().deployment_mode == "cloud":
+        projected = pending_invitation_user(user, membership)
+        return InvitationResponse(
+            user=UserResponse(**{key: getattr(
+                projected if key in User.__table__.columns else membership, key
+            ) for key in UserResponse.model_fields}),
+            delivery="link" if link else "email",
+            invitation_url=link,
+        )
     return InvitationResponse(
         user=UserResponse(**{key: getattr(
             membership if key == "status" or key not in User.__table__.columns else user, key
@@ -342,7 +376,7 @@ class UserSecurityResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     user_id: UUID
-    verified_factor_count: int = Field(ge=0)
+    verified_factor_count: int | None = Field(ge=0)
     target_eligible: StrictBool
     smtp_configured: StrictBool
 

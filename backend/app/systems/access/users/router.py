@@ -18,6 +18,7 @@ from app.common.dependencies.auth import (
     get_current_identity,
 )
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.database.organization_scope import bound_organization_column
 from app.core.middleware.request_context import error_content
@@ -92,6 +93,7 @@ from app.systems.access.users.temporary_password import set_temporary_password
 from app.systems.comms.direct_admission import admitted_direct_ids
 from app.systems.platform.files.providers import StorageBackend
 from app.systems.platform.files.storage import get_storage
+from app.systems.server.access import only_on_premise
 
 router = APIRouter(prefix="/users", tags=["users"])
 AdminUser = Annotated[User, Depends(require_admin)]
@@ -129,7 +131,7 @@ def get_user(
     db: Annotated[Session, Depends(get_db)],
 ) -> UserResponse:
     user = load_user(db, user_id)
-    if user.is_deleted:
+    if get_settings().deployment_mode != "cloud" and user.is_deleted:
         raise not_found("User")
     membership = directory_membership(db, user.id)
     if membership is None:
@@ -286,10 +288,10 @@ def get_user_access(
     """Show where the person has access and which groups give it."""
 
     user = load_user(db, user_id)
-    if user.is_deleted:
+    if get_settings().deployment_mode != "cloud" and user.is_deleted:
         raise not_found("User")
-    access, entries = explain_access(db, user)
     membership = organization_member(db, user)
+    access, entries = explain_access(db, user)
     return UserAccessResponse.model_validate(
         {
             "user_id": user.id,
@@ -361,7 +363,11 @@ def recover_user(
     return result
 
 
-@router.post("/{user_id}/temporary-password", response_model=TemporaryPasswordResponse)
+@router.post(
+    "/{user_id}/temporary-password",
+    response_model=TemporaryPasswordResponse,
+    dependencies=[Depends(only_on_premise)],
+)
 def set_user_temporary_password(
     user_id: UUID,
     payload: TemporaryPasswordRequest,

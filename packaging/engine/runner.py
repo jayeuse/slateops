@@ -50,7 +50,9 @@ ENVIRONMENT = {
 # Values a call may add to the child's environment (TASK-0081 A-3: step 11 passes the
 # administrator email and user name to ``docker run -e NAME``; the host restore takes the run
 # ID, TASK-0083 C-7; apt-get of the package night runs with no questions).
-EXTRA_NAMES = frozenset({"ADMIN_EMAIL", "ADMIN_USERNAME", "SLATEOPS_RUN_ID", "DEBIAN_FRONTEND"})
+EXTRA_NAMES = frozenset(
+    {"ADMIN_EMAIL", "ADMIN_USERNAME", "NEW_OWNER_EMAIL", "SLATEOPS_RUN_ID", "DEBIAN_FRONTEND"}
+)
 MISSING = 127
 
 

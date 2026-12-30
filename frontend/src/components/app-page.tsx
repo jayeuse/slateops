@@ -2,12 +2,13 @@
 
 import { EditionBanner } from "@/components/systems/shared/components/edition-banner";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import NotFound from "@/app/not-found";
 import { useServerUnreachable } from "@/components/server-connection-banner";
 import { SessionConnectionStatus } from "@/components/session-connection-status";
 import { AppQueryProvider } from "@/components/query-provider";
@@ -23,8 +24,10 @@ import {
   acceptOrganizationInvitation,
   getAuthMe,
   getSessionStatus,
+  isServerAdmin,
   requestSessionRecheck,
   selectOrganization,
+  serverMfaRequiredEvent,
   sessionRecheckEvent,
   signOut,
   type OrganizationMembership,
@@ -80,7 +83,16 @@ type AppPageProps = {
 
 type SessionCheck =
   "valid" | "setup" | "invalid" | "unavailable" | "mfa" | "network";
-type GateCheck = SessionCheck | "organization";
+type GateCheck =
+  SessionCheck | "organization" | "not-found" | "redirect-server";
+
+// Loaded only when the cloud server admin signs in, keeping /server out of
+// the normal app's cold bundle.
+const ServerShell = lazy(() =>
+  import("@/components/systems/server/server-shell").then((module) => ({
+    default: module.ServerShell,
+  })),
+);
 
 /** The account's organizations when the session has none to open. */
 type OrganizationChoice = {
@@ -102,6 +114,46 @@ function isAccountRoute(pathname: string) {
     pathname === "/settings/appearance" ||
     pathname === "/preferences"
   );
+}
+
+function isServerRoute(pathname: string) {
+  return pathname === "/server" || pathname.startsWith("/server/");
+}
+
+/**
+ * The account routes of the cloud server admin. No other person sees this
+ * account, so it has no profile page.
+ */
+function isServerAdminAccountRoute(pathname: string) {
+  return isAccountRoute(pathname) && pathname !== "/profile";
+}
+
+/**
+ * The pages of the server admin need two-step verification with an
+ * authenticator that still exists. `refused`: the server asked for it just
+ * now. When nothing is missing after that, the finished setup would be a page
+ * without a way out, so the notice with "Try again" shows instead.
+ */
+async function checkServerAdminMfa(
+  refused: boolean,
+  signal: AbortSignal,
+): Promise<{
+  result: "valid" | "mfa" | "unavailable";
+  mfaStatus: MfaStatus | null;
+}> {
+  try {
+    const mfaStatus = await getMfaStatus(signal);
+    const verified =
+      mfaStatus.assurance_level === "aal2" &&
+      mfaStatus.factors.some(
+        (factor) =>
+          factor.factor_type === "totp" && factor.status === "verified",
+      );
+    if (!verified) return { result: "mfa", mfaStatus };
+    return { result: refused ? "unavailable" : "valid", mfaStatus };
+  } catch {
+    return { result: "mfa", mfaStatus: null };
+  }
 }
 
 type CheckQueue = {
@@ -255,6 +307,9 @@ export function AppPage({ children }: AppPageProps) {
   // organization, so a switch starts from an empty cache.
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [accountOnly, setAccountOnly] = useState(false);
+  const [serverAdmin, setServerAdmin] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const forceServerMfa = useRef(false);
   const organizationIdRef = useRef<string | null>(null);
   const [organizationChoice, setOrganizationChoice] =
     useState<OrganizationChoice | null>(null);
@@ -428,6 +483,12 @@ export function AppPage({ children }: AppPageProps) {
       setRetryVersion((version) => version + 1);
     };
 
+    function onServerMfaRequired() {
+      if (signOutAccepted.current) return;
+      forceServerMfa.current = true;
+      recheckInBackground();
+    }
+
     function onVisibilityChange() {
       if (document.visibilityState === "visible") recheckInBackground();
       else concealCredentials();
@@ -436,6 +497,7 @@ export function AppPage({ children }: AppPageProps) {
     window.addEventListener("blur", concealCredentials);
     window.addEventListener("focus", recheckInBackground);
     window.addEventListener(sessionRecheckEvent, recheckInBackground);
+    window.addEventListener(serverMfaRequiredEvent, onServerMfaRequired);
     document.addEventListener("visibilitychange", onVisibilityChange);
     const stopIdentityChanges = subscribeIdentityChanges(
       reloadForIdentityChange,
@@ -444,6 +506,7 @@ export function AppPage({ children }: AppPageProps) {
       window.removeEventListener("blur", concealCredentials);
       window.removeEventListener("focus", recheckInBackground);
       window.removeEventListener(sessionRecheckEvent, recheckInBackground);
+      window.removeEventListener(serverMfaRequiredEvent, onServerMfaRequired);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       stopIdentityChanges();
       coverOrganizationSwitch.current = null;
@@ -487,6 +550,7 @@ export function AppPage({ children }: AppPageProps) {
         let mfaStatus: MfaStatus | null = null;
         let responseOrganizationId: string | null = null;
         let responseAccountOnly = false;
+        let responseServerAdmin = false;
         let choice: OrganizationChoice | null = null;
         // The last organization opened: check the session again, as after a pick.
         let reopened = false;
@@ -524,14 +588,41 @@ export function AppPage({ children }: AppPageProps) {
           const blocked = body.authenticated
             ? body.default_organization_blocked
             : null;
-          if (
+          if (result === "valid" && isServerRoute(requested.pathname)) {
+            const me = await getAuthMe(controller.signal);
+            if (me.id !== responseUserId) result = "unavailable";
+            else if (!isServerAdmin(me)) result = "not-found";
+            else {
+              responseServerAdmin = true;
+              responseOrganizationId = null;
+              const gate = await checkServerAdminMfa(
+                forceServerMfa.current,
+                controller.signal,
+              );
+              forceServerMfa.current = false;
+              ({ result, mfaStatus } = gate);
+            }
+          } else if (
             result === "valid" &&
             isAccountRoute(requested.pathname) &&
             (blocked || (body.authenticated && body.organization_id === null))
           ) {
             const me = await getAuthMe(controller.signal);
             if (me.id !== responseUserId) result = "unavailable";
-            else {
+            else if (isServerAdmin(me)) {
+              if (!isServerAdminAccountRoute(requested.pathname))
+                result = "redirect-server";
+              else {
+                responseServerAdmin = true;
+                responseOrganizationId = null;
+                const gate = await checkServerAdminMfa(
+                  forceServerMfa.current,
+                  controller.signal,
+                );
+                forceServerMfa.current = false;
+                ({ result, mfaStatus } = gate);
+              }
+            } else {
               responseOrganizationId = me.currentOrganization?.orgId ?? null;
               responseAccountOnly = me.currentOrganization === null;
             }
@@ -556,10 +647,12 @@ export function AppPage({ children }: AppPageProps) {
             else if (
               responseOrganizationId === null &&
               (sessionOrganization === null ||
-                blocked === "organization_required")
+                blocked === "organization_required" ||
+                blocked === "organization_sign_in_required")
             ) {
               const me = await getAuthMe(controller.signal);
               if (me.id !== responseUserId) result = "unavailable";
+              else if (isServerAdmin(me)) result = "redirect-server";
               else if (me.currentOrganization)
                 responseOrganizationId = me.currentOrganization.orgId;
               else {
@@ -679,11 +772,62 @@ export function AppPage({ children }: AppPageProps) {
         }
         // A refused tab organization may still permit account settings. This
         // offers navigation only; Profile must pass its own session recheck.
+        // The cloud server admin gets no such link: every page of theirs opens
+        // only after two-step verification.
         setAccountProfileAvailable(
-          responseUserId !== null ||
-            (currentOrganizationId() !== null &&
-              (result === "mfa" || result === "network")),
+          !responseServerAdmin &&
+            (responseUserId !== null ||
+              (currentOrganizationId() !== null &&
+                (result === "mfa" || result === "network"))),
         );
+        if (result === "not-found") {
+          const previousUserId = verifiedUserIdRef.current;
+          if (previousUserId !== null && previousUserId !== responseUserId) {
+            // Nothing of the account before stays behind this page.
+            toast.clearWorkspace();
+            clearMfa();
+            resetBrowserSessionRefresh();
+            const draftsCleared = clearAccessDraftsForAccountChange();
+            const cleanup =
+              clearVerifiedWorkspaceSessionSnapshot(previousUserId);
+            verifiedUserIdRef.current = null;
+            setVerifiedUserId(null);
+            setChecking(true);
+            const cleared = await cleanup;
+            if (!mounted.current || current.requestId !== requestId) return;
+            if (current.nextVersion > requested.version) continue;
+            if (!draftsCleared || !cleared) {
+              current.queued = null;
+              setDraftCleanupFailed(true);
+              break;
+            }
+          }
+          hideMfa();
+          setOrganizationChoice(null);
+          setMfaRequired(false);
+          setNetworkDenied(false);
+          setServerAdmin(false);
+          setNotFound(true);
+          setUnavailable(false);
+          setDraftCleanupFailed(false);
+          setChecking(false);
+          continue;
+        }
+        setNotFound(false);
+        if (result === "redirect-server") {
+          setCurrentOrganizationId(null);
+          organizationIdRef.current = null;
+          setOrganizationChoice(null);
+          setServerAdmin(false);
+          setMfaRequired(false);
+          setNetworkDenied(false);
+          setUnavailable(false);
+          setDraftCleanupFailed(false);
+          hideMfa();
+          setChecking(true);
+          router.replace("/server");
+          continue;
+        }
         if (result === "invalid" || result === "setup") {
           setCurrentOrganizationId(null);
           organizationIdRef.current = null;
@@ -818,6 +962,7 @@ export function AppPage({ children }: AppPageProps) {
           organizationIdRef.current = responseOrganizationId;
           setOrganizationId(responseOrganizationId);
           setAccountOnly(responseAccountOnly);
+          setServerAdmin(responseServerAdmin);
           setOrganizationChoice(null);
           verifiedUserIdRef.current = responseUserId;
           bindMfa(responseUserId, "workspace");
@@ -839,6 +984,7 @@ export function AppPage({ children }: AppPageProps) {
           }
           bindMfa(mfaStatus.user_id, "gate", mfaStatus);
           setOrganizationChoice(null);
+          setServerAdmin(responseServerAdmin);
           setMfaRequired(true);
           setNetworkDenied(false);
           setUnavailable(false);
@@ -852,6 +998,7 @@ export function AppPage({ children }: AppPageProps) {
           }
           hideMfa();
           setOrganizationChoice(null);
+          setServerAdmin(responseServerAdmin);
           setMfaRequired(true);
           setNetworkDenied(false);
           setUnavailable(true);
@@ -879,6 +1026,7 @@ export function AppPage({ children }: AppPageProps) {
   }, [pathname, retryVersion, router, bindMfa, clearMfa, hideMfa]);
 
   function retrySessionCheck() {
+    forceServerMfa.current = false;
     hideMfa();
     supersedeSessionCheck(queue.current);
     setUnavailable(false);
@@ -1078,6 +1226,8 @@ export function AppPage({ children }: AppPageProps) {
     setUnavailable(false);
   }
 
+  if (notFound) return <NotFound />;
+
   if (verifiedUserId === null || forceFallback) {
     return (
       <main className="bg-background text-foreground grid min-h-screen place-items-center">
@@ -1090,8 +1240,8 @@ export function AppPage({ children }: AppPageProps) {
   }
 
   // The shell's server banner names the larger problem; while it shows, the
-  // other connection messages stay hidden (D3.7). Account pages have no shell.
-  const serverBannerShown = serverUnreachable && !accountOnly;
+  // other connection messages stay hidden (D3.7). Account pages and Server have no AppShell banner.
+  const serverBannerShown = serverUnreachable && !accountOnly && !serverAdmin;
   return (
     <MfaFlowContext.Provider value={mfa}>
       <div
@@ -1109,7 +1259,17 @@ export function AppPage({ children }: AppPageProps) {
           <AppQueryProvider>
             <RefreshIdentityAfterCheck version={identityCheck} />
             <ReferenceViewerFromIdentity />
-            {accountOnly ? (
+            {serverAdmin ? (
+              <Suspense fallback={null}>
+                <ServerShell
+                  verifiedUserId={verifiedUserId}
+                  onSignOutAccepted={acceptSignOut}
+                >
+                  <MfaCleanupNotice flow={mfa} />
+                  {children}
+                </ServerShell>
+              </Suspense>
+            ) : accountOnly ? (
               <WorkspaceNavigationGuardProvider
                 onAcceptedNavigation={() => undefined}
               >

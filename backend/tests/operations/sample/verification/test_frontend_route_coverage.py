@@ -60,7 +60,9 @@ def test_every_frontend_operation_exists_and_has_simulated_run_coverage() -> Non
     assert not (frontend - registered), f"UI routes absent from OpenAPI: {frontend - registered}"
     assert not (covered & deferred), "A deferred operation must not claim run coverage"
     assert not (interactive & (covered | deferred))
-    uncovered = frontend - covered - deferred - interactive
+    cloud_only = {route for route in frontend if route[1].startswith(coverage.CLOUD_ONLY_PREFIX)}
+    assert not (cloud_only & (covered | deferred)), "A sample run cannot call a cloud route"
+    uncovered = frontend - covered - deferred - interactive - cloud_only
     assert not uncovered, f"UI routes without simulated run coverage: {sorted(uncovered)}"
     # Only the license file import is deferred: a sample run holds no signing key.
     assert set(DEFERRED_ROUTES) == {("PUT", "/api/license")}, (

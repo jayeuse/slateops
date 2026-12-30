@@ -2,6 +2,7 @@
 
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Pause, Play, X } from "lucide-react";
+import type { Route } from "next";
 import {
   useCallback,
   useEffect,
@@ -127,10 +128,32 @@ const CONNECTION_MESSAGE =
  */
 const SYSTEM_USAGE_KEY = ["manage", "system-usage"] as const;
 
-const systemUsageOptions = () =>
+export type LiveUsageSource = {
+  queryKey: readonly unknown[];
+  read: (signal?: AbortSignal) => Promise<SystemUsage>;
+  jobsHref: Route;
+  jobsHeading?: string;
+  emptyJobsText?: string;
+  notAllowedText?: string;
+  showRetry?: boolean;
+};
+
+const DEFAULT_LIVE_USAGE_SOURCE: LiveUsageSource = {
+  queryKey: SYSTEM_USAGE_KEY,
+  read: getSystemUsage,
+  jobsHref: "/manage?view=jobs" as Route,
+  jobsHeading: "In this organization",
+  emptyJobsText: "No active jobs in this organization.",
+  notAllowedText:
+    "This section is only for the person who owns the installation.",
+};
+
+const systemUsageOptions = (
+  source: LiveUsageSource = DEFAULT_LIVE_USAGE_SOURCE,
+) =>
   queryOptions({
-    queryKey: SYSTEM_USAGE_KEY,
-    queryFn: ({ signal }) => getSystemUsage(signal),
+    queryKey: source.queryKey,
+    queryFn: ({ signal }) => source.read(signal),
     // One sample is 5 seconds old at most; a revisit never trusts a stale one.
     staleTime: 0,
     refetchInterval: POLL_MS,
@@ -588,7 +611,13 @@ export function SystemHealthViewSwitch({
 }
 
 /** The owner's live views: a top band over Graphs or Logs & details (LU-C1). */
-export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
+export function LiveUsage({
+  view,
+  source = DEFAULT_LIVE_USAGE_SOURCE,
+}: {
+  view: "graphs" | "logs";
+  source?: LiveUsageSource;
+}) {
   const region = useWorkspaceRegion();
   const client = useQueryClient();
   const suspended = useWorkspaceInteractionSuspended();
@@ -596,7 +625,7 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
   const [dismissed, setDismissed] = useState(false);
   const [refusal, setRefusal] = useState<ApiError | null>(null);
   const usage = useQuery({
-    ...systemUsageOptions(),
+    ...systemUsageOptions(source),
     enabled: !suspended && refusal === null,
     // Pause, suspension, or a refusal stops the poll; other errors keep the last sample (LU-C6).
     refetchInterval: (query) =>
@@ -616,8 +645,8 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
   useEffect(() => {
     if (!liveAccessLoss) return;
     setRefusal(liveAccessLoss);
-    recordListDenial(client, [SYSTEM_USAGE_KEY], liveAccessLoss);
-  }, [client, liveAccessLoss]);
+    recordListDenial(client, [source.queryKey], liveAccessLoss);
+  }, [client, liveAccessLoss, source.queryKey]);
   const data = activeRefusal ? null : (usage.data ?? null);
   const loading = activeRefusal === null && usage.isPending;
   const failure =
@@ -630,16 +659,16 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
   const retryUsage = useCallback(async () => {
     if (suspended) return;
     try {
-      await client.fetchQuery({ ...systemUsageOptions(), staleTime: 0 });
+      await client.fetchQuery({ ...systemUsageOptions(source), staleTime: 0 });
       setRefusal(null);
     } catch (error) {
       if (error instanceof ApiError && isAccessLossStatus(error.status)) {
         setRefusal(error);
-        recordListDenial(client, [SYSTEM_USAGE_KEY], error);
+        recordListDenial(client, [source.queryKey], error);
       }
       // Keep the refusal active and no sample shown until a fresh read succeeds.
     }
-  }, [client, suspended]);
+  }, [client, source, suspended]);
 
   const machine = data?.machine ?? null;
   const memoryPercent =
@@ -670,7 +699,8 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
           className={cn(cardClassName, "max-w-xl p-6")}
         >
           <p className="text-sm font-medium">
-            This section is only for the person who owns the installation.
+            {source.notAllowedText ??
+              "This section is only for the person who owns the installation."}
           </p>
         </section>
       );
@@ -814,6 +844,17 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
           >
             <div className="flex items-start justify-between gap-2">
               <p className="min-w-0 flex-1">{failure.message}</p>
+              {source.showRetry ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => void usage.refetch()}
+                >
+                  Try again
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="ghost"
@@ -850,7 +891,14 @@ export function LiveUsage({ view }: { view: "graphs" | "logs" }) {
             region={region}
             nowMs={data ? Date.parse(data.sampled_at) : 0}
           />
-          <MachineJobsCard data={data} loading={loading} region={region} />
+          <MachineJobsCard
+            data={data}
+            loading={loading}
+            region={region}
+            jobsHref={source.jobsHref}
+            jobsHeading={source.jobsHeading}
+            emptyJobsText={source.emptyJobsText}
+          />
           <LiveRequestLogCard data={data} loading={loading} region={region} />
         </div>
       )}
@@ -1134,10 +1182,16 @@ function MachineJobsCard({
   data,
   loading,
   region,
+  jobsHref,
+  jobsHeading = "In this organization",
+  emptyJobsText = "No active jobs in this organization.",
 }: {
   data: SystemUsage | null;
   loading: boolean;
   region: WorkspaceRegion | undefined;
+  jobsHref: Route;
+  jobsHeading?: string;
+  emptyJobsText?: string;
 }) {
   const workers = data?.jobs.workers ?? [];
   const active = data?.jobs.active ?? null;
@@ -1149,11 +1203,8 @@ function MachineJobsCard({
         label="Loading live usage"
         skeleton={
           <div className="flex min-w-0 flex-col gap-4 px-4 py-3 text-sm">
-            <WorkersSkeleton>
-              <GuardedWorkspaceLink
-                href="/manage?view=jobs"
-                className={linkClassName}
-              >
+            <WorkersSkeleton heading={jobsHeading}>
+              <GuardedWorkspaceLink href={jobsHref} className={linkClassName}>
                 Open Jobs
               </GuardedWorkspaceLink>
             </WorkersSkeleton>
@@ -1197,7 +1248,7 @@ function MachineJobsCard({
           </ul>
           <div className="flex min-w-0 flex-col gap-2">
             <h3 className="text-muted-foreground text-xs font-medium">
-              In this organization
+              {jobsHeading}
             </h3>
             {active === null ? (
               <p className="text-muted-foreground">
@@ -1218,14 +1269,9 @@ function MachineJobsCard({
                 ))}
               </ul>
             ) : (
-              <p className="text-muted-foreground">
-                No active jobs in this organization.
-              </p>
+              <p className="text-muted-foreground">{emptyJobsText}</p>
             )}
-            <GuardedWorkspaceLink
-              href="/manage?view=jobs"
-              className={linkClassName}
-            >
+            <GuardedWorkspaceLink href={jobsHref} className={linkClassName}>
               Open Jobs
             </GuardedWorkspaceLink>
           </div>

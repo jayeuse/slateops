@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.common.dependencies import require_admin, require_fresh_exact_admin
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.systems.access.identity.session_revocation import revoke_user_sessions
 from app.systems.access.policy.access_notifications import (
@@ -38,6 +39,7 @@ from app.systems.access.users.directory import directory_membership, membership_
 from app.systems.access.users.eligibility import is_established_user
 from app.systems.access.users.membership import is_platform_operator, refused_as_member
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
+from app.systems.access.users.organization_sessions import clear_active_organization
 from app.systems.access.users.outcomes import record_outcome
 from app.systems.access.users.outcomes import record_security_event as _record_security_event
 from app.systems.access.users.schemas import UserResponse, UserUpdate
@@ -68,43 +70,59 @@ def update_user(
     admin: AdminUser,
     db: Annotated[Session, Depends(get_db)],
 ) -> UserResponse:
+    cloud = get_settings().deployment_mode == "cloud"
     require_user_patch(payload)
     lock_projection(db)
     admin = require_fresh_exact_admin(db, admin.id, serialize_admin_changes=True)
     actor_id = admin.id
+    if cloud and payload.model_fields_set & {"username", "display_name", "job_title"}:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
     membership_groups = (
         lock_membership_groups(db, user_id) if payload.role == UserRole.ADMIN else {}
     )
     user = lock_user(db, user_id)
     membership = organization_member(db, user)
-    if payload.status == UserStatus.DISABLED or (
-        payload.role is not None
-        and payload.role != UserRole.ADMIN
-        and membership.role == UserRole.ADMIN.value
+    if (
+        payload.status == UserStatus.DISABLED
+        or (
+            payload.role is not None
+            and payload.role != UserRole.ADMIN
+            and membership.role == UserRole.ADMIN.value
+        )
+        or payload.expires_at is not None
     ):
         protect_owners(db, user)
-    if shares_another_organization(db, user) and not is_platform_operator(db, actor_id):
+    if (not cloud and shares_another_organization(db, user)
+            and not is_platform_operator(db, actor_id)):
         if payload.model_fields_set & {"username", "display_name", "job_title"}:
             refuse_account_details(db)
         if payload.status is not None:
             return _change_membership_status(db, user, membership, payload, actor_id)
     target_id = user.id
-    if user.is_deleted:
+    if not cloud and user.is_deleted:
         raise conflict("User is deleted")
-    if payload.status == UserStatus.DISABLED and user.status == UserStatus.PENDING.value:
+    if payload.status == UserStatus.DISABLED and (
+        membership.status if cloud else user.status
+    ) == UserStatus.PENDING.value:
         raise conflict("Pending invitations cannot be disabled")
     role_change_requested = payload.role is not None and payload.role != membership.role
     destination_role = payload.role.value if payload.role is not None else membership.role
     if role_change_requested and membership.role == UserRole.GUEST.value:
         db.rollback()
         raise conflict("A guest keeps the guest role; invite a member instead")
-    destination_status = payload.status.value if payload.status is not None else user.status
+    destination_status = (
+        payload.status.value
+        if payload.status is not None
+        else (membership.status if cloud else user.status)
+    )
     if payload.status == UserStatus.ACTIVE and not is_established_user(membership):
         raise conflict("Unaccepted invitations require verified acceptance")
-    if payload.status == UserStatus.ACTIVE and UserStatus.DISABLED.value in (
-        user.status, membership.status
+    if payload.status == UserStatus.ACTIVE and (
+        membership.status == UserStatus.DISABLED.value
+        if cloud else UserStatus.DISABLED.value in (user.status, membership.status)
     ):
-        require_person(db, membership.role)  # edition limit (spec editions.md ED-3)
+        require_person(db, destination_role if cloud else membership.role)  # editions.md ED-3
     if (
         payload.status is not None
         or role_change_requested
@@ -123,7 +141,11 @@ def update_user(
             ),
             expiry_requested="expires_at" in payload.model_fields_set,
         )
-    before = snapshot_access(db, (user,)) if role_change_requested else None
+    before = (
+        snapshot_access(db, (user,))
+        if role_change_requested or (cloud and payload.status is not None)
+        else None
+    )
     if role_change_requested:
         apply_role_mfa_episode(db, membership, destination_role)
     try:
@@ -131,9 +153,15 @@ def update_user(
     except ProfileValidationError as error:
         db.rollback()
         raise conflict(str(error)) from error
-    user.performed_by = actor_id
+    if cloud:
+        membership.performed_by = actor_id
+    else:
+        user.performed_by = actor_id
     if role_change_requested and destination_role == UserRole.ADMIN.value:
         leave_groups(db, user, membership_groups, actor_id)
+    if cloud and payload.status is not None:
+        membership.role = destination_role
+        return _commit_membership_status(db, user, membership, destination_status, actor_id, before)
     if payload.status == UserStatus.ACTIVE:
         return _activate_user(
             db,
@@ -184,9 +212,21 @@ def _change_membership_status(
         destination_status=destination_status,
     )
     before = snapshot_access(db, (user,))
+    return _commit_membership_status(db, user, membership, destination_status, actor_id, before)
+
+
+def _commit_membership_status(
+    db: Session, user: User, membership: Membership, destination_status: str,
+    actor_id: UUID, before: AccessSnapshot | None,
+) -> UserResponse:
     opening = opening_count(db, user.id) if destination_status == UserStatus.DISABLED else 0
     membership.status = destination_status
     membership.performed_by = actor_id
+    if (
+        get_settings().deployment_mode == "cloud"
+        and destination_status == UserStatus.DISABLED
+    ):
+        clear_active_organization(db, user.id, membership.org_id)
     notify_access_changes(db, before)
     revoke_stale(db)
     commit(db, "Unable to update membership")
@@ -208,6 +248,12 @@ def _remove_membership(db: Session, user: User, membership: Membership, actor_id
         destination_deleted=True,
     )
     before, opening = snapshot_access(db, (user,)), opening_count(db, user.id)
+    if get_settings().deployment_mode == "cloud":
+        membership.former_email = user.email
+        membership.former_name = (
+            user.display_name if membership.invitation_accepted_at is not None else None
+        )
+        clear_active_organization(db, user.id, membership.org_id)
     membership.is_deleted = True
     membership.deleted_at = datetime.now(UTC)
     membership.performed_by = actor_id
@@ -231,20 +277,13 @@ def _activate_user(
 ) -> UserResponse:
     operation_id = uuid7()
     _record_outcome(
-        db,
-        "user.authentication_activation",
-        SecurityEventOutcome.ATTEMPT,
-        operation_id,
-        actor_id,
-        target_id,
+        db, "user.authentication_activation", SecurityEventOutcome.ATTEMPT,
+        operation_id, actor_id, target_id,
     )
     try:
         ensure_projected_admin_remains(
-            db,
-            user,
-            membership,
-            destination_role=destination_role,
-            destination_status=UserStatus.ACTIVE.value,
+            db, user, membership,
+            destination_role=destination_role, destination_status=UserStatus.ACTIVE.value,
         )
         membership.role = destination_role
         if payload.username is not None:
@@ -257,22 +296,13 @@ def _activate_user(
         if db.in_transaction():
             db.rollback()
         _record_outcome(
-            db,
-            "user.authentication_activation",
-            SecurityEventOutcome.PARTIAL,
-            operation_id,
-            actor_id,
-            target_id,
-            "local activation finalization failed",
+            db, "user.authentication_activation", SecurityEventOutcome.PARTIAL,
+            operation_id, actor_id, target_id, "local activation finalization failed",
         )
         raise error
     _record_outcome(
-        db,
-        "user.authentication_activation",
-        SecurityEventOutcome.SUCCESS,
-        operation_id,
-        actor_id,
-        target_id,
+        db, "user.authentication_activation", SecurityEventOutcome.SUCCESS,
+        operation_id, actor_id, target_id,
     )
     return membership_view(user, membership)
 
@@ -290,12 +320,8 @@ def _disable_user(
 ) -> UserResponse:
     operation_id, opening = uuid7(), opening_count(db, user.id)
     _record_outcome(
-        db,
-        "user.authentication_disable",
-        SecurityEventOutcome.ATTEMPT,
-        operation_id,
-        actor_id,
-        target_id,
+        db, "user.authentication_disable", SecurityEventOutcome.ATTEMPT,
+        operation_id, actor_id, target_id,
     )
     membership.role = destination_role
     if payload.username is not None:
@@ -309,22 +335,13 @@ def _disable_user(
         commit(db, "Username unavailable")
     except HTTPException as error:
         _record_outcome(
-            db,
-            "user.authentication_disable",
-            SecurityEventOutcome.FAILURE,
-            operation_id,
-            actor_id,
-            target_id,
-            "local disable finalization failed",
+            db, "user.authentication_disable", SecurityEventOutcome.FAILURE,
+            operation_id, actor_id, target_id, "local disable finalization failed",
         )
         raise error
     _record_outcome(
-        db,
-        "user.authentication_disable",
-        SecurityEventOutcome.SUCCESS,
-        operation_id,
-        actor_id,
-        target_id,
+        db, "user.authentication_disable", SecurityEventOutcome.SUCCESS,
+        operation_id, actor_id, target_id,
     )
     record_opened(db, opening, "account_disabled", actor_id, target_id, _record_outcome)
     return membership_view(user, membership)
@@ -342,7 +359,9 @@ def delete_user(
     user = lock_user(db, user_id)
     membership = organization_member(db, user)
     protect_owners(db, user)
-    if shares_another_organization(db, user) and not is_platform_operator(db, actor_id):
+    if get_settings().deployment_mode == "cloud" or (
+        shares_another_organization(db, user) and not is_platform_operator(db, actor_id)
+    ):
         return _remove_membership(db, user, membership, actor_id)
     target_id = user.id
     if user.is_deleted:
@@ -412,17 +431,22 @@ def restore_user(
     if membership is None:
         raise not_found("User")
     target_id = user.id
-    if not user.is_deleted and not membership.is_deleted:
+    cloud = get_settings().deployment_mode == "cloud"
+    if not membership.is_deleted and (cloud or not user.is_deleted):
         raise conflict("User is not deleted")
     if not is_established_user(membership):
         raise conflict("Unaccepted invitations cannot be restored")
-    if refused_as_member(db, target_id):
+    if refused_as_member(db, target_id) or (cloud and user.is_deleted):
+        db.rollback()
         raise conflict("This person cannot be invited right now")
     require_person(db, membership.role)  # edition limit (spec editions.md ED-3)
     if not user.is_deleted:
         before = snapshot_access(db, (user,))
         membership.is_deleted, membership.deleted_at = False, None
         membership.status, membership.performed_by = UserStatus.ACTIVE.value, actor_id
+        if cloud:
+            membership.former_email = None
+            membership.former_name = None
         notify_access_changes(db, before)
         commit(db, "Unable to restore membership")
         return membership_view(user, membership)

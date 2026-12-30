@@ -179,12 +179,12 @@ def test_concurrent_bulk_session_end_records_each_target_only_once(
     holder: list[int] = []
     original_append, original_scalars = sessions_router.append_security_event, AuditSession.scalars
 
-    def paused_append(db, payload):
+    def paused_append(db, payload, **org):
         if db.info.get("session_test_client") == "first":
             holder.append(backend_pid(db))
             first_paused.set()
             assert release_first.wait(timeout=5)
-        return original_append(db, payload)
+        return original_append(db, payload, **org)
 
     def observed_scalars(db, statement, *args, **kwargs):
         is_second = db.info.get("session_test_client") == "second"

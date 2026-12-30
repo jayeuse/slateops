@@ -14,6 +14,7 @@ import { saveFile } from "@/lib/save-file";
 import {
   downloadInstallationDiagnostics,
   downloadOrganizationDiagnostics,
+  type DiagnosticsFile,
 } from "../adapters/system-diagnostics-api";
 
 // D19.2: what the file holds, by viewer.
@@ -55,7 +56,15 @@ export function supportFileFailure(error: unknown): ApiErrorText | null {
  * A fetch with the session, then a save, so a failure can show its message
  * and reference.
  */
-export function SupportFile({ viewer }: { viewer: ReferenceViewer }) {
+export function SupportFile({
+  viewer,
+  download: downloadOverride,
+  description,
+}: {
+  viewer: ReferenceViewer;
+  download?: (signal?: AbortSignal) => Promise<DiagnosticsFile>;
+  description?: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [failure, setFailure] = useState<ApiErrorText | null>(null);
@@ -73,9 +82,10 @@ export function SupportFile({ viewer }: { viewer: ReferenceViewer }) {
   if (viewer === "member") return null;
   // D19.2: the owner gets the installation file only, also as an admin.
   const downloadFile =
-    viewer === "owner"
+    downloadOverride ??
+    (viewer === "owner"
       ? downloadInstallationDiagnostics
-      : downloadOrganizationDiagnostics;
+      : downloadOrganizationDiagnostics);
 
   const later = (run: () => void, delay: number) => {
     const timer = window.setTimeout(() => {
@@ -130,6 +140,7 @@ export function SupportFile({ viewer }: { viewer: ReferenceViewer }) {
   return (
     <SupportFileView
       viewer={viewer}
+      description={description}
       busy={busy}
       announcement={announcement}
       failure={failure}
@@ -141,12 +152,14 @@ export function SupportFile({ viewer }: { viewer: ReferenceViewer }) {
 /** Paragraph 3, the button, its status span and its Alert (D19.1 to D19.4). */
 export function SupportFileView({
   viewer,
+  description,
   busy,
   announcement,
   failure,
   onDownload,
 }: {
   viewer: ReferenceViewer;
+  description?: string;
   busy: boolean;
   announcement: string;
   failure: ApiErrorText | null;
@@ -155,7 +168,7 @@ export function SupportFileView({
   if (viewer === "member") return null;
   return (
     <>
-      <p>{PARAGRAPHS[viewer]}</p>
+      <p>{description ?? PARAGRAPHS[viewer]}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {/* A focused button that turns disabled loses focus, so a running
             download uses aria-disabled and ignores presses (D2.4). */}

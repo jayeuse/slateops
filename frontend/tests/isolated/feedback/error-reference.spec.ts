@@ -394,6 +394,13 @@ test("D6-C1: the viewer is the bound organization's role, and the owner wins", (
   expect(referenceViewerFor(identity("member", true))).toBe("member");
   expect(referenceViewerFor(identity("admin"))).toBe("admin");
   expect(referenceViewerFor(identity("admin", true))).toBe("owner");
+  // The cloud server admin has no organization, and runs the server.
+  expect(
+    referenceViewerFor({ ...identity(null, true), deploymentMode: "cloud" }),
+  ).toBe("owner");
+  expect(
+    referenceViewerFor({ ...identity("admin"), deploymentMode: "cloud" }),
+  ).toBe("admin");
 });
 
 test("D7-C1: the Reference filter accepts the 8 characters or the full ID, lowercased", () => {

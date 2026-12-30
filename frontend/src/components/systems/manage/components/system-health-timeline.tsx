@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleGauge, CircleX } from "lucide-react";
 import {
   useCallback,
@@ -32,8 +32,8 @@ import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 import {
+  HEALTH_PERIODS_FIRST_PAGE,
   listSystemHealthPeriods,
-  manageSystemHealthPeriodsOptions,
   type HealthPeriodsPage,
 } from "../adapters/system-health-periods-api";
 import { manageKeys } from "../adapters/manage-queries";
@@ -71,6 +71,20 @@ const getPeriodId = (period: HealthPeriod) => healthPeriodKey(period);
 
 const DESKTOP_QUERY = "(min-width: 80rem)";
 
+export type HealthPeriodsSource = {
+  queryKey: readonly unknown[];
+  list: (
+    page: { limit: number; offset: number },
+    origin: "person" | "background",
+    signal?: AbortSignal,
+  ) => Promise<HealthPeriodsPage>;
+};
+
+const DEFAULT_HEALTH_PERIODS_SOURCE: HealthPeriodsSource = {
+  queryKey: manageKeys.systemHealthPeriods(),
+  list: listSystemHealthPeriods,
+};
+
 /**
  * The last 30 days under the parts (S5-C3, docs/specs/system-health.md D15),
  * loading 20 periods at a time as the parts pane scrolls. The first page is
@@ -78,14 +92,32 @@ const DESKTOP_QUERY = "(min-width: 80rem)";
  * own read. A live poll refreshes silently at the top; scrolled down it keeps
  * the rows still and offers Refresh.
  */
-export function SystemHealthTimeline() {
+export function SystemHealthTimeline({
+  source = DEFAULT_HEALTH_PERIODS_SOURCE,
+}: {
+  source?: HealthPeriodsSource;
+} = {}) {
   const region = useWorkspaceRegion();
   const client = useQueryClient();
   const viewerId = useVerifiedWorkspaceUserId();
   const organizationId = useAdmittedWorkspaceScope()?.org_id ?? null;
   const suspended = useWorkspaceInteractionSuspended();
   const query = useQuery({
-    ...manageSystemHealthPeriodsOptions(),
+    ...queryOptions({
+      queryKey: source.queryKey,
+      queryFn: ({ client: queryClient, queryKey, signal }) => {
+        const state = queryClient.getQueryState(queryKey);
+        const opening =
+          !state || state.dataUpdateCount + state.errorUpdateCount === 0;
+        return source.list(
+          { limit: HEALTH_PERIODS_FIRST_PAGE, offset: 0 },
+          opening ? "person" : "background",
+          signal,
+        );
+      },
+      refetchInterval: 60_000,
+      refetchIntervalInBackground: false,
+    }),
     enabled: !suspended,
   });
   const [pageOne, setPageOne] = useState<{
@@ -134,7 +166,7 @@ export function SystemHealthTimeline() {
       cursor: string | null;
       signal: AbortSignal;
     }): Promise<InfinitePage<HealthPeriod>> => {
-      const next = await listSystemHealthPeriods(
+      const next = await source.list(
         { limit: PANEL_PAGE_SIZE, offset },
         "person",
         signal,
@@ -148,15 +180,15 @@ export function SystemHealthTimeline() {
         totalIsCapped: p.total_is_capped,
       };
     },
-    [],
+    [source],
   );
   const handleAccessLost = useCallback(
     (error: ApiError) => {
-      recordListDenial(client, [manageKeys.systemHealthPeriods()], error);
+      recordListDenial(client, [source.queryKey], error);
       latestRef.current = null;
       setPageOne(null);
     },
-    [client],
+    [client, source.queryKey],
   );
   const explicitRefreshRef = useRef(false);
   const handleRefresh = useCallback(async () => {

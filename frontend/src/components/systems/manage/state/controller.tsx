@@ -5,29 +5,16 @@ import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 import { refreshQueriesAfterEvent } from "@/lib/query-refresh";
 import { subscribeWorkspaceInvalidations } from "../../shared/adapters/invalidation-events";
-import {
-  afterManageBackupPolicyChange,
-  afterManageBackupQueue,
-  manageBackupListOptions,
-  manageBackupExportOptions,
-  manageBackupStatusOptions,
-  manageKeys,
-  manageVersionOptions,
-} from "../adapters/manage-queries";
+import { useBackupEnvironment } from "../components/backup-environment";
 import {
   backupNameError,
   backupExportSourceAvailable,
   exportPassphraseError,
   backupPolicyPatch,
   backupStateLabels,
-  admitManageBackupExportDownload,
   defaultManageBackupsRequest,
-  getManageBackupStatus,
   isOwnerRefusal,
   OWNER_REFUSAL_MESSAGE,
-  queueManageBackup,
-  queueManageBackupExport,
-  updateManageBackupPolicy,
   type BackupPolicyDraft,
   type ManageBackupStatus,
   type ManageBackupRun,
@@ -65,6 +52,7 @@ export function useManageMaintenance({
   exportActorId: string;
   onExportChange: (id: string) => void;
 }) {
+  const env = useBackupEnvironment();
   const client = useQueryClient();
   const [request, setRequest] = useState(defaultManageBackupsRequest);
   const [draft, setDraft] = useState<BackupPolicyDraft>({});
@@ -84,6 +72,8 @@ export function useManageMaintenance({
   const [commandOwnerRefused, setCommandOwnerRefused] = useState(false);
   const command = useRef<AbortController | null>(null);
   const queueAttempt = useRef<{ name: string; key: string } | null>(null);
+  const retryAttempt = useRef<{ runId: string; key: string } | null>(null);
+  const hadActiveRun = useRef(false);
   const [exportDenied, setExportDenied] = useState(false);
   const [exportErrorFailure, setExportError] = useErrorText();
   const exportError = exportErrorFailure?.message ?? "";
@@ -156,23 +146,58 @@ export function useManageMaintenance({
     };
   }, [downloadAdmission]);
   const status = useQuery({
-    ...manageBackupStatusOptions(),
+    queryKey: env.keys.backupStatus(),
+    queryFn: ({ signal }) => env.api.getStatus(signal),
     enabled: recoveryActive && !policyDenied,
+    refetchInterval: (query) =>
+      !env.liveUpdates &&
+      recoveryActive &&
+      !policyDenied &&
+      !query.state.error &&
+      typeof document !== "undefined" &&
+      document.visibilityState === "visible" &&
+      (Boolean(query.state.data?.active_run) ||
+        (query.state.data?.queued_count ?? 0) > 0)
+        ? 5_000
+        : false,
+    refetchIntervalInBackground: false,
   });
+  const statusHasActive =
+    Boolean(status.data?.active_run) || (status.data?.queued_count ?? 0) > 0;
   const history = useQuery({
-    ...manageBackupListOptions(request),
+    queryKey: env.keys.backupList(request),
+    queryFn: ({ signal }) => env.api.list(request, signal),
     enabled: historyActive && !historyDenied,
+    refetchInterval: (query) =>
+      !env.liveUpdates &&
+      historyActive &&
+      !historyDenied &&
+      !query.state.error &&
+      typeof document !== "undefined" &&
+      document.visibilityState === "visible" &&
+      (statusHasActive ||
+        Boolean(
+          query.state.data?.items.some(
+            (run) => run.state === "queued" || run.state === "running",
+          ),
+        ))
+        ? 5_000
+        : false,
+    refetchIntervalInBackground: false,
   });
   const lastGood = useQuery({
-    ...manageBackupListOptions(lastGoodRequest),
+    queryKey: env.keys.backupList(lastGoodRequest),
+    queryFn: ({ signal }) => env.api.list(lastGoodRequest, signal),
     enabled: historyActive && !historyDenied && !policyDenied,
   });
   const version = useQuery({
-    ...manageVersionOptions(),
+    queryKey: env.keys.version(),
+    queryFn: ({ signal }) => env.api.getVersion(signal),
     enabled: versionActive && !versionDenied,
   });
   const exportQuery = useQuery({
-    ...manageBackupExportOptions(exportId ?? ""),
+    queryKey: env.keys.backupExport(exportId ?? ""),
+    queryFn: ({ signal }) => env.api.getExport(exportId ?? "", signal),
     enabled:
       recoveryActive && exportAllowed && Boolean(exportId) && !exportDenied,
     refetchInterval: (query) =>
@@ -205,12 +230,14 @@ export function useManageMaintenance({
     downloadAdmission.exportId === exportId
       ? downloadAdmission
       : null;
+  const exportSourceRequest = {
+    ...defaultManageBackupsRequest,
+    limit: 1,
+    run_id: acceptedExport?.backup_run_id,
+  };
   const exportSource = useQuery({
-    ...manageBackupListOptions({
-      ...defaultManageBackupsRequest,
-      limit: 1,
-      run_id: acceptedExport?.backup_run_id,
-    }),
+    queryKey: env.keys.backupList(exportSourceRequest),
+    queryFn: ({ signal }) => env.api.list(exportSourceRequest, signal),
     enabled:
       recoveryActive &&
       exportAllowed &&
@@ -274,38 +301,45 @@ export function useManageMaintenance({
     );
 
   useEffect(() => {
-    if (!recoveryActive && !versionActive) return;
+    if (env.liveUpdates || !recoveryActive) return;
+    if (hadActiveRun.current && !statusHasActive)
+      void client.invalidateQueries({ queryKey: env.keys.backups() });
+    hadActiveRun.current = statusHasActive;
+  }, [client, env.keys, env.liveUpdates, recoveryActive, statusHasActive]);
+
+  useEffect(() => {
+    if (!env.liveUpdates || (!recoveryActive && !versionActive)) return;
     const refresh = (queryKey: QueryKey) =>
       void refreshQueriesAfterEvent(client, queryKey);
     const unsubscribe = subscribeWorkspaceInvalidations(
       (event) => {
         if (event.type === "resync") {
-          refresh(manageKeys.maintenance());
+          refresh(env.keys.maintenance());
           return;
         }
         if (
           event.entity === "backup_policies" ||
           event.entity === "workspace_profiles"
         )
-          refresh(manageKeys.backupStatus());
+          refresh(env.keys.backupStatus());
         if (event.entity === "backup_runs") {
-          refresh(manageKeys.backupStatus());
-          refresh(manageKeys.backups());
+          refresh(env.keys.backupStatus());
+          refresh(env.keys.backups());
         }
-        if (event.entity === "update_statuses") refresh(manageKeys.version());
+        if (event.entity === "update_statuses") refresh(env.keys.version());
         if (event.entity === "backup_export_operations")
-          refresh(manageKeys.backupExports());
+          refresh(env.keys.backupExports());
       },
-      () => refresh(manageKeys.maintenance()),
+      () => refresh(env.keys.maintenance()),
     );
     return () => {
       unsubscribe();
       void client.invalidateQueries({
-        queryKey: manageKeys.maintenance(),
+        queryKey: env.keys.maintenance(),
         refetchType: "none",
       });
     };
-  }, [client, recoveryActive, versionActive]);
+  }, [client, env.keys, env.liveUpdates, recoveryActive, versionActive]);
   useEffect(
     () => () => {
       command.current?.abort();
@@ -346,9 +380,9 @@ export function useManageMaintenance({
     setError("");
     setNotice("");
     try {
-      const saved = await updateManageBackupPolicy(patch, operation.signal);
+      const saved = await env.api.updatePolicy(patch, operation.signal);
       if (operation.signal.aborted) return false;
-      afterManageBackupPolicyChange(client, saved);
+      client.setQueryData(env.keys.backupStatus(), saved);
       setDraft({});
       setDraftPolicy(null);
       setStaleRevision(false);
@@ -365,7 +399,7 @@ export function useManageMaintenance({
           isOwnerRefusal(caught)
             ? OWNER_REFUSAL_MESSAGE
             : caught instanceof ApiError && caught.status === 403
-              ? "Only the installation owner can change the backup schedule."
+              ? `Only the ${env.actorLabel} can change the backup schedule.`
               : "The backup schedule could not be saved. Your draft is still here.",
           caught,
         );
@@ -385,9 +419,9 @@ export function useManageMaintenance({
     setPending(true);
     setError("");
     try {
-      const latest = await getManageBackupStatus(operation.signal);
+      const latest = await env.api.getStatus(operation.signal);
       if (operation.signal.aborted) return;
-      afterManageBackupPolicyChange(client, latest);
+      client.setQueryData(env.keys.backupStatus(), latest);
       const next = { ...draft };
       if (next.schedule === latest.policy.schedule) delete next.schedule;
       if (next.retention_days === latest.policy.retention_days)
@@ -426,7 +460,7 @@ export function useManageMaintenance({
     setError("");
     setNotice("");
     try {
-      const run = await queueManageBackup(
+      const run = await env.api.queue(
         trimmed,
         queueAttempt.current.key,
         operation.signal,
@@ -444,7 +478,10 @@ export function useManageMaintenance({
         sort_by: "requested_at",
         sort_order: "desc",
       }));
-      await afterManageBackupQueue(client);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: env.keys.backupStatus() }),
+        client.invalidateQueries({ queryKey: env.keys.backups() }),
+      ]);
       if (operation.signal.aborted) return false;
       setNotice(
         run.state === "queued"
@@ -459,8 +496,72 @@ export function useManageMaintenance({
         isOwnerRefusal(caught)
           ? OWNER_REFUSAL_MESSAGE
           : caught instanceof ApiError && caught.status === 403
-            ? "Only the installation owner can request a backup."
+            ? `Only the ${env.actorLabel} can request a backup.`
             : "The backup request could not be confirmed. Try the same name again to check the same request.",
+        caught,
+      );
+      return false;
+    } finally {
+      if (command.current === operation) {
+        command.current = null;
+        setPending(false);
+      }
+    }
+  }
+  async function retryBackup(source: ManageBackupRun) {
+    const retry = env.api.retry;
+    if (
+      !retry ||
+      command.current ||
+      source.state !== "failed" ||
+      source.installation !== "current"
+    )
+      return false;
+    if (!retryAttempt.current || retryAttempt.current.runId !== source.id)
+      retryAttempt.current = { runId: source.id, key: crypto.randomUUID() };
+    const operation = new AbortController();
+    command.current = operation;
+    setPending(true);
+    setError("");
+    setNotice("");
+    try {
+      const run = await retry(
+        source.id,
+        retryAttempt.current.key,
+        operation.signal,
+      );
+      if (operation.signal.aborted) return false;
+      retryAttempt.current = null;
+      setRequest((value) => ({
+        ...value,
+        offset: 0,
+        search: "",
+        state: "all",
+        provenance: "all",
+        installation: "all",
+        run_id: undefined,
+        sort_by: "requested_at",
+        sort_order: "desc",
+      }));
+      await Promise.all([
+        client.invalidateQueries({ queryKey: env.keys.backupStatus() }),
+        client.invalidateQueries({ queryKey: env.keys.backups() }),
+      ]);
+      if (operation.signal.aborted) return false;
+      setNotice(
+        run.state === "queued"
+          ? `${run.name} is queued. The backup service on the server runs it.`
+          : `${run.name}: ${backupStateLabels[run.state].toLowerCase()}.`,
+      );
+      return true;
+    } catch (caught) {
+      if (operation.signal.aborted) return false;
+      setError(
+        caught instanceof ApiError && caught.status === 409
+          ? "This backup cannot be retried right now."
+          : caught instanceof ApiError && caught.status === 403
+            ? `Only the ${env.actorLabel} can retry a backup.`
+            : "The retry request could not be confirmed. Try again to check the same request.",
         caught,
       );
       return false;
@@ -504,13 +605,13 @@ export function useManageMaintenance({
     setPending(true);
     setExportError("");
     try {
-      const queued = await queueManageBackupExport(
+      const queued = await env.api.queueExport(
         { backup_run_id: source.id, passphrase },
         key,
         operation.signal,
       );
       if (!owns()) return false;
-      client.setQueryData(manageKeys.backupExport(queued.id), queued);
+      client.setQueryData(env.keys.backupExport(queued.id), queued);
       setExportDenied(false);
       onExportChange(queued.id);
       return true;
@@ -520,7 +621,7 @@ export function useManageMaintenance({
         isOwnerRefusal(caught)
           ? OWNER_REFUSAL_MESSAGE
           : caught instanceof ApiError && caught.status === 403
-            ? "Only the installation owner can request an export."
+            ? `Only the ${env.actorLabel} can request an export.`
             : "The export request could not be confirmed. Try again without changing the passphrase to check the same request.",
         caught,
       );
@@ -562,7 +663,7 @@ export function useManageMaintenance({
     setExportError("");
     setDownloadAdmission(null);
     try {
-      const admitted = await admitManageBackupExportDownload(
+      const admitted = await env.api.admitExportDownload(
         id,
         password,
         operation.signal,
@@ -675,6 +776,7 @@ export function useManageMaintenance({
     reviewLatestPolicy,
     savePolicy,
     queueBackup,
+    retryBackup: env.api.retry ? retryBackup : null,
     queueExport,
     confirmExportDownload,
     clearExportDownloadAdmission: () => setDownloadAdmission(null),

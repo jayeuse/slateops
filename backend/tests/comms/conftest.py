@@ -234,8 +234,8 @@ class CommsWorld:
     def clean(self) -> None:
         owned = {"orgs": [self.first.id, self.second.id]}
         with self.owner.begin() as connection:
-            for name in (*COMMS_DELETE_ORDER, "audit_logs", "files", "records", "modules",
-                         "groups", "departments", "memberships"):
+            for name in (*COMMS_DELETE_ORDER, "audit_logs", "security_events", "files",
+                         "records", "modules", "groups", "departments", "memberships"):
                 connection.execute(text(f"DELETE FROM public.{name} WHERE org_id IN :orgs")
                                    .bindparams(bindparam("orgs", expanding=True)), owned)
             connection.execute(text("DELETE FROM public.organizations WHERE id IN :orgs")

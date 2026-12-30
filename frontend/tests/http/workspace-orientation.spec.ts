@@ -18,6 +18,7 @@ const routeTitles = [
   ["/openview", "OpenView | Slate Operations"],
   ["/manage", "Manage | Slate Operations"],
   ["/platform", "Platform | Slate Operations"],
+  ["/server", "Server | Slate Operations"],
   ["/profile", "Your profile | Slate Operations"],
   ["/settings", "Account settings | Slate Operations"],
   ["/preferences", "Preferences | Slate Operations"],

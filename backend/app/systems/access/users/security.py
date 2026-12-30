@@ -14,11 +14,11 @@ from app.common.dependencies.auth import (
     require_fresh_exact_admin,
 )
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.database.organization_scope import session_organization
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
     InvalidProviderToken,
-    ProviderAccessIdentity,
     ProviderUser,
     SupabaseAuthClient,
     SupabaseAuthUnavailable,
@@ -36,7 +36,16 @@ from app.systems.access.identity.models import IdentitySession
 from app.systems.access.identity.session_revocation import revoke_user_sessions
 from app.systems.access.users import email_setup
 from app.systems.access.users.coordination import (
+    Actor as Actor,
+)
+from app.systems.access.users.coordination import (
+    Binding as Binding,
+)
+from app.systems.access.users.coordination import (
     advance_token_cutoff,
+    organization_owner_id,
+    read_cloud_security,
+    shared_target_refusal,
     shares_another_organization,
 )
 from app.systems.access.users.membership import (
@@ -63,20 +72,6 @@ from app.systems.manage.workspace.security_policy import (
     load_platform_policy,
     load_workspace_policy,
 )
-
-
-@dataclass(frozen=True)
-class Binding:
-    user_id: UUID
-    provider_id: UUID
-    email: str = field(repr=False)
-
-
-@dataclass(frozen=True)
-class Actor:
-    user_id: UUID
-    session_id: UUID
-    claims: ProviderAccessIdentity
 
 
 def refusal(status: int, code: str, message: str) -> HTTPException:
@@ -136,6 +131,7 @@ def checkpoint(
             session is None
             or session.user_id != admin.id
             or session.revoked_at is not None
+            or session_organization(db) in (session.ended_org_ids or ())
             or effective_session_expiry(session, policy) <= now
             or session.provider_user_id != admin.supabase_user_id
             or session.provider_user_id != actor.claims.user_id
@@ -177,13 +173,17 @@ def checkpoint(
         if mutation and not eligible:
             raise refusal(409, "security_target_ineligible",
                           "This person is not eligible for this action.")
+        if (mutation and get_settings().deployment_mode == "cloud"
+                and target_id != admin.id and target_id == organization_owner_id(db)):
+            raise refusal(
+                409, "security_target_owner", "An owner's security cannot be changed here."
+            )
         if (
             mutation and shares_another_organization(db, target)
             and not is_platform_operator(db, admin.id)
         ):
             # A security reset reaches every organization of the person (owner decision).
-            raise refusal(409, "security_target_shared",
-                          "This person also belongs to another organization.")
+            raise shared_target_refusal()
         return binding, eligible
     except InvalidProviderCredentials as error:
         db.rollback()
@@ -223,6 +223,8 @@ def read_security(
     db: Session, identity: CurrentIdentity, request: Request, target_id: UUID
 ) -> UserSecurityResponse:
     require_fresh_exact_admin(db, identity.user.id)
+    if get_settings().deployment_mode == "cloud":
+        return read_cloud_security(db, target_id, smtp_configured=email_setup.email_configured())
     require_visible_target(db, target_id)
     actor = presented_actor(db, identity, request)
     binding, _ = checkpoint(db, actor, target_id)
@@ -294,7 +296,7 @@ class Operation:
 
 
 def commit_event(db: Session, operation: Operation, outcome: SecurityEventOutcome) -> None:
-    append_security_event(db, operation.payload(outcome))
+    append_security_event(db, operation.payload(outcome), org_id=session_organization(db))
     db.commit()
 
 

@@ -42,7 +42,9 @@ from app.systems.manage.health.schemas import (
 )
 from app.systems.manage.jobs import registry
 
-EXCLUDED_ROUTES = frozenset({"/api/system/usage", "/api/health", "/api/ready", "/api/events"})
+EXCLUDED_ROUTES = frozenset(
+    {"/api/system/usage", "/api/server/usage", "/api/health", "/api/ready", "/api/events"}
+)
 REQUEST_BUFFER = 50000
 HISTORY_BUFFER = 180
 SAMPLE_SECONDS = 5.0
@@ -112,7 +114,6 @@ _stop_sampler = threading.Event()
 
 def request_reference(request_id: UUID | str) -> str:
     """The last 8 characters of the request ID; enough to match a log line, no more."""
-
     return str(request_id)[-8:]
 
 
@@ -120,7 +121,6 @@ def record_request(
     *, method: str, route: str, status: int, duration_ms: int, reference: str
 ) -> None:
     """Store one finished request. Telemetry never fails or delays the response."""
-
     if route in EXCLUDED_ROUTES:
         return
     now = utc_now()
@@ -152,7 +152,6 @@ def record_request(
 
 def owner_read(now: datetime | None = None) -> None:
     """One authorized read: keep the sampler alive and answer with fresh data."""
-
     global _last_owner_read
     _last_owner_read = monotonic()
     _ensure_sampler()
@@ -166,7 +165,6 @@ def owner_read(now: datetime | None = None) -> None:
 
 def stop_sampler() -> bool:
     """Stop the sampler thread; the next owner read starts a fresh one."""
-
     _stop_sampler.set()
     thread = _sampler_thread
     if thread is not None:
@@ -221,7 +219,6 @@ def _sampler_loop() -> None:
 
 def _tracked(pid: int) -> psutil.Process | None:
     """Reuse the Process object so CPU deltas survive across reads and sampler ticks."""
-
     with _process_lock:
         existing = _processes.get(pid)
     if existing is not None:
@@ -243,7 +240,6 @@ def _forget_process(pid: int) -> None:
 
 def _is_api_process(proc: psutil.Process) -> bool:
     """Whether a surrounding process belongs to the API server, never its full command."""
-
     try:
         name = proc.name().lower()
     except psutil.Error:
@@ -258,7 +254,6 @@ def _is_api_process(proc: psutil.Process) -> bool:
 
 def _process_entries() -> list[ProcessUsage]:
     """This API process plus the API launcher and worker processes around it."""
-
     candidates: list[tuple[str, psutil.Process | None]]
     try:
         current = psutil.Process()
@@ -321,7 +316,6 @@ _PG_STAT_ACTIVITY = table("pg_stat_activity", column("usename"), column("state")
 
 def database_connections(db: Session) -> list[DatabaseConnections] | None:
     """Open database connections per status part; ``None`` when the read fails."""
-
     try:
         with db.begin_nested():
             # Use SQLAlchemy select() so AuditSession recognizes it as a read.
@@ -383,7 +377,6 @@ def _weighted_quantile(
     weighted: list[tuple[int, float]], fraction: float, *, midpoint: bool = False
 ) -> int:
     """Nearest-rank or midpoint quantile over ``(value, weight)`` pairs sorted by value."""
-
     total = sum(weight for _, weight in weighted)
     if total <= 0:
         return 0
@@ -400,7 +393,6 @@ def _weighted_quantile(
 
 def route_timings(now: datetime) -> list[RouteTiming]:
     """Route templates of the last 15 minutes, slowest first, at most 10."""
-
     cutoff = (now - ROUTE_WINDOW).replace(second=0, microsecond=0)
     totals: dict[tuple[str, str], list[int]] = {}
     weights: dict[tuple[str, str], list[tuple[int, float]]] = {}
@@ -431,7 +423,6 @@ def route_timings(now: datetime) -> list[RouteTiming]:
 
 def recent_requests() -> list[RecentRequest]:
     """The newest 200 finished requests, newest first."""
-
     with _request_lock:
         newest = list(_requests)[-REQUESTS_SHOWN:]
     newest.reverse()
@@ -448,7 +439,6 @@ def request_summary_and_timeline(
     now: datetime,
 ) -> tuple[RequestSummary, list[RequestTimelinePoint]]:
     """Whole-window request counts and 1-minute traffic buckets independent of ring size."""
-
     cutoff = (now - ROUTE_WINDOW).replace(second=0, microsecond=0)
     with _request_lock:
         counts_by_min = {
@@ -473,14 +463,23 @@ def request_summary_and_timeline(
     return summary, timeline
 
 
-def system_usage(db: Session, person: User) -> SystemUsageResponse:
+def system_usage(
+    db: Session,
+    person: User,
+    *,
+    jobs: UsageJobs | None = None,
+    all_organizations: bool = False,
+) -> SystemUsageResponse:
     """The whole usage read; the route already proved the owner (LU-C2, LU-C5)."""
-
     now = utc_now()
     owner_read(now)
     processes = _latest_processes()
     serving = sum(1 for entry in processes if entry.label != "API launcher")
-    storage, database_history = usage_storage.storage_and_history(db, now)
+    storage, database_history = (
+        usage_storage.storage_and_history(db, now, all_organizations=all_organizations)
+        if all_organizations
+        else usage_storage.storage_and_history(db, now)
+    )
     request_summary, request_timeline = request_summary_and_timeline(now)
     return SystemUsageResponse(
         sampled_at=now,
@@ -490,7 +489,7 @@ def system_usage(db: Session, person: User) -> SystemUsageResponse:
         history=_history_points(now),
         processes=processes,
         database_connections=database_connections(db),
-        jobs=_usage_jobs(db, person),
+        jobs=jobs if jobs is not None else _usage_jobs(db, person),
         storage=storage,
         database_history=database_history,
         request_summary=request_summary,

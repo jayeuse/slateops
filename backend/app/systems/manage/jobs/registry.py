@@ -1,12 +1,24 @@
 """Four concrete job sources, one query shape and their caller-committed retries."""
 
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
-from typing import Any, get_args
+from typing import Any, Literal, get_args
 from uuid import UUID
 
-from sqlalchemy import DateTime, Row, Select, String, case, cast, literal, null, select, union_all
+from sqlalchemy import (
+    DateTime,
+    Row,
+    Select,
+    String,
+    case,
+    cast,
+    func,
+    literal,
+    null,
+    select,
+    union_all,
+)
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import Bundle, Session
 
@@ -304,6 +316,29 @@ def jobs_query(instance: str) -> tuple[Select[Row[Any]], Any]:
     source = union_all(*(entry.query(instance) for entry in REGISTRY.values())).subquery("jobs")
     bundle: Bundle[Row[Any]] = Bundle("job", *source.c, single_entity=True)
     return select(bundle), source.c
+
+
+def job_counts(
+    db: Session,
+    instance: str,
+    *,
+    states: Collection[str] | None = None,
+    backups: Literal["exclude", "only", "include"] = "exclude",
+) -> list[tuple[str, str, int]]:
+    """Counts per ``(kind, state)`` visible in the session's current organization scope."""
+
+    _statement, columns = jobs_query(instance)
+    query = select(columns.kind, columns.state, func.count())
+    if states is not None:
+        query = query.where(columns.state.in_(states))
+    if backups == "exclude":
+        query = query.where(columns.kind != "backup")
+    elif backups == "only":
+        query = query.where(columns.kind == "backup")
+    rows = db.execute(
+        query.group_by(columns.kind, columns.state).order_by(columns.kind, columns.state)
+    ).all()
+    return [(str(kind), str(state), int(count)) for kind, state, count in rows]
 
 
 def response(row: Row[Any]) -> JobResponse:

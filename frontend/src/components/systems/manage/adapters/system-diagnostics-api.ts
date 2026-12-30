@@ -44,7 +44,7 @@ export async function downloadOrganizationDiagnostics(
  * failure keeps its status and reference for the page (D19.4); the caller
  * saves the bytes under the server's name.
  */
-async function diagnosticsFile(
+export async function diagnosticsFile(
   response: Response,
   scope: DiagnosticsScope,
 ): Promise<DiagnosticsFile> {

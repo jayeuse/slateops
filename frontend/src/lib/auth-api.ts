@@ -30,8 +30,15 @@ const emailConfirmationResponse = z.discriminatedUnion("authenticated", [
     })
     .strict(),
 ]);
+export const deploymentModeSchema = z.enum(["on_premise", "cloud"]);
+export type DeploymentMode = z.output<typeof deploymentModeSchema>;
 export const defaultOrganizationBlockedSchema = z
-  .enum(["mfa_required", "ip_not_allowed", "organization_required"])
+  .enum([
+    "mfa_required",
+    "ip_not_allowed",
+    "organization_required",
+    "organization_sign_in_required",
+  ])
   .nullable();
 const sessionResponse = z.discriminatedUnion("authenticated", [
   z.object({
@@ -81,6 +88,7 @@ const authMeResponse = z.object({
     })
     .nullable(),
   operator: z.boolean().default(false),
+  deployment_mode: deploymentModeSchema.default("on_premise"),
   // DEC-0042: a temporary password is set; every other call answers 403.
   password_change_required: z.boolean().default(false),
 });
@@ -89,6 +97,10 @@ export type SessionStatus = z.output<typeof sessionResponse>;
 export const sessionRecheckEvent = "slateops:session-recheck";
 export function requestSessionRecheck() {
   window.dispatchEvent(new Event(sessionRecheckEvent));
+}
+export const serverMfaRequiredEvent = "slateops:server-mfa-required";
+export function requestServerMfaGate() {
+  window.dispatchEvent(new Event(serverMfaRequiredEvent));
 }
 export type AccessLevel = z.output<typeof accessLevel>;
 /** The access level as people read it. */
@@ -143,9 +155,25 @@ export type AuthMe = {
   organizationOwner: boolean;
   /** The account owns the installation: it changes installation-wide sign-in policy. */
   operator: boolean;
+  /** Deployment mode reported by the backend; defaults to on_premise. */
+  deploymentMode?: DeploymentMode;
   /** The account must choose a new password before anything else (DEC-0042). */
   passwordChangeRequired: boolean;
 };
+
+/** The installation is the cloud service, not a server at a customer. */
+export function isCloud(
+  identity: Pick<AuthMe, "deploymentMode"> | null | undefined,
+): boolean {
+  return identity?.deploymentMode === "cloud";
+}
+
+/** True only for the cloud installation's server admin (no organization). */
+export function isServerAdmin(
+  identity: Pick<AuthMe, "operator" | "deploymentMode"> | null | undefined,
+): boolean {
+  return identity?.operator === true && isCloud(identity);
+}
 
 function membership(
   value: z.output<typeof membershipSchema>,
@@ -182,6 +210,7 @@ function authMe(current: z.output<typeof authMeResponse>): AuthMe {
     currentOrganization: organization ? membership(organization) : null,
     organizationOwner: organization?.owner ?? false,
     operator: current.operator,
+    deploymentMode: current.deployment_mode,
     passwordChangeRequired: current.password_change_required,
   };
 }
@@ -294,7 +323,9 @@ function isStaleOrganization(error: unknown): boolean {
   return (
     error instanceof ApiError &&
     (error.status === 404 ||
-      (error.status === 403 && error.code === "organization_required"))
+      (error.status === 403 &&
+        (error.code === "organization_required" ||
+          error.code === "organization_sign_in_required")))
   );
 }
 

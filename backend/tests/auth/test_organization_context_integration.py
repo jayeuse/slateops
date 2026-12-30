@@ -7,6 +7,7 @@ from threading import Event
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -420,5 +421,18 @@ def test_in_the_cloud_the_server_admin_gets_no_event_stream(policy_world, monkey
     viewer = asyncio.run(events_router.reauthorize_event_principal(principal))
     assert viewer is not None and viewer.org_id == world.org_id
     # A stream that is already open ends at its next check, which is this same call.
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    assert asyncio.run(events_router.reauthorize_event_principal(principal)) is None
+
+
+def test_the_event_stream_applies_the_address_rule_only_to_people_of_the_organization(
+    policy_world, monkeypatch,
+):
+    world = policy_world
+    world.policy(ip_allow_list=["10.0.0.0/8"])
+    principal = events_router.EventPrincipal(world.access(), "203.0.113.8", world.org_id)
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(events_router.reauthorize_event_principal(principal))
+    assert refused.value.detail["code"] == "ip_not_allowed"
     monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
     assert asyncio.run(events_router.reauthorize_event_principal(principal)) is None

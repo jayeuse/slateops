@@ -85,8 +85,24 @@ def operation_argv(ctx: Context, project: str, server_image: str, *tail: str) ->
 
 
 def bootstrap_argv(
-    ctx: Context, project: str, server_image: str, given: dict[str, Any]
+    ctx: Context,
+    project: str,
+    server_image: str,
+    given: dict[str, Any],
+    *,
+    include_organization: bool = True,
 ) -> list[str]:
+    org_args = (
+        (
+            # One argument per value ("--name=<value>"): a name that starts with "-" stays the
+            # value of --name and never becomes an option of its own.
+            f"--name={given['business_name']}",
+            f"--slug={given['slug']}",
+            f"--time-zone={given['time_zone']}",
+        )
+        if include_organization
+        else ()
+    )
     return operation_argv(
         ctx,
         project,
@@ -94,23 +110,32 @@ def bootstrap_argv(
         "operations/bootstrap_admin.py",
         "--confirm",
         "--json",
-        # One argument per value ("--name=<value>"): a name that starts with "-" stays the
-        # value of --name and never becomes an option of its own.
-        f"--name={given['business_name']}",
-        f"--slug={given['slug']}",
-        f"--time-zone={given['time_zone']}",
+        *org_args,
         "--password-stdin",
     )
 
 
 def create_admin(
-    ctx: Context, step: str, project: str, server_image: str, given: dict[str, Any], password: str
+    ctx: Context,
+    step: str,
+    project: str,
+    server_image: str,
+    given: dict[str, Any],
+    password: str,
+    *,
+    include_organization: bool = True,
 ) -> str:
     """Return ``created`` or ``already_active`` (a rerun); raise bootstrap's refusal or
     failure."""
     result = ctx.runner.run(
         step,
-        bootstrap_argv(ctx, project, server_image, given),
+        bootstrap_argv(
+            ctx,
+            project,
+            server_image,
+            given,
+            include_organization=include_organization,
+        ),
         timeout=TIMEOUT_SECONDS,
         extra_env={"ADMIN_EMAIL": given["admin_email"], "ADMIN_USERNAME": given["admin_username"]},
         input=password.encode("utf-8") + b"\n",

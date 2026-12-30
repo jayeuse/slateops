@@ -1,6 +1,6 @@
 # Cloud permissions
 
-> **Status: in progress (2026-12-30), PR #405.** The owner approved it. P1 is built; P2 to P6 are not. No server uses `cloud` before P6.
+> **Status: in progress (2026-12-30), PR #405 and #406.** The owner approved it. P1, P2, P3, P4 and P6 are built. Of P5, the server answers are built and the customer screens are not. No server uses `cloud` before P5 is complete.
 
 This spec decides who can do what on the cloud server. It is the first work of [cloud-service.md](../plans/cloud-service.md) (slices C1 and C2). [cloud-accounts.md](cloud-accounts.md) comes next and uses these rules.
 

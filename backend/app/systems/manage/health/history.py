@@ -13,9 +13,16 @@ from time import monotonic
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.common.listing.schemas import PaginationMetadata
 from app.core.base_model import utc_now
 from app.systems.manage.health.models import SystemHealthSample, SystemHealthSignal
-from app.systems.manage.health.schemas import PartKey, PartStatus, PeriodKind
+from app.systems.manage.health.schemas import (
+    HealthPeriod,
+    HealthPeriodListResponse,
+    PartKey,
+    PartStatus,
+    PeriodKind,
+)
 
 PARTS: tuple[PartKey, ...] = ("data", "signing_in", "files", "email")
 TIMED: tuple[PartKey, ...] = ("data", "signing_in", "files")
@@ -238,3 +245,32 @@ def cached_history(db: Session) -> HealthHistory:
     with _cache_lock:
         _cached = (history, monotonic())
     return history
+
+
+def health_periods_response(db: Session, limit: int, offset: int) -> HealthPeriodListResponse:
+    """One page of the last 30 days of installation-wide problem periods."""
+
+    db.rollback()
+    current = cached_history(db)
+    db.rollback()
+    page = current.periods[offset : offset + limit]
+    total = len(current.periods)
+    return HealthPeriodListResponse(
+        items=[
+            HealthPeriod(
+                part=period.part,
+                kind=period.kind,
+                started_at=period.started_at,
+                ended_at=period.ended_at,
+            )
+            for period in page
+        ],
+        pagination=PaginationMetadata(
+            limit=limit,
+            offset=offset,
+            count=len(page),
+            total=total,
+            has_more=offset + len(page) < total,
+        ),
+        oldest_sample_at=current.oldest_sample_at,
+    )

@@ -19,6 +19,7 @@ from app.common.listing import (
     execute_standard_list,
 )
 from app.common.listing.query import escape_like
+from app.core.config import get_settings
 from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.policy.readers import active_account_clause
 from app.systems.access.users.display_names import user_display_name
@@ -130,13 +131,15 @@ def _account_rows_of_its_people() -> ColumnElement[bool]:
 
 
 def _audit_rows_of_bound_organization() -> ColumnElement[bool]:
-    """Rows of the bound organization, and account rows of its own people.
+    """Rows of the bound organization; on premise, also account rows of its own people.
 
     Install-wide rows (platform settings, backups) stay hidden from organization
     readers until the owner decides who reads them (S07 checkpoint). Row-level security
     passes every row with no organization, so this is the only filter for those rows.
     """
 
+    if get_settings().deployment_mode == "cloud":
+        return _own_rows()
     return or_(_own_rows(), _account_rows_of_its_people())
 
 

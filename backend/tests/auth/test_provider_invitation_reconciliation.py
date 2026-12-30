@@ -135,7 +135,7 @@ def test_invitation_persists_pending_profile_before_provider_email(
 
     db.flush.side_effect = assign_user_id
     monkeypatch.setattr(service, "validate_identity_profile", lambda *_args, **_kw: None)
-    monkeypatch.setattr(service, "append_security_event", lambda *_args: None)
+    monkeypatch.setattr(service, "append_security_event", lambda *_args, **_org: None)
     monkeypatch.setattr(service, "_record_invitation_failure", lambda *_args: None)
     monkeypatch.setattr(service, "uuid7", lambda: operation_id)
 
@@ -296,7 +296,7 @@ def test_resend_replaces_owned_confirmed_identity_after_revoked_link(
     client.admin_create_invitation_user.return_value = replacement
     client.admin_send_invitation.return_value = ProviderUser(new_id, None)
     monkeypatch.setattr(service, "_security_event", lambda **_kw: None)
-    monkeypatch.setattr(service, "append_security_event", lambda *_args: None)
+    monkeypatch.setattr(service, "append_security_event", lambda *_args, **_org: None)
     db.scalar.return_value = profile
 
     result = service.resend_invitation(db, local_id, actor_id=actor_id, client=client)

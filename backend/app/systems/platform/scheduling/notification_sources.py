@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import Select, and_, false, or_, select, true
 from sqlalchemy.orm import Session, aliased
 
+from app.core.config import get_settings
 from app.systems.access.policy.checks import module_filter
 from app.systems.access.policy.models import AccessLevel
 from app.systems.access.users.membership import require_current_membership
@@ -28,6 +29,7 @@ from app.systems.sandbox.records.models import Record
 
 def additional_notification_ids(db: Session, user: User) -> Select[UUID]:
     role = require_current_membership(db, user).role
+    is_cloud = get_settings().deployment_mode == "cloud"
     failed_report = (
         select(InAppNotification.id)
         .join(ScheduledWork, ScheduledWork.id == InAppNotification.work_id)
@@ -58,7 +60,8 @@ def additional_notification_ids(db: Session, user: User) -> Select[UUID]:
             BackupRun.deleted_at.is_(None),
             BackupRun.reconciled_at.is_not(None),
             BackupRun.state.in_(("failed", "interrupted")),
-            true() if role == UserRole.ADMIN.value else false(),
+            # A whole-server backup concerns only the server admin in the cloud (R14).
+            true() if role == UserRole.ADMIN.value and not is_cloud else false(),
         )
     )
     assigned = (
@@ -90,6 +93,7 @@ def additional_notification_ids(db: Session, user: User) -> Select[UUID]:
             accepted_user.is_deleted.is_(False),
             accepted_user.deleted_at.is_(None),
             accepted_membership.invitation_accepted_at.is_not(None),
+            accepted_membership.is_deleted.is_(False) if is_cloud else true(),
             accepted_user.status != "pending",
             true() if role == UserRole.ADMIN.value else false(),
         )

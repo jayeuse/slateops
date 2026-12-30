@@ -12,6 +12,7 @@ from uuid6 import uuid7
 
 import app.systems.access.identity.admin_recovery as recovery
 import app.systems.access.identity.mfa_observations as observations
+from app.core.config import get_settings
 from app.core.database.session import AuditSession
 from app.core.integrations.supabase_auth import (
     ProviderFactor,
@@ -20,7 +21,13 @@ from app.core.integrations.supabase_auth import (
 )
 from app.systems.access.identity.admin_recovery import LocalRecoveryError, recover_local_admin
 from app.systems.access.identity.models import IdentityMfaObservation, IdentitySession
-from app.systems.access.users.models import Membership, User, UserRole, UserStatus
+from app.systems.access.users.models import (
+    Membership,
+    PlatformOperator,
+    User,
+    UserRole,
+    UserStatus,
+)
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY
 from app.systems.manage.audit.models import AuditLog, SecurityEvent, SecurityEventOutcome
 from app.systems.manage.audit.snapshots import REDACTED
@@ -199,6 +206,19 @@ def test_recovery_acts_only_in_one_organization_the_person_administers(
     else:
         assert membership is not None
         assert (membership.org_id, membership.role) == (organizations[expected].id, "admin")
+
+
+@pytest.mark.integration
+def test_in_the_cloud_recovery_binds_the_server_admin_to_no_organization(
+    integration_owner_db: Session, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = integration_owner_db
+    person, _ = create_member(db, create_organization(db), "admin")
+    db.add(PlatformOperator(user_id=person.id))
+    db.commit()
+    assert recovery.administered_membership(db, person.id) is not None
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    assert recovery.administered_membership(db, person.id) is None
 
 
 @pytest.fixture

@@ -1392,3 +1392,23 @@ def test_w14_d5_renewal_reports_its_steps(
         "progress renew-certificate 3/4 trust start",
         "progress renew-certificate 4/4 reload start",
     ]
+
+
+def test_cloud_bootstrap_argv_omits_organization_flags(world: tuple[Paths, World]) -> None:
+    from datetime import UTC, datetime
+
+    from engine import invitation as invite
+    from engine.context import Context
+    from engine.logs import NullLog
+    from engine.redaction import Redactor
+
+    paths, fake = world
+    ctx = Context(deps(paths, make_runner=fake.runner), "install", RUN_ID, NullLog(Redactor()),
+                  fake.runner(NullLog(Redactor())), Redactor(), datetime(2026, 12, 30, tzinfo=UTC))
+    argv = invite.bootstrap_argv(
+        ctx, "inst-abc", "ghcr.io/example/server:1.0.0",
+        {"admin_email": ANSWERS["admin_email"], "admin_username": ANSWERS["admin_username"]},
+        include_organization=False,
+    )
+    tail = argv[argv.index("operations/bootstrap_admin.py") :]
+    assert tail == ["operations/bootstrap_admin.py", "--confirm", "--json", "--password-stdin"]

@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, column, func, select, table
 from sqlalchemy.orm import Session
@@ -120,6 +121,18 @@ class InstallationDiagnostics(BaseModel):
     server_errors: InstallationServerErrors
 
 
+class ServerDiagnostics(BaseModel):
+    """The cloud server admin's support file: no organization list and no error org IDs."""
+
+    summary: InstallationSummary
+    versions: InstallationVersions
+    database: DatabaseSize
+    workers: list[InstallationWorker]
+    samples: SampleTable
+    periods: list[HealthPeriod]
+    server_errors: OrganizationServerErrors
+
+
 class OrganizationDiagnostics(BaseModel):
     summary: OrganizationSummary
     versions: OrganizationVersions
@@ -130,6 +143,16 @@ class OrganizationDiagnostics(BaseModel):
 
 def file_name(kind: Literal["installation", "organization"], now: datetime) -> str:
     return f"slateops-diagnostics-{kind}-{now:%Y%m%d-%H%M}Z.json"
+
+
+def download_response(content: BaseModel, name: str) -> JSONResponse:
+    return JSONResponse(
+        content=content.model_dump(mode="json"),
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": f'attachment; filename="{name}"',
+        },
+    )
 
 
 def _errors(
@@ -198,8 +221,8 @@ def organization_file(db: Session, version: str, now: datetime) -> OrganizationD
     )
 
 
-def _organization_ids() -> list[UUID]:
-    """Every organization, with no deleted filter: the file covers each one's errors."""
+def organization_ids() -> list[UUID]:
+    """Every organization, with no deleted filter: covers each one's errors, storage and jobs."""
 
     with Session(get_engine()) as db:
         return list(db.scalars(select(WorkspaceProfile.id).order_by(WorkspaceProfile.id)))
@@ -211,7 +234,7 @@ def _every_organization(
     totals: list[OrganizationStorageTotal] = []
     count = 0
     rows: list[ServerError] = []
-    for org_id in _organization_ids():
+    for org_id in organization_ids():
         with worker_organization(org_id), AuditSession(bind=get_engine()) as db:
             totals.append(OrganizationStorageTotal(
                 org_id=org_id, storage_used_bytes=installation.storage_used_bytes(db, org_id),
@@ -231,11 +254,19 @@ def _every_organization(
     return totals, count, rows[:MAX_ERRORS]
 
 
-def installation_file(
+def _installation_parts(
     db: Session, person: User, version: str, now: datetime
-) -> InstallationDiagnostics:
-    """The installation owner's file; the caller has checked that the person owns it."""
-
+) -> tuple[
+    InstallationSummary,
+    InstallationVersions,
+    DatabaseSize,
+    list[InstallationWorker],
+    list[OrganizationStorageTotal],
+    SampleTable,
+    list[HealthPeriod],
+    int,
+    list[ServerError],
+]:
     samples = history.read_samples(db, now - history.WINDOW)
     current = history.history_from(db, samples, now)
     parts = _parts(db, current, now)
@@ -249,37 +280,60 @@ def installation_file(
     postgresql = db.scalar(select(func.current_setting("server_version")))
     db.rollback()
     totals, total, rows = _every_organization(now - history.WINDOW)
+    summary = InstallationSummary(
+        kind="installation", generated_at=now, application_version=version, parts=parts,
+        problem_periods_30d=len(current.periods), server_errors_30d=total,
+        workers_not_running=[
+            worker.key for worker in status.workers if worker.state != "running"
+        ],
+        database_bytes=status.database_bytes,
+    )
+    versions = InstallationVersions(
+        application=version, schema_revision=schema_revision, postgresql=postgresql
+    )
+    database = DatabaseSize(bytes=status.database_bytes, measured_at=status.database_measured_at)
+    sample_table = SampleTable(
+        columns=list(SAMPLE_COLUMNS),
+        rows=[
+            [
+                sample.sampled_at,
+                sample.statuses["data"], sample.times["data"],
+                sample.statuses["signing_in"], sample.times["signing_in"],
+                sample.statuses["files"], sample.times["files"],
+                sample.statuses["email"],
+            ]
+            for sample in samples
+        ],
+    )
+    return (
+        summary,
+        versions,
+        database,
+        status.workers,
+        totals,
+        sample_table,
+        _periods(current),
+        total,
+        rows,
+    )
+
+
+def installation_file(
+    db: Session, person: User, version: str, now: datetime
+) -> InstallationDiagnostics:
+    """The installation owner's file; the caller has checked that the person owns it."""
+
+    summary, versions, database, workers, totals, sample_table, periods, total, rows = (
+        _installation_parts(db, person, version, now)
+    )
     return InstallationDiagnostics(
-        summary=InstallationSummary(
-            kind="installation", generated_at=now, application_version=version, parts=parts,
-            problem_periods_30d=len(current.periods), server_errors_30d=total,
-            workers_not_running=[
-                worker.key for worker in status.workers if worker.state != "running"
-            ],
-            database_bytes=status.database_bytes,
-        ),
-        versions=InstallationVersions(
-            application=version, schema_revision=schema_revision, postgresql=postgresql
-        ),
-        database=DatabaseSize(
-            bytes=status.database_bytes, measured_at=status.database_measured_at
-        ),
-        workers=status.workers,
+        summary=summary,
+        versions=versions,
+        database=database,
+        workers=workers,
         organizations=totals,
-        samples=SampleTable(
-            columns=list(SAMPLE_COLUMNS),
-            rows=[
-                [
-                    sample.sampled_at,
-                    sample.statuses["data"], sample.times["data"],
-                    sample.statuses["signing_in"], sample.times["signing_in"],
-                    sample.statuses["files"], sample.times["files"],
-                    sample.statuses["email"],
-                ]
-                for sample in samples
-            ],
-        ),
-        periods=_periods(current),
+        samples=sample_table,
+        periods=periods,
         server_errors=InstallationServerErrors(
             total_30d=total,
             truncated=total > len(rows),
@@ -287,6 +341,33 @@ def installation_file(
                 InstallationServerError(
                     request_id=row.request_id, occurred_at=row.occurred_at,
                     status=row.status, method=row.method, route=row.route, org_id=row.org_id,
+                )
+                for row in rows
+            ],
+        ),
+    )
+
+
+def server_file(db: Session, person: User, version: str, now: datetime) -> ServerDiagnostics:
+    """The cloud server admin's support file without organization storage or error org IDs."""
+
+    summary, versions, database, workers, _totals, sample_table, periods, total, rows = (
+        _installation_parts(db, person, version, now)
+    )
+    return ServerDiagnostics(
+        summary=summary,
+        versions=versions,
+        database=database,
+        workers=workers,
+        samples=sample_table,
+        periods=periods,
+        server_errors=OrganizationServerErrors(
+            total_30d=total,
+            truncated=total > len(rows),
+            items=[
+                OrganizationServerError(
+                    request_id=row.request_id, occurred_at=row.occurred_at,
+                    status=row.status, method=row.method, route=row.route,
                 )
                 for row in rows
             ],

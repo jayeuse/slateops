@@ -57,7 +57,8 @@ def _resend(monkeypatch):
     events = []
     monkeypatch.setattr(user_service, "_security_event", lambda **event: events.append(event))
     monkeypatch.setattr(
-        user_service, "append_security_event", lambda _db, event: events.append(event.model_dump())
+        user_service, "append_security_event",
+        lambda _db, event, **_org: events.append(event.model_dump()),
     )
     return db, actor_id, profile, membership, client, events
 

@@ -27,6 +27,7 @@ import {
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { backupScheduleLabels } from "../adapters/backup-api";
 import type { useManageMaintenance } from "../state/controller";
+import { useBackupEnvironment } from "./backup-environment";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { apiErrorReference } from "@/lib/api-errors";
 
@@ -56,6 +57,7 @@ export function BackupScheduleDialog({
   onOpenChange: (open: boolean) => void;
   finalFocus: () => HTMLElement | null;
 }) {
+  const env = useBackupEnvironment();
   const id = useId();
   const region = useWorkspaceRegion();
   const status = maintenance.acceptedStatus;
@@ -113,7 +115,7 @@ export function BackupScheduleDialog({
               <ReadError
                 message={
                   maintenance.policyRefused
-                    ? "Only the installation owner can review backup status."
+                    ? `Only the ${env.actorLabel} can review backup status.`
                     : "Backup status could not be loaded."
                 }
                 reference={

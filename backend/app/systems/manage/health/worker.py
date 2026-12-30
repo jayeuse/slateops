@@ -28,6 +28,7 @@ from app.core.readiness import ReadinessSnapshot, get_timed_readiness_snapshot
 from app.systems.manage.health.history import email_signals, email_word
 from app.systems.manage.health.models import SystemHealthSample
 from app.systems.manage.health.service import sample_statuses
+from app.systems.platform.scheduling.notification_creation import notify_stopped_parts
 
 SAMPLER_LOCK = "slateops:system-health-sampler"
 BUFFER_MINUTES = 1440
@@ -184,25 +185,27 @@ class SystemHealthWorker:
                 db.scalar(select(func.pg_database_size(func.current_database()))) or 0
             )
             written: set[datetime] = set()
+            written_samples: list[SystemHealthSample] = []
             for row in rows:
                 if row.sampled_at in stored or row.sampled_at in written:
                     continue
                 current = row is pending
-                db.add(
-                    SystemHealthSample(
-                        sampled_at=row.sampled_at,
-                        data_status=row.data_status,
-                        data_ms=row.data_ms,
-                        signing_in_status=row.signing_in_status,
-                        signing_in_ms=row.signing_in_ms,
-                        files_status=row.files_status,
-                        files_ms=row.files_ms,
-                        email_status=row.email_status
-                        or email_word(row.smtp, accepted_at, failed_at, row.sampled_at),
-                        database_bytes=database_bytes if current else None,
-                    )
+                sample = SystemHealthSample(
+                    sampled_at=row.sampled_at,
+                    data_status=row.data_status,
+                    data_ms=row.data_ms,
+                    signing_in_status=row.signing_in_status,
+                    signing_in_ms=row.signing_in_ms,
+                    files_status=row.files_status,
+                    files_ms=row.files_ms,
+                    email_status=row.email_status
+                    or email_word(row.smtp, accepted_at, failed_at, row.sampled_at),
+                    database_bytes=database_bytes if current else None,
                 )
+                db.add(sample)
                 written.add(row.sampled_at)
+                written_samples.append(sample)
+            notify_stopped_parts(db, written_samples)
             db.commit()
         self._buffer.clear()
         return pending.sampled_at in written

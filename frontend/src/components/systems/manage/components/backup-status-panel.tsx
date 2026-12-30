@@ -11,6 +11,7 @@ import { backupStatusFacts } from "../domain/backup-rules";
 import type { useManageMaintenance } from "../state/controller";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { apiErrorReference } from "@/lib/api-errors";
+import { useBackupEnvironment } from "./backup-environment";
 import { useBackupPause } from "./backup-pause-note";
 import { FactRowsSkeleton } from "./manage-loading-skeletons";
 
@@ -36,6 +37,7 @@ export function BackupStatusPanel({
   onBackUp: () => void;
   onEditSchedule: () => void;
 }) {
+  const env = useBackupEnvironment();
   const region = useWorkspaceRegion();
   const status = maintenance.acceptedStatus;
   const facts = status
@@ -129,7 +131,7 @@ export function BackupStatusPanel({
           <ReadError
             message={
               maintenance.policyRefused
-                ? "Only the installation owner can review backup status."
+                ? `Only the ${env.actorLabel} can review backup status.`
                 : "Backup status could not be loaded."
             }
             reference={

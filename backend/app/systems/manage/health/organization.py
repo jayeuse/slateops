@@ -12,6 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.database.organization_scope import bound_organization_column
 from app.systems.access.users.membership import current_membership, is_platform_operator
 from app.systems.access.users.models import User, UserRole
@@ -39,6 +40,8 @@ _RESULTS: dict[str, BackupResult] = {
 def backup_freshness(db: Session, instance: str, now: datetime) -> OrganizationBackups:
     """The state against the schedule, the last good backup time and the last result word."""
 
+    if get_settings().deployment_mode == "cloud":
+        return OrganizationBackups(state="unknown", last_success_at=None, last_result=None)
     runs = BackupRun.installation_id == instance
     last_success_at = db.scalar(
         select(BackupRun.finished_at)

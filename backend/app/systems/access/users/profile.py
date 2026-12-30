@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import CurrentIdentity
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.systems.access.policy.checks import require_live_session
 from app.systems.access.policy.scope import effective_levels
 from app.systems.access.users.membership import (
@@ -80,6 +81,7 @@ def self_profile_response(
             "default_organization_blocked": default_organization_blocked,
             "role": membership.role if membership else None,
             "operator": is_platform_operator(db, user.id),
+            "deployment_mode": get_settings().deployment_mode,
             "sponsor_user_id": membership.sponsor_user_id if membership else None,
             "expires_at": membership.expires_at if membership else None,
             "invitation_sent_at": membership.invitation_sent_at if membership else None,

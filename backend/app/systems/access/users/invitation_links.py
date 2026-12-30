@@ -42,7 +42,11 @@ from app.systems.access.users.coordination import (
 from app.systems.access.users.email_setup import EmailNotConfigured, email_not_configured
 from app.systems.access.users.membership import bound_organization
 from app.systems.access.users.models import Membership, User, UserStatus
-from app.systems.access.users.schemas import InvitationCreate, InvitationResponse
+from app.systems.access.users.schemas import (
+    InvitationCreate,
+    InvitationResponse,
+    pending_invitation_user,
+)
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import append_security_event
@@ -141,9 +145,16 @@ def new_invitation_link(
             event_type="user.invitation_link", outcome=SecurityEventOutcome.SUCCESS,
             source="users.invitation_links", operation_id=operation_id,
             actor_id=actor_id, subject_id=profile.id,
-        ))
+        ), org_id=membership.org_id)
         db.commit()
-        return get_user(db, profile.id), invitation_url(link.hashed_token)
+        returned = get_user(db, profile.id)
+        if get_settings().deployment_mode == "cloud":
+            org_id = bound_organization(db)
+            current = db.scalars(select(Membership).filter_by(
+                user_id=profile.id, org_id=org_id
+            )).one()
+            returned = pending_invitation_user(returned, current)
+        return returned, invitation_url(link.hashed_token)
     except (InvalidProviderCredentials, SupabaseAuthUnavailable, SQLAlchemyError) as error:
         db.rollback()
         _failed(operation_id, actor_id, user_id, db)

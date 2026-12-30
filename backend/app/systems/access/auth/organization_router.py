@@ -17,12 +17,13 @@ from app.common.dependencies.auth import (
     resolve_membership,
 )
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.integrations.supabase_auth import SupabaseAuthUnavailable
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.policy.checks import require_live_session
 from app.systems.access.users.eligibility import is_active_account
-from app.systems.access.users.membership import refused_as_member
+from app.systems.access.users.membership import organization_sign_in_required, refused_as_member
 from app.systems.access.users.models import Membership, User
 from app.systems.access.users.profile import self_profile_response
 from app.systems.access.users.schemas import (
@@ -95,6 +96,11 @@ def select_organization(
         require_live_session(db, actor_id=identity.user.id, session_id=identity.session_id)
         session = db.get(IdentitySession, identity.session_id)
         assert session is not None
+        if (
+            get_settings().deployment_mode == "cloud"
+            and membership.org_id in (session.ended_org_ids or ())
+        ):
+            raise organization_sign_in_required()
         session.active_org_id = membership.org_id
         result = self_profile_response(db, identity.user, membership)
         db.commit()

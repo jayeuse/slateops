@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: in the coming cloud service, the server administrator gets their own pages, and each organization sees and changes only its own part of a person. Installations at a customer do not change. (#406)
 - Internal: a setting for the coming cloud service keeps its server administrator out of every organization. Installations at a customer do not change. (#405)
 - Internal: a plan for a cloud service with many organizations, and the rules for its accounts and permissions. (#404)
 - Internal: the system can be set up on one Ubuntu server for a pilot. (#403)
@@ -251,6 +252,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- The access of an organization owner has no end date. (#406)
 - An installation that stopped right after its first backup can now continue. (#403)
 - A data reset waits a moment for busy tables, so it no longer stops halfway. (#349)
 - In Comms, a channel that you opened no longer stays unread when you leave it quickly. (#345)

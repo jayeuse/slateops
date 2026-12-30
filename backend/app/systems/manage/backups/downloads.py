@@ -4,12 +4,10 @@ import hashlib
 import hmac
 import os
 import stat
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from threading import BoundedSemaphore, Lock
 from time import monotonic
 from typing import BinaryIO, TypeVar, cast
 from uuid import UUID
@@ -22,99 +20,40 @@ from sqlalchemy.orm import Session
 from starlette.responses import Response
 from starlette.types import Message, Receive, Scope, Send
 
-from app.common.dependencies import CurrentIdentity, get_current_identity, require_fresh_exact_admin
+from app.common.dependencies import (
+    CurrentIdentity,
+    get_current_identity,
+    require_fresh_exact_admin,
+)
+from app.common.dependencies.auth import mfa_required_error
 from app.core.config import get_settings
 from app.core.database.session import AuditSession, get_engine
 from app.core.integrations.supabase_auth import InvalidProviderToken, get_supabase_auth_client
 from app.systems.access.identity.models import IdentitySession
+from app.systems.access.users.eligibility import is_active_account
+from app.systems.access.users.models import PlatformOperator, User
 from app.systems.manage.audit.context import AUDIT_CONTEXT_KEY, get_audit_context
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import append_security_event
 from app.systems.manage.backups import service
+from app.systems.manage.backups.export_lease import ExportLease as ExportLease
+from app.systems.manage.backups.export_lease import export_error
 from app.systems.manage.backups.models import BackupExportOperation
 from app.systems.manage.workspace.security_policy import (
     effective_session_expiry,
     load_platform_policy,
 )
+from app.systems.server.access import get_server_identity
+
+error = export_error
 
 EXPORT_GROUP = 10001
 CHUNK_BYTES = 1024 * 1024
 PREPARATION_SECONDS = 300
 STREAM_SECONDS = 7200
 SEND_SECONDS = 30
-_slots = BoundedSemaphore(1)
 T = TypeVar("T")
-
-
-def error(code: str, status: int) -> HTTPException:
-    messages = {
-        "export_not_found": "Export was not found",
-        "export_not_ready": "Export is not ready",
-        "export_expired": "Export has expired",
-        "export_admission_required": "Confirm your password again",
-        "export_navigation_required": "Use the explicit Download action",
-        "export_range_unsupported": "Partial downloads are not supported",
-        "export_transfer_busy": "An export download is already in progress",
-        "export_preparation_timeout": "Export preparation timed out",
-        "export_artifact_invalid": "Export archive is unavailable",
-        "export_unavailable": "Export service is unavailable",
-        "export_password_invalid": "The supplied password is invalid",
-        "export_password_rate_limited": "Password verification is rate limited",
-    }
-    headers = {"Cache-Control": "no-store"}
-    if code == "export_transfer_busy":
-        headers["Retry-After"] = "5"
-    return HTTPException(
-        status,
-        detail={"code": code, "message": messages.get(code, "Export is unavailable")},
-        headers=headers,
-    )
-
-
-class ExportLease:
-    """The one slot and descriptor remain owned until physical workers have stopped."""
-
-    def __init__(self) -> None:
-        if not _slots.acquire(blocking=False):
-            raise error("export_transfer_busy", 503)
-        self._lock, self._open, self._references = Lock(), True, 1
-        self.file: BinaryIO | None = None
-
-    @contextmanager
-    def worker(self) -> Iterator[None]:
-        with self._lock:
-            if not self._open:
-                raise OSError("Export request ended")
-            self._references += 1
-        try:
-            yield
-        finally:
-            with self._lock:
-                self._release()
-
-    def _release(self) -> None:
-        self._references -= 1
-        if self._references == 0:
-            try:
-                if self.file is not None:
-                    self.file.close()
-            finally:
-                _slots.release()
-
-    def release(self) -> None:
-        with self._lock:
-            if self._open:
-                self._open = False
-                self._release()
-
-    def alive(self) -> bool:
-        with self._lock:
-            return self._open
-
-    def run(self, callback: Callable[[], T]) -> T:
-        with self.worker():
-            return callback()
 
 
 def prepare_artifact(
@@ -176,17 +115,52 @@ def prepare_artifact(
     return archive
 
 
-def locked_identity(db: Session, request: Request) -> tuple[CurrentIdentity, datetime]:
-    identity = get_current_identity(request, None, db)
+def fresh_server_admin(db: Session, actor_id: UUID) -> User:
+    """Reload the active account and confirm it remains the sole server admin."""
+    actor = db.scalar(
+        select(User)
+        .where(User.id == actor_id)
+        .execution_options(populate_existing=True)
+        .with_for_update(of=User, read=True)
+    )
+    if actor is None or not is_active_account(db, actor):
+        db.rollback()
+        raise HTTPException(401, detail="Invalid authentication credentials")
+    operators = db.scalars(
+        select(PlatformOperator.user_id)
+        .limit(2)
+        .execution_options(populate_existing=True)
+        .with_for_update(read=True)
+    ).all()
+    if len(operators) != 1 or operators[0] != actor.id:
+        db.rollback()
+        raise HTTPException(404, detail="Not Found")
+    return actor
+
+
+def locked_identity(
+    db: Session, request: Request, *, server_admin: bool = False
+) -> tuple[CurrentIdentity, datetime]:
+    identity = (
+        get_server_identity(request, None, db)
+        if server_admin
+        else get_current_identity(request, None, db)
+    )
     if not identity.cookie_authenticated:
         raise error("export_admission_required", 403)
-    actor = require_fresh_exact_admin(db, identity.user.id)
+    actor = (
+        fresh_server_admin(db, identity.user.id)
+        if server_admin
+        else require_fresh_exact_admin(db, identity.user.id)
+    )
     try:
         claims = get_supabase_auth_client().verify_access_token(
             request.cookies.get("slateops_access", "")
         )
     except InvalidProviderToken as cause:
         raise HTTPException(401, detail="Invalid authentication credentials") from cause
+    if server_admin and claims.assurance_level != "aal2":
+        raise mfa_required_error()
     session = db.scalar(
         select(IdentitySession)
         .where(IdentitySession.id == identity.session_id)
@@ -232,8 +206,14 @@ def ready_operation(db: Session, export_id: UUID) -> BackupExportOperation:
     return row
 
 
-def _admitted(db: Session, request: Request, export_id: UUID) -> BackupExportOperation:
-    identity, expiry = locked_identity(db, request)
+def _admitted(
+    db: Session, request: Request, export_id: UUID, *, server_admin: bool = False
+) -> BackupExportOperation:
+    identity, expiry = (
+        locked_identity(db, request, server_admin=True)
+        if server_admin
+        else locked_identity(db, request)
+    )
     row = ready_operation(db, export_id)
     cookie = request.cookies.get("slateops_export_admission", "")
     digest = hashlib.sha256(cookie.encode()).hexdigest()
@@ -253,9 +233,15 @@ def _admitted(db: Session, request: Request, export_id: UUID) -> BackupExportOpe
     return row
 
 
-def _snapshot(db: Session, request: Request, export_id: UUID) -> tuple[int, str]:
+def _snapshot(
+    db: Session, request: Request, export_id: UUID, *, server_admin: bool = False
+) -> tuple[int, str]:
     try:
-        row = _admitted(db, request, export_id)
+        row = (
+            _admitted(db, request, export_id, server_admin=True)
+            if server_admin
+            else _admitted(db, request, export_id)
+        )
         assert row.size_bytes is not None and row.sha256 is not None
         return row.size_bytes, row.sha256
     finally:
@@ -263,10 +249,20 @@ def _snapshot(db: Session, request: Request, export_id: UUID) -> tuple[int, str]
 
 
 def _consume(
-    db: Session, request: Request, export_id: UUID, facts: tuple[int, str], lease: ExportLease
+    db: Session,
+    request: Request,
+    export_id: UUID,
+    facts: tuple[int, str],
+    lease: ExportLease,
+    *,
+    server_admin: bool = False,
 ) -> None:
     try:
-        row = _admitted(db, request, export_id)
+        row = (
+            _admitted(db, request, export_id, server_admin=True)
+            if server_admin
+            else _admitted(db, request, export_id)
+        )
         if (row.size_bytes, row.sha256) != facts:
             raise error("export_artifact_invalid", 503)
         actor = row.admission_actor_id
@@ -405,7 +401,9 @@ def wrap_export_response(request: Request, response: Response) -> Response:
     return ExportTransportResponse(response, stream)
 
 
-async def content_response(db: Session, request: Request, export_id: UUID) -> Response:
+async def content_response(
+    db: Session, request: Request, export_id: UUID, *, server_admin: bool = False
+) -> Response:
     if "range" in request.headers:
         raise error("export_range_unsupported", 416)
     if request.headers.get("sec-fetch-mode", "navigate") != "navigate" or any(
@@ -428,7 +426,11 @@ async def content_response(db: Session, request: Request, export_id: UUID) -> Re
         db.rollback()
         with anyio.fail_after(PREPARATION_SECONDS):
             facts = await anyio.to_thread.run_sync(
-                lambda: database_worker(lambda worker_db: _snapshot(worker_db, request, export_id)),
+                lambda: database_worker(
+                    lambda worker_db: _snapshot(worker_db, request, export_id, server_admin=True)
+                    if server_admin
+                    else _snapshot(worker_db, request, export_id)
+                ),
                 abandon_on_cancel=True,
             )
             archive = await anyio.to_thread.run_sync(
@@ -441,7 +443,11 @@ async def content_response(db: Session, request: Request, export_id: UUID) -> Re
             )
             await anyio.to_thread.run_sync(
                 lambda: database_worker(
-                    lambda worker_db: _consume(worker_db, request, export_id, facts, lease)
+                    lambda worker_db: _consume(
+                        worker_db, request, export_id, facts, lease, server_admin=True
+                    )
+                    if server_admin
+                    else _consume(worker_db, request, export_id, facts, lease)
                 ),
                 abandon_on_cancel=True,
             )

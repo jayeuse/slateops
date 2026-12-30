@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
     InvalidProviderToken,
@@ -38,7 +39,7 @@ from app.systems.access.identity.session_revocation import (
     revoke_user_sessions,
 )
 from app.systems.access.users.eligibility import is_active_account
-from app.systems.access.users.membership import eligible_memberships
+from app.systems.access.users.membership import eligible_memberships, is_platform_operator
 from app.systems.access.users.models import Membership, User, UserStatus
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
@@ -60,6 +61,10 @@ class MFARequired(RuntimeError):
 
 class MFAFactorUnavailable(RuntimeError):
     """The current provider identity has no matching TOTP factor."""
+
+
+class LastFactorRequired(RuntimeError):
+    """The cloud server admin cannot remove their only verified TOTP factor."""
 
 
 def requires_mfa(
@@ -276,12 +281,25 @@ def unenroll_factor(
     user, _, current_access, presented = _locked_context(
         db, user_id, session_id, presented_access, client
     )
-    factor = _factor(_provider_actor(client, current_access, user), factor_id)
+    provider_user = _provider_actor(client, current_access, user)
+    factor = _factor(provider_user, factor_id)
     verified = factor.status == "verified"
     if unverified_only and verified:
         return False
     if verified and presented.assurance_level != "aal2":
         raise MFARequired("Multi-factor authentication is required")
+    if (
+        verified
+        and get_settings().deployment_mode == "cloud"
+        and is_platform_operator(db, user_id)
+        and sum(
+            1
+            for item in provider_user.factors
+            if item.factor_type == "totp" and item.status == "verified"
+        )
+        <= 1
+    ):
+        raise LastFactorRequired("Add another two-step device before you remove this one")
     provider_id = user.supabase_user_id
     assert provider_id is not None
     SupabaseMfaClient(client).unenroll(current_access, factor_id)

@@ -3,6 +3,7 @@
 import asyncio
 import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -180,6 +181,47 @@ def test_account_invalidations_fan_out_at_publish_time_only_to_member_organizati
             await hub.unsubscribe(subscription)
 
     asyncio.run(exercise())
+
+
+def test_cloud_account_invalidations_reach_only_where_the_person_acts(event_world, monkeypatch):
+    """R2: an organization hears of its accepted members, and never of the server admin."""
+    world = event_world
+    payloads = _capture_notifies(monkeypatch)
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+
+    operator = select(PlatformOperator).where(PlatformOperator.user_id == world.shared_b)
+
+    def organizations_told(user_id, name):
+        payloads.clear()
+        with AuditSession(get_engine()) as db:
+            db.get(User, user_id).display_name = name
+            db.commit()
+        return {payload["org_id"] for payload in payloads if payload["entity"] == "users"}
+
+    with Session(world.owner) as db:
+        in_a, in_b = (
+            db.scalar(select(Membership).where(
+                Membership.user_id == world.shared_b, Membership.org_id == org_id,
+            ))
+            for org_id in (world.a_id, world.b_id)
+        )
+        accepted = {row.id: row.invitation_accepted_at for row in (in_a, in_b)}
+        in_a.invitation_accepted_at, in_b.invitation_accepted_at = datetime.now(UTC), None
+        db.commit()
+    try:
+        # This account of the fixture runs the installation too.
+        assert organizations_told(world.shared_b, "Runs the server") == set()
+        with Session(world.owner) as db:
+            db.delete(db.scalar(operator))
+            db.commit()
+        assert organizations_told(world.shared_b, "Accepted in A") == {str(world.a_id)}
+    finally:
+        with Session(world.owner) as db:
+            if db.scalar(operator) is None:
+                db.add(PlatformOperator(user_id=world.shared_b))
+            for membership_id, moment in accepted.items():
+                db.get(Membership, membership_id).invitation_accepted_at = moment
+            db.commit()
 
 
 def test_installation_invalidations_are_operator_only_and_recipient_routing_is_unchanged(

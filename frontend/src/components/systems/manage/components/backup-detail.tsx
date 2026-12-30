@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode, type Ref } from "react";
-import { ChevronLeft, Copy, Download } from "lucide-react";
+import { ChevronLeft, Copy, Download, RotateCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -18,6 +18,7 @@ import {
   shortSnapshotId,
 } from "../domain/backup-rules";
 import { StatusWord } from "@/components/ui/status-word";
+import { useBackupEnvironment } from "./backup-environment";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { BackupDetailSkeleton } from "./manage-loading-skeletons";
 
@@ -42,6 +43,8 @@ export function BackupDetail({
   exportButtonRef,
   onPrepareExport,
   exportPending,
+  onRetry,
+  retryPending = false,
   onBack,
   children,
 }: {
@@ -56,10 +59,14 @@ export function BackupDetail({
   /** Opens Prepare encrypted backup; absent for an account that may not export. */
   onPrepareExport: ((run: ManageBackupRun) => void) | null;
   exportPending: boolean;
+  /** Queues a retry of a failed run from the current installation. */
+  onRetry?: ((run: ManageBackupRun) => void) | null;
+  retryPending?: boolean;
   onBack: () => void;
   /** The routed encrypted backup, under the facts. */
   children?: ReactNode;
 }) {
+  const env = useBackupEnvironment();
   const region = useWorkspaceRegion();
   const exportReasonId = useId();
   if (!run)
@@ -113,11 +120,14 @@ export function BackupDetail({
     facts.push(["Confirmed expiry", formatBackupTime(run.expired_at, region)]);
   facts.push([
     "Restore",
-    // Owner item 5 (rc.35 round): the owner restores from the settings program.
     <span key="restore" className="block">
-      Slate Operations settings on the server PC: Restore the latest backup
+      {env.restoreText}
     </span>,
   ]);
+  const canRetry =
+    Boolean(onRetry) &&
+    run.state === "failed" &&
+    run.installation === "current";
   return (
     <section
       aria-label="Selected backup"
@@ -156,6 +166,22 @@ export function BackupDetail({
             </div>
           ))}
         </dl>
+        {canRetry && onRetry ? (
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              disabled={retryPending || exportPending}
+              pending={retryPending}
+              pendingLabel="Queueing…"
+              onClick={() => onRetry(run)}
+            >
+              <RotateCw data-icon="inline-start" aria-hidden="true" />
+              Retry backup
+            </Button>
+          </div>
+        ) : null}
         {onPrepareExport ? (
           <div>
             <DisabledReason reason={exportReason} reasonId={exportReasonId}>

@@ -82,7 +82,8 @@ class ProfileWire:
         org = {"org_id": self.admin_id, "name": "Example", "slug": "example", "role": self.role}
         result.update(account=account, memberships=[org], pending_invitations=[],
                       current_organization={**org, "access": [], "owner": False},
-                      default_organization_blocked=None, operator=False)
+                      default_organization_blocked=None, operator=False,
+                      deployment_mode="on_premise")
         return result
 
     def handle(self, request):

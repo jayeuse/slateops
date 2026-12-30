@@ -14,6 +14,7 @@ from app.common.dependencies import CurrentIdentity, get_current_identity, requi
 from app.common.dependencies.auth import get_account_identity
 from app.common.listing import ListQuerySpec, execute_standard_list
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.systems.access.auth.cookies import clear_browser_session
 from app.systems.access.auth.request_security import (
@@ -24,12 +25,23 @@ from app.systems.access.identity.session_revocation import revoke_session, revok
 from app.systems.access.users.coordination import get_user as load_user
 from app.systems.access.users.coordination import (
     not_found,
+    organization_owner_id,
     refuse_account_details,
+    revoke_organization_session,
+    revoke_organization_user_sessions,
+    revoke_session_target,
     shares_another_organization,
 )
 from app.systems.access.users.display_names import user_display_name_sql
 from app.systems.access.users.membership import bound_organization, is_platform_operator
 from app.systems.access.users.models import Membership, User
+from app.systems.access.users.organization_sessions import (
+    active_member_filter,
+    end_organization_sessions,
+    lock_accounts,
+    organization_session_filters,
+    visible_member_accounts,
+)
 from app.systems.access.users.sessions_schemas import (
     AdminSessionCollectionItem,
     AdminSessionCollectionRequest,
@@ -127,14 +139,17 @@ def _require_admin(identity: CurrentIdentity, db: Session) -> UUID:
 
 
 def _visible_accounts(db: Session) -> Select[UUID]:
-    return select(Membership.user_id).where(Membership.org_id == bound_organization(db))
+    return visible_member_accounts(
+        bound_organization(db), cloud=get_settings().deployment_mode == "cloud"
+    )
 
 
 def _session_target(db: Session, user_id: UUID, actor_id: UUID | None = None) -> User:
     target = load_user(db, user_id)
-    if db.scalar(select(Membership.id).where(
-        Membership.user_id == user_id, Membership.org_id == bound_organization(db),
-    )) is None:
+    filters = active_member_filter(
+        user_id, bound_organization(db), cloud=get_settings().deployment_mode == "cloud"
+    )
+    if db.scalar(select(Membership.id).where(*filters)) is None:
         raise not_found("User")
     if (actor_id is not None and shares_another_organization(db, target)
             and not is_platform_operator(db, actor_id)):
@@ -143,11 +158,7 @@ def _session_target(db: Session, user_id: UUID, actor_id: UUID | None = None) ->
 
 
 def _record_revocation(
-    db: Session,
-    *,
-    actor_id: UUID,
-    target_id: UUID,
-    scope: str,
+    db: Session, *, actor_id: UUID, target_id: UUID, scope: str, org_id: UUID | None = None,
 ) -> None:
     append_security_event(
         db,
@@ -160,6 +171,7 @@ def _record_revocation(
             subject_id=target_id,
             labels={"scope": scope},
         ),
+        org_id=org_id,
     )
 
 
@@ -231,15 +243,16 @@ def list_admin_sessions(
 ) -> AdminSessionCollectionResponse:
     _require_admin(identity, db)
     policy = load_platform_policy(db)
-    statement = (
-        select(IdentitySession)
-        .join(User, User.id == IdentitySession.user_id)
-        .where(
-            IdentitySession.user_id.in_(_visible_accounts(db)),
-            IdentitySession.revoked_at.is_(None),
-            IdentitySession.expires_at > utc_now(),
-            session_expiry_expression(policy) > utc_now(),
-        )
+    session_filters = [
+        IdentitySession.user_id.in_(_visible_accounts(db)),
+        IdentitySession.revoked_at.is_(None),
+        IdentitySession.expires_at > utc_now(),
+        session_expiry_expression(policy) > utc_now(),
+    ]
+    if get_settings().deployment_mode == "cloud":
+        session_filters.extend(organization_session_filters(bound_organization(db)))
+    statement = select(IdentitySession).join(User, User.id == IdentitySession.user_id).where(
+        *session_filters
     )
     if params.status == "current":
         statement = statement.where(IdentitySession.id == identity.session_id)
@@ -297,40 +310,32 @@ def revoke_admin_session_collection(
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     actor_id = _require_admin(identity, db)
+    cloud, org_id = get_settings().deployment_mode == "cloud", bound_organization(db)
+    owner_id = organization_owner_id(db) if cloud else None
+    skipped_owner = owner_id if owner_id is not None and actor_id != owner_id else None
     timestamp = utc_now()
     try:
+        filters = [
+            IdentitySession.user_id.in_(_visible_accounts(db)),
+            IdentitySession.revoked_at.is_(None),
+            IdentitySession.expires_at > timestamp,
+            IdentitySession.id != identity.session_id,
+        ]
+        if skipped_owner is not None:
+            filters.append(IdentitySession.user_id != skipped_owner)
+        if cloud:
+            lock_accounts(db, _visible_accounts(db))
         sessions = db.scalars(
-            select(IdentitySession)
-            .where(
-                IdentitySession.user_id.in_(_visible_accounts(db)),
-                IdentitySession.revoked_at.is_(None),
-                IdentitySession.expires_at > timestamp,
-                IdentitySession.id != identity.session_id,
-            )
-            .order_by(IdentitySession.id)
-            .execution_options(populate_existing=True)
-            .with_for_update(of=IdentitySession)
+            select(IdentitySession).where(*filters).order_by(IdentitySession.id)
+            .execution_options(populate_existing=True).with_for_update(of=IdentitySession)
         ).all()
-        # The operator acts like this organization's administrator here (decision C9):
-        # a person who also belongs to another organization keeps their sessions.
-        shared = set(db.scalars(
-            select(Membership.user_id).where(
-                Membership.user_id.in_({item.user_id for item in sessions}),
-                Membership.org_id != bound_organization(db), Membership.is_deleted.is_(False),
-            )
-        ))
-        affected_users = {
-            item.user_id
-            for item in sessions
-            if item.user_id not in shared
-            and revoke_session(db, item.id, item.user_id, now=timestamp)
-        }
+        affected_users, skipped_count = end_organization_sessions(
+            db, sessions, org_id, skipped_owner=skipped_owner, now=timestamp, cloud=cloud
+        )
         for user_id in sorted(affected_users):
             _record_revocation(
-                db,
-                actor_id=actor_id,
-                target_id=user_id,
-                scope="others" if user_id == actor_id else "all",
+                db, actor_id=actor_id, target_id=user_id,
+                scope="others" if user_id == actor_id else "all", org_id=org_id,
             )
         if affected_users:
             _commit_revocation(db)
@@ -339,7 +344,7 @@ def revoke_admin_session_collection(
         raise HTTPException(status_code=503, detail="Session revocation is unavailable") from error
     return Response(
         status_code=status.HTTP_204_NO_CONTENT,
-        headers={"X-Skipped-Shared-Accounts": str(len(shared))},
+        headers={"X-Skipped-Shared-Accounts": str(skipped_count)},
     )
 
 
@@ -396,16 +401,16 @@ def list_user_sessions(
     _require_admin(identity, db)
     target = _session_target(db, user_id)
     policy = load_platform_policy(db)
+    session_filters = [
+        IdentitySession.user_id == target.id,
+        IdentitySession.revoked_at.is_(None),
+        IdentitySession.expires_at > utc_now(),
+        session_expiry_expression(policy) > utc_now(),
+    ]
+    if get_settings().deployment_mode == "cloud":
+        session_filters.extend(organization_session_filters(bound_organization(db)))
     result = execute_standard_list(
-        db,
-        select(IdentitySession).where(
-            IdentitySession.user_id == target.id,
-            IdentitySession.revoked_at.is_(None),
-            IdentitySession.expires_at > utc_now(),
-            session_expiry_expression(policy) > utc_now(),
-        ),
-        params,
-        SESSION_LIST_SPEC,
+        db, select(IdentitySession).where(*session_filters), params, SESSION_LIST_SPEC,
     )
     return AdminSessionListResponse(
         items=[
@@ -432,15 +437,22 @@ def revoke_user_session(
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     actor_id = _require_admin(identity, db)
-    target = _session_target(db, user_id, actor_id)
+    cloud = get_settings().deployment_mode == "cloud"
+    target = (revoke_session_target(db, user_id, actor_id) if cloud
+              else _session_target(db, user_id, actor_id))
     if target.id == identity.user.id and session_id == identity.session_id:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="You cannot revoke your current session",
         )
     try:
-        if revoke_session(db, session_id, target.id):
-            _record_revocation(db, actor_id=actor_id, target_id=target.id, scope="one")
+        revoked = (revoke_organization_session(db, session_id, target.id, bound_organization(db))
+                   if cloud else revoke_session(db, session_id, target.id))
+        if revoked:
+            _record_revocation(
+                db, actor_id=actor_id, target_id=target.id, scope="one",
+                org_id=bound_organization(db),
+            )
             _commit_revocation(db)
     except SQLAlchemyError as error:
         db.rollback()
@@ -458,16 +470,19 @@ def revoke_user_session_collection(
     db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     actor_id = _require_admin(identity, db)
-    target = _session_target(db, user_id, actor_id)
+    cloud = get_settings().deployment_mode == "cloud"
+    target = (revoke_session_target(db, user_id, actor_id) if cloud
+              else _session_target(db, user_id, actor_id))
     preserving_current = target.id == identity.user.id
     current_session_id = identity.session_id if preserving_current else None
     try:
-        if revoke_user_sessions(db, target.id, except_session_id=current_session_id):
+        revoked = (revoke_organization_user_sessions(
+            db, target.id, bound_organization(db), except_session_id=current_session_id
+        ) if cloud else revoke_user_sessions(db, target.id, except_session_id=current_session_id))
+        if revoked:
             _record_revocation(
-                db,
-                actor_id=actor_id,
-                target_id=target.id,
-                scope="others" if preserving_current else "all",
+                db, actor_id=actor_id, target_id=target.id,
+                scope="others" if preserving_current else "all", org_id=bound_organization(db),
             )
             _commit_revocation(db)
     except SQLAlchemyError as error:

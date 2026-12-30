@@ -250,6 +250,7 @@ test("sign-in and Profile both accept a complete reply", async () => {
   const mock = installFetch(() =>
     Response.json(
       self({
+        deployment_mode: "cloud",
         access: [accessReply],
         memberships: [membershipReply],
         pending_invitations: [

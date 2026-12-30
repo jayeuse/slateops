@@ -5,6 +5,7 @@ import { ExternalLink, RefreshCw } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ReadError } from "@/components/ui/read-error";
 import { updateProcedureUrl } from "../adapters/backup-api";
 import {
   latestReleaseWords,
@@ -12,6 +13,7 @@ import {
   versionWords,
 } from "../domain/updates-rules";
 import type { useManageMaintenance } from "../state/controller";
+import { useBackupEnvironment } from "./backup-environment";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { apiErrorReference } from "@/lib/api-errors";
 import { FactRowsSkeleton } from "./manage-loading-skeletons";
@@ -30,13 +32,14 @@ export function UpdatesPanel({
 }: {
   maintenance: ReturnType<typeof useManageMaintenance>;
 }) {
+  const env = useBackupEnvironment();
   const version = maintenance.acceptedVersion;
   const region = useWorkspaceRegion();
+  const isServer = env.mode === "server";
   const refreshing =
     maintenance.version.isFetching && !maintenance.version.isPending;
-  const check = version
-    ? releaseCheckWords(version, (value) => formatBackupTime(value, region))
-    : null;
+  const formatTime = (value: string) => formatBackupTime(value, region);
+  const check = version ? releaseCheckWords(version, formatTime) : null;
   const latest = version ? latestReleaseWords(version) : null;
   const rows: [string, ReactNode][] = [];
   if (version && check) {
@@ -48,6 +51,11 @@ export function UpdatesPanel({
           <span>{check.result}</span>
           {check.failure ? (
             <span className="text-muted-foreground">· {check.failure}</span>
+          ) : null}
+          {version.status === "available" && isServer && version.observed_at ? (
+            <span className="text-muted-foreground">
+              · {formatTime(version.observed_at)}
+            </span>
           ) : null}
           {version.release_url ? (
             <>
@@ -71,7 +79,20 @@ export function UpdatesPanel({
         </span>
       </>,
     ]);
-    if (latest) rows.push(["Latest release", latest]);
+    if (latest)
+      rows.push([
+        "Latest release",
+        isServer && version.observed_at ? (
+          <span className="flex flex-wrap items-baseline gap-x-1">
+            <span>{latest}</span>
+            <span className="text-muted-foreground">
+              · {formatTime(version.observed_at)}
+            </span>
+          </span>
+        ) : (
+          latest
+        ),
+      ]);
   }
   return (
     <section
@@ -84,22 +105,24 @@ export function UpdatesPanel({
           data-slot="section-title"
           className="mr-auto font-semibold"
         >
-          Installation
+          {isServer ? "Updates" : "Installation"}
         </h2>
         {refreshing ? (
           <span role="status" className="text-muted-foreground text-sm">
             Checking release status…
           </span>
         ) : null}
-        <a
-          href={updateProcedureUrl}
-          target="_blank"
-          rel="noreferrer"
-          className={linkClassName}
-        >
-          Update procedure for this release
-          <ExternalLink aria-hidden="true" className="size-3.5" />
-        </a>
+        {!isServer ? (
+          <a
+            href={updateProcedureUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={linkClassName}
+          >
+            Update procedure for this release
+            <ExternalLink aria-hidden="true" className="size-3.5" />
+          </a>
+        ) : null}
         <Button
           type="button"
           variant="ghost"
@@ -118,20 +141,38 @@ export function UpdatesPanel({
       </div>
       <div className="px-4 py-2">
         {maintenance.versionRefused || maintenance.version.isError ? (
-          <Alert
-            role="alert"
-            variant="destructive"
-            className="my-2"
-            reference={
-              maintenance.versionRefused
-                ? null
-                : apiErrorReference(maintenance.version.error)
-            }
-          >
-            {maintenance.versionRefused
-              ? "Only the installation owner can review version status."
-              : "Version status could not be loaded. Try again."}
-          </Alert>
+          isServer ? (
+            <ReadError
+              className="my-2"
+              message={
+                maintenance.versionRefused
+                  ? `Only the ${env.actorLabel} can review version status.`
+                  : "Version status could not be loaded."
+              }
+              reference={
+                maintenance.versionRefused
+                  ? null
+                  : apiErrorReference(maintenance.version.error)
+              }
+              retrying={refreshing}
+              onRetry={() => void maintenance.refreshVersion()}
+            />
+          ) : (
+            <Alert
+              role="alert"
+              variant="destructive"
+              className="my-2"
+              reference={
+                maintenance.versionRefused
+                  ? null
+                  : apiErrorReference(maintenance.version.error)
+              }
+            >
+              {maintenance.versionRefused
+                ? `Only the ${env.actorLabel} can review version status.`
+                : "Version status could not be loaded. Try again."}
+            </Alert>
+          )
         ) : !version && maintenance.version.isPending ? (
           <div className="py-2">
             <span role="status" className="sr-only">
@@ -155,6 +196,11 @@ export function UpdatesPanel({
             </div>
           ))}
         </dl>
+        {env.updatesNote ? (
+          <p className="text-muted-foreground border-border mt-2 border-t pt-3 pb-1 text-sm">
+            {env.updatesNote}
+          </p>
+        ) : null}
       </div>
     </section>
   );
