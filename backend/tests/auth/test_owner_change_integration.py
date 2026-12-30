@@ -46,7 +46,7 @@ from app.systems.sandbox.records.models import Record
 from tests.auth.session_policy_support import PolicyWorld
 from tests.conftest import create_member, create_organization, membership_of
 from tests.operations.migration_support import migrated_database, run_alembic
-from tests.race_support import backend_pid, start, wait_until_blocked_by
+from tests.race_support import backend_pid, join, start, wait_until_blocked_by
 
 pytest_plugins = ("tests.auth.session_policy_support",)
 pytestmark = pytest.mark.integration
@@ -583,6 +583,7 @@ def test_offer_checks_owner_and_password_and_hides_bad_password_input(
     )
     assert non_owner.status_code == 403
     assert non_owner.json()["detail"]["code"] == "owner_required"
+    assert non_owner.headers["cache-control"] == "no-store"
 
     with Session(ow.policy.owner, expire_on_commit=False) as db:
         assert (
@@ -965,6 +966,47 @@ def test_member_guest_and_admin_can_leave_while_owner_cannot_and_restore_rules_h
         json={"email": email, "username": username, "role": "member"},
     )
     assert reinvited.status_code == 201, reinvited.text
+
+
+def test_leaving_takes_the_sessions_in_the_order_of_the_server_rules(
+    owner_world: OwnerWorld,
+) -> None:
+    # Break: leaving holds the later session while it waits for the earlier one.
+    ow = owner_world
+    with Session(ow.policy.owner, expire_on_commit=False) as db:
+        org = db.get(WorkspaceProfile, ow.org_id)
+        assert org is not None
+        person, _, earlier_id = ow.add_person(db, org=org)
+        later = IdentitySession(
+            id=uuid7(), user_id=person.id, active_org_id=ow.org_id,
+            provider_user_id=person.supabase_user_id, provider_session_id=uuid7(),
+            refresh_token_digest=uuid7().hex * 2, csrf_token_digest=uuid7().hex * 2,
+            refreshed_at=utc_now(), expires_at=utc_now() + timedelta(hours=4),
+        )
+        db.add(later)
+        db.commit()
+        person_id, later_id = person.id, later.id
+    assert earlier_id is not None and earlier_id < later_id
+    ow.sessions[person_id] = later_id
+
+    with Session(ow.policy.owner) as rules:
+        rules.scalars(
+            select(IdentitySession.id).where(IdentitySession.id == earlier_id).with_for_update()
+        ).one()
+        thread, results = start(lambda: ow.client.post(
+            "/api/auth/leave-organization", headers=ow.actor_headers(person_id)
+        ))
+        try:
+            wait_until_blocked_by(ow.policy.owner, backend_pid(rules))
+            assert rules.scalars(
+                select(IdentitySession.id)
+                .where(IdentitySession.id == later_id)
+                .with_for_update(nowait=True)
+            ).one() == later_id
+        finally:
+            rules.rollback()
+            thread.join(10)
+    assert join(thread, results).status_code == 204
 
 
 @pytest.mark.parametrize(

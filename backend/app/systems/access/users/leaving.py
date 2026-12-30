@@ -1,11 +1,12 @@
 """A person ends the own membership of the open organization (cloud-accounts.md O5)."""
 
 from fastapi import HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.common.dependencies.auth import CurrentIdentity, lock_administrator_changes
 from app.core.base_model import utc_now
+from app.systems.access.identity.models import IdentitySession
 from app.systems.access.policy.checks import require_live_session
 from app.systems.access.users.account_operations import remove_membership
 from app.systems.access.users.coordination import lock_user
@@ -75,5 +76,15 @@ def leave_organization(db: Session, identity: CurrentIdentity) -> Response:
     if membership is None or not is_active_membership(user, membership, now=utc_now()):
         db.rollback()
         raise organization_required()
+    # The server rules lock sessions in ID order, so leaving takes its sessions in that order too.
+    db.scalars(
+        select(IdentitySession.id)
+        .where(
+            IdentitySession.user_id == actor_id,
+            or_(IdentitySession.id == identity.session_id, IdentitySession.active_org_id == org_id),
+        )
+        .order_by(IdentitySession.id)
+        .with_for_update(of=IdentitySession)
+    ).all()
     require_live_session(db, actor_id=actor_id, session_id=identity.session_id)
     return remove_membership(db, user, membership, actor_id)
