@@ -105,6 +105,8 @@ const MFA_REQUIRED_MESSAGE = "Set up your own two-step verification first.";
 type SecurityViewProps = {
   active: boolean;
   admitted: boolean;
+  /** Cloud mode: only the organization's rules show and save. */
+  cloud: boolean;
   onBusyChange: (busy: boolean) => void;
 };
 type Operation = {
@@ -117,6 +119,7 @@ type Operation = {
 export function SecurityView({
   active,
   admitted,
+  cloud,
   onBusyChange,
 }: SecurityViewProps) {
   const queryClient = useQueryClient();
@@ -183,7 +186,7 @@ export function SecurityView({
     organization: Boolean(
       identity.data?.organizationOwner || identity.data?.operator,
     ),
-    installation: Boolean(identity.data?.operator),
+    installation: Boolean(identity.data?.operator) && !cloud,
   };
   const securityQuery = useQuery({
     ...accessSecurityOptions(queryClient),
@@ -223,7 +226,7 @@ export function SecurityView({
       ? securitySettingsFormFields(securityQuery.data)
       : null;
   const securityPatch = securityQuery.data
-    ? securitySettingsPatch(securityQuery.data, securityDraft)
+    ? securitySettingsPatch(securityQuery.data, securityDraft, cloud)
     : null;
   const securityDirty =
     securityPatch !== null ||
@@ -634,13 +637,20 @@ export function SecurityView({
       securityRefreshRequired
     )
       return;
-    const validation = securitySettingsFormErrors({
-      ...securitySettingsFormFields(securityQuery.data),
-      ...securityDraft,
-    });
+    const validation = securitySettingsFormErrors(
+      {
+        ...securitySettingsFormFields(securityQuery.data),
+        ...securityDraft,
+      },
+      cloud,
+    );
     setFormErrors(validation);
     if (Object.keys(validation).length > 0) return;
-    const patch = securitySettingsPatch(securityQuery.data, securityDraft);
+    const patch = securitySettingsPatch(
+      securityQuery.data,
+      securityDraft,
+      cloud,
+    );
     if (!patch) {
       setSecurityDraft({});
       setAddressNotice("");
@@ -880,7 +890,9 @@ export function SecurityView({
         }
       : confirm;
   if (!active || !admitted) return null;
-  const summary = securityFields ? policySummaryParts(securityFields) : null;
+  const summary = securityFields
+    ? policySummaryParts(securityFields, cloud)
+    : null;
   const errorAlert = (
     <Alert
       role="alert"
@@ -1199,23 +1211,27 @@ export function SecurityView({
                       0 means right away.
                     </p>
                   </Field>
-                  <Field className={rowClassName}>
-                    <FieldLabel
-                      htmlFor="policy-skeleton-timeout"
-                      className={rowLabelClassName}
-                    >
-                      Session timeout
-                    </FieldLabel>
-                    <NativeSelect
-                      id="policy-skeleton-timeout"
-                      defaultValue=""
-                      disabled
-                      tabIndex={-1}
-                      className="w-full md:w-48"
-                    >
-                      <NativeSelectOption value="">Loading…</NativeSelectOption>
-                    </NativeSelect>
-                  </Field>
+                  {cloud ? null : (
+                    <Field className={rowClassName}>
+                      <FieldLabel
+                        htmlFor="policy-skeleton-timeout"
+                        className={rowLabelClassName}
+                      >
+                        Session timeout
+                      </FieldLabel>
+                      <NativeSelect
+                        id="policy-skeleton-timeout"
+                        defaultValue=""
+                        disabled
+                        tabIndex={-1}
+                        className="w-full md:w-48"
+                      >
+                        <NativeSelectOption value="">
+                          Loading…
+                        </NativeSelectOption>
+                      </NativeSelect>
+                    </Field>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <Button type="button" variant="ghost" onClick={closePolicy}>
@@ -1266,6 +1282,7 @@ export function SecurityView({
                   changeSetting,
                 }}
                 editable={editable}
+                cloud={cloud}
                 footerAlert={error ? errorAlert : null}
                 onCancel={closePolicy}
               />

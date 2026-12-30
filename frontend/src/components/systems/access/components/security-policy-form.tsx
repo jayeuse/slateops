@@ -27,7 +27,10 @@ import type {
   SecuritySettingsFormErrors,
   SecuritySettingsFormFields,
 } from "../adapters/security-api";
-import { advancedPolicySetCount } from "../helpers/security-policy";
+import {
+  CLOUD_POLICY_LINE,
+  advancedPolicySetCount,
+} from "../helpers/security-policy";
 
 type SecurityPolicyFormProps = {
   form: {
@@ -57,6 +60,8 @@ type SecurityPolicyFormProps = {
    * installation-wide password, session, retention, and sign-in rules.
    */
   editable: { organization: boolean; installation: boolean };
+  /** Cloud mode: only the organization's own rules show and save. */
+  cloud: boolean;
   /** Closes the dialog and keeps the draft for the next open. */
   onCancel: () => void;
 };
@@ -546,6 +551,7 @@ export function InstallationPolicyControls({
 export function SecurityPolicyForm({
   form,
   editable,
+  cloud,
   footerAlert,
   onCancel,
 }: SecurityPolicyFormProps) {
@@ -624,11 +630,14 @@ export function SecurityPolicyForm({
         void saveSection();
       }}
     >
+      {cloud ? (
+        <p className="text-muted-foreground text-sm">{CLOUD_POLICY_LINE}</p>
+      ) : null}
       {readOnly ? (
         <p className="text-muted-foreground text-sm">
           Only the organization owner can change these settings.
         </p>
-      ) : !editable.installation ? (
+      ) : !cloud && !editable.installation ? (
         <p className="text-muted-foreground text-sm">
           Only the installation owner can change password, session, retention,
           and sign-in rules.
@@ -642,7 +651,7 @@ export function SecurityPolicyForm({
           rows={[
             ["Two-step verification", twoStepWords(current)],
             ["Days to set up two-step", days(current.mfaGrace)],
-            ["Session timeout", current.timeout],
+            ...(cloud ? [] : [["Session timeout", current.timeout] as const]),
           ]}
         />
       ) : (
@@ -702,7 +711,7 @@ export function SecurityPolicyForm({
               text: "0 means right away.",
             },
           )}
-          {editable.installation ? (
+          {cloud ? null : editable.installation ? (
             <SessionTimeoutRow
               value={current.timeout}
               error={errors.timeout}
@@ -716,11 +725,15 @@ export function SecurityPolicyForm({
 
       <AdvancedSection
         storageKey={ADVANCED_STORAGE_KEY}
-        setCount={advancedPolicySetCount(current)}
+        setCount={advancedPolicySetCount(current, cloud)}
         forceOpen={advancedHasErrors}
       >
         {readOnly ? (
-          <ReadOnlyRows rows={[...ipRows, ...installationRows(current)]} />
+          <ReadOnlyRows
+            rows={
+              cloud ? [...ipRows] : [...ipRows, ...installationRows(current)]
+            }
+          />
         ) : (
           <>
             <PolicyGroup
@@ -852,7 +865,7 @@ export function SecurityPolicyForm({
               ) : null}
             </PolicyGroup>
 
-            {editable.installation ? (
+            {cloud ? null : editable.installation ? (
               <InstallationPolicyControls
                 current={current}
                 savedSessionRetention={saved.sessionRetention}

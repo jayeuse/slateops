@@ -169,6 +169,78 @@ export type DirectorySort = "name" | "email" | "newest" | "expiry";
 /** "ending": active or pending people whose access ends soon. */
 export type DirectoryStatusFilter =
   "current" | "all" | "ending" | PersonStateId;
+export type DirectoryFilterKey =
+  "status" | "role" | "group" | "department" | "mfa" | "history";
+export type DirectoryColumnId =
+  | "person"
+  | "role"
+  | "status"
+  | "groups"
+  | "departments"
+  | "mfa"
+  | "last-active";
+
+type DirectoryColumnDef = {
+  id: DirectoryColumnId;
+  full?: boolean;
+  wide?: boolean;
+  width?: string;
+  cloudWidth?: string | null;
+  cloudHidden?: boolean;
+};
+
+const directoryColumnDefs: readonly DirectoryColumnDef[] = [
+  { id: "person" },
+  { id: "role", width: "w-36" },
+  { id: "status", width: "w-36" },
+  { id: "groups", width: "w-48", cloudWidth: null, full: true },
+  {
+    id: "departments",
+    width: "w-32",
+    cloudWidth: "w-40",
+    full: true,
+    wide: true,
+  },
+  { id: "mfa", width: "w-24", full: true, cloudHidden: true },
+  { id: "last-active", width: "w-32", cloudHidden: true },
+];
+
+/**
+ * The People columns for the screen width and deployment mode. In the cloud
+ * the two-step and recorded-activity columns are absent; the free width goes
+ * to the person and groups columns.
+ */
+export function visibleDirectoryColumns(
+  cloud: boolean,
+  full: boolean,
+  wide: boolean,
+): { id: DirectoryColumnId; width?: string }[] {
+  return directoryColumnDefs
+    .filter(
+      (column) =>
+        (full || !column.full) &&
+        (wide || !column.wide) &&
+        !(cloud && column.cloudHidden),
+    )
+    .map((column) => ({
+      id: column.id,
+      width:
+        cloud && column.cloudWidth !== undefined
+          ? (column.cloudWidth ?? undefined)
+          : column.width,
+    }));
+}
+
+/** The filter chips in the People toolbar, pinned first, then under Filter. */
+export function directoryFilterKeys(cloud: boolean): {
+  pinned: DirectoryFilterKey[];
+  extra: DirectoryFilterKey[];
+} {
+  return {
+    pinned: ["status", "role", "group"],
+    extra: cloud ? ["department"] : ["department", "mfa", "history"],
+  };
+}
 export type DirectoryFilters = {
   query: string;
   role: "all" | AccessUserRole;
@@ -225,6 +297,7 @@ function oneOf<T extends string>(
  */
 export function directoryFiltersFromParams(
   params: URLSearchParams,
+  cloud = false,
 ): DirectoryFilters {
   const role = params.get("role");
   return {
@@ -235,19 +308,20 @@ export function directoryFiltersFromParams(
     groupId: params.get("group") ?? "all",
     departmentId: params.get("department") ?? "all",
     sort: oneOf(directorySorts, params.get("sort"), "name"),
-    mfa: oneOf(
-      ["all", "without", "unknown"] as const,
-      params.get("mfa"),
-      "all",
-    ),
-    history: oneOf(
-      ["all", "no-recorded-sign-in", "inactive"] as const,
-      params.get("history"),
-      "all",
-    ),
-    inactiveDays:
-      parseInactiveDays(params.get("inactive_days") ?? "") ??
-      INACTIVE_DAYS_DEFAULT,
+    mfa: cloud
+      ? "all"
+      : oneOf(["all", "without", "unknown"] as const, params.get("mfa"), "all"),
+    history: cloud
+      ? "all"
+      : oneOf(
+          ["all", "no-recorded-sign-in", "inactive"] as const,
+          params.get("history"),
+          "all",
+        ),
+    inactiveDays: cloud
+      ? INACTIVE_DAYS_DEFAULT
+      : (parseInactiveDays(params.get("inactive_days") ?? "") ??
+        INACTIVE_DAYS_DEFAULT),
   };
 }
 
@@ -286,7 +360,10 @@ export function directoryStatusLabel(status: DirectoryStatusFilter): string {
  * The URL parameters that keep the directory filters, defaults left out.
  * The inverse of `directoryFiltersFromParams`; the search text stays out.
  */
-export function directoryParams(filters: DirectoryFilters): [string, string][] {
+export function directoryParams(
+  filters: DirectoryFilters,
+  cloud = false,
+): [string, string][] {
   const history = filters.history ?? "all";
   const days = filters.inactiveDays ?? INACTIVE_DAYS_DEFAULT;
   const params: [string, string | null][] = [
@@ -298,9 +375,12 @@ export function directoryParams(filters: DirectoryFilters): [string, string][] {
       filters.departmentId === "all" ? null : filters.departmentId,
     ],
     ["sort", filters.sort === "name" ? null : filters.sort],
-    ["mfa", !filters.mfa || filters.mfa === "all" ? null : filters.mfa],
-    ["history", history === "all" ? null : history],
-    ["inactive_days", history === "inactive" ? String(days) : null],
+    [
+      "mfa",
+      cloud || !filters.mfa || filters.mfa === "all" ? null : filters.mfa,
+    ],
+    ["history", cloud || history === "all" ? null : history],
+    ["inactive_days", cloud || history !== "inactive" ? null : String(days)],
   ];
   return params.filter((entry): entry is [string, string] => entry[1] !== null);
 }
@@ -326,6 +406,7 @@ export type DirectoryFilterChip = {
 export function directoryFilterChips(
   filters: DirectoryFilters,
   names: { group?: string; department?: string },
+  cloud = false,
 ): DirectoryFilterChip[] {
   const chips: DirectoryFilterChip[] = [];
   if (filters.status !== "current")
@@ -359,7 +440,7 @@ export function directoryFilterChips(
       value: names.department ?? "Selected department",
       clear: { departmentId: "all" },
     });
-  if (filters.mfa && filters.mfa !== "all")
+  if (!cloud && filters.mfa && filters.mfa !== "all")
     chips.push({
       key: "mfa",
       label: "Two-step",
@@ -370,7 +451,7 @@ export function directoryFilterChips(
           : "Unknown (administrators)",
       clear: { mfa: "all" },
     });
-  if (filters.history && filters.history !== "all")
+  if (!cloud && filters.history && filters.history !== "all")
     chips.push({
       key: "history",
       label: "Activity",
@@ -398,6 +479,7 @@ export function directoryRequest(
   filters: DirectoryFilters,
   limit: number,
   offset: number,
+  cloud = false,
 ): AccessUserListOptions {
   return {
     limit,
@@ -419,10 +501,10 @@ export function directoryRequest(
     group_id: filters.groupId === "all" ? undefined : filters.groupId,
     department_id:
       filters.departmentId === "all" ? undefined : filters.departmentId,
-    mfa: filters.mfa === "all" ? undefined : filters.mfa,
-    history: filters.history === "all" ? undefined : filters.history,
+    mfa: cloud || filters.mfa === "all" ? undefined : filters.mfa,
+    history: cloud || filters.history === "all" ? undefined : filters.history,
     inactive_days:
-      filters.history === "inactive"
+      !cloud && filters.history === "inactive"
         ? (filters.inactiveDays ?? INACTIVE_DAYS_DEFAULT)
         : undefined,
     sort_by:
@@ -618,13 +700,16 @@ function optionalText(value: string): string | null {
 export function personPatch(
   baseline: PersonDraft,
   draft: PersonDraft,
+  cloud = false,
 ): AccessUserPatch {
   const patch: AccessUserPatch = {};
   const changed = (field: PersonDraftField) => baseline[field] !== draft[field];
-  if (changed("username")) patch.username = draft.username.trim();
-  if (changed("display_name"))
-    patch.display_name = optionalText(draft.display_name);
-  if (changed("job_title")) patch.job_title = optionalText(draft.job_title);
+  if (!cloud) {
+    if (changed("username")) patch.username = draft.username.trim();
+    if (changed("display_name"))
+      patch.display_name = optionalText(draft.display_name);
+    if (changed("job_title")) patch.job_title = optionalText(draft.job_title);
+  }
   if (changed("role") && draft.role !== "guest" && baseline.role !== "guest")
     patch.role = draft.role;
   if (draft.role === "guest") {
@@ -778,8 +863,13 @@ export function presentAccess(
  * reason ("A guest keeps the guest role; invite a member instead"), which is
  * written for people; every other failure gets fixed copy.
  */
-export function peopleErrorMessage(error: unknown, fallback: string): string {
-  if (isEmailNotConfigured(error)) return EMAIL_NOT_CONFIGURED_MESSAGE;
+export function peopleErrorMessage(
+  error: unknown,
+  fallback: string,
+  cloud = false,
+): string {
+  if (isEmailNotConfigured(error))
+    return cloud ? fallback : EMAIL_NOT_CONFIGURED_MESSAGE;
   if (isEditionRefusal(error)) return (error as ApiError).message;
   if (error instanceof ApiError) {
     if (error.status === 403)

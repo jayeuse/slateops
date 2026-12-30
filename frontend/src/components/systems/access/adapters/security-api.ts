@@ -125,12 +125,14 @@ export function securityNetworkKey(value: string) {
 
 export function securitySettingsFormErrors(
   fields: SecuritySettingsFormFields,
+  cloud = false,
 ): SecuritySettingsFormErrors {
   const errors: SecuritySettingsFormErrors = {};
   if (
-    !/^\d{2,3}$/.test(fields.minimumLength) ||
-    Number(fields.minimumLength) < 12 ||
-    Number(fields.minimumLength) > 128
+    !cloud &&
+    (!/^\d{2,3}$/.test(fields.minimumLength) ||
+      Number(fields.minimumLength) < 12 ||
+      Number(fields.minimumLength) > 128)
   )
     errors.minimumLength =
       "Minimum password length must be a whole number from 12 to 128.";
@@ -144,7 +146,17 @@ export function securitySettingsFormErrors(
     loginWindow: [1, 1440, "Within (minutes)"],
     loginCooldown: [1, 1440, "Lock for (minutes)"],
   } as const;
+  const hiddenInCloud = new Set([
+    "absoluteLifetime",
+    "concurrentLimit",
+    "sessionRetention",
+    "eventRetention",
+    "loginThreshold",
+    "loginWindow",
+    "loginCooldown",
+  ]);
   for (const key of Object.keys(bounds) as (keyof typeof bounds)[]) {
+    if (cloud && hiddenInCloud.has(key)) continue;
     const value = fields[key];
     if (
       (key === "absoluteLifetime" || key === "concurrentLimit") &&
@@ -209,33 +221,39 @@ export function securitySettingsFormFields(
 export function securitySettingsPatch(
   policy: AccessSecurityPolicy,
   draft: SecuritySettingsFormDraft,
+  cloud = false,
 ): AccessSecurityPatch | null {
   const saved = securitySettingsFormFields(policy);
   const patch: AccessSecurityPatch = { revision: policy.revision };
   if (
+    !cloud &&
     draft.minimumLength !== undefined &&
     draft.minimumLength !== saved.minimumLength
   )
     patch.password_min_length = Number(draft.minimumLength);
   if (
+    !cloud &&
     draft.requireMixedCase !== undefined &&
     draft.requireMixedCase !== saved.requireMixedCase
   )
     patch.password_require_mixed_case = draft.requireMixedCase;
   if (
+    !cloud &&
     draft.requireNumber !== undefined &&
     draft.requireNumber !== saved.requireNumber
   )
     patch.password_require_number = draft.requireNumber;
-  if (draft.timeout !== undefined && draft.timeout !== saved.timeout)
+  if (!cloud && draft.timeout !== undefined && draft.timeout !== saved.timeout)
     patch.session_timeout_minutes = timeoutChoices[draft.timeout];
   if (
+    !cloud &&
     draft.absoluteLifetime !== undefined &&
     draft.absoluteLifetime !== saved.absoluteLifetime
   )
     patch.session_absolute_lifetime_minutes =
       draft.absoluteLifetime === "Off" ? null : Number(draft.absoluteLifetime);
   if (
+    !cloud &&
     draft.concurrentLimit !== undefined &&
     draft.concurrentLimit !== saved.concurrentLimit
   )
@@ -249,18 +267,20 @@ export function securitySettingsPatch(
     const value = draft[field];
     if (value !== undefined && value !== saved[field]) patch[key] = value;
   }
-  for (const [field, key] of [
-    ["sessionRetention", "session_retention_days"],
-    ["eventRetention", "security_event_retention_days"],
-    ["mfaGrace", "mfa_grace_days"],
-    ["loginThreshold", "login_failed_attempt_threshold"],
-    ["loginWindow", "login_window_minutes"],
-    ["loginCooldown", "login_cooldown_minutes"],
-  ] as const) {
-    const value = draft[field];
-    if (value !== undefined && value !== saved[field])
-      patch[key] = Number(value);
-  }
+  if (draft.mfaGrace !== undefined && draft.mfaGrace !== saved.mfaGrace)
+    patch.mfa_grace_days = Number(draft.mfaGrace);
+  if (!cloud)
+    for (const [field, key] of [
+      ["sessionRetention", "session_retention_days"],
+      ["eventRetention", "security_event_retention_days"],
+      ["loginThreshold", "login_failed_attempt_threshold"],
+      ["loginWindow", "login_window_minutes"],
+      ["loginCooldown", "login_cooldown_minutes"],
+    ] as const) {
+      const value = draft[field];
+      if (value !== undefined && value !== saved[field])
+        patch[key] = Number(value);
+    }
   if (draft.ips !== undefined) {
     const ips = draft.ips;
     if (JSON.stringify(ips) !== JSON.stringify(policy.ip_allow_list))

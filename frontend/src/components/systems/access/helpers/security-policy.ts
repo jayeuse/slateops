@@ -20,36 +20,48 @@ const advancedDefaults = {
   loginCooldown: "15",
 } as const satisfies Partial<SecuritySettingsFormFields>;
 
+/** The one quiet line on the cloud Security rules form. */
+export const CLOUD_POLICY_LINE =
+  "Password and session rules are the same for everyone. You find them in Account settings.";
+
 /**
  * The settings in the policy's Advanced block whose value differs from the
- * default (the Advanced Last Rule): the address list counts once.
+ * default (the Advanced Last Rule): the address list counts once. In the
+ * cloud only the organization's own address list is shown.
  */
 export function advancedPolicySetCount(
   fields: SecuritySettingsFormFields,
+  cloud = false,
 ): number {
-  const changed = (
-    Object.keys(advancedDefaults) as (keyof typeof advancedDefaults)[]
-  ).filter((key) => fields[key] !== advancedDefaults[key]).length;
+  const changed = cloud
+    ? 0
+    : (
+        Object.keys(advancedDefaults) as (keyof typeof advancedDefaults)[]
+      ).filter((key) => fields[key] !== advancedDefaults[key]).length;
   return changed + (fields.ips.length > 0 ? 1 : 0);
 }
 
 /** The one-line policy summary on the Security page, part by part. */
 export function policySummaryParts(
   fields: SecuritySettingsFormFields,
+  cloud = false,
 ): string[] {
   const roles = [
     fields.requireMfaAdmin ? "administrators" : null,
     fields.requireMfaMember ? "members" : null,
     fields.requireMfaGuest ? "guests" : null,
   ].filter((role): role is string => role !== null);
-  const [amount, unit = ""] = fields.timeout.split(" ");
-  return [
-    `${fields.minimumLength}-character passwords`,
+  const twoStep =
     roles.length === 0
       ? "Two-step optional"
       : roles.length === 3
         ? "Two-step for everyone"
-        : `Two-step for ${roles.join(", ")}`,
+        : `Two-step for ${roles.join(", ")}`;
+  if (cloud) return [twoStep];
+  const [amount, unit = ""] = fields.timeout.split(" ");
+  return [
+    `${fields.minimumLength}-character passwords`,
+    twoStep,
     `${amount}-${unit.replace(/s$/, "")} timeout`,
     ...(fields.absoluteLifetime !== "Off" && fields.absoluteLifetime !== ""
       ? [`${fields.absoluteLifetime}-minute lifetime`]

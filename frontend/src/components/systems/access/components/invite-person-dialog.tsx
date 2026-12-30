@@ -58,6 +58,7 @@ import {
   inviteAccessUser,
   listAccessUsers,
   type AccessInvitationCreate,
+  type AccessInvitationResponse,
   type AccessUserRole,
 } from "../state/api";
 import {
@@ -82,7 +83,9 @@ import {
   InvitationMessageCopy,
   useInvitingOrganizationName,
 } from "./invitation-message-copy";
+import { isEmailNotConfigured } from "@/lib/email-setup";
 import {
+  INVITATION_LINK_FALLBACK,
   INVITATION_LINK_LIFETIME,
   invitationMessage,
 } from "../helpers/invitation-message";
@@ -151,12 +154,15 @@ const roleDescriptions: Record<AccessUserRole, string> = {
 export function InvitePersonDialog({
   open,
   onOpenChange,
+  cloud,
   onFound,
   onOwnActionStart,
   onInvited,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Cloud mode: no email setup text; a failed email offers the personal link. */
+  cloud: boolean;
   /** Opens the person an invitation made when its answer was lost. */
   onFound: (userId: string) => void;
   onOwnActionStart?: () => () => void;
@@ -185,12 +191,13 @@ export function InvitePersonDialog({
   const [pending, setPending] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [now] = useState(() => Date.now());
-  // DEC-0042: with email not set up, a copied link is the only delivery.
+  // DEC-0042: with email not set up, a copied link is the only delivery. On
+  // premise only; the cloud server has one email setup and customers do not see it.
   const emailStatus = useQuery({
     ...emailSetupStatusOptions(),
-    enabled: open && !suspended,
+    enabled: open && !suspended && !cloud,
   });
-  const linkOnly = emailNotSetUp(emailStatus.data);
+  const linkOnly = !cloud && emailNotSetUp(emailStatus.data);
   const [chosenDelivery, setChosenDelivery] = useState<Delivery>("email");
   const delivery: Delivery = linkOnly ? "link" : chosenDelivery;
   // The link the server made, shown once until the dialog closes.
@@ -199,6 +206,7 @@ export function InvitePersonDialog({
     username: string;
     url: string;
   } | null>(null);
+  const [couldNotSendEmail, setCouldNotSendEmail] = useState(false);
   // The result replaces the long form in the same scrolling dialog; it
   // opens at its title, not at the form's scroll position.
   const resultRef = useRef<HTMLDivElement>(null);
@@ -248,6 +256,7 @@ export function InvitePersonDialog({
     setSubmitError("");
     setDiscardError("");
     setConfirmDiscard(false);
+    setCouldNotSendEmail(false);
   }, []);
   const discard = useCallback(() => {
     if (!inviteDraftJournal.discard(signedInId)) return false;
@@ -355,16 +364,47 @@ export function InvitePersonDialog({
     setSubmitError("");
     const endOwnAction = onOwnActionStart?.();
     try {
-      const response = await inviteAccessUser(request);
+      let response: AccessInvitationResponse;
+      let emailFailed = false;
+      try {
+        response = await inviteAccessUser(request);
+      } catch (error) {
+        if (cloud && delivery === "email" && isEmailNotConfigured(error)) {
+          emailFailed = true;
+          response = await inviteAccessUser({ ...request, delivery: "link" });
+        } else {
+          throw error;
+        }
+      }
       if (response.invitation_url) {
         inviteDraftJournal.discard(signedInId);
         reset();
+        setCouldNotSendEmail(
+          cloud &&
+            (emailFailed ||
+              (delivery === "email" && response.delivery === "link")),
+        );
         setCreated({
           email: response.user.email,
           username: response.user.username,
           url: response.invitation_url,
         });
         onInvited?.();
+        endOwnAction?.();
+        void afterAccessUserChange(client);
+        return;
+      }
+      if (emailFailed) {
+        // An existing account accepts in the app; there is no email or link.
+        inviteDraftJournal.discard(signedInId);
+        reset();
+        toast.add({
+          title: "Invitation sent",
+          description: `${response.user.email} can accept this invitation when signed in.`,
+          type: "success",
+        });
+        onInvited?.();
+        onOpenChange(false);
         endOwnAction?.();
         void afterAccessUserChange(client);
         return;
@@ -395,6 +435,7 @@ export function InvitePersonDialog({
           : peopleErrorMessage(
               error,
               "The invitation could not be sent. Try again.",
+              cloud,
             ),
         error,
       );
@@ -418,6 +459,11 @@ export function InvitePersonDialog({
           </DialogHeader>
           {created ? (
             <div ref={resultRef} className="mt-4 flex flex-col gap-5">
+              {cloud && couldNotSendEmail ? (
+                <p className="text-muted-foreground text-sm">
+                  {INVITATION_LINK_FALLBACK}
+                </p>
+              ) : null}
               <InvitationMessageCopy
                 message={invitationMessage({
                   organization: organizationName,

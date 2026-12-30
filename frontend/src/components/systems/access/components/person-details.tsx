@@ -83,9 +83,9 @@ function today(): string {
   return dateInputValue(new Date().toISOString());
 }
 
-function validate(draft: PersonDraft): Errors {
+function validate(draft: PersonDraft, cloud: boolean): Errors {
   const errors: Errors = {};
-  const username = usernameError(draft.username);
+  const username = cloud ? null : usernameError(draft.username);
   if (username) errors.username = username;
   if (draft.role === "guest") {
     if (!draft.sponsor_user_id) errors.sponsor = "Choose a sponsor.";
@@ -94,6 +94,23 @@ function validate(draft: PersonDraft): Errors {
       errors.expires = "Choose today or a later date.";
   }
   return errors;
+}
+
+/** A read-only fact in the Details row layout (no disabled field). */
+function PlainFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-2", detailRowClassName)}>
+      <p
+        data-slot="field-label"
+        className="md:text-muted-foreground text-sm font-medium"
+      >
+        {label}
+      </p>
+      <p className="flex min-h-11 items-center text-sm wrap-anywhere md:min-h-10">
+        {value}
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -105,12 +122,15 @@ function validate(draft: PersonDraft): Errors {
 export function PersonDetails({
   person,
   people,
+  cloud,
   listFresh,
   onOwnActionStart,
   onChanged,
 }: {
   person: AccessUser;
   people: readonly AccessUser[];
+  /** Cloud mode: account details are plain facts of the person. */
+  cloud: boolean;
   /** The directory holds a read that finished after any earlier save. */
   listFresh: boolean;
   onOwnActionStart?: () => () => void;
@@ -268,7 +288,7 @@ export function PersonDetails({
     resolved: PersonDraft,
     retry: boolean,
   ): Promise<void> {
-    const patch = personPatch(baseline, resolved);
+    const patch = personPatch(baseline, resolved, cloud);
     if (!Object.keys(patch).length) {
       clearPersonDraft(signedInId, person.id);
       setEdit(null);
@@ -371,7 +391,7 @@ export function PersonDetails({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!edit || pending || uncertain || verifying) return;
-    const found = validate(edit.draft);
+    const found = validate(edit.draft, cloud);
     setErrors(found);
     if (Object.keys(found).length) return;
     // Changing one's own role can end one's own access, so it asks first.
@@ -392,6 +412,7 @@ export function PersonDetails({
         peopleErrorMessage(
           caught,
           "The changes could not be saved. Try again.",
+          cloud,
         ),
         caught,
       );
@@ -423,7 +444,9 @@ export function PersonDetails({
       name: draft.display_name || draft.username,
       description: draft.job_title,
       entries: [
-        { id: "username", label: `Username: ${draft.username}` },
+        ...(cloud
+          ? []
+          : [{ id: "username", label: `Username: ${draft.username}` }]),
         { id: "role", label: `Role: ${describe("role", draft.role)}` },
         ...(draft.role === "guest"
           ? [
@@ -484,36 +507,53 @@ export function PersonDetails({
         </Alert>
       ) : null}
       <div className="flex flex-col gap-4 md:gap-2">
-        <TextField
-          layout="row"
-          id={`${id}-name`}
-          label="Name"
-          autoComplete="off"
-          maxLength={200}
-          value={values.display_name}
-          disabled={pending}
-          onChange={(display_name) => update({ display_name })}
-        />
-        <TextField
-          layout="row"
-          id={`${id}-username`}
-          label="Username"
-          autoComplete="off"
-          value={values.username}
-          disabled={pending}
-          error={errors.username}
-          onChange={(username) => update({ username })}
-        />
-        <TextField
-          layout="row"
-          id={`${id}-title`}
-          label="Job title"
-          autoComplete="off"
-          maxLength={200}
-          value={values.job_title}
-          disabled={pending}
-          onChange={(job_title) => update({ job_title })}
-        />
+        {cloud ? (
+          <>
+            <PlainFact
+              label="Name"
+              value={current.display_name.trim() || "Not set"}
+            />
+            <PlainFact label="Username" value={current.username} />
+            <PlainFact label="Email" value={person.email} />
+            <PlainFact
+              label="Job title"
+              value={current.job_title.trim() || "Not set"}
+            />
+          </>
+        ) : (
+          <>
+            <TextField
+              layout="row"
+              id={`${id}-name`}
+              label="Name"
+              autoComplete="off"
+              maxLength={200}
+              value={values.display_name}
+              disabled={pending}
+              onChange={(display_name) => update({ display_name })}
+            />
+            <TextField
+              layout="row"
+              id={`${id}-username`}
+              label="Username"
+              autoComplete="off"
+              value={values.username}
+              disabled={pending}
+              error={errors.username}
+              onChange={(username) => update({ username })}
+            />
+            <TextField
+              layout="row"
+              id={`${id}-title`}
+              label="Job title"
+              autoComplete="off"
+              maxLength={200}
+              value={values.job_title}
+              disabled={pending}
+              onChange={(job_title) => update({ job_title })}
+            />
+          </>
+        )}
         {guest ? (
           <div
             className={cn("flex min-w-0 flex-col gap-2", detailRowClassName)}
