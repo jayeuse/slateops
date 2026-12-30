@@ -125,7 +125,11 @@ def test_real_totp_cancellation_upgrade_refresh_and_concurrent_removal(
             f"/api/auth/mfa/factors/{factor_id}/verification", json={"code": totp(seed)}
         )
         assert verified.status_code == 200
-        assert verified.json() == {"verified": True, "access_token": None}
+        assert verified.json() == {
+            "verified": True,
+            "access_token": None,
+            "recovery_codes": None,
+        }
         assert all(
             header.startswith("slateops_access=")
             for header in verified.headers.get_list("set-cookie")

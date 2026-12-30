@@ -83,6 +83,8 @@ def test_failed_report_reference_is_visible_without_a_run_and_lost_access_hides_
         ("owner-offer", "user"),
         ("owner-changed", "user"),
         ("join-request", "join_request"),
+        ("device-recovery", "user"),
+        ("license-changed", "user"),
     ],
 )
 def test_invalid_current_source_or_archived_notice_is_hidden_before_all_read_boundaries(
@@ -102,8 +104,9 @@ def test_invalid_current_source_or_archived_notice_is_hidden_before_all_read_bou
         db.add(work)
         db.flush()
         subject_id = work.id
-    elif kind in {"access-changed", "owner-offer"}:
+    elif kind in {"access-changed", "owner-offer", "license-changed"}:
         subject_id = owner.id
+    archived = kind in {"access-changed", "owner-offer", "license-changed"}
     notice = InAppNotification(
         org_id=None if kind == "backup-failed" else report.org_id,
         kind=kind,
@@ -111,8 +114,8 @@ def test_invalid_current_source_or_archived_notice_is_hidden_before_all_read_bou
         subject_id=subject_id,
         work_id=work.id if work is not None else None,
         recipient_id=owner.id,
-        is_deleted=kind in {"access-changed", "owner-offer"},
-        deleted_at=utc_now() if kind in {"access-changed", "owner-offer"} else None,
+        is_deleted=archived,
+        deleted_at=utc_now() if archived else None,
     )
     db.add(notice)
     db.commit()

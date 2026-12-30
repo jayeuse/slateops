@@ -14,7 +14,13 @@ from uuid6 import uuid7
 
 from app.common.dependencies.auth import CurrentIdentity
 from app.core.base_model import utc_now
+from app.core.database.organization_scope import (
+    ORGANIZATION_SCOPE_KEY,
+    scope_session,
+    session_organization,
+)
 from app.core.integrations.supabase_auth import SupabaseAuthUnavailable
+from app.systems.access.device_recovery.waits import stop_open_wait
 from app.systems.access.identity.session_revocation import revoke_user_sessions
 from app.systems.access.users.coordination import advance_token_cutoff, end_owner_offer
 from app.systems.access.users.models import Membership, PlatformOperator, User, UserStatus
@@ -32,12 +38,14 @@ from app.systems.manage.licensing.state import (
     forget_cached_state,
 )
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.manage.workspace.provisioning import owned_organization_id
 from app.systems.manage.workspace.security_policy import (
     load_platform_policy,
     lock_identity_session,
     locked_session_valid,
     snapshot_deadlines,
 )
+from app.systems.platform.scheduling.notification_creation import notify_license_changed
 from app.systems.sandbox.lifecycle.exceptions import (
     LifecycleInvalidCredentials,
     LifecyclePasswordRateLimited,
@@ -219,6 +227,22 @@ def record_event(
     )
 
 
+def _notify_own_organization_license_changed(db: Session, owner_id: UUID) -> None:
+    own_org_id = owned_organization_id(db, owner_id)
+    if own_org_id is None:
+        return
+    previous_org = session_organization(db)
+    try:
+        scope_session(db, own_org_id)
+        notify_license_changed(db, org_id=own_org_id, owner_id=owner_id)
+        db.flush()
+    finally:
+        if db.is_active:
+            scope_session(db, previous_org)
+        elif isinstance(getattr(db, "info", None), dict):
+            db.info[ORGANIZATION_SCOPE_KEY] = previous_org
+
+
 def set_account_license(
     db: Session, identity: CurrentIdentity, user_id: UUID, payload: AccountLicenseUpdate
 ) -> ServerAccountLicenseResponse:
@@ -242,6 +266,12 @@ def set_account_license(
         raise refusal("stale_revision", "Account license has changed", 409)
 
     own_limits = {limit.value: value for limit, value in payload.own_limits.items()}
+    changed = existing is None or (
+        existing.level != payload.level.value
+        or existing.starts != payload.starts
+        or existing.ends != payload.ends
+        or dict(existing.own_limits) != own_limits
+    )
     try:
         if existing is None:
             row = AccountLicense(
@@ -278,6 +308,8 @@ def set_account_license(
                 "revision": row.revision,
             },
         )
+        if changed:
+            _notify_own_organization_license_changed(db, target.id)
         result = license_response(row, today)
         db.commit()
     except IntegrityError as error:
@@ -305,6 +337,7 @@ def end_account_license(
         existing.deleted_at = utc_now()
         existing.revision += 1
         existing.performed_by = actor_id
+        db.flush()
         record_event(
             db,
             event_type="server.account_license_ended",
@@ -313,6 +346,7 @@ def end_account_license(
             subject_id=target.id,
             metadata={"license_id": str(existing.id), "revision": existing.revision},
         )
+        _notify_own_organization_license_changed(db, target.id)
         db.commit()
     except IntegrityError as error:
         db.rollback()
@@ -365,6 +399,7 @@ def disable_account(
             .with_for_update(of=Membership)
         ):
             end_owner_offer(offered)
+        stop_open_wait(db, target.id, reason="account_disabled", actor_id=actor_id)
         revoked = revoke_user_sessions(db, target.id, except_session_id=None)
         record_event(
             db,

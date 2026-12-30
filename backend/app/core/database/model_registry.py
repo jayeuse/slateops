@@ -1,5 +1,9 @@
 """Import all ORM models so runtime metadata and relationship mappings are complete."""
 
+from app.systems.access.device_recovery.models import (  # noqa: F401
+    IdentityRecoveryCode,
+    IdentityRecoveryWait,
+)
 from app.systems.access.identity.models import (  # noqa: F401
     IdentityMfaObservation,
     IdentityRateLimitBucket,

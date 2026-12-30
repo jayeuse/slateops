@@ -28,6 +28,8 @@ def test_mfa_status_exposes_optional_policy_without_fabricated_episode(policy_wo
         "required_since": None,
         "enrollment_deadline": None,
         "factors": [],
+        "recovery_codes_left": None,
+        "recovery": None,
     }
 
 

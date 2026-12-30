@@ -381,6 +381,7 @@ CLOUD_ONLY_PREFIXES = (
     "/api/auth/organizations", "/api/auth/owner-offer", "/api/auth/leave-organization",
     "/api/auth/registration", "/api/auth/invite-links", "/api/auth/join-requests",
     "/api/auth/join", "/api/auth/my-join-requests",
+    "/api/auth/mfa/recovery-codes", "/api/auth/mfa/recovery-code", "/api/auth/mfa/lost-device",
 )
 
 

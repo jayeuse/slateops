@@ -10,6 +10,7 @@ from uuid6 import uuid7
 
 from app.common.normalization import normalize_email
 from app.core.base_model import utc_now
+from app.core.config import get_settings
 from app.core.integrations.supabase_auth import (
     InvalidProviderCredentials,
     InvalidProviderToken,
@@ -72,6 +73,10 @@ def synchronize_confirmed_email(
     if email == user.email:
         return
     user.email = email
+    if get_settings().deployment_mode == "cloud":
+        from app.systems.access.device_recovery.waits import stop_open_wait
+
+        stop_open_wait(db, user.id, reason="email_changed", actor_id=user.id, now=timestamp)
     security_events.append_security_event(
         db,
         _event("email_change_confirmed", user.id, uuid7(), "success", "local_admission").model_copy(

@@ -418,6 +418,9 @@ def revoke_captured(db: Session, operation: Operation, *, attempt: bool = False)
                       "This person's sign-in identity changed. Reload before continuing.")
     changed = revoke_user_sessions(db, target.id, except_session_id=None)
     advance_token_cutoff(target)
+    if operation.factors_cleared and get_settings().deployment_mode == "cloud":
+        from app.systems.access.device_recovery.waits import stop_open_wait
+        stop_open_wait(db, target.id, reason="admin_reset", actor_id=operation.actor.user_id)
     operation.local_revocation = "unconfirmed"
     if attempt:
         commit_event(db, operation, SecurityEventOutcome.ATTEMPT)
