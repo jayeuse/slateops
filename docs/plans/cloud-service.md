@@ -1,6 +1,6 @@
 # Cloud service for many organizations
 
-> **Status: proposed (2026-12-30).** Nothing in this plan is built. Each slice needs the owner's approval.
+> **Status: in progress (2026-12-30).** The owner approved the plan. The state of each slice is in its spec.
 
 This plan turns the one-server pilot into a service that anyone can join. [cloud-one-server.md](cloud-one-server.md) covers the server itself. This plan replaces its Stage 3 list and keeps the gap IDs G1 to G10.
 

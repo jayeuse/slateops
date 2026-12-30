@@ -1,6 +1,6 @@
 # Cloud permissions
 
-> **Status: proposed (2026-12-30).** Nothing here is built. The owner approves this spec before the first slice.
+> **Status: in progress (2026-12-30), PR #405.** The owner approved it. P1 is built; P2 to P6 are not. No server uses `cloud` before P6.
 
 This spec decides who can do what on the cloud server. It is the first work of [cloud-service.md](../plans/cloud-service.md) (slices C1 and C2). [cloud-accounts.md](cloud-accounts.md) comes next and uses these rules.
 
@@ -81,7 +81,7 @@ Private conversations stay readable only by the people in them, also for owners 
 - **R1. One setting.** `DEPLOYMENT_MODE` is `on_premise` (default) or `cloud`. A missing value means `on_premise`. An unknown value stops the start. Each rule below applies only to `cloud`.
 - **R2. The server admin never enters an organization.** The server refuses to connect an organization to this account, also when a membership row exists. The check is in the one function that admits a person to an organization. The live event stream uses the same check.
 - **R3. No operator right in an organization route.** This role adds nothing in any organization route: owner settings, files, account changes, sessions, jobs, and security events. A test lists each use of `is_platform_operator`, so a new one cannot come in unseen.
-- **R4. No new membership.** An invitation, an acceptance, a restore and the command that makes an organization refuse this account. The answer is the present message "This person cannot be invited right now" and gives no reason.
+- **R4. No new membership.** An invitation, an acceptance, a restore and the command that makes an organization refuse this account. The answer is the one that each route already gives when it refuses a person, and gives no reason.
 - **R5. Exactly one.** The install command refuses a second server admin, and no API makes one. If the count is not one, the server pages answer 404 and the server log says why.
 - **R6. Server pages have their own check.** `require_server_admin` needs: the account is the server admin, it is active, and the session passed two-step sign-in. It needs no organization. Without two-step sign-in, only its setup is open. The server admin cannot remove the last two-step device.
 - **R7. Own routes.** The server screen reads `/api/server/*`. These routes use the present services for health, use, backups, version, server rules and server events. They return no business text: counts, sizes, times, codes and kinds only. The support file for the cloud leaves out the parts for each organization.
