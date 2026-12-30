@@ -396,10 +396,10 @@ def list_notifications(
         work.post_id for _, work in page_entries
         if work is not None and work.kind == WorkKind.POST_PUBLISH and work.post_id is not None
     }
-    post_board_ids = (
-        dict(db.execute(select(BoardPost.id, BoardPost.board_id).where(BoardPost.id.in_(post_ids))))
-        if post_ids else {}
-    )
+    post_board_ids = {
+        post_id: board_id for post_id, board_id in db.execute(
+            select(BoardPost.id, BoardPost.board_id).where(BoardPost.id.in_(post_ids)))
+    } if post_ids else {}
     reminder_events = _reminder_events(
         db,
         {
