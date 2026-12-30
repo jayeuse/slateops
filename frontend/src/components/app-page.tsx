@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, ShellDeviceRecoveryBanner } from "@/components/app-shell";
 import NotFound from "@/app/not-found";
 import { useServerUnreachable } from "@/components/server-connection-banner";
 import { SessionConnectionStatus } from "@/components/session-connection-status";
@@ -1464,6 +1464,10 @@ export function AppPage({ children }: AppPageProps) {
                           "xl:max-w-[75rem]",
                       )}
                     >
+                      <ShellDeviceRecoveryBanner
+                        verifiedUserId={verifiedUserId}
+                        subscribe={false}
+                      />
                       <Button asChild variant="outline">
                         <GuardedWorkspaceLink href="/boards">
                           Your organizations

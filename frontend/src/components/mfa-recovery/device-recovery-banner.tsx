@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 
 import { useDisplayRegion } from "@/components/use-display-region";
@@ -11,6 +12,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ApiError } from "@/lib/api";
+import type { WorkspaceRegion } from "@/lib/date-time-display";
 import { stopLostDevice } from "@/lib/mfa-api";
 import { useErrorText } from "@/lib/use-error-text";
 import {
@@ -19,24 +21,22 @@ import {
 } from "./recovery-rules";
 
 /**
- * Shell banner shown in every open cloud session while a lost-device wait is
- * active, and after the person stops it in this session.
+ * Pure lost-device banner that works both inside the workspace shell and on
+ * account-only or organization-chooser surfaces without a QueryClient.
  */
-export function DeviceRecoveryBanner({
+export function DeviceRecoveryBannerView({
   deviceRecoveryAt,
   stopped,
   onStopped,
+  displayRegion,
+  guardedLink = true,
 }: {
   deviceRecoveryAt: string | null;
   stopped: boolean;
   onStopped: () => void;
+  displayRegion?: WorkspaceRegion;
+  guardedLink?: boolean;
 }) {
-  const suspended = useWorkspaceInteractionSuspended();
-  const workspace = useQuery({
-    ...manageWorkspaceOptions(),
-    enabled: !suspended,
-  });
-  const displayRegion = useDisplayRegion(workspace.data);
   const opener = useRef<HTMLButtonElement>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -59,6 +59,8 @@ export function DeviceRecoveryBanner({
   }
 
   if (stopped) {
+    const linkClass =
+      "text-action-text inline-flex min-h-11 shrink-0 items-center font-medium underline underline-offset-4 xl:min-h-8";
     return (
       <Alert
         role="status"
@@ -66,12 +68,15 @@ export function DeviceRecoveryBanner({
         className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-none border-x-0 border-t-0 py-3"
       >
         <p className="min-w-0">Stopped. Change your password now.</p>
-        <GuardedWorkspaceLink
-          href="/settings#security"
-          className="text-action-text inline-flex min-h-11 shrink-0 items-center font-medium underline underline-offset-4 xl:min-h-8"
-        >
-          Change password
-        </GuardedWorkspaceLink>
+        {guardedLink ? (
+          <GuardedWorkspaceLink href="/settings#security" className={linkClass}>
+            Change password
+          </GuardedWorkspaceLink>
+        ) : (
+          <Link href="/settings#security" className={linkClass}>
+            Change password
+          </Link>
+        )}
       </Alert>
     );
   }
@@ -122,5 +127,39 @@ export function DeviceRecoveryBanner({
         }
       />
     </>
+  );
+}
+
+/**
+ * Shell banner shown in every open cloud session while a lost-device wait is
+ * active, and after the person stops it in this session.
+ */
+export function DeviceRecoveryBanner({
+  deviceRecoveryAt,
+  stopped,
+  onStopped,
+  hasWorkspace = true,
+}: {
+  deviceRecoveryAt: string | null;
+  stopped: boolean;
+  onStopped: () => void;
+  hasWorkspace?: boolean;
+}) {
+  const suspended = useWorkspaceInteractionSuspended();
+  const workspace = useQuery({
+    ...manageWorkspaceOptions(),
+    enabled: !suspended && hasWorkspace,
+  });
+  const displayRegion = useDisplayRegion(
+    hasWorkspace ? workspace.data : undefined,
+  );
+  return (
+    <DeviceRecoveryBannerView
+      deviceRecoveryAt={deviceRecoveryAt}
+      stopped={stopped}
+      onStopped={onStopped}
+      displayRegion={displayRegion}
+      guardedLink
+    />
   );
 }

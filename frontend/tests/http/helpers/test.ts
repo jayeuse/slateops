@@ -103,6 +103,7 @@ export function authMeBody(
     username: "signed_in_person",
     operator: role === "admin",
     deployment_mode,
+    device_recovery_at: null,
     display_name: null,
     avatar_file_id: null,
     ...account,

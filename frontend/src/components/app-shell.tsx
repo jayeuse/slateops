@@ -134,10 +134,12 @@ const DeviceRecoveryBanner = lazy(() =>
   })),
 );
 
-function ShellDeviceRecoveryBanner({
+export function ShellDeviceRecoveryBanner({
   verifiedUserId,
+  subscribe = true,
 }: {
   verifiedUserId: string | null;
+  subscribe?: boolean;
 }) {
   const suspended = useWorkspaceInteractionSuspended();
   const queryClient = useQueryClient();
@@ -154,7 +156,7 @@ function ShellDeviceRecoveryBanner({
     (deviceRecoveryAt === null || deviceRecoveryAt === stoppedFor);
 
   useEffect(() => {
-    if (!cloud || suspended) return;
+    if (!cloud || suspended || !subscribe) return;
     const refresh = () => {
       void queryClient.invalidateQueries({
         queryKey: authMeOptions().queryKey,
@@ -168,7 +170,7 @@ function ShellDeviceRecoveryBanner({
       )
         refresh();
     }, refresh);
-  }, [cloud, suspended, queryClient]);
+  }, [cloud, suspended, subscribe, queryClient]);
 
   if (!cloud || (!deviceRecoveryAt && !stopped)) return null;
   return (
@@ -176,6 +178,7 @@ function ShellDeviceRecoveryBanner({
       <DeviceRecoveryBanner
         deviceRecoveryAt={deviceRecoveryAt}
         stopped={stopped}
+        hasWorkspace={subscribe}
         onStopped={() => {
           setStoppedFor(deviceRecoveryAt);
           void queryClient.invalidateQueries({

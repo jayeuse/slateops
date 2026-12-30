@@ -90,7 +90,7 @@ test("recovery code text file, remaining count copy, and wait messages match the
   });
   expect(recoveryStateMessage("sent", null, region)).toBe("Check your email.");
   expect(recoveryStateMessage("waiting", readyAt, region)).toBe(
-    "Wait until Oct 8, 2026, 4:30 PM. Then sign in again with your password to remove your device. To stop this, sign in with your device.",
+    "Wait until Oct 8, 2026, 4:30 PM GMT+8. Then sign in again with your password to remove your device. To stop this, sign in with your device.",
   );
   expect(recoveryStateMessage("ready", readyAt, region)).toBe(
     "The wait is over. Sign in again with your password to remove your device. To stop this, sign in with your device.",
@@ -101,13 +101,13 @@ test("recovery code text file, remaining count copy, and wait messages match the
   const before = new Date("2026-10-08T08:29:59Z");
   const after = new Date("2026-10-08T08:30:00Z");
   expect(recoveryBannerMessage(readyAt, region, before)).toBe(
-    "Someone asked to remove your two-step device. This can happen after Oct 8, 2026, 4:30 PM.",
+    "Someone asked to remove your two-step device. This can happen after Oct 8, 2026, 4:30 PM GMT+8.",
   );
   expect(recoveryBannerMessage(readyAt, region, after)).toBe(
     "Someone asked to remove your two-step device. The next sign-in with your password removes it.",
   );
   expect(deviceConfirmMessage(readyAt, region)).toBe(
-    "Confirmed. Wait until Oct 8, 2026, 4:30 PM. Then sign in with your password to remove your device.",
+    "Confirmed. Wait until Oct 8, 2026, 4:30 PM GMT+8. Then sign in with your password to remove your device.",
   );
 });
 

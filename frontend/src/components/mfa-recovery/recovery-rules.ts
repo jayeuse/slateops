@@ -65,8 +65,12 @@ export function formatRecoveryDateTime(
   if (Number.isNaN(date.getTime())) return value;
   if (region)
     return formatWorkspaceDateTime(value, region, {
-      dateStyle: "medium",
-      timeStyle: "short",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
     });
   return new Intl.DateTimeFormat(undefined, {
     year: "numeric",
@@ -194,6 +198,8 @@ export function lostDeviceErrorMessage(error: unknown): string {
       return "The password is not correct.";
     if (error.status === 409 && error.code === "recovery_command_only")
       return "This account needs a recovery code, or the recovery command on the server.";
+    if (error.status === 409 && error.code === "password_recently_recovered")
+      return "You recently reset your password by email. Use a recovery code or your sign-in device.";
     if (error.status === 503 && error.code === "email_not_configured")
       return "Email is not set up right now. Try again later.";
     if (error.status === 429) return recoveryLimitedMessage(error.retryAfter);
