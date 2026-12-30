@@ -324,20 +324,26 @@ def _owns_claim(membership: Membership | None, claim: _DeliveryClaim) -> bool:
     )
 
 
+def _lock_claimed(db: Session, org_id: UUID, claim: _DeliveryClaim) -> Membership | None:
+    """Lock the claimed invitation, or return None when a newer action replaced the claim."""
+
+    membership = db.scalar(
+        select(Membership)
+        .where(Membership.id == claim.membership_id, Membership.org_id == org_id)
+        .execution_options(populate_existing=True)
+        .with_for_update(of=Membership)
+    )
+    return membership if _owns_claim(membership, claim) else None
+
+
 def _defer_or_stop(
     db_factory: Callable[[], AuditSession], org_id: UUID, claim: _DeliveryClaim
 ) -> None:
     with db_factory() as db:
-        membership = db.scalar(
-            select(Membership)
-            .where(Membership.id == claim.membership_id, Membership.org_id == org_id)
-            .execution_options(populate_existing=True)
-            .with_for_update(of=Membership)
-        )
-        if not _owns_claim(membership, claim):
+        membership = _lock_claimed(db, org_id, claim)
+        if membership is None:
             db.rollback()
             return
-        assert membership is not None
         now = utc_now()
         if (
             membership.invitation_sent_at is None
@@ -353,16 +359,10 @@ def _clear_claim(
     db_factory: Callable[[], AuditSession], org_id: UUID, claim: _DeliveryClaim
 ) -> None:
     with db_factory() as db:
-        membership = db.scalar(
-            select(Membership)
-            .where(Membership.id == claim.membership_id, Membership.org_id == org_id)
-            .execution_options(populate_existing=True)
-            .with_for_update(of=Membership)
-        )
-        if not _owns_claim(membership, claim):
+        membership = _lock_claimed(db, org_id, claim)
+        if membership is None:
             db.rollback()
             return
-        assert membership is not None
         membership.invitation_email_due_at = None
         db.commit()
 
@@ -386,6 +386,9 @@ def _deliver_one(
 ) -> int:
     try:
         with db_factory() as db:
+            if _lock_claimed(db, org_id, claimed) is None:
+                db.rollback()
+                return 1
             end_waiting_registration(db, claimed.email)
             db.commit()
         if not claimed.send:
