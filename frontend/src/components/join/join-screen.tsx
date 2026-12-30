@@ -332,7 +332,7 @@ export function JoinScreen() {
             className="flex flex-col gap-3 outline-none"
           >
             <Button asChild className="w-full">
-              <a href="/login">Sign in</a>
+              <a href="/openview">Open Slate Operations</a>
             </Button>
           </div>
         </SignedOutPanel>

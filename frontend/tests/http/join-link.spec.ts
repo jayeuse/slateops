@@ -76,6 +76,8 @@ async function mockCloudJoinApis(
   },
 ) {
   let signedIn = options.signedIn;
+  let approved = false;
+  let opened = options.member ?? false;
   let requests = [...(options.myRequests ?? [])];
   const joinCalls: unknown[] = [];
 
@@ -106,7 +108,7 @@ async function mockCloudJoinApis(
           ? {
               authenticated: true,
               user_id: userId,
-              organization_id: options.member ? harbor.org_id : null,
+              organization_id: opened ? harbor.org_id : null,
               setup_required: false,
               default_organization_blocked: null,
             }
@@ -127,7 +129,9 @@ async function mockCloudJoinApis(
         return route.fulfill({ status: 401, json: { detail: "Unauthorized" } });
       return route.fulfill({
         headers: { "Cache-Control": "no-store" },
-        json: options.member ? memberMe() : cloudMe(),
+        json: opened
+          ? memberMe()
+          : cloudMe({ memberships: approved ? [harbor] : [] }),
       });
     }
     if (pathname === "/api/auth/join/preview" && request.method() === "POST") {
@@ -175,6 +179,7 @@ async function mockCloudJoinApis(
       return route.fulfill({ status: 204 });
     }
     if (pathname === "/api/auth/session/organization") {
+      opened = true;
       return route.fulfill({
         json: memberMe(),
       });
@@ -212,7 +217,13 @@ async function mockCloudJoinApis(
     return route.fulfill({ status: 404, json: {} });
   });
 
-  return { joinCalls };
+  return {
+    joinCalls,
+    approve: () => {
+      approved = true;
+      requests = [];
+    },
+  };
 }
 
 for (const viewport of [desktop, phone]) {
@@ -330,6 +341,9 @@ test("invalid link shows one plain screen without an organization name", async (
   await expect(
     page.getByText("This link does not work. Ask for a new one."),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open Slate Operations" }),
+  ).toHaveAttribute("href", "/openview");
   await expect(page.getByText("Harbor")).toHaveCount(0);
   expect(
     await page.evaluate((key) => sessionStorage.getItem(key), storageKey),
@@ -480,6 +494,36 @@ test("no-organization gate lets a person withdraw, hide, and join with a link", 
   await expect(
     page.getByRole("heading", { name: "Join Harbor" }),
   ).toBeVisible();
+});
+
+test("an approved person opens their only organization without a chooser", async ({
+  page,
+}) => {
+  await page.setViewportSize(desktop);
+  const state = await mockCloudJoinApis(page, {
+    signedIn: true,
+    myRequests: [
+      {
+        id: requestOneId,
+        organization_name: "Harbor",
+        status: "waiting",
+        created_at: "2026-12-30T09:00:00Z",
+      },
+    ],
+  });
+  await page.goto("/openview");
+  await expect(
+    page.getByRole("button", { name: "Withdraw request to Harbor" }),
+  ).toBeVisible();
+
+  state.approve();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(
+    page.getByRole("button", { name: "Organization: Harbor" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Choose an organization" }),
+  ).toHaveCount(0);
 });
 
 test("organization menu withdraws a request with the keyboard and stays open", async ({
