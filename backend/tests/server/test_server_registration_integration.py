@@ -2,22 +2,30 @@
 
 from contextlib import contextmanager
 from datetime import timedelta
+from unittest.mock import Mock
 from uuid import UUID
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import delete, insert, select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from uuid6 import uuid7
 
+from app.common.dependencies.auth import CurrentIdentity
 from app.core.base_model import utc_now
 from app.core.config import get_settings
 from app.systems.access.registration import codes
 from app.systems.access.registration.models import RegistrationCode
-from app.systems.access.users.models import Membership, PlatformOperator
+from app.systems.access.registration.schemas import (
+    RegistrationCodeCreateRequest,
+    ServerRegistrationUpdate,
+)
+from app.systems.access.users.models import Membership, PlatformOperator, User
 from app.systems.manage.audit.models import AuditLog, SecurityEvent, SecurityEventOutcome
 from app.systems.manage.workspace.models import PlatformSettings
 from app.systems.sandbox.lifecycle.exceptions import LifecycleInvalidCredentials
-from app.systems.server import account_records
+from app.systems.server import account_records, registration_records
 from tests.auth.session_policy_support import PolicyWorld
 
 pytest_plugins = ("tests.auth.session_policy_support",)
@@ -348,4 +356,133 @@ def test_a9_server_registration_settings_codes_days_and_authorization(
                         else True,
                     )
                 )
+            db.commit()
+
+
+def test_registration_records_return_503_rollback_and_retry_code_collisions(
+    policy_world: PolicyWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Break: missing policy, DB errors, or code hash collisions lose rollback or return 500.
+    _cloud_headers(policy_world, monkeypatch)
+    with Session(policy_world.owner) as db:
+        actor = db.get(User, policy_world.actor_id)
+        assert actor is not None
+    identity = CurrentIdentity(actor, policy_world.session_ids[0], True, False)
+    db_missing = Mock(spec=Session)
+    db_missing.scalar.return_value = None
+    with pytest.raises(HTTPException) as get_err:
+        registration_records.get_registration(db_missing)
+    assert get_err.value.status_code == 503
+    assert get_err.value.detail == {
+        "code": "registration_unavailable",
+        "message": "Registration settings are unavailable",
+    }
+
+    monkeypatch.setattr(registration_records, "confirm_server_admin_password", Mock())
+    update_payload = ServerRegistrationUpdate(
+        mode="closed", revision=1, password=policy_world.password
+    )
+    with pytest.raises(HTTPException) as upd_missing:
+        registration_records.update_registration(db_missing, identity, update_payload)
+    assert upd_missing.value.status_code == 503
+    assert upd_missing.value.detail["code"] == "registration_unavailable"
+    db_missing.rollback.assert_called_once()
+
+    code_payload = RegistrationCodeCreateRequest(
+        note="Retry", ends_at=utc_now() + timedelta(days=7), max_uses=3
+    )
+    existing_plain, fresh_plain = codes.generate_code(), codes.generate_code()
+    created_code_ids: list[UUID] = []
+    with Session(policy_world.owner) as db:
+        policy = db.scalar(select(PlatformSettings).where(PlatformSettings.singleton_key.is_(True)))
+        assert policy is not None
+        saved_rev = policy.revision
+        saved_mode = policy.registration_mode
+        existing = RegistrationCode(
+            code_hash=codes.hash_code(existing_plain),
+            note="Existing",
+            ends_at=utc_now() + timedelta(days=7),
+            max_uses=1,
+        )
+        db.add(existing)
+        db.commit()
+        existing_id = existing.id
+        created_code_ids.append(existing_id)
+
+    try:
+        # Code collision on first attempt retries and stores the second code.
+        with monkeypatch.context() as collide:
+            collide.setattr(
+                registration_records,
+                "generate_code",
+                Mock(side_effect=[existing_plain, fresh_plain]),
+            )
+            with Session(policy_world.owner) as db:
+                created = registration_records.create_registration_code(db, identity, code_payload)
+        assert created.code == fresh_plain
+        created_code_ids.append(created.item.id)
+
+        # Double collision returns 503 registration_unavailable.
+        db_dup = Mock(spec=Session)
+        db_dup.flush.side_effect = IntegrityError("INSERT", {}, Exception("dup"))
+        with pytest.raises(HTTPException) as dup_err:
+            registration_records.create_registration_code(db_dup, identity, code_payload)
+        assert dup_err.value.status_code == 503
+        assert dup_err.value.detail["code"] == "registration_unavailable"
+        assert db_dup.rollback.call_count == 2
+
+        # DB errors during update, create, and end roll back cleanly and return 503.
+        with monkeypatch.context() as fail:
+            fail.setattr(
+                registration_records,
+                "record_event",
+                Mock(side_effect=OperationalError("STMT", {}, Exception("pg down"))),
+            )
+            with Session(policy_world.owner) as db:
+                with pytest.raises(HTTPException) as upd_err:
+                    registration_records.update_registration(
+                        db,
+                        identity,
+                        ServerRegistrationUpdate(
+                            mode="closed", revision=saved_rev, password=policy_world.password
+                        ),
+                    )
+                assert upd_err.value.status_code == 503
+                assert upd_err.value.detail["code"] == "registration_unavailable"
+            with Session(policy_world.owner) as db:
+                with pytest.raises(HTTPException) as create_err:
+                    registration_records.create_registration_code(db, identity, code_payload)
+                assert create_err.value.status_code == 503
+                assert create_err.value.detail["code"] == "registration_unavailable"
+            with Session(policy_world.owner) as db:
+                with pytest.raises(HTTPException) as end_err:
+                    registration_records.end_registration_code(db, identity, existing_id)
+                assert end_err.value.status_code == 503
+                assert end_err.value.detail["code"] == "registration_unavailable"
+
+        with Session(policy_world.owner) as db:
+            policy_after = db.scalar(
+                select(PlatformSettings).where(PlatformSettings.singleton_key.is_(True))
+            )
+            assert policy_after is not None
+            assert policy_after.revision == saved_rev
+            assert policy_after.registration_mode == saved_mode
+            row_after = db.get(RegistrationCode, existing_id)
+            assert row_after is not None and row_after.ended_at is None
+    finally:
+        with Session(policy_world.owner) as db:
+            db.execute(
+                delete(SecurityEvent).where(
+                    SecurityEvent.event_type.in_(
+                        ("server.registration_changed", "server.registration_code_created")
+                    )
+                )
+            )
+            db.execute(
+                delete(AuditLog).where(
+                    AuditLog.entity_type == "registration_codes",
+                    AuditLog.entity_id.in_(created_code_ids),
+                )
+            )
+            db.execute(delete(RegistrationCode).where(RegistrationCode.id.in_(created_code_ids)))
             db.commit()
