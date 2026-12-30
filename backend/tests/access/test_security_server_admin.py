@@ -183,7 +183,7 @@ def test_only_on_premise_can_an_organization_invite_the_installation_account(
     assert len(_memberships(db, organization, account)) == rows
 
 
-@pytest.mark.parametrize("mode,status", [("cloud", 409), ("on_premise", 200)])
+@pytest.mark.parametrize("mode,status", [("cloud", 404), ("on_premise", 200)])
 def test_only_on_premise_can_an_organization_restore_the_installation_account(
     customer: tuple[TestClient, Session, WorkspaceProfile, User],
     monkeypatch: pytest.MonkeyPatch, mode: str, status: int,
@@ -196,7 +196,7 @@ def test_only_on_premise_can_an_organization_restore_the_installation_account(
     response = client.post(f"/api/users/{account.id}/restore")
     assert response.status_code == status, response.text
     if mode == "cloud":
-        assert response.json()["detail"] == "This person cannot be invited right now"
+        assert response.json()["detail"] == "User not found"
     [row] = _memberships(db, organization, account)
     assert row.is_deleted is (mode == "cloud")
 

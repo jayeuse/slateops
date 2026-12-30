@@ -11,20 +11,30 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.core.base_model import utc_now
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.identity.session_revocation import revoke_session
+from app.systems.access.users.eligibility import established_user_clause
 from app.systems.access.users.membership import never_installation_account
 from app.systems.access.users.models import Membership, User, UserStatus
 from app.systems.manage.workspace.models import WorkspaceProfile
 
 
+def _acting_member(org_id: UUID, *, cloud: bool) -> tuple[ColumnElement[bool], ...]:
+    """The people whose sign-ins ``org_id`` manages: in the cloud, only who can act there now."""
+    in_organization = Membership.org_id == org_id
+    if not cloud:
+        return (in_organization,)
+    return (
+        in_organization,
+        Membership.status == UserStatus.ACTIVE.value,
+        Membership.is_deleted.is_(False),
+        established_user_clause(),
+        or_(Membership.expires_at.is_(None), Membership.expires_at > utc_now()),
+        never_installation_account(),
+    )
+
+
 def visible_member_accounts(org_id: UUID, *, cloud: bool) -> Select[UUID]:
     """Return user IDs whose sessions are visible and manageable in ``org_id``."""
-    filters: list[ColumnElement[bool]] = [Membership.org_id == org_id]
-    if cloud:
-        filters.extend((
-            Membership.status == UserStatus.ACTIVE.value,
-            Membership.is_deleted.is_(False),
-        ))
-    return select(Membership.user_id).where(*filters)
+    return select(Membership.user_id).where(*_acting_member(org_id, cloud=cloud))
 
 
 def organization_session_filters(org_id: UUID) -> tuple[ColumnElement[bool], ...]:
@@ -39,14 +49,23 @@ def active_member_filter(
     user_id: UUID, org_id: UUID, *, cloud: bool
 ) -> tuple[ColumnElement[bool], ...]:
     """Return membership predicates for looking up a session target."""
-    if cloud:
-        return (
-            Membership.user_id == user_id,
-            Membership.org_id == org_id,
-            Membership.status == UserStatus.ACTIVE.value,
-            Membership.is_deleted.is_(False),
+    return (Membership.user_id == user_id, *_acting_member(org_id, cloud=cloud))
+
+
+def lock_accounts(db: Session, user_ids: Select[UUID] | Collection[UUID]) -> None:
+    """Order this end of a session before or after a membership change of the same person.
+
+    A membership change locks the ``User`` row first, then the sessions. The same order here
+    makes ``other_accepted_live_user_ids`` read the finished change.
+    """
+    list(
+        db.scalars(
+            select(User.id)
+            .where(User.id.in_(user_ids))
+            .order_by(User.id)
+            .with_for_update(of=User, read=True)
         )
-    return (Membership.user_id == user_id, Membership.org_id == org_id)
+    )
 
 
 def _now(now: datetime | None = None) -> datetime:
@@ -129,6 +148,7 @@ def end_single_organization_session(
     now: datetime | None = None,
 ) -> bool:
     """End one session active in ``org_id``, keeping it alive for other organizations."""
+    lock_accounts(db, (user_id,))
     session = db.get(IdentitySession, session_id, with_for_update=True)
     if (
         session is None
@@ -154,7 +174,7 @@ def end_organization_user_sessions(
 ) -> int:
     """End ``org_id`` across every live session of ``user_id``."""
     timestamp = _now(now)
-    db.scalar(select(User.id).where(User.id == user_id).with_for_update(of=User, read=True))
+    lock_accounts(db, (user_id,))
     sessions = list(
         db.scalars(
             select(IdentitySession)

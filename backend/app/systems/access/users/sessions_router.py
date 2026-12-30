@@ -38,6 +38,7 @@ from app.systems.access.users.models import Membership, User
 from app.systems.access.users.organization_sessions import (
     active_member_filter,
     end_organization_sessions,
+    lock_accounts,
     organization_session_filters,
     visible_member_accounts,
 )
@@ -322,6 +323,8 @@ def revoke_admin_session_collection(
         ]
         if skipped_owner is not None:
             filters.append(IdentitySession.user_id != skipped_owner)
+        if cloud:
+            lock_accounts(db, _visible_accounts(db))
         sessions = db.scalars(
             select(IdentitySession).where(*filters).order_by(IdentitySession.id)
             .execution_options(populate_existing=True).with_for_update(of=IdentitySession)

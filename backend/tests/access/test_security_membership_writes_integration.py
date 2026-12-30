@@ -2,23 +2,26 @@
 
 import json
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database.organization_scope import scope_session
 from app.systems.access.identity.models import IdentitySession
+from app.systems.access.policy.checks import require_live_session
 from app.systems.access.users.membership import current_membership
 from app.systems.access.users.models import Membership, PlatformOperator, User
+from app.systems.access.users.organization_sessions import end_single_organization_session
 from app.systems.manage.workspace.models import WorkspaceProfile
 from tests.access.user_security_support import SecurityWorld, open_security_world
-from tests.auth.provider_jwt_support import signed_access
 from tests.conftest import create_member, create_organization, membership_of
 
 pytest_plugins = ("tests.fake_provider_support",)
@@ -29,20 +32,6 @@ def _user_snapshot(db: Session, user_id: UUID) -> dict[str, Any]:
     row = db.get(User, user_id, populate_existing=True)
     assert row is not None
     return {column.name: getattr(row, column.name) for column in User.__table__.columns}
-
-
-def _bearer(
-    world: SecurityWorld, provider_user_id: UUID, provider_session_id: UUID
-) -> dict[str, str]:
-    token = signed_access(
-        world.key,
-        user_id=str(provider_user_id),
-        session_id=str(provider_session_id),
-        issuer=get_settings().supabase_auth_issuer,
-        audience=get_settings().supabase_auth_audience,
-        extra={"aal": "aal2"},
-    )
-    return {"Authorization": f"Bearer {token}"}
 
 
 def _add_session(
@@ -70,9 +59,7 @@ def _admitted(world: SecurityWorld, org_id: UUID) -> bool:
 
 
 @pytest.fixture
-def world(
-    fake_provider_account: Any, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[SecurityWorld]:
+def world(fake_provider_account: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[SecurityWorld]:
     # The actor signs in first: ``orgs`` takes the installation account's right away later.
     for state in open_security_world(fake_provider_account, monkeypatch):
         monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
@@ -89,7 +76,9 @@ def orgs(world: SecurityWorld) -> Iterator[tuple[UUID, UUID, UUID]]:
         ):
             db.delete(row)
         owner, _ = create_member(
-            db, db.get(WorkspaceProfile, org_a), "admin",
+            db,
+            db.get(WorkspaceProfile, org_a),
+            "admin",
             username=f"cloud-owner-{uuid4().hex[:12]}",
             email=f"cloud-owner-{uuid4().hex[:12]}@example.test",
             status="active",
@@ -184,9 +173,7 @@ def test_cloud_pause_remove_and_restore_keep_account_and_other_org_session(
     assert not _admitted(world, org_a)
     assert _admitted(world, org_b)
 
-    removed = world.client.delete(
-        f"/api/users/{world.target_id}", headers=world.headers("aal2")
-    )
+    removed = world.client.delete(f"/api/users/{world.target_id}", headers=world.headers("aal2"))
     assert removed.status_code == 204, removed.text
     assert not _admitted(world, org_a)
     assert _admitted(world, org_b)
@@ -236,12 +223,15 @@ def test_cloud_non_owner_admin_cannot_act_on_owner_or_change_security_policy(
         assert res.status_code == 409, (suffix, res.text)
         assert res.json()["detail"]["code"] == "security_target_owner"
 
-    assert world.client.delete(
-        f"/api/users/{owner_id}/sessions/{owner_session_id}", headers=headers
-    ).status_code == 409
-    assert world.client.delete(
-        f"/api/users/{owner_id}/sessions", headers=headers
-    ).status_code == 409
+    assert (
+        world.client.delete(
+            f"/api/users/{owner_id}/sessions/{owner_session_id}", headers=headers
+        ).status_code
+        == 409
+    )
+    assert (
+        world.client.delete(f"/api/users/{owner_id}/sessions", headers=headers).status_code == 409
+    )
 
     revision = world.client.get("/api/workspace/security", headers=headers).json()["revision"]
     for body in (
@@ -263,9 +253,7 @@ def test_cloud_session_revocation_only_ends_bound_organization_sessions(
         target = db.get(User, world.target_id)
         owner = db.get(User, owner_id)
         assert target is not None and owner is not None and owner.supabase_user_id is not None
-        create_member(
-            db, db.get(WorkspaceProfile, org_b), user=target, invitation_accepted_at=now
-        )
+        create_member(db, db.get(WorkspaceProfile, org_b), user=target, invitation_accepted_at=now)
         s_a1 = _add_session(db, target.id, world.target_provider_id, org_a)
         s_a2 = _add_session(db, target.id, world.target_provider_id, org_a)
         s_b = _add_session(db, target.id, world.target_provider_id, org_b)
@@ -275,12 +263,18 @@ def test_cloud_session_revocation_only_ends_bound_organization_sessions(
         db.commit()
 
     headers = world.headers("aal2")
-    assert world.client.delete(
-        f"/api/users/{world.target_id}/sessions/{ids[2]}", headers=headers
-    ).status_code == 204
-    assert world.client.delete(
-        f"/api/users/{world.target_id}/sessions/{ids[0]}", headers=headers
-    ).status_code == 204
+    assert (
+        world.client.delete(
+            f"/api/users/{world.target_id}/sessions/{ids[2]}", headers=headers
+        ).status_code
+        == 204
+    )
+    assert (
+        world.client.delete(
+            f"/api/users/{world.target_id}/sessions/{ids[0]}", headers=headers
+        ).status_code
+        == 204
+    )
     bulk = world.client.delete("/api/auth/admin-sessions", headers=headers)
     assert bulk.status_code == 204
     assert bulk.headers["X-Skipped-Shared-Accounts"] == "0"
@@ -293,12 +287,14 @@ def test_cloud_session_revocation_only_ends_bound_organization_sessions(
         assert s3.revoked_at is None and s3.active_org_id is None and org_a in s3.ended_org_ids
         assert s4.revoked_at is None and s4.active_org_id == org_a and org_a not in s4.ended_org_ids
 
-    assert world.client.get(f"/api/users/{world.target_id}/sessions", headers=headers).json()[
-        "items"
-    ] == []
-    assert str(world.target_id) not in world.client.get(
-        "/api/auth/admin-sessions", headers=headers
-    ).text
+    assert (
+        world.client.get(f"/api/users/{world.target_id}/sessions", headers=headers).json()["items"]
+        == []
+    )
+    assert (
+        str(world.target_id)
+        not in world.client.get("/api/auth/admin-sessions", headers=headers).text
+    )
 
 
 def test_cloud_invitations_return_matching_shapes_for_known_and_unknown_emails(
@@ -310,7 +306,9 @@ def test_cloud_invitations_return_matching_shapes_for_known_and_unknown_emails(
     unknown_provider_id = uuid4()
     with Session(world.owner) as db:
         known, _ = create_member(
-            db, db.get(WorkspaceProfile, org_b), "member",
+            db,
+            db.get(WorkspaceProfile, org_b),
+            "member",
             username=f"known-{uuid4().hex[:12]}",
             email=f"known-{uuid4().hex[:12]}@example.test",
             display_name="Real Private Name",
@@ -387,7 +385,9 @@ def test_cloud_last_admin_cannot_be_paused_with_stray_server_admin_membership(
         db.get(WorkspaceProfile, org_a).owner_user_id = None
         membership_of(db, owner_id).status = "disabled"
         stray, _ = create_member(
-            db, db.get(WorkspaceProfile, org_a), "admin",
+            db,
+            db.get(WorkspaceProfile, org_a),
+            "admin",
             username=f"stray-op-{uuid4().hex[:12]}",
             email=f"stray-op-{uuid4().hex[:12]}@example.test",
             status="active",
@@ -457,10 +457,10 @@ def test_cloud_ending_sessions_revokes_solo_member_and_unaccepted_other_org(
         assert db.get(IdentitySession, ids[1]).revoked_at is not None
 
 
-def test_cloud_ended_session_cannot_enter_org_a_but_new_sign_in_can(
+def test_cloud_ended_session_cannot_enter_org_a_but_another_sign_in_can(
     world: SecurityWorld, orgs: tuple[UUID, UUID, UUID]
 ) -> None:
-    """Y1 (re-entry): an ended session is refused at A with 403; a fresh session enters A."""
+    """Y1 (re-entry): only the ended sign-in is refused at A; the person's other one enters A."""
     org_a, org_b, _owner_id = orgs
     with Session(world.owner) as db:
         actor = db.get(User, world.actor_id)
@@ -471,41 +471,45 @@ def test_cloud_ended_session_cannot_enter_org_a_but_new_sign_in_can(
             user=actor,
             invitation_accepted_at=datetime.now(UTC),
         )
-        ended = db.get(IdentitySession, world.session_id)
-        assert ended is not None
-        ended.ended_org_ids = [org_a]
-        ended.active_org_id = org_a
-        fresh = _add_session(db, world.actor_id, world.provider_id, org_a)
-        fresh_id, fresh_provider_session = fresh.id, fresh.provider_session_id
+        other = _add_session(db, world.actor_id, world.provider_id, org_a)
+        other.ended_org_ids = [org_a]
+        other_id = other.id
         db.commit()
 
     headers = world.headers("aal2")
-    refused = world.client.get("/api/users", headers={**headers, "X-Org": str(org_a)})
-    assert refused.status_code == 403
-    assert refused.json()["detail"] == {
-        "code": "organization_sign_in_required",
-        "message": "Sign in again to open this organization.",
-    }
-    selected = world.client.post(
-        "/api/auth/session/organization", json={"org_id": str(org_a)}, headers=headers
-    )
-    assert selected.status_code == 403
-    assert selected.json()["detail"]["code"] == "organization_sign_in_required"
-    session_status = world.client.get("/api/auth/me", headers=headers)
-    assert session_status.status_code == 200
-    assert session_status.json()["default_organization_blocked"] == "organization_sign_in_required"
-    stream = world.client.get(f"/api/events?org={org_a}", headers=headers)
-    assert stream.status_code == 403
-    assert stream.json()["detail"]["code"] == "organization_sign_in_required"
+    in_org_a = {**headers, "X-Org": str(org_a)}
+    try:
+        allowed = world.client.get("/api/users", headers=in_org_a)
+        assert allowed.status_code == 200, allowed.text
 
-    fresh_headers = _bearer(world, world.provider_id, fresh_provider_session)
-    allowed = world.client.get("/api/users", headers={**fresh_headers, "X-Org": str(org_a)})
-    assert allowed.status_code == 200, allowed.text
-    with Session(world.owner) as db:
-        row = db.get(IdentitySession, fresh_id)
-        if row is not None:
-            db.delete(row)
+        with Session(world.owner) as db:
+            session = db.get(IdentitySession, world.session_id)
+            assert session is not None
+            session.ended_org_ids, session.active_org_id = [org_a], org_a
             db.commit()
+        refused = world.client.get("/api/users", headers=in_org_a)
+        assert refused.status_code == 403
+        assert refused.json()["detail"] == {
+            "code": "organization_sign_in_required",
+            "message": "Sign in again to open this organization.",
+        }
+        selected = world.client.post(
+            "/api/auth/session/organization", json={"org_id": str(org_a)}, headers=headers
+        )
+        assert selected.status_code == 403
+        assert selected.json()["detail"]["code"] == "organization_sign_in_required"
+        me = world.client.get("/api/auth/me", headers=headers)
+        assert me.status_code == 200
+        assert me.json()["default_organization_blocked"] == "organization_sign_in_required"
+        stream = world.client.get(f"/api/events?org={org_a}", headers=headers)
+        assert stream.status_code == 403
+        assert stream.json()["detail"]["code"] == "organization_sign_in_required"
+    finally:
+        with Session(world.owner) as db:
+            row = db.get(IdentitySession, other_id)
+            if row is not None:
+                db.delete(row)
+                db.commit()
 
 
 def test_cloud_pause_and_remove_clear_active_org_and_exclude_from_sessions(
@@ -539,19 +543,27 @@ def test_cloud_pause_and_remove_clear_active_org_and_exclude_from_sessions(
         world.client.get(f"/api/users/{world.target_id}/sessions", headers=headers).status_code
         == 404
     )
-    assert world.client.delete(
-        f"/api/users/{world.target_id}/sessions/{sa_id}", headers=headers
-    ).status_code == 404
-    assert world.client.delete(
-        f"/api/users/{world.target_id}/sessions", headers=headers
-    ).status_code == 404
-    assert str(world.target_id) not in world.client.get(
-        "/api/auth/admin-sessions", headers=headers
-    ).text
+    assert (
+        world.client.delete(
+            f"/api/users/{world.target_id}/sessions/{sa_id}", headers=headers
+        ).status_code
+        == 404
+    )
+    assert (
+        world.client.delete(f"/api/users/{world.target_id}/sessions", headers=headers).status_code
+        == 404
+    )
+    assert (
+        str(world.target_id)
+        not in world.client.get("/api/auth/admin-sessions", headers=headers).text
+    )
 
-    assert world.client.patch(
-        f"/api/users/{world.target_id}", json={"status": "active"}, headers=headers
-    ).status_code == 200
+    assert (
+        world.client.patch(
+            f"/api/users/{world.target_id}", json={"status": "active"}, headers=headers
+        ).status_code
+        == 200
+    )
     with Session(world.owner) as db:
         db.get(IdentitySession, sa_id).active_org_id = org_a
         db.commit()
@@ -670,3 +682,151 @@ def test_cloud_patch_checks_membership_removal_not_account(
         f"/api/users/{world.target_id}", json={"status": "active"}, headers=headers
     )
     assert removed.status_code == 404
+
+
+def test_cloud_a_membership_of_the_installation_account_manages_none_of_its_sign_ins(
+    world: SecurityWorld, orgs: tuple[UUID, UUID, UUID]
+) -> None:
+    """R2: a leftover membership of the server admin is no target for an organization."""
+    org_a, _org_b, _owner_id = orgs
+    with Session(world.owner) as db:
+        operator, _ = create_member(
+            db,
+            db.get(WorkspaceProfile, org_a),
+            supabase_user_id=uuid4(),
+            invitation_accepted_at=datetime.now(UTC),
+        )
+        db.add(PlatformOperator(user_id=operator.id))
+        session = _add_session(db, operator.id, operator.supabase_user_id, org_a)
+        operator_id, session_id = operator.id, session.id
+        db.commit()
+    headers = world.headers("aal2")
+    try:
+        for path in (f"/api/users/{operator_id}/sessions", f"/api/users/{operator_id}/security"):
+            assert world.client.get(path, headers=headers).status_code == 404, path
+        assert (
+            world.client.delete(f"/api/users/{operator_id}/sessions", headers=headers).status_code
+            == 404
+        )
+        assert world.client.delete("/api/auth/admin-sessions", headers=headers).status_code == 204
+        people = world.client.get("/api/users?limit=100", headers=headers)
+        assert people.status_code == 200 and str(operator_id) not in people.text
+        with Session(world.owner) as db:
+            session = db.get(IdentitySession, session_id)
+            assert session.revoked_at is None and session.ended_org_ids == []
+    finally:
+        with Session(world.owner) as db:
+            for row in db.scalars(
+                select(PlatformOperator).where(PlatformOperator.user_id == operator_id)
+            ):
+                db.delete(row)
+            for row in db.scalars(
+                select(IdentitySession).where(IdentitySession.user_id == operator_id)
+            ):
+                db.delete(row)
+            for row in db.scalars(select(Membership).where(Membership.user_id == operator_id)):
+                db.delete(row)
+            db.flush()
+            db.delete(db.get(User, operator_id))
+            db.commit()
+
+
+@pytest.mark.parametrize("state", ["ended", "not_accepted"])
+def test_cloud_sign_ins_of_a_person_who_cannot_act_here_stay(
+    world: SecurityWorld, orgs: tuple[UUID, UUID, UUID], state: str
+) -> None:
+    """Y1b: after the last day, or before the acceptance, the organization ends no sign-in."""
+    with Session(world.owner) as db:
+        membership = membership_of(db, world.target_id)
+        if state == "ended":
+            membership.expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        else:
+            membership.invitation_sent_at = datetime.now(UTC)
+            membership.invitation_accepted_at = None
+        db.commit()
+    headers = world.headers("aal2")
+    assert (
+        world.client.delete(f"/api/users/{world.target_id}/sessions", headers=headers).status_code
+        == 404
+    )
+    assert world.client.delete("/api/auth/admin-sessions", headers=headers).status_code == 204
+    assert all(row.revoked_at is None for row in world.sessions())
+    assert world.sessions()
+
+
+def test_cloud_an_action_in_progress_stops_after_the_organization_ends_the_sign_in(
+    world: SecurityWorld, orgs: tuple[UUID, UUID, UUID]
+) -> None:
+    """Y1: the check that an action repeats before it saves also reads the ended organizations."""
+    org_a, org_b, _owner_id = orgs
+    with Session(world.owner) as db:
+        db.get(IdentitySession, world.session_id).ended_org_ids = [org_a]
+        db.commit()
+    with Session(world.owner) as db:
+        scope_session(db, org_a)
+        with pytest.raises(HTTPException) as refused:
+            require_live_session(db, actor_id=world.actor_id, session_id=world.session_id)
+        assert refused.value.detail["code"] == "organization_sign_in_required"
+    with Session(world.owner) as db:
+        scope_session(db, org_b)
+        require_live_session(db, actor_id=world.actor_id, session_id=world.session_id)
+
+
+def test_cloud_ending_a_sign_in_waits_for_a_removal_in_the_other_organization(
+    world: SecurityWorld, orgs: tuple[UUID, UUID, UUID]
+) -> None:
+    """Y1: two organizations at once leave no sign-in of a person without a membership."""
+    org_a, org_b, _owner_id = orgs
+    with Session(world.owner) as db:
+        create_member(
+            db,
+            db.get(WorkspaceProfile, org_b),
+            user=db.get(User, world.target_id),
+            invitation_accepted_at=datetime.now(UTC),
+        )
+        session_id = _add_session(db, world.target_id, world.target_provider_id, org_a).id
+        db.commit()
+
+    def end_in_org_a() -> bool:
+        with Session(world.owner) as db:
+            ended = end_single_organization_session(db, session_id, world.target_id, org_a)
+            db.commit()
+            return ended
+
+    with ThreadPoolExecutor(max_workers=1) as pool, Session(world.owner) as removal:
+        removal.scalar(select(User).where(User.id == world.target_id).with_for_update())
+        for row in removal.scalars(
+            select(Membership).where(
+                Membership.user_id == world.target_id, Membership.org_id == org_b
+            )
+        ):
+            row.is_deleted, row.deleted_at = True, datetime.now(UTC)
+        removal.flush()
+        ending = pool.submit(end_in_org_a)
+        with pytest.raises(TimeoutError):
+            ending.result(timeout=0.5)
+        removal.commit()
+        assert ending.result(timeout=10) is True
+    with Session(world.owner) as db:
+        assert db.get(IdentitySession, session_id).revoked_at is not None
+
+
+def test_cloud_restore_reads_the_membership_and_not_the_account(
+    world: SecurityWorld, orgs: tuple[UUID, UUID, UUID]
+) -> None:
+    """Y8: a present member is "not deleted", whatever the state of the account is."""
+    with Session(world.owner) as db:
+        account = db.get(User, world.target_id)
+        account.is_deleted, account.deleted_at = True, datetime.now(UTC)
+        db.commit()
+    try:
+        answer = world.client.post(
+            f"/api/users/{world.target_id}/restore", headers=world.headers("aal2")
+        )
+        assert answer.status_code == 409
+        assert answer.json()["detail"] == "User is not deleted"
+    finally:
+        with Session(world.owner) as db:
+            account = db.get(User, world.target_id)
+            account.is_deleted, account.deleted_at = False, None
+            db.commit()

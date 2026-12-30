@@ -131,6 +131,7 @@ def checkpoint(
             session is None
             or session.user_id != admin.id
             or session.revoked_at is not None
+            or session_organization(db) in (session.ended_org_ids or ())
             or effective_session_expiry(session, policy) <= now
             or session.provider_user_id != admin.supabase_user_id
             or session.provider_user_id != actor.claims.user_id

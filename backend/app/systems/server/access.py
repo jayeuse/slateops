@@ -75,8 +75,9 @@ def get_server_identity(
             detail="Invalid authentication credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    # A cached account may admit the session. A refusal needs a fresh read of the provider.
     provider_user = recent_provider_user(provider_id)
-    if provider_user is None:
+    if provider_user is None or not has_verified_totp(provider_user):
         try:
             provider_user = get_supabase_auth_client().get_admin_user(provider_id)
         except InvalidProviderCredentials as error:

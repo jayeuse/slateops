@@ -95,12 +95,11 @@ def _stub_account_ops(monkeypatch: pytest.MonkeyPatch, org_id: UUID) -> Mock:
     monkeypatch.setattr(account_operations, "protect_owners", lambda _db, _user: None)
     monkeypatch.setattr(account_operations, "shares_another_organization", lambda _db, _u: False)
     monkeypatch.setattr(account_operations, "require_person", lambda _db, _role: None)
-    monkeypatch.setattr(
-        account_operations, "apply_role_mfa_episode", lambda _db, _m, _role: None
-    )
+    monkeypatch.setattr(account_operations, "apply_role_mfa_episode", lambda _db, _m, _role: None)
     monkeypatch.setattr(coordination, "bound_organization", lambda _db: org_id)
-    monkeypatch.setattr("app.systems.access.users.membership.transaction_organization",
-                        lambda _db: org_id)
+    monkeypatch.setattr(
+        "app.systems.access.users.membership.transaction_organization", lambda _db: org_id
+    )
     return revoke
 
 
@@ -289,6 +288,7 @@ def test_cloud_restore_refuses_deleted_account_and_restores_removed_membership(
     deleted_user, deleted_membership = _membership_user(
         UserRole.MEMBER, deleted=True, org_id=org_id
     )
+    deleted_membership.is_deleted = True
     db_deleted = Mock(spec=Session)
     db_deleted.dirty = set()
     db_deleted.scalar.side_effect = [actor, deleted_user, deleted_membership]
@@ -375,7 +375,7 @@ def test_cloud_security_checkpoint_protects_owner_from_other_administrators(
         issued_at=now - timedelta(minutes=1),
         assurance_level="aal2",
     )
-    actor = user_security.Actor(admin.id, session_id, claims)  # type: ignore[arg-type]
+    actor = user_security.Actor(admin.id, session_id, claims)
     identity_session = IdentitySession(
         id=session_id,
         user_id=admin.id,
@@ -401,15 +401,13 @@ def test_cloud_security_checkpoint_protects_owner_from_other_administrators(
     )
     monkeypatch.setattr(user_security, "current_membership", lambda _db, _u: owner_membership)
     monkeypatch.setattr(user_security, "shares_another_organization", lambda _db, _u: False)
-    monkeypatch.setattr(
-        user_security, "organization_owner_id", lambda _db: owner.id, raising=False
-    )
+    monkeypatch.setattr(user_security, "organization_owner_id", lambda _db: owner.id, raising=False)
 
     with pytest.raises(HTTPException) as error:
         user_security.checkpoint(db, actor, owner.id, mutation=True, self_continuation=True)
 
     assert error.value.status_code == 409
-    assert error.value.detail["code"] == "security_target_owner"  # type: ignore[index]
+    assert error.value.detail["code"] == "security_target_owner"
 
 
 def test_cloud_workspace_security_owner_floor_refuses_non_owner_admin(
@@ -423,17 +421,13 @@ def test_cloud_workspace_security_owner_floor_refuses_non_owner_admin(
     org = WorkspaceProfile(id=org_id, owner_user_id=owner_id)
     db = Mock(spec=Session)
     db.get.return_value = org
-    monkeypatch.setattr(
-        "app.common.dependencies.auth.bound_organization", lambda _db: org_id
-    )
-    monkeypatch.setattr(
-        "app.common.dependencies.auth.is_platform_operator", lambda _db, _id: False
-    )
+    monkeypatch.setattr("app.common.dependencies.auth.bound_organization", lambda _db: org_id)
+    monkeypatch.setattr("app.common.dependencies.auth.is_platform_operator", lambda _db, _id: False)
 
     with pytest.raises(HTTPException) as direct_error:
         require_organization_owner(db, admin.id)
     assert direct_error.value.status_code == 403
-    assert direct_error.value.detail["code"] == "owner_required"  # type: ignore[index]
+    assert direct_error.value.detail["code"] == "owner_required"
 
     app = FastAPI()
     app.include_router(security_router.router, prefix="/api")
@@ -489,6 +483,7 @@ def test_cloud_revoke_organization_sessions_limits_to_bound_org_and_protects_own
     # Single session belonging to org B is left intact.
     db_other = Mock(spec=Session)
     db_other.scalar.side_effect = [member, uuid7(), owner.id]
+    db_other.scalars.side_effect = lambda _query: [member.id]
     db_other.get.return_value = session_b
     response = sessions_router.revoke_user_session(member.id, session_b.id, identity, db_other)
     assert response.status_code == 204
@@ -499,7 +494,7 @@ def test_cloud_revoke_organization_sessions_limits_to_bound_org_and_protects_own
     # active_org_id cleared when it was org_a; solo member is revoked.
     db_shared = Mock(spec=Session)
     db_shared.get.return_value = session_a
-    db_shared.scalars.return_value = [member.id]
+    db_shared.scalars.side_effect = lambda _query: [member.id]
     session_a.ended_org_ids = []
     assert coordination.revoke_organization_session(db_shared, session_a.id, member.id, org_a)
     assert session_a.revoked_at is None
@@ -524,6 +519,7 @@ def test_cloud_revoke_organization_sessions_limits_to_bound_org_and_protects_own
     shared_b_session.ended_org_ids = []
     shared_none_session.ended_org_ids = []
     db_bulk.scalars.side_effect = [
+        [owner.id, member.id],
         Mock(all=lambda: [owner_session, shared_b_session, shared_none_session]),
         [member.id],
     ]
@@ -545,15 +541,17 @@ def test_cloud_invitation_response_matches_for_known_and_unknown_email(
     """In the cloud, known and unknown email invitations return only email and membership fields."""
     _cloud(monkeypatch)
     org_id = uuid7()
-    known, known_membership = _membership_user(UserRole.MEMBER, status=UserStatus.ACTIVE,
-                                               org_id=org_id)
+    known, known_membership = _membership_user(
+        UserRole.MEMBER, status=UserStatus.ACTIVE, org_id=org_id
+    )
     known.display_name = "Real Name"
     known.job_title = "Real Title"
     known_membership.status = UserStatus.PENDING.value
     known_membership.invitation_sent_at = datetime.now(UTC)
 
-    unknown, unknown_membership = _membership_user(UserRole.MEMBER, status=UserStatus.PENDING,
-                                                   org_id=org_id)
+    unknown, unknown_membership = _membership_user(
+        UserRole.MEMBER, status=UserStatus.PENDING, org_id=org_id
+    )
     unknown.display_name = "Typed Name"
     unknown.job_title = "Typed Title"
     unknown_membership.status = UserStatus.PENDING.value
@@ -601,7 +599,8 @@ def test_cloud_reconcile_and_link_return_projected_user(monkeypatch: pytest.Monk
     monkeypatch.setattr(user_service, "bound_organization", lambda _db: org_id)
     monkeypatch.setattr(user_service, "append_security_event", Mock())
     monkeypatch.setattr(
-        user_service.invitation_provider, "prepare_invitation_user",
+        user_service.invitation_provider,
+        "prepare_invitation_user",
         lambda *_a, **_kw: provider_user,
     )
     monkeypatch.setattr(
@@ -736,8 +735,9 @@ def test_on_premise_controls_preserve_existing_behavior(monkeypatch: pytest.Monk
     assert target.is_deleted is True
     revoke.assert_called_once_with(db_del, target.id, except_session_id=None)
 
-    known, known_membership = _membership_user(UserRole.MEMBER, status=UserStatus.ACTIVE,
-                                               org_id=org_id)
+    known, known_membership = _membership_user(
+        UserRole.MEMBER, status=UserStatus.ACTIVE, org_id=org_id
+    )
     known.display_name = "Known Name"
     known_membership.status = UserStatus.PENDING.value
     reply = invitation_response(known, known_membership)

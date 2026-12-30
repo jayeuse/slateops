@@ -157,7 +157,15 @@ def test_the_public_ready_address_names_no_part_in_the_cloud(
 @pytest.mark.parametrize(
     ("cached_factors", "live_factors", "provider_down", "expected_status", "expected_calls"),
     [
-        pytest.param((), None, False, 403, 0, id="cached-no-totp"),
+        pytest.param((), (), False, 403, 1, id="cached-no-totp-reads-again"),
+        pytest.param(
+            (),
+            (ProviderFactor(uuid7(), "totp", "verified"),),
+            False,
+            200,
+            1,
+            id="cached-no-totp-but-device-added-since",
+        ),
         pytest.param(
             (ProviderFactor(uuid7(), "totp", "verified"),),
             None,

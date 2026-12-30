@@ -431,13 +431,12 @@ def restore_user(
     if membership is None:
         raise not_found("User")
     target_id = user.id
-    if not user.is_deleted and not membership.is_deleted:
+    cloud = get_settings().deployment_mode == "cloud"
+    if not membership.is_deleted and (cloud or not user.is_deleted):
         raise conflict("User is not deleted")
     if not is_established_user(membership):
         raise conflict("Unaccepted invitations cannot be restored")
-    if refused_as_member(db, target_id) or (
-        get_settings().deployment_mode == "cloud" and user.is_deleted
-    ):
+    if refused_as_member(db, target_id) or (cloud and user.is_deleted):
         db.rollback()
         raise conflict("This person cannot be invited right now")
     require_person(db, membership.role)  # edition limit (spec editions.md ED-3)
@@ -445,7 +444,7 @@ def restore_user(
         before = snapshot_access(db, (user,))
         membership.is_deleted, membership.deleted_at = False, None
         membership.status, membership.performed_by = UserStatus.ACTIVE.value, actor_id
-        if get_settings().deployment_mode == "cloud":
+        if cloud:
             membership.former_email = None
             membership.former_name = None
         notify_access_changes(db, before)

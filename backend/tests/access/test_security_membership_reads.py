@@ -54,7 +54,7 @@ ORG_B = uuid7()
 
 def _sql(expression: object) -> str:
     return str(
-        expression.compile(  # type: ignore[attr-defined]
+        expression.compile(
             dialect=postgresql.dialect(),
             compile_kwargs={"literal_binds": True},
         )

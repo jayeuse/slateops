@@ -184,15 +184,15 @@ def pilot_world() -> Iterator[dict[str, object]]:
 def test_separation_check_and_confirm_transfer_owner_and_preserve_records(
     pilot_world: dict[str, object], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    owner: Engine = pilot_world["owner"]  # type: ignore[assignment]
-    runtime: Engine = pilot_world["runtime"]  # type: ignore[assignment]
-    operator_id: UUID = pilot_world["operator_id"]  # type: ignore[assignment]
-    second_id: UUID = pilot_world["second_id"]  # type: ignore[assignment]
-    second_email: str = pilot_world["second_email"]  # type: ignore[assignment]
-    org_id: UUID = pilot_world["org_id"]  # type: ignore[assignment]
-    group_id: UUID = pilot_world["group_id"]  # type: ignore[assignment]
-    session_id: UUID = pilot_world["session_id"]  # type: ignore[assignment]
-    record_id: UUID = pilot_world["record_id"]  # type: ignore[assignment]
+    owner: Engine = pilot_world["owner"]
+    runtime: Engine = pilot_world["runtime"]
+    operator_id: UUID = pilot_world["operator_id"]
+    second_id: UUID = pilot_world["second_id"]
+    second_email: str = pilot_world["second_email"]
+    org_id: UUID = pilot_world["org_id"]
+    group_id: UUID = pilot_world["group_id"]
+    session_id: UUID = pilot_world["session_id"]
+    record_id: UUID = pilot_world["record_id"]
 
     # Cloud startup refuses before separation, while on-premise allows it.
     monkeypatch.setattr(startup, "get_settings", lambda: SimpleNamespace(deployment_mode="cloud"))
@@ -300,12 +300,12 @@ def test_separation_check_and_confirm_transfer_owner_and_preserve_records(
 def test_separation_refuses_expiring_new_owner_and_last_admin_in_other_org(
     pilot_world: dict[str, object],
 ) -> None:
-    owner: Engine = pilot_world["owner"]  # type: ignore[assignment]
-    runtime: Engine = pilot_world["runtime"]  # type: ignore[assignment]
-    operator_id: UUID = pilot_world["operator_id"]  # type: ignore[assignment]
-    second_id: UUID = pilot_world["second_id"]  # type: ignore[assignment]
-    second_email: str = pilot_world["second_email"]  # type: ignore[assignment]
-    org_id: UUID = pilot_world["org_id"]  # type: ignore[assignment]
+    owner: Engine = pilot_world["owner"]
+    runtime: Engine = pilot_world["runtime"]
+    operator_id: UUID = pilot_world["operator_id"]
+    second_id: UUID = pilot_world["second_id"]
+    second_email: str = pilot_world["second_email"]
+    org_id: UUID = pilot_world["org_id"]
     other_org_id = uuid7()
     now = datetime.now(UTC)
 

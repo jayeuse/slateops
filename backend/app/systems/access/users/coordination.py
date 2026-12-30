@@ -23,6 +23,7 @@ from app.systems.access.users.membership import (
 )
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.access.users.organization_sessions import (
+    active_member_filter,
     end_organization_user_sessions,
     end_single_organization_session,
 )
@@ -253,6 +254,7 @@ def read_cloud_security(
             Membership.user_id == target_id,
             Membership.is_deleted.is_(False),
             Membership.invitation_accepted_at.is_not(None),
+            never_installation_account(),
         )
         .execution_options(populate_existing=True)
     )
@@ -314,10 +316,7 @@ def revoke_session_target(db: Session, user_id: UUID, actor_id: UUID) -> User:
     """Resolve a target for cloud organization-scoped session revocation."""
     target = get_user(db, user_id)
     if db.scalar(select(Membership.id).where(
-        Membership.user_id == user_id,
-        Membership.org_id == bound_organization(db),
-        Membership.status == UserStatus.ACTIVE.value,
-        Membership.is_deleted.is_(False),
+        *active_member_filter(user_id, bound_organization(db), cloud=True)
     )) is None:
         raise not_found("User")
     if actor_id != target.id and target.id == organization_owner_id(db):

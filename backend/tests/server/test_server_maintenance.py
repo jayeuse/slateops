@@ -106,7 +106,7 @@ def test_expected_server_maintenance_routes_exist_with_server_operation_ids() ->
     routes = _maintenance_routes()
     for key, operation_id in expected.items():
         assert key in routes, f"missing route {key}"
-        assert routes[key].operation_id == operation_id  # type: ignore[attr-defined]
+        assert routes[key].operation_id == operation_id
 
 
 def test_maintenance_modules_never_reference_organization_dependencies() -> None:
@@ -199,12 +199,12 @@ def test_retry_route_returns_201_backup_run_with_server_location(
     assert parsed.id == new_id and parsed.state == "queued"
     assert len(recorded) == 1
     event = recorded[0]
-    assert event.event_type == "job.retry"  # type: ignore[attr-defined]
-    assert event.outcome == SecurityEventOutcome.SUCCESS  # type: ignore[attr-defined]
-    assert event.source == "jobs"  # type: ignore[attr-defined]
-    assert event.operation_id == new_id  # type: ignore[attr-defined]
-    assert event.subject_id == source_id  # type: ignore[attr-defined]
-    assert event.actor_id == identity.user.id  # type: ignore[attr-defined]
+    assert event.event_type == "job.retry"
+    assert event.outcome == SecurityEventOutcome.SUCCESS
+    assert event.source == "jobs"
+    assert event.operation_id == new_id
+    assert event.subject_id == source_id
+    assert event.actor_id == identity.user.id
     db.commit.assert_called_once()
 
 
@@ -417,12 +417,12 @@ def test_locked_identity_server_admin_path_rechecks_authority(
     request = SimpleNamespace(cookies={"slateops_access": "tok"})
 
     if expected_status == 200:
-        fresh, expiry = downloads.locked_identity(db, request, server_admin=True)  # type: ignore[arg-type]
+        fresh, expiry = downloads.locked_identity(db, request, server_admin=True)
         assert fresh is identity
         assert expiry > now
     else:
         with pytest.raises(HTTPException) as refused:
-            downloads.locked_identity(db, request, server_admin=True)  # type: ignore[arg-type]
+            downloads.locked_identity(db, request, server_admin=True)
         assert refused.value.status_code == expected_status
 
 
@@ -430,7 +430,8 @@ def test_locked_identity_server_admin_path_rechecks_authority(
 def test_locked_identity_checks_verified_totp_without_extra_provider_call(
     monkeypatch: pytest.MonkeyPatch, has_totp: bool
 ) -> None:
-    # Break: backup export download accepts aal2 without verified TOTP or refetches cache (X2).
+    # Break: backup export download accepts aal2 without verified TOTP, refetches the cache for
+    # an admitted sign-in, or refuses without a fresh read of the provider (X2).
     from app.core.integrations.supabase_auth import ProviderFactor, ProviderUser
     from app.systems.server import access as server_access
 
@@ -440,7 +441,7 @@ def test_locked_identity_checks_verified_totp_without_extra_provider_call(
     provider_session_id = uuid4()
     factors = (ProviderFactor(uuid4(), "totp", "verified"),) if has_totp else ()
     cached_user = ProviderUser(
-        actor.supabase_user_id, None, actor.email, factors=factors  # type: ignore[arg-type]
+        actor.supabase_user_id, None, actor.email, factors=factors
     )
     session = SimpleNamespace(
         id=identity.session_id,
@@ -464,6 +465,7 @@ def test_locked_identity_checks_verified_totp_without_extra_provider_call(
     db.scalar.side_effect = [actor, session, now]
     client = Mock()
     client.verify_access_token.return_value = claims
+    client.get_admin_user.return_value = cached_user
     monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
     monkeypatch.setattr(server_access, "get_mfa_identity", lambda *_a: identity)
     monkeypatch.setattr(
@@ -481,12 +483,12 @@ def test_locked_identity_checks_verified_totp_without_extra_provider_call(
     request = SimpleNamespace(cookies={"slateops_access": "tok"})
 
     if has_totp:
-        fresh, expiry = downloads.locked_identity(db, request, server_admin=True)  # type: ignore[arg-type]
+        fresh, expiry = downloads.locked_identity(db, request, server_admin=True)
         assert fresh is identity
         assert expiry > now
     else:
         with pytest.raises(HTTPException) as refused:
-            downloads.locked_identity(db, request, server_admin=True)  # type: ignore[arg-type]
+            downloads.locked_identity(db, request, server_admin=True)
         assert refused.value.status_code == 403
-        assert refused.value.detail["code"] == "mfa_required"  # type: ignore[index]
-    client.get_admin_user.assert_not_called()
+        assert refused.value.detail["code"] == "mfa_required"
+    assert client.get_admin_user.call_count == (0 if has_totp else 1)
