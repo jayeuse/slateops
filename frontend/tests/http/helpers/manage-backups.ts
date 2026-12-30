@@ -53,8 +53,19 @@ export function backupRun(
   };
 }
 
-export async function mockManageBackups(page: Page) {
-  await installOpenViewEventSource(page);
+export type MockManageBackupsOptions = {
+  basePath?: "" | "/server";
+  skipEventSource?: boolean;
+};
+
+export async function mockManageBackups(
+  page: Page,
+  options: MockManageBackupsOptions = {},
+) {
+  const basePath = options.basePath ?? "";
+  const apiPrefix = `/api${basePath}`;
+  const escapedPrefix = apiPrefix.replaceAll("/", "\\/");
+  if (!options.skipEventSource) await installOpenViewEventSource(page);
   const state = {
     policy: {
       schedule: "disabled" as Schedule,
@@ -99,6 +110,7 @@ export async function mockManageBackups(page: Page) {
     lastGoodReads: [] as URLSearchParams[],
     patches: [] as Record<string, unknown>[],
     queueRequests: [] as { name: string; key: string }[],
+    retryRequests: [] as { runId: string; key: string }[],
     replay: new Map<string, BackupRunFixture>(),
   };
   const status = () => ({
@@ -115,7 +127,7 @@ export async function mockManageBackups(page: Page) {
       (run) => run.installation === "current" && run.state === "queued",
     ).length,
   });
-  await page.route("**/api/backups/status", async (route) => {
+  await page.route(`**${apiPrefix}/backups/status`, async (route) => {
     if (route.request().method() === "GET") {
       state.statusReads += 1;
       await route.fulfill({
@@ -157,108 +169,176 @@ export async function mockManageBackups(page: Page) {
       state.policy.schedule === "disabled" ? null : "2026-10-09T18:00:00Z";
     await route.fulfill({ json: status() });
   });
-  await page.route(/\/api\/backups(?:\?.*)?$/, async (route) => {
-    if (route.request().method() === "POST") {
-      const body: Record<string, unknown> = route.request().postDataJSON();
-      const key = route.request().headers()["idempotency-key"] ?? "";
-      if (
-        Object.keys(body).length !== 1 ||
-        typeof body.name !== "string" ||
-        !body.name.trim() ||
-        body.name.length > 120 ||
-        !/^[A-Za-z0-9._:-]{1,128}$/.test(key)
-      )
-        throw new Error("Backup queue command violates its strict wire");
-      state.queueRequests.push({ name: body.name, key });
-      if (state.holdWrite) await state.holdWrite;
-      const previous = state.replay.get(key);
-      if (previous && previous.name !== body.name) {
+  await page.route(
+    new RegExp(`${escapedPrefix}\\/backups(?:\\?.*)?$`),
+    async (route) => {
+      if (route.request().method() === "POST") {
+        const body: Record<string, unknown> = route.request().postDataJSON();
+        const key = route.request().headers()["idempotency-key"] ?? "";
+        if (
+          Object.keys(body).length !== 1 ||
+          typeof body.name !== "string" ||
+          !body.name.trim() ||
+          body.name.length > 120 ||
+          !/^[A-Za-z0-9._:-]{1,128}$/.test(key)
+        )
+          throw new Error("Backup queue command violates its strict wire");
+        state.queueRequests.push({ name: body.name, key });
+        if (state.holdWrite) await state.holdWrite;
+        const previous = state.replay.get(key);
+        if (previous && previous.name !== body.name) {
+          await route.fulfill({
+            status: 409,
+            json: { detail: { code: "backup_idempotency_conflict" } },
+          });
+          return;
+        }
+        const run =
+          previous ??
+          backupRun(7, {
+            id: `00000000-0000-4000-8000-${String(900 + state.replay.size).padStart(12, "0")}`,
+            name: body.name,
+            state: "queued",
+            requested_at: "2026-10-08T12:00:00Z",
+            started_at: null,
+            finished_at: null,
+            reconciled_at: null,
+            schedule: state.policy.schedule,
+            retention_days: state.policy.retention_days,
+            snapshot_id: null,
+            manifest_sha256: null,
+            verified_at: null,
+          });
+        if (!previous) {
+          state.replay.set(key, run);
+          state.runs.unshift(run);
+        }
+        if (state.queueFailureAfterCommit) {
+          state.queueFailureAfterCommit = false;
+          await route.fulfill({
+            status: 503,
+            json: { detail: { code: "temporarily_unavailable" } },
+          });
+          return;
+        }
         await route.fulfill({
-          status: 409,
-          json: { detail: { code: "backup_idempotency_conflict" } },
+          status: 201,
+          headers: { Location: `${apiPrefix}/backups?run_id=${run.id}` },
+          json: run,
         });
         return;
       }
-      const run =
-        previous ??
-        backupRun(7, {
-          id: `00000000-0000-4000-8000-${String(900 + state.replay.size).padStart(12, "0")}`,
-          name: body.name,
-          state: "queued",
-          requested_at: "2026-10-08T12:00:00Z",
-          started_at: null,
-          finished_at: null,
-          reconciled_at: null,
-          schedule: state.policy.schedule,
-          retention_days: state.policy.retention_days,
-          snapshot_id: null,
-          manifest_sha256: null,
-          verified_at: null,
-        });
-      if (!previous) {
-        state.replay.set(key, run);
-        state.runs.unshift(run);
-      }
-      if (state.queueFailureAfterCommit) {
-        state.queueFailureAfterCommit = false;
+      const query = new URL(route.request().url()).searchParams;
+      const lastGood =
+        query.get("limit") === "1" &&
+        query.get("state") === "succeeded" &&
+        query.get("sort_by") === "finished_at";
+      (lastGood ? state.lastGoodReads : state.historyReads).push(query);
+      if (state.historyReadStatus !== 200) {
         await route.fulfill({
-          status: 503,
-          json: { detail: { code: "temporarily_unavailable" } },
+          status: state.historyReadStatus,
+          json: { detail: { code: "unavailable" } },
         });
         return;
       }
+      const search = (query.get("search") ?? "").toLowerCase();
+      const filtered = state.runs.filter(
+        (run) =>
+          [run.name, run.state, run.provenance, run.snapshot_id ?? ""].some(
+            (value) => value.toLowerCase().includes(search),
+          ) &&
+          ["state", "provenance", "installation", "run_id"].every(
+            (field) =>
+              !query.has(field) ||
+              query.get(field) ===
+                (field === "run_id"
+                  ? run.id
+                  : run[field as "state" | "provenance" | "installation"]),
+          ),
+      );
+      const sortBy = query.get("sort_by") ?? "requested_at";
+      const direction = query.get("sort_order") === "asc" ? 1 : -1;
+      filtered.sort(
+        (a, b) =>
+          direction *
+            String(a[sortBy as "requested_at" | "name"] ?? "").localeCompare(
+              String(b[sortBy as "requested_at" | "name"] ?? ""),
+            ) || a.id.localeCompare(b.id),
+      );
+      const limit = Number(query.get("limit") ?? 4);
+      const offset = Number(query.get("offset") ?? 0);
+      const items = filtered.slice(offset, offset + limit);
       await route.fulfill({
-        status: 201,
-        headers: { Location: `/api/backups?run_id=${run.id}` },
-        json: run,
+        json: pageOf(items, { limit, offset, total: filtered.length }),
       });
-      return;
-    }
-    const query = new URL(route.request().url()).searchParams;
-    const lastGood =
-      query.get("limit") === "1" &&
-      query.get("state") === "succeeded" &&
-      query.get("sort_by") === "finished_at";
-    (lastGood ? state.lastGoodReads : state.historyReads).push(query);
-    if (state.historyReadStatus !== 200) {
-      await route.fulfill({
-        status: state.historyReadStatus,
-        json: { detail: { code: "unavailable" } },
-      });
-      return;
-    }
-    const search = (query.get("search") ?? "").toLowerCase();
-    const filtered = state.runs.filter(
-      (run) =>
-        [run.name, run.state, run.provenance, run.snapshot_id ?? ""].some(
-          (value) => value.toLowerCase().includes(search),
-        ) &&
-        ["state", "provenance", "installation", "run_id"].every(
-          (field) =>
-            !query.has(field) ||
-            query.get(field) ===
-              (field === "run_id"
-                ? run.id
-                : run[field as "state" | "provenance" | "installation"]),
-        ),
+    },
+  );
+  if (basePath === "/server") {
+    await page.route(
+      new RegExp(`${escapedPrefix}\\/backups\\/([0-9a-f-]+)\\/retry$`, "i"),
+      async (route) => {
+        if (route.request().method() !== "POST") {
+          await route.fulfill({ status: 405 });
+          return;
+        }
+        const key = route.request().headers()["idempotency-key"] ?? "";
+        const match = new URL(route.request().url()).pathname.match(
+          /\/backups\/([0-9a-f-]+)\/retry$/i,
+        );
+        const runId = match?.[1] ?? "";
+        if (!runId || !/^[A-Za-z0-9._:-]{1,128}$/.test(key)) {
+          await route.fulfill({ status: 422 });
+          return;
+        }
+        const original = state.runs.find((run) => run.id === runId);
+        if (!original) {
+          await route.fulfill({
+            status: 404,
+            json: { detail: { code: "job_not_found" } },
+          });
+          return;
+        }
+        if (
+          original.state !== "failed" ||
+          original.installation !== "current"
+        ) {
+          await route.fulfill({
+            status: 409,
+            json: { detail: { code: "job_not_retryable" } },
+          });
+          return;
+        }
+        state.retryRequests.push({ runId, key });
+        const previous = state.replay.get(`retry:${runId}:${key}`);
+        const run =
+          previous ??
+          backupRun(8, {
+            id: `00000000-0000-4000-8000-${String(950 + state.replay.size).padStart(12, "0")}`,
+            name: original.name,
+            state: "queued",
+            requested_at: "2026-10-08T12:05:00Z",
+            started_at: null,
+            finished_at: null,
+            reconciled_at: null,
+            schedule: state.policy.schedule,
+            retention_days: state.policy.retention_days,
+            snapshot_id: null,
+            manifest_sha256: null,
+            verified_at: null,
+          });
+        if (!previous) {
+          state.replay.set(`retry:${runId}:${key}`, run);
+          state.runs.unshift(run);
+        }
+        await route.fulfill({
+          status: 201,
+          headers: { Location: `${apiPrefix}/backups?run_id=${run.id}` },
+          json: run,
+        });
+      },
     );
-    const sortBy = query.get("sort_by") ?? "requested_at";
-    const direction = query.get("sort_order") === "asc" ? 1 : -1;
-    filtered.sort(
-      (a, b) =>
-        direction *
-          String(a[sortBy as "requested_at" | "name"] ?? "").localeCompare(
-            String(b[sortBy as "requested_at" | "name"] ?? ""),
-          ) || a.id.localeCompare(b.id),
-    );
-    const limit = Number(query.get("limit") ?? 4);
-    const offset = Number(query.get("offset") ?? 0);
-    const items = filtered.slice(offset, offset + limit);
-    await route.fulfill({
-      json: pageOf(items, { limit, offset, total: filtered.length }),
-    });
-  });
-  await page.route("**/api/version", async (route) => {
+  }
+  await page.route(`**${apiPrefix}/version`, async (route) => {
     state.versionReads += 1;
     await route.fulfill({
       status: state.versionReadStatus,
@@ -362,8 +442,19 @@ export function readyBackupExport(
  * Browser-boundary fakes only. Real claim/HMAC/SQL/stream guarantees are owned
  * by the API/host tests; these observations never retain request secret bodies.
  */
-export async function mockManageBackupExports(page: Page, baseURL: string) {
-  const backups = await mockManageBackups(page);
+export type MockManageBackupExportsOptions = MockManageBackupsOptions & {
+  skipDefaultAuth?: boolean;
+};
+
+export async function mockManageBackupExports(
+  page: Page,
+  baseURL: string,
+  options: MockManageBackupExportsOptions = {},
+) {
+  const basePath = options.basePath ?? "";
+  const apiPrefix = `/api${basePath}`;
+  const escapedPrefix = apiPrefix.replaceAll("/", "\\/");
+  const backups = await mockManageBackups(page, options);
   const origin = new URL(baseURL).origin;
   const csrf = "synthetic-export-csrf";
   await page.context().addCookies([
@@ -486,37 +577,39 @@ export async function mockManageBackupExports(page: Page, baseURL: string) {
     return false;
   };
 
-  await page.route("**/api/auth/me", (route) =>
-    route.fulfill({
-      json: authMeBody({
-        id: state.actorId,
-        role: state.role,
-        access: [],
-        default_organization_blocked: null,
+  if (!options.skipDefaultAuth) {
+    await page.route("**/api/auth/me", (route) =>
+      route.fulfill({
+        json: authMeBody({
+          id: state.actorId,
+          role: state.role,
+          access: [],
+          default_organization_blocked: null,
+        }),
       }),
-    }),
-  );
-  await page.route("**/api/auth/session", async (route) => {
-    const held = state.holdSession;
-    state.holdSession = null;
-    if (held) {
-      held.enter();
-      await held.released;
-    }
-    await route.fulfill({
-      status: state.sessionError ? 503 : 200,
-      json: state.sessionError
-        ? { detail: "Session verification unavailable." }
-        : {
-            authenticated: true,
-            user_id: state.actorId,
-            organization_id: defaultOrganization.org_id,
-            default_organization_blocked: null,
-            setup_required: false,
-          },
+    );
+    await page.route("**/api/auth/session", async (route) => {
+      const held = state.holdSession;
+      state.holdSession = null;
+      if (held) {
+        held.enter();
+        await held.released;
+      }
+      await route.fulfill({
+        status: state.sessionError ? 503 : 200,
+        json: state.sessionError
+          ? { detail: "Session verification unavailable." }
+          : {
+              authenticated: true,
+              user_id: state.actorId,
+              organization_id: defaultOrganization.org_id,
+              default_organization_blocked: null,
+              setup_required: false,
+            },
+      });
     });
-  });
-  await page.route("**/api/backups/exports", async (route) => {
+  }
+  await page.route(`**${apiPrefix}/backups/exports`, async (route) => {
     if (route.request().method() !== "POST") {
       await route.fulfill({ status: 405 });
       return;
@@ -615,54 +708,59 @@ export async function mockManageBackupExports(page: Page, baseURL: string) {
       status: 201,
       headers: {
         "Cache-Control": "no-store",
-        Location: "/api/backups/exports/" + operation.id,
+        Location: `${apiPrefix}/backups/exports/${operation.id}`,
       },
       json: operation,
     });
   });
-  await page.route(/\/api\/backups\/exports\/[0-9a-f-]+$/i, async (route) => {
-    if (route.request().method() !== "GET") {
-      await route.fulfill({ status: 405 });
-      return;
-    }
-    const id = new URL(route.request().url()).pathname
-      .split("/")
-      .at(-1)!
-      .toLowerCase();
-    state.metadataReads.push({ id, actorId: state.actorId });
-    if (!(await administrator(route))) return;
-    if (state.readRefused) {
-      await route.fulfill({
-        status: 403,
-        headers: { "Cache-Control": "no-store" },
-        json: {
-          detail: { message: "Only administrators can review exports." },
-        },
-      });
-      return;
-    }
-    if (state.readError) {
-      await safeError(route, state.readError);
-      return;
-    }
-    const operation = state.operations.get(id);
-    if (!operation) {
-      await safeError(route, {
-        status: 404,
-        code: "export_not_found",
-        message: "This export is unavailable.",
-      });
-      return;
-    }
-    await route.fulfill({
-      headers: { "Cache-Control": "no-store" },
-      json: state.malformedMetadata
-        ? { ...operation, sha256: "invalid" }
-        : operation,
-    });
-  });
   await page.route(
-    /\/api\/backups\/exports\/[0-9a-f-]+\/download-admission$/,
+    new RegExp(`${escapedPrefix}\\/backups\\/exports\\/[0-9a-f-]+$`, "i"),
+    async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.fulfill({ status: 405 });
+        return;
+      }
+      const id = new URL(route.request().url()).pathname
+        .split("/")
+        .at(-1)!
+        .toLowerCase();
+      state.metadataReads.push({ id, actorId: state.actorId });
+      if (!(await administrator(route))) return;
+      if (state.readRefused) {
+        await route.fulfill({
+          status: 403,
+          headers: { "Cache-Control": "no-store" },
+          json: {
+            detail: { message: "Only administrators can review exports." },
+          },
+        });
+        return;
+      }
+      if (state.readError) {
+        await safeError(route, state.readError);
+        return;
+      }
+      const operation = state.operations.get(id);
+      if (!operation) {
+        await safeError(route, {
+          status: 404,
+          code: "export_not_found",
+          message: "This export is unavailable.",
+        });
+        return;
+      }
+      await route.fulfill({
+        headers: { "Cache-Control": "no-store" },
+        json: state.malformedMetadata
+          ? { ...operation, sha256: "invalid" }
+          : operation,
+      });
+    },
+  );
+  await page.route(
+    new RegExp(
+      `${escapedPrefix}\\/backups\\/exports\\/[0-9a-f-]+\\/download-admission$`,
+    ),
     async (route) => {
       if (route.request().method() !== "POST") {
         await route.fulfill({ status: 405 });
@@ -730,7 +828,7 @@ export async function mockManageBackupExports(page: Page, baseURL: string) {
         held.enter();
         await held.released;
       }
-      const path = "/api/backups/exports/" + id + "/content";
+      const path = `${apiPrefix}/backups/exports/${id}/content`;
       await route.fulfill({
         headers: {
           "Cache-Control": "no-store",
@@ -763,7 +861,9 @@ export async function mockManageBackupExports(page: Page, baseURL: string) {
         entry.outcome === "pending",
     );
     if (
-      !/^\/api\/backups\/exports\/[0-9a-f-]+\/content$/.test(path) ||
+      !new RegExp(
+        `^${escapedPrefix}\\/backups\\/exports\\/[0-9a-f-]+\\/content$`,
+      ).test(path) ||
       !observation
     ) {
       response.writeHead(404, { "Cache-Control": "no-store" });
@@ -878,7 +978,7 @@ export async function mockManageBackupExports(page: Page, baseURL: string) {
     throw new Error("The native content fixture has no owned loopback port.");
   }
   await page.route(
-    /\/api\/backups\/exports\/[0-9a-f-]+\/content$/,
+    new RegExp(`${escapedPrefix}\\/backups\\/exports\\/[0-9a-f-]+\\/content$`),
     async (route) => {
       const request = route.request();
       const original = new URL(request.url());

@@ -83,7 +83,7 @@ const installationStatusSchema = z
 // four parts in R1 order with their status words, the version and the time of
 // the readiness check the server used. A word this page does not know is kept
 // as `unknown`, so the row shows "—" instead of the page failing (D2.3).
-const systemStatusSchema = z
+export const systemStatusSchema = z
   .object({
     parts: z.array(
       z
@@ -108,7 +108,7 @@ export type SystemStatus = z.output<typeof systemStatusSchema>;
 // GET /api/system/usage: the installation owner's live figures (LU-C1), one
 // sample plus the 15-minute history that produced it. The percentages are
 // 0 to 100 as the server samples them, so the charts can pin their scales.
-const systemUsageSchema = z
+export const systemUsageSchema = z
   .object({
     sampled_at: instant,
     collecting_since: instant,

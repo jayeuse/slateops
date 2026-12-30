@@ -49,6 +49,8 @@ export type SignedInIdentity = {
   access?: readonly AccessRow[];
   /** Owns the installation; defaults to true for an administrator. */
   operator?: boolean;
+  /** Deployment mode reported by /api/auth/me; defaults to on_premise. */
+  deployment_mode?: "on_premise" | "cloud";
 };
 
 /**
@@ -66,6 +68,7 @@ export function authMeBody(
     access?: readonly unknown[];
     default_organization_blocked?:
       "mfa_required" | "ip_not_allowed" | "organization_required" | null;
+    deployment_mode?: "on_premise" | "cloud";
     memberships?: readonly MembershipBody[];
     pending_invitations?: readonly (MembershipBody & {
       id: string;
@@ -80,6 +83,7 @@ export function authMeBody(
     role,
     access = [],
     default_organization_blocked = null,
+    deployment_mode = "on_premise",
     memberships,
     pending_invitations = [],
     current_organization,
@@ -98,6 +102,7 @@ export function authMeBody(
   return {
     username: "signed_in_person",
     operator: role === "admin",
+    deployment_mode,
     display_name: null,
     avatar_file_id: null,
     ...account,
@@ -187,6 +192,69 @@ export async function signedInAs(
   await target.route("**/api/auth/me", (route) =>
     route.fulfill({ json: authMeBody(identity) }),
   );
+}
+
+/**
+ * Signs in the cloud server admin (operator with deployment_mode "cloud", no
+ * organization, and optional MFA assurance level).
+ */
+export async function signedInAsServerAdmin(
+  target: Page | BrowserContext,
+  options: {
+    id?: string;
+    assuranceLevel?: "aal1" | "aal2";
+    factors?: readonly {
+      id: string;
+      factor_type: string;
+      status: "verified" | "unverified";
+    }[];
+  } = {},
+): Promise<void> {
+  const userId = options.id ?? "00000000-0000-4000-8000-000000000901";
+  let assuranceLevel = options.assuranceLevel ?? "aal2";
+  const factors = options.factors ?? [
+    {
+      id: "00000000-0000-4000-8000-000000000902",
+      factor_type: "totp",
+      status: "verified" as const,
+    },
+  ];
+  await signedInSession(target, userId, { organizationId: null });
+  await target.route("**/api/auth/me", (route) =>
+    route.fulfill({
+      json: authMeBody({
+        id: userId,
+        username: "server_admin",
+        role: null,
+        operator: true,
+        deployment_mode: "cloud",
+        memberships: [],
+        pending_invitations: [],
+        current_organization: null,
+        default_organization_blocked: null,
+      }),
+    }),
+  );
+  await target.route("**/api/auth/mfa", (route) =>
+    route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: {
+        user_id: userId,
+        assurance_level: assuranceLevel,
+        required: true,
+        policy_required: true,
+        required_since: null,
+        enrollment_deadline: null,
+        factors: [...factors],
+      },
+    }),
+  );
+  await target.route("**/api/auth/mfa/factors/*/verification", (route) => {
+    assuranceLevel = "aal2";
+    return route.fulfill({
+      json: { verified: true, access_token: null },
+    });
+  });
 }
 
 /**

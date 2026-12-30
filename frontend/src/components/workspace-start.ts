@@ -1,5 +1,5 @@
 import { listOpenViewDataSources } from "@/components/systems/openview/adapters/views-api";
-import { getAuthMe } from "@/lib/auth-api";
+import { getAuthMe, isServerAdmin } from "@/lib/auth-api";
 import { PASSWORD_CHANGE_ROUTE } from "@/lib/password-change-signal";
 import { readUserPreferences } from "@/lib/user-theme-preferences";
 import { accessNavigationFor } from "./workspace-navigation";
@@ -16,6 +16,7 @@ const preferredRoutes = {
 type StartRoute =
   | (typeof preferredRoutes)[keyof typeof preferredRoutes]
   | "/access?view=groups"
+  | "/server"
   | typeof PASSWORD_CHANGE_ROUTE;
 
 /**
@@ -29,6 +30,7 @@ export async function workspaceStartRoute(): Promise<StartRoute> {
     const identity = await getAuthMe();
     // A temporary password comes first; every other read is refused.
     if (identity.passwordChangeRequired) return PASSWORD_CHANGE_ROUTE;
+    if (isServerAdmin(identity)) return "/server";
     const preference = await readUserPreferences(identity.id);
     // The request can settle after a different person signs in. Admission and
     // ownership use a fresh identity, not the identity captured at its start.

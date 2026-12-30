@@ -281,8 +281,10 @@ export function PersonSecurity({
     return null;
   }
 
-  // Two-step as recorded by the last read: Off has nothing to reset.
-  const resettable = (data?.status.verified_factor_count ?? 0) > 0;
+  // Two-step as recorded by the last read: Off has nothing to reset. Null is
+  // not known here, so the server decides.
+  const factorCount = data?.status.verified_factor_count;
+  const resettable = factorCount === null || (factorCount ?? 0) > 0;
   const outcome = (
     <>
       {notice ? (
@@ -378,11 +380,13 @@ export function PersonSecurity({
         )
       ) : (
         <>
-          <Badge variant="secondary">
-            {data.status.verified_factor_count === 0
-              ? "Two-step verification: Off"
-              : "Two-step verification: On"}
-          </Badge>
+          {data.status.verified_factor_count === null ? null : (
+            <Badge variant="secondary">
+              {data.status.verified_factor_count === 0
+                ? "Two-step verification: Off"
+                : "Two-step verification: On"}
+            </Badge>
+          )}
           {!data.status.target_eligible ? (
             <Alert variant="warning">
               This person is not eligible for security actions. Invited people

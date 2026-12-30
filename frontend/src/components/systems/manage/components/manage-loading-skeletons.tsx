@@ -428,7 +428,13 @@ export function ProcessRowsSkeleton({ rows = 3 }: { rows?: number }) {
  * state rows and the section's static heading with job rows. The caller
  * passes the real "Open Jobs" link as a child, so it renders at once.
  */
-export function WorkersSkeleton({ children }: { children?: ReactNode }) {
+export function WorkersSkeleton({
+  heading = "In this organization",
+  children,
+}: {
+  heading?: string;
+  children?: ReactNode;
+}) {
   return (
     <div aria-hidden="true" className="flex min-w-0 flex-col gap-4 text-sm">
       <ul className="flex min-w-0 flex-col gap-2">
@@ -444,7 +450,7 @@ export function WorkersSkeleton({ children }: { children?: ReactNode }) {
       </ul>
       <div className="flex min-w-0 flex-col gap-2">
         <span className="text-muted-foreground text-xs font-medium">
-          In this organization
+          {heading}
         </span>
         <ul className="flex min-w-0 flex-col gap-2">
           {Array.from({ length: 2 }, (_, row) => (

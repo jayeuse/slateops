@@ -13,7 +13,7 @@ const backupStateSchema = z.enum([
   "failed",
   "interrupted",
 ]);
-const backupRunSchema = z.object({
+export const backupRunSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   provenance: z.enum(["manual", "scheduled"]),
@@ -35,7 +35,7 @@ const policyFields = {
   schedule: backupScheduleSchema,
   retention_days: retentionSchema,
 };
-const backupStatusSchema = z.object({
+export const backupStatusSchema = z.object({
   policy: z.object({
     ...policyFields,
     revision: z.number().int().positive(),
@@ -56,21 +56,21 @@ const backupStatusSchema = z.object({
   active_run: backupRunSchema.nullable(),
   queued_count: z.number().int().nonnegative(),
 });
-const backupPatchSchema = z
+export const backupPatchSchema = z
   .object({
     revision: z.number().int().positive(),
     ...z.object(policyFields).partial().shape,
   })
   .strict()
   .refine((patch) => Object.keys(patch).length > 1);
-const backupsSchema = z.object({
+export const backupsSchema = z.object({
   items: z.array(backupRunSchema),
   pagination: z.object({
     ...wirePaginationShape,
     limit: z.number().int().positive(),
   }),
 });
-const versionSchema = z.object({
+export const versionSchema = z.object({
   current_version: z.string().min(1),
   status: z.enum(["unknown", "available", "current", "unavailable", "stale"]),
   latest_version: z.string().nullable(),
@@ -90,8 +90,11 @@ const backupNameSchema = z
   .min(1)
   .max(120)
   .refine((name) => !/[\p{C}\p{Zl}\p{Zp}]/u.test(name));
-const backupCreateSchema = z.object({ name: backupNameSchema }).strict();
-const exportIdSchema = z.uuid();
+export const backupCreateSchema = z.object({ name: backupNameSchema }).strict();
+export const idempotencyKeySchema = z
+  .string()
+  .regex(/^[A-Za-z0-9._:-]{1,128}$/);
+export const exportIdSchema = z.uuid();
 const exportPassphraseSchema = z
   .string()
   .refine(
@@ -102,7 +105,7 @@ const exportPassphraseSchema = z
       value.trim() === value &&
       !/[\p{C}\p{Z}]/u.test(value.replaceAll(" ", "")),
   );
-const exportCreateSchema = z
+export const exportCreateSchema = z
   .object({
     backup_run_id: z.uuid(),
     passphrase: exportPassphraseSchema,
@@ -111,7 +114,7 @@ const exportCreateSchema = z
 const exportTimeSchema = timeSchema.refine((value) =>
   /(?:Z|\+00:00)$/.test(value),
 );
-const exportResponseSchema = z
+export const exportResponseSchema = z
   .object({
     id: exportIdSchema,
     backup_run_id: z.uuid(),
@@ -161,7 +164,7 @@ const exportResponseSchema = z
         : value.failure_code === null)
     );
   });
-const exportAdmissionRequestSchema = z
+export const exportAdmissionRequestSchema = z
   .object({
     password: z.string().refine((value) => {
       const length = Array.from(value).length;
@@ -169,7 +172,7 @@ const exportAdmissionRequestSchema = z
     }),
   })
   .strict();
-const exportAdmissionSchema = z
+export const exportAdmissionSchema = z
   .object({ expires_at: exportTimeSchema })
   .strict();
 
@@ -272,26 +275,33 @@ export function updateManageBackupPolicy(
     signal,
   });
 }
+export function backupListSearchParams(
+  request: ManageBackupsRequest,
+): URLSearchParams {
+  const params = new URLSearchParams({ deleted: "exclude" });
+  for (const [key, value] of Object.entries(request))
+    if (value !== undefined && value !== "all") params.set(key, String(value));
+  return params;
+}
 export function listManageBackups(
   request: ManageBackupsRequest,
   signal?: AbortSignal,
 ) {
-  const params = new URLSearchParams({ deleted: "exclude" });
-  for (const [key, value] of Object.entries(request))
-    if (value !== undefined && value !== "all") params.set(key, String(value));
-  return apiFetch(`/backups?${params}`, backupsSchema, {
-    cache: "no-store",
-    signal,
-  });
+  return apiFetch(
+    `/backups?${backupListSearchParams(request)}`,
+    backupsSchema,
+    {
+      cache: "no-store",
+      signal,
+    },
+  );
 }
 export function queueManageBackup(
   name: string,
   idempotencyKey: string,
   signal?: AbortSignal,
 ) {
-  z.string()
-    .regex(/^[A-Za-z0-9._:-]{1,128}$/)
-    .parse(idempotencyKey);
+  idempotencyKeySchema.parse(idempotencyKey);
   return apiFetch("/backups", backupRunSchema, {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
@@ -308,9 +318,7 @@ export function queueManageBackupExport(
   idempotencyKey: string,
   signal?: AbortSignal,
 ) {
-  z.string()
-    .regex(/^[A-Za-z0-9._:-]{1,128}$/)
-    .parse(idempotencyKey);
+  idempotencyKeySchema.parse(idempotencyKey);
   return apiFetch("/backups/exports", exportResponseSchema, {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },

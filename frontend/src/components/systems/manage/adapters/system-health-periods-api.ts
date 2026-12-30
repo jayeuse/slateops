@@ -27,7 +27,7 @@ const healthPeriodSchema = z
 // GET /api/system/health-periods (API contract S5, S5-C3): the same answer for
 // everyone; periods still going first, then ended ones by end time, newest
 // first. `oldest_sample_at` tells how far back the history reaches.
-const healthPeriodsPageSchema = z
+export const healthPeriodsPageSchema = z
   .object({
     items: z.array(healthPeriodSchema),
     pagination: z
@@ -41,25 +41,21 @@ const healthPeriodsPageSchema = z
 
 export type HealthPeriodsPage = z.output<typeof healthPeriodsPageSchema>;
 
-/**
- * One page of the last 30 days. As for the status read, `background` is the
- * 60-second refresh and never renews an idle session; opening the page and
- * a later page are the person's (`person`).
- */
-export async function listSystemHealthPeriods(
-  page: { limit: number; offset: number },
-  origin: "person" | "background",
-  signal?: AbortSignal,
-): Promise<HealthPeriodsPage> {
-  const query = new URLSearchParams({
+type HealthPeriodsPageRequest = { limit: number; offset: number };
+
+/** The query of one page of periods. */
+export function healthPeriodsQuery(page: HealthPeriodsPageRequest): string {
+  return new URLSearchParams({
     limit: String(page.limit),
     offset: String(page.offset),
-  });
-  const result = await apiFetch(
-    `/system/health-periods?${query}`,
-    healthPeriodsPageSchema,
-    { cache: "no-store", signal, refreshOnUnauthorized: origin === "person" },
-  );
+  }).toString();
+}
+
+/** Refuses an answer that is not the requested page of the contract. */
+export function checkedHealthPeriods(
+  result: HealthPeriodsPage,
+  page: HealthPeriodsPageRequest,
+): HealthPeriodsPage {
   const p = result.pagination;
   if (
     !pageAnswers(p, page) ||
@@ -73,6 +69,24 @@ export async function listSystemHealthPeriods(
   )
     throw apiContractError(result);
   return result;
+}
+
+/**
+ * One page of the last 30 days. As for the status read, `background` is the
+ * 60-second refresh and never renews an idle session; opening the page and
+ * a later page are the person's (`person`).
+ */
+export async function listSystemHealthPeriods(
+  page: HealthPeriodsPageRequest,
+  origin: "person" | "background",
+  signal?: AbortSignal,
+): Promise<HealthPeriodsPage> {
+  const result = await apiFetch(
+    `/system/health-periods?${healthPeriodsQuery(page)}`,
+    healthPeriodsPageSchema,
+    { cache: "no-store", signal, refreshOnUnauthorized: origin === "person" },
+  );
+  return checkedHealthPeriods(result, page);
 }
 
 /**

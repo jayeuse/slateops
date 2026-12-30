@@ -377,7 +377,8 @@ export function endAllAccessRemoteSessions(signal?: AbortSignal) {
 const personSecuritySchema = z
   .object({
     user_id: z.uuid(),
-    verified_factor_count: z.number().int().nonnegative(),
+    // Null when the organization may not see the devices of the account.
+    verified_factor_count: z.number().int().nonnegative().nullable(),
     target_eligible: z.boolean(),
     smtp_configured: z.boolean(),
   })

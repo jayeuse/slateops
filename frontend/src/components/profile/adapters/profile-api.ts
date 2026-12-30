@@ -10,6 +10,7 @@ import {
   accessEntrySchema,
   accountRoleSchema,
   defaultOrganizationBlockedSchema,
+  deploymentModeSchema,
   membershipSchema,
   type AccountRole,
 } from "@/lib/auth-api";
@@ -58,6 +59,7 @@ const accountSchema = selfSchema.omit({
 });
 const profileSchema = selfSchema.extend({
   operator: z.boolean(),
+  deployment_mode: deploymentModeSchema.default("on_premise"),
   default_organization_blocked: defaultOrganizationBlockedSchema,
   password_change_required: z.boolean(),
   account: accountSchema,

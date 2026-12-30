@@ -36,17 +36,16 @@ import {
 } from "../../shared/components/filter-bar";
 import {
   backupStateLabels,
-  listManageBackups,
   type ManageBackupRun,
   type ManageBackupsRequest,
 } from "../adapters/backup-api";
 import { backupRunStatus } from "../domain/backup-rules";
 import { tintRowClassName } from "../../shared/components/row-open-button";
 import { StatusWord } from "@/components/ui/status-word";
+import { useBackupEnvironment } from "./backup-environment";
 import { formatBackupTime, useWorkspaceRegion } from "./backup-time";
 import { useBackupPause } from "./backup-pause-note";
 import { BackupHistorySkeleton } from "./manage-loading-skeletons";
-import { manageKeys } from "../adapters/manage-queries";
 import {
   useAdmittedWorkspaceScope,
   useVerifiedWorkspaceUserId,
@@ -162,6 +161,7 @@ export function BackupHistoryList({
   onOpen: (run: ManageBackupRun) => void;
 }) {
   "use no memo"; // TanStack's mutable virtualizer must be read on every range update.
+  const env = useBackupEnvironment();
   const pause = useBackupPause();
   const id = useId();
   const region = useWorkspaceRegion();
@@ -247,7 +247,7 @@ export function BackupHistoryList({
       cursor: string | null;
       signal: AbortSignal;
     }): Promise<InfinitePage<ManageBackupRun>> => {
-      const next = await listManageBackups(
+      const next = await env.api.list(
         { ...requestRef.current, limit: FULL_PAGE_SIZE, offset },
         signal,
       );
@@ -260,14 +260,14 @@ export function BackupHistoryList({
         totalIsCapped: p.total_is_capped,
       };
     },
-    [],
+    [env.api],
   );
   const handleAccessLost = useCallback(
     (error: Parameters<typeof recordListDenial>[2]) => {
-      recordListDenial(client, [manageKeys.backups()], error);
+      recordListDenial(client, [env.keys.backups()], error);
       onAccessLost?.();
     },
-    [client, onAccessLost],
+    [client, env.keys, onAccessLost],
   );
   const explicitRefreshRef = useRef(false);
   const refreshPageOne = useCallback(async () => {
@@ -320,6 +320,7 @@ export function BackupHistoryList({
   useInfiniteListLiveUpdates(
     list.notifyUpdate,
     (event) => event.entity === "backup_runs" && { ownable: false },
+    { enabled: env.liveUpdates },
   );
 
   const order: BackupOrder =
@@ -545,7 +546,7 @@ export function BackupHistoryList({
           <ReadError
             message={
               failure === "denied"
-                ? "Only the installation owner can review backups."
+                ? `Only the ${env.actorLabel} can review backups.`
                 : "Backup history could not be loaded."
             }
             reference={failure === "denied" ? null : failureReference}

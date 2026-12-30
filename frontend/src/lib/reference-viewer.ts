@@ -1,3 +1,5 @@
+import { isServerAdmin, type AuthMe } from "@/lib/auth-api";
+
 /**
  * Who reads an error reference (D6, docs/specs/system-health.md): the words
  * on an error code name the person to send it to, and that depends on the
@@ -10,11 +12,15 @@ export type ReferenceViewer = "member" | "admin" | "owner";
 /**
  * The viewer from the identity: the current membership role of the bound
  * organization, the same test as the Jobs tab. The installation owner wins
- * only as an admin of this organization (`installationOwnerFor`).
+ * only as an admin of this organization (`installationOwnerFor`); the server
+ * admin of the cloud has no organization and is that person too.
  */
 export function referenceViewerFor(
-  identity: { role: string | null; operator: boolean } | undefined,
+  identity:
+    | (Pick<AuthMe, "operator" | "deploymentMode"> & { role: string | null })
+    | undefined,
 ): ReferenceViewer {
+  if (isServerAdmin(identity)) return "owner";
   if (identity?.role !== "admin") return "member";
   return identity.operator ? "owner" : "admin";
 }

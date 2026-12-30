@@ -17,6 +17,7 @@ const routes = [
   "/access",
   "/manage",
   "/platform",
+  "/server",
   "/settings",
   "/settings/appearance",
   "/preferences",

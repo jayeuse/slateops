@@ -130,6 +130,7 @@ test("loads the authenticated user's role and compact access levels", async () =
       currentOrganization: organization,
       organizationOwner: false,
       operator: false,
+      deploymentMode: "on_premise",
       passwordChangeRequired: false,
     });
     expect(requests.map(({ input }) => input)).toEqual(["/api/auth/me"]);

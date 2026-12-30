@@ -3,12 +3,15 @@
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { User } from "lucide-react";
 import {
   GuardedWorkspaceLink,
   useWorkspaceNavigationGuard,
   useWorkspaceNavigationRequest,
 } from "@/components/workspace-navigation-guard";
+import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
+import { isServerAdmin } from "@/lib/auth-api";
 import { useBeforeUnload } from "@/components/use-before-unload";
 import { Button } from "@/components/ui/button";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
@@ -38,6 +41,7 @@ export default function AccountSettings() {
   const editor = useIdentityEditor();
   const security = useAccountSecurity();
   const region = useSettingsRegion();
+  const identity = useQuery(authMeOptions());
   const identityTitleId = useId();
   const securityTitleId = useId();
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
@@ -81,12 +85,15 @@ export default function AccountSettings() {
         >
           Account settings
         </h1>
-        <Button asChild variant="outline">
-          <GuardedWorkspaceLink href={"/profile" as Route}>
-            <User aria-hidden="true" />
-            View your profile
-          </GuardedWorkspaceLink>
-        </Button>
+        {/* No other person sees the cloud server admin: no profile page. */}
+        {isServerAdmin(identity.data) ? null : (
+          <Button asChild variant="outline">
+            <GuardedWorkspaceLink href={"/profile" as Route}>
+              <User aria-hidden="true" />
+              View your profile
+            </GuardedWorkspaceLink>
+          </Button>
+        )}
       </header>
       <div
         role="region"

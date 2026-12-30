@@ -326,6 +326,22 @@ export function BackupPanel({
           onBack={backToList}
           exportButtonRef={exportOpener}
           exportPending={maintenance.pending}
+          retryPending={maintenance.pending}
+          onRetry={
+            maintenance.retryBackup
+              ? (source) => {
+                  const retryBackup = maintenance.retryBackup;
+                  if (!retryBackup) return;
+                  void retryBackup(source).then((queued) => {
+                    if (!queued) return;
+                    markBackupQueued();
+                    setSelectedId(null);
+                    setOpenedRun(null);
+                    setListResetToken((value) => value + 1);
+                  });
+                }
+              : null
+          }
           onPrepareExport={
             maintenance.exportAllowed
               ? (source) => {

@@ -3142,5 +3142,149 @@
     "function": "listSandboxLiveModuleFields",
     "method": "GET",
     "path": "/api/fields"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",
+    "function": "downloadServerDiagnostics",
+    "method": "GET",
+    "path": "/api/server/diagnostics"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",
+    "function": "getServerJobs",
+    "method": "GET",
+    "path": "/api/server/jobs"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",
+    "function": "getServerNotificationUnreadCount",
+    "method": "GET",
+    "path": "/api/server/notifications/unread-count"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",
+    "function": "getServerStatus",
+    "method": "GET",
+    "path": "/api/server/status"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",
+    "function": "getServerUsage",
+    "method": "GET",
+    "path": "/api/server/usage"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",
+    "function": "listServerErrors",
+    "method": "GET",
+    "path": "/api/server/errors"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",
+    "function": "listServerHealthPeriods",
+    "method": "GET",
+    "path": "/api/server/health-periods"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",
+    "function": "listServerNotifications",
+    "method": "GET",
+    "path": "/api/server/notifications"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",
+    "function": "markAllServerNotificationsRead",
+    "method": "POST",
+    "path": "/api/server/notifications/read-all"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",
+    "function": "markServerNotificationRead",
+    "method": "POST",
+    "path": "/api/server/notifications/{param}/read"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "admitServerBackupExportDownload",
+    "method": "POST",
+    "path": "/api/server/backups/exports/{param}/download-admission"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "getServerBackupExport",
+    "method": "GET",
+    "path": "/api/server/backups/exports/{param}"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "getServerBackupStatus",
+    "method": "GET",
+    "path": "/api/server/backups/status"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "getServerEmailStatus",
+    "method": "GET",
+    "path": "/api/server/email"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "getServerRules",
+    "method": "GET",
+    "path": "/api/server/rules"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "getServerVersion",
+    "method": "GET",
+    "path": "/api/server/version"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "listServerAuditLogs",
+    "method": "GET",
+    "path": "/api/server/audit-logs"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "listServerBackups",
+    "method": "GET",
+    "path": "/api/server/backups"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "listServerSecurityEvents",
+    "method": "GET",
+    "path": "/api/server/security-events"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "queueServerBackup",
+    "method": "POST",
+    "path": "/api/server/backups"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "queueServerBackupExport",
+    "method": "POST",
+    "path": "/api/server/backups/exports"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "retryServerBackup",
+    "method": "POST",
+    "path": "/api/server/backups/{param}/retry"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "updateServerBackupPolicy",
+    "method": "PATCH",
+    "path": "/api/server/backups/status"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-maintenance-api.ts",
+    "function": "updateServerRules",
+    "method": "PATCH",
+    "path": "/api/server/rules"
   }
 ]

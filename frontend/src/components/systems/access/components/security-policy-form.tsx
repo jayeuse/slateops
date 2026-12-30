@@ -245,6 +245,304 @@ function SelectRow({
   );
 }
 
+export type InstallationPolicyKey =
+  | "minimumLength"
+  | "requireMixedCase"
+  | "requireNumber"
+  | "timeout"
+  | "absoluteLifetime"
+  | "concurrentLimit"
+  | "sessionRetention"
+  | "eventRetention"
+  | "loginThreshold"
+  | "loginWindow"
+  | "loginCooldown";
+export type InstallationPolicyFields = Pick<
+  SecuritySettingsFormFields,
+  InstallationPolicyKey
+>;
+export type InstallationPolicyErrors = Partial<
+  Record<InstallationPolicyKey, string>
+>;
+export type InstallationPolicyChange = <K extends InstallationPolicyKey>(
+  key: K,
+  value: SecuritySettingsFormFields[K],
+) => void;
+
+type InstallationNumberKey =
+  | "minimumLength"
+  | "absoluteLifetime"
+  | "concurrentLimit"
+  | "sessionRetention"
+  | "eventRetention"
+  | "mfaGrace"
+  | "loginThreshold"
+  | "loginWindow"
+  | "loginCooldown";
+
+function NumberPolicyRow({
+  id,
+  label,
+  minimum,
+  maximum,
+  value,
+  error,
+  onChange,
+  note,
+}: {
+  id: string;
+  label: string;
+  minimum: number;
+  maximum: number;
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+  /** A hint under the field, or the id of a group hint it reads. */
+  note?: { id: string; text?: ReactNode };
+}) {
+  return (
+    <Field data-invalid={Boolean(error)} className={rowClassName}>
+      <FieldLabel htmlFor={id} className={rowLabelClassName}>
+        {label}
+      </FieldLabel>
+      <Input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={minimum}
+        max={maximum}
+        step={1}
+        className={cn("w-full md:w-28", hideNumberSpinners)}
+        value={value}
+        aria-invalid={Boolean(error)}
+        aria-describedby={
+          [error ? `${id}-error` : null, note?.id].filter(Boolean).join(" ") ||
+          undefined
+        }
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <FieldError id={`${id}-error`} className={rowNoteClassName}>
+        {error}
+      </FieldError>
+      {note?.text ? (
+        <p
+          id={note.id}
+          className={cn("text-muted-foreground text-sm", rowNoteClassName)}
+        >
+          {note.text}
+        </p>
+      ) : null}
+    </Field>
+  );
+}
+
+/** The session idle timeout selector shared by Access policy and server rules. */
+export function SessionTimeoutRow({
+  value,
+  error,
+  onChange,
+}: {
+  value: InstallationPolicyFields["timeout"];
+  error?: string;
+  onChange: (value: InstallationPolicyFields["timeout"]) => void;
+}) {
+  return (
+    <SelectRow
+      id="session-timeout"
+      label="Session timeout"
+      value={value}
+      error={error}
+      options={["15 minutes", "30 minutes", "60 minutes", "8 hours"]}
+      onChange={(next) => onChange(next as InstallationPolicyFields["timeout"])}
+    />
+  );
+}
+
+/** Password, session limit, retention, and sign-in protection controls. */
+export function InstallationPolicyControls({
+  current,
+  savedSessionRetention,
+  savedEventRetention,
+  errors,
+  changeSetting,
+}: {
+  current: InstallationPolicyFields;
+  savedSessionRetention: string;
+  savedEventRetention: string;
+  errors: InstallationPolicyErrors;
+  changeSetting: InstallationPolicyChange;
+}) {
+  const shorter = (key: "sessionRetention" | "eventRetention", saved: string) =>
+    current[key].trim() !== "" && Number(current[key]) < Number(saved);
+  const retentionShortened =
+    shorter("sessionRetention", savedSessionRetention) ||
+    shorter("eventRetention", savedEventRetention);
+
+  return (
+    <>
+      <PolicyGroup
+        legend="Password requirements"
+        describedBy="password-rules-description"
+      >
+        <NumberPolicyRow
+          id="password-minimum"
+          label="Minimum password length"
+          minimum={12}
+          maximum={128}
+          value={current.minimumLength}
+          error={errors.minimumLength}
+          onChange={(value) => changeSetting("minimumLength", value)}
+          note={{
+            id: "password-rules-description",
+            text: "Use 12–128 characters. Common passwords are rejected. These rules apply when a password is next set or changed; existing passwords stay unchanged.",
+          }}
+        />
+        <CheckboxRow
+          id="password-mixed-case"
+          label="Require uppercase and lowercase letters"
+          checked={current.requireMixedCase}
+          onChange={(value) => changeSetting("requireMixedCase", value)}
+        />
+        <CheckboxRow
+          id="password-number"
+          label="Require a number"
+          checked={current.requireNumber}
+          onChange={(value) => changeSetting("requireNumber", value)}
+        />
+      </PolicyGroup>
+
+      <PolicyGroup legend="Session limits">
+        <SelectRow
+          id="session-absolute-mode"
+          label="Longest session"
+          value={current.absoluteLifetime === "Off" ? "Off" : "Limited"}
+          options={["Off", "Limited"]}
+          onChange={(value) =>
+            changeSetting("absoluteLifetime", value === "Off" ? "Off" : "")
+          }
+        />
+        {current.absoluteLifetime !== "Off" && (
+          <NumberPolicyRow
+            id="session-absolute-minutes"
+            label="Lifetime (minutes)"
+            minimum={1}
+            maximum={43200}
+            value={current.absoluteLifetime}
+            error={errors.absoluteLifetime}
+            onChange={(value) => changeSetting("absoluteLifetime", value)}
+          />
+        )}
+        <p
+          className={cn("text-muted-foreground text-sm", fieldColumnClassName)}
+        >
+          Limit the total time from sign-in, even while the session stays
+          active.
+        </p>
+        <SelectRow
+          id="session-cap-mode"
+          label="Sessions per person"
+          value={current.concurrentLimit === "Off" ? "Off" : "Limited"}
+          options={["Off", "Limited"]}
+          onChange={(value) =>
+            changeSetting("concurrentLimit", value === "Off" ? "Off" : "")
+          }
+        />
+        {current.concurrentLimit !== "Off" && (
+          <NumberPolicyRow
+            id="session-cap"
+            label="Maximum sessions"
+            minimum={1}
+            maximum={100}
+            value={current.concurrentLimit}
+            error={errors.concurrentLimit}
+            onChange={(value) => changeSetting("concurrentLimit", value)}
+          />
+        )}
+        <p
+          className={cn("text-muted-foreground text-sm", fieldColumnClassName)}
+        >
+          Applies when sign-in completes.
+        </p>
+      </PolicyGroup>
+
+      <PolicyGroup
+        legend="Retention"
+        describedBy={
+          retentionShortened ? "security-retention-description" : undefined
+        }
+      >
+        <NumberPolicyRow
+          id="session-retention-days"
+          label="Keep session history (days)"
+          minimum={1}
+          maximum={3650}
+          value={current.sessionRetention}
+          error={errors.sessionRetention}
+          onChange={(value) => changeSetting("sessionRetention", value)}
+        />
+        <NumberPolicyRow
+          id="security-event-retention-days"
+          label="Keep security events (days)"
+          minimum={1}
+          maximum={3650}
+          value={current.eventRetention}
+          error={errors.eventRetention}
+          onChange={(value) => changeSetting("eventRetention", value)}
+        />
+        {retentionShortened ? (
+          <Alert
+            id="security-retention-description"
+            variant="warning"
+            role="note"
+          >
+            Shortening a period can make older sessions or security events
+            eligible for deletion at the next cleanup.
+          </Alert>
+        ) : null}
+      </PolicyGroup>
+
+      <PolicyGroup
+        legend="Sign-in attempts"
+        describedBy="login-policy-description"
+      >
+        <NumberPolicyRow
+          id="login-threshold"
+          label="Failed attempts before lockout"
+          minimum={1}
+          maximum={100}
+          value={current.loginThreshold}
+          error={errors.loginThreshold}
+          onChange={(value) => changeSetting("loginThreshold", value)}
+        />
+        <NumberPolicyRow
+          id="login-window"
+          label="Within (minutes)"
+          minimum={1}
+          maximum={1440}
+          value={current.loginWindow}
+          error={errors.loginWindow}
+          onChange={(value) => changeSetting("loginWindow", value)}
+        />
+        <NumberPolicyRow
+          id="login-cooldown"
+          label="Lock for (minutes)"
+          minimum={1}
+          maximum={1440}
+          value={current.loginCooldown}
+          error={errors.loginCooldown}
+          onChange={(value) => changeSetting("loginCooldown", value)}
+        />
+        <p
+          id="login-policy-description"
+          className={cn("text-muted-foreground text-sm", fieldColumnClassName)}
+        >
+          Changes do not affect a lockout already in place.
+        </p>
+      </PolicyGroup>
+    </>
+  );
+}
+
 export function SecurityPolicyForm({
   form,
   editable,
@@ -287,22 +585,8 @@ export function SecurityPolicyForm({
     discardRef.current?.focus();
   }, [discarded, dirty]);
 
-  const shorter = (key: "sessionRetention" | "eventRetention") =>
-    current[key].trim() !== "" && Number(current[key]) < Number(saved[key]);
-  const retentionShortened =
-    shorter("sessionRetention") || shorter("eventRetention");
-
   function numberRow(
-    key:
-      | "minimumLength"
-      | "absoluteLifetime"
-      | "concurrentLimit"
-      | "sessionRetention"
-      | "eventRetention"
-      | "mfaGrace"
-      | "loginThreshold"
-      | "loginWindow"
-      | "loginCooldown",
+    key: InstallationNumberKey,
     id: string,
     label: string,
     minimum: number,
@@ -310,41 +594,17 @@ export function SecurityPolicyForm({
     /** A hint under the field, or the id of a group hint it reads. */
     note?: { id: string; text?: ReactNode },
   ) {
-    const error = errors[key];
     return (
-      <Field data-invalid={Boolean(error)} className={rowClassName}>
-        <FieldLabel htmlFor={id} className={rowLabelClassName}>
-          {label}
-        </FieldLabel>
-        <Input
-          id={id}
-          type="number"
-          inputMode="numeric"
-          min={minimum}
-          max={maximum}
-          step={1}
-          className={cn("w-full md:w-28", hideNumberSpinners)}
-          value={current[key]}
-          aria-invalid={Boolean(error)}
-          aria-describedby={
-            [error ? `${id}-error` : null, note?.id]
-              .filter(Boolean)
-              .join(" ") || undefined
-          }
-          onChange={(event) => changeSetting(key, event.target.value)}
-        />
-        <FieldError id={`${id}-error`} className={rowNoteClassName}>
-          {error}
-        </FieldError>
-        {note?.text ? (
-          <p
-            id={note.id}
-            className={cn("text-muted-foreground text-sm", rowNoteClassName)}
-          >
-            {note.text}
-          </p>
-        ) : null}
-      </Field>
+      <NumberPolicyRow
+        id={id}
+        label={label}
+        minimum={minimum}
+        maximum={maximum}
+        value={current[key]}
+        error={errors[key]}
+        onChange={(value) => changeSetting(key, value)}
+        note={note}
+      />
     );
   }
 
@@ -443,18 +703,10 @@ export function SecurityPolicyForm({
             },
           )}
           {editable.installation ? (
-            <SelectRow
-              id="session-timeout"
-              label="Session timeout"
+            <SessionTimeoutRow
               value={current.timeout}
               error={errors.timeout}
-              options={["15 minutes", "30 minutes", "60 minutes", "8 hours"]}
-              onChange={(value) =>
-                changeSetting(
-                  "timeout",
-                  value as SecuritySettingsFormFields["timeout"],
-                )
-              }
+              onChange={(value) => changeSetting("timeout", value)}
             />
           ) : (
             <ReadOnlyRows rows={[["Session timeout", current.timeout]]} />
@@ -601,172 +853,13 @@ export function SecurityPolicyForm({
             </PolicyGroup>
 
             {editable.installation ? (
-              <>
-                <PolicyGroup
-                  legend="Password requirements"
-                  describedBy="password-rules-description"
-                >
-                  {numberRow(
-                    "minimumLength",
-                    "password-minimum",
-                    "Minimum password length",
-                    12,
-                    128,
-                    {
-                      id: "password-rules-description",
-                      text: "Use 12–128 characters. Common passwords are rejected. These rules apply when a password is next set or changed; existing passwords stay unchanged.",
-                    },
-                  )}
-                  <CheckboxRow
-                    id="password-mixed-case"
-                    label="Require uppercase and lowercase letters"
-                    checked={current.requireMixedCase}
-                    onChange={(value) =>
-                      changeSetting("requireMixedCase", value)
-                    }
-                  />
-                  <CheckboxRow
-                    id="password-number"
-                    label="Require a number"
-                    checked={current.requireNumber}
-                    onChange={(value) => changeSetting("requireNumber", value)}
-                  />
-                </PolicyGroup>
-
-                <PolicyGroup legend="Session limits">
-                  <SelectRow
-                    id="session-absolute-mode"
-                    label="Longest session"
-                    value={
-                      current.absoluteLifetime === "Off" ? "Off" : "Limited"
-                    }
-                    options={["Off", "Limited"]}
-                    onChange={(value) =>
-                      changeSetting(
-                        "absoluteLifetime",
-                        value === "Off" ? "Off" : "",
-                      )
-                    }
-                  />
-                  {current.absoluteLifetime !== "Off" &&
-                    numberRow(
-                      "absoluteLifetime",
-                      "session-absolute-minutes",
-                      "Lifetime (minutes)",
-                      1,
-                      43200,
-                    )}
-                  <p
-                    className={cn(
-                      "text-muted-foreground text-sm",
-                      fieldColumnClassName,
-                    )}
-                  >
-                    Limit the total time from sign-in, even while the session
-                    stays active.
-                  </p>
-                  <SelectRow
-                    id="session-cap-mode"
-                    label="Sessions per person"
-                    value={
-                      current.concurrentLimit === "Off" ? "Off" : "Limited"
-                    }
-                    options={["Off", "Limited"]}
-                    onChange={(value) =>
-                      changeSetting(
-                        "concurrentLimit",
-                        value === "Off" ? "Off" : "",
-                      )
-                    }
-                  />
-                  {current.concurrentLimit !== "Off" &&
-                    numberRow(
-                      "concurrentLimit",
-                      "session-cap",
-                      "Maximum sessions",
-                      1,
-                      100,
-                    )}
-                  <p
-                    className={cn(
-                      "text-muted-foreground text-sm",
-                      fieldColumnClassName,
-                    )}
-                  >
-                    Applies when sign-in completes.
-                  </p>
-                </PolicyGroup>
-
-                <PolicyGroup
-                  legend="Retention"
-                  describedBy={
-                    retentionShortened
-                      ? "security-retention-description"
-                      : undefined
-                  }
-                >
-                  {numberRow(
-                    "sessionRetention",
-                    "session-retention-days",
-                    "Keep session history (days)",
-                    1,
-                    3650,
-                  )}
-                  {numberRow(
-                    "eventRetention",
-                    "security-event-retention-days",
-                    "Keep security events (days)",
-                    1,
-                    3650,
-                  )}
-                  {retentionShortened ? (
-                    <Alert
-                      id="security-retention-description"
-                      variant="warning"
-                      role="note"
-                    >
-                      Shortening a period can make older sessions or security
-                      events eligible for deletion at the next cleanup.
-                    </Alert>
-                  ) : null}
-                </PolicyGroup>
-
-                <PolicyGroup
-                  legend="Sign-in attempts"
-                  describedBy="login-policy-description"
-                >
-                  {numberRow(
-                    "loginThreshold",
-                    "login-threshold",
-                    "Failed attempts before lockout",
-                    1,
-                    100,
-                  )}
-                  {numberRow(
-                    "loginWindow",
-                    "login-window",
-                    "Within (minutes)",
-                    1,
-                    1440,
-                  )}
-                  {numberRow(
-                    "loginCooldown",
-                    "login-cooldown",
-                    "Lock for (minutes)",
-                    1,
-                    1440,
-                  )}
-                  <p
-                    id="login-policy-description"
-                    className={cn(
-                      "text-muted-foreground text-sm",
-                      fieldColumnClassName,
-                    )}
-                  >
-                    Changes do not affect a lockout already in place.
-                  </p>
-                </PolicyGroup>
-              </>
+              <InstallationPolicyControls
+                current={current}
+                savedSessionRetention={saved.sessionRetention}
+                savedEventRetention={saved.eventRetention}
+                errors={errors}
+                changeSetting={changeSetting}
+              />
             ) : (
               <ReadOnlyRows rows={installationRows(current)} />
             )}
