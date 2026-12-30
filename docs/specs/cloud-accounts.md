@@ -29,10 +29,13 @@ Anyone gets an account, makes one organization or joins others, and has a licens
 - **A1. Modes.** The server admin sets registration to `closed` (default), `code` or `open`. A change works at once. In `code`, the page also asks for a code that the server admin made, with an end date and a number of uses.
 - **A2. The page `/register`** asks for the email, the name and the acceptance of the terms. It stores the version of the terms and the time. The app makes the user name; the person can change it later.
 - **A3. Same answer.** For each email the page says: "Check your email. If nothing arrives, you possibly have an account. Sign in or recover your password." A known address changes nothing and gets no email.
-- **A4. Proof of the email.** The account is made through the present invitation path of the sign-in service: a one-time link, then a password. Without the click, no sign-in is possible. Public sign-up in the sign-in service stays off.
+- **A4. Proof of the email.** The account is made through the present invitation path of the sign-in service: a one-time link, then a password. Without the click, no sign-in is possible. Public sign-up in the sign-in service stays off. The password page lists the password rules and checks them while the person types.
 - **A5. An unfinished registration blocks nobody.** A new registration or an invitation for the same address replaces it. After 24 hours without a click, a job removes it from the app and from the sign-in service.
 - **A6. Limits.** Tries count for each network address, for each email and for the whole server, with the present durable counters. One address gets at most one email in 10 minutes and three in a day. Above a limit, the answer is 429 with a time to wait.
 - **A7. An account without an organization** sees two choices: "Create an organization" and "Join with a link", and its waiting invitations.
+- **A8. Recovery codes.** When a person turns on two-step sign-in, the app shows 10 codes, once. Each code works one time and is stored only as a hash. After a lost device, the password and one code remove the old device, and the person sets up a new one.
+- **A9. No device and no codes.** The person gives the password and confirms a link in an email. Then a wait of 24 hours starts. After it, the next sign-in with the password removes the old device. A sign-in with the device, or the button "This was not me" in an open session, stops it. Each open session shows a notice at once. Administrators of an organization that demands two-step sign-in get a notice too.
+- **A10. The server admin account** can use a recovery code, but not A9. Without a code, only the SSH command helps. A person who also lost the mailbox gets a new account and a new invitation.
 
 ## Rules: organizations
 
@@ -42,17 +45,17 @@ Anyone gets an account, makes one organization or joins others, and has a licens
 - **O4. Change of owner.** The owner offers the organization to an active member who is not a guest and who owns no organization. The owner gives the password again. The member accepts within 7 days. The offer ends when the membership changes. The earlier owner stays an administrator.
 - **O5. Leaving.** A person can leave an organization alone. The owner cannot leave before a change of owner.
 - **O6. Email invitations.** The answer is the same for each address that is not in the organization yet, also when an account exists. The organization sees only the typed email until the person accepts. A person can have waiting invitations from several organizations.
-- **O7. Email limit.** An organization of an owner on Free sends 10 invitation emails a day, and with a license 100. A repeated email counts. The server also has one limit for all organizations together. These are starting values.
+- **O7. Email limit.** An organization of an owner on Free sends 10 invitation emails a day, and with a license 100. A repeated email counts. The server also has one limit for all organizations together. The page Licenses holds these numbers.
 - **O8. Suspended.** The server admin can suspend an organization or disable an account, with a reason. People then see "This organization is paused" and the support address. All requests, live events and background work of the organization stop. No data changes.
 
 ## Rules: invite links
 
 - **L1. Who.** The owner and administrators make links in Access. The link gives the role member or guest, never administrator.
-- **L2. End.** A link ends after 7 days or 25 people. The maker can choose 1 to 30 days and 1 to 100 people, and can turn a link off.
+- **L2. End.** The maker chooses when the link ends: 1 to 30 days, and 1 to 100 people. The page starts with 7 days and 25 people. The maker can turn a link off.
 - **L3. Guest links.** The maker is the sponsor of each guest, and chooses the end date of the guest access. The link stops when the maker is not an administrator anymore.
 - **L4. The code** has at least 128 random bits, stands after the `#` in the address, and is stored only as a hash. It shows once, when it is made. The page is never saved by the browser, sends no referrer, and has a limit for tries.
 - **L5. Before joining,** the page shows the name and the logo of the organization, and the role. It says that administrators will see the person's name and email.
-- **L6. Approval.** The person waits until an administrator approves. The maker can switch approval off for one link. A waiting person sees nothing of the organization. A request has its own table, so the person cannot accept it for themselves.
+- **L6. Approval.** The person waits until an administrator approves. This is the default, and the maker can switch it off for one link. A waiting person sees nothing of the organization. A request has its own table, so the person cannot accept it for themselves.
 - **L7. No place.** The people limit counts at approval, or at joining when approval is off. The server locks the count and the uses of the link. Two people for the last place: one gets it, the other gets "This organization is full".
 - **L8. Special cases.** An active member goes to the organization, and the role does not change. A guest who uses a member link, and a removed or paused person, always needs an administrator.
 - **L9. What a new person sees.** The Company Board and the list of members, but no department. The page that makes a link says this.
@@ -71,20 +74,26 @@ Anyone gets an account, makes one organization or joins others, and has a licens
   | Sheets, rows in each | 10, 1,000 | No limit, 10,000 | No limit, 10,000 |
   | OpenComms, dashboards, reports, automations, Gantt, audit viewer | No | Yes | Yes |
   | Files (new, slice C7 of the plan) | 200 MB | 10 GB | 25 GB |
+  | Backups of the organization, kept | 7 days, by hand | 14 days, daily | 30 days, daily |
 
-  These are the limits of the present editions, except the files.
+  These are the limits of the present editions, except the files and the backups. They are the starting values of the page Licenses.
 - **P4. When a license ends,** the present phases apply: 14 days of grace, 30 days of warning, then Free. The end of a license deletes nothing.
 - **P5. Above the limits of the present level,** the organization is read-only for members and guests. Administrators can still change and remove things, and the limits stop new ones. This is the present rule ED-9. In the cloud it applies after the end of a license, after a change of owner, and after a change to a lower level. The file limit counts too, from slice C7 of the plan.
 - **P6. After a change of owner,** the license of the new owner counts at once. The offer shows what goes above the new limits. The earlier owner keeps their license for a new organization.
 - **P7. The server admin gives, changes and ends a license** in the page Accounts. The person gets a notice. Each change is in the server audit list.
 - **P8. The page Plan** is in the account settings of each person: level, last day, use of their own organization, and how to get more. Limit messages for other people say "Ask the owner of this organization".
-- **P9. No mix.** A license file of the on-premise edition does not work on the cloud, and the import route answers 404 there.
+- **P9. No license file in the cloud.** The files are only for customers who run Slate Operations on their own computer. The import route answers 404 in the cloud.
+- **P10. The page Licenses** lets the server admin change each number in P3 and O7 for a level, without a new release. A change works within one minute for all accounts on that level. Before saving, the page shows how many organizations go above the new number, and asks for the password. The code keeps the starting values and a highest value for each number, so a typing mistake cannot stop the server.
+- **P11. Own numbers for one account.** A license can have its own numbers, for example 40 people. They win over the level.
+- **P12. Features stay in the code.** Which features a level has (OpenComms, reports, automations) is not on this page, because each one needs a check in the code.
+- **P13. License files are made on the owner's own computer,** never on the cloud server. The signing key makes files for each on-premise customer, and those installations check a file without the internet. A stolen key therefore cannot be called back. The present command `operations/issue_license.py` stays. Slice S7 adds a small local page to it: customer, edition, number of people, dates, and a list of the files made.
 
-## Server screen: three new pages
+## Server screen: four new pages
 
 | Page | Shows | Actions |
 |---|---|---|
-| Accounts | Email, name, level, last day of the license, own organization, last sign-in, status | Give or change a license, disable, end sessions, remove a lost two-step device |
+| Accounts | Email, name, level, last day of the license, own organization, last sign-in, status | Give or change a license, with own numbers if needed; disable; end sessions |
+| Licenses | The levels and their numbers, and how many accounts have each | Change a number |
 | Organizations | Name, owner, level, people, last activity, status | Suspend, lift |
 | Registration | Mode, codes, registrations and refused tries for each day | Change the mode, make or end a code |
 
@@ -94,11 +103,11 @@ They show no record, message, file name or department name.
 
 | Part | Change |
 |---|---|
-| `licensing/state.py` | `current_state` is the one place that decides level and phase. In cloud mode it reads the license of the owner of the current organization and gives the same `LicenseState`. Its two saved copies get the organization in their key. `is_read_only` follows P5. |
+| `licensing/state.py` | `current_state` is the one place that decides level and phase. In cloud mode it reads the license of the owner of the current organization, takes the numbers from `license_levels`, and gives the same `LicenseState`. Its two saved copies get the organization in their key. `is_read_only` follows P5. |
 | `licensing/limits.py` | `require_first_organization` applies only to on-premise. The cloud checks "one own organization". `require_person` locks the count. The words "Desk" and "Manage → Updates & licensing" become "Free" and "Plan". |
 | `operations/create_organization.py` | `provision()` moves into the app, for a signed-in account. The command keeps working. |
 | `access/users/service.py` | Invitations follow O6. |
-| New tables | `account_licenses`, `registration_codes`, `organization_invite_links`, `organization_join_requests`, `organization_owner_offers`, and two columns for the accepted terms. The organization tables have `org_id` and row-level security. |
+| New tables | `account_licenses`, `license_levels`, `identity_recovery_codes`, `identity_recovery_waits`, `registration_codes`, `organization_invite_links`, `organization_join_requests`, `organization_owner_offers`, and two columns for the accepted terms. The organization tables have `org_id` and row-level security. |
 | New pages | `/register`, `/join`, "Create an organization", account settings → Plan, Access → Invite links |
 
 ## Acceptance criteria
@@ -122,32 +131,41 @@ They show no record, message, file name or department name.
 | AC-15 | Given an owner on Free, when the 11th invitation email of a day is sent, also as a repeated one, then the server refuses. |
 | AC-16 | Given a suspended organization, when a member sends a request or has an open page, then requests stop within one minute and live messages within 5 minutes. Other organizations continue. |
 | AC-17 | Given on-premise, when the present tests run, then they pass without a changed assertion, and `/register` and `/join` do not exist. |
+| AC-18 | Given Office with 25 people, when the server admin changes the level to 30, then an Office organization with 25 people can add a person within one minute, and an account with its own number does not change. |
+| AC-19 | Given a person with a lost device, when they give the password and an unused recovery code, then the old device is gone and a new one works. The same code a second time fails. |
+| AC-20 | Given a person without device and codes, when they confirm the email, then sign-in works after 24 hours and not before. A sign-in with the device in this time stops it. |
+| AC-21 | Given a password that breaks one rule, when the person types it on the registration page, then the page names that rule before the person sends it. |
 
-Each criterion gets backend tests on PostgreSQL. AC-1, 4, 5, 9 and 13 also get one browser test each, on desktop and phone width.
+Each criterion gets backend tests on PostgreSQL. AC-1, 4, 5, 9, 13, 19 and 21 also get one browser test each, on desktop and phone width.
 
 ## Slices
 
 | Slice | Content | Criteria |
 |---|---|---|
-| **S1** | `account_licenses`, `current_state` for the cloud, the pages Accounts and Plan | AC-6, AC-7, AC-8 |
+| **S1** | `account_licenses`, `license_levels`, `current_state` for the cloud, the pages Accounts, Licenses and Plan | AC-6, AC-7, AC-8, AC-18 |
 | **S2** | Make an organization, the "no organization" screen, the page Organizations, suspend | AC-5, AC-16 |
 | **S3** | Change of owner, leaving | AC-13, AC-14 |
-| **S4** | Registration with the modes, the page Registration, the new invitation answers | AC-1 to AC-4, AC-15 |
+| **S4** | Registration with the modes, the page Registration, the new invitation answers | AC-1 to AC-4, AC-15, AC-21 |
 | **S5** | Invite links and requests | AC-9 to AC-12 |
+| **S6** | Recovery codes, and recovery without a helper | AC-19, AC-20 |
+| **S7** | The local page for license files, on the owner's computer. It can be built at any time | A file from the page passes the import of an on-premise installation |
 
-AC-17 belongs to each slice. S1 to S3 are slice C3 of the plan, and S4 and S5 are slice C4.
+AC-17 belongs to each slice. S1 to S3 are slice C3 of the plan, and S4 to S6 are slice C4.
 
 ## Decisions
 
-| ID | Question | Decision | Counterargument → solution |
-|---|---|---|---|
-| 1 | What is in Free? | The Desk limits, 2 people. Decided by the owner | Two people are few to try a team tool → the server admin can give an Office license with an end date |
-| 2 | How many own organizations? | One, at each level. Decided by the owner | A person with two businesses → a second account for the second business |
-| 3 | Where does a license belong? | To the account. Decided by the owner | A company pays, and the person leaves → change of owner, and a company address as the owner |
-| 4 | How does a person get a license before online payment? | The server admin gives it in Accounts. **Default** | Work by hand → few customers at first; online payment later writes the same row |
-| 5 | Approval for invite links? | On, can be switched off. **Default** | Slower than Discord → one tap from the notice |
-| 6 | Who can make invite links? | Owner and administrators. **Default** | Members want to invite → they ask an administrator, because each person uses a place |
-| 7 | Does an on-premise license also count in the cloud? | No, they are sold separately. **Default** | A customer who has both pays twice → the server admin can give a cloud license by hand |
+Decided by the owner on 2026-12-30, except 8.
+
+| ID | Decision | What it costs → solution |
+|---|---|---|
+| 1 | Free has the Desk limits, with 2 people | Two people are few to try a team tool → give an Office license with an end date |
+| 2 | One own organization for each account, at each level | A person with two businesses → a second account for the second business |
+| 3 | A license belongs to the account | A company pays, and the person leaves → change of owner, and a company address as the owner |
+| 4 | The server admin gives licenses by hand. Payment comes later | Work by hand → few customers at first; online payment later writes the same row |
+| 5 | Approval for invite links is on, and the maker can switch it off | Slower than Discord → one tap from the notice |
+| 6 | The owner and administrators make invite links | Members want to invite → they ask an administrator, because each person uses a place |
+| 7 | The numbers of each level can change on a page | A wrong number hits all customers of a level → the count of affected organizations, the password, and a highest value in the code |
+| 8 | License files are made only on the owner's computer. **Default, asked by the owner** | No license page on the phone → the cloud needs no files, so only on-premise sales use it |
 
 ## Assumptions
 

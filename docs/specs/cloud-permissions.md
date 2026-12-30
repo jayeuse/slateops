@@ -42,12 +42,15 @@ This spec decides who can do what on the cloud server. It is the first work of [
 | Live graphs, logs, errors, outages, version | Yes | No | No | No | No | No |
 | Whole-server backup: run, schedule, download | Yes | No | No | No | No | No |
 | Email sending: the mail server, the sender address and the sender name | Yes | No | No | No | No | No |
-| Rules for passwords, sessions, lockout and how long events are kept | Edit | See | See | No | No | No |
+| Password and session rules | Edit | See | See | See | See | See |
+| Lockout, and how long sessions and events are kept | Edit | See | See | No | No | No |
 | Server audit and security events | Yes | No | No | No | No | No |
 | **Their own organization** | | | | | | |
 | Name, logo, language, time zone, look | No | Yes | Yes | See | See | See |
 | Two-step rule and network address list | No | Yes | See | No | No | No |
-| Backup of the organization (later) | No | Yes | No | No | No | No |
+| Make a backup of the organization (later) | Yes, but cannot open or download it | Yes | Yes | No | No | No |
+| Download that backup (later) | **No** | Yes | Yes | No | No | No |
+| Restore that backup (later) | Yes, for the owner, and cannot open it | Yes | No | No | No | No |
 | Change of owner, delete the organization (later) | No | Yes | No | No | No | No |
 | **People of the organization** | | | | | | |
 | Invite, change role, pause or remove the membership | No | Yes | Yes, but not the owner | No | No | No |
@@ -55,7 +58,8 @@ This spec decides who can do what on the cloud server. It is the first work of [
 | End the sessions of a person in this organization | No | Yes | Yes, but not the owner | No | No | No |
 | **A person's account** | | | | | | |
 | Name, photo, password, two-step device, all sessions | Own account | Own account | Own account | Own account | Own account | Own account |
-| Send the recovery email, remove a lost two-step device | Yes, after an identity check | Only for a person without another organization | The same, but not the owner | No | No | No |
+| Get back in after a lost password or two-step device | Own account, with a recovery code or over SSH | Own account, without a helper | Own account, without a helper | Own account, without a helper | Own account, without a helper | Own account, without a helper |
+| Send the recovery email, or remove a lost two-step device, for another person | No | Only for a person without another organization | The same, but not the owner | No | No | No |
 | Set a password for another person | No | No | No | No | No | No |
 | Disable an account, end all its sessions | Yes | No | No | No | No | No |
 | **Work** | | | | | | |
@@ -70,7 +74,7 @@ This spec decides who can do what on the cloud server. It is the first work of [
 1. The server admin loses every right inside organizations.
 2. Owners and administrators manage the **membership** of a person, and not the **account**. For a person who belongs to two organizations, this is the present rule. The cloud extends it to each person, because each account can have its own organization and license. Removing a person never disables or deletes the account. Nobody sets a temporary password, because email recovery works for everyone there.
 
-All other lines are the present rules.
+Private conversations stay readable only by the people in them, also for owners and administrators. All other lines are the present rules, except the lines marked "later".
 
 ## Rules
 
@@ -85,11 +89,13 @@ All other lines are the present rules.
 - **R9. The owner has a floor.** An administrator cannot remove, pause or demote the owner. This is the present rule.
 - **R10. Only the owner** has the rights marked in the table. All of them use one check, `require_organization_owner`.
 - **R11. An organization sees only its own part of a person:** the role, the groups, the status in this organization, and the sessions and events of this organization. Before a person accepts an invitation, the organization sees only the email address that it typed. After a removal, it sees nothing new.
-- **R12. An organization acts only on the membership.** The routes for a temporary password and for the account details of another person answer 404 in the cloud. Pause, remove and restore change only the membership. The recovery email and the two-step reset keep the present rule: only for a person without another organization. For all others, the server admin removes a lost two-step device after an identity check. The person gets an email about it.
+- **R12. An organization acts only on the membership.** The routes for a temporary password and for the account details of another person answer 404 in the cloud. Pause, remove and restore change only the membership. The recovery email and the two-step reset keep the present rule: only for a person without another organization. Everyone else gets back in without a helper (rules A8 to A10 of the accounts spec), so the server admin has no such action.
 - **R13. A lost server admin account** comes back with one command over SSH. It works without an organization, sends the password email, removes the lost two-step device, ends all sessions, and writes a security event.
 - **R14. The server admin gets the server's messages** without an organization: a failed backup, a stopped part, a new release.
 - **R15. Actions of the server admin are recorded** in the server audit list. An action on an account also sends an email to that person.
-- **R16. One email setup for the server.** It sends the emails for invitations, recovery and address changes of all organizations. Only the server admin sees its state and changes it, with `slateops-cloud email` over SSH. The app never gets the email password. The sender name is the product name, not the name of one organization. Customers see no email page and no "set up email" notice.
+- **R16. Everyone can read the rules.** The registration page and each "new password" page list the password rules. Account settings show the session rules, for example how soon a quiet session ends. Only the server admin edits them.
+- **R17. The server admin and the backup of one organization.** The server admin can start a backup of one organization, and can restore one into the owner's list. The app never shows its content to this account and gives no download. The screen shows only date, size and state, and the owner gets a notice.
+- **R18. One email setup for the server.** It sends the emails for invitations, recovery and address changes of all organizations. Only the server admin sees its state and changes it, with `slateops-cloud email` over SSH. The app never gets the email password. The sender name is the product name, not the name of one organization. Customers see no email page and no "set up email" notice.
 
 ## Screens
 
@@ -134,6 +140,7 @@ A new cloud installation makes the server admin without an organization.
 | PC-14 | Given a server admin who lost the password and the device, when the SSH command runs, then a new password and a new device work, and the old sessions do not. | Command test |
 | PC-15 | Given a server admin without an organization, when a backup fails, then this account gets the message. | Backend test |
 | PC-16 | Given `cloud`, when an owner or an administrator opens the app or calls the status route, then nothing shows the email setup. When email is not set up, then the server admin sees it on `/server`. | Backend test, Playwright |
+| PC-17 | Given `cloud`, when a member opens account settings, then the session rules show and cannot be changed. | Playwright |
 
 ## Slices
 
@@ -143,20 +150,24 @@ A new cloud installation makes the server admin without an organization.
 | **P2** | The server check, `/api/server/*`, the 404 rule, messages, and the lost-account command | R6 to R8, R13 to R15 | PC-4, PC-5, PC-14, PC-15 |
 | **P3** | The `/server` screen with the present panels and the page Errors | | PC-11 |
 | **P4** | Owners and administrators act only on the membership; the private isolation review and its fixes | R9 to R12 | PC-7, PC-8, PC-9 |
-| **P5** | Customer screens and texts | R16 | PC-12, PC-16 |
+| **P5** | Customer screens and texts, and the rules that everyone can read | R16, R18 | PC-12, PC-16, PC-17 |
 | **P6** | Cloud install without an organization, and the separation command | | PC-6, PC-13 |
 
 Order: P1 to P6. Nothing changes on a server until it gets the setting `cloud`, so each slice can merge alone. The pilot changes to `cloud` after P6, with a new test release.
 
 ## Decisions
 
-| ID | Question | Default and reason | Counterargument → solution |
-|---|---|---|---|
-| A | Can the server admin also have an organization? | **No, never.** One account with both roles is the present problem | Two accounts are less comfortable → use two browser profiles |
-| B | Can an administrator make another administrator? | **Yes, as today** | An administrator can add a friend → the owner sees it in the audit list and can remove both |
-| C | Who sees the server rules for passwords and sessions? | **Owner and administrators see them, only the server admin edits** | A customer wants a stricter rule → two-step sign-in and the network address list stay with the owner |
-| D | Who helps a person who lost the two-step device? | **Their owner or administrator, when the person has no other organization. If not, the server admin.** This is the present rule, and it keeps most of this work away from you | An owner can make the sign-in of a person weaker → the password stays secret, and the person gets an email |
-| E | Where does the server admin change the email setup? | **Over SSH only.** The app does not hold the email password, so a fault in the app cannot show it | A button in the app is easier → you change it rarely, and the page Email shows the command |
+Decided by the owner on 2026-12-30.
+
+| ID | Decision | What it costs → solution |
+|---|---|---|
+| A | The server admin never has an organization | Two accounts and two email addresses → use two browser profiles |
+| B | An administrator can make another administrator | An administrator can add a friend → the owner sees it in the audit list and can remove both |
+| C | Everyone reads the password and session rules, and only the server admin edits them | An attacker can read them too → the rules are strong enough to be known, and sign-in tries have a limit |
+| D | A person with a lost two-step device gets back in without a helper. Their owner or administrator can also help, when the person has no other organization | Somebody with the mailbox and the password can try it → a wait of 24 hours, with notices that stop it |
+| E | The server admin changes the email setup over SSH only. The app does not hold the email password | A button is easier → you change it rarely, and the page Email shows the command |
+| F | Administrators can also make and download backups of their organization | More people can take all data out → the password again, two-step sign-in, and a notice to the owner for each download |
+| G | The server admin can back up and restore one organization, and cannot open the file | You cannot look inside to help → the owner looks, or invites a support account |
 
 ## Assumptions
 
