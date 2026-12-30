@@ -65,7 +65,7 @@ def context(monkeypatch: pytest.MonkeyPatch):
         if getattr(entity, "class_", entity) is PlatformOperator or "user_id" in str(entity):
             return Mock(all=lambda: list(operator_ids))
         if getattr(entity, "class_", entity) is IdentityRecoveryCode:
-            return []
+            return Mock(all=lambda: [])
         return list(sessions)
 
     db.scalars.side_effect = scalars_side_effect

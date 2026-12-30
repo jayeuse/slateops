@@ -130,7 +130,7 @@ def mfa_context(monkeypatch):
     db.scalars.side_effect = lambda query: (
         Mock(all=lambda: [membership])
         if query.column_descriptions[0]["entity"] is Membership
-        else []
+        else Mock(all=lambda: [])
         if query.column_descriptions[0]["entity"] is IdentityRecoveryCode
         else [session]
     )

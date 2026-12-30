@@ -98,7 +98,7 @@ def delete_codes(db: Session, user_id: UUID) -> int:
             select(IdentityRecoveryCode)
             .where(IdentityRecoveryCode.user_id == user_id)
             .order_by(IdentityRecoveryCode.id)
-        )
+        ).all()
     )
     for row in rows:
         db.delete(row)
