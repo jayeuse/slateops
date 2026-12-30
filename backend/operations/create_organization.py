@@ -124,7 +124,10 @@ def provision(
     if get_settings().deployment_mode == "cloud":
         owner_id = user.id if user is not None else None
         if invitation is not None:
-            owner_id = db.scalar(select(User.id).where(User.email == invitation.email))
+            # The lock orders this command and a try of the same person in the app.
+            owner_id = db.scalar(
+                select(User.id).where(User.email == invitation.email).with_for_update()
+            )
         if owner_id is not None and owned_organization_id(db, owner_id) is not None:
             raise ValueError("This account already has its own organization")
     try:

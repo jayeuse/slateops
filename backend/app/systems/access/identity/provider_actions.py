@@ -36,6 +36,7 @@ from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_failures import canonical_source
 from app.systems.manage.health import signals
+from app.systems.manage.workspace.organizations import organization_is_open
 from app.systems.manage.workspace.security_policy import load_platform_policy, validate_password
 
 
@@ -275,6 +276,7 @@ def complete_invitation(
             or membership.invitation_sent_at <= utc_now() - INVITATION_LIFETIME
             or membership.provider_invitation_operation_id is None
             or not is_identity_eligible(local, membership)
+            or not organization_is_open(db, membership.org_id)
             or provider_user.app_metadata.get("slateops_user_id") != str(local.id)
             or provider_user.app_metadata.get("slateops_invitation_operation_id")
             != str(membership.provider_invitation_operation_id)

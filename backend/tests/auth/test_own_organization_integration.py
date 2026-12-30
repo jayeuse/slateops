@@ -10,17 +10,21 @@ from sqlalchemy.orm import Session
 
 from app.core.base_model import utc_now
 from app.core.config import get_settings
-from app.core.database.session import get_engine
+from app.core.database.session import AuditSession, get_engine
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.users.models import Membership, PlatformOperator, User
+from app.systems.access.users.schemas import InvitationCreate
 from app.systems.boards.models import Board
 from app.systems.manage.audit.models import AuditLog
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.manage.workspace.organizations import active_organization_ids
+from app.systems.manage.workspace.provisioning import create_own_organization
 from app.systems.platform.events import router as events_router
 from app.systems.sandbox.designs.models import SandboxDocument
+from operations.create_organization import provision
 from tests.auth.session_policy_support import PolicyWorld
 from tests.conftest import create_member, create_organization
+from tests.race_support import backend_pid, start, wait_until_blocked_by
 
 pytest_plugins = ("tests.auth.session_policy_support",)
 pytestmark = pytest.mark.integration
@@ -147,6 +151,32 @@ def test_ac5_two_tries_at_the_same_time_make_one_organization(person: PolicyWorl
         assert len(list(db.scalars(select(WorkspaceProfile.id).where(
             WorkspaceProfile.owner_user_id == person.actor_id
         )))) == 1
+
+
+def test_the_operator_command_waits_for_the_person_and_then_refuses(person: PolicyWorld) -> None:
+    def command() -> object:
+        with AuditSession(get_engine()) as db:
+            actor = db.get(User, person.actor_id)
+            assert actor is not None
+            invitation = InvitationCreate(email=actor.email, username=actor.username)
+            db.rollback()
+            return provision(db, name="By command", slug="by-" + uuid4().hex,
+                             invitation=invitation)
+
+    with AuditSession(get_engine()) as db:
+        db.get(User, person.actor_id, with_for_update=True)
+        thread, results = start(command)
+        wait_until_blocked_by(person.owner, backend_pid(db))
+        create_own_organization(db, person.actor_id, name="By the person", timezone="UTC")
+        db.commit()
+    thread.join(20)
+    assert [str(result) for result in results] == [
+        "This account already has its own organization"
+    ]
+    with Session(person.owner) as db:
+        assert [row.display_name for row in db.scalars(select(WorkspaceProfile).where(
+            WorkspaceProfile.owner_user_id == person.actor_id
+        ))] == ["By the person"]
 
 
 def test_a_taken_short_name_gets_a_number(person: PolicyWorld) -> None:

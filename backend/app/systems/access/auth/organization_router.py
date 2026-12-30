@@ -35,6 +35,7 @@ from app.systems.access.users.schemas import (
     UnauthenticatedSessionResponse,
 )
 from app.systems.manage.workspace.models import WorkspaceProfile
+from app.systems.manage.workspace.organizations import organization_is_open
 from app.systems.manage.workspace.provisioning import create_own_organization
 from app.systems.manage.workspace.security_policy import mfa_role_required
 
@@ -171,7 +172,7 @@ def accept_membership_invitation(
         if membership is None or membership.user_id != identity.user.id or membership.is_deleted:
             raise HTTPException(404, detail="Invitation not found")
         org = db.get(WorkspaceProfile, membership.org_id, populate_existing=True)
-        if org is None or org.is_deleted or org.paused_at is not None:
+        if org is None or not organization_is_open(db, org.id):
             raise HTTPException(404, detail="Organization not found")
         now = utc_now()
         if (membership.status != "pending" or membership.invitation_accepted_at is not None

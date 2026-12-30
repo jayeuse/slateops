@@ -13,6 +13,7 @@ from app.systems.access.users.models import Membership, PlatformOperator, UserRo
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
 from app.systems.manage.audit.security_events import append_security_event
+from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.platform.scheduling.models import InAppNotification
 from tests.conftest import create_member, create_organization, membership_of
 from tests.platform_scheduling.support import notification_client as _client
@@ -177,6 +178,39 @@ def test_an_existing_account_accepts_another_organizations_invitation(
     )
     db.expire_all()
     assert invited.invitation_accepted_at == accepted_at
+
+
+def test_an_email_invitation_waits_while_its_organization_is_paused(
+    integration_owner_db, monkeypatch
+):
+    db = integration_owner_db
+    target = add_user(db, role=UserRole.MEMBER, status=UserStatus.PENDING)
+    membership = db.scalars(select(Membership).where(Membership.user_id == target.id)).one()
+    membership.invitation_sent_at = utc_now()
+    org = db.get(WorkspaceProfile, membership.org_id)
+    org.paused_at, org.pause_reason = utc_now(), "Unpaid"
+    db.commit()
+    monkeypatch.setattr(acceptance, "begin_invitation_acceptance", lambda _id: uuid7())
+    failures = []
+    monkeypatch.setattr(
+        acceptance, "record_invitation_acceptance_failure", lambda *args: failures.append(args[2])
+    )
+
+    def accept():
+        acceptance.accept_verified_invitation(
+            db, target.id, verified_email=target.email, verified_identity=target.id
+        )
+
+    with pytest.raises(InvitationError):
+        accept()
+    db.expire_all()
+    assert (membership.status, target.status) == ("pending", "pending")
+    assert failures == ["organization is not open"]
+
+    org.paused_at, org.pause_reason = None, None
+    db.commit()
+    accept()
+    assert (membership.status, target.status) == ("active", "active")
 
 
 def test_in_the_cloud_the_server_admin_cannot_accept_by_email_link(
