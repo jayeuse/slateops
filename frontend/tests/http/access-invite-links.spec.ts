@@ -296,7 +296,10 @@ test("cloud admin makes a link, sees it once, approves, declines, turns off, and
   expect(requestsBox!.y).toBeLessThan(linksBox!.y);
 
   // Make a guest link and verify the one-time link dialog and focus return.
-  const makeButton = page.getByRole("button", { name: "Make a link" });
+  const makeButton = page.getByRole("button", {
+    name: "Make a link",
+    exact: true,
+  });
   await makeButton.click();
   const makeDialog = page.getByRole("dialog", { name: "Make a link" });
   await expect(
@@ -361,7 +364,11 @@ test("cloud admin makes a link, sees it once, approves, declines, turns off, and
       entity: "organization_join_requests",
     }),
   ]);
-  await expect(page.getByText("Cara Lim")).toBeVisible();
+  await expect(
+    page
+      .getByRole("table", { name: "Join requests" })
+      .getByRole("row", { name: /Cara Lim/ }),
+  ).toBeVisible();
 
   // Turn off an active link with confirmation.
   await page.getByRole("button", { name: "Turn off link Sales team" }).click();
