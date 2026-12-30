@@ -9,6 +9,7 @@ from fastapi.utils import is_body_allowed_for_status_code
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse, Response
 
+from app.common.dependencies.auth import get_current_membership
 from app.core.config import get_settings
 from app.core.config.development import is_relaxed_development
 from app.core.config.environment import environment_inputs
@@ -73,7 +74,7 @@ from app.systems.manage.health.router import router as system_status_router
 from app.systems.manage.health.worker import SystemHealthWorker
 from app.systems.manage.jobs.router import router as jobs_router
 from app.systems.manage.licensing.editions import Feature
-from app.systems.manage.licensing.limits import feature_gate
+from app.systems.manage.licensing.gate import feature_gate
 from app.systems.manage.licensing.router import router as license_router
 from app.systems.manage.workspace.router import router as workspace_router
 from app.systems.manage.workspace.security_router import router as workspace_security_router
@@ -285,7 +286,8 @@ def create_app() -> FastAPI:
     app.include_router(boards_router, prefix="/api")
     # Office features answer 403 `edition_required` on Desk (spec editions.md ED-7).
     app.include_router(
-        comms_router, prefix="/api", dependencies=[Depends(feature_gate(Feature.OPENCOMMS))]
+        comms_router, prefix="/api",
+        dependencies=[Depends(feature_gate(Feature.OPENCOMMS, get_current_membership))],
     )
     # Saved charts exist only for the Dashboard builder.
     for router in (charts_router, dashboards_router):

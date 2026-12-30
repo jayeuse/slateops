@@ -20,7 +20,7 @@ from app.systems.access.policy.checks import (
     require_department_manage,
 )
 from app.systems.manage.licensing.editions import Feature
-from app.systems.manage.licensing.limits import feature_gate
+from app.systems.manage.licensing.gate import feature_gate
 from app.systems.openview.automations._routing import (
     database_errors,
     lock_department_module,

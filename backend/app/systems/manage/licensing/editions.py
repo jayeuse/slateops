@@ -1,6 +1,7 @@
 """The self-hosted editions: limits, Office features and prices (DEC-0029, spec editions.md)."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 
@@ -72,3 +73,55 @@ def paid_terms(edition: Edition, seats: int) -> EditionTerms:
         base.edition, base.name, base.monthly_usd, base.yearly_usd, base.features,
         {**base.limits, Limit.SEATS: seats, Limit.GUESTS: seats * 2},
     )
+
+
+# The cloud (spec cloud-accounts.md, P3 and P10 to P12). Free has the numbers of Desk. The page
+# Licenses changes a number inside these bounds; the features of a level stay in this file.
+class Level(StrEnum):
+    FREE = "free"
+    OFFICE = "office"
+    HEADQUARTERS = "headquarters"
+
+
+CLOUD_FREE = EditionTerms(Edition.DESK, "Free", 0, 0, DESK.features, DESK.limits)
+CLOUD_OFFICE = EditionTerms(
+    Edition.OFFICE, "Office", 59, 590, ALL_FEATURES,
+    {**_NO_LIMITS, Limit.SEATS: 25, Limit.GUESTS: 50, Limit.SHEET_ROWS: 10_000},
+)
+CLOUD_HEADQUARTERS = EditionTerms(
+    Edition.HEADQUARTERS, "Headquarters", 129, 1_290, ALL_FEATURES,
+    {**_NO_LIMITS, Limit.SEATS: 100, Limit.GUESTS: 200, Limit.SHEET_ROWS: 10_000},
+)
+CLOUD_TERMS = {
+    Level.FREE: CLOUD_FREE,
+    Level.OFFICE: CLOUD_OFFICE,
+    Level.HEADQUARTERS: CLOUD_HEADQUARTERS,
+}
+# A typing mistake cannot stop the server: no level and no account goes above these.
+HIGHEST_NUMBERS: dict[Limit, int] = {
+    Limit.SEATS: 1_000, Limit.GUESTS: 2_000, Limit.DEPARTMENTS: 200, Limit.MODULES: 100,
+    Limit.RECORDS: 1_000_000, Limit.SHEETS: 1_000, Limit.SHEET_ROWS: 10_000,
+}
+
+
+def lowest_number(limit: Limit) -> int:
+    """An organization always has its owner, so a level holds at least one person."""
+
+    return 1 if limit is Limit.SEATS else 0
+
+
+def cloud_terms(level: Level, *numbers: Mapping[str, int]) -> EditionTerms:
+    """The terms of a level with its changed numbers, then with the numbers of one account.
+
+    A later mapping wins. An unknown name or a number outside the bounds is ignored, so a row
+    from another release cannot open or stop an organization.
+    """
+
+    base = CLOUD_TERMS[level]
+    limits = dict(base.limits)
+    for changed in numbers:
+        for limit in Limit:
+            number = changed.get(limit.value)
+            if type(number) is int and lowest_number(limit) <= number <= HIGHEST_NUMBERS[limit]:
+                limits[limit] = number
+    return replace(base, limits=limits)

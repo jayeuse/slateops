@@ -1,7 +1,7 @@
-"""Counts of what an installation uses against the edition limits.
+"""Counts of what the bound organization uses against the limits of its edition.
 
-One installation holds one organization (DEC-0050), so the counts of the bound
-organization below are the installation's counts.
+On premise one installation holds one organization (DEC-0050), so these are also the counts of
+the installation. In the cloud each organization has its own counts.
 """
 
 from collections.abc import Callable

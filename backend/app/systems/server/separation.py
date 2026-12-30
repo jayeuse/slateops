@@ -94,11 +94,7 @@ def _find_new_owner(db: Session, email: str, operator_id: UUID) -> User:
     candidate = db.scalar(
         select(User).where(User.email == normalized).execution_options(populate_existing=True)
     )
-    if (
-        candidate is None
-        or candidate.is_deleted
-        or candidate.status != UserStatus.ACTIVE.value
-    ):
+    if candidate is None or candidate.is_deleted or candidate.status != UserStatus.ACTIVE.value:
         raise SeparationError("new_owner_not_found", "The new owner account is not active")
     if candidate.id == operator_id:
         raise SeparationError(
@@ -306,9 +302,7 @@ def separate_server_admin(
     for org_id in affected_org_ids:
         scope_session(db, org_id)
         group_ids = set(
-            db.scalars(
-                select(GroupMember.group_id).where(GroupMember.user_id == operator_id)
-            ).all()
+            db.scalars(select(GroupMember.group_id).where(GroupMember.user_id == operator_id)).all()
         )
         groups_by_org[org_id] = _lock_groups(db, group_ids)
 
