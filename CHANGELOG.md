@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: a plan for a cloud service with many organizations, and the rules for its accounts and permissions. (#404)
 - Internal: the system can be set up on one Ubuntu server for a pilot. (#403)
 - Internal: the automated database checks run two at a time on each machine, so they finish sooner. (#354)
 - Internal: database checks start at once, and one final check reads all their results. (#355)
