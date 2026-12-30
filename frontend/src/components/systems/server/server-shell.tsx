@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
+  BadgeCheck,
   CircleAlert,
   Gauge,
   HardDriveDownload,
@@ -16,6 +17,7 @@ import {
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
+  UsersRound,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -106,6 +108,8 @@ const VIEW_ICONS: Readonly<Record<ServerView, LucideIcon>> = {
   live: Gauge,
   errors: CircleAlert,
   jobs: ListChecks,
+  accounts: UsersRound,
+  licenses: BadgeCheck,
   backups: HardDriveDownload,
   security: ShieldCheck,
   email: Mail,

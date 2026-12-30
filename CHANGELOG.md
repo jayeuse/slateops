@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: in the coming cloud service, a license belongs to an account. The server administrator gives licenses and sets the numbers of each level, and each person sees their own plan. Installations at a customer do not change. (#408)
 - Internal: in the coming cloud service, the pages of an organization speak only of that organization, and everyone can read the password and sign-in rules. Installations at a customer do not change. (#407)
 - Internal: in the coming cloud service, the server administrator gets their own pages, and each organization sees and changes only its own part of a person. Installations at a customer do not change. (#406)
 - Internal: a setting for the coming cloud service keeps its server administrator out of every organization. Installations at a customer do not change. (#405)

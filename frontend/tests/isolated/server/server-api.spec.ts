@@ -114,12 +114,14 @@ test("workspaceStartRoute keeps password change ahead of /server for a server ad
   }
 });
 
-test("parseServerView keeps the eight menu items in order and defaults unknown values to status", () => {
+test("parseServerView keeps the ten menu items in order and defaults unknown values to status", () => {
   expect(SERVER_NAV_ITEMS.map((item) => item.label)).toEqual([
     "Status",
     "Live",
     "Errors",
     "Jobs",
+    "Accounts",
+    "Licenses",
     "Backups",
     "Security",
     "Email",

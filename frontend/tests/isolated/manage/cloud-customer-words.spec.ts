@@ -187,6 +187,7 @@ test("a cloud feature preview names the organization's plan and its owner, with 
         canImport: true,
         admin,
         cloud: true,
+        owner: false,
       }),
     ).toEqual({
       title: "OpenComms: available in Office",
@@ -194,6 +195,31 @@ test("a cloud feature preview names the organization's plan and its owner, with 
         "Channels, direct messages and threads for your whole organization. This organization is on Free.",
       action: { kind: "note", text: "Ask the owner of this organization." },
     });
+});
+
+test("the owner of a cloud organization reaches their own plan from a feature preview", () => {
+  expect(
+    editionPreviewCopy("opencomms", {
+      editionName: "Free",
+      canImport: false,
+      admin: true,
+      cloud: true,
+      owner: true,
+    }).action,
+  ).toEqual({ kind: "link", label: "See your plan", href: "/settings#plan" });
+  expect(
+    editionPreviewCopy("opencomms", {
+      editionName: "Desk",
+      canImport: true,
+      admin: true,
+      cloud: false,
+      owner: true,
+    }).action,
+  ).toEqual({
+    kind: "link",
+    label: "See editions and prices",
+    href: "/manage?view=updates",
+  });
 });
 
 test("cloud customers read the neutral delete-forever refusal in lifecycle and Boards", async () => {

@@ -1,6 +1,6 @@
 # Cloud accounts: registration, organizations, plans and licenses
 
-> **Status: proposed (2026-12-30).** Nothing here is built. The owner approves this spec before the first slice.
+> **Status: in progress (2026-12-30).** Slice S1 is built: licenses on accounts, the editable levels, and the Accounts, Licenses and Plan pages. S2 to S7 are open.
 
 Anyone gets an account, makes one organization or joins others, and has a license on their own account. This spec needs [cloud-permissions.md](cloud-permissions.md) first. The wider plan is [cloud-service.md](../plans/cloud-service.md) (slices C3 and C4).
 

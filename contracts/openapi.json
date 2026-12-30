@@ -264,6 +264,249 @@
         "title": "AccessLevel",
         "type": "string"
       },
+      "AccountActionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "AccountActionRequest",
+        "type": "object"
+      },
+      "AccountDisableRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "reason": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "reason"
+        ],
+        "title": "AccountDisableRequest",
+        "type": "object"
+      },
+      "AccountLicenseDelete": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "password"
+        ],
+        "title": "AccountLicenseDelete",
+        "type": "object"
+      },
+      "AccountLicenseUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "ends": {
+            "format": "date",
+            "title": "Ends",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "office",
+              "headquarters"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "own_limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Limit"
+            },
+            "title": "Own Limits",
+            "type": "object"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "starts": {
+            "format": "date",
+            "title": "Starts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "starts",
+          "ends",
+          "revision",
+          "password"
+        ],
+        "title": "AccountLicenseUpdate",
+        "type": "object"
+      },
+      "AccountPlanResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "ends": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/Feature"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "grace_ends": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace Ends"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/LimitUse"
+            },
+            "title": "Limits",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own_organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnOrganizationPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phase": {
+            "$ref": "#/components/schemas/Phase"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/CloudPlanPrice"
+            },
+            "title": "Plans",
+            "type": "array"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "starts": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts"
+          },
+          "warning_ends": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning Ends"
+          }
+        },
+        "required": [
+          "level",
+          "name",
+          "phase",
+          "starts",
+          "ends",
+          "grace_ends",
+          "warning_ends",
+          "features",
+          "limits",
+          "own_organization",
+          "read_only",
+          "plans"
+        ],
+        "title": "AccountPlanResponse",
+        "type": "object"
+      },
       "AccountResponse": {
         "properties": {
           "avatar_file_id": {
@@ -6776,6 +7019,58 @@
           "total"
         ],
         "title": "ChecklistProgress",
+        "type": "object"
+      },
+      "CloudPlanPrice": {
+        "additionalProperties": false,
+        "properties": {
+          "guests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guests"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "monthly_usd": {
+            "title": "Monthly Usd",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seats"
+          },
+          "yearly_usd": {
+            "title": "Yearly Usd",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "name",
+          "monthly_usd",
+          "yearly_usd",
+          "seats",
+          "guests"
+        ],
+        "title": "CloudPlanPrice",
         "type": "object"
       },
       "CommsExportCreate": {
@@ -14562,6 +14857,15 @@
         "title": "LayoutBox",
         "type": "object"
       },
+      "Level": {
+        "enum": [
+          "free",
+          "office",
+          "headquarters"
+        ],
+        "title": "Level",
+        "type": "string"
+      },
       "LibraryFileListResponse": {
         "properties": {
           "creator_labels": {
@@ -14623,6 +14927,176 @@
           "text"
         ],
         "title": "LicenseImport",
+        "type": "object"
+      },
+      "LicenseLevelLimitResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "can_be_unlimited": {
+            "title": "Can Be Unlimited",
+            "type": "boolean"
+          },
+          "default_value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Value"
+          },
+          "limit": {
+            "$ref": "#/components/schemas/Limit"
+          },
+          "max_value": {
+            "minimum": 0.0,
+            "title": "Max Value",
+            "type": "integer"
+          },
+          "min_value": {
+            "minimum": 0.0,
+            "title": "Min Value",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "limit",
+          "value",
+          "default_value",
+          "min_value",
+          "max_value",
+          "can_be_unlimited"
+        ],
+        "title": "LicenseLevelLimitResponse",
+        "type": "object"
+      },
+      "LicenseLevelPreviewResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "checked": {
+            "minimum": 0.0,
+            "title": "Checked",
+            "type": "integer"
+          },
+          "more": {
+            "title": "More",
+            "type": "boolean"
+          },
+          "organizations_above": {
+            "minimum": 0.0,
+            "title": "Organizations Above",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "organizations_above",
+          "checked",
+          "more"
+        ],
+        "title": "LicenseLevelPreviewResponse",
+        "type": "object"
+      },
+      "LicenseLevelResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "account_count": {
+            "minimum": 0.0,
+            "title": "Account Count",
+            "type": "integer"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "limits": {
+            "items": {
+              "$ref": "#/components/schemas/LicenseLevelLimitResponse"
+            },
+            "title": "Limits",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "name",
+          "limits",
+          "revision",
+          "account_count"
+        ],
+        "title": "LicenseLevelResponse",
+        "type": "object"
+      },
+      "LicenseLevelUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Limit"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limits",
+          "revision",
+          "password"
+        ],
+        "title": "LicenseLevelUpdate",
+        "type": "object"
+      },
+      "LicenseLevelsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LicenseLevelResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "LicenseLevelsResponse",
         "type": "object"
       },
       "LicenseStatus": {
@@ -17432,6 +17906,26 @@
           "application"
         ],
         "title": "OrganizationVersions",
+        "type": "object"
+      },
+      "OwnOrganizationPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OwnOrganizationPlan",
         "type": "object"
       },
       "PaginationMetadata": {
@@ -24446,6 +24940,163 @@
         "title": "SendRequest",
         "type": "object"
       },
+      "ServerAccountActionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "revoked_sessions": {
+            "minimum": 0.0,
+            "title": "Revoked Sessions",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UserStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "revoked_sessions"
+        ],
+        "title": "ServerAccountActionResponse",
+        "type": "object"
+      },
+      "ServerAccountLicenseResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "ends": {
+            "format": "date",
+            "title": "Ends",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "office",
+              "headquarters"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "own_limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Own Limits",
+            "type": "object"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/Phase"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "starts": {
+            "format": "date",
+            "title": "Starts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "starts",
+          "ends",
+          "own_limits",
+          "revision",
+          "phase"
+        ],
+        "title": "ServerAccountLicenseResponse",
+        "type": "object"
+      },
+      "ServerAccountRow": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_sign_in_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sign In At"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServerAccountLicenseResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "own_organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServerOwnOrganizationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/UserStatus"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "status",
+          "level",
+          "license",
+          "own_organization",
+          "last_sign_in_at"
+        ],
+        "title": "ServerAccountRow",
+        "type": "object"
+      },
+      "ServerAccountSortField": {
+        "enum": [
+          "email",
+          "created_at",
+          "last_sign_in_at"
+        ],
+        "title": "ServerAccountSortField",
+        "type": "string"
+      },
       "ServerAuditLogResponse": {
         "additionalProperties": false,
         "properties": {
@@ -24615,6 +25266,27 @@
         "title": "ServerEmailStatus",
         "type": "object"
       },
+      "ServerEndSessionsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "revoked_sessions": {
+            "minimum": 0.0,
+            "title": "Revoked Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revoked_sessions"
+        ],
+        "title": "ServerEndSessionsResponse",
+        "type": "object"
+      },
       "ServerErrorItem": {
         "properties": {
           "method": {
@@ -24757,6 +25429,32 @@
           "kind"
         ],
         "title": "ServerNotificationResponse",
+        "type": "object"
+      },
+      "ServerOwnOrganizationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "people": {
+            "minimum": 0.0,
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "people"
+        ],
+        "title": "ServerOwnOrganizationResponse",
         "type": "object"
       },
       "ServerSecurityEventResponse": {
@@ -28288,6 +28986,26 @@
           "pagination"
         ],
         "title": "StandardListResponse[SearchHit]",
+        "type": "object"
+      },
+      "StandardListResponse_ServerAccountRow_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ServerAccountRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMetadata"
+          }
+        },
+        "required": [
+          "items",
+          "pagination"
+        ],
+        "title": "StandardListResponse[ServerAccountRow]",
         "type": "object"
       },
       "StandardListResponse_ServerErrorItem_": {
@@ -35581,6 +36299,32 @@
           }
         ],
         "summary": "Request Email Change",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/me/plan": {
+      "get": {
+        "operationId": "auth_get_my_plan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountPlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get My Plan",
         "tags": [
           "auth"
         ]
@@ -70803,6 +71547,431 @@
         ]
       }
     },
+    "/api/server/accounts": {
+      "get": {
+        "operationId": "server_list_accounts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ServerAccountSortField"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort_order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "default": "asc"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleted",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DeletedFilter",
+              "default": "exclude"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Level"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UserStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardListResponse_ServerAccountRow_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Accounts",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/accounts/{user_id}/disable": {
+      "post": {
+        "operationId": "server_disable_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDisableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerAccountActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Disable Account",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/accounts/{user_id}/enable": {
+      "post": {
+        "operationId": "server_enable_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerAccountActionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Enable Account",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/accounts/{user_id}/end-sessions": {
+      "post": {
+        "operationId": "server_end_account_sessions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerEndSessionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "End Account Sessions",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/accounts/{user_id}/license": {
+      "delete": {
+        "operationId": "server_end_account_license",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountLicenseDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "End Account License",
+        "tags": [
+          "server"
+        ]
+      },
+      "put": {
+        "operationId": "server_set_account_license",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountLicenseUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerAccountLicenseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Account License",
+        "tags": [
+          "server"
+        ]
+      }
+    },
     "/api/server/audit-logs": {
       "get": {
         "operationId": "server_list_audit_logs",
@@ -71899,6 +73068,246 @@
           }
         ],
         "summary": "Get Server Jobs",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/license-levels": {
+      "get": {
+        "operationId": "server_list_license_levels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseLevelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List License Levels",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/license-levels/{level}": {
+      "put": {
+        "operationId": "server_update_license_level",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "level",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Level"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenseLevelUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseLevelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update License Level",
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/server/license-levels/{level}/preview": {
+      "get": {
+        "operationId": "server_preview_license_level",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "level",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seats",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seats"
+            }
+          },
+          {
+            "in": "query",
+            "name": "guests",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Guests"
+            }
+          },
+          {
+            "in": "query",
+            "name": "departments",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Departments"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modules",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Modules"
+            }
+          },
+          {
+            "in": "query",
+            "name": "records",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Records"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sheets",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sheets"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sheet_rows",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sheet Rows"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseLevelPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview License Level",
         "tags": [
           "server"
         ]

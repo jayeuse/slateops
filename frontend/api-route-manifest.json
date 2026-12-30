@@ -30,6 +30,12 @@
     "path": "/api/users/{param}/avatar"
   },
   {
+    "adapter": "frontend/src/components/systems/platform/adapters/plan-api.ts",
+    "function": "getMyPlan",
+    "method": "GET",
+    "path": "/api/auth/me/plan"
+  },
+  {
     "adapter": "frontend/src/components/profile/adapters/profile-api.ts",
     "function": "readPersonAvatar",
     "method": "GET",
@@ -3154,6 +3160,60 @@
     "function": "listSandboxLiveModuleFields",
     "method": "GET",
     "path": "/api/fields"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-accounts-api.ts",
+    "function": "disableAccount",
+    "method": "POST",
+    "path": "/api/server/accounts/{param}/disable"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-accounts-api.ts",
+    "function": "enableAccount",
+    "method": "POST",
+    "path": "/api/server/accounts/{param}/enable"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-accounts-api.ts",
+    "function": "endAccountLicense",
+    "method": "DELETE",
+    "path": "/api/server/accounts/{param}/license"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-accounts-api.ts",
+    "function": "endAccountSessions",
+    "method": "POST",
+    "path": "/api/server/accounts/{param}/end-sessions"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-accounts-api.ts",
+    "function": "listLicenseLevels",
+    "method": "GET",
+    "path": "/api/server/license-levels"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-accounts-api.ts",
+    "function": "listServerAccounts",
+    "method": "GET",
+    "path": "/api/server/accounts"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-accounts-api.ts",
+    "function": "previewLicenseLevel",
+    "method": "GET",
+    "path": "/api/server/license-levels/{param}/preview"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-accounts-api.ts",
+    "function": "setAccountLicense",
+    "method": "PUT",
+    "path": "/api/server/accounts/{param}/license"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-accounts-api.ts",
+    "function": "updateLicenseLevel",
+    "method": "PUT",
+    "path": "/api/server/license-levels/{param}"
   },
   {
     "adapter": "frontend/src/components/systems/server/adapters/server-api.ts",

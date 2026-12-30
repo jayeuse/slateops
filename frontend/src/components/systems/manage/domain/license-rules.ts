@@ -26,7 +26,7 @@ export type LimitRow = {
   full: boolean;
 };
 
-export function limitRows(status: LicenseStatus): LimitRow[] {
+export function limitRows(status: Pick<LicenseStatus, "limits">): LimitRow[] {
   return status.limits.map((item) => ({
     limit: item.limit,
     label: LIMIT_LABELS[item.limit],
@@ -64,11 +64,14 @@ export function licenseStateWords(status: LicenseStatus): string {
 }
 
 export function editionPriceWords(
-  edition: LicenseStatus["editions"][number],
+  edition: Pick<
+    LicenseStatus["editions"][number],
+    "monthly_usd" | "yearly_usd" | "seats"
+  >,
 ): string {
   const seats = edition.seats === null ? "" : ` · ${edition.seats} people`;
   if (edition.monthly_usd === 0) return `Free${seats}`;
-  return `$${edition.monthly_usd} a month or $${edition.yearly_usd} a year${seats}`;
+  return `$${NUMBER.format(edition.monthly_usd)} a month or $${NUMBER.format(edition.yearly_usd)} a year${seats}`;
 }
 
 /** The fullest limit at or above `share` of its allowance, for the banner. */

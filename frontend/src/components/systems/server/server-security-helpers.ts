@@ -227,6 +227,8 @@ const SERVER_ENTITY_LABELS: Readonly<Record<string, string>> = {
   update_statuses: "Update check",
   installation_licenses: "Edition",
   users: "Account",
+  account_licenses: "License",
+  license_levels: "License level",
 };
 
 export const SERVER_AUDIT_ENTITY_OPTIONS = [
@@ -238,6 +240,8 @@ export const SERVER_AUDIT_ENTITY_OPTIONS = [
   { id: "backup_export_operations", label: "Backup export" },
   { id: "update_statuses", label: "Update check" },
   { id: "users", label: "Account" },
+  { id: "account_licenses", label: "License" },
+  { id: "license_levels", label: "License level" },
 ] as const;
 
 export function serverAuditKindLabel(entityType: string): string {

@@ -21,7 +21,7 @@ from app.systems.access.policy.checks import (
 from app.systems.access.users.membership import organization_membership
 from app.systems.access.users.models import User
 from app.systems.manage.licensing.editions import Feature
-from app.systems.manage.licensing.limits import feature_gate
+from app.systems.manage.licensing.gate import feature_gate
 from app.systems.openview.automations.router import _database_errors
 from app.systems.openview.automations.service import CACHE
 from app.systems.sandbox.automations import approvals

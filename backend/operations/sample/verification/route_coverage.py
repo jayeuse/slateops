@@ -376,7 +376,9 @@ INTERACTIVE_ACCEPTANCE_ROUTES: dict[Route, str] = {}
 DEFERRED_ROUTES: dict[Route, str] = {("PUT", "/api/license"): "license_signing_key"}
 # A sample run uses an installation at a customer (`on_premise`), where these routes answer
 # 404; tests/server owns them (docs/specs/cloud-permissions.md).
-CLOUD_ONLY_PREFIXES = ("/api/server/", "/api/auth/password-rules", "/api/auth/session-rules")
+CLOUD_ONLY_PREFIXES = (
+    "/api/server/", "/api/auth/password-rules", "/api/auth/session-rules", "/api/auth/me/plan",
+)
 
 
 @lru_cache(maxsize=1)

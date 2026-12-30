@@ -290,7 +290,11 @@ async function expectHiddenAddresses(
   ).toEqual([]);
 }
 
-async function expectRefusedFeature(page: Page, license: { status: unknown }) {
+async function expectRefusedFeature(
+  page: Page,
+  license: { status: unknown },
+  viewer: "owner" | "member",
+) {
   license.status = cloudRefusedFeatureLicense();
   await page.goto("/comms");
   await expect(
@@ -305,8 +309,14 @@ async function expectRefusedFeature(page: Page, license: { status: unknown }) {
       { exact: true },
     ),
   ).toBeVisible();
+  // The plan is the owner's own, so only the owner gets the way to it.
   await expect(
-    page.getByText("Ask the owner of this organization.", { exact: true }),
+    viewer === "owner"
+      ? page.getByRole("main").getByRole("link", {
+          name: "See your plan",
+          exact: true,
+        })
+      : page.getByText("Ask the owner of this organization.", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "See editions and prices" }),
@@ -436,7 +446,7 @@ test("a cloud owner reads no server words in Manage, System health, Help or a re
 
   await expectCloudManageGuide(page);
   await expectHiddenAddresses(page, status, "owner");
-  await expectRefusedFeature(page, license);
+  await expectRefusedFeature(page, license, "owner");
   expect(status.forbidden).toEqual([]);
 });
 
@@ -524,6 +534,6 @@ test("a cloud member reads no server words in Manage, System health, Help or a r
 
   await expectCloudManageGuide(page);
   await expectHiddenAddresses(page, status, "member");
-  await expectRefusedFeature(page, license);
+  await expectRefusedFeature(page, license, "member");
   expect(status.forbidden).toEqual([]);
 });

@@ -20,6 +20,7 @@ import { SettingsRow } from "@/components/ui/settings-row";
 import EmailChange from "./components/email-change";
 import { IdentitySection } from "./components/identity";
 import { PasswordDialog } from "./components/password-dialog";
+import { PlanSection } from "./components/plan-section";
 import { FactValue, focusReturn, SettingsFrame } from "./components/rows";
 import { SessionRules } from "./components/session-rules";
 import { Sessions } from "./components/sessions";
@@ -159,64 +160,70 @@ export default function AccountSettings() {
             />
           )}
         </section>
-        <section
-          id="security"
-          aria-labelledby={securityTitleId}
-          data-slot="card"
-          className="slim-ui bg-card shadow-card border-border rounded-container flex min-w-0 scroll-mt-2 flex-col border [--row-label:6.5rem] xl:min-h-0 xl:overflow-hidden"
-        >
-          <div className="flex min-h-11 shrink-0 items-center px-4">
-            <h2
-              id={securityTitleId}
-              tabIndex={-1}
-              data-slot="section-title"
-              className="text-base font-semibold outline-none"
-            >
-              Sign-in
-            </h2>
-          </div>
-          <div className="relative flex min-w-0 flex-col px-4 pb-2 text-sm xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
-            <div className="grid min-w-0 shrink-0 gap-1">
-              <SettingsRow label="Password">
-                <FactValue
-                  action={
-                    <Button
-                      ref={passwordOpener}
-                      type="button"
-                      variant="outline"
-                      aria-label="Change password"
-                      // Waits while a session change runs (one at a time).
-                      disabled={!security.accountId || security.busy}
-                      onClick={() => security.password.setOpen(true)}
-                    >
-                      Change…
-                    </Button>
-                  }
-                >
-                  {/* "Last changed" shows only when the server sends it; it
-                      does not yet. */}
-                  {null}
-                </FactValue>
-              </SettingsRow>
-              <SettingsRow label="Two-step">
-                <TwoStep region={region} />
-              </SettingsRow>
-              {cloud ? (
-                <SettingsRow label="Session rules">
-                  <SessionRules />
-                </SettingsRow>
-              ) : null}
+        <div className="flex min-w-0 flex-col gap-4 xl:min-h-0">
+          <section
+            id="security"
+            aria-labelledby={securityTitleId}
+            data-slot="card"
+            className="slim-ui bg-card shadow-card border-border rounded-container flex min-w-0 scroll-mt-2 flex-col border [--row-label:6.5rem] xl:min-h-0 xl:flex-1 xl:overflow-hidden"
+          >
+            <div className="flex min-h-11 shrink-0 items-center px-4">
+              <h2
+                id={securityTitleId}
+                tabIndex={-1}
+                data-slot="section-title"
+                className="text-base font-semibold outline-none"
+              >
+                Sign-in
+              </h2>
             </div>
-            <Sessions security={security} region={region} />
-            <PasswordDialog
-              security={security}
-              finalFocus={() =>
-                focusReturn(passwordOpener.current, "security")()
-              }
-              rules={cloud ? (passwordRules.data ?? null) : null}
-            />
-          </div>
-        </section>
+            <div className="relative flex min-w-0 flex-col px-4 pb-2 text-sm xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain">
+              <div className="grid min-w-0 shrink-0 gap-1">
+                <SettingsRow label="Password">
+                  <FactValue
+                    action={
+                      <Button
+                        ref={passwordOpener}
+                        type="button"
+                        variant="outline"
+                        aria-label="Change password"
+                        // Waits while a session change runs (one at a time).
+                        disabled={!security.accountId || security.busy}
+                        onClick={() => security.password.setOpen(true)}
+                      >
+                        Change…
+                      </Button>
+                    }
+                  >
+                    {/* "Last changed" shows only when the server sends it; it
+                      does not yet. */}
+                    {null}
+                  </FactValue>
+                </SettingsRow>
+                <SettingsRow label="Two-step">
+                  <TwoStep region={region} />
+                </SettingsRow>
+                {cloud ? (
+                  <SettingsRow label="Session rules">
+                    <SessionRules />
+                  </SettingsRow>
+                ) : null}
+              </div>
+              <Sessions security={security} region={region} />
+              <PasswordDialog
+                security={security}
+                finalFocus={() =>
+                  focusReturn(passwordOpener.current, "security")()
+                }
+                rules={cloud ? (passwordRules.data ?? null) : null}
+              />
+            </div>
+          </section>
+          {/* The server admin owns no organization, so no plan counts for them. */}
+          {cloud && !isServerAdmin(identity.data) ? (
+            <PlanSection region={region.display} />
+          ) : null}
+        </div>
       </div>
       <DiscardChangesDialog
         open={leaving !== null}

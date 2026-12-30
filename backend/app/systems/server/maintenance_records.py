@@ -55,6 +55,8 @@ INSTALLATION_AUDIT_ENTITY_TYPES = (
     "backup_export_operations",
     "update_statuses",
     "installation_licenses",
+    "account_licenses",
+    "license_levels",
 )
 
 

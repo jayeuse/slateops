@@ -4,16 +4,14 @@ A check refuses only an action that adds an item above a limit; what exists
 keeps working and nothing is deleted (DEC-0029 item 5).
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.config.settings import get_settings
 from app.systems.access.users.models import Membership, UserRole
 from app.systems.manage.licensing import usage
 from app.systems.manage.licensing.editions import Edition, Feature, Limit
@@ -23,6 +21,7 @@ from app.systems.sandbox.automations.models import Automation
 from app.systems.sandbox.modules.models import Module
 
 LICENSING_PAGE = "Manage → Updates & licensing"
+PLAN_PAGE = "Account settings → Plan"
 _FEATURE_NAMES = {
     Feature.OPENCOMMS: "OpenComms",
     Feature.DASHBOARDS: "Dashboards",
@@ -44,14 +43,21 @@ _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 _ORGANIZATION_LOCK = 0x5A7E_0001  # one installation-wide advisory lock key
 
 
+def _cloud() -> bool:
+    return get_settings().deployment_mode == "cloud"
+
+
 def edition_limit(limit: Limit, allowed: int, edition_name: str) -> HTTPException:
     words = _LIMIT_WORDS[limit].format(n=f"{allowed:,}")
+    more = (
+        f"The owner of this organization can change the plan in {PLAN_PAGE}." if _cloud()
+        else f"To add more, upgrade in {LICENSING_PAGE}."
+    )
     return HTTPException(
         status_code=403,
         detail={
             "code": "edition_limit", "limit": limit.value, "allowed": allowed,
-            "message": f"{edition_name} allows {words}. To add more, upgrade in "
-            f"{LICENSING_PAGE}.",
+            "message": f"{edition_name} allows {words}. {more}",
         },
     )
 
@@ -102,9 +108,12 @@ def require_sheet_rows(db: Session, rows: int, adding: int) -> None:
 
 
 def require_first_organization(db: Session) -> None:
-    """Every edition holds one organization (DEC-0050); development and test hold any number."""
+    """Every edition holds one organization (DEC-0050); development and test hold any number.
 
-    if current_state(db).terms.edition is Edition.DEVELOPMENT:
+    A cloud server holds the organizations of many accounts.
+    """
+
+    if _cloud() or current_state(db).terms.edition is Edition.DEVELOPMENT:
         return
     # Serialize concurrent creations: the lock lasts until the caller's transaction ends.
     db.execute(select(func.pg_advisory_xact_lock(_ORGANIZATION_LOCK)))
@@ -122,15 +131,6 @@ def has_feature(db: Session, feature: Feature) -> bool:
 def require_feature(db: Session, feature: Feature) -> None:
     if not has_feature(db, feature):
         raise edition_required(feature)
-
-
-def feature_gate(feature: Feature) -> Callable[..., Any]:
-    """A router dependency: every route of an Office feature answers 403 on Desk (ED-7)."""
-
-    def gate(db: Annotated[Session, Depends(get_db)]) -> None:
-        require_feature(db, feature)
-
-    return gate
 
 
 @dataclass(frozen=True)
@@ -179,7 +179,10 @@ def refuse_read_only_write(request: Request, db: Session, membership: Membership
             status_code=403,
             detail={
                 "code": "license_read_only",
-                "message": "Slate Operations is read-only until your administrator renews "
-                "the license.",
+                "message": (
+                    "This organization uses more than its plan allows, so only administrators "
+                    "can change it." if _cloud() else "Slate Operations is read-only until your "
+                    "administrator renews the license."
+                ),
             },
         )

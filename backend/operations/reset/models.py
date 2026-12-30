@@ -9,6 +9,7 @@ from uuid import UUID
 EXPECTED_DATABASE_USER = "slateops_owner"
 
 APPLICATION_TABLES = (
+    "account_licenses",
     "audit_logs",
     "audit_seals",
     "automation_approvals",
@@ -80,6 +81,7 @@ APPLICATION_TABLES = (
     "groups",
     "in_app_notifications",
     "installation_licenses",
+    "license_levels",
     "identity_mfa_observations",
     "identity_rate_limit_buckets",
     "identity_sessions",
@@ -132,6 +134,9 @@ NON_PRESERVED_TABLES = tuple(
         "platform_settings",
         # The installation's license file belongs to the installation, not to its data.
         "installation_licenses",
+        # The cloud plans belong to the accounts, which survive too.
+        "account_licenses",
+        "license_levels",
         # Installation health history and worker signals survive an application reset.
         "system_health_samples",
         "system_health_signals",

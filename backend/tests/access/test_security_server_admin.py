@@ -47,6 +47,7 @@ WITHOUT_ORGANIZATION = {
     ("GET", "/api/users/{user_id}/preferences"),
     ("PATCH", "/api/users/{user_id}/preferences"),
     ("POST", "/api/auth/me/email"),
+    ("GET", "/api/auth/me/plan"),
     ("POST", "/api/auth/email/complete"),
     ("GET", "/api/auth/sessions"),
     ("GET", "/api/auth/sign-in-events"),
