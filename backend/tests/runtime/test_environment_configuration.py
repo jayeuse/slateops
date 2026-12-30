@@ -155,6 +155,16 @@ def test_settings_accepts_the_minimum_sse_safe_concurrency() -> None:
     assert settings.server_max_concurrency == 3
 
 
+def test_deployment_mode_defaults_to_on_premise_and_refuses_unknown_values() -> None:
+    """A typing error in the mode must stop the start, not pick a rule set in silence."""
+    assert Settings(**settings_values(), _env_file=None).deployment_mode == "on_premise"
+    cloud = Settings(**settings_values(DEPLOYMENT_MODE="cloud"), _env_file=None)
+    assert cloud.deployment_mode == "cloud"
+    for rejected in ("Cloud", "saas", ""):
+        with pytest.raises(ValidationError, match="DEPLOYMENT_MODE"):
+            Settings(**settings_values(DEPLOYMENT_MODE=rejected), _env_file=None)
+
+
 def test_missing_local_admin_values_cannot_be_filled_from_the_shell(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

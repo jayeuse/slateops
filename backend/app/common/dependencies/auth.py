@@ -33,6 +33,7 @@ from app.systems.access.users.eligibility import is_active_account, is_active_me
 from app.systems.access.users.membership import (
     bound_organization,
     is_platform_operator,
+    never_installation_account,
     organization_membership,
     organization_required,
     remember_membership,
@@ -293,6 +294,7 @@ def resolve_membership(
         .where(
             Membership.org_id == org_id,
             Membership.user_id == identity.user.id,
+            never_installation_account(),
         )
         .execution_options(populate_existing=True)
     )

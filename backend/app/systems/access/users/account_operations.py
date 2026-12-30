@@ -36,7 +36,7 @@ from app.systems.access.users.coordination import (
 )
 from app.systems.access.users.directory import directory_membership, membership_view
 from app.systems.access.users.eligibility import is_established_user
-from app.systems.access.users.membership import is_platform_operator
+from app.systems.access.users.membership import is_platform_operator, refused_as_member
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.access.users.outcomes import record_outcome
 from app.systems.access.users.outcomes import record_security_event as _record_security_event
@@ -416,6 +416,8 @@ def restore_user(
         raise conflict("User is not deleted")
     if not is_established_user(membership):
         raise conflict("Unaccepted invitations cannot be restored")
+    if refused_as_member(db, target_id):
+        raise conflict("This person cannot be invited right now")
     require_person(db, membership.role)  # edition limit (spec editions.md ED-3)
     if not user.is_deleted:
         before = snapshot_access(db, (user,))

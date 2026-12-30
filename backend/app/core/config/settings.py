@@ -97,6 +97,10 @@ class Settings(EnvironmentSettings):
     # have no release.
     slateops_version: str = Field(default="0.0.0+dev", validation_alias="SLATEOPS_VERSION")
     environment: str = Field(validation_alias="ENVIRONMENT")
+    # Which rules apply to the installation account (docs/specs/cloud-permissions.md R1).
+    deployment_mode: Literal["on_premise", "cloud"] = Field(
+        default="on_premise", validation_alias="DEPLOYMENT_MODE"
+    )
     log_dir: Path = Field(validation_alias="LOG_DIR")
     database_url: str = Field(validation_alias="DATABASE_URL")
     supabase_url: str = Field(validation_alias="SUPABASE_URL")

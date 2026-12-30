@@ -9,10 +9,11 @@ from datetime import datetime
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import and_, select
+from sqlalchemy import and_, exists, select, true
 from sqlalchemy.orm import Session, object_session
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.core.config import get_settings
 from app.core.database.organization_scope import bound_organization_column, session_organization
 from app.systems.access.policy.transaction_access import MEMBERSHIP_CACHE_KEY, forget_access
 from app.systems.access.users.eligibility import is_active_account, is_active_membership
@@ -22,6 +23,18 @@ from app.systems.access.users.models import Membership, PlatformOperator, User
 def organization_required() -> HTTPException:
     return HTTPException(403, detail={"code": "organization_required",
                                       "message": "An active organization membership is required"})
+
+
+def never_installation_account() -> ColumnElement[bool]:
+    """In ``cloud``, a ``Membership`` row of the installation account grants nothing.
+
+    Every read that admits a person to an organization, or lists their organizations,
+    uses this rule (docs/specs/cloud-permissions.md R2). On premise it changes nothing.
+    """
+
+    if get_settings().deployment_mode != "cloud":
+        return true()
+    return ~exists().where(PlatformOperator.user_id == Membership.user_id)
 
 
 def transaction_organization(db: Session) -> UUID | None:
@@ -90,7 +103,7 @@ def organization_membership(
         return cached
     rows = db.scalars(select(Membership).where(
         Membership.org_id == org_id, Membership.user_id == user_id,
-        Membership.is_deleted.is_(False),
+        Membership.is_deleted.is_(False), never_installation_account(),
     ).execution_options(populate_existing=True).limit(1)).all()
     membership = rows[0] if rows else None
     if membership is not None:
@@ -133,7 +146,7 @@ def eligible_memberships(db: Session, user_id: UUID) -> list[Membership]:
     ).where(
         Membership.user_id == user_id, Membership.status == "active",
         Membership.is_deleted.is_(False), WorkspaceProfile.is_deleted.is_(False),
-        established_user_clause(),
+        established_user_clause(), never_installation_account(),
         (Membership.expires_at.is_(None) | (Membership.expires_at > utc_now())),
     ).order_by(Membership.org_id)).all())
 
@@ -144,3 +157,9 @@ def is_platform_operator(db: Session, user_id: UUID) -> bool:
     return db.scalar(
         select(PlatformOperator.id).where(PlatformOperator.user_id == user_id).limit(1)
     ) is not None
+
+
+def refused_as_member(db: Session, user_id: UUID) -> bool:
+    """Whether this account may never get a membership (cloud-permissions R4)."""
+
+    return get_settings().deployment_mode == "cloud" and is_platform_operator(db, user_id)

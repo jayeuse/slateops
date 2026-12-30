@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.core.base_model import utc_now
 from app.core.config import get_settings
 from app.core.database.session import AuditSession, get_engine
 from app.core.integrations.supabase_auth import (
@@ -26,6 +27,8 @@ from app.systems.boards.models import Board
 from app.systems.manage.workspace.models import WorkspaceProfile
 from app.systems.sandbox.designs.models import SandboxDocument
 from operations import bootstrap_admin, create_organization
+from tests.conftest import create_member
+from tests.conftest import create_organization as organization_row
 
 pytest_plugins = ("tests.auth.provider_account_support",)
 pytestmark = pytest.mark.integration
@@ -76,6 +79,28 @@ def _remove_organization(owner, org_id):
         db.execute(text("DELETE FROM security_events WHERE org_id = :id"), {"id": org_id})
         db.delete(db.get(WorkspaceProfile, org_id))
         db.commit()
+
+
+@pytest.mark.parametrize("by_provider", [False, True])
+def test_in_the_cloud_the_command_never_gives_an_organization_to_the_server_admin(
+    integration_db, monkeypatch, by_provider,
+):
+    db = integration_db
+    slug, provider_id = "refused-" + uuid4().hex, uuid4()
+    account, _ = create_member(db, organization_row(db), supabase_user_id=provider_id)
+    db.add(PlatformOperator(user_id=account.id))
+    db.commit()
+    choice = {
+        "invitation": InvitationCreate(email=account.email, username=account.username),
+        "provider_user_id": provider_id,
+        "confirmed_provider": ProviderUser(
+            provider_id, None, account.email, email_confirmed_at=utc_now(),
+        ),
+    } if by_provider else {"admin_user_id": account.id}
+    monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
+    with pytest.raises(ValueError, match="This person cannot be invited right now"):
+        create_organization.provision(db, name="Refused", slug=slug, **choice)
+    assert db.scalar(select(WorkspaceProfile).where(WorkspaceProfile.slug == slug)) is None
 
 
 @pytest.fixture

@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: a setting for the coming cloud service keeps its server administrator out of every organization. Installations at a customer do not change. (#405)
 - Internal: a plan for a cloud service with many organizations, and the rules for its accounts and permissions. (#404)
 - Internal: the system can be set up on one Ubuntu server for a pilot. (#403)
 - Internal: the automated database checks run two at a time on each machine, so they finish sooner. (#354)

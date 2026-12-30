@@ -27,7 +27,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [automations-time](specs/automations-time.md) | in progress (S6 built) | #149 |
 | [boards-relayout](specs/boards-relayout.md) | done | #69 |
 | [cloud-accounts](specs/cloud-accounts.md) | proposed | — |
-| [cloud-permissions](specs/cloud-permissions.md) | proposed | — |
+| [cloud-permissions](specs/cloud-permissions.md) | in progress | #405 |
 | [editions](specs/editions.md) | done | #123 |
 | [manage-relayout](specs/manage-relayout.md) | done | #62 |
 | [opencomms-department-access](specs/opencomms-department-access.md) | in progress (slice 5 open) | #56 |
@@ -65,7 +65,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |
 | [cloud-one-server](plans/cloud-one-server.md) | in progress | #403 |
 | [cloud-pilot](plans/cloud-pilot.md) | proposed | — |
-| [cloud-service](plans/cloud-service.md) | proposed | — |
+| [cloud-service](plans/cloud-service.md) | in progress | #404 |
 | [codebase-consolidation](plans/codebase-consolidation.md) | done | #241 to #342 |
 | [codebase-consolidation-part-2](plans/codebase-consolidation-part-2.md) | done | #276 to #289 |
 | [codebase-consolidation-part-3](plans/codebase-consolidation-part-3.md) | done | #290 to #296 |

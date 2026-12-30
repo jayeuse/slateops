@@ -22,6 +22,7 @@ from app.core.integrations.supabase_auth import SupabaseAuthUnavailable
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.policy.checks import require_live_session
 from app.systems.access.users.eligibility import is_active_account
+from app.systems.access.users.membership import refused_as_member
 from app.systems.access.users.models import Membership, User
 from app.systems.access.users.profile import self_profile_response
 from app.systems.access.users.schemas import (
@@ -129,6 +130,8 @@ def accept_membership_invitation(
             or membership.invitation_sent_at + timedelta(days=org.invitation_expiry_days) <= now
             or (membership.expires_at is not None and membership.expires_at <= now)):
             raise HTTPException(409, detail="Invitation is no longer pending")
+        if refused_as_member(db, identity.user.id):
+            raise HTTPException(409, detail="This person cannot be invited right now")
         require_live_session(db, actor_id=identity.user.id, session_id=identity.session_id)
         membership.status = "active"
         membership.invitation_accepted_at = now

@@ -11,6 +11,7 @@ from app.common.normalization import normalize_email
 from app.core.base_model import utc_now
 from app.core.database.organization_scope import scope_session
 from app.systems.access.users.coordination import InvitationError
+from app.systems.access.users.membership import refused_as_member
 from app.systems.access.users.models import Membership, User, UserStatus
 from app.systems.access.users.service import (
     _lock_administrator_changes,
@@ -114,6 +115,10 @@ def accept_verified_invitation(
             operation_id, user_id, "verified email does not match invitation"
         )
         raise InvitationError("Verified email does not match invitation")
+    if refused_as_member(db, user_id):
+        db.rollback()
+        record_invitation_acceptance_failure(operation_id, user_id, "account cannot be a member")
+        raise InvitationError("This person cannot be invited right now")
     pending = db.scalars(select(Membership).where(
         Membership.user_id == user_id, Membership.status == "pending",
         Membership.is_deleted.is_(False),

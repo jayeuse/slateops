@@ -126,6 +126,14 @@ class SupabaseEnvironmentTests(unittest.TestCase):
             with self.subTest(retired=retired), self.assertRaises(environment.ConfigurationError):
                 environment.validate({**fixture(), retired: "canary"})
 
+    def test_deployment_mode_is_optional_and_limited_to_the_two_known_modes(self) -> None:
+        values = fixture()
+        self.assertNotIn("DEPLOYMENT_MODE", values)
+        environment.validate(values)
+        environment.validate({**values, "DEPLOYMENT_MODE": "cloud"})
+        with self.assertRaises(environment.ConfigurationError):
+            environment.validate({**values, "DEPLOYMENT_MODE": "saas"})
+
     def test_static_assets_stay_optional_but_must_be_absolute_when_set(self) -> None:
         values = fixture()
         values.pop("WEB_ASSETS_ROOT", None)
