@@ -71,6 +71,16 @@ export function notificationPresentation(
       href = null;
       actionLabel = "";
       break;
+    case "owner-offer":
+      label = "Ownership offer";
+      href = "/settings#membership";
+      actionLabel = "Open offer";
+      break;
+    case "owner-changed":
+      label = "New owner";
+      href = `/access?view=people&user=${item.subjectId}`;
+      actionLabel = "Open person";
+      break;
     case "automation-notice":
       label = `Automation: ${item.automationName}`;
       // A reader cannot open the rules page, so the notice opens the record it is about.

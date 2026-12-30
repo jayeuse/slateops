@@ -182,6 +182,34 @@ const rows: {
       timeLabel: "Scheduled",
     },
   },
+  {
+    item: {
+      ...common,
+      kind: "owner-offer",
+      subjectType: "user",
+      scheduledFor: null,
+    },
+    presentation: {
+      label: "Ownership offer",
+      href: "/settings#membership",
+      actionLabel: "Open offer",
+      timeLabel: "Scheduled",
+    },
+  },
+  {
+    item: {
+      ...common,
+      kind: "owner-changed",
+      subjectType: "user",
+      scheduledFor: null,
+    },
+    presentation: {
+      label: "New owner",
+      href: `/access?view=people&user=${ids.result}`,
+      actionLabel: "Open person",
+      timeLabel: "Scheduled",
+    },
+  },
 ];
 
 for (const row of rows)
