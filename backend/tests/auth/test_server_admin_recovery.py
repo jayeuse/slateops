@@ -47,11 +47,16 @@ def context(monkeypatch: pytest.MonkeyPatch):
         )
     ]
     operator_ids = [user.id]
+    from app.systems.access.device_recovery.models import (
+        IdentityRecoveryCode,
+        IdentityRecoveryWait,
+    )
+
     db = Mock(spec=Session)
     db.dirty = set()
     db.scalar.side_effect = lambda query: (
         None
-        if query.column_descriptions[0]["entity"] is IdentityMfaObservation
+        if query.column_descriptions[0]["entity"] in (IdentityMfaObservation, IdentityRecoveryWait)
         else user
     )
 
@@ -59,6 +64,8 @@ def context(monkeypatch: pytest.MonkeyPatch):
         entity = query.column_descriptions[0]["entity"]
         if getattr(entity, "class_", entity) is PlatformOperator or "user_id" in str(entity):
             return Mock(all=lambda: list(operator_ids))
+        if getattr(entity, "class_", entity) is IdentityRecoveryCode:
+            return []
         return list(sessions)
 
     db.scalars.side_effect = scalars_side_effect
