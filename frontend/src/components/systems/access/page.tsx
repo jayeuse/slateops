@@ -58,6 +58,7 @@ import {
 import { ErrorReference } from "@/components/ui/error-reference";
 import { DiscardChangesDialog } from "@/components/ui/confirm-dialog";
 import { apiErrorReference } from "@/lib/api-errors";
+import { isCloud } from "@/lib/auth-api";
 
 const accessViews = {
   security: {
@@ -166,6 +167,9 @@ function AccessControlCenter() {
       ? identity.data
       : null;
   const access = trustedIdentity ? accessNavigationFor(trustedIdentity) : null;
+  // One mode value for the whole screen. The cached identity keeps the cloud
+  // mode while a recheck keeps the last view mounted, so nothing flashes.
+  const cloud = isCloud(identity.data);
   // A window return checks the session and the role again. Until that check
   // ends, the last trusted view stays mounted, so open forms, dialogs, tabs
   // and filters survive it. The page content is inert meanwhile; sheets and
@@ -274,11 +278,11 @@ function AccessControlCenter() {
             <Alert className="mb-3 shrink-0">{blocked.notice}</Alert>
           ) : null}
           {view === "people" ? (
-            <PeopleView />
+            <PeopleView cloud={cloud} />
           ) : view === "groups" ? (
             <GroupsView mode={shownAccess === "all" ? "admin" : "manager"} />
           ) : view === "overview" ? (
-            <OverviewView />
+            <OverviewView cloud={cloud} />
           ) : null}
         </div>
       </LoadingRegion>
@@ -296,6 +300,7 @@ function AccessControlCenter() {
       <SecurityView
         active={requestedView === "security"}
         admitted={access === "all"}
+        cloud={cloud}
         onBusyChange={setSecurityBusy}
       />
       {navigationBlock}

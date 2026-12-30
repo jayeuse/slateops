@@ -1,6 +1,8 @@
 "use client";
 
 import { LogOut } from "lucide-react";
+import { PasswordRulesList } from "@/components/password-rules";
+import type { PasswordRules } from "@/lib/auth-api";
 import { FieldErrorText } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -31,13 +33,27 @@ import { ErrorReference } from "@/components/ui/error-reference";
 export function PasswordDialog({
   security,
   finalFocus,
+  rules,
 }: {
   security: AccountSecurity;
   /** Where focus returns when the dialog closes. */
   finalFocus: () => HTMLElement | false;
+  /** The cloud server's new-password rules; null keeps the present text. */
+  rules: PasswordRules | null;
 }) {
   const password = security.password;
   const busy = security.busy;
+  const visibleError = password.newPasswordError;
+  const describedBy = rules
+    ? visibleError
+      ? "new-password-guidance new-password-error"
+      : "new-password-guidance"
+    : password.newPasswordError === PASSWORD_LENGTH_MESSAGE
+      ? "new-password-error"
+      : password.newPasswordError
+        ? "new-password-guidance new-password-error"
+        : "new-password-guidance";
+
   // Rule 6 (TASK-0061): its own change is busy (rule 4); anything else that
   // blocks it says why.
   const blockedReason = password.pending
@@ -71,7 +87,7 @@ export function PasswordDialog({
           id="password-change-form"
           className="flex min-w-0 flex-col gap-4"
           noValidate
-          onSubmit={password.submit}
+          onSubmit={(event) => password.submit(event, rules)}
         >
           <DialogRows
             rows={[
@@ -111,18 +127,12 @@ export function PasswordDialog({
                 value: (
                   <>
                     <Input
-                      aria-invalid={Boolean(password.newPasswordError)}
-                      aria-describedby={
-                        password.newPasswordError === PASSWORD_LENGTH_MESSAGE
-                          ? "new-password-error"
-                          : password.newPasswordError
-                            ? "new-password-guidance new-password-error"
-                            : "new-password-guidance"
-                      }
+                      aria-invalid={Boolean(visibleError)}
+                      aria-describedby={describedBy}
                       autoComplete="new-password"
                       id="new-password"
-                      maxLength={128}
-                      minLength={12}
+                      maxLength={rules ? undefined : 128}
+                      minLength={rules ? undefined : 12}
                       onChange={(event) =>
                         password.setNewPassword(event.target.value)
                       }
@@ -130,17 +140,25 @@ export function PasswordDialog({
                       type="password"
                       value={password.newPassword}
                     />
-                    {password.newPasswordError !== PASSWORD_LENGTH_MESSAGE && (
-                      <p
-                        className="text-muted-foreground text-xs"
+                    {rules ? (
+                      <PasswordRulesList
                         id="new-password-guidance"
-                      >
-                        Use 12 to 128 characters.
-                      </p>
+                        rules={rules}
+                        password={password.newPassword}
+                      />
+                    ) : (
+                      password.newPasswordError !== PASSWORD_LENGTH_MESSAGE && (
+                        <p
+                          className="text-muted-foreground text-xs"
+                          id="new-password-guidance"
+                        >
+                          Use 12 to 128 characters.
+                        </p>
+                      )
                     )}
-                    {password.newPasswordError && (
+                    {visibleError && (
                       <FieldErrorText id="new-password-error">
-                        {password.newPasswordError}
+                        {visibleError}
                       </FieldErrorText>
                     )}
                   </>

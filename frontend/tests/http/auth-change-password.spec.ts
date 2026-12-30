@@ -28,7 +28,12 @@ const open = new Set([
 ]);
 
 /** The server's forced change: refusals while the mark is set. */
-async function forcedChange(page: Page, signedIn: boolean) {
+async function forcedChange(
+  page: Page,
+  signedIn: boolean,
+  options: { deploymentMode?: "on_premise" | "cloud" } = {},
+) {
+  const deploymentMode = options.deploymentMode ?? "on_premise";
   const state = { required: true, signedIn, changes: [] as unknown[] };
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -80,6 +85,7 @@ async function forcedChange(page: Page, signedIn: boolean) {
         id: defaultSignedInIdentity.id,
         role: "member",
         password_change_required: state.required,
+        deployment_mode: deploymentMode,
       }),
     }),
   );
@@ -141,4 +147,103 @@ test("AC-F-UI a signed-in person who must choose a new password is sent there fr
   await expect(
     page.getByRole("button", { name: "Sign out", exact: true }),
   ).toBeVisible();
+});
+
+test("cloud change-password lists the server's rules and refuses a breaking password before the request", async ({
+  page,
+}) => {
+  const state = await forcedChange(page, true, { deploymentMode: "cloud" });
+  await page.route("**/api/auth/password-rules", (route) =>
+    route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: { min_length: 14, max_length: 128, mixed_case: true, number: true },
+    }),
+  );
+  await page.goto("/auth/change-password");
+  const password = page.getByLabel("New password", { exact: true });
+  const confirmation = page.getByLabel("Confirm new password", {
+    exact: true,
+  });
+  const rules = page.locator("#password-requirements");
+  await expect(rules.getByRole("listitem")).toHaveText([
+    "14 characters or more: Not met yet",
+    "A capital and a small letter: Not met yet",
+    "A number: Not met yet",
+  ]);
+  await expect(password).toHaveAttribute(
+    "aria-describedby",
+    "password-requirements",
+  );
+  await expect(
+    page.getByText("Use 12 to 128 characters and avoid a common password."),
+  ).toHaveCount(0);
+
+  await page
+    .getByLabel("Temporary password", { exact: true })
+    .fill(TEMPORARY_PASSWORD);
+  // A pasted password that is too long is refused, never cut without a word.
+  await password.fill("Long 1 ".repeat(20));
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(confirmation).toBeFocused();
+  await confirmation.fill("Long 1 ".repeat(20));
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Use at most 128 characters." }),
+  ).toBeVisible();
+  await password.fill("a lowercase password");
+  await confirmation.fill("a lowercase password");
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: "Use a capital and a small letter, and a number.",
+    }),
+  ).toBeVisible();
+  await expect(password).toBeFocused();
+  expect(state.changes).toEqual([]);
+
+  const accepted = "A capital pass word 1";
+  await password.fill(accepted);
+  await confirmation.fill(accepted);
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page).not.toHaveURL(/\/auth\/change-password/);
+  expect(state.changes).toEqual([
+    { current_password: TEMPORARY_PASSWORD, password: accepted },
+  ]);
+});
+
+test("on-premise change-password sends no password-rules request and keeps its present text", async ({
+  page,
+}) => {
+  const state = await forcedChange(page, true);
+  const ruleReads: string[] = [];
+  await page.route("**/api/auth/password-rules", (route) => {
+    ruleReads.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ status: 404, json: { detail: "Not Found" } });
+  });
+  await page.goto("/auth/change-password");
+  const password = page.getByLabel("New password", { exact: true });
+  await expect(
+    page.getByText("Use 12 to 128 characters and avoid a common password.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator("#password-requirements")).toHaveText(
+    "Use 12 to 128 characters and avoid a common password.",
+  );
+  await page
+    .getByLabel("Temporary password", { exact: true })
+    .fill(TEMPORARY_PASSWORD);
+  await password.fill("all lowercase password");
+  await page
+    .getByLabel("Confirm new password", { exact: true })
+    .fill("all lowercase password");
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page).not.toHaveURL(/\/auth\/change-password/);
+  expect(state.changes).toEqual([
+    {
+      current_password: TEMPORARY_PASSWORD,
+      password: "all lowercase password",
+    },
+  ]);
+  expect(ruleReads).toEqual([]);
 });

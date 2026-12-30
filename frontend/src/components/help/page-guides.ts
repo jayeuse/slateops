@@ -98,8 +98,31 @@ export const PAGE_GUIDES = {
   },
 } as const satisfies Record<string, PageGuide>;
 
-export function pageGuideForNavigation(key: string | null): PageGuide | null {
+export function pageGuideForNavigation(
+  key: string | null,
+  cloud = false,
+): PageGuide | null {
   const page = key?.split(":")[0];
+  if (page === "comms" && cloud)
+    return {
+      title: PAGE_GUIDES.comms.title,
+      entries: [
+        "OpenComms reads conversations and messages for the current organization. Your access determines which conversations you can open.",
+        "A message is sent only after it is accepted. If it is marked Not sent, Retry keeps the original send identity and your draft stays available.",
+        PAGE_GUIDES.comms.entries[2],
+        PAGE_GUIDES.comms.entries[3],
+      ],
+    };
+  if (page === "manage" && cloud)
+    return {
+      title: PAGE_GUIDES.manage.title,
+      entries: [
+        PAGE_GUIDES.manage.entries[0],
+        "System health: the top line says whether Slate Operations works now. Choose Check again to see the latest check. Administrators also see their organization’s failed jobs and file storage. When an action fails, the message shows a reference you can copy.",
+        PAGE_GUIDES.manage.entries[2],
+        PAGE_GUIDES.manage.entries[4],
+      ],
+    };
   return page && Object.hasOwn(PAGE_GUIDES, page)
     ? PAGE_GUIDES[page as keyof typeof PAGE_GUIDES]
     : null;

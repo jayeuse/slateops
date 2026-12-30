@@ -169,7 +169,7 @@ function blockState<Data>(
  * attention, and access by department. Every count comes from an existing
  * read; each block loads, fails and retries on its own.
  */
-export function OverviewView() {
+export function OverviewView({ cloud }: { cloud: boolean }) {
   const client = useQueryClient();
   const router = useRouter();
   const region = useWorkspaceDisplayRegion();
@@ -244,17 +244,25 @@ export function OverviewView() {
   });
   const active = useQuery({
     ...statusCountOptions("active"),
-    enabled: !suspended,
+    enabled: !suspended && !cloud,
   });
   // Who's here leaves disabled people out and says how many (People's
   // Disabled total, the same one-row read).
   const disabled = useQuery({
     ...statusCountOptions("disabled"),
-    enabled: !suspended,
+    enabled: !suspended && !cloud,
   });
   // The activity windows: active people inactive for more than 1, 7, 30 days.
-  const day = useQuery({ ...userSummaryOptions(1), enabled: !suspended });
-  const week = useQuery({ ...userSummaryOptions(7), enabled: !suspended });
+  // In the cloud only the 30-day summary runs: it also lists open departments
+  // without a manager, and the server answers the activity counts as zero.
+  const day = useQuery({
+    ...userSummaryOptions(1),
+    enabled: !suspended && !cloud,
+  });
+  const week = useQuery({
+    ...userSummaryOptions(7),
+    enabled: !suspended && !cloud,
+  });
   const month = useQuery({ ...userSummaryOptions(30), enabled: !suspended });
   const sessions = useQuery({
     ...accessAdminSessionsOptions(client, overviewSessionsRequest),
@@ -612,8 +620,8 @@ export function OverviewView() {
       ? attentionItems(
           {
             administrators: administrators.data.pagination.total,
-            adminsWithoutTwoStep: month.data.admins_without_mfa,
-            adminsTwoStepUnknown: month.data.admins_mfa_unknown,
+            adminsWithoutTwoStep: cloud ? 0 : month.data.admins_without_mfa,
+            adminsTwoStepUnknown: cloud ? 0 : month.data.admins_mfa_unknown,
             pendingInvitations: pending.data.pagination.total,
             withoutGroup: unassigned.data.pagination.total,
             groupsWithoutAccess: noAccess.data.pagination.total,
@@ -630,6 +638,7 @@ export function OverviewView() {
             guestsEndingSoon: ending.data.pagination.total_is_capped,
           },
           noManagerItems(withoutManager, catalog, managerGroups),
+          cloud,
         )
       : null,
   );
@@ -681,21 +690,23 @@ export function OverviewView() {
           Invite person
         </Button>
       </AccessHeaderActions>
-      <WhoIsHere
-        state={presence}
-        asOf={
-          month.data ? (
-            <span className="text-muted-foreground text-sm tabular-nums">
-              As of{" "}
-              <time dateTime={month.data.as_of}>
-                {formatWorkspaceDateTime(month.data.as_of, region, {
-                  timeStyle: "short",
-                })}
-              </time>
-            </span>
-          ) : null
-        }
-      />
+      {cloud ? null : (
+        <WhoIsHere
+          state={presence}
+          asOf={
+            month.data ? (
+              <span className="text-muted-foreground text-sm tabular-nums">
+                As of{" "}
+                <time dateTime={month.data.as_of}>
+                  {formatWorkspaceDateTime(month.data.as_of, region, {
+                    timeStyle: "short",
+                  })}
+                </time>
+              </span>
+            ) : null
+          }
+        />
+      )}
       {/* Needs attention comes first on a phone; from 1280px the grid
           areas place it beside the feed. */}
       <NeedsAttention
@@ -731,6 +742,7 @@ export function OverviewView() {
       <InvitePersonDialog
         open={inviteOpen}
         onOpenChange={setInviteOpen}
+        cloud={cloud}
         onFound={(userId) =>
           router.push(`/access?view=people&user=${userId}` as Route)
         }

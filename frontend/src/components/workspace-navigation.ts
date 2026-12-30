@@ -160,11 +160,31 @@ export function accessNavigationFor(
  * Their APIs require an administrator of the bound organization who also owns
  * the installation (`require_fresh_exact_admin`, then
  * `require_platform_operator`). A loading or failed identity sees neither.
+ * In the cloud these sections belong to the server admin, never an
+ * organization customer.
  */
 export function installationOwnerFor(
   identity: Pick<AuthMe, "role" | "operator"> | undefined,
 ): boolean {
   return identity?.role === "admin" && identity.operator;
+}
+
+/** Manage sections that belong to the server admin in the cloud (R18). */
+export function cloudHiddenManageItem(id: string): boolean {
+  return id === "email" || id === "backup" || id === "updates";
+}
+
+/** An address of one of those sections: `view=` with any name it answers to. */
+export function cloudHiddenManageView(
+  view: string | null | undefined,
+): boolean {
+  const name = view?.toLowerCase();
+  return (
+    name !== undefined &&
+    (cloudHiddenManageItem(name) ||
+      name === "licensing" ||
+      name === "updates & licensing")
+  );
 }
 
 /**
@@ -202,7 +222,9 @@ function visibleManageItem(
   jobsAdmitted: boolean,
   installationOwner: boolean,
   auditManager: boolean,
+  cloud: boolean,
 ): boolean {
+  if (cloud && cloudHiddenManageItem(id)) return false;
   if (id === "email") return access === "all";
   if (id === "audit") return access === "all" || auditManager;
   if (id === "jobs") return jobsAdmitted;
@@ -216,6 +238,7 @@ function visibleItems(
   jobsAdmitted: boolean,
   installationOwner: boolean,
   auditManager: boolean,
+  cloud: boolean,
 ): readonly { id: string; label: string }[] {
   const items = definition.items;
   // Module pages, dashboards and reports live under the departments (DA5,
@@ -232,6 +255,7 @@ function visibleItems(
         jobsAdmitted,
         installationOwner,
         auditManager,
+        cloud,
       ),
     );
   if (definition.id !== "access" || access === "all") return items;
@@ -249,6 +273,7 @@ function sectionFor(
   params: URLSearchParams,
   hash = "",
   access: AccessNavigation = "all",
+  cloud = false,
 ): string {
   if (definition.id === "access" && access === "groups") return "groups";
   // A Boards place is a board (Company, a department's, a project's) or All
@@ -261,6 +286,8 @@ function sectionFor(
       ? (sandboxLegacySections[requested.toLowerCase()] ??
         requested.toLowerCase())
       : requested;
+  if (definition.id === "manage" && cloud && cloudHiddenManageView(requested))
+    return definition.defaultItem;
   if (definition.id === "manage" && requested?.toLowerCase() === "backup")
     return "backup";
   if (definition.id === "manage" && requested?.toLowerCase() === "licensing")
@@ -321,6 +348,7 @@ export function getWorkspaceNavigation(
   jobsAdmitted = false,
   installationOwner = false,
   auditManager = false,
+  cloud = false,
 ): readonly WorkspaceNavigationGroup[] {
   return workspaceNavigationDefinitions.flatMap((definition) => {
     const items = visibleItems(
@@ -329,6 +357,7 @@ export function getWorkspaceNavigation(
       jobsAdmitted,
       installationOwner,
       auditManager,
+      cloud,
     ).map((item) => ({
       ...item,
       href:
@@ -471,6 +500,7 @@ export function getWorkspaceLocation(
   searchParams: URLSearchParams,
   hash: string,
   access: AccessNavigation,
+  cloud = false,
 ): WorkspaceLocation | null {
   const definition = workspaceNavigationDefinitions.find(
     (candidate) => candidate.pathname === pathname,
@@ -479,7 +509,7 @@ export function getWorkspaceLocation(
   // My sheets is no OpenView section in the sidebar: its crumb names itself.
   if (isMySheetsPage(pathname, searchParams))
     return { workspace: null, section: "My sheets" };
-  const sectionId = sectionFor(definition, searchParams, hash, access);
+  const sectionId = sectionFor(definition, searchParams, hash, access, cloud);
   // The sidebar has no Platform group (DR-7.7): its pages read "Files",
   // "Files › Import & export", "Search" and "Notifications", for every level,
   // as a link to a section the person cannot open lands on its refusal.
@@ -509,6 +539,8 @@ export function getWorkspaceLocation(
     access,
     definition.id === "manage",
     definition.id === "manage",
+    false,
+    cloud,
   ).find((candidate) => candidate.id === definition.id);
   const section =
     definition.id === "manage"
@@ -576,6 +608,7 @@ export function currentNavigationKey(
   pathname: string,
   searchParams: URLSearchParams,
   hash = "",
+  cloud = false,
 ): string | null {
   if (pathname === "/comms" || pathname.startsWith("/comms/"))
     return COMMS_NAVIGATION_KEY;
@@ -590,7 +623,7 @@ export function currentNavigationKey(
     (candidate) => candidate.pathname === pathname,
   );
   if (!definition) return null;
-  const section = sectionFor(definition, searchParams, hash);
+  const section = sectionFor(definition, searchParams, hash, "all", cloud);
   // Each module page and dashboard is its own place, so the fill glides;
   // the "openview" prefix keeps OpenView's help guide.
   if (

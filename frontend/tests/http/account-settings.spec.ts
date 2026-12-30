@@ -1,8 +1,16 @@
-import { expect, heldResponse, test, type Page } from "./helpers/test";
+import {
+  expect,
+  heldResponse,
+  signedInAsServerAdmin,
+  test,
+  type Page,
+} from "./helpers/test";
 import {
   avatarFileId,
   avatarPng,
   installProfileApi,
+  profileSelf,
+  profileUserA,
 } from "./helpers/profile-api";
 import { settled, smallTargets } from "./helpers/layout";
 import { mockMfa } from "./helpers/mfa";
@@ -1474,4 +1482,253 @@ test("UF-C7.5 a saved Start page Platform stays chosen, marked not available, an
     start.getByRole("option", { name: "Platform (not available)" }),
   ).toBeDisabled();
   expect(api.writes).toEqual([]);
+});
+
+test("cloud account settings shows the server's session and password rules, read-only", async ({
+  page,
+}) => {
+  await installProfileApi(page, { role: "member" });
+  await installSessions(page);
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({
+      json: {
+        ...profileSelf(profileUserA, "member"),
+        deployment_mode: "cloud",
+      },
+    }),
+  );
+  const changes: unknown[] = [];
+  await page.route("**/api/auth/password/change", (route) => {
+    changes.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: { authenticated: true, setup_required: false },
+    });
+  });
+  await page.route("**/api/auth/password-rules", (route) =>
+    route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: { min_length: 14, max_length: 128, mixed_case: true, number: true },
+    }),
+  );
+  await page.route("**/api/auth/session-rules", (route) =>
+    route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: { quiet_minutes: 60, longest_minutes: 43200, most_sessions: 5 },
+    }),
+  );
+  await page.goto("/settings#security");
+  const panel = signInPanel(page);
+  const rulesRow = panel.getByRole("group", {
+    name: "Session rules",
+    exact: true,
+  });
+  await expect(rulesRow.getByRole("listitem")).toHaveText([
+    "You are signed out after 1 hour without activity.",
+    "A sign-in ends after 30 days.",
+    "You can have 5 sign-ins at the same time.",
+  ]);
+  await expect(
+    rulesRow.getByText("These rules are the same for everyone.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(rulesRow.locator("button, input, select, textarea")).toHaveCount(
+    0,
+  );
+
+  await panel
+    .getByRole("button", { name: "Change password", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Change password",
+    exact: true,
+  });
+  const newPassword = dialog.getByLabel("New password", { exact: true });
+  await expect(
+    dialog.locator("#new-password-guidance").getByRole("listitem"),
+  ).toHaveText([
+    "14 characters or more: Not met yet",
+    "A capital and a small letter: Not met yet",
+    "A number: Not met yet",
+  ]);
+  await expect(newPassword).toHaveAttribute(
+    "aria-describedby",
+    "new-password-guidance",
+  );
+  // Both fields are checked together; focus goes to the first problem.
+  const currentPassword = dialog.getByLabel("Current password", {
+    exact: true,
+  });
+  await dialog
+    .getByRole("button", { name: "Change password", exact: true })
+    .click();
+  await expect(currentPassword).toBeFocused();
+  await expect(currentPassword).toHaveAttribute("aria-invalid", "true");
+  await expect(newPassword).toHaveAttribute("aria-invalid", "true");
+  await currentPassword.fill("current password value");
+  await newPassword.fill("lowercase password only");
+  await dialog
+    .getByRole("button", { name: "Change password", exact: true })
+    .click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Use a capital and a small letter, and a number.",
+  );
+  expect(changes).toEqual([]);
+
+  const accepted = "A capital pass word 1";
+  await newPassword.fill(accepted);
+  await dialog
+    .getByRole("button", { name: "Change password", exact: true })
+    .click();
+  await expect
+    .poll(() => changes)
+    .toEqual([
+      {
+        current_password: "current password value",
+        password: accepted,
+      },
+    ]);
+});
+
+test("cloud account settings shows a quiet retry when the session rules read fails", async ({
+  page,
+}) => {
+  await installProfileApi(page, { role: "member" });
+  await installSessions(page);
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({
+      json: {
+        ...profileSelf(profileUserA, "member"),
+        deployment_mode: "cloud",
+      },
+    }),
+  );
+  await page.route("**/api/auth/password-rules", (route) =>
+    route.fulfill({
+      json: { min_length: 12, max_length: 128, mixed_case: true, number: true },
+    }),
+  );
+  let attempts = 0;
+  await page.route("**/api/auth/session-rules", (route) => {
+    attempts += 1;
+    if (attempts === 1)
+      return route.fulfill({
+        status: 503,
+        json: { detail: "The rules are unavailable" },
+      });
+    return route.fulfill({
+      json: { quiet_minutes: 45, longest_minutes: null, most_sessions: null },
+    });
+  });
+  await page.goto("/settings#security");
+  const rulesRow = signInPanel(page).getByRole("group", {
+    name: "Session rules",
+    exact: true,
+  });
+  await expect(
+    rulesRow.getByText("Session rules could not be loaded.", { exact: true }),
+  ).toBeVisible();
+  await expect(rulesRow.getByRole("alert")).toHaveCount(0);
+  await rulesRow
+    .getByRole("button", { name: "Try again: session rules", exact: true })
+    .click();
+  await expect(rulesRow.getByRole("listitem")).toHaveText([
+    "You are signed out after 45 minutes without activity.",
+  ]);
+  expect(attempts).toBe(2);
+});
+
+test("cloud server admin also sees the session and password rules in Account settings", async ({
+  page,
+}) => {
+  const serverAdminId = "00000000-0000-4000-8000-000000000901";
+  await signedInAsServerAdmin(page);
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({
+      json: {
+        ...profileSelf(serverAdminId, null),
+        operator: true,
+        deployment_mode: "cloud",
+      },
+    }),
+  );
+  await page.route("**/api/auth/sessions", (route) =>
+    route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: [],
+    }),
+  );
+  await page.route("**/api/auth/password-rules", (route) =>
+    route.fulfill({
+      json: { min_length: 12, max_length: 128, mixed_case: true, number: true },
+    }),
+  );
+  await page.route("**/api/auth/session-rules", (route) =>
+    route.fulfill({
+      json: { quiet_minutes: 60, longest_minutes: null, most_sessions: null },
+    }),
+  );
+  await page.goto("/settings");
+  const panel = signInPanel(page);
+  await expect(
+    panel
+      .getByRole("group", { name: "Session rules", exact: true })
+      .getByRole("listitem"),
+  ).toHaveText(["You are signed out after 1 hour without activity."]);
+  await panel
+    .getByRole("button", { name: "Change password", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Change password",
+    exact: true,
+  });
+  await expect(
+    dialog.locator("#new-password-guidance").getByRole("listitem"),
+  ).toHaveText([
+    "12 characters or more: Not met yet",
+    "A capital and a small letter: Not met yet",
+    "A number: Not met yet",
+  ]);
+});
+
+test("on-premise account settings sends neither rules request and keeps the present password text", async ({
+  page,
+}) => {
+  await installProfileApi(page, { role: "member" });
+  await installSessions(page);
+  const ruleReads: string[] = [];
+  await page.route(
+    (url) =>
+      url.pathname === "/api/auth/password-rules" ||
+      url.pathname === "/api/auth/session-rules",
+    (route) => {
+      ruleReads.push(new URL(route.request().url()).pathname);
+      return route.fulfill({ status: 404, json: { detail: "Not Found" } });
+    },
+  );
+  await page.goto("/settings#security");
+  await expect(page.getByLabel("Phone", { exact: true })).toHaveValue(
+    "+1 555 0101",
+  );
+  const panel = signInPanel(page);
+  await expect(
+    panel.getByRole("group", { name: "Session rules", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText("Session rules", { exact: true })).toHaveCount(0);
+  await panel
+    .getByRole("button", { name: "Change password", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Change password",
+    exact: true,
+  });
+  const newPassword = dialog.getByLabel("New password", { exact: true });
+  await expect(newPassword).toHaveAttribute(
+    "aria-describedby",
+    "new-password-guidance",
+  );
+  await expect(dialog.locator("#new-password-guidance")).toHaveText(
+    "Use 12 to 128 characters.",
+  );
+  expect(ruleReads).toEqual([]);
 });

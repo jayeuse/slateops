@@ -23,8 +23,12 @@ import {
   referenceSearch,
 } from "../../../src/lib/reference-search";
 import {
+  notLoadingAdvice,
+  referenceAdvice,
   referenceHint,
+  referenceViewer,
   referenceViewerFor,
+  setReferenceViewer,
 } from "../../../src/lib/reference-viewer";
 import { installFetch } from "../helpers/fake-fetch";
 import { staticMarkup } from "../sandbox/static-markup";
@@ -454,4 +458,46 @@ test("D7-C1, D13 item 3: the Reference field checks on blur and Enter, never whi
     { type: "reset", applied: "" },
   );
   expect(state).toEqual({ draft: "", applied: "", error: "" });
+});
+
+test("cloud organization administrators read support words, while members and the server admin keep theirs", () => {
+  setReferenceViewer("member", { cloud: false });
+  try {
+    setReferenceViewer("admin", { cloud: true });
+    expect(referenceViewer()).toBe("cloud-admin");
+    expect(referenceAdvice("admin")).toBe(
+      "Send it to Slate Operations support.",
+    );
+    expect(referenceHint("admin")).toBe("Copy for Slate Operations support");
+    expect(notLoadingAdvice("admin")).toBe(
+      "When Slate Operations does not load: wait a minute and reload. If it still does not load, tell Slate Operations support.",
+    );
+    const markup = reference({
+      id: bodyId,
+      copy: "copied",
+      onCopy: () => {},
+      viewer: "cloud-admin",
+    });
+    expect(markup).toContain(
+      '<span role="status">Copied. Send it to Slate Operations support.</span>',
+    );
+
+    setReferenceViewer("member", { cloud: true });
+    expect(referenceViewer()).toBe("member");
+    expect(referenceAdvice("member")).toBe("Send it to your administrator.");
+    expect(referenceHint("member")).toBe("Copy for your administrator");
+    expect(notLoadingAdvice("member")).toBe(
+      "When Slate Operations does not load: wait a minute and reload. If it still does not load, tell your administrator.",
+    );
+
+    setReferenceViewer("owner", { cloud: true });
+    expect(referenceViewer()).toBe("owner");
+    expect(referenceAdvice("owner")).toBeNull();
+    expect(referenceHint("owner")).toBe("Copy");
+    expect(notLoadingAdvice("owner")).toBe(
+      "When Slate Operations does not load: wait a minute and reload. If it still does not load, check that your server is running.",
+    );
+  } finally {
+    setReferenceViewer("member", { cloud: false });
+  }
 });

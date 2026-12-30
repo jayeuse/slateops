@@ -2,6 +2,7 @@ import {
   defaultOrganization,
   authMeBody,
   expect,
+  expectNoHorizontalScroll,
   heldResponse,
   settleReact,
   signedOut,
@@ -210,6 +211,72 @@ test("recovery requests email and confirms a fragment only on submission", async
   ]);
 });
 
+test("cloud recovery lists the rules at the new password and refuses a breaking one", async ({
+  page,
+}) => {
+  let ruleReads = 0;
+  await page.route("**/api/auth/password-rules", (route) => {
+    ruleReads += 1;
+    return route.fulfill({
+      json: { min_length: 12, max_length: 128, mixed_case: true, number: true },
+    });
+  });
+  const completions: unknown[] = [];
+  await page.route("**/api/auth/recovery/complete", async (route) => {
+    completions.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto("/auth/recovery");
+  await expect(
+    page.getByRole("button", { name: "Request recovery" }),
+  ).toBeEnabled();
+  // No password field yet, so nothing asks for its rules.
+  expect(ruleReads).toBe(0);
+
+  await page.goto("/auth/recovery#token_hash=recovery-cloud&type=recovery");
+  const password = page.getByLabel("New password", { exact: true });
+  const confirmation = page.getByLabel("Confirm new password");
+  await expect(
+    page.locator("#password-requirements").getByRole("listitem"),
+  ).toHaveText([
+    "12 characters or more: Not met yet",
+    "A capital and a small letter: Not met yet",
+    "A number: Not met yet",
+  ]);
+  await password.fill("a long lowercase password");
+  await confirmation.fill("a long lowercase password");
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(
+    page.getByText("Use a capital and a small letter, and a number.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(password).toBeFocused();
+  expect(completions).toEqual([]);
+
+  await password.fill("A capital pass word 1");
+  await confirmation.fill("A capital pass word 1");
+  await page.getByRole("button", { name: "Reset password" }).click();
+  await expect(page).toHaveURL(/\/login\?completed=password$/);
+  expect(completions).toEqual([
+    { token_hash: "recovery-cloud", password: "A capital pass word 1" },
+  ]);
+});
+
+test("recovery without the cloud's rules keeps the length limits of the field", async ({
+  page,
+}) => {
+  await page.goto("/auth/recovery#token_hash=recovery-pc&type=recovery");
+  const password = page.getByLabel("New password", { exact: true });
+  await expect(password).toHaveAttribute("minlength", "12");
+  await expect(password).toHaveAttribute("maxlength", "128");
+  await expect(
+    page.getByText("Use 12 to 128 characters and avoid a common password.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
 // Keep the original member/no-access tuple separate from administrator landings.
 test("login accepts email and does not send a username field", async ({
   page,
@@ -259,4 +326,140 @@ test("login accepts email and does not send a username field", async ({
   expect(requests).toEqual([
     { email: "member@example.test", password: "a long login password" },
   ]);
+});
+
+test("cloud setup lists the rules, refuses a breaking password, and accepts a valid one at 390 px", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/password-rules", (route) =>
+    route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: { min_length: 12, max_length: 128, mixed_case: true, number: true },
+    }),
+  );
+  const requests: unknown[] = [];
+  await page.route("**/api/auth/invitations/complete", async (route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/auth/setup#token_hash=invite-cloud&type=invite");
+  const password = page.getByLabel("Password", { exact: true });
+  const confirmation = page.getByLabel("Confirm password", { exact: true });
+  const rules = page.locator("#password-rules");
+  await expect(rules.getByRole("listitem")).toHaveText([
+    "12 characters or more: Not met yet",
+    "A capital and a small letter: Not met yet",
+    "A number: Not met yet",
+  ]);
+  await expect(password).toHaveAttribute("aria-describedby", "password-rules");
+  await expectNoHorizontalScroll(page);
+  for (const control of [
+    password,
+    page.getByRole("button", { name: "Set password" }),
+  ]) {
+    const box = await control.boundingBox();
+    if (!box) throw new Error("setup control missing");
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+
+  await password.fill("a long lowercase password");
+  await expect(rules.getByRole("listitem")).toHaveText([
+    "12 characters or more: Met",
+    "A capital and a small letter: Not met yet",
+    "A number: Not met yet",
+  ]);
+  await confirmation.fill("a long lowercase password");
+  await page.getByRole("button", { name: "Set password" }).click();
+  await expect(
+    page.getByRole("alert").filter({
+      hasText: "Use a capital and a small letter, and a number.",
+    }),
+  ).toBeVisible();
+  await expect(password).toHaveAttribute(
+    "aria-describedby",
+    "password-rules password-error",
+  );
+  await expect(password).toBeFocused();
+  expect(requests).toEqual([]);
+
+  const accepted = "A capital pass word 1";
+  await password.fill(accepted);
+  await expect(rules.getByRole("listitem")).toHaveText([
+    "12 characters or more: Met",
+    "A capital and a small letter: Met",
+    "A number: Met",
+  ]);
+  await confirmation.fill(accepted);
+  await page.getByRole("button", { name: "Set password" }).click();
+  await expect(page).toHaveURL(/\/login\?completed=invitation$/);
+  expect(requests).toEqual([
+    { token_hash: "invite-cloud", password: accepted },
+  ]);
+});
+
+test("setup keeps its present text and behavior when the rules route answers 404", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/password-rules", (route) =>
+    route.fulfill({ status: 404, json: { detail: "Not Found" } }),
+  );
+  const requests: unknown[] = [];
+  await page.route("**/api/auth/invitations/complete", async (route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto("/auth/setup#token_hash=invite-on-premise&type=invite");
+  const password = page.getByLabel("Password", { exact: true });
+  await expect(password).toBeEnabled();
+  await expect(password).toHaveAttribute("minlength", "12");
+  await expect(password).not.toHaveAttribute("maxlength");
+  await expect(password).not.toHaveAttribute("aria-describedby");
+  await expect(page.locator("#password-rules")).toHaveCount(0);
+  await expect(page.getByText("characters or more")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await password.fill("all lowercase password");
+  await page.getByLabel("Confirm password").fill("all lowercase password");
+  await page.getByRole("button", { name: "Set password" }).click();
+  await expect(page).toHaveURL(/\/login\?completed=invitation$/);
+  expect(requests).toEqual([
+    { token_hash: "invite-on-premise", password: "all lowercase password" },
+  ]);
+});
+
+test("a slow rules read never blocks setup or shows an error", async ({
+  page,
+}) => {
+  const rulesRead = heldResponse();
+  let rulesHits = 0;
+  await page.route("**/api/auth/password-rules", async (route) => {
+    rulesHits += 1;
+    rulesRead.enter();
+    await rulesRead.released;
+    await route
+      .fulfill({ status: 404, json: { detail: "Not Found" } })
+      .catch(() => {});
+  });
+  try {
+    const requests: unknown[] = [];
+    await page.route("**/api/auth/invitations/complete", async (route) => {
+      requests.push(route.request().postDataJSON());
+      await route.fulfill({ status: 204 });
+    });
+    await page.goto("/auth/setup#token_hash=invite-slow&type=invite");
+    const password = page.getByLabel("Password", { exact: true });
+    await expect(password).toBeEnabled();
+    await rulesRead.entered;
+    await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+    await password.fill("a long invited password");
+    await page.getByLabel("Confirm password").fill("a long invited password");
+    await page.getByRole("button", { name: "Set password" }).click();
+    await expect(page).toHaveURL(/\/login\?completed=invitation$/);
+    expect(rulesHits).toBe(1);
+    expect(requests).toEqual([
+      { token_hash: "invite-slow", password: "a long invited password" },
+    ]);
+  } finally {
+    rulesRead.release();
+  }
 });

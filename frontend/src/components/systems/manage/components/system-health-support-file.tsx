@@ -17,14 +17,14 @@ import {
   type DiagnosticsFile,
 } from "../adapters/system-diagnostics-api";
 
-// D19.2: what the file holds, by viewer.
-const PARAGRAPHS: Readonly<Record<Exclude<ReferenceViewer, "member">, string>> =
-  {
-    admin:
-      "A support file helps the person who runs your server find a problem. It lists the versions, the last 30 days of the parts, your organization's file storage, and its recent server errors with their references. It holds no records, no personal data and nothing from other organizations.",
-    owner:
-      "A support file helps whoever supports your installation find a problem. It lists the versions, the database size, the background workers, each organization's file storage, 30 days of checks, and recent server errors with their references. It holds no records and no personal data.",
-  };
+// D19.2: what the file holds, by viewer. Cloud organization customers get no
+// support file (R18 / P5 cloud): their pages never render this.
+const PARAGRAPHS: Readonly<Record<"admin" | "owner", string>> = {
+  admin:
+    "A support file helps the person who runs your server find a problem. It lists the versions, the last 30 days of the parts, your organization's file storage, and its recent server errors with their references. It holds no records, no personal data and nothing from other organizations.",
+  owner:
+    "A support file helps whoever supports your installation find a problem. It lists the versions, the database size, the background workers, each organization's file storage, 30 days of checks, and recent server errors with their references. It holds no records and no personal data.",
+};
 
 const PREPARING_DELAY_MS = 300;
 const DOWNLOADED_FOR_MS = 4_000;
@@ -79,7 +79,7 @@ export function SupportFile({
       abort.current?.abort();
     };
   }, []);
-  if (viewer === "member") return null;
+  if (viewer === "member" || viewer === "cloud-admin") return null;
   // D19.2: the owner gets the installation file only, also as an admin.
   const downloadFile =
     downloadOverride ??
@@ -165,7 +165,7 @@ export function SupportFileView({
   failure: ApiErrorText | null;
   onDownload: () => void;
 }) {
-  if (viewer === "member") return null;
+  if (viewer === "member" || viewer === "cloud-admin") return null;
   return (
     <>
       <p>{description ?? PARAGRAPHS[viewer]}</p>

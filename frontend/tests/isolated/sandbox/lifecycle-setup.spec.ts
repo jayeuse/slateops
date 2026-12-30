@@ -6,6 +6,7 @@ import {
   lifecyclePurgeResultSchema,
 } from "../../../src/lib/lifecycle";
 import { LifecyclePurgeReview } from "../../../src/components/systems/shared/lifecycle-purge-review";
+import { setReferenceViewer } from "../../../src/lib/reference-viewer";
 import {
   LifecycleChannelChanges,
   lifecycleDoneNotice,
@@ -249,4 +250,17 @@ test("a purge preview counts setup links", () => {
   expect(text(html)).toContain(
     "This deletes 1 Board, 1 design binding, and 6 setup links forever.",
   );
+});
+
+// R18 (docs/specs/cloud-permissions.md): the backup is of the whole server.
+test("a purge preview names the last backup on premise and not in the cloud", () => {
+  const review = () =>
+    text(staticMarkup(LifecyclePurgeReview, { preview: purgePreview({}) }));
+  expect(review()).toContain("Last successful backup:");
+  setReferenceViewer("admin", { cloud: true });
+  try {
+    expect(review()).not.toContain("backup");
+  } finally {
+    setReferenceViewer("member", { cloud: false });
+  }
 });

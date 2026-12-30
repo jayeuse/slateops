@@ -4,6 +4,10 @@
  */
 export const INVITATION_LINK_LIFETIME = "24 hours";
 
+/** The cloud fallback when the server could not send the invitation email. */
+export const INVITATION_LINK_FALLBACK =
+  "We could not send the email. Copy the link and send it yourself.";
+
 /**
  * The ready-to-send message an administrator copies with an invitation link
  * (REQ-0024 addition 5): where the person joins, the link, how long it works,

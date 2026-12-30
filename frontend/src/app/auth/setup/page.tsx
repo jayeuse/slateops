@@ -5,6 +5,10 @@ import { ArrowRight, KeyRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { SignedOutFrame } from "@/components/signed-out/signed-out-frame";
+import {
+  PasswordRulesList,
+  usePasswordRules,
+} from "@/components/password-rules";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DisabledReason } from "@/components/ui/disabled-reason";
@@ -32,6 +36,7 @@ import {
   retainInvitationToken,
 } from "@/lib/invitation-token";
 import { useErrorText } from "@/lib/use-error-text";
+import { passwordRuleFailure } from "@/lib/password-rules";
 
 type SetupFailure = "retryable" | "session" | "unavailable" | "uncertain";
 /** Without a link, a signed-in account joins from its pending invitations. */
@@ -55,6 +60,8 @@ export default function AuthSetupPage() {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [mismatch, setMismatch] = useState(false);
+  const rules = usePasswordRules(true);
+  const [passwordRuleError, setPasswordRuleError] = useState("");
   const [errorFailure, setError] = useErrorText();
   const error = errorFailure?.message ?? "";
   const [failure, setFailure] = useState<SetupFailure | null>(null);
@@ -75,6 +82,7 @@ export default function AuthSetupPage() {
       setPassword("");
       setConfirmation("");
       setMismatch(false);
+      setPasswordRuleError("");
       setError("");
       setFailure(null);
       setPending(false);
@@ -151,6 +159,16 @@ export default function AuthSetupPage() {
         "This invitation link is invalid or incomplete. Request a new invitation.",
       );
       return;
+    }
+    if (rules) {
+      const failure = passwordRuleFailure(rules, password);
+      setPasswordRuleError(failure ?? "");
+      if (failure) {
+        document.getElementById("password")?.focus();
+        return;
+      }
+    } else {
+      setPasswordRuleError("");
     }
     setMismatch(password !== confirmation);
     if (password !== confirmation) {
@@ -251,13 +269,24 @@ export default function AuthSetupPage() {
                 </div>
               )}
               <form className="space-y-5" onSubmit={submit}>
-                <Field className="space-y-2">
+                <Field
+                  className="space-y-2"
+                  invalid={Boolean(passwordRuleError)}
+                >
                   <FieldLabel htmlFor="password">Password</FieldLabel>
                   <FieldControl
                     render={
                       <Input
                         id="password"
                         type="password"
+                        aria-invalid={Boolean(passwordRuleError)}
+                        aria-describedby={
+                          rules
+                            ? passwordRuleError
+                              ? "password-rules password-error"
+                              : "password-rules"
+                            : undefined
+                        }
                         disabled={
                           !ready ||
                           pending ||
@@ -266,13 +295,28 @@ export default function AuthSetupPage() {
                           setupFailure === "uncertain"
                         }
                         autoComplete="new-password"
-                        minLength={12}
+                        minLength={rules ? undefined : 12}
                         required
                         value={password}
-                        onChange={(event) => setPassword(event.target.value)}
+                        onChange={(event) => {
+                          setPassword(event.target.value);
+                          setPasswordRuleError("");
+                        }}
                       />
                     }
                   />
+                  {rules ? (
+                    <PasswordRulesList
+                      id="password-rules"
+                      rules={rules}
+                      password={password}
+                    />
+                  ) : null}
+                  {passwordRuleError ? (
+                    <FieldError match id="password-error">
+                      {passwordRuleError}
+                    </FieldError>
+                  ) : null}
                 </Field>
                 <Field className="space-y-2" invalid={mismatch}>
                   <FieldLabel htmlFor="confirmation">
@@ -295,7 +339,7 @@ export default function AuthSetupPage() {
                           setupFailure === "uncertain"
                         }
                         autoComplete="new-password"
-                        minLength={12}
+                        minLength={rules ? undefined : 12}
                         required
                         value={confirmation}
                         onChange={(event) =>

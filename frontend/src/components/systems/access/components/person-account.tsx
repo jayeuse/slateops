@@ -20,6 +20,11 @@ import { apiErrorReference } from "@/lib/api-errors";
 import { afterAccessUserChange } from "../adapters/access-queries";
 import { peopleErrorMessage, personName, personState } from "../helpers/people";
 import {
+  accountActionCopy,
+  type AccountAction,
+} from "../helpers/person-actions";
+import { isEmailNotConfigured } from "@/lib/email-setup";
+import {
   deleteAccessUser,
   getWorksheetImpact,
   newAccessInvitationLink,
@@ -39,116 +44,10 @@ import {
   useInvitingOrganizationName,
 } from "./invitation-message-copy";
 import {
+  INVITATION_LINK_FALLBACK,
   INVITATION_LINK_LIFETIME,
   invitationMessage,
 } from "../helpers/invitation-message";
-
-type AccountAction =
-  | "reconcile"
-  | "resend"
-  | "link"
-  | "revoke"
-  | "disable"
-  | "enable"
-  | "delete"
-  | "restore";
-
-type ActionCopy = {
-  button: string;
-  title: string;
-  description: string;
-  confirm: string;
-  /** The confirm button's label while the request runs. */
-  pending: string;
-  done: string;
-  destructive: boolean;
-};
-
-function actionCopy(action: AccountAction, person: AccessUser): ActionCopy {
-  const name = personName(person);
-  switch (action) {
-    case "reconcile":
-      return {
-        button: "Finish sending invitation",
-        title: "Send invitation?",
-        description: `Complete the pending invitation for ${person.email}. They will receive an invitation email.`,
-        confirm: "Send invitation",
-        pending: "Sending…",
-        done: "Invitation sent",
-        destructive: false,
-      };
-    case "resend":
-      return {
-        button: "Resend invitation",
-        title: "Resend invitation?",
-        description: `Renew the invitation for ${person.email}. Existing accounts accept when signed in; new accounts get an email.`,
-        confirm: "Resend invitation",
-        pending: "Sending…",
-        done: "Invitation sent again",
-        destructive: false,
-      };
-    case "link":
-      return {
-        button: "Copy a new link",
-        title: "Make new link?",
-        description: `The earlier link or invitation email for ${person.email} stops working. The new link works once, for 24 hours.`,
-        confirm: "Make new link",
-        pending: "Making…",
-        done: "New invitation link made",
-        destructive: false,
-      };
-    case "revoke":
-      return {
-        button: "Revoke invitation",
-        title: "Revoke invitation?",
-        description: `The invitation for ${person.email} can no longer be accepted, in the app or by email link.`,
-        confirm: "Revoke invitation",
-        pending: "Revoking…",
-        done: "Invitation revoked",
-        destructive: true,
-      };
-    case "disable":
-      return {
-        button: "Disable",
-        title: "Disable account?",
-        description: `${name} is signed out everywhere and cannot sign in until you enable the account again.`,
-        confirm: "Disable account",
-        pending: "Disabling…",
-        done: `${name} is disabled`,
-        destructive: true,
-      };
-    case "enable":
-      return {
-        button: "Enable",
-        title: "Enable account?",
-        description: `${name} can sign in again with the access they had before.`,
-        confirm: "Enable account",
-        pending: "Enabling…",
-        done: `${name} is enabled`,
-        destructive: false,
-      };
-    case "delete":
-      return {
-        button: "Delete",
-        title: "Delete account?",
-        description: `${name} is signed out everywhere and leaves the directory. You can restore the account later.`,
-        confirm: "Delete account",
-        pending: "Deleting…",
-        done: `${name} deleted`,
-        destructive: true,
-      };
-    case "restore":
-      return {
-        button: "Restore",
-        title: "Restore account?",
-        description: `${name} comes back to the directory and can sign in again.`,
-        confirm: "Restore account",
-        pending: "Restoring…",
-        done: `${name} is restored`,
-        destructive: false,
-      };
-  }
-}
 
 function run(action: AccountAction, person: AccessUser): Promise<unknown> {
   switch (action) {
@@ -246,6 +145,7 @@ const focusAfter: Record<AccountAction, FocusTarget> = {
 export function PersonAccount({
   person,
   self,
+  cloud,
   onOwnActionStart,
   onChanged,
   onFactsChanged,
@@ -255,6 +155,8 @@ export function PersonAccount({
 }: {
   person: AccessUser;
   self: boolean;
+  /** Cloud mode: the actions and words concern this organization only. */
+  cloud: boolean;
   onOwnActionStart?: () => () => void;
   onChanged?: (user: AccessUser) => void;
   onFactsChanged?: (userId: string) => void;
@@ -272,6 +174,7 @@ export function PersonAccount({
   const [now] = useState(() => Date.now());
   // The new invitation link, shown once in the dialog until it closes.
   const [link, setLink] = useState<string | null>(null);
+  const [couldNotSendEmail, setCouldNotSendEmail] = useState(false);
   const organizationName = useInvitingOrganizationName();
   const mounted = useRef(false);
   const pendingRef = useRef(false);
@@ -281,7 +184,7 @@ export function PersonAccount({
   // control that replaced the one that started it.
   const focusTarget = useRef<FocusTarget | null>(null);
   const actions = availableActions(person, self);
-  const copy = action ? actionCopy(action, person) : null;
+  const copy = action ? accountActionCopy(action, person, cloud) : null;
   const [opening, setOpening] = useState(0);
   const openingSheets = useOpeningSheets(person.id, action, opening);
   const state = personState(person, now);
@@ -326,7 +229,11 @@ export function PersonAccount({
       onRestored?.();
     } catch (caught) {
       reportError(
-        peopleErrorMessage(caught, `${name} could not be restored. Try again.`),
+        peopleErrorMessage(
+          caught,
+          `${name} could not be restored. Try again.`,
+          cloud,
+        ),
         apiErrorReference(caught),
       );
     } finally {
@@ -351,9 +258,25 @@ export function PersonAccount({
     setError("");
     const endOwnAction = onOwnActionStart?.();
     try {
-      const result = await run(selected, person);
+      let result: unknown;
+      let linkFallback = false;
+      try {
+        result = await run(selected, person);
+      } catch (caught) {
+        // In the cloud no email was sent: a personal link can still invite them.
+        if (
+          cloud &&
+          (selected === "reconcile" || selected === "resend") &&
+          isEmailNotConfigured(caught)
+        ) {
+          linkFallback = true;
+          result = await newAccessInvitationLink(person.id);
+        } else {
+          throw caught;
+        }
+      }
       if (
-        selected === "link" &&
+        (selected === "link" || linkFallback) &&
         typeof result === "object" &&
         result !== null &&
         "invitation_url" in result &&
@@ -365,9 +288,13 @@ export function PersonAccount({
         await afterAccessUserChange(client);
         if (!mounted.current) return;
         // The dialog stays open on the link; Done puts focus back here.
+        setCouldNotSendEmail(linkFallback);
         setLink(result.invitation_url);
         focusTarget.current = focusAfter[selected];
         return;
+      }
+      if (linkFallback) {
+        throw new Error("Invitation link unavailable");
       }
       if (selected === "delete") {
         // The person leaves the directory, so the sheet closes and the
@@ -411,7 +338,11 @@ export function PersonAccount({
       endOwnAction?.();
       if (!mounted.current) return;
       setError(
-        peopleErrorMessage(caught, "The change could not be made. Try again."),
+        peopleErrorMessage(
+          caught,
+          "The change could not be made. Try again.",
+          cloud,
+        ),
         caught,
       );
       // A refused change may mean this person changed elsewhere.
@@ -428,21 +359,31 @@ export function PersonAccount({
     focusTarget.current = null;
     setError("");
     setLink(null);
+    setCouldNotSendEmail(false);
     setAction(item);
   }
 
   function closeDialog() {
     setLink(null);
+    setCouldNotSendEmail(false);
     setAction(null);
   }
 
   const summary = person.is_deleted
-    ? "This account is deleted."
+    ? cloud
+      ? "This person is not in this organization."
+      : "This account is deleted."
     : state.id === "expired"
-      ? "This guest's access has ended. Set a later end date to let them sign in again."
+      ? cloud
+        ? "This guest's access to this organization has ended. Set a later end date to let them open it again."
+        : "This guest's access has ended. Set a later end date to let them sign in again."
       : person.status === "disabled"
-        ? "This account cannot sign in."
-        : "This account can sign in.";
+        ? cloud
+          ? "This person cannot open this organization."
+          : "This account cannot sign in."
+        : cloud
+          ? "This person can open this organization."
+          : "This account can sign in.";
 
   return (
     <>
@@ -474,7 +415,7 @@ export function PersonAccount({
               className="w-full sm:w-auto"
               onClick={() => open(item)}
             >
-              {actionCopy(item, person).button}
+              {accountActionCopy(item, person, cloud).button}
             </Button>
           ))}
         </section>
@@ -484,7 +425,9 @@ export function PersonAccount({
 
       {self && person.status !== "pending" ? (
         <p className="text-muted-foreground text-sm">
-          This is your account. Another administrator can disable or delete it.
+          {cloud
+            ? "This is your account. Another administrator can pause or remove you from this organization."
+            : "This is your account. Another administrator can disable or delete it."}
         </p>
       ) : null}
 
@@ -492,7 +435,7 @@ export function PersonAccount({
         <AdvancedSection
           storageKey="access.person"
           summary={lifecycle
-            .map((item) => actionCopy(item, person).button)
+            .map((item) => accountActionCopy(item, person, cloud).button)
             .join(", ")}
         >
           {person.status === "pending" ? null : (
@@ -501,7 +444,7 @@ export function PersonAccount({
           {/* Ghost buttons start at their text, in line with the sentence. */}
           <div className="flex flex-col gap-2 sm:-ml-3 sm:flex-row sm:flex-wrap">
             {lifecycle.map((item) => {
-              const itemCopy = actionCopy(item, person);
+              const itemCopy = accountActionCopy(item, person, cloud);
               return (
                 <Button
                   key={item}
@@ -539,6 +482,11 @@ export function PersonAccount({
                   The earlier link or invitation email no longer works.
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              {cloud && couldNotSendEmail ? (
+                <p className="text-muted-foreground text-sm">
+                  {INVITATION_LINK_FALLBACK}
+                </p>
+              ) : null}
               <InvitationMessageCopy
                 message={invitationMessage({
                   organization: organizationName,

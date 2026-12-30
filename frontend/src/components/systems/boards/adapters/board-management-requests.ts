@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, apiFetch, type ApiRequestInit } from "@/lib/api";
+import { referenceViewerIsCloud } from "@/lib/reference-viewer";
 import {
   BOARD_CHANGED_WORDS,
   safeBoardError,
@@ -49,13 +50,21 @@ export async function safeBoardJson<Schema extends z.ZodType>(
   try {
     return await apiFetch(path, schema, { cache: "no-store", ...init });
   } catch (error) {
-    if (error instanceof ApiError)
-      throw safeBoardError(error, MANAGEMENT_ERRORS, [
+    if (error instanceof ApiError) {
+      const errors = referenceViewerIsCloud()
+        ? MANAGEMENT_ERRORS.map((entry): BoardError =>
+            entry[0] === "purge_disabled"
+              ? [entry[0], entry[1], "Delete forever is turned off."]
+              : entry,
+          )
+        : MANAGEMENT_ERRORS;
+      throw safeBoardError(error, errors, [
         [404, "Board not found"],
         [403, "Board not found"],
         [404, "Forbidden"],
         [403, "Forbidden"],
       ]);
+    }
     throw error;
   }
 }

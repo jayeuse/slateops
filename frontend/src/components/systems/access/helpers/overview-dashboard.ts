@@ -390,6 +390,7 @@ export function attentionItems(
   counts: AttentionCounts,
   capped: AttentionCapped = {},
   withoutManager?: readonly NoManagerItem[],
+  cloud = false,
 ): {
   items: AttentionItem[];
   /** One row per department without a manager; they come last. */
@@ -399,6 +400,12 @@ export function attentionItems(
   const items: AttentionItem[] = [];
   const clear: string[] = [];
   for (const rule of attentionRules) {
+    // Two-step status belongs to the account, not the organization in the cloud.
+    if (
+      cloud &&
+      (rule.id === "adminsWithoutTwoStep" || rule.id === "adminsTwoStepUnknown")
+    )
+      continue;
     const count = counts[rule.id];
     if (rule.needed(count))
       items.push({

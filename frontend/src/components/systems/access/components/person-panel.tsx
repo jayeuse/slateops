@@ -48,6 +48,7 @@ export function PersonPanel({
   membership,
   recorded,
   people,
+  cloud,
   listFresh,
   searchId,
   onOwnActionStart,
@@ -66,6 +67,8 @@ export function PersonPanel({
   recorded?: AccessDirectoryUser;
   membership?: PersonMemberships;
   people: readonly AccessUser[];
+  /** Cloud mode: membership actions and the organization's own facts only. */
+  cloud: boolean;
   listFresh: boolean;
   /** The directory search, where focus goes when no target row exists. */
   searchId: string;
@@ -202,6 +205,7 @@ export function PersonPanel({
                       key={person.id}
                       person={person}
                       people={people}
+                      cloud={cloud}
                       listFresh={listFresh}
                       onOwnActionStart={onOwnActionStart}
                       onChanged={onChanged}
@@ -215,6 +219,7 @@ export function PersonPanel({
                       key={`account-${person.id}`}
                       person={person}
                       self={person.id === signedInId}
+                      cloud={cloud}
                       onOwnActionStart={onOwnActionStart}
                       onChanged={onChanged}
                       onFactsChanged={onFactsChanged}
@@ -231,6 +236,7 @@ export function PersonPanel({
                       <PersonFacts
                         person={recorded?.id === person.id ? recorded : person}
                         membership={membership}
+                        cloud={cloud}
                       />
                     </PersonAccount>
                   </div>
@@ -248,6 +254,7 @@ export function PersonPanel({
                   <PersonSessions
                     person={person}
                     self={person.id === signedInId}
+                    cloud={cloud}
                     onSessionsChanged={onFactsChanged}
                   />
                 </TabsContent>
@@ -258,6 +265,7 @@ export function PersonPanel({
                   <PersonSecurity
                     key={`${signedInId}-${person.id}`}
                     person={person}
+                    cloud={cloud}
                     onOwnActionStart={onOwnActionStart}
                     onSecurityChanged={onFactsChanged}
                   />

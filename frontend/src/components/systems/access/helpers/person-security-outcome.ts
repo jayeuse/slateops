@@ -82,6 +82,11 @@ export function withSessionsReloadFailure(message: string): string {
 }
 
 export function personSecurityFailure(caught: unknown): string {
+  if (
+    caught instanceof ApiError &&
+    caught.code === "security_target_unavailable"
+  )
+    return "You cannot do this for this person. Only they can restore their account.";
   return caught instanceof ApiError && caught.status === 401
     ? "Your session must be verified again."
     : apiErrorMessage(

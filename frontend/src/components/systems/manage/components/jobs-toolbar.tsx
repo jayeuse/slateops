@@ -50,6 +50,7 @@ const filterLabels: Record<JobFilterKey, string> = {
 export function JobsToolbar({
   kind,
   state,
+  backups,
   onKindChange,
   onStateChange,
   onClearAll,
@@ -61,6 +62,8 @@ export function JobsToolbar({
   kind: string;
   /** The chosen state, or "" for every state. */
   state: string;
+  /** Whether the list can hold backup jobs. */
+  backups: boolean;
   onKindChange: (kind: string) => void;
   onStateChange: (state: string) => void;
   onClearAll: () => void;
@@ -173,7 +176,9 @@ export function JobsToolbar({
                 availableHeight
                 ariaLabel="Kind"
                 selectedIds={[kind || "all"]}
-                options={KIND_OPTIONS.map((option) => ({
+                options={KIND_OPTIONS.filter(
+                  (option) => backups || option.id !== "backup",
+                ).map((option) => ({
                   ...option,
                   disabled: locked,
                 }))}

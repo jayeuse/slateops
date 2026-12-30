@@ -190,13 +190,27 @@ export const systemHealthStatusOptions = () =>
 
 /**
  * Manage → System health (S2, docs/specs/system-health.md D2): whether Slate
- * Operations works now, for every role. The status loads in the page frame
- * and refreshes every 60 seconds while visible and when the window regains
- * focus; neither refresh is the person's activity. Opening the page and
- * "Check again" are (`systemHealthStatusOptions`). An admin's block 3 comes
- * from the same read (S3-C5), so nobody makes an extra request for it.
+ * Operations works now, for every role. The on-premise page loads in the page
+ * frame and refreshes every 60 seconds while visible and when the window
+ * regains focus; neither refresh is the person's activity. Opening the page
+ * and "Check again" are (`systemHealthStatusOptions`). An admin's block 3
+ * comes from the same read (S3-C5), so nobody makes an extra request for it.
+ * The cloud customer page is its own one-line view (B-3).
  */
-export function SystemHealth({ viewer }: { viewer: ReferenceViewer }) {
+export function SystemHealth({
+  viewer,
+  cloud = false,
+}: {
+  viewer: ReferenceViewer;
+  cloud?: boolean;
+}) {
+  if (!cloud) return <FullSystemHealth viewer={viewer} />;
+  return (
+    <CloudSystemHealth viewer={viewer === "admin" ? "cloud-admin" : viewer} />
+  );
+}
+
+function FullSystemHealth({ viewer }: { viewer: ReferenceViewer }) {
   const installationOwner = viewer === "owner";
   const client = useQueryClient();
   const region = useWorkspaceRegion();
@@ -375,6 +389,338 @@ export function SystemHealth({ viewer }: { viewer: ReferenceViewer }) {
 
 const linkClassName =
   "text-action-text inline-flex min-h-11 items-center gap-1 text-sm underline-offset-4 hover:underline xl:min-h-0";
+
+type CloudOrganizationBlock =
+  { failedJobs: string; storage: string } | "pending";
+
+/**
+ * Manage → System health in the cloud: one line for every customer role,
+ * "Check again" and the last check time. Administrators also read their
+ * organization's failed jobs and file storage; no parts list, timeline,
+ * version, installation card or support file exists here.
+ */
+function CloudSystemHealth({ viewer }: { viewer: ReferenceViewer }) {
+  const client = useQueryClient();
+  const region = useWorkspaceRegion();
+  const status = useQuery(systemHealthStatusOptions());
+  const [personCheck, setPersonCheck] = useState(false);
+  const [shown, setShown] = useState<{
+    check: SystemStatus | null;
+    at: number;
+    suffix: CheckSuffix;
+    announcement: string;
+  }>({ check: null, at: 0, suffix: null, announcement: "" });
+  const [source, setSource] = useState<CheckSource>("background");
+  const [spoken, setSpoken] = useState("");
+  const announcer = useRef<ReturnType<typeof createAnnouncer> | null>(null);
+  useEffect(() => {
+    const current = createAnnouncer(setSpoken, {
+      set: (run, delay) => window.setTimeout(run, delay),
+      clear: (id) => window.clearTimeout(id),
+    });
+    announcer.current = current;
+    return () => {
+      current.stop();
+      announcer.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (shown.announcement) announcer.current?.say(shown.announcement);
+  }, [shown.at]);
+  useEffect(() => {
+    const next = status.data;
+    if (!next || status.dataUpdatedAt === shown.at) return;
+    setShown((current) => ({
+      check: next,
+      at: status.dataUpdatedAt,
+      suffix: nextCheckSuffix({
+        previous: current.check,
+        next,
+        source,
+        suffix: current.suffix,
+      }),
+      announcement: checkAnnouncement({
+        previous: current.check,
+        next,
+        source,
+        time: checkTime(next.checked_at, region),
+        cloud: true,
+      }),
+    }));
+    setSource("background");
+  }, [status.data, status.dataUpdatedAt]);
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible")
+        void status.refetch({ cancelRefetch: false });
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [status.refetch]);
+
+  const checkAgain = async () => {
+    if (personCheck) return;
+    setPersonCheck(true);
+    setSource("person");
+    try {
+      await client.fetchQuery({
+        ...manageSystemStatusOptions(),
+        queryFn: ({ signal }) => getSystemStatus("person", signal),
+        staleTime: 0,
+      });
+    } catch {
+      setSource("background");
+    } finally {
+      setPersonCheck(false);
+    }
+  };
+
+  const data = status.data;
+  const failure = status.isError
+    ? statusFailure(status.error, data !== undefined)
+    : null;
+  let state: SystemHealthState;
+  if (data) {
+    const line = checkTimeText(
+      data.checked_at,
+      new Date(status.dataUpdatedAt),
+      region,
+    );
+    const suffix =
+      shown.check === data
+        ? shown.suffix === "latest"
+          ? " · This is the latest check"
+          : shown.suffix === "no-change"
+            ? " · No change"
+            : ""
+        : "";
+    state = { kind: "result", status: data, checkLine: line + suffix, failure };
+  } else if (failure) state = { kind: "unavailable", failure };
+  else state = { kind: "loading" };
+
+  const organizationPart =
+    viewer === "cloud-admin" ? data?.organization : undefined;
+  const organization: CloudOrganizationBlock | null = organizationPart
+    ? {
+        failedJobs: failedJobsText(organizationPart.failed_jobs, region),
+        storage: storageText(organizationPart.storage_used_bytes, region),
+      }
+    : !data && viewer === "cloud-admin"
+      ? "pending"
+      : null;
+
+  return (
+    <CloudSystemHealthView
+      state={state}
+      busy={personCheck || (status.isPending && status.isFetching)}
+      onCheckAgain={() => void checkAgain()}
+      announcement={spoken}
+      viewer={viewer}
+      organization={organization}
+      linkTo={(href, label) => (
+        <GuardedWorkspaceLink href={href} className={linkClassName}>
+          {label}
+        </GuardedWorkspaceLink>
+      )}
+    />
+  );
+}
+
+function CloudOrganizationList({
+  cells,
+  linkTo,
+}: {
+  cells: CloudOrganizationBlock | "skeleton" | "dash";
+  linkTo: (href: Route, label: string) => ReactNode;
+}) {
+  const values = typeof cells === "string" ? null : cells;
+  const placeholder = (width: number | string) =>
+    cells === "skeleton" ? (
+      <span className="flex items-center gap-2">
+        <SkeletonText size="label" width={width} />
+      </span>
+    ) : (
+      <span className="font-medium">—</span>
+    );
+  return (
+    <dl className="grid min-w-0 gap-3 px-4 py-3 text-sm sm:gap-0 sm:py-2">
+      <OrganizationRow label="Failed jobs">
+        {values ? (
+          <span className="font-medium tabular-nums">{values.failedJobs}</span>
+        ) : (
+          placeholder(190)
+        )}
+        {linkTo("/manage?view=jobs", "Open Jobs")}
+      </OrganizationRow>
+      <OrganizationRow label="File storage">
+        {values ? (
+          <span className="font-medium tabular-nums">{values.storage}</span>
+        ) : (
+          placeholder(96)
+        )}
+        <span className="text-muted-foreground">
+          Storage limit: not set yet
+        </span>
+      </OrganizationRow>
+    </dl>
+  );
+}
+
+function CloudOrganizationCard({
+  block,
+  loading,
+  linkTo,
+}: {
+  block: CloudOrganizationBlock;
+  loading: boolean;
+  linkTo: (href: Route, label: string) => ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby="system-health-organization"
+      className={cn(cardClassName, "@container")}
+    >
+      <CardHeader id="system-health-organization">Your organization</CardHeader>
+      <LoadingRegion
+        loading={loading}
+        label="Loading system status"
+        skeleton={<CloudOrganizationList cells="skeleton" linkTo={linkTo} />}
+      >
+        <CloudOrganizationList
+          cells={block === "pending" ? "dash" : block}
+          linkTo={linkTo}
+        />
+      </LoadingRegion>
+    </section>
+  );
+}
+
+export function CloudSystemHealthView({
+  state,
+  busy,
+  onCheckAgain,
+  announcement,
+  viewer,
+  organization,
+  linkTo,
+}: {
+  state: SystemHealthState;
+  busy: boolean;
+  onCheckAgain: () => void;
+  announcement: string;
+  viewer: ReferenceViewer;
+  organization: CloudOrganizationBlock | null;
+  linkTo: (href: Route, label: string) => ReactNode;
+}) {
+  const loading = state.kind === "loading";
+  const result = state.kind === "result" ? state : null;
+  const headline = result ? systemHeadline(result.status.parts, true) : null;
+  const headlineIcon = headline ? TONE_ICONS[headline.tone] : null;
+  const failure = state.kind === "loading" ? null : state.failure;
+  const advice = referenceAdvice(viewer);
+  return (
+    <div className="flex min-w-0 flex-col gap-4 xl:h-full">
+      <section
+        aria-labelledby="system-health-headline"
+        className={cn(cardClassName, "min-w-0 p-4 xl:shrink-0")}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <LoadingRegion
+              loading={loading}
+              label="Loading system status"
+              skeleton={<ManageHeadlineSkeleton lineWidth={160} inline />}
+            >
+              <div className="flex flex-col xl:flex-row xl:flex-wrap xl:items-baseline xl:gap-x-3">
+                <div className="flex items-start gap-2">
+                  {headlineIcon ? (
+                    <headlineIcon.icon
+                      aria-hidden="true"
+                      className={cn(
+                        "mt-1 size-5 shrink-0",
+                        headlineIcon.className,
+                      )}
+                    />
+                  ) : null}
+                  <h2
+                    id="system-health-headline"
+                    data-slot="section-title"
+                    className="text-lg font-semibold xl:self-baseline"
+                  >
+                    {headline
+                      ? headline.sentence
+                      : state.kind === "unavailable"
+                        ? "The status cannot be checked now."
+                        : "System status"}
+                  </h2>
+                </div>
+                {result ? (
+                  <p className="text-muted-foreground mt-1 text-sm tabular-nums xl:mt-0">
+                    {result.checkLine}
+                  </p>
+                ) : null}
+              </div>
+            </LoadingRegion>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            aria-disabled={busy || undefined}
+            aria-busy={busy || undefined}
+            className="shrink-0 self-start max-sm:-ml-3"
+            onClick={() => {
+              if (!busy) onCheckAgain();
+            }}
+          >
+            <RefreshCw
+              aria-hidden="true"
+              className={busy ? "motion-safe:animate-spin" : undefined}
+            />
+            Check again
+          </Button>
+        </div>
+        {failure ? (
+          <Alert
+            role="alert"
+            variant="destructive"
+            className="mt-3"
+            reference={failure.reference}
+          >
+            <p>{failure.message}</p>
+          </Alert>
+        ) : null}
+        <span role="status" className="sr-only">
+          {announcement}
+        </span>
+      </section>
+
+      {organization !== null ? (
+        <CloudOrganizationCard
+          block={organization}
+          loading={loading}
+          linkTo={linkTo}
+        />
+      ) : null}
+
+      <section
+        aria-labelledby="system-health-help"
+        className={cn(cardClassName, "min-w-0")}
+      >
+        <CardHeader id="system-health-help">
+          When something goes wrong
+        </CardHeader>
+        <div className="flex max-w-2xl min-w-0 flex-col gap-2 px-4 py-3 text-sm leading-6">
+          <p>
+            When an action fails, its message shows an error code, for example
+            “Error code <code className="font-mono">4f9c2e1a</code>”. Select the
+            code to copy it.{advice ? ` ${advice}` : ""}
+          </p>
+          <p>{notLoadingAdvice(viewer)}</p>
+        </div>
+      </section>
+    </div>
+  );
+}
 
 // D27: label columns follow the card, not the viewport, because a viewport
 // query cannot see the sidebar. The container variants stay behind `xl:`, or

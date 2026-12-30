@@ -10,6 +10,7 @@ import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
 } from "@/components/systems/shared/runtime/workspace-identity";
+import { isCloud } from "@/lib/auth-api";
 import { PASSWORD_CHANGE_ROUTE } from "@/lib/password-change-signal";
 
 // The line loads only when it shows, so no cold page carries it.
@@ -40,12 +41,15 @@ export function ShellAccountChecks() {
   const identity = useQuery({ ...authMeOptions(), enabled: !suspended });
   const self =
     !suspended && identity.data?.id === userId ? identity.data : undefined;
+  const cloud = isCloud(self);
   const changeRequired = self?.passwordChangeRequired === true;
   useEffect(() => {
     if (changeRequired) router.replace(PASSWORD_CHANGE_ROUTE);
   }, [changeRequired, router]);
 
-  const admin = self?.role === "admin" && !changeRequired;
+  // R18: the cloud customer never sees the email setup notice or the status
+  // read that exists only for it.
+  const admin = self?.role === "admin" && !changeRequired && !cloud;
   const manageView = pathname === "/manage" ? view?.toLowerCase() : undefined;
   const status = useQuery({
     ...emailSetupStatusOptions(),
@@ -55,7 +59,7 @@ export function ShellAccountChecks() {
     status.data?.parts.some(
       (part) => part.key === "email" && part.status === "not_set_up",
     ) === true;
-  if (!admin || manageView === "email" || !notSetUp) return null;
+  if (!admin || cloud || manageView === "email" || !notSetUp) return null;
   return (
     <Suspense fallback={null}>
       <EmailSetupNoticeLine />

@@ -38,6 +38,7 @@ import {
 } from "@/lib/shortcuts";
 import { pageGuideForNavigation } from "./page-guides";
 import { apiErrorReference } from "@/lib/api-errors";
+import { isCloud } from "@/lib/auth-api";
 
 function AdministratorContacts({ userId }: { userId: string }) {
   const client = useQueryClient();
@@ -125,17 +126,23 @@ export function HelpPanel() {
   const { keyboardShortcuts, disabled, loading, saving } = useUserPreferences();
   const [open, setOpen] = useState(false);
   const id = useId();
+  // The Sandbox keys belong to people who can open the Sandbox (DR-9.6); a
+  // loading or failed identity shows none.
+  const identity = useQuery(authMeOptions());
+  const cloudGuide =
+    isCloud(identity.data) ||
+    (identity.data === undefined && !identity.isError);
   const guide = pageGuideForNavigation(
     currentNavigationKey(
       pathname,
       new URLSearchParams(searchParams.toString()),
+      "",
+      cloudGuide,
     ),
+    cloudGuide,
   );
   const enabled = keyboardShortcuts === true && !disabled;
   const preferencePending = loading || saving;
-  // The Sandbox keys belong to people who can open the Sandbox (DR-9.6); a
-  // loading or failed identity shows none.
-  const identity = useQuery(authMeOptions());
   const sandbox = accessNavigationFor(identity.data) === "all";
   const findConversation = COMMS_SHORTCUTS.findConversation;
   const searchWorkspace = WORKSPACE_SHORTCUTS.searchWorkspace;

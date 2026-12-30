@@ -78,10 +78,13 @@ const copies = {
 /** Live observations and explicitly confirmed commands belong to this actor/person. */
 export function PersonSecurity({
   person,
+  cloud,
   onOwnActionStart,
   onSecurityChanged,
 }: {
   person: AccessUser;
+  /** Cloud mode: no temporary password; account recovery steps stay theirs. */
+  cloud: boolean;
   onOwnActionStart?: () => () => void;
   onSecurityChanged?: (userId: string) => void;
 }) {
@@ -275,7 +278,9 @@ export function PersonSecurity({
     if (!data?.status.target_eligible)
       return "This person is not eligible for security actions.";
     if (kind !== "reset" && !data.status.smtp_configured)
-      return "Recovery email is not turned on.";
+      return cloud
+        ? "Recovery email is not available."
+        : "Recovery email is not turned on.";
     if (kind === "reset" && data.assurance !== "aal2")
       return "Complete your own two-step verification first.";
     return null;
@@ -343,30 +348,32 @@ export function PersonSecurity({
             aria-label="Loading person security…"
             className="space-y-5"
           >
-            <SkeletonBadge width={180} />
+            {cloud ? null : <SkeletonBadge width={180} />}
             <section className="space-y-2 border-t pt-4">
               <h4 className="font-medium">Recovery email</h4>
               <Skeleton className="h-4" style={{ width: 200 }} />
               <Skeleton className="h-4" style={{ width: 160 }} />
             </section>
-            <section className="space-y-2 border-t pt-4">
-              <h4 className="font-medium">Temporary password</h4>
-              <p className="text-muted-foreground mt-1 text-sm">
-                For when they cannot use email. Their sessions end, and at the
-                next sign-in they choose their own password.
-              </p>
-              <div className="mt-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full sm:w-auto"
-                  disabled
-                >
-                  <KeyRound aria-hidden="true" />
-                  Set a temporary password
-                </Button>
-              </div>
-            </section>
+            {cloud ? null : (
+              <section className="space-y-2 border-t pt-4">
+                <h4 className="font-medium">Temporary password</h4>
+                <p className="text-muted-foreground mt-1 text-sm">
+                  For when they cannot use email. Their sessions end, and at the
+                  next sign-in they choose their own password.
+                </p>
+                <div className="mt-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full sm:w-auto"
+                    disabled
+                  >
+                    <KeyRound aria-hidden="true" />
+                    Set a temporary password
+                  </Button>
+                </div>
+              </section>
+            )}
             {!query.isFetching && !error ? (
               <Button
                 variant="outline"
@@ -404,7 +411,7 @@ export function PersonSecurity({
               Sends a recovery link to their sign-in email. We cannot confirm
               the email arrived.
             </p>
-            {!data.status.smtp_configured ? (
+            {!cloud && !data.status.smtp_configured ? (
               <p className="mt-3 text-sm">
                 Recovery email is not turned on. Ask the person who set up Slate
                 Operations to turn on email. You can still end sessions in
@@ -424,8 +431,9 @@ export function PersonSecurity({
             </div>
             {ran === "email" ? outcome : null}
           </section>
-          {/* DEC-0042: never for the signed-in administrator's own account. */}
-          {self ? null : (
+          {/* DEC-0042: never for the signed-in administrator's own account;
+              in the cloud nobody sets a temporary password. */}
+          {self || cloud ? null : (
             <PersonTemporaryPassword
               person={person}
               eligible={readAccepted && data.status.target_eligible}

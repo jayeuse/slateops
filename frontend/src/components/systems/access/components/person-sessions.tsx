@@ -40,6 +40,7 @@ import {
   peopleErrorMessage,
   personName,
 } from "../helpers/people";
+import { endSignInsCopy } from "../helpers/person-actions";
 import {
   listAccessUserSessions,
   revokeAccessUserSession,
@@ -62,11 +63,14 @@ function deviceLabel(session: AccessSession): string {
 export function PersonSessions({
   person,
   self,
+  cloud,
   onSessionsChanged,
 }: {
   person: AccessUser;
   /** The signed-in administrator is looking at their own sessions. */
   self: boolean;
+  /** Cloud mode: ending sign-ins concerns this organization only. */
+  cloud: boolean;
   onSessionsChanged?: (userId: string) => void;
 }) {
   const client = useQueryClient();
@@ -179,6 +183,7 @@ export function PersonSessions({
   const denied = Boolean(list.accessLost);
   const items = denied ? [] : list.items;
   const total = denied ? 0 : (list.total ?? 0);
+  const endCopy = endSignInsCopy({ cloud, self, name: personName(person) });
 
   async function confirm() {
     if (!revoke || pending) return;
@@ -200,7 +205,12 @@ export function PersonSessions({
         await list.refresh({ own: true });
       }
       toast.add({
-        title: revoke.kind === "one" ? "Session ended" : "Sessions ended",
+        title:
+          revoke.kind === "one"
+            ? "Session ended"
+            : cloud
+              ? "Sign-ins ended"
+              : "Sessions ended",
         type: "success",
       });
       setRevoke(null);
@@ -215,6 +225,7 @@ export function PersonSessions({
         peopleErrorMessage(
           caught,
           "The session could not be ended. Try again.",
+          cloud,
         ),
         caught,
       );
@@ -261,7 +272,7 @@ export function PersonSessions({
             }}
           >
             <LogOut aria-hidden="true" />
-            {self ? "Sign out other sessions" : "Sign out everywhere"}
+            {endCopy.button}
           </Button>
         ) : null}
       </div>
@@ -387,26 +398,18 @@ export function PersonSessions({
 
       <ConfirmDialog
         open={revoke !== null}
-        title={
-          revoke?.kind === "one"
-            ? "Sign out session?"
-            : self
-              ? "Sign out other sessions?"
-              : "Sign out everywhere?"
-        }
+        title={revoke?.kind === "one" ? "Sign out session?" : endCopy.title}
         description={
           revoke?.kind === "one"
-            ? `${deviceLabel(revoke.session)} will need to sign in again.`
-            : self
-              ? "Your other devices will need to sign in again. This session stays signed in."
-              : `Every device of ${personName(person)} will need to sign in again.`
+            ? cloud
+              ? self
+                ? `${deviceLabel(revoke.session)} is signed out of this organization.`
+                : "They are signed out of this organization."
+              : `${deviceLabel(revoke.session)} will need to sign in again.`
+            : endCopy.description
         }
         confirmLabel={
-          revoke?.kind === "one"
-            ? "Sign out session"
-            : self
-              ? "Sign out other sessions"
-              : "Sign out everywhere"
+          revoke?.kind === "one" ? "Sign out session" : endCopy.confirm
         }
         tone="destructive"
         pending={pending}

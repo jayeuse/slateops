@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 
 import { SignedOutFrame } from "@/components/signed-out/signed-out-frame";
 import { SignedOutPanel } from "@/components/signed-out/signed-out-panel";
+import {
+  PasswordRulesList,
+  usePasswordRules,
+} from "@/components/password-rules";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +30,7 @@ import {
   retainRecoveryToken,
 } from "@/lib/recovery-token";
 import { hasValidPasswordLength } from "@/lib/password-change";
+import { passwordRuleFailure } from "@/lib/password-rules";
 import { useErrorText } from "@/lib/use-error-text";
 
 export default function RecoveryPage() {
@@ -36,6 +41,8 @@ export default function RecoveryPage() {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [passwordLengthInvalid, setPasswordLengthInvalid] = useState(false);
+  const rules = usePasswordRules(recoveryToken !== null);
+  const [passwordRuleError, setPasswordRuleError] = useState("");
   const [mismatch, setMismatch] = useState(false);
   const [requested, setRequested] = useState(false);
   // Each form has its own error, so a new link does not carry the other one.
@@ -82,11 +89,21 @@ export default function RecoveryPage() {
   async function submitCompletion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || !recoveryToken) return;
-    const validPasswordLength = hasValidPasswordLength(password);
-    setPasswordLengthInvalid(!validPasswordLength);
-    if (!validPasswordLength) {
-      document.getElementById("password")?.focus();
-      return;
+    if (rules) {
+      setPasswordLengthInvalid(false);
+      const failure = passwordRuleFailure(rules, password);
+      setPasswordRuleError(failure ?? "");
+      if (failure) {
+        document.getElementById("password")?.focus();
+        return;
+      }
+    } else {
+      const validPasswordLength = hasValidPasswordLength(password);
+      setPasswordLengthInvalid(!validPasswordLength);
+      if (!validPasswordLength) {
+        document.getElementById("password")?.focus();
+        return;
+      }
     }
     const matches = passwordsMatch(password, confirmation);
     setMismatch(!matches);
@@ -159,37 +176,64 @@ export default function RecoveryPage() {
               </Alert>
             ) : null}
             <form className="flex flex-col gap-4" onSubmit={submitCompletion}>
-              <Field invalid={passwordLengthInvalid}>
+              <Field
+                invalid={
+                  rules ? Boolean(passwordRuleError) : passwordLengthInvalid
+                }
+              >
                 <FieldLabel htmlFor="password">New password</FieldLabel>
                 <FieldControl
                   render={
                     <Input
                       id="password"
                       autoFocus
-                      aria-invalid={passwordLengthInvalid}
+                      aria-invalid={
+                        rules
+                          ? Boolean(passwordRuleError)
+                          : passwordLengthInvalid
+                      }
                       aria-describedby={
-                        passwordLengthInvalid
+                        (
+                          rules
+                            ? Boolean(passwordRuleError)
+                            : passwordLengthInvalid
+                        )
                           ? "password-requirements password-error"
                           : "password-requirements"
                       }
                       autoComplete="new-password"
                       type="password"
-                      minLength={12}
-                      maxLength={128}
+                      minLength={rules ? undefined : 12}
+                      maxLength={rules ? undefined : 128}
                       required
                       disabled={pending}
                       value={password}
                       onChange={(event) => {
                         setPassword(event.target.value);
+                        setPasswordRuleError("");
                         setPasswordLengthInvalid(false);
                       }}
                     />
                   }
                 />
-                <FieldDescription id="password-requirements">
-                  Use 12 to 128 characters and avoid a common password.
-                </FieldDescription>
-                {passwordLengthInvalid ? (
+                {rules ? (
+                  <PasswordRulesList
+                    id="password-requirements"
+                    rules={rules}
+                    password={password}
+                  />
+                ) : (
+                  <FieldDescription id="password-requirements">
+                    Use 12 to 128 characters and avoid a common password.
+                  </FieldDescription>
+                )}
+                {rules ? (
+                  passwordRuleError ? (
+                    <FieldError match id="password-error">
+                      {passwordRuleError}
+                    </FieldError>
+                  ) : null
+                ) : passwordLengthInvalid ? (
                   <FieldError match id="password-error">
                     Use a password between 12 and 128 characters.
                   </FieldError>
@@ -209,7 +253,7 @@ export default function RecoveryPage() {
                       }
                       autoComplete="new-password"
                       type="password"
-                      minLength={12}
+                      minLength={rules ? undefined : 12}
                       required
                       disabled={pending}
                       value={confirmation}

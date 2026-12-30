@@ -65,11 +65,15 @@ import {
   clearedDirectoryFilters,
   defaultDirectoryFilters,
   directoryFilterChips,
+  directoryFilterKeys,
   directoryFiltersFromParams,
   directoryParams,
   directoryRows,
   directoryRequest,
   directoryStatusLabel,
+  visibleDirectoryColumns,
+  type DirectoryColumnId,
+  type DirectoryFilterKey,
   type DirectoryFilters,
   type DirectorySort,
 } from "../helpers/people";
@@ -137,7 +141,7 @@ const sortOptions: readonly { value: DirectorySort; label: string }[] = [
   { value: "expiry", label: "Access ends soonest" },
 ];
 
-type FilterKey = "status" | "role" | "group" | "department" | "mfa" | "history";
+type FilterKey = DirectoryFilterKey;
 
 /** Replace the `user` parameter without a navigation or a history entry. */
 function replaceUserParam(userId: string | null) {
@@ -149,7 +153,7 @@ function replaceUserParam(userId: string | null) {
 }
 
 /** Keep the directory filters in the URL, so a reload or a link keeps them. */
-function replaceDirectoryParams(filters: DirectoryFilters) {
+function replaceDirectoryParams(filters: DirectoryFilters, cloud: boolean) {
   const url = new URL(window.location.href);
   for (const key of [
     "role",
@@ -163,7 +167,7 @@ function replaceDirectoryParams(filters: DirectoryFilters) {
   ])
     url.searchParams.delete(key);
   url.searchParams.set("view", "people");
-  for (const [key, value] of directoryParams(filters))
+  for (const [key, value] of directoryParams(filters, cloud))
     url.searchParams.set(key, value);
   replaceAddress(url);
 }
@@ -190,11 +194,7 @@ const mdQuery = "(min-width: 48rem)";
 const fullQuery = "(min-width: 80rem)";
 const wideQuery = "(min-width: 90rem)";
 
-type Column = DataTableColumn<PeopleRow> & {
-  full?: boolean;
-  /** Shown only from 1440px. */
-  wide?: boolean;
-};
+type Column = DataTableColumn<PeopleRow>;
 
 const getUserId = (user: AccessDirectoryUser) => user.id;
 
@@ -310,13 +310,13 @@ function PeopleMobileList({
   );
 }
 
-export function PeopleView() {
+export function PeopleView({ cloud }: { cloud: boolean }) {
   const searchId = useId();
   const searchParams = useSearchParams();
   const client = useQueryClient();
   const suspended = useWorkspaceInteractionSuspended();
   const [filters, setFilters] = useState<DirectoryFilters>(() =>
-    directoryFiltersFromParams(searchParams),
+    directoryFiltersFromParams(searchParams, cloud),
   );
   const [openFilter, setOpenFilter] = useState<FilterKey | null>(null);
   const filterWide = useFilterBarWideScreen();
@@ -337,8 +337,8 @@ export function PeopleView() {
   const position = useDepartmentOrder();
   const selectedId = searchParams.get("user");
   const request = useMemo(
-    () => directoryRequest(filters, FULL_PAGE_SIZE, 0),
-    [filters],
+    () => directoryRequest(filters, FULL_PAGE_SIZE, 0, cloud),
+    [filters, cloud],
   );
   const resetKey = useMemo(
     () => JSON.stringify({ ...request, limit: undefined, offset: undefined }),
@@ -367,6 +367,15 @@ export function PeopleView() {
     useState<HTMLElement | null>(null);
   const [pendingFocusId, setPendingFocusId] = useState<string | null>(null);
   const [renderedIds, setRenderedIds] = useState<string[]>([]);
+  const strippedHiddenParams = useRef(false);
+  useEffect(() => {
+    if (!cloud || strippedHiddenParams.current) return;
+    strippedHiddenParams.current = true;
+    if (
+      ["mfa", "history", "inactive_days"].some((key) => searchParams.has(key))
+    )
+      replaceDirectoryParams(filters, cloud);
+  }, [cloud, filters, searchParams]);
 
   useLayoutEffect(() => {
     searchInputRef.current = document.getElementById(searchId);
@@ -560,7 +569,7 @@ export function PeopleView() {
 
   function applyFilters(next: DirectoryFilters) {
     setFilters(next);
-    replaceDirectoryParams(next);
+    replaceDirectoryParams(next, cloud);
   }
   function changeFilters(patch: Partial<DirectoryFilters>) {
     applyFilters({ ...filters, ...patch });
@@ -647,14 +656,18 @@ export function PeopleView() {
   );
 
   const visibleRows = rows ?? [];
-  const chips = directoryFilterChips(filters, {
-    group: catalogGroups(groupFilter.combined).find(
-      (group) => group.id === filters.groupId,
-    )?.name,
-    department: catalogDepartments(departmentFilter.combined).find(
-      (department) => department.id === filters.departmentId,
-    )?.department_name,
-  });
+  const chips = directoryFilterChips(
+    filters,
+    {
+      group: catalogGroups(groupFilter.combined).find(
+        (group) => group.id === filters.groupId,
+      )?.name,
+      department: catalogDepartments(departmentFilter.combined).find(
+        (department) => department.id === filters.departmentId,
+      )?.department_name,
+    },
+    cloud,
+  );
   const filterLabels: Record<FilterKey, string> = {
     status: "Status",
     role: "Role",
@@ -724,8 +737,7 @@ export function PeopleView() {
     changeFilters(chip.clear);
   };
   const isActive = (key: FilterKey) => Boolean(chipFor(key));
-  const pinnedKeys: readonly FilterKey[] = ["status", "role", "group"];
-  const extraKeys: readonly FilterKey[] = ["department", "mfa", "history"];
+  const { pinned: pinnedKeys, extra: extraKeys } = directoryFilterKeys(cloud);
   const { visible: visiblePinnedKeys, overflow: overflowPinnedKeys } =
     partitionPinnedFilterKeys(pinnedKeys, {
       wide: filterWide,
@@ -774,55 +786,31 @@ export function PeopleView() {
   };
   const narrowed = chips.length > 0 || filters.query.trim() !== "";
 
-  const allColumns: Column[] = [
-    {
-      id: "person",
-      header: "Person",
-      cell: (row) => <OpenPerson row={row} inline onOpen={replaceUserParam} />,
-    },
-    {
-      id: "role",
-      header: "Role",
-      width: "w-36",
-      cell: (row) => <RoleWord role={row.user.role} />,
-    },
-    {
-      id: "status",
-      header: "Status",
-      width: "w-36",
-      cell: (row) => <StatusWord row={row} now={now} />,
-    },
-    {
-      id: "groups",
-      header: "Groups",
-      width: "w-48",
-      full: true,
-      cell: (row) => <GroupChips row={row} />,
-    },
-    {
-      id: "departments",
-      header: "Departments",
-      width: "w-32",
-      full: true,
-      wide: true,
-      cell: (row) => <DepartmentMarks row={row} position={position} />,
-    },
-    {
-      id: "mfa",
-      header: "Two-step",
-      width: "w-24",
-      full: true,
-      cell: (row) => <TwoStepWord person={row.user} />,
-    },
-    {
-      id: "last-active",
-      header: "Last active",
-      width: "w-32",
-      cell: (row) => <LastActive person={row.user} now={now} />,
-    },
-  ];
-  const columns = allColumns.filter(
-    (column) => (full || !column.full) && (wide || !column.wide),
+  const columnHeaders: Record<DirectoryColumnId, string> = {
+    person: "Person",
+    role: "Role",
+    status: "Status",
+    groups: "Groups",
+    departments: "Departments",
+    mfa: "Two-step",
+    "last-active": "Last active",
+  };
+  const columnCells: Record<DirectoryColumnId, Column["cell"]> = {
+    person: (row) => <OpenPerson row={row} inline onOpen={replaceUserParam} />,
+    role: (row) => <RoleWord role={row.user.role} />,
+    status: (row) => <StatusWord row={row} now={now} />,
+    groups: (row) => <GroupChips row={row} />,
+    departments: (row) => <DepartmentMarks row={row} position={position} />,
+    mfa: (row) => <TwoStepWord person={row.user} />,
+    "last-active": (row) => <LastActive person={row.user} now={now} />,
+  };
+  const columns: Column[] = visibleDirectoryColumns(cloud, full, wide).map(
+    ({ id, width }) => ({
+      id,
+      header: columnHeaders[id],
+      width,
+      cell: columnCells[id],
+    }),
   );
 
   if (denied)
@@ -1026,6 +1014,7 @@ export function PeopleView() {
         membership={selected?.membership}
         recorded={recorded}
         people={people}
+        cloud={cloud}
         listFresh={
           !catalog.isFetching && !catalog.isError && !catalog.isPending
         }
@@ -1041,6 +1030,7 @@ export function PeopleView() {
       <InvitePersonDialog
         open={inviteOpen}
         onOpenChange={setInviteOpen}
+        cloud={cloud}
         onFound={replaceUserParam}
         onOwnActionStart={list.beginOwnChange}
         onInvited={() => void list.refresh({ own: true })}

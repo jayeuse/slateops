@@ -28,9 +28,12 @@ function Recorded({ value, empty }: { value: string | null; empty: string }) {
 export function PersonFacts({
   person,
   membership,
+  cloud,
 }: {
   person: AccessDirectoryUser;
   membership?: PersonMemberships;
+  /** Cloud mode: the account's two-step and recorded sign-ins are not shown. */
+  cloud: boolean;
 }) {
   const position = useDepartmentOrder();
   const admin = person.role === "admin";
@@ -92,37 +95,45 @@ export function PersonFacts({
             </span>
           ) : null}
         </dd>
-        <dt className="text-muted-foreground">Two-step verification</dt>
-        <dd className="mb-2 min-w-0 md:mb-0">
-          {person.mfa_verified_totp === null
-            ? "Unknown"
-            : person.mfa_verified_totp
-              ? "On"
-              : "Off"}
-          {person.mfa_observed_at ? (
-            <span className="text-muted-foreground block text-xs">
-              Recorded <Recorded value={person.mfa_observed_at} empty="" />
-            </span>
-          ) : null}
-        </dd>
+        {cloud ? null : (
+          <>
+            <dt className="text-muted-foreground">Two-step verification</dt>
+            <dd className="mb-2 min-w-0 md:mb-0">
+              {person.mfa_verified_totp === null
+                ? "Unknown"
+                : person.mfa_verified_totp
+                  ? "On"
+                  : "Off"}
+              {person.mfa_observed_at ? (
+                <span className="text-muted-foreground block text-xs">
+                  Recorded <Recorded value={person.mfa_observed_at} empty="" />
+                </span>
+              ) : null}
+            </dd>
+          </>
+        )}
         <dt className="text-muted-foreground">Active sessions</dt>
         <dd className="mb-2 tabular-nums md:mb-0">
           {person.active_session_count}
         </dd>
-        <dt className="text-muted-foreground">Last sign-in</dt>
-        <dd className="mb-2 md:mb-0">
-          <Recorded
-            value={person.last_sign_in_at}
-            empty="No recorded sign-in"
-          />
-        </dd>
-        <dt className="text-muted-foreground">Last activity</dt>
-        <dd>
-          <Recorded
-            value={person.last_active_at}
-            empty="No recorded activity"
-          />
-        </dd>
+        {cloud ? null : (
+          <>
+            <dt className="text-muted-foreground">Last sign-in</dt>
+            <dd className="mb-2 md:mb-0">
+              <Recorded
+                value={person.last_sign_in_at}
+                empty="No recorded sign-in"
+              />
+            </dd>
+            <dt className="text-muted-foreground">Last activity</dt>
+            <dd>
+              <Recorded
+                value={person.last_active_at}
+                empty="No recorded activity"
+              />
+            </dd>
+          </>
+        )}
       </dl>
     </section>
   );

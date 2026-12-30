@@ -24,6 +24,7 @@ import {
   acceptOrganizationInvitation,
   getAuthMe,
   getSessionStatus,
+  isCloud,
   isServerAdmin,
   requestSessionRecheck,
   selectOrganization,
@@ -249,10 +250,11 @@ function RefreshIdentityAfterCheck({ version }: { version: number }) {
 function ReferenceViewerFromIdentity() {
   const identity = useQuery({ ...authMeOptions(), enabled: false });
   const viewer = referenceViewerFor(identity.data);
+  const cloud = isCloud(identity.data);
   useEffect(() => {
-    setReferenceViewer(viewer);
-  }, [viewer]);
-  useEffect(() => () => setReferenceViewer("member"), []);
+    setReferenceViewer(viewer, { cloud });
+  }, [viewer, cloud]);
+  useEffect(() => () => setReferenceViewer("member", { cloud: false }), []);
   return null;
 }
 
