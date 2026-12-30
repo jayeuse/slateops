@@ -130,8 +130,8 @@ export function validateRegistrationSettings(
     errors.termsUrl = "Enter the terms address too.";
   if (termsUrl && !isValidHttpsUrl(termsUrl))
     errors.termsUrl = "Use an address that starts with https://.";
-  if (termsVersion.length > 100)
-    errors.termsVersion = "Use at most 100 characters.";
+  if (termsVersion.length > 50)
+    errors.termsVersion = "Use at most 50 characters.";
 
   if (draft.mode === "open" && (!termsUrl || !termsVersion)) {
     errors.mode = "Give the address and the version of the terms first.";

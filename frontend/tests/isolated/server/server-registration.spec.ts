@@ -110,6 +110,32 @@ test("registration settings validation checks email, terms pairing, https, open 
   ).toEqual({});
 
   expect(
+    validateRegistrationSettings(
+      {
+        mode: "code",
+        supportEmail: "",
+        termsUrl: "https://example.com/terms",
+        termsVersion: "a".repeat(50),
+      },
+      true,
+    ),
+  ).toEqual({});
+
+  expect(
+    validateRegistrationSettings(
+      {
+        mode: "code",
+        supportEmail: "",
+        termsUrl: "https://example.com/terms",
+        termsVersion: "a".repeat(51),
+      },
+      true,
+    ),
+  ).toEqual({
+    termsVersion: "Use at most 50 characters.",
+  });
+
+  expect(
     registrationSettingsPayload(
       { mode: "closed", supportEmail: "  ", termsUrl: "", termsVersion: "" },
       3,

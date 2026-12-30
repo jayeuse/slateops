@@ -236,6 +236,64 @@ test("terms changed reloads the latest terms and unchecks acceptance while keepi
   await expect(page.getByLabel("Your name")).toHaveValue("Ben Cruz");
 });
 
+test("terms changed shows the error state with retry when reloading terms fails", async ({
+  page,
+}) => {
+  let failNextGet = false;
+  let version = "2027-01";
+  await signedOut(page);
+  await page.route("**/api/auth/registration", (route) => {
+    if (route.request().method() === "GET") {
+      if (failNextGet) {
+        failNextGet = false;
+        return route.fulfill({ status: 500, json: { detail: "Server error" } });
+      }
+      return route.fulfill({
+        headers: { "Cache-Control": "no-store" },
+        json: {
+          mode: "open",
+          terms: { url: `https://example.com/terms/${version}`, version },
+          support_email: null,
+        },
+      });
+    }
+    failNextGet = true;
+    version = "2027-02";
+    return route.fulfill({
+      status: 409,
+      json: {
+        detail: {
+          code: "terms_changed",
+          message: "The terms changed. Read them and try again.",
+        },
+      },
+    });
+  });
+
+  await page.goto("/register");
+  await page.getByLabel("Email").fill("ben@example.com");
+  await page.getByLabel("Your name").fill("Ben Cruz");
+  await page.getByRole("checkbox", { name: "I accept the terms" }).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  await expect(
+    page.getByText("Registration could not be loaded."),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Read the terms" })).toHaveCount(
+    0,
+  );
+
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    page.getByRole("link", { name: "Read the terms" }),
+  ).toHaveAttribute("href", "https://example.com/terms/2027-02");
+  await expect(
+    page.getByRole("checkbox", { name: "I accept the terms" }),
+  ).not.toBeChecked();
+  await expect(page.getByLabel("Email")).toHaveValue("ben@example.com");
+  await expect(page.getByLabel("Your name")).toHaveValue("Ben Cruz");
+});
+
 test("too many tries shows the wait time in minutes from Retry-After", async ({
   page,
 }) => {

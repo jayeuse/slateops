@@ -276,3 +276,38 @@ test("Registration handles phone width, error retry, empty codes, and email not 
   await expectNoHorizontalScroll(page);
   expect(await smallTargets(page.getByRole("main"))).toEqual([]);
 });
+
+test("save dialog sends the draft revision after another tab saves first", async ({
+  page,
+}) => {
+  const state = await installServerRegistration(page);
+  await page.goto("/server?view=registration");
+
+  await page.getByRole("radio", { name: "With a code" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+
+  const saveDialog = page.getByRole("dialog", {
+    name: "Save registration settings",
+  });
+  await expect(saveDialog).toBeVisible();
+
+  // Simulate another tab saving before this dialog submits, followed by a refetch.
+  state.data = { ...state.data, revision: 4 };
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/server/registration" &&
+        response.request().method() === "GET",
+    ),
+    page.evaluate(() => window.dispatchEvent(new Event("focus"))),
+  ]);
+
+  await saveDialog.getByLabel("Your password").fill(password);
+  state.refusePut = { status: 409, code: "stale_revision" };
+  await saveDialog.getByRole("button", { name: "Save settings" }).click();
+
+  await expect(saveDialog.getByRole("alert")).toContainText(
+    "These settings changed in the meantime. Close this window to see the newest ones.",
+  );
+  expect(state.writes[0]?.body).toMatchObject({ revision: 3 });
+});

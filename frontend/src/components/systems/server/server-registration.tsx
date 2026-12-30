@@ -370,7 +370,7 @@ export function ServerRegistration() {
                           id={`${id}-terms-version`}
                           type="text"
                           autoComplete="off"
-                          maxLength={100}
+                          maxLength={50}
                           placeholder="2027-01"
                           aria-invalid={Boolean(validationErrors.termsVersion)}
                           aria-describedby={
@@ -642,7 +642,7 @@ export function ServerRegistration() {
           key={dialog.key}
           open={dialogOpen && !suspended}
           draft={currentValues}
-          revision={data.revision}
+          revision={draft?.revision ?? data.revision}
           opener={dialog.opener}
           onSaved={() => setDraft(null)}
           onClose={() => setDialogOpen(false)}
