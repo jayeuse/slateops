@@ -57,6 +57,8 @@ WITHOUT_ORGANIZATION = {
     ("POST", "/api/auth/mfa/factors/{factor_id}/verification"),
     ("DELETE", "/api/auth/mfa/factors/{factor_id}"),
     ("GET", "/api/workspace/appearance"),
+    ("GET", "/api/auth/password-rules"),
+    ("GET", "/api/auth/session-rules"),
     ("GET", "/api/events"),
     ("POST", "/api/internal/security-events"),
 }
