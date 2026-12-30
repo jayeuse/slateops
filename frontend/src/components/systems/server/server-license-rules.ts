@@ -160,7 +160,7 @@ export function serverChangeError(
     case "password_rate_limited":
       return "Too many tries. Wait a few minutes, then try again.";
     case "account_owns_organization":
-      return "This account owns an organization, so it cannot be disabled yet.";
+      return "This account owns an open organization. Pause the organization first.";
     case "account_pending":
       return "This person did not accept their invitation yet.";
     case "license_end_too_far":

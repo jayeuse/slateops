@@ -274,7 +274,7 @@ test("ending a license and disabling an account say what happens and ask the pas
     .getByRole("button", { name: "Disable account", exact: true })
     .click();
   await expect(disable.getByRole("alert")).toContainText(
-    "This account owns an organization, so it cannot be disabled yet.",
+    "This account owns an open organization. Pause the organization first.",
   );
   await disable.getByRole("button", { name: "Cancel" }).click();
   await expect(disable).toHaveCount(0);

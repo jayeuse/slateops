@@ -2976,6 +2976,12 @@
     "path": "/api/auth/session/organization"
   },
   {
+    "adapter": "frontend/src/lib/auth-api.ts",
+    "function": "createOrganization",
+    "method": "POST",
+    "path": "/api/auth/organizations"
+  },
+  {
     "adapter": "frontend/src/lib/mfa-api.ts",
     "function": "cancelMfaEnrollment",
     "method": "DELETE",
@@ -3358,5 +3364,23 @@
     "function": "updateServerRules",
     "method": "PATCH",
     "path": "/api/server/rules"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-organizations-api.ts",
+    "function": "listServerOrganizations",
+    "method": "GET",
+    "path": "/api/server/organizations"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-organizations-api.ts",
+    "function": "pauseOrganization",
+    "method": "POST",
+    "path": "/api/server/organizations/{param}/pause"
+  },
+  {
+    "adapter": "frontend/src/components/systems/server/adapters/server-organizations-api.ts",
+    "function": "resumeOrganization",
+    "method": "POST",
+    "path": "/api/server/organizations/{param}/resume"
   }
 ]

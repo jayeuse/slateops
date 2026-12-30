@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   BadgeCheck,
+  Building2,
   CircleAlert,
   Gauge,
   HardDriveDownload,
@@ -109,6 +110,7 @@ const VIEW_ICONS: Readonly<Record<ServerView, LucideIcon>> = {
   errors: CircleAlert,
   jobs: ListChecks,
   accounts: UsersRound,
+  organizations: Building2,
   licenses: BadgeCheck,
   backups: HardDriveDownload,
   security: ShieldCheck,
