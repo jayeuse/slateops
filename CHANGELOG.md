@@ -38,6 +38,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Changed
 
+- Internal: the owner of Slate Operations can make license files on a page of their own computer. Installations at a customer do not change. (#411)
 - Internal: in the coming cloud service, the owner can give an organization to another member, and a person can leave an organization. Installations at a customer do not change. (#410)
 - Internal: in the coming cloud service, each person can make one own organization, and the server administrator can see all organizations and pause one. Installations at a customer do not change. (#409)
 - Internal: in the coming cloud service, a license belongs to an account. The server administrator gives licenses and sets the numbers of each level, and each person sees their own plan. Installations at a customer do not change. (#408)
