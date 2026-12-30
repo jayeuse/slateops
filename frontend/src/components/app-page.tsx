@@ -977,6 +977,9 @@ export function AppPage({ children }: AppPageProps) {
           if (contextChanged) {
             const cleanup =
               clearVerifiedWorkspaceSessionSnapshot(previousUserId);
+            // Before the wait: a newer check may take over, and the next
+            // organization keeps its own drafts.
+            organizationLeft.current = false;
             verifiedUserIdRef.current = null;
             setVerifiedUserId(null);
             setChecking(true);
@@ -987,7 +990,6 @@ export function AppPage({ children }: AppPageProps) {
               setDraftCleanupFailed(true);
               break;
             }
-            organizationLeft.current = false;
           }
           if (result === "organization") {
             if (isAccountRoute(requested.pathname)) {

@@ -580,7 +580,99 @@ test("leaving covers the page at once and clears the organization's drafts", asy
     await page.evaluate((key) => sessionStorage.getItem(key), draftKey),
   ).toBeNull();
   // Nothing of the workspace stays mounted behind the choice.
-  await expect(page.getByLabel("Slate Operations workspace")).toHaveCount(0);
+  await expect(page.getByLabel("Primary sidebar")).toHaveCount(0);
+});
+
+test("after leaving, the next organization keeps its drafts when a check was interrupted", async ({
+  page,
+}) => {
+  const nextOrgId = "00000000-0000-4000-8000-000000000902";
+  const draftKey = `slateops.access.draft.v1.${ownerId}.group.${nextOrgId}`;
+  let state: "in" | "left" | "next" = "in";
+  let checks = 0;
+  await setupCloudSettings(page, {
+    role: "member",
+    owner: false,
+    left: () => state === "left",
+  });
+  await page.route("**/api/auth/session", (route) => {
+    checks += 1;
+    return state === "next"
+      ? route.fulfill({
+          json: {
+            authenticated: true,
+            user_id: ownerId,
+            organization_id: nextOrgId,
+            default_organization_blocked: null,
+            setup_required: false,
+          },
+        })
+      : route.fallback();
+  });
+  await page.route("**/api/auth/me", (route) => {
+    if (state !== "next") return route.fallback();
+    const me = cloudMe("member", false);
+    const next = { org_id: nextOrgId, name: "Next", slug: "next" };
+    return route.fulfill({
+      json: {
+        ...me,
+        memberships: [{ ...me.memberships[0], ...next }],
+        current_organization: { ...me.current_organization, ...next },
+      },
+    });
+  });
+  await page.route("**/api/auth/owner-offer", (route) =>
+    route.fulfill({ json: { owner: false, offer: null } }),
+  );
+  await page.route("**/api/auth/leave-organization", (route) => {
+    state = "left";
+    return route.fulfill({ status: 204 });
+  });
+
+  await page.goto("/settings");
+  await membershipSection(page)
+    .getByRole("button", { name: "Leave organization…" })
+    .click();
+  // The person comes back to the window while the old drafts are removed.
+  await page.evaluate(() => {
+    const remove = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function (key) {
+      remove.call(this, key);
+      if (!key.startsWith("openslate.sample.v1.")) return;
+      Storage.prototype.removeItem = remove;
+      document.documentElement.dataset.interrupted = "true";
+      window.dispatchEvent(new Event("focus"));
+    };
+  });
+  await page
+    .getByRole("alertdialog", { name: "Leave organization?" })
+    .getByRole("button", { name: "Leave organization" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "No organization yet" }),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-interrupted",
+    "true",
+  );
+
+  // An invitation from another organization was accepted in the meantime.
+  state = "next";
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByLabel("Primary sidebar")).toBeVisible();
+  await page.evaluate((key) => sessionStorage.setItem(key, "{}"), draftKey);
+  const before = checks;
+  const checked = page.waitForResponse("**/api/auth/me");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await checked;
+  await expect.poll(() => checks).toBeGreaterThan(before);
+  await expect(
+    page.getByRole("dialog", { name: "Session verification" }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("Primary sidebar")).toBeVisible();
+  expect(
+    await page.evaluate((key) => sessionStorage.getItem(key), draftKey),
+  ).toBe("{}");
 });
 
 test("the open page of the old owner changes when the person accepts", async ({
