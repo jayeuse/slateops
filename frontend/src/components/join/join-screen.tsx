@@ -32,7 +32,6 @@ import {
   classifyJoinFailure,
   clearPendingJoinCode,
   consumePendingJoinCode,
-  isSafeLogoUrl,
   joinDecisionCopy,
   joinWaitingMessage,
   organizationInitials,
@@ -56,25 +55,7 @@ type ScreenState =
   | { status: "waiting"; organizationName: string }
   | { status: "invited"; organizationName: string };
 
-function OrganizationMark({
-  name,
-  logoUrl,
-}: {
-  name: string;
-  logoUrl: string | null;
-}) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const safeUrl = isSafeLogoUrl(logoUrl) ? logoUrl : null;
-  if (safeUrl && failedUrl !== safeUrl) {
-    return (
-      <img
-        src={safeUrl}
-        alt=""
-        className="border-border size-11 shrink-0 rounded-lg border object-cover"
-        onError={() => setFailedUrl(safeUrl)}
-      />
-    );
-  }
+function OrganizationMark({ name }: { name: string }) {
   return (
     <div
       aria-hidden="true"
@@ -428,10 +409,7 @@ export function JoinScreen() {
       <SignedOutFrame>
         <SignedOutPanel title={preview.organization.name}>
           <div className="flex flex-col gap-4">
-            <OrganizationMark
-              name={preview.organization.name}
-              logoUrl={preview.organization.logo_url}
-            />
+            <OrganizationMark name={preview.organization.name} />
             <p className="text-sm">
               You are already in {preview.organization.name}.
             </p>
@@ -463,10 +441,7 @@ export function JoinScreen() {
     <SignedOutFrame>
       <SignedOutPanel title={copy.title}>
         <div className="flex flex-col gap-4">
-          <OrganizationMark
-            name={preview.organization.name}
-            logoUrl={preview.organization.logo_url}
-          />
+          <OrganizationMark name={preview.organization.name} />
           <div className="flex flex-col gap-2 text-sm">
             <p className="font-medium">{copy.roleLine}</p>
             <p className="text-muted-foreground">{copy.privacyLine}</p>

@@ -136,7 +136,7 @@ async function mockCloudJoinApis(
         status,
         headers: { "Cache-Control": "no-store" },
         json: options.preview?.body ?? {
-          organization: { name: "Harbor", logo_url: null },
+          organization: { name: "Harbor" },
           role: "member",
           approval: true,
           state: "open",
@@ -265,7 +265,7 @@ test("joining without approval opens the organization and clears the code", asyn
     signedIn: true,
     preview: {
       body: {
-        organization: { name: "Harbor", logo_url: null },
+        organization: { name: "Harbor" },
         role: "member",
         approval: false,
         state: "open",
@@ -371,7 +371,7 @@ test("full and rate-limited answers keep the button usable and retain the code",
     signedIn: true,
     preview: {
       body: {
-        organization: { name: "Harbor", logo_url: null },
+        organization: { name: "Harbor" },
         role: "member",
         approval: false,
         state: "open",

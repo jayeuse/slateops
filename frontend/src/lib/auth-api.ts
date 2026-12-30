@@ -532,7 +532,7 @@ export async function submitRegistration(
 
 export type JoinPreviewState = "open" | "member" | "waiting" | "invited";
 export type JoinOrganizationPreview = {
-  organization: { name: string; logo_url: string | null };
+  organization: { name: string };
   role: AccountRole;
   approval: boolean;
   state: JoinPreviewState;
@@ -561,7 +561,6 @@ export async function previewJoin(
   const schema = z.strictObject({
     organization: z.strictObject({
       name: z.string().min(1),
-      logo_url: z.string().min(1).nullable(),
     }),
     role: accountRoleSchema,
     approval: z.boolean(),

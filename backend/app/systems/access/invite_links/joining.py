@@ -212,7 +212,7 @@ def preview_invite_link(
             state = decision.state
             approval = decision.reason is not None or link.approval
         return JoinPreviewResponse(
-            organization=JoinOrganizationSummary(name=org.display_name, logo_url=None),
+            organization=JoinOrganizationSummary(name=org.display_name),
             role=cast(InviteLinkRole, link.role),
             approval=approval,
             state=state,

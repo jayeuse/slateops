@@ -357,7 +357,9 @@ test("cloud admin makes a link, sees it once, approves, declines, turns off, and
       (response) =>
         new URL(response.url()).pathname === "/api/auth/join-requests",
     ),
-    sendOpenViewEvent(page, "invalidate", { entity: "organization_join_requests" }),
+    sendOpenViewEvent(page, "invalidate", {
+      entity: "organization_join_requests",
+    }),
   ]);
   await expect(page.getByText("Cara Lim")).toBeVisible();
 

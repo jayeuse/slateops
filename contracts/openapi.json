@@ -14825,17 +14825,6 @@
       "JoinOrganizationSummary": {
         "additionalProperties": false,
         "properties": {
-          "logo_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Logo Url"
-          },
           "name": {
             "title": "Name",
             "type": "string"
