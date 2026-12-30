@@ -224,6 +224,34 @@ const rows: {
       timeLabel: "Scheduled",
     },
   },
+  {
+    item: {
+      ...common,
+      kind: "device-recovery",
+      subjectType: "user",
+      scheduledFor: null,
+    },
+    presentation: {
+      label: "Two-step device recovery",
+      href: null,
+      actionLabel: "",
+      timeLabel: "Scheduled",
+    },
+  },
+  {
+    item: {
+      ...common,
+      kind: "license-changed",
+      subjectType: "user",
+      scheduledFor: null,
+    },
+    presentation: {
+      label: "Your plan changed",
+      href: "/settings#plan",
+      actionLabel: "Open plan",
+      timeLabel: "Scheduled",
+    },
+  },
 ];
 
 for (const row of rows)

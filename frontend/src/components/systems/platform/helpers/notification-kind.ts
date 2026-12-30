@@ -86,6 +86,16 @@ export function notificationPresentation(
       href = `/access?view=people&user=${item.subjectId}`;
       actionLabel = "Open person";
       break;
+    case "device-recovery":
+      label = "Two-step device recovery";
+      href = null;
+      actionLabel = "";
+      break;
+    case "license-changed":
+      label = "Your plan changed";
+      href = "/settings#plan";
+      actionLabel = "Open plan";
+      break;
     case "automation-notice":
       label = `Automation: ${item.automationName}`;
       // A reader cannot open the rules page, so the notice opens the record it is about.

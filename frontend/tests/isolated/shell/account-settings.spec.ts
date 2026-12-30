@@ -131,6 +131,8 @@ test("the two-step status word is On only for a verified authenticator", () => {
     required_since: null,
     enrollment_deadline: null,
     factors,
+    recovery_codes_left: null,
+    recovery: null,
   });
   const factor = (state: "verified" | "unverified") => ({
     id: "00000000-0000-4000-8000-000000000601",

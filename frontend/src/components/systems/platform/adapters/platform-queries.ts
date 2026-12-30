@@ -480,6 +480,20 @@ export function notificationTitleOptions(item: Notification, userId?: string) {
           case "owner-changed":
             title = "New owner";
             break;
+          case "device-recovery": {
+            if (userId && item.subjectId !== userId) {
+              const { getAccessUser } = await import("../../access/state/api");
+              const person = await getAccessUser(item.subjectId);
+              const name = person.display_name?.trim() || person.username;
+              title = `${name} asked to remove a lost two-step device`;
+            } else {
+              title = "Someone asked to remove your two-step device";
+            }
+            break;
+          }
+          case "license-changed":
+            title = "Your plan changed";
+            break;
           case "automation-notice":
             title =
               item.message && item.message.trim()

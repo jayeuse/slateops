@@ -103,6 +103,12 @@ const OrganizationGate = lazy(() =>
     default: module.OrganizationGate,
   })),
 );
+// Loaded only when a cloud account uses lost-device recovery at the MFA gate.
+const MfaRecoveryGate = lazy(() =>
+  import("@/components/mfa-recovery/mfa-recovery-gate").then((module) => ({
+    default: module.MfaRecoveryGate,
+  })),
+);
 
 /** The account's organizations when the session has none to open. */
 type OrganizationChoice = {
@@ -308,6 +314,9 @@ export function AppPage({ children }: AppPageProps) {
   const [unavailable, setUnavailable] = useState(false);
   const serverUnreachable = useServerUnreachable();
   const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaGateView, setMfaGateView] = useState<
+    "default" | "recovery" | "code"
+  >("default");
   const [networkDenied, setNetworkDenied] = useState(false);
   const [accountProfileAvailable, setAccountProfileAvailable] = useState(false);
   // The failed sign-out keeps its request's reference (D1.6).
@@ -355,6 +364,15 @@ export function AppPage({ children }: AppPageProps) {
   });
   const mfa = useMfaController(requestSessionRecheck, finishFactorRemoval);
   const { bind: bindMfa, hide: hideMfa, clear: clearMfa, open: mfaOpen } = mfa;
+  // The first device's recovery codes show once, so the gate stays until the
+  // person says that they are saved. A window switch checks the session, which
+  // is already verified then, and must not open the workspace over the codes.
+  const gateCodesShown = mfaRequired && mfa.recoveryCodes !== null;
+  const gateUserId = useRef<string | null>(null);
+  const keepGateForCodes = useRef(false);
+  useEffect(() => {
+    keepGateForCodes.current = gateCodesShown;
+  }, [gateCodesShown]);
   // DEC-0042: a call refused with 403 `password_change_required` anywhere,
   // also behind the organization or network gates, opens the one page that
   // works. The shell's identity check is in PasswordChangeRedirect.
@@ -842,6 +860,17 @@ export function AppPage({ children }: AppPageProps) {
               (currentOrganizationId() !== null &&
                 (result === "mfa" || result === "network"))),
         );
+        if (
+          keepGateForCodes.current &&
+          responseUserId !== null &&
+          responseUserId === gateUserId.current &&
+          result !== "mfa"
+        ) {
+          bindMfa(responseUserId, "gate");
+          setUnavailable(false);
+          setChecking(true);
+          continue;
+        }
         if (result === "not-found") {
           const previousUserId = verifiedUserIdRef.current;
           if (previousUserId !== null && previousUserId !== responseUserId) {
@@ -1049,6 +1078,7 @@ export function AppPage({ children }: AppPageProps) {
           } catch {
             setForceFallback(true);
           }
+          gateUserId.current = mfaStatus.user_id;
           bindMfa(mfaStatus.user_id, "gate", mfaStatus);
           setOrganizationChoice(null);
           setServerAdmin(responseServerAdmin);
@@ -1094,6 +1124,7 @@ export function AppPage({ children }: AppPageProps) {
 
   function retrySessionCheck() {
     forceServerMfa.current = false;
+    setMfaGateView("default");
     hideMfa();
     supersedeSessionCheck(queue.current);
     setUnavailable(false);
@@ -1106,6 +1137,7 @@ export function AppPage({ children }: AppPageProps) {
     stopActivityRenewal.current?.();
     supersedeSessionCheck(queue.current);
     clearMfa();
+    setMfaGateView("default");
     setMfaRequired(false);
     setNetworkDenied(false);
     if (!clearAccessDraftsForAccountChange()) {
@@ -1209,6 +1241,21 @@ export function AppPage({ children }: AppPageProps) {
     }
   }
 
+  const gateCloud =
+    serverAdmin ||
+    (mfa.status !== null &&
+      (mfa.status.recovery_codes_left !== null ||
+        mfa.status.recovery !== null));
+  const gateRecoveryWaiting =
+    gateCloud &&
+    (mfa.status?.recovery?.state === "waiting" ||
+      mfa.status?.recovery?.state === "ready");
+  const showRecoveryGate =
+    gateCloud &&
+    mfa.status !== null &&
+    (mfaGateView === "recovery" ||
+      (gateRecoveryWaiting && mfaGateView === "default"));
+
   const verification = organizationChoice ? (
     <Suspense fallback={null}>
       <OrganizationGate
@@ -1237,7 +1284,27 @@ export function AppPage({ children }: AppPageProps) {
       <p className="text-muted-foreground mt-2 text-sm">
         Verify this account before continuing to your workspace.
       </p>
-      <MfaPresentation flow={mfa} gate />
+      {showRecoveryGate && mfa.status !== null ? (
+        <Suspense fallback={null}>
+          <MfaRecoveryGate
+            status={mfa.status}
+            serverAdmin={serverAdmin}
+            onRecovered={() => {
+              setMfaGateView("default");
+              retrySessionCheck();
+            }}
+            onBack={() => setMfaGateView("code")}
+            onSignOut={() => void signOutFromGate()}
+          />
+        </Suspense>
+      ) : (
+        <MfaPresentation
+          flow={mfa}
+          gate
+          cloud={gateCloud}
+          onLostDevice={() => setMfaGateView("recovery")}
+        />
+      )}
       <div className="mt-2 flex flex-wrap gap-3">
         {accountProfileAvailable && (
           <Button asChild variant="outline">

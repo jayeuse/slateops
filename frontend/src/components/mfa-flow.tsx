@@ -1,6 +1,8 @@
 "use client";
 import {
   createContext,
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -31,6 +33,11 @@ import {
 import { useErrorText } from "@/lib/use-error-text";
 type OwnedFactor = { userId: string; factorId: string };
 type Mode = "hidden" | "workspace" | "gate";
+const RecoveryCodesCard = lazy(() =>
+  import("@/components/mfa-recovery/recovery-codes-card").then((module) => ({
+    default: module.RecoveryCodesCard,
+  })),
+);
 const cleanupMessage =
   "Setup closed, but the unfinished authenticator could not be removed. Retry cleanup.";
 export function useMfaController(onRecheck: () => void, onRemoved: () => void) {
@@ -38,6 +45,8 @@ export function useMfaController(onRecheck: () => void, onRemoved: () => void) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<MfaStatus | null>(null);
   const [credentials, setCredentials] = useState<MfaEnrollment | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const pendingRecheck = useRef(false);
   // Which call runs (TASK-0061 rule 4): only its own button shows busy.
   const [running, setRunning] = useState<
     "refresh" | "enroll" | "verify" | "remove" | null
@@ -94,11 +103,24 @@ export function useMfaController(onRecheck: () => void, onRemoved: () => void) {
     const target = owned.current;
     owned.current = null;
     setCredentials(null);
+    setRecoveryCodes(null);
     setOpen(false);
     setRunning(null);
     setError("");
+    if (pendingRecheck.current) {
+      pendingRecheck.current = false;
+      callbacks.current.onRecheck();
+    }
     if (target) void cleanOwned(target);
   }, [cleanOwned]);
+
+  const acknowledgeRecoveryCodes = useCallback(() => {
+    setRecoveryCodes(null);
+    if (pendingRecheck.current) {
+      pendingRecheck.current = false;
+      callbacks.current.onRecheck();
+    }
+  }, []);
 
   const bind = useCallback(
     (userId: string, nextMode: Mode, current?: MfaStatus) => {
@@ -107,7 +129,9 @@ export function useMfaController(onRecheck: () => void, onRemoved: () => void) {
         generation.current += 1;
         owned.current = null;
         owner.current = userId;
+        pendingRecheck.current = false;
         setCredentials(null);
+        setRecoveryCodes(null);
         setOpen(false);
         setRunning(null);
         setError("");
@@ -123,6 +147,7 @@ export function useMfaController(onRecheck: () => void, onRemoved: () => void) {
 
   const hide = useCallback(() => setMode("hidden"), []);
   const clear = useCallback(() => {
+    pendingRecheck.current = false;
     cancel();
     owner.current = null;
     setStatus(null);
@@ -198,7 +223,7 @@ export function useMfaController(onRecheck: () => void, onRemoved: () => void) {
       setRunning("verify");
       setError("");
       try {
-        await verifyMfa(factorId, code);
+        const result = await verifyMfa(factorId, code);
         accepted = true;
         if (
           !mounted.current ||
@@ -209,7 +234,13 @@ export function useMfaController(onRecheck: () => void, onRemoved: () => void) {
         owned.current = null;
         setCredentials(null);
         setStatus(null);
-        callbacks.current.onRecheck();
+        if (result.recovery_codes && result.recovery_codes.length > 0) {
+          pendingRecheck.current = true;
+          setRecoveryCodes(result.recovery_codes);
+        } else {
+          pendingRecheck.current = false;
+          callbacks.current.onRecheck();
+        }
         const current = await getMfaStatus();
         if (
           !mounted.current ||
@@ -279,6 +310,7 @@ export function useMfaController(onRecheck: () => void, onRemoved: () => void) {
     open,
     status,
     credentials,
+    recoveryCodes,
     pending,
     running,
     error,
@@ -290,6 +322,7 @@ export function useMfaController(onRecheck: () => void, onRemoved: () => void) {
     clear,
     openManage,
     cancel,
+    acknowledgeRecoveryCodes,
     refresh,
     enroll,
     verify,
@@ -356,12 +389,17 @@ function utcTitle(value: string) {
 export function MfaPresentation({
   flow,
   gate = false,
+  cloud = false,
   region,
+  onLostDevice,
 }: {
   flow: MfaFlow;
   gate?: boolean;
+  cloud?: boolean;
   /** The workspace region; absent before two-step verification completes. */
   region?: WorkspaceRegion;
+  /** Opens the cloud lost-device steps from the sign-in gate. */
+  onLostDevice?: () => void;
 }) {
   const [code, setCode] = useState("");
   const [confirmRemoval, setConfirmRemoval] = useState(false);
@@ -373,7 +411,8 @@ export function MfaPresentation({
     flow.status?.assurance_level === "aal2" &&
     verified !== undefined &&
     flow.credentials === null;
-  const step = ready ? 3 : factorId ? 2 : 1;
+  const showingCodes = flow.recoveryCodes !== null;
+  const step = ready || showingCodes ? 3 : factorId ? 2 : 1;
   const requirement = flow.status?.policy_required ? flow.status : null;
   return (
     <div className="flex min-w-0 flex-col gap-4 py-2">
@@ -445,7 +484,14 @@ export function MfaPresentation({
           )}
         </Alert>
       )}
-      {flow.status === null ? (
+      {showingCodes ? (
+        <Suspense fallback={null}>
+          <RecoveryCodesCard
+            codes={flow.recoveryCodes!}
+            onDone={flow.acknowledgeRecoveryCodes}
+          />
+        </Suspense>
+      ) : flow.status === null ? (
         <p role="status">
           {flow.pending
             ? "Loading two-step verification…"
@@ -455,8 +501,9 @@ export function MfaPresentation({
         <>
           <h3 className="font-semibold">Authenticator verified</h3>
           <p className="text-muted-foreground text-sm">
-            Your authenticator protects this account. If you lose it, contact
-            your administrator for recovery.
+            {cloud
+              ? "Your authenticator protects this account. If you lose it, use one of your recovery codes."
+              : "Your authenticator protects this account. If you lose it, contact your administrator for recovery."}
           </p>
           {!gate &&
             (confirmRemoval ? (
@@ -577,13 +624,34 @@ export function MfaPresentation({
               </Button>
             </DisabledReason>
           </form>
+          {gate && cloud && onLostDevice ? (
+            <div className="flex flex-col items-start gap-2">
+              {flow.status?.recovery?.state === "sent" ? (
+                <Alert role="status" variant="success">
+                  Check your email.
+                </Alert>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-action-text px-0 underline underline-offset-4 hover:bg-transparent"
+                onClick={() => {
+                  setCode("");
+                  onLostDevice();
+                }}
+              >
+                Lost your device?
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : (
         <>
           <h3 className="font-semibold">Authenticator app</h3>
           <p className="text-muted-foreground text-sm">
-            Use an authenticator app to generate a code when you sign in. If you
-            lose access, your administrator can help you recover your account.
+            {cloud
+              ? "Use an authenticator app to generate a code when you sign in. After setup, you get 10 recovery codes in case you lose your device."
+              : "Use an authenticator app to generate a code when you sign in. If you lose access, your administrator can help you recover your account."}
           </p>
           <DisabledReason
             stable
@@ -607,7 +675,7 @@ export function MfaPresentation({
       {flow.pending && flow.status !== null && (
         <p role="status">Completing your request…</p>
       )}
-      {!ready && !gate && (
+      {!ready && !showingCodes && !gate && (
         <Button
           variant="ghost"
           onClick={() => {
