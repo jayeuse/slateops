@@ -132,7 +132,7 @@ If the gate fails, stop the server, change its type to a 4 GB type, and start it
 | Backup copy | An S3 bucket, and a weekly copy on the owner's computer | The same, plus a copy at another provider |
 | Uptime alert | A free external monitor on `/api/ready` | The same, with a second contact |
 | Images | GitHub packages with a read-only token | The same |
-| License | A Headquarters license that the owner issues | A plan for each organization |
+| License | A Headquarters license that the owner issues | A license for each account |
 
 `duckdns.org` is on the Public Suffix List, so other DuckDNS users do not use up the certificate limit of this name.
 
@@ -227,16 +227,16 @@ An update stops the system for some minutes. The nightly backup also stops it fo
 
 | ID | Gap today | Needed | Slice |
 |---|---|---|---|
-| G1 | Production admits one organization (`require_first_organization`, DEC-0050) | A cloud mode that admits many organizations | C5 |
-| G2 | One license row sets the limits for the whole installation | A plan and limits for each organization | C5 |
-| G3 | No way to suspend, export or remove one organization | The three operator commands | C6 |
-| G4 | A backup stops the system | Online backups with point-in-time recovery | C14 |
-| G5 | A restore returns the whole installation | A way to recover the data of one organization | C7, C14 |
-| G6 | Password and session rules are installation-wide | Accept one rule set for all, or make the rules organization-level | C5 |
-| G7 | Isolation has tests but no independent review for this use | A security review of organization isolation, with private results | C3, C13 |
-| G8 | The API rate limit plan is proposed | A decision on [api-rate-limits.md](api-rate-limits.md) | C15 |
+| G1 | Production admits one organization (`require_first_organization`, DEC-0050) | A cloud mode that admits many organizations | C3 |
+| G2 | One license row sets the limits for the whole installation | A license for each account. The owner's license sets the limits of their organization | C3 |
+| G3 | No way to suspend or remove one organization | Suspend and delete one organization or account | C3, C6 |
+| G4 | A backup stops the system | Online backups with point-in-time recovery | C15 |
+| G5 | A restore returns the whole installation | A backup and a restore for each organization, by its owner | C5, C15 |
+| G6 | Password and session rules are installation-wide | One rule set for all accounts. The two-step rule stays with each organization | C1 |
+| G7 | Isolation has tests but no independent review for this use | A security review of organization isolation, with private results | C2, C9 |
+| G8 | The API rate limit plan is proposed | A decision on [api-rate-limits.md](api-rate-limits.md) | C8 |
 | G9 | Capacity on this server is unknown | A load test, then a decision on server size and API processes | C16 |
-| G10 | Free address and personal email account | An owned domain, SES, terms, and a privacy notice | C2, C11 |
+| G10 | Free address and personal email account | An owned domain, SES, terms, and a privacy notice | C11, C14 |
 
 **Counterargument to one shared server:** one failure stops all customers, and one bad restore affects all of them. **Solution:** G4, G5 and G7 are conditions for the first real customer, not later improvements. `SECURITY.md` also advises separate installations for organizations that must not share an installation owner. Offer the on-premise edition to those customers. Decision D7 of the new plan proposes a softer rule for the first invited organizations; the condition here stays until the owner decides.
 
