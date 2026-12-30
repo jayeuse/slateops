@@ -96,6 +96,42 @@
     "path": "/api/files/{param}/content"
   },
   {
+    "adapter": "frontend/src/components/systems/access/adapters/invite-links-api.ts",
+    "function": "approveJoinRequest",
+    "method": "POST",
+    "path": "/api/auth/join-requests/{param}/approve"
+  },
+  {
+    "adapter": "frontend/src/components/systems/access/adapters/invite-links-api.ts",
+    "function": "createInviteLink",
+    "method": "POST",
+    "path": "/api/auth/invite-links"
+  },
+  {
+    "adapter": "frontend/src/components/systems/access/adapters/invite-links-api.ts",
+    "function": "declineJoinRequest",
+    "method": "POST",
+    "path": "/api/auth/join-requests/{param}/decline"
+  },
+  {
+    "adapter": "frontend/src/components/systems/access/adapters/invite-links-api.ts",
+    "function": "listInviteLinks",
+    "method": "GET",
+    "path": "/api/auth/invite-links"
+  },
+  {
+    "adapter": "frontend/src/components/systems/access/adapters/invite-links-api.ts",
+    "function": "listJoinRequests",
+    "method": "GET",
+    "path": "/api/auth/join-requests"
+  },
+  {
+    "adapter": "frontend/src/components/systems/access/adapters/invite-links-api.ts",
+    "function": "turnOffInviteLink",
+    "method": "POST",
+    "path": "/api/auth/invite-links/{param}/turn-off"
+  },
+  {
     "adapter": "frontend/src/components/systems/access/adapters/security-api.ts",
     "function": "endAccessSession",
     "method": "DELETE",
@@ -3022,6 +3058,30 @@
     "function": "submitRegistration",
     "method": "POST",
     "path": "/api/auth/registration"
+  },
+  {
+    "adapter": "frontend/src/lib/auth-api.ts",
+    "function": "joinWithCode",
+    "method": "POST",
+    "path": "/api/auth/join"
+  },
+  {
+    "adapter": "frontend/src/lib/auth-api.ts",
+    "function": "listMyJoinRequests",
+    "method": "GET",
+    "path": "/api/auth/my-join-requests"
+  },
+  {
+    "adapter": "frontend/src/lib/auth-api.ts",
+    "function": "previewJoin",
+    "method": "POST",
+    "path": "/api/auth/join/preview"
+  },
+  {
+    "adapter": "frontend/src/lib/auth-api.ts",
+    "function": "removeMyJoinRequest",
+    "method": "DELETE",
+    "path": "/api/auth/my-join-requests/{param}"
   },
   {
     "adapter": "frontend/src/lib/mfa-api.ts",

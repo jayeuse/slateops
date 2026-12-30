@@ -138,6 +138,20 @@ const rows: {
   {
     item: {
       ...common,
+      kind: "join-request",
+      subjectType: "join_request",
+      scheduledFor: null,
+    },
+    presentation: {
+      label: "Someone wants to join",
+      href: "/access?view=invite-links",
+      actionLabel: "Open invite links",
+      timeLabel: "Scheduled",
+    },
+  },
+  {
+    item: {
+      ...common,
       kind: "sandbox-published",
       subjectType: "sandbox_version",
       scheduledFor: null,

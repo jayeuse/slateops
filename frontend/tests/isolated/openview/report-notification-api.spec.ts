@@ -344,6 +344,13 @@ test("accepts six new reference variants while retaining strict dates and metada
     },
     {
       ...base,
+      kind: "join-request",
+      subject_type: "join_request",
+      subject_id: otherNotificationId,
+      scheduled_for: null,
+    },
+    {
+      ...base,
       kind: "sandbox-published",
       subject_type: "sandbox_version",
       subject_id: otherNotificationId,

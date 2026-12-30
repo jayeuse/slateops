@@ -1,6 +1,7 @@
 "use client";
 import { useWorkspaceDisplayRegion } from "@/components/use-display-region";
 
+import type { Route } from "next";
 import {
   useCallback,
   useId,
@@ -12,6 +13,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2, Send } from "lucide-react";
 
+import { GuardedWorkspaceLink } from "@/components/workspace-navigation-guard";
 import { ReadError } from "@/components/ui/read-error";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -486,6 +488,17 @@ export function InvitePersonDialog({
               className="mt-4 flex flex-col gap-5"
               onSubmit={submit}
             >
+              {cloud ? (
+                <p className="text-muted-foreground text-sm">
+                  <GuardedWorkspaceLink
+                    href={"/access?view=invite-links" as Route}
+                    onAcceptedNavigate={() => onOpenChange(false)}
+                    className="text-action-text inline-flex min-h-11 items-center rounded-sm font-medium underline-offset-4 hover:underline xl:min-h-0"
+                  >
+                    Make an invite link instead
+                  </GuardedWorkspaceLink>
+                </p>
+              ) : null}
               <div className="grid gap-4 sm:grid-cols-2">
                 <TextField
                   id={`${id}-email`}

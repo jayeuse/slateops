@@ -61,6 +61,11 @@ export function notificationPresentation(
       href = `/access?view=people&user=${item.subjectId}`;
       actionLabel = "Open person";
       break;
+    case "join-request":
+      label = "Someone wants to join";
+      href = "/access?view=invite-links";
+      actionLabel = "Open invite links";
+      break;
     case "sandbox-published":
       label = "Sandbox publication";
       href = "/sandbox?section=history";

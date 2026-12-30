@@ -765,6 +765,7 @@ export function AppNavigation({
                   pathname,
                   searchParams,
                   hash,
+                  cloudNavigation,
                 ),
               });
             }
@@ -783,6 +784,7 @@ export function AppNavigation({
                       pathname,
                       searchParams,
                       hash,
+                      cloudNavigation,
                     ),
                   }));
             const items = rows;

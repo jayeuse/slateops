@@ -956,6 +956,85 @@ test("cloud Manage hides Email, Backup and Updates & licensing for every role", 
   }
 });
 
+test("Access lists Invite links only for administrators in the cloud", () => {
+  const cloudAdmin = getWorkspaceNavigation(
+    "/access",
+    new URLSearchParams("view=invite-links"),
+    "all",
+    false,
+    false,
+    false,
+    true,
+  ).find((entry) => entry.id === "access");
+  expect(
+    cloudAdmin?.items.map((entry) => [entry.id, entry.label, entry.href]),
+  ).toEqual([
+    ["overview", "Overview", "/access?view=overview"],
+    ["people", "People", "/access?view=people"],
+    ["groups", "Groups", "/access?view=groups"],
+    ["invite-links", "Invite links", "/access?view=invite-links"],
+    ["security", "Security", "/access?view=security"],
+  ]);
+  expect(
+    isWorkspaceNavigationItemActive(
+      "access",
+      "invite-links",
+      "/access",
+      new URLSearchParams("view=invite-links"),
+      "",
+      true,
+    ),
+  ).toBe(true);
+  expect(
+    getWorkspaceLocation(
+      "/access",
+      new URLSearchParams("view=invite-links"),
+      "",
+      "all",
+      true,
+    ),
+  ).toEqual({
+    workspace: { label: "Access", href: "/access?view=overview" },
+    section: "Invite links",
+  });
+
+  const onPremiseAdmin = getWorkspaceNavigation(
+    "/access",
+    new URLSearchParams("view=invite-links"),
+    "all",
+    false,
+    false,
+    false,
+    false,
+  ).find((entry) => entry.id === "access");
+  expect(onPremiseAdmin?.items.map((entry) => entry.id)).not.toContain(
+    "invite-links",
+  );
+  expect(
+    getWorkspaceLocation(
+      "/access",
+      new URLSearchParams("view=invite-links"),
+      "",
+      "all",
+      false,
+    ),
+  ).toEqual({
+    workspace: { label: "Access", href: "/access?view=overview" },
+    section: "Overview",
+  });
+
+  const cloudManager = getWorkspaceNavigation(
+    "/access",
+    new URLSearchParams("view=invite-links"),
+    "groups",
+    false,
+    false,
+    false,
+    true,
+  ).find((entry) => entry.id === "access");
+  expect(cloudManager?.items.map((entry) => entry.id)).toEqual(["groups"]);
+});
+
 test("in cloud a hidden Manage address opens the default section and breadcrumb", () => {
   for (const view of ["backup", "email", "updates", "licensing"]) {
     expect(

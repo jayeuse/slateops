@@ -67,6 +67,7 @@ const workspaceNavigationDefinitions = [
       { id: "overview", label: "Overview" },
       { id: "people", label: "People" },
       { id: "groups", label: "Groups" },
+      { id: "invite-links", label: "Invite links" },
       { id: "security", label: "Security" },
     ],
   },
@@ -258,7 +259,9 @@ function visibleItems(
         cloud,
       ),
     );
-  if (definition.id !== "access" || access === "all") return items;
+  if (definition.id !== "access") return items;
+  if (access === "all")
+    return cloud ? items : items.filter((item) => item.id !== "invite-links");
   if (access === "groups") return items.filter((item) => item.id === "groups");
   return [];
 }
@@ -287,6 +290,8 @@ function sectionFor(
         requested.toLowerCase())
       : requested;
   if (definition.id === "manage" && cloud && cloudHiddenManageView(requested))
+    return definition.defaultItem;
+  if (definition.id === "access" && !cloud && requested === "invite-links")
     return definition.defaultItem;
   if (definition.id === "manage" && requested?.toLowerCase() === "backup")
     return "backup";
@@ -559,6 +564,7 @@ export function isWorkspaceNavigationItemActive(
   pathname: string,
   searchParams: URLSearchParams,
   hash = "",
+  cloud = false,
 ): boolean {
   const definition = workspaceNavigationDefinitions.find(
     (entry) => entry.id === groupId,
@@ -568,7 +574,7 @@ export function isWorkspaceNavigationItemActive(
     definition &&
     item &&
     pathname === definition.pathname &&
-    sectionFor(definition, searchParams, hash) === item.id,
+    sectionFor(definition, searchParams, hash, "all", cloud) === item.id,
   );
 }
 

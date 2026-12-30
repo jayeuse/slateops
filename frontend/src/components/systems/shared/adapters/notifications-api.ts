@@ -96,6 +96,14 @@ const wireNotificationSchema = z
     z
       .object({
         ...commonNotification,
+        kind: z.literal("join-request"),
+        subject_type: z.literal("join_request"),
+        scheduled_for: z.null(),
+      })
+      .strict(),
+    z
+      .object({
+        ...commonNotification,
         kind: z.literal("sandbox-published"),
         subject_type: z.literal("sandbox_version"),
         scheduled_for: z.null(),
@@ -217,6 +225,13 @@ const wireNotificationSchema = z
         scheduledFor: null,
       };
     if (notification.kind === "invitation-accepted")
+      return {
+        ...common,
+        kind: notification.kind,
+        subjectType: notification.subject_type,
+        scheduledFor: null,
+      };
+    if (notification.kind === "join-request")
       return {
         ...common,
         kind: notification.kind,
