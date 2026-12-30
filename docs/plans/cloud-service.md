@@ -34,7 +34,7 @@ This plan turns the one-server pilot into a service that anyone can join. [cloud
 | AC-3 | A customer, also an organization owner, sees none of the "Server admin" rows of [Who sees what](#who-sees-what). |
 | AC-4 | On-premise screens, API answers and limits do not change. The present tests pass without edits to their assertions. |
 | AC-5 | A stranger registers from a phone, and then makes an organization or joins one with a link. The registration page gives the same answer for a new and for a known email address. |
-| AC-6 | The plan of the owner's account sets the limits of its organization. A plan of a member changes nothing there. When one account reaches a limit, other organizations see no effect. |
+| AC-6 | The license of the owner's account sets the limits of its organization. A license of a member changes nothing there. When one account reaches a limit, other organizations see no effect. |
 | AC-7 | An organization owner makes, downloads and restores a backup of their own organization. A check of each row and file finds nothing of another organization. |
 | AC-8 | The server admin backs up the whole server. A copy exists outside the server and outside its provider account, and a rehearsal restores it. |
 | AC-9 | An organization or an account can be deleted. After that, no row and no file of it stays in the live system, and other organizations are complete. |
@@ -50,7 +50,7 @@ This plan turns the one-server pilot into a service that anyone can join. [cloud
 | Server: health, logs, whole backups, updates, registration | Everything | Nothing | Nothing |
 | Business data | **Nothing, in no organization** | Everything in their own organization | What the owner or an administrator gave |
 | Backups | The whole server | Their own organization only | None |
-| Plan | None needed | The plan of their account | The plan of their account, for an organization they make |
+| Plan | None needed | The license of their account | The license of their account, for an organization they make |
 
 **Administrator** stays a role inside one organization: it helps the owner with people and settings. Backups, the plan, the change of owner and the end of the organization belong to the owner only.
 
@@ -90,7 +90,7 @@ One setting, `DEPLOYMENT_MODE`, has the values `on_premise` (default) and `cloud
 | Screen or fact | Customer in the cloud | Server admin |
 |---|---|---|
 | Live graphs, logs, server details | Never | Yes |
-| Health of each part, version, 30 days of outages (today open to each signed-in person) | A short line: works, or has a problem. A link to the public status page | Yes |
+| Health of each part, version, 30 days of outages | A short line: works, or has a problem. A link to the public status page | Yes |
 | Public health address (`/api/ready`) | Only "ready" or "not ready", without the parts | The parts are in the server screen |
 | Failed jobs, storage use and sign-in problems of an organization | Its administrators, own organization only | Counts only |
 | Whole-server backups: state, schedule, history, download | Never | Yes |
@@ -146,7 +146,7 @@ The exact rules are in [cloud-accounts.md](../specs/cloud-accounts.md). In short
 4. **When a license ends:** 14 days of grace, 30 days of warnings, then Free. Above the Free limits, members and guests can read only, and administrators can still change and remove things. **An unpaid license never deletes data.**
 5. **Change of owner.** The owner offers the organization to a member, and that person accepts. The license of the new owner applies from then.
 
-**Counterargument to a plan on the account:** a company pays, and then the person who owns the account leaves with the plan and the organization. **Solution:** the change of owner, advice to register the owner with a company address, and a written rule for a company that proves its ownership. **What this removes:** one plan that covers a group of companies.
+**Counterargument to a license on the account:** a company pays, and then the person who owns the account leaves with the license and the organization. **Solution:** the change of owner, advice to register the owner with a company address, and a written rule for a company that proves its ownership. **What this removes:** one plan that covers a group of companies.
 
 **Counterargument to a Free level for always:** each free organization uses a small server and brings no money. **Solution:** the Desk limits, 200 MB of files, an end for unused ones (decision D15), and a maximum number of accounts.
 
@@ -154,9 +154,9 @@ The exact rules are in [cloud-accounts.md](../specs/cloud-accounts.md). In short
 
 **Isolation (G7).** The review looks at each route group, background job, live message, file path, audit row and shared account with two real organizations. Findings go to the owner in private (SEC-R1). All of them are fixed before a second organization joins. A second, shorter pass (C9) covers the new code of C3 to C8.
 
-**Fair use of one server.** Background work takes turns between organizations. Each level has a storage limit and an email limit. The [rate limit plan](api-rate-limits.md) (G8) goes live before open registration.
+**Fair use of one server.** Background work takes turns between organizations. Each level has a storage limit and an email limit. The [rate limit plan](api-rate-limits.md) (G8) goes live before the closed test.
 
-**Sign-in rules (G6).** All accounts share one rule for passwords and sessions, because one account can belong to several organizations. The two-step rule and the network address list stay with each organization. An organization acts only on a membership, never on the account of a person.
+**Sign-in rules (G6).** All accounts share one rule for passwords and sessions, because one account can belong to several organizations. The two-step rule and the network address list stay with each organization. An organization acts on the membership of a person, and not on the account.
 
 ## Registration and joining
 
@@ -177,7 +177,7 @@ Invite link /join#<code>
 
 The rules for registration, invite links, approval and limits are in [cloud-accounts.md](../specs/cloud-accounts.md#rules-accounts-and-registration). The page never says that an email exists already. Registration has three modes: `closed`, `code` and `open`. The server admin changes the mode at once, for example during an attack.
 
-**Counterargument to open registration:** bots, spam and people with bad intentions also come, and one person handles all of it. **Solution:** start with codes for people you know (Gate 1), open it after the bot check, the rate limits and the load test (Gate 2), and keep the switch.
+**Counterargument to open registration:** bots, spam and people with bad intentions also come, and one person handles all of it. **Solution:** start with codes for people you know (Gate 1), open it after the bot check and the load test (Gate 2), and keep the switch.
 
 **Counterargument to shared links:** a link gets into the wrong hands. **Solution:** approval is on, the link ends, and a new member sees no department. A new member does see the Company Board and the list of members.
 
@@ -383,11 +383,11 @@ The owner decided to build the parts inside the app first. Work outside the app 
 |---|---|---|---|
 | **C1** | [Permissions](../specs/cloud-permissions.md), slices P1 to P3, P5 and P6: `DEPLOYMENT_MODE`, the server admin without an organization, the `/server` screen, customer screens and texts, the separation command (G6) | L | AC-2, AC-3, AC-4 |
 | **C2** | Slice P4 of the same spec: rights on the membership only, the private isolation review and its fixes (G7) | M | AC-1 |
-| **C3** | [Accounts](../specs/cloud-accounts.md), slices S1 to S3: licenses, many organizations, change of owner, suspend, the pages Accounts and Organizations (G1, G2) | L | AC-6 without the file and email limits |
+| **C3** | [Accounts](../specs/cloud-accounts.md), slices S1 to S3: licenses, many organizations, change of owner, suspend, the pages Accounts and Organizations (G1, G2) | L | AC-6 without the file limit |
 | **C4** | Slices S4 and S5 of that spec: registration, invite links, approval, the page Registration | L | AC-5 with a code, on phone and desktop |
 | **C5** | Backup of one organization: make, schedule, download, restore (G5) | L | AC-7: each row and file has the right organization |
 | **C6** | Delete organizations and accounts, with the backups of C5 (G3) | L | AC-9, with a count of rows and files |
-| **C7** | File limits, email limits, a maximum number of accounts, and background work that takes turns | M | AC-6; one busy organization does not delay another |
+| **C7** | File limits, a maximum number of accounts, and background work that takes turns | M | AC-6; one busy organization does not delay another |
 | **C8** | Rate limits: the five slices of [their plan](api-rate-limits.md) (G8) | L | The checks in that plan |
 | **C9** | Second isolation pass over C3 to C8 | S | AC-1, AC-2, AC-3, AC-7 and AC-9 again |
 
