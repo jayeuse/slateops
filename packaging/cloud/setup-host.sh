@@ -26,6 +26,13 @@ esac
 # systemd runs this checkout as root, so no other account may change it.
 [ -z "$(find "$ROOT" \( ! -user root -o -perm /022 ! -type l \) -print -quit)" ] ||
     stop "$ROOT must belong to root; clone it again with sudo"
+# The owner of a parent folder could replace the whole checkout.
+parent=$ROOT
+while [ "$parent" != / ]; do
+    parent=$(dirname -- "$parent")
+    [ -z "$(find "$parent" -maxdepth 0 \( ! -user root -o -perm /022 \) -print)" ] ||
+        stop "only root may change $parent; clone the release into /opt/slateops"
+done
 
 echo "1/4 swap space (4 GB)"
 if ! swapon --show=NAME --noheadings | grep -qx "$SWAP"; then
