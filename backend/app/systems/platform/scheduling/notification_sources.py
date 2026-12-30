@@ -138,6 +138,34 @@ def additional_notification_ids(db: Session, user: User) -> Select[UUID]:
             module_filter(db, user, AccessLevel.READ, Record.module_id),
         )
     )
+    owner_offer = select(InAppNotification.id).where(
+        InAppNotification.kind == NotificationKind.OWNER_OFFER,
+        InAppNotification.subject_type == "user",
+        InAppNotification.work_id.is_(None),
+        InAppNotification.subject_id == InAppNotification.recipient_id,
+        InAppNotification.subject_id == user.id,
+    )
+    new_owner = aliased(User)
+    new_owner_membership = aliased(Membership)
+    owner_changed = (
+        select(InAppNotification.id)
+        .join(new_owner, new_owner.id == InAppNotification.subject_id)
+        .join(
+            new_owner_membership,
+            and_(
+                new_owner_membership.user_id == new_owner.id,
+                new_owner_membership.org_id == InAppNotification.org_id,
+            ),
+        )
+        .where(
+            InAppNotification.kind == NotificationKind.OWNER_CHANGED,
+            InAppNotification.subject_type == "user",
+            InAppNotification.work_id.is_(None),
+            new_owner.is_deleted.is_(False),
+            new_owner.deleted_at.is_(None),
+            new_owner_membership.is_deleted.is_(False),
+        )
+    )
     return select(InAppNotification.id).where(
         or_(
             InAppNotification.id.in_(failed_report),
@@ -146,6 +174,8 @@ def additional_notification_ids(db: Session, user: User) -> Select[UUID]:
             InAppNotification.id.in_(invitation),
             InAppNotification.id.in_(publication),
             InAppNotification.id.in_(access),
+            InAppNotification.id.in_(owner_offer),
+            InAppNotification.id.in_(owner_changed),
             InAppNotification.id.in_(automation),
             InAppNotification.id.in_(visible_notification_ids(db, user)),
         )

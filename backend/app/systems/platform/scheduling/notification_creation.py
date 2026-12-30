@@ -227,3 +227,29 @@ def notify_sandbox_publication(db: Session, version: SandboxVersion) -> None:
                 subject_id=version.id,
             )
         )
+
+
+def notify_owner_offer(db: Session, *, org_id: UUID, candidate_id: UUID) -> None:
+    db.add(
+        InAppNotification(
+            org_id=org_id,
+            recipient_id=candidate_id,
+            kind=NotificationKind.OWNER_OFFER,
+            subject_type="user",
+            subject_id=candidate_id,
+        )
+    )
+
+
+def notify_owner_changed(
+    db: Session, *, org_id: UUID, previous_owner_id: UUID, new_owner_id: UUID
+) -> None:
+    db.add(
+        InAppNotification(
+            org_id=org_id,
+            recipient_id=previous_owner_id,
+            kind=NotificationKind.OWNER_CHANGED,
+            subject_type="user",
+            subject_id=new_owner_id,
+        )
+    )

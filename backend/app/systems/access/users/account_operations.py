@@ -23,6 +23,7 @@ from app.systems.access.users.coordination import (
     apply_profile_update,
     commit,
     conflict,
+    end_owner_offer,
     ensure_projected_admin_remains,
     forbidden,
     leave_groups,
@@ -46,6 +47,7 @@ from app.systems.access.users.schemas import UserResponse, UserUpdate
 from app.systems.comms.realtime.grants import lock_projection, revoke_stale
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.licensing.limits import require_person
+from app.systems.manage.licensing.state import forget_cached_state
 from app.systems.manage.workspace.security_policy import apply_role_mfa_episode
 from app.systems.openview.worksheets.leave import opening_count, record_opened
 
@@ -157,6 +159,12 @@ def update_user(
         membership.performed_by = actor_id
     else:
         user.performed_by = actor_id
+    if (
+        role_change_requested
+        or payload.status is not None
+        or "expires_at" in payload.model_fields_set
+    ):
+        end_owner_offer(membership)
     if role_change_requested and destination_role == UserRole.ADMIN.value:
         leave_groups(db, user, membership_groups, actor_id)
     if cloud and payload.status is not None:
@@ -222,6 +230,7 @@ def _commit_membership_status(
     opening = opening_count(db, user.id) if destination_status == UserStatus.DISABLED else 0
     membership.status = destination_status
     membership.performed_by = actor_id
+    end_owner_offer(membership)
     if (
         get_settings().deployment_mode == "cloud"
         and destination_status == UserStatus.DISABLED
@@ -234,34 +243,40 @@ def _commit_membership_status(
     return membership_view(user, membership)
 
 
-def _remove_membership(db: Session, user: User, membership: Membership, actor_id: UUID) -> Response:
-    """Remove the person from this organization only (shared accounts)."""
+def remove_membership(
+    db: Session, user: User, membership: Membership, actor_id: UUID
+) -> Response:
+    """End a membership of this organization only; the caller decides who may do it."""
 
-    if user.id == actor_id:
-        raise forbidden("You cannot remove yourself")
     ensure_projected_admin_remains(
-        db,
-        user,
-        membership,
-        destination_role=membership.role,
-        destination_status=membership.status,
+        db, user, membership,
+        destination_role=membership.role, destination_status=membership.status,
         destination_deleted=True,
     )
     before, opening = snapshot_access(db, (user,)), opening_count(db, user.id)
-    if get_settings().deployment_mode == "cloud":
+    cloud = get_settings().deployment_mode == "cloud"
+    if cloud:
         membership.former_email = user.email
         membership.former_name = (
             user.display_name if membership.invitation_accepted_at is not None else None
         )
         clear_active_organization(db, user.id, membership.org_id)
-    membership.is_deleted = True
-    membership.deleted_at = datetime.now(UTC)
+    end_owner_offer(membership)
+    membership.is_deleted, membership.deleted_at = True, datetime.now(UTC)
     membership.performed_by = actor_id
     notify_access_changes(db, before)
     revoke_stale(db)
     commit(db, "Unable to remove membership")
+    if cloud:
+        forget_cached_state()  # one person less can end the read-only state (P5)
     record_opened(db, opening, "membership_removed", actor_id, user.id, _record_outcome)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _remove_membership(db: Session, user: User, membership: Membership, actor_id: UUID) -> Response:
+    if user.id == actor_id:
+        raise forbidden("You cannot remove yourself")
+    return remove_membership(db, user, membership, actor_id)
 
 
 def _activate_user(
@@ -384,34 +399,21 @@ def delete_user(
     advance_token_cutoff(user)
     revoke_user_sessions(db, user.id, except_session_id=None)
     _record_outcome(
-        db,
-        "user.authentication_disable",
-        SecurityEventOutcome.ATTEMPT,
-        operation_id,
-        actor_id,
-        target_id,
+        db, "user.authentication_disable", SecurityEventOutcome.ATTEMPT,
+        operation_id, actor_id, target_id,
     )
     try:
         revoke_stale(db)
         commit(db, "Unable to delete user")
     except HTTPException as error:
         _record_outcome(
-            db,
-            "user.authentication_disable",
-            SecurityEventOutcome.FAILURE,
-            operation_id,
-            actor_id,
-            target_id,
-            "local delete finalization failed",
+            db, "user.authentication_disable", SecurityEventOutcome.FAILURE,
+            operation_id, actor_id, target_id, "local delete finalization failed",
         )
         raise error
     _record_outcome(
-        db,
-        "user.authentication_disable",
-        SecurityEventOutcome.SUCCESS,
-        operation_id,
-        actor_id,
-        target_id,
+        db, "user.authentication_disable", SecurityEventOutcome.SUCCESS,
+        operation_id, actor_id, target_id,
     )
     record_opened(db, opening, "account_deleted", actor_id, target_id, _record_outcome)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -434,6 +436,15 @@ def restore_user(
     cloud = get_settings().deployment_mode == "cloud"
     if not membership.is_deleted and (cloud or not user.is_deleted):
         raise conflict("User is not deleted")
+    if cloud and membership.performed_by == user.id:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "person_left",
+                "message": "This person left the organization. Invite them again.",
+            },
+        )
     if not is_established_user(membership):
         raise conflict("Unaccepted invitations cannot be restored")
     if refused_as_member(db, target_id) or (cloud and user.is_deleted):
@@ -444,6 +455,7 @@ def restore_user(
         before = snapshot_access(db, (user,))
         membership.is_deleted, membership.deleted_at = False, None
         membership.status, membership.performed_by = UserStatus.ACTIVE.value, actor_id
+        end_owner_offer(membership)
         if cloud:
             membership.former_email = None
             membership.former_name = None
@@ -455,12 +467,8 @@ def restore_user(
         raise conflict("Only the installation owner can restore a deleted account")
     operation_id = uuid7()
     _record_outcome(
-        db,
-        "user.authentication_restore",
-        SecurityEventOutcome.ATTEMPT,
-        operation_id,
-        actor_id,
-        target_id,
+        db, "user.authentication_restore", SecurityEventOutcome.ATTEMPT,
+        operation_id, actor_id, target_id,
     )
     try:
         ensure_projected_admin_remains(
@@ -478,21 +486,12 @@ def restore_user(
         if db.in_transaction():
             db.rollback()
         _record_outcome(
-            db,
-            "user.authentication_restore",
-            SecurityEventOutcome.PARTIAL,
-            operation_id,
-            actor_id,
-            target_id,
-            "local restore finalization failed",
+            db, "user.authentication_restore", SecurityEventOutcome.PARTIAL,
+            operation_id, actor_id, target_id, "local restore finalization failed",
         )
         raise error
     _record_outcome(
-        db,
-        "user.authentication_restore",
-        SecurityEventOutcome.SUCCESS,
-        operation_id,
-        actor_id,
-        target_id,
+        db, "user.authentication_restore", SecurityEventOutcome.SUCCESS,
+        operation_id, actor_id, target_id,
     )
     return membership_view(user, membership)

@@ -68,6 +68,11 @@ def organization_owner_id(db: Session) -> UUID | None:
     )
 
 
+def end_owner_offer(membership: Membership) -> None:
+    """Clear any open ownership transfer offer on this membership."""
+    membership.owner_offer_expires_at = None
+
+
 def protect_owners(db: Session, user: User) -> None:
     """Keep organization and installation owners able to sign in and act."""
     if user.id == organization_owner_id(db):

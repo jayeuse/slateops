@@ -299,16 +299,19 @@ def test_record_release_skips_notice_for_dev_running_or_on_premise(monkeypatch) 
 def test_migration_constraints_match_in_app_notification_model() -> None:
     import importlib.util
 
-    path = (
-        Path(__file__).resolve().parents[2]
-        / "migrations"
-        / "versions"
-        / "e7b9c2d4a8f1_server_notification_kinds.py"
+    versions = Path(__file__).resolve().parents[2] / "migrations" / "versions"
+
+    def load(name: str, filename: str):
+        spec = importlib.util.spec_from_file_location(name, versions / filename)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    org_module = load(
+        "migration_server_notifications", "e7b9c2d4a8f1_server_notification_kinds.py"
     )
-    spec = importlib.util.spec_from_file_location("migration_server_notifications", path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    ref_module = load("migration_owner_offer", "c7e3a9d1f5b2_owner_offer.py")
 
     constraints = {
         constraint.name: str(constraint.sqltext)
@@ -318,8 +321,8 @@ def test_migration_constraints_match_in_app_notification_model() -> None:
             "ck_in_app_notifications_reference",
         }
     }
-    assert constraints["ck_in_app_notifications_organization"] == module._NEW_ORGANIZATION_CHECK
-    assert constraints["ck_in_app_notifications_reference"] == module._NEW_REFERENCE_CHECK
+    assert constraints["ck_in_app_notifications_organization"] == org_module._NEW_ORGANIZATION_CHECK
+    assert constraints["ck_in_app_notifications_reference"] == ref_module._NEW_REFERENCE_CHECK
 
 
 def test_health_worker_write_calls_notify_stopped_parts_before_commit(monkeypatch) -> None:

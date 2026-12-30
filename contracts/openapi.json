@@ -16860,6 +16860,8 @@
                   "comms-thread-reply": "#/components/schemas/CommsNotificationResponse",
                   "event-reminder": "#/components/schemas/EventReminderNotificationResponse",
                   "invitation-accepted": "#/components/schemas/InvitationAcceptedNotificationResponse",
+                  "owner-changed": "#/components/schemas/OwnerChangedNotificationResponse",
+                  "owner-offer": "#/components/schemas/OwnerOfferNotificationResponse",
                   "post-publish": "#/components/schemas/PostNotificationResponse",
                   "record-assigned": "#/components/schemas/RecordAssignmentNotificationResponse",
                   "report-run": "#/components/schemas/ReportNotificationResponse",
@@ -16895,6 +16897,12 @@
                 },
                 {
                   "$ref": "#/components/schemas/AccessChangedNotificationResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/OwnerOfferNotificationResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/OwnerChangedNotificationResponse"
                 },
                 {
                   "$ref": "#/components/schemas/AutomationNoticeNotificationResponse"
@@ -17991,6 +17999,291 @@
           "name"
         ],
         "title": "OwnOrganizationPlan",
+        "type": "object"
+      },
+      "OwnerChangedNotificationResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "owner-changed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "scheduled_for": {
+            "title": "Scheduled For",
+            "type": "null"
+          },
+          "status": {
+            "enum": [
+              "unread",
+              "read"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_type": {
+            "const": "user",
+            "title": "Subject Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "scheduled_for",
+          "created_at",
+          "read_at",
+          "subject_type",
+          "subject_id",
+          "kind"
+        ],
+        "title": "OwnerChangedNotificationResponse",
+        "type": "object"
+      },
+      "OwnerOfferCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "password"
+        ],
+        "title": "OwnerOfferCreate",
+        "type": "object"
+      },
+      "OwnerOfferLimitAbove": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "minimum": 0.0,
+            "title": "Allowed",
+            "type": "integer"
+          },
+          "limit": {
+            "$ref": "#/components/schemas/Limit"
+          },
+          "used": {
+            "minimum": 0.0,
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "used",
+          "allowed"
+        ],
+        "title": "OwnerOfferLimitAbove",
+        "type": "object"
+      },
+      "OwnerOfferNotificationResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "owner-offer",
+            "title": "Kind",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "scheduled_for": {
+            "title": "Scheduled For",
+            "type": "null"
+          },
+          "status": {
+            "enum": [
+              "unread",
+              "read"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_type": {
+            "const": "user",
+            "title": "Subject Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "scheduled_for",
+          "created_at",
+          "read_at",
+          "subject_type",
+          "subject_id",
+          "kind"
+        ],
+        "title": "OwnerOfferNotificationResponse",
+        "type": "object"
+      },
+      "OwnerOfferPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OwnerOfferPerson",
+        "type": "object"
+      },
+      "OwnerOfferPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "above": {
+            "items": {
+              "$ref": "#/components/schemas/OwnerOfferLimitAbove"
+            },
+            "title": "Above",
+            "type": "array"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "name",
+          "above"
+        ],
+        "title": "OwnerOfferPlan",
+        "type": "object"
+      },
+      "OwnerOfferResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerOfferView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "owner",
+          "offer"
+        ],
+        "title": "OwnerOfferResponse",
+        "type": "object"
+      },
+      "OwnerOfferView": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "for_you": {
+            "title": "For You",
+            "type": "boolean"
+          },
+          "person": {
+            "$ref": "#/components/schemas/OwnerOfferPerson"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerOfferPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "person",
+          "for_you",
+          "expires_at",
+          "plan"
+        ],
+        "title": "OwnerOfferView",
         "type": "object"
       },
       "PaginationMetadata": {
@@ -36406,6 +36699,55 @@
         ]
       }
     },
+    "/api/auth/leave-organization": {
+      "post": {
+        "operationId": "auth_leave_organization",
+        "parameters": [
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Leave Organization",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "login_api_auth_login_post",
@@ -36931,6 +37273,222 @@
           }
         ],
         "summary": "Create Organization",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/owner-offer": {
+      "delete": {
+        "operationId": "auth_delete_owner_offer",
+        "parameters": [
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Owner Offer",
+        "tags": [
+          "auth"
+        ]
+      },
+      "get": {
+        "operationId": "auth_get_owner_offer",
+        "parameters": [
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerOfferResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Owner Offer",
+        "tags": [
+          "auth"
+        ]
+      },
+      "post": {
+        "operationId": "auth_create_owner_offer",
+        "parameters": [
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnerOfferCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerOfferResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Owner Offer",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/owner-offer/accept": {
+      "post": {
+        "operationId": "auth_accept_owner_offer",
+        "parameters": [
+          {
+            "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+            "in": "header",
+            "name": "X-Org",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Organization this request acts in (UUID). Without it, the session's active organization applies.",
+              "title": "X-Org"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept Owner Offer",
         "tags": [
           "auth"
         ]
@@ -66696,6 +67254,8 @@
                       "comms-thread-reply": "#/components/schemas/CommsNotificationResponse",
                       "event-reminder": "#/components/schemas/EventReminderNotificationResponse",
                       "invitation-accepted": "#/components/schemas/InvitationAcceptedNotificationResponse",
+                      "owner-changed": "#/components/schemas/OwnerChangedNotificationResponse",
+                      "owner-offer": "#/components/schemas/OwnerOfferNotificationResponse",
                       "post-publish": "#/components/schemas/PostNotificationResponse",
                       "record-assigned": "#/components/schemas/RecordAssignmentNotificationResponse",
                       "report-run": "#/components/schemas/ReportNotificationResponse",
@@ -66731,6 +67291,12 @@
                     },
                     {
                       "$ref": "#/components/schemas/AccessChangedNotificationResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OwnerOfferNotificationResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OwnerChangedNotificationResponse"
                     },
                     {
                       "$ref": "#/components/schemas/AutomationNoticeNotificationResponse"
