@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.base_model import utc_now
-from app.core.integrations.supabase_auth import SupabaseAuthUnavailable
+from app.core.integrations.supabase_auth import ProviderAccessIdentity, SupabaseAuthUnavailable
 from app.systems.access.identity.models import IdentitySession
 from app.systems.access.users.eligibility import established_user_clause, is_established_user
 from app.systems.access.users.models import Membership, User
@@ -169,6 +169,57 @@ def session_expiry_expression(profile: PlatformSettings) -> ColumnElement[dateti
             + timedelta(minutes=profile.session_absolute_lifetime_minutes)
         )
     return func.least(*deadlines)
+
+
+DEADLINE_FIELDS = frozenset({"session_timeout_minutes", "session_absolute_lifetime_minutes"})
+
+
+def lock_platform_settings(db: Session) -> PlatformSettings | None:
+    """Lock the singleton installation policy row for update."""
+    return db.scalar(
+        select(PlatformSettings)
+        .where(PlatformSettings.singleton_key.is_(True))
+        .execution_options(populate_existing=True)
+        .with_for_update()
+    )
+
+
+def lock_identity_session(db: Session, session_id: UUID) -> IdentitySession | None:
+    """Lock one session row for update without waiting on organization policy."""
+    return db.scalar(
+        select(IdentitySession)
+        .where(IdentitySession.id == session_id)
+        .execution_options(populate_existing=True)
+        .with_for_update()
+    )
+
+
+def locked_session_valid(
+    session: IdentitySession | None,
+    actor_id: UUID,
+    old_deadlines: SessionDeadlines,
+    *,
+    actor: User | None = None,
+    claims: ProviderAccessIdentity | None = None,
+) -> bool:
+    if (
+        session is None
+        or session.user_id != actor_id
+        or session.revoked_at is not None
+        or effective_session_expiry(session, old_deadlines) <= utc_now()
+    ):
+        return False
+    if claims is None:
+        return True
+    return (
+        actor is not None
+        and claims.assurance_level == "aal2"
+        and claims.expires_at > utc_now()
+        and session.provider_user_id == claims.user_id
+        and session.provider_session_id == claims.session_id
+        and actor.supabase_user_id == claims.user_id
+        and (actor.tokens_valid_after is None or claims.issued_at >= actor.tokens_valid_after)
+    )
 
 
 def lock_live_sessions(db: Session) -> None:

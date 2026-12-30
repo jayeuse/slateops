@@ -4,7 +4,7 @@ import ast
 from pathlib import Path
 
 APP = Path(__file__).resolve().parents[2] / "app"
-RIGHTS = {"is_platform_operator", "require_platform_operator"}
+RIGHTS = {"is_platform_operator", "require_platform_operator", "PlatformOperator"}
 
 
 def _uses() -> set[str]:
@@ -35,10 +35,14 @@ def test_every_use_of_the_installation_account_right_is_known() -> None:
     assert _uses() == {
         "common/dependencies/auth.py:require_organization_owner",
         "common/dependencies/auth.py:require_platform_operator",
+        "systems/access/identity/mfa.py:unenroll_factor",
+        "systems/access/identity/server_admin_recovery.py:_operator",
         "systems/access/users/account_operations.py:delete_user",
         "systems/access/users/account_operations.py:restore_user",
         "systems/access/users/account_operations.py:update_user",
         "systems/access/users/coordination.py:protect_owners",
+        "systems/access/users/membership.py:is_platform_operator",
+        "systems/access/users/membership.py:never_installation_account",
         "systems/access/users/membership.py:refused_as_member",
         "systems/access/users/profile.py:self_profile_response",
         "systems/access/users/security.py:checkpoint",
@@ -46,6 +50,8 @@ def test_every_use_of_the_installation_account_right_is_known() -> None:
         "systems/access/users/temporary_password.py:_refuse_owner",
         "systems/manage/audit/router.py:get_security_event",
         "systems/manage/audit/security_events.py:list_security_events",
+        "systems/manage/backups/downloads.py:fresh_server_admin",
+        "systems/manage/backups/policy_default.py:_owner_organization_timezone",
         "systems/manage/backups/router.py:admit_backup_export_download",
         "systems/manage/backups/router.py:get_backup_export",
         "systems/manage/backups/router.py:get_status",
@@ -65,4 +71,7 @@ def test_every_use_of_the_installation_account_right_is_known() -> None:
         "systems/manage/workspace/security_router.py:update_workspace_security",
         "systems/platform/events/router.py:_reauthorize_in_database",
         "systems/platform/files/service.py:authorize_lifecycle",
+        "systems/platform/scheduling/notification_creation.py:_installation_admin_ids",
+        "systems/platform/scheduling/notification_creation.py:_server_admin_ids",
+        "systems/server/access.py:get_server_identity",
     }

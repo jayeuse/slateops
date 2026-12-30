@@ -4,10 +4,19 @@ from datetime import datetime
 from threading import Lock
 from time import monotonic
 
+from sqlalchemy.orm import Session
+
 from app.core.base_model import utc_now
 from app.core.readiness import ReadinessSnapshot, get_readiness_snapshot
+from app.systems.access.users.models import User
+from app.systems.manage.health import history, installation, organization
 from app.systems.manage.health.history import HealthHistory, email_word
-from app.systems.manage.health.schemas import PartKey, PartStatus, SystemPart
+from app.systems.manage.health.schemas import (
+    PartKey,
+    PartStatus,
+    SystemPart,
+    SystemStatusResponse,
+)
 
 CACHE_SECONDS = 30.0
 
@@ -88,3 +97,32 @@ def sample_statuses(snapshot: ReadinessSnapshot) -> dict[PartKey, PartStatus]:
         component = components.get(name)
         statuses[key] = _STATUS[component["status"] if component is not None else "unavailable"]
     return statuses
+
+
+def system_status(
+    db: Session,
+    person: User,
+    version: str,
+    *,
+    include_organization: bool = True,
+) -> SystemStatusResponse:
+    """Build the status answer; cloud server reads pass ``include_organization=False``."""
+
+    # No pooled connection may idle in a transaction while the readiness probe runs.
+    db.rollback()
+    snapshot, checked_at = cached_readiness()
+    # Admins of the bound organization only; the next transaction re-binds it for RLS.
+    organization_status = (
+        organization.organization_status(db, person) if include_organization else None
+    )
+    # Installation-wide and the same for everyone; the cache holds no organization data.
+    current = history.cached_history(db)
+    inst_status = installation.installation_status(db, person)
+    db.rollback()
+    return SystemStatusResponse(
+        parts=system_parts(snapshot, current),
+        version=version,
+        checked_at=checked_at,
+        organization=organization_status,
+        installation=inst_status,
+    )

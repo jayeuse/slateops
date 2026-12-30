@@ -262,3 +262,55 @@ def test_unread_index_and_nullable_work_do_not_remove_existing_recipient_index(
     unread = indexes["ix_in_app_notifications_recipient_unread"]
     assert "(recipient_id, created_at, id)" in unread
     assert "read_at IS NULL" in unread and "is_deleted IS FALSE" in unread
+
+
+@pytest.mark.parametrize(
+    ("kind", "subject_type"),
+    (
+        ("part-stopped", "system_health_sample"),
+        ("new-release", "update_status"),
+    ),
+)
+def test_server_notification_reference_tuples_require_null_org_and_work(
+    integration_owner_db, kind, subject_type
+):
+    db = integration_owner_db
+    connection = db.connection()
+    ids = _sources(db)
+    base = {
+        "id": str(uuid7()),
+        "org_id": None,
+        "work_id": None,
+        "recipient_id": str(ids["user"]),
+        "kind": kind,
+        "subject_type": subject_type,
+        "subject_id": str(uuid7()),
+        "created_at": WHEN.isoformat(),
+        "updated_at": WHEN.isoformat(),
+        "is_deleted": False,
+    }
+    connection.execute(
+        text(
+            "INSERT INTO in_app_notifications SELECT * FROM jsonb_populate_record("
+            "NULL::in_app_notifications, CAST(:payload AS jsonb))"
+        ),
+        {"payload": json.dumps(base)},
+    )
+    for bad, expected_constraint in (
+        ({**base, "id": str(uuid7()), "org_id": str(ids["org"])},
+         "ck_in_app_notifications_organization"),
+        ({**base, "id": str(uuid7()), "work_id": str(ids["report_work"])},
+         "ck_in_app_notifications_reference"),
+        ({**base, "id": str(uuid7()), "subject_type": "backup_run"},
+         "ck_in_app_notifications_reference"),
+    ):
+        with pytest.raises(IntegrityError) as rejected:
+            with connection.begin_nested():
+                connection.execute(
+                    text(
+                        "INSERT INTO in_app_notifications SELECT * FROM jsonb_populate_record("
+                        "NULL::in_app_notifications, CAST(:payload AS jsonb))"
+                    ),
+                    {"payload": json.dumps(bad)},
+                )
+        assert rejected.value.orig.diag.constraint_name == expected_constraint

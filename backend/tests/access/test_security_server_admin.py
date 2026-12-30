@@ -60,6 +60,23 @@ WITHOUT_ORGANIZATION = {
     ("GET", "/api/events"),
     ("POST", "/api/internal/security-events"),
 }
+# Server routes of an installation at a customer. The cloud has ``/api/server`` instead, so
+# these give everyone the answer of an unknown address (R8).
+HIDDEN_IN_THE_CLOUD = {
+    ("GET", "/api/backups/status"),
+    ("PATCH", "/api/backups/status"),
+    ("GET", "/api/backups"),
+    ("POST", "/api/backups"),
+    ("POST", "/api/backups/exports"),
+    ("GET", "/api/backups/exports/{export_id}"),
+    ("POST", "/api/backups/exports/{export_id}/download-admission"),
+    ("GET", "/api/backups/exports/{export_id}/content"),
+    ("GET", "/api/version"),
+    ("GET", "/api/system/usage"),
+    ("GET", "/api/system/diagnostics/installation"),
+    ("PUT", "/api/license"),
+    ("POST", "/api/users/{user_id}/temporary-password"),
+}
 REFUSED = {
     "code": "organization_required",
     "message": "An active organization membership is required",
@@ -74,7 +91,8 @@ def _routes(application: FastAPI) -> set[tuple[str, str]]:
             route = context.original_route
             if isinstance(route, APIRoute):
                 found.update((method, context.path) for method in route.methods - {"HEAD"})
-    return found
+    # The server admin's own routes have their own tests (tests/server/test_server_access.py).
+    return {route for route in found if not route[1].startswith("/api/server/")}
 
 
 def _answers(world: PolicyWorld, routes: set[tuple[str, str]]) -> dict[tuple[str, str], object]:
@@ -91,8 +109,12 @@ def _answers(world: PolicyWorld, routes: set[tuple[str, str]]) -> dict[tuple[str
             method, re.sub(r"\{[^}/]+\}", str(uuid7()), path), json=bodies.get((method, path)),
             headers={**world.headers(), "X-Org": str(world.org_id)},
         )
-        refused = response.status_code == 403 and response.json()["detail"] == REFUSED
-        answers[method, path] = "refused" if refused else (response.status_code, response.text)
+        answer: object = (response.status_code, response.text)
+        if response.status_code == 403 and response.json()["detail"] == REFUSED:
+            answer = "refused"
+        elif response.status_code == 404 and response.json()["detail"] == "Not Found":
+            answer = "hidden"
+        answers[method, path] = answer
     return answers
 
 
@@ -104,7 +126,9 @@ def test_every_organization_route_refuses_the_server_admin_in_the_cloud(
     monkeypatch.setattr(get_settings(), "deployment_mode", "cloud")
     answers = _answers(policy_world, routes - WITHOUT_ORGANIZATION)
     assert len(answers) > 400
-    assert {route: answer for route, answer in answers.items() if answer != "refused"} == {}
+    assert {route: answer for route, answer in answers.items() if answer != "refused"} == {
+        route: "hidden" for route in HIDDEN_IN_THE_CLOUD
+    }
 
 
 def test_on_premise_the_installation_account_still_opens_its_organization(

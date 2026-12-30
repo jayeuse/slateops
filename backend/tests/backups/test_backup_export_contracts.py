@@ -35,6 +35,14 @@ ADMISSION = "/api/backups/exports/{}/download-admission"
         pytest.param("POST", "/x/api/backups/exports", None, id="create-prefix"),
         pytest.param("POST", f"/api/backups/exports/{EXPORT_ID}/content", None, id="content-route"),
         pytest.param("POST", "/api/backups", None, id="backup-create"),
+        pytest.param("POST", "/api/server/backups/exports", 1024, id="server-create"),
+        pytest.param(
+            "POST",
+            f"/api/server/backups/exports/{EXPORT_ID}/download-admission",
+            1024,
+            id="server-admission",
+        ),
+        pytest.param("POST", "/api/other/backups/exports", None, id="other-prefix"),
     ],
 )
 def test_only_secret_bearing_export_posts_get_the_small_body_limit(

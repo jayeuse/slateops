@@ -136,6 +136,8 @@ class AuthMeResponse(AccountResponse):
     access: list[AccessEntryResponse]
     # The installation owner (on-prem) changes installation-wide sign-in and session policy.
     operator: bool = False
+    # In the cloud, an operator is the server admin: it opens /server, never an organization.
+    deployment_mode: Literal["on_premise", "cloud"] = "on_premise"
     sponsor_user_id: UUID | None = None
     expires_at: datetime | None = None
     invitation_sent_at: datetime | None = None

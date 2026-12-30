@@ -242,6 +242,8 @@ class NotificationKind(StrEnum):
     EVENT_REMINDER = "event-reminder"
     REPORT_RUN_FAILED = "report-run-failed"
     BACKUP_FAILED = "backup-failed"
+    PART_STOPPED = "part-stopped"
+    NEW_RELEASE = "new-release"
     RECORD_ASSIGNED = "record-assigned"
     INVITATION_ACCEPTED = "invitation-accepted"
     SANDBOX_PUBLISHED = "sandbox-published"
@@ -260,7 +262,7 @@ class InAppNotification(BaseModel):
     __table_args__ = (
         UniqueConstraint("org_id", "id", name="uq_in_app_notifications_org_id_id"),
         CheckConstraint(
-            "(kind = 'backup-failed') = (org_id IS NULL)",
+            "(kind IN ('backup-failed', 'part-stopped', 'new-release')) = (org_id IS NULL)",
             name="ck_in_app_notifications_organization",
         ),
         ForeignKeyConstraint(
@@ -295,7 +297,11 @@ class InAppNotification(BaseModel):
             "(kind IN ('comms-mention','comms-direct','comms-thread-reply','comms-keyword') "
             "AND subject_type = 'comms_message' AND work_id IS NULL AND org_id IS NOT NULL) OR "
             "(kind = 'automation-notice' AND subject_type = 'automation_run' "
-            "AND work_id IS NULL AND org_id IS NOT NULL)",
+            "AND work_id IS NULL AND org_id IS NOT NULL) OR "
+            "(kind = 'part-stopped' AND subject_type = 'system_health_sample' "
+            "AND work_id IS NULL AND org_id IS NULL) OR "
+            "(kind = 'new-release' AND subject_type = 'update_status' "
+            "AND work_id IS NULL AND org_id IS NULL)",
             name="ck_in_app_notifications_reference",
         ),
         UniqueConstraint("work_id", "recipient_id", name="uq_in_app_notifications_work_recipient"),

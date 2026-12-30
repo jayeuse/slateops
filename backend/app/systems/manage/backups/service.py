@@ -427,10 +427,13 @@ def record_release(db: Session, command: ReleaseCommand) -> None:
         db.add(observed)
     if observed.checked_at is not None and observed.checked_at > command.checked_at:
         raise BackupStateError("release_observation_conflict")
+    previous = observed.latest_version
     observed.checked_at, observed.failure_code = command.checked_at, command.failure_code
     if command.failure_code is None:
         observed.latest_version, observed.release_url = command.version, command.release_url
         observed.observed_at = command.checked_at
+        from app.systems.platform.scheduling.notification_creation import notify_new_release
+        notify_new_release(db, observed, previous, get_settings().slateops_version)
     db.flush()
 
 

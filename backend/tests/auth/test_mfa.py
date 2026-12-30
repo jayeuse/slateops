@@ -422,3 +422,85 @@ def test_session_expiring_during_provider_verification_cannot_revive(mfa_context
             c.db, c.user.id, c.session.id, c.factor_id, "123456", "old-access", c.auth
         )
     assert c.session.revoked_at is not None
+
+
+@pytest.mark.parametrize(
+    ("mode", "operator", "factors", "target_index", "blocked"),
+    [
+        ("cloud", True, ("verified",), 0, True),
+        ("cloud", True, ("verified", "unverified"), 0, True),
+        ("cloud", True, ("verified", "unverified"), 1, False),
+        ("cloud", True, ("verified", "verified"), 0, False),
+        ("cloud", True, ("unverified",), 0, False),
+        ("cloud", False, ("verified",), 0, False),
+        ("on_premise", True, ("verified",), 0, False),
+    ],
+)
+def test_cloud_server_admin_cannot_remove_only_verified_factor(
+    mfa_context, monkeypatch, mode, operator, factors, target_index, blocked
+):
+    from types import SimpleNamespace
+
+    c = mfa_context
+    c.assurance = "aal2"
+    factor_rows = tuple(ProviderFactor(uuid4(), "totp", status) for status in factors)
+    target = factor_rows[target_index]
+    c.auth.get_user.return_value = ProviderUser(
+        c.user.supabase_user_id, None, c.user.email, factors=factor_rows
+    )
+    monkeypatch.setattr(
+        c.service, "get_settings", lambda: SimpleNamespace(deployment_mode=mode), raising=False
+    )
+    monkeypatch.setattr(
+        c.service, "is_platform_operator", lambda _db, _user_id: operator, raising=False
+    )
+    if blocked:
+        with pytest.raises(c.service.LastFactorRequired):
+            c.service.unenroll_factor(
+                c.db, c.user.id, c.session.id, target.id, "old-access", c.auth
+            )
+        c.mfa.unenroll.assert_not_called()
+        assert c.session.revoked_at is None
+    else:
+        verified = c.service.unenroll_factor(
+            c.db, c.user.id, c.session.id, target.id, "old-access", c.auth
+        )
+        assert verified is (target.status == "verified")
+        c.mfa.unenroll.assert_called_once_with("old-access", target.id)
+
+
+def test_mfa_router_maps_last_factor_required_to_409(monkeypatch):
+    from app.common.dependencies.auth import CurrentIdentity, get_mfa_identity
+    from app.systems.access.auth import mfa_router
+    from app.systems.access.identity import mfa
+
+    user, _membership = create_member(None, WorkspaceProfile(id=uuid4()), status="active")
+    identity = CurrentIdentity(
+        user=user,
+        session_id=uuid4(),
+        cookie_authenticated=False,
+        setup_only=False,
+        assurance_level="aal2",
+    )
+    monkeypatch.setattr(mfa_router, "get_supabase_auth_client", lambda: Mock())
+
+    def refuse(*_args, **_kwargs):
+        raise mfa.LastFactorRequired("Add another two-step device before you remove this one")
+
+    monkeypatch.setattr(mfa, "unenroll_factor", refuse)
+    app = FastAPI()
+    app.dependency_overrides[get_db] = lambda: Mock(spec=Session)
+    app.dependency_overrides[get_mfa_identity] = lambda: identity
+    app.include_router(mfa_router.router, prefix="/api")
+    with TestClient(app) as client:
+        response = client.delete(
+            f"/api/auth/mfa/factors/{uuid4()}",
+            headers={"Authorization": "Bearer access-token"},
+        )
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": {
+            "code": "last_factor_required",
+            "message": "Add another two-step device before you remove this one",
+        }
+    }

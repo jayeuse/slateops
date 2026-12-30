@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -158,7 +160,8 @@ def test_s6_c2_i17_the_installation_owner_downloads_the_whole_installation(world
     ]
     assert body["summary"]["kind"] == "installation"
     assert body["versions"]["application"] == "0.0.0+dev"
-    assert body["versions"]["schema_revision"] == "c62577ef0fa5"
+    head = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
+    assert body["versions"]["schema_revision"] == head
     assert body["versions"]["postgresql"]
     assert body["database"]["bytes"] == 4096
     assert 'bytes":4096' in response.text

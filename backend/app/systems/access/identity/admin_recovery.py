@@ -18,6 +18,7 @@ from app.core.integrations.supabase_auth import (
 )
 from app.systems.access.identity.session_revocation import revoke_user_sessions
 from app.systems.access.users.eligibility import is_active_account
+from app.systems.access.users.membership import never_installation_account
 from app.systems.access.users.models import Membership, User, UserRole, UserStatus
 from app.systems.manage.audit.models import SecurityEventOutcome
 from app.systems.manage.audit.schemas import SecurityEventIngestRequest
@@ -58,6 +59,7 @@ def administered_membership(
             Membership.user_id == user_id, Membership.role == UserRole.ADMIN.value,
             Membership.status == UserStatus.ACTIVE.value, Membership.is_deleted.is_(False),
             or_(Membership.expires_at.is_(None), Membership.expires_at > now),
+            never_installation_account(),
         )
         .order_by(WorkspaceProfile.slug)
     )

@@ -35,6 +35,7 @@ from app.systems.manage.licensing.state import (
     is_read_only,
     stored_license,
 )
+from app.systems.server.access import only_on_premise
 
 router = APIRouter(prefix="/license", tags=["license"])
 Database = Annotated[Session, Depends(get_db)]
@@ -93,7 +94,7 @@ def get_license(db: Database, user: Actor, response: Response) -> LicenseStatus:
     return _status(db, current_state(db), membership)
 
 
-@router.put("", response_model=LicenseStatus)
+@router.put("", response_model=LicenseStatus, dependencies=[Depends(only_on_premise)])
 def import_license(
     payload: LicenseImport, db: Database, user: Actor, response: Response
 ) -> LicenseStatus:

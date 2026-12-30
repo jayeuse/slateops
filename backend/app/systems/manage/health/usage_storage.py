@@ -13,8 +13,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.database.organization_scope import worker_organization
+from app.core.database.session import AuditSession, get_engine
 from app.systems.access.users.membership import transaction_organization
-from app.systems.manage.health import installation
+from app.systems.manage.health import diagnostics, installation
 from app.systems.manage.health.models import SystemHealthSample
 from app.systems.manage.health.schemas import DatabaseHistoryPoint, StorageSnapshot
 
@@ -27,6 +29,7 @@ _cached_at: float | None = None
 _cached_db_bytes: int | None = None
 _cached_history: list[DatabaseHistoryPoint] = []
 _files_cache: dict[UUID | None, tuple[float, int | None]] = {}
+_all_files_cache: tuple[float, int | None] | None = None
 
 
 def _downsample(points: list[DatabaseHistoryPoint], limit: int) -> list[DatabaseHistoryPoint]:
@@ -96,6 +99,33 @@ def _org_files_bytes(db: Session, tick: float) -> int | None:
     return files_bytes
 
 
+def _all_files_bytes(tick: float) -> int | None:
+    global _all_files_cache
+    with _cache_lock:
+        if _all_files_cache is not None and (tick - _all_files_cache[0]) < _CACHE_TTL_SECONDS:
+            return _all_files_cache[1]
+    total = 0
+    result: int | None
+    try:
+        org_ids = diagnostics.organization_ids()
+    except SQLAlchemyError:
+        result = None
+    else:
+        for org_id in org_ids:
+            with worker_organization(org_id), AuditSession(bind=get_engine()) as db:
+                used = installation.storage_used_bytes(db, org_id)
+                db.rollback()
+            if used is None:
+                result = None
+                break
+            total += used
+        else:
+            result = total
+    with _cache_lock:
+        _all_files_cache = (tick, result)
+    return result
+
+
 def _disk_usage() -> tuple[int, int]:
     try:
         disk = psutil.disk_usage("/")
@@ -121,9 +151,9 @@ def _runtime_pool_open(db: Session) -> int | None:
 
 
 def storage_and_history(
-    db: Session, now: datetime
+    db: Session, now: datetime, *, all_organizations: bool = False
 ) -> tuple[StorageSnapshot, list[DatabaseHistoryPoint]]:
-    """Return host disk, DB pool limit, org file bytes, and cached 30-day DB size/latency trend."""
+    """Return host disk, DB pool limit, file bytes, and cached 30-day DB size/latency trend."""
 
     global _cached_at, _cached_db_bytes, _cached_history
     tick = monotonic()
@@ -137,7 +167,7 @@ def storage_and_history(
             _cached_at = tick
             _cached_db_bytes = db_bytes
             _cached_history = list(history)
-    files_bytes = _org_files_bytes(db, tick)
+    files_bytes = _all_files_bytes(tick) if all_organizations else _org_files_bytes(db, tick)
     disk_used, disk_total = _disk_usage()
     settings = get_settings()
     # Include readiness, LISTEN, and invalidation publisher connections per API worker.

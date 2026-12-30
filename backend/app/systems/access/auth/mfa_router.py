@@ -70,6 +70,7 @@ class VerifyResponse(BaseModel):
 _ERRORS: tuple[type[Exception], ...] = (
     IdentityRateLimited,
     mfa.MFARequired,
+    mfa.LastFactorRequired,
     mfa.MFAFactorUnavailable,
     InvalidCredentials,
     InvalidProviderToken,
@@ -88,6 +89,14 @@ def _error(error: Exception, *, verification: bool = False) -> HTTPException:
         )
     if isinstance(error, mfa.MFARequired):
         return mfa_required_error()
+    if isinstance(error, mfa.LastFactorRequired):
+        return HTTPException(
+            status_code=409,
+            detail={
+                "code": "last_factor_required",
+                "message": "Add another two-step device before you remove this one",
+            },
+        )
     if isinstance(error, mfa.MFAFactorUnavailable):
         return HTTPException(status_code=404, detail="MFA factor is unavailable")
     if isinstance(error, (InvalidCredentials, InvalidProviderToken)):

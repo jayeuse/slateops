@@ -126,6 +126,8 @@ from app.systems.sandbox.records.import_router import router as record_import_ro
 from app.systems.sandbox.records.query_router import router as record_queries_router
 from app.systems.sandbox.records.router import router as records_router
 from app.systems.sandbox.relationships.router import router as relationships_router
+from app.systems.server.access import only_on_premise
+from app.systems.server.router import router as server_router
 
 
 @asynccontextmanager
@@ -311,7 +313,8 @@ def create_app() -> FastAPI:
     app.include_router(search_router, prefix="/api")
     app.include_router(workspace_router, prefix="/api")
     app.include_router(workspace_security_router, prefix="/api")
-    app.include_router(backups_router, prefix="/api")
+    app.include_router(backups_router, prefix="/api", dependencies=[Depends(only_on_premise)])
+    app.include_router(server_router, prefix="/api")
     app.include_router(license_router, prefix="/api")
     app.include_router(jobs_router, prefix="/api")
     app.include_router(system_status_router, prefix="/api")
@@ -335,9 +338,11 @@ def create_app() -> FastAPI:
     @app.get("/api/ready", tags=["system"])
     def ready() -> JSONResponse:
         snapshot = get_readiness_snapshot()
+        # Public: the cloud names no part of the server (cloud-permissions R8).
+        in_cloud = get_settings().deployment_mode == "cloud"
         return JSONResponse(
             status_code=200 if snapshot["status"] == "ready" else 503,
-            content=snapshot,
+            content={"status": snapshot["status"]} if in_cloud else snapshot,
             headers={"Cache-Control": "no-store"},
         )
 

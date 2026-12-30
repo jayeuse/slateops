@@ -4,7 +4,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.common.dependencies import get_current_user
@@ -13,25 +12,17 @@ from app.common.dependencies.auth import (
     require_fresh_exact_admin,
     require_platform_operator,
 )
-from app.common.listing.schemas import PaginationMetadata
 from app.core.base_model import utc_now
 from app.core.database import get_db
 from app.systems.access.users.membership import current_membership, is_platform_operator
 from app.systems.access.users.models import User, UserRole
-from app.systems.manage.health import (
-    diagnostics,
-    history,
-    installation,
-    organization,
-    service,
-    usage,
-)
+from app.systems.manage.health import diagnostics, history, service, usage
 from app.systems.manage.health.schemas import (
-    HealthPeriod,
     HealthPeriodListResponse,
     SystemStatusResponse,
     SystemUsageResponse,
 )
+from app.systems.server.access import only_on_premise
 
 router = APIRouter(prefix="/system", tags=["system"])
 
@@ -41,22 +32,7 @@ Database = Annotated[Session, Depends(get_db)]
 
 @router.get("/status", response_model=SystemStatusResponse, operation_id="get_system_status")
 def get_system_status(request: Request, person: Person, db: Database) -> SystemStatusResponse:
-    # No pooled connection may idle in a transaction while the readiness probe runs.
-    db.rollback()
-    snapshot, checked_at = service.cached_readiness()
-    # Admins of the bound organization only; the next transaction re-binds it for RLS.
-    organization_status = organization.organization_status(db, person)
-    # Installation-wide and the same for everyone; the cache holds no organization data.
-    current = history.cached_history(db)
-    installation_status = installation.installation_status(db, person)
-    db.rollback()
-    return SystemStatusResponse(
-        parts=service.system_parts(snapshot, current),
-        version=request.app.version,
-        checked_at=checked_at,
-        organization=organization_status,
-        installation=installation_status,
-    )
+    return service.system_status(db, person, request.app.version)
 
 
 @router.get(
@@ -72,31 +48,14 @@ def list_system_health_periods(
 ) -> HealthPeriodListResponse:
     """The last 30 days of periods when a part did not work or was slow; the same for all."""
 
-    db.rollback()
-    current = history.cached_history(db)
-    db.rollback()
-    page = current.periods[offset : offset + limit]
-    total = len(current.periods)
-    return HealthPeriodListResponse(
-        items=[
-            HealthPeriod(
-                part=period.part, kind=period.kind,
-                started_at=period.started_at, ended_at=period.ended_at,
-            )
-            for period in page
-        ],
-        pagination=PaginationMetadata(
-            limit=limit, offset=offset, count=len(page), total=total,
-            has_more=offset + len(page) < total,
-        ),
-        oldest_sample_at=current.oldest_sample_at,
-    )
+    return history.health_periods_response(db, limit, offset)
 
 
 @router.get(
     "/usage",
     response_model=SystemUsageResponse,
     operation_id="get_system_usage",
+    dependencies=[Depends(only_on_premise)],
 )
 def get_system_usage(person: Person, db: Database) -> SystemUsageResponse:
     """Live installation load for the owner; hidden for everyone else, so never a 403."""
@@ -115,20 +74,11 @@ def get_system_usage(person: Person, db: Database) -> SystemUsageResponse:
     return response
 
 
-def _download(content: BaseModel, name: str) -> JSONResponse:
-    return JSONResponse(
-        content=content.model_dump(mode="json"),
-        headers={
-            "Cache-Control": "no-store",
-            "Content-Disposition": f'attachment; filename="{name}"',
-        },
-    )
-
-
 @router.get(
     "/diagnostics/installation",
     response_model=diagnostics.InstallationDiagnostics,
     operation_id="download_installation_diagnostics",
+    dependencies=[Depends(only_on_premise)],
 )
 def download_installation_diagnostics(
     request: Request, person: Person, db: Database
@@ -139,7 +89,7 @@ def download_installation_diagnostics(
     require_platform_operator(db, person.id)
     now = utc_now()
     content = diagnostics.installation_file(db, person, request.app.version, now)
-    return _download(content, diagnostics.file_name("installation", now))
+    return diagnostics.download_response(content, diagnostics.file_name("installation", now))
 
 
 @router.get(
@@ -154,4 +104,4 @@ def download_organization_diagnostics(
 
     now = utc_now()
     content = diagnostics.organization_file(db, request.app.version, now)
-    return _download(content, diagnostics.file_name("organization", now))
+    return diagnostics.download_response(content, diagnostics.file_name("organization", now))
