@@ -26,11 +26,18 @@ type StartRoute =
  * failed check, goes to OpenView, which explains its own state.
  */
 export async function workspaceStartRoute(): Promise<StartRoute> {
+  let identity;
   try {
-    const identity = await getAuthMe();
-    // A temporary password comes first; every other read is refused.
-    if (identity.passwordChangeRequired) return PASSWORD_CHANGE_ROUTE;
-    if (isServerAdmin(identity)) return "/server";
+    identity = await getAuthMe();
+  } catch {
+    // Refused or pre-MFA identity cannot read organization data sources yet.
+    return "/openview";
+  }
+  // A temporary password comes first; every other read is refused.
+  if (identity.passwordChangeRequired) return PASSWORD_CHANGE_ROUTE;
+  if (isServerAdmin(identity)) return "/server";
+  if (!identity.currentOrganization) return "/openview";
+  try {
     const preference = await readUserPreferences(identity.id);
     // The request can settle after a different person signs in. Admission and
     // ownership use a fresh identity, not the identity captured at its start.

@@ -25,7 +25,7 @@ import {
   useVerifiedWorkspaceUserId,
   useWorkspaceInteractionSuspended,
 } from "@/components/systems/shared/runtime/workspace-identity";
-import { twoStepWord } from "../domain/two-step";
+import { twoStepWord, visibleRecoveryCodesLeft } from "../domain/two-step";
 import type { SettingsRegion } from "../hooks/use-settings-region";
 import { FactValue } from "./rows";
 
@@ -58,12 +58,7 @@ export function TwoStep({ region }: { region: SettingsRegion }) {
   const status =
     flow.status?.user_id === userId ? flow.status : (own.data ?? null);
   const word = twoStepWord(status);
-  const codesLeft =
-    cloud &&
-    status?.recovery_codes_left !== null &&
-    status?.recovery_codes_left !== undefined
-      ? status.recovery_codes_left
-      : null;
+  const codesLeft = visibleRecoveryCodesLeft(cloud, status);
   const codesCopy =
     codesLeft !== null ? recoveryCodesLeftCopy(codesLeft) : null;
   const refreshOwnMfa = () => {

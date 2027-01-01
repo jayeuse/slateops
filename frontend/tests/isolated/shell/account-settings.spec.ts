@@ -14,7 +14,10 @@ import {
   sessionRowWords,
 } from "../../../src/components/settings/domain/sessions";
 import { startPageOptions } from "../../../src/components/settings/domain/start-page";
-import { twoStepWord } from "../../../src/components/settings/domain/two-step";
+import {
+  twoStepWord,
+  visibleRecoveryCodesLeft,
+} from "../../../src/components/settings/domain/two-step";
 import type { ProfileSelf } from "../../../src/components/profile/adapters/profile-api";
 import type { MfaStatus } from "../../../src/lib/mfa-api";
 
@@ -154,6 +157,48 @@ test("the two-step status word is On only for a verified authenticator", () => {
   });
   // A failed read is a warning, not a quiet Off.
   expect(twoStepWord(null)).toEqual({ word: "Unavailable", tone: "warn" });
+});
+
+test("recovery codes row is shown only in cloud mode when two-step has a verified authenticator", () => {
+  const factor = (state: "verified" | "unverified") => ({
+    id: "00000000-0000-4000-8000-000000000601",
+    factor_type: "totp",
+    status: state,
+  });
+  const makeStatus = (
+    factors: ReturnType<typeof factor>[],
+    recovery_codes_left: number | null,
+  ) => ({
+    user_id: "00000000-0000-4000-8000-000000000001",
+    assurance_level: "aal1" as const,
+    required: false,
+    policy_required: false,
+    required_since: null,
+    enrollment_deadline: null,
+    factors,
+    recovery_codes_left,
+    recovery: null,
+  });
+  // Cloud mode with no verified factor (Two-step Off): hide the row even when backend sends 0.
+  expect(visibleRecoveryCodesLeft(true, makeStatus([], 0))).toBeNull();
+  expect(
+    visibleRecoveryCodesLeft(true, makeStatus([factor("unverified")], 0)),
+  ).toBeNull();
+  // Cloud mode with a verified factor: show the count, including 0.
+  expect(
+    visibleRecoveryCodesLeft(true, makeStatus([factor("verified")], 0)),
+  ).toBe(0);
+  expect(
+    visibleRecoveryCodesLeft(true, makeStatus([factor("verified")], 7)),
+  ).toBe(7);
+  // On-premise mode or missing count: always hidden.
+  expect(
+    visibleRecoveryCodesLeft(false, makeStatus([factor("verified")], 7)),
+  ).toBeNull();
+  expect(
+    visibleRecoveryCodesLeft(true, makeStatus([factor("verified")], null)),
+  ).toBeNull();
+  expect(visibleRecoveryCodesLeft(true, null)).toBeNull();
 });
 
 test("the end-session confirmation names the device it signs out", () => {
