@@ -396,6 +396,21 @@ def test_enroll_factor_removes_stale_unverified_totp_before_enrolling(mfa_contex
     c.mfa.enroll_totp.assert_called_once_with("old-access", friendly_name=None)
 
 
+def test_enroll_factor_continues_if_stale_unverified_cleanup_fails(mfa_context):
+    c = mfa_context
+    stale_id = uuid4()
+    c.auth.get_user.return_value = ProviderUser(
+        c.user.supabase_user_id,
+        None,
+        c.user.email,
+        factors=(ProviderFactor(stale_id, "totp", "unverified"),),
+    )
+    c.mfa.unenroll.side_effect = SupabaseAuthUnavailable("already gone")
+    c.service.enroll_factor(c.db, c.user.id, c.session.id, "old-access", c.auth)
+    c.mfa.unenroll.assert_called_once_with("old-access", stale_id)
+    c.mfa.enroll_totp.assert_called_once_with("old-access", friendly_name=None)
+
+
 def test_other_users_factor_is_refused_before_provider_mutation(mfa_context):
     c = mfa_context
     with pytest.raises(c.service.MFAFactorUnavailable):
