@@ -25,6 +25,7 @@ import {
   listMyJoinRequests,
   membershipRoleLabels,
   removeMyJoinRequest,
+  sessionRecheckEvent,
   type AuthMe,
   type MyJoinRequest,
   type OrganizationMembership,
@@ -58,19 +59,36 @@ function useGateCloudState(): {
     deviceRecoveryAt: string | null;
   }>({ cloud: false, deviceRecoveryAt: null });
   useEffect(() => {
-    const controller = new AbortController();
-    getAuthMe(controller.signal)
-      .then((me) => {
-        if (!controller.signal.aborted) {
-          const cloud = isCloud(me);
-          setState({
-            cloud,
-            deviceRecoveryAt: cloud ? (me.deviceRecoveryAt ?? null) : null,
-          });
-        }
-      })
-      .catch(() => {});
-    return () => controller.abort();
+    let active: AbortController | null = null;
+    const refresh = () => {
+      active?.abort();
+      const controller = new AbortController();
+      active = controller;
+      getAuthMe(controller.signal)
+        .then((me) => {
+          if (!controller.signal.aborted) {
+            const cloud = isCloud(me);
+            setState({
+              cloud,
+              deviceRecoveryAt: cloud ? (me.deviceRecoveryAt ?? null) : null,
+            });
+          }
+        })
+        .catch(() => {});
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener(sessionRecheckEvent, refresh);
+    return () => {
+      active?.abort();
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener(sessionRecheckEvent, refresh);
+    };
   }, []);
   return state;
 }

@@ -47,7 +47,7 @@ type SignedInAccount =
 
 function classifySetupFailure(error: unknown): SetupFailure {
   if (!(error instanceof ApiError)) return "uncertain";
-  if (error.status === 401) return "session";
+  if (error.status === 401 || error.status === 400) return "session";
   if (error.status >= 500) return "unavailable";
   return "retryable";
 }

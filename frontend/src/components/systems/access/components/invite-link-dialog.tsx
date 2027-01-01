@@ -80,6 +80,7 @@ export function MakeInviteLinkDialog({
   }));
   const [errors, setErrors] = useState<NewInviteLinkErrors>({});
   const [created, setCreated] = useState<CreatedInviteLink | null>(null);
+  const submittingRef = useRef(false);
 
   const create = useMutation({
     gcTime: 0,
@@ -89,6 +90,9 @@ export function MakeInviteLinkDialog({
       await queryClient.invalidateQueries({
         queryKey: inviteLinksKeys.links(),
       });
+    },
+    onError: () => {
+      submittingRef.current = false;
     },
   });
 
@@ -100,7 +104,7 @@ export function MakeInviteLinkDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (create.isPending) return;
+    if (submittingRef.current || create.isPending) return;
     const validated = validateInviteLinkDraft(draft);
     setErrors(validated.errors);
     if (!validated.payload) {
@@ -110,6 +114,7 @@ export function MakeInviteLinkDialog({
       if (first) document.getElementById(`${id}-${first}`)?.focus();
       return;
     }
+    submittingRef.current = true;
     create.mutate(validated.payload);
   }
 

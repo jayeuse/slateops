@@ -165,6 +165,14 @@ def enroll_factor(
     ):
         raise MFARequired("Multi-factor authentication is required")
     mfa = SupabaseMfaClient(client)
+    # Remove any abandoned unverified TOTP factors (e.g. after a reload mid-setup)
+    # so GoTrue does not reject the new enrollment with a friendly-name conflict.
+    for stale in provider_user.factors:
+        if stale.factor_type == "totp" and stale.status != "verified":
+            try:
+                mfa.unenroll(current_access, stale.id)
+            except (InvalidProviderCredentials, SupabaseAuthUnavailable):
+                pass
     enrollment = mfa.enroll_totp(current_access, friendly_name=friendly_name)
     try:
         _record(db, user_id, "enrolled")

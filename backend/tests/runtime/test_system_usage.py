@@ -966,3 +966,28 @@ def test_system_usage_reports_configured_api_workers_as_minimum_process_count(mo
     )
     monkeypatch.setattr(usage, "get_settings", lambda: SimpleNamespace(api_workers=1))
     assert usage.system_usage(Mock(spec=Session), Mock()).process_count == 1
+
+
+def test_cold_first_cpu_sample_uses_brief_interval_then_non_blocking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[float | None] = []
+
+    def fake_cpu(interval: float | None = None) -> float:
+        calls.append(interval)
+        return 0.0 if interval is None and len(calls) == 1 else 14.5
+
+    monkeypatch.setattr(usage.psutil, "cpu_percent", fake_cpu)
+    monkeypatch.setattr(
+        usage.psutil,
+        "virtual_memory",
+        lambda: SimpleNamespace(total=100, used=50),
+    )
+    monkeypatch.setattr(usage, "_cpu_primed", False, raising=False)
+
+    first = usage._sample_machine()
+    second = usage._sample_machine()
+    assert first.cpu_percent == 14.5
+    assert calls[0] is not None and calls[0] > 0
+    assert calls[1] is None
+    assert second.cpu_percent == 14.5

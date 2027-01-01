@@ -24,6 +24,7 @@ import {
   useAdmittedWorkspaceScope,
   useWorkspaceInteractionSuspended,
 } from "../../shared/runtime/workspace-identity";
+import { useFeatureReady } from "@/components/systems/shared/adapters/license-api";
 import { bootstrap } from "../adapters/message-api";
 import { getPersonalPreferences } from "../adapters/preferences-api";
 import { getSettings } from "../adapters/settings-api";
@@ -131,10 +132,12 @@ export function useCommsUnreadCount(): number | undefined {
       if (event.type === "updated" && event.query.queryHash === hash) copy();
     });
   }, [client, user, org]);
+  const openCommsReady = useFeatureReady("opencomms");
   const query = useQuery({
     queryKey: context ? bootstrapKey(context) : ["comms-attention", "none"],
     queryFn: ({ signal }) => bootstrap(context!, { signal }),
-    enabled: Boolean(context) && !suspended && !onComms(pathname),
+    enabled:
+      Boolean(context) && !suspended && !onComms(pathname) && openCommsReady,
   });
   const data = query.data;
   // Timed mutes are judged at the read that produced this count.

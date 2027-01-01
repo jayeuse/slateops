@@ -866,6 +866,46 @@ test("S5-C6: block 4 gives the database size and each worker in a fixed order", 
   });
 });
 
+test("cloud mode includes Account emails between Sign-out cleanup and Backup runner", () => {
+  const cloudInstallation = {
+    ...installation,
+    workers: [
+      ...installation.workers,
+      {
+        key: "account_emails" as const,
+        state: "running" as const,
+        last_seen_at: "2026-11-02T14:43:30Z",
+      },
+    ],
+  };
+  expect(
+    installationRows(cloudInstallation, monday, ny).workers.map((row) => ({
+      key: row.key,
+      label: row.label,
+      word: row.word,
+    })),
+  ).toEqual([
+    { key: "automations", label: "Automations", word: "Running" },
+    {
+      key: "report_scheduling",
+      label: "Scheduled reports",
+      word: "Not seen since 9:42 AM",
+    },
+    {
+      key: "comms_jobs",
+      label: "OpenComms jobs",
+      word: "Not seen since Oct 31 at 11:58 PM",
+    },
+    {
+      key: "provider_signout",
+      label: "Sign-out cleanup",
+      word: "Not seen yet",
+    },
+    { key: "account_emails", label: "Account emails", word: "Running" },
+    { key: "backup_runner", label: "Backup runner", word: "Running" },
+  ]);
+});
+
 test("S5-C6, S5-C7: No change ignores the database size and a running worker's last-seen time", () => {
   const admin = { ...organization, storage_used_bytes: 1000 };
   const before = { ...laterSame, organization: admin, installation };

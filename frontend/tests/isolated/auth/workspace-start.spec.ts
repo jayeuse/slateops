@@ -242,3 +242,48 @@ test("AC-F-UI a person who must choose a new password starts on the change page 
     mock.restore();
   }
 });
+
+test("workspace start skips data-sources probe when identity is refused or has no organization", async () => {
+  const refused = installFetch((input) => {
+    if (String(input) === "/api/auth/me")
+      return Response.json(
+        { detail: { code: "mfa_required", message: "MFA required" } },
+        { status: 403 },
+      );
+    throw new Error(`Unexpected request: ${String(input)}`);
+  });
+  try {
+    await expect(workspaceStartRoute()).resolves.toBe("/openview");
+    expect(refused.requests.map(({ input }) => String(input))).toEqual([
+      "/api/auth/me",
+    ]);
+  } finally {
+    refused.restore();
+  }
+
+  const noOrg = installFetch((input) => {
+    if (String(input) === "/api/auth/me") {
+      return Response.json({
+        id: userId,
+        username: "no_org_person",
+        display_name: null,
+        avatar_file_id: null,
+        role: "member",
+        default_organization_blocked: null,
+        access: [],
+        memberships: [],
+        pending_invitations: [],
+        current_organization: null,
+      });
+    }
+    throw new Error(`Unexpected request: ${String(input)}`);
+  });
+  try {
+    await expect(workspaceStartRoute()).resolves.toBe("/openview");
+    expect(noOrg.requests.map(({ input }) => String(input))).toEqual([
+      "/api/auth/me",
+    ]);
+  } finally {
+    noOrg.restore();
+  }
+});

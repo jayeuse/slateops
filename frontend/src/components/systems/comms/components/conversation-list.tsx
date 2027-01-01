@@ -501,7 +501,11 @@ export function ConversationList({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        aria-label="Browse or create a channel"
+                        aria-label={
+                          menuAccess.canCreate
+                            ? "Browse or create a channel"
+                            : "Browse channels"
+                        }
                       />
                     }
                   >

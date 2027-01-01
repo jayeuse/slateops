@@ -1260,7 +1260,7 @@ test("Comms guest cannot create a group and the channel browser has useful no-ma
     page.getByRole("button", { name: "Start direct message", exact: true }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Browse or create a channel", exact: true })
+    .getByRole("button", { name: "Browse channels", exact: true })
     .click();
   await page
     .getByRole("menuitem", { name: "Browse channels", exact: true })

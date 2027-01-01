@@ -9,6 +9,7 @@ Read this index first, then open only the documents that the task needs. Rules f
 | [specs/](specs/) | Feature specs: the contract for a feature | You build or change that feature |
 | [plans/](plans/) | Engineering plans: how a change was or will be built | You continue that work, or code cites it |
 | [release-process.md](release-process.md) | Versions, the Release pull request, tags and publishing | Any release step |
+| [deployment-modes.md](deployment-modes.md) | Verified differences between `on_premise` and `cloud` modes, cloud-only routes/pages, and planned divergence | You change or review mode-specific behavior |
 | [hands-on-testing.md](hands-on-testing.md) | Hands-on feature passes and the release smoke pass | A hands-on pass |
 
 States: **proposed** (not approved), **approved** (not built), **in progress**, **done** (compacted to its contract; the full text is in git), **reference** (live data or a contract that other work reads).
@@ -67,6 +68,7 @@ States: **proposed** (not approved), **approved** (not built), **in progress**, 
 | [ci-stability](plans/ci-stability.md) | done (D1 is a live rule) | #72 |
 | [cloud-one-server](plans/cloud-one-server.md) | in progress | #403 |
 | [cloud-pilot](plans/cloud-pilot.md) | proposed | — |
+| [cloud-release-qa](plans/cloud-release-qa.md) | proposed | — |
 | [cloud-service](plans/cloud-service.md) | in progress | #404 |
 | [codebase-consolidation](plans/codebase-consolidation.md) | done | #241 to #342 |
 | [codebase-consolidation-part-2](plans/codebase-consolidation-part-2.md) | done | #276 to #289 |
