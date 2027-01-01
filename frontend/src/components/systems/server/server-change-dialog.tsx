@@ -1,6 +1,13 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
 import {
   DialogRows,
@@ -71,13 +78,18 @@ export function ServerChangeDialog({
 }) {
   const id = useId();
   const [password, setPassword] = useState("");
+  const submittingRef = useRef(false);
+  useEffect(() => {
+    if (!pending || !open) submittingRef.current = false;
+  }, [pending, open]);
   const reason = pending
     ? null
     : (blockedReason ?? (password ? null : "Enter your password first."));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || reason) return;
+    if (pending || reason || submittingRef.current) return;
+    submittingRef.current = true;
     onSubmit(password);
   }
 

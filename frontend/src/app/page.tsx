@@ -8,7 +8,7 @@ import { SignedOutFrame } from "@/components/signed-out/signed-out-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { workspaceStartRoute } from "@/components/workspace-start";
-import { getSessionStatus } from "@/lib/auth-api";
+import { getRegistration, getSessionStatus } from "@/lib/auth-api";
 import { cn } from "@/lib/utils";
 
 const workflow = [
@@ -32,6 +32,7 @@ const workflow = [
 export default function Home() {
   const router = useRouter();
   const [checkingSession, setCheckingSession] = useState(true);
+  const [showRegisterLink, setShowRegisterLink] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     async function checkSession() {
@@ -48,6 +49,15 @@ export default function Home() {
       }
     }
     void checkSession();
+    void getRegistration(controller.signal)
+      .then((config) => {
+        if (
+          !controller.signal.aborted &&
+          (config.mode === "code" || config.mode === "open")
+        )
+          setShowRegisterLink(true);
+      })
+      .catch(() => {});
     return () => controller.abort();
   }, [router]);
   return (
@@ -72,15 +82,27 @@ export default function Home() {
             Slate Operations turns the drawing into one system your people use
             every day.
           </p>
-          <div className={cn("mt-8", checkingSession && "invisible")}>
+          <div
+            className={cn(
+              "mt-8 flex flex-wrap items-center gap-3",
+              checkingSession && "invisible",
+            )}
+          >
             <Button asChild size="lg" className="min-h-11">
               <a href="/login">
                 Open workspace <ArrowRight aria-hidden="true" />
               </a>
             </Button>
+            {showRegisterLink ? (
+              <Button asChild size="lg" variant="outline" className="min-h-11">
+                <a href="/register">Create an account</a>
+              </Button>
+            ) : null}
           </div>
           <p className="text-muted-foreground mt-6 text-sm">
-            Staff join by invitation from their administrator.
+            {showRegisterLink
+              ? "Create an account or join by invitation from your administrator."
+              : "Staff join by invitation from their administrator."}
           </p>
         </div>
 

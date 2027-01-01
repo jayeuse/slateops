@@ -34,6 +34,7 @@ import {
 import { apiErrorReference } from "@/lib/api-errors";
 import { formatWorkspaceDate, type WorkspaceRegion } from "@/lib/date-time";
 
+import { authMeOptions } from "@/components/systems/openview/adapters/openview-queries";
 import {
   myPlanOptions,
   type AccountPlan,
@@ -55,7 +56,9 @@ export function PlanSection({
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const query = useQuery({ ...myPlanOptions(), refetchOnMount: "always" });
+  const identity = useQuery(authMeOptions());
   const plan = query.data;
+  const hasAnyOrganization = (identity.data?.memberships.length ?? 0) > 0;
   // The section appears after the browser looked for the address's anchor.
   useEffect(() => {
     if (window.location.hash !== "#plan") return;
@@ -111,7 +114,9 @@ export function PlanSection({
               <p className="flex min-h-11 min-w-0 items-center break-words xl:min-h-8">
                 {plan.own_organization
                   ? plan.own_organization.name
-                  : "No organization yet. A plan counts only in the organization that you own."}
+                  : hasAnyOrganization
+                    ? "You do not own an organization. A plan counts only in the organization that you own."
+                    : "No organization yet. A plan counts only in the organization that you own."}
               </p>
             </SettingsRow>
             {plan.read_only ? (

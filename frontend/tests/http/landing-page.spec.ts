@@ -31,3 +31,29 @@ test("UF-C13.4 the landing page says staff join by invitation, and only sign-in 
   await expect(guide).toHaveAttribute("href", "/setup");
   await expect(guide.locator("..")).toContainText("First deployment?");
 });
+
+test("landing page shows Create an account when cloud registration is open", async ({
+  page,
+}) => {
+  await signedOut(page);
+  await page.route("**/api/auth/registration", (route) =>
+    route.fulfill({
+      status: 200,
+      json: {
+        mode: "open",
+        terms: { url: "https://example.com/terms", version: "2027-01" },
+        support_email: "support@example.com",
+      },
+    }),
+  );
+  await page.goto("/");
+  const register = page.getByRole("link", {
+    name: "Create an account",
+    exact: true,
+  });
+  await expect(register).toBeVisible();
+  await expect(register).toHaveAttribute("href", "/register");
+  await expect(
+    page.getByText("Staff join by invitation from their administrator."),
+  ).toHaveCount(0);
+});

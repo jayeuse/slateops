@@ -432,3 +432,26 @@ test("on premise hides Invite links menu entry and never requests new routes", a
   ).toHaveCount(0);
   expect(state.newRouteCalls).toEqual([]);
 });
+
+test("rapid double-click on Make link sends only one create request", async ({
+  page,
+}) => {
+  const state = await installInviteLinksApi(page);
+  await page.goto("/access?view=invite-links");
+  await page.getByRole("button", { name: "Make a link" }).click();
+  const dialog = page.getByRole("dialog", { name: "Make a link" });
+  await dialog.getByLabel("Note").fill("Double click guard");
+  const submitButton = dialog.getByRole("button", { name: "Make link" });
+  await submitButton.evaluate((el) => {
+    (el as HTMLButtonElement).click();
+    (el as HTMLButtonElement).click();
+  });
+  await expect(
+    page.getByRole("dialog", { name: "Copy this invite link" }),
+  ).toBeVisible();
+  expect(
+    state.newRouteCalls.filter(
+      (call) => call === "POST /api/auth/invite-links",
+    ),
+  ).toHaveLength(1);
+});
