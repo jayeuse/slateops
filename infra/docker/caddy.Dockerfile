@@ -2,7 +2,7 @@
 # release workflow refuses another version or license text (notices, W4-7, S83-2).
 # Change this line together with the FROM line.
 # caddy-license: v2.11.9 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
-FROM caddy@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+FROM caddy@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 
 # The empty image below repeats the version, so it must be the one of this base image.
 RUN [ "$CADDY_VERSION" = "v2.11.9" ]
