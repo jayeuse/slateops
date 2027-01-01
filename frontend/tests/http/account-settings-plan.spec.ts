@@ -140,7 +140,7 @@ test("Plan without an own organization explains where a plan counts, and a faile
   await section.getByRole("button", { name: /^Try again/ }).click();
   await expect(section.getByText("Free", { exact: true })).toBeVisible();
   await expect(section).toContainText(
-    "No organization yet. A plan counts only in the organization that you own.",
+    "You do not own an organization. A plan counts only in the organization that you own.",
   );
   await expectNoHorizontalScroll(page);
   await section.getByRole("button", { name: "Limits and prices…" }).click();
