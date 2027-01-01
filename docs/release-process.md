@@ -21,7 +21,7 @@ Before `1.0.0`, a major-class change still needs the owner's approval, and the o
 5. The workflow always creates a draft. Before publishing, download the assets, run `sha256sum --check SHA256SUMS` and the `cosign verify-blob` command from the release notes, and add a short "What changed" section in customer words (no vulnerability details, SEC-R1). Publish only after the owner says so in chat.
 6. Migrations must upgrade every published stable version to the new one with no manual step. Never edit or delete a migration that a published release contains.
 7. A license file that worked on the last published version keeps working on a patch or minor release.
-8. After a stable release is published, delete its rc drafts and rc tags. Never delete or edit a published release or its tag; a bad release is replaced by the next patch.
+8. After a stable release is published, delete its rc drafts and rc tags. Never delete or edit a published release or its tag; a bad release is replaced by the next patch. One exception: the owner withdrew 1.0.1 on 2026-12-29 (back to a draft, tag kept), because nobody used it and 0.0.1 is the first release.
 
 Correct: "Fixed the backup retry bug only; bumped to 0.1.1 in `Release v0.1.1`; CI green; tagged `v0.1.1` on main; checksums and cosign pass; owner approved; published."
 Wrong: "The v0.2.0 release job failed, so re-ran it and moved the tag to the fixed commit."
