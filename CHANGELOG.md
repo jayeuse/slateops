@@ -261,6 +261,7 @@ This file lists what changed in each release of Slate Operations, in plain words
 
 ### Fixed
 
+- Cloud server monitoring now loads cleanly with the account-emails worker, reloading mid-two-step setup no longer blocks setup, the landing page links to registration when open, and duplicate link or settings clicks no longer create duplicate entries. (#415)
 - The license notice no longer touches the title of Account settings and Preferences. (#410)
 - The access of an organization owner has no end date. (#406)
 - An installation that stopped right after its first backup can now continue. (#403)
