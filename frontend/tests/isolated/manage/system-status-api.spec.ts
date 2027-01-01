@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 
 import { QueryClient } from "@tanstack/react-query";
 
-import { getSystemStatus } from "../../../src/components/systems/manage/adapters/system-status-api";
+import {
+  getSystemStatus,
+  getSystemUsage,
+} from "../../../src/components/systems/manage/adapters/system-status-api";
 import { listSystemHealthPeriods } from "../../../src/components/systems/manage/adapters/system-health-periods-api";
 import { systemHealthStatusOptions } from "../../../src/components/systems/manage/components/system-health";
 import { ApiContractError, ApiError } from "../../../src/lib/api";
@@ -286,6 +289,63 @@ test("S5-C6, S5-C7: the owner's installation part and the admin's storage are ac
     } finally {
       fetchStub.restore();
     }
+  }
+});
+
+test("cloud mode account_emails worker is accepted by status and usage contracts", async () => {
+  const cloudWorkers = [
+    ...ownerInstallation.workers.slice(0, 4),
+    {
+      key: "account_emails",
+      state: "running",
+      last_seen_at: "2026-11-02T10:41:10Z",
+    },
+    ownerInstallation.workers[4],
+  ];
+  const statusBody = {
+    ...adminExample,
+    installation: { ...ownerInstallation, workers: cloudWorkers },
+  };
+  const statusStub = installFetch(() => json(statusBody));
+  try {
+    expect(await getSystemStatus("background")).toEqual(statusBody);
+  } finally {
+    statusStub.restore();
+  }
+
+  const usageBody = {
+    sampled_at: "2026-11-02T10:42:05Z",
+    collecting_since: "2026-11-02T10:27:05Z",
+    process_count: 1,
+    machine: {
+      cpu_percent: 12.5,
+      cpu_count: 4,
+      memory_used_bytes: 1_000_000,
+      memory_total_bytes: 4_000_000,
+    },
+    history: [],
+    processes: [],
+    database_connections: [],
+    jobs: { workers: cloudWorkers, active: [] },
+    storage: {
+      database_bytes: 1_400_000_000,
+      files_bytes: 0,
+      disk_used_bytes: 10_000_000,
+      disk_total_bytes: 100_000_000,
+      pool_open: 2,
+      pool_max: 20,
+    },
+    database_history: [],
+    request_summary: { total: 0, ok: 0, client_error: 0, failed: 0 },
+    request_timeline: [],
+    routes: [],
+    requests: [],
+  };
+  const usageStub = installFetch(() => json(usageBody));
+  try {
+    expect(await getSystemUsage()).toEqual(usageBody);
+  } finally {
+    usageStub.restore();
   }
 });
 

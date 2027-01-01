@@ -110,6 +110,8 @@ _sampler_lock = threading.Lock()
 _sampler_thread: threading.Thread | None = None
 _last_owner_read = monotonic()
 _stop_sampler = threading.Event()
+_cpu_primed = False
+_COLD_CPU_INTERVAL_SECONDS = 0.05
 
 
 def request_reference(request_id: UUID | str) -> str:
@@ -173,8 +175,17 @@ def stop_sampler() -> bool:
     return True
 
 
+def _read_cpu_percent() -> float:
+    """Measure CPU load; prime the very first cold read briefly so it never reports a fake 0%."""
+    global _cpu_primed
+    if not _cpu_primed:
+        _cpu_primed = True
+        return float(psutil.cpu_percent(interval=_COLD_CPU_INTERVAL_SECONDS))
+    return float(psutil.cpu_percent(interval=None))
+
+
 def _sample_machine() -> _MachineSample:
-    cpu = float(psutil.cpu_percent(interval=None))
+    cpu = _read_cpu_percent()
     memory = psutil.virtual_memory()
     # Derive chart percentage from used/total so the line matches the Memory tile.
     memory_percent = round((float(memory.used) / memory.total) * 100, 1) if memory.total else 0.0
@@ -294,7 +305,7 @@ def _machine_snapshot() -> MachineSnapshot:
     memory = psutil.virtual_memory()
     with _history_lock:
         latest_cpu = _history[-1].cpu_percent if _history else None
-    cpu = latest_cpu if latest_cpu is not None else float(psutil.cpu_percent(interval=None))
+    cpu = latest_cpu if latest_cpu is not None else _read_cpu_percent()
     return MachineSnapshot(
         cpu_percent=cpu, cpu_count=int(psutil.cpu_count() or 0),
         memory_used_bytes=int(memory.used), memory_total_bytes=int(memory.total),

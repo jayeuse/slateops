@@ -707,6 +707,7 @@ export type WorkerKey =
   | "report_scheduling"
   | "comms_jobs"
   | "provider_signout"
+  | "account_emails"
   | "backup_runner";
 export type WorkerState = "running" | "not_seen" | "never_seen";
 /** The installation owner's part of the status (API contract S5). */
@@ -728,6 +729,23 @@ export const WORKER_LABELS: readonly [WorkerKey, string][] = [
   ["provider_signout", "Sign-out cleanup"],
   ["backup_runner", "Backup runner"],
 ];
+
+/** Cloud mode also reports the account-emails worker between Sign-out cleanup and Backup runner. */
+export function visibleWorkerLabels(
+  workers: readonly { key: WorkerKey }[] | undefined,
+): readonly [WorkerKey, string][] {
+  if (!workers?.some((item) => item.key === "account_emails")) {
+    return WORKER_LABELS;
+  }
+  return [
+    ["automations", "Automations"],
+    ["report_scheduling", "Scheduled reports"],
+    ["comms_jobs", "OpenComms jobs"],
+    ["provider_signout", "Sign-out cleanup"],
+    ["account_emails", "Account emails"],
+    ["backup_runner", "Backup runner"],
+  ];
+}
 
 export type WorkerRow = {
   key: WorkerKey;
@@ -751,7 +769,7 @@ export function installationRows(
       installation.database_bytes === null
         ? "Cannot be read now."
         : sizeText(installation.database_bytes, region),
-    workers: WORKER_LABELS.map(([key, label]) => {
+    workers: visibleWorkerLabels(installation.workers).map(([key, label]) => {
       const worker = installation.workers.find((item) => item.key === key);
       if (!worker) return { key, label, state: null, word: "—", detail: null };
       if (worker.state === "running")

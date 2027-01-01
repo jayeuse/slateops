@@ -93,7 +93,7 @@ import {
 import {
   periodLength,
   sizeText,
-  WORKER_LABELS,
+  visibleWorkerLabels,
   type WorkerState,
 } from "../domain/health-rules";
 import { useWorkspaceRegion } from "./backup-time";
@@ -205,7 +205,7 @@ const WORKER_STATUS: Readonly<
 > = {
   running: { tone: "flow", word: "Running" },
   not_seen: { tone: "danger", word: "Not seen" },
-  never_seen: { tone: "muted", word: "Never seen" },
+  never_seen: { tone: "muted", word: "Not seen yet" },
 };
 
 function requestStatus(status: number): { tone: StatusTone; word: string } {
@@ -1213,7 +1213,7 @@ function MachineJobsCard({
       >
         <div className="flex min-w-0 flex-col gap-4 px-4 py-3 text-sm">
           <ul className="flex min-w-0 flex-col gap-2">
-            {WORKER_LABELS.map(([key, label]) => {
+            {visibleWorkerLabels(workers).map(([key, label]) => {
               const worker = workers.find((item) => item.key === key);
               const status = worker ? WORKER_STATUS[worker.state] : null;
               return (

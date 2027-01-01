@@ -61,7 +61,7 @@ import {
   type InstallationRows,
   type PartStatus,
   type WorkerState,
-  WORKER_LABELS,
+  visibleWorkerLabels,
 } from "../domain/health-rules";
 import { useWorkspaceRegion } from "./backup-time";
 import { SupportFile } from "./system-health-support-file";
@@ -965,7 +965,7 @@ function InstallationList({
           placeholder(false, 96)
         )}
       </OrganizationRow>
-      {WORKER_LABELS.map(([key, label]) => {
+      {visibleWorkerLabels(values?.workers).map(([key, label]) => {
         const worker = values?.workers.find((row) => row.key === key);
         const icon = worker?.state ? WORKER_ICONS[worker.state] : null;
         return (

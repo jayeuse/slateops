@@ -55,27 +55,30 @@ const organizationStatusSchema = z
   })
   .strict() satisfies z.ZodType<OrganizationStatus>;
 
+const workerKeySchema = z.enum([
+  "automations",
+  "report_scheduling",
+  "comms_jobs",
+  "provider_signout",
+  "account_emails",
+  "backup_runner",
+]);
+
+const installationWorkerSchema = z
+  .object({
+    key: workerKeySchema,
+    state: z.enum(["running", "not_seen", "never_seen"]),
+    last_seen_at: instant.nullable(),
+  })
+  .strict();
+
 // The installation owner's block 4 (S5-C6): the database size from the newest
 // sample, and each worker's state as the server judges it.
 const installationStatusSchema = z
   .object({
     database_bytes: count.nullable(),
     database_measured_at: instant.nullable(),
-    workers: z.array(
-      z
-        .object({
-          key: z.enum([
-            "automations",
-            "report_scheduling",
-            "comms_jobs",
-            "provider_signout",
-            "backup_runner",
-          ]),
-          state: z.enum(["running", "not_seen", "never_seen"]),
-          last_seen_at: instant.nullable(),
-        })
-        .strict(),
-    ),
+    workers: z.array(installationWorkerSchema),
   })
   .strict() satisfies z.ZodType<InstallationStatus>;
 
@@ -155,21 +158,7 @@ export const systemUsageSchema = z
       .nullable(),
     jobs: z
       .object({
-        workers: z.array(
-          z
-            .object({
-              key: z.enum([
-                "automations",
-                "report_scheduling",
-                "comms_jobs",
-                "provider_signout",
-                "backup_runner",
-              ]),
-              state: z.enum(["running", "not_seen", "never_seen"]),
-              last_seen_at: instant.nullable(),
-            })
-            .strict(),
-        ),
+        workers: z.array(installationWorkerSchema),
         active: z
           .array(
             z
